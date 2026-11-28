@@ -34,7 +34,11 @@ module HostLoad
   def self.capture(*argv, seconds: 4, tolerate_failure: false)
     Open3.popen3({ "LC_ALL" => "C", "LANG" => "C" }, *argv, pgroup: true) do |input, stdout, stderr, waiter|
       input.close
-      readers = [Thread.new { stdout.read }, Thread.new { stderr.read }]
+      # A child that keeps stderr open can outlive the probe; closing the pipes then
+      # stops its reader, which is expected and must not print a thread error.
+      readers = [stdout, stderr].map do |io|
+        Thread.new { io.read rescue IOError }.tap { |thread| thread.report_on_exception = false }
+      end
       name = File.basename(argv.first)
       raise "#{name} telemetry deadline exceeded" unless waiter.join(seconds)
 
