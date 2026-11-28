@@ -363,7 +363,10 @@ fn contents_hrefs_relative_to_an_ncx_in_a_subfolder_resolve() {
         ("OPS/text/a.xhtml".into(), page("Um").into_bytes()),
         ("OPS/text/b.xhtml".into(), page("Dois").into_bytes()),
     ];
-    let b = parsed(epub_fixture::epub_bytes(entries, SimpleFileOptions::default()));
+    let b = parsed(epub_fixture::epub_bytes(
+        entries,
+        SimpleFileOptions::default(),
+    ));
     let names: Vec<&str> = b.chapters.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Primeiro", "Segundo"]);
     let hrefs: Vec<&str> = b.toc.iter().map(|item| item.href.as_str()).collect();

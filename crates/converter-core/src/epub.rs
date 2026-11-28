@@ -211,7 +211,8 @@ fn parse_epub_document<R: Read + Seek>(
     let nav_path = nav_href
         .as_ref()
         .map(|href| resolve_resource_path(opf_dir, href));
-    let toc = if let Some(href) = nav_href {
+    let contents_href = nav_href.clone().or_else(|| ncx_href.clone());
+    let mut toc = if let Some(href) = nav_href {
         parse_nav(&read_document(
             &mut archive,
             &resolve_resource_path(opf_dir, &href),
@@ -230,6 +231,9 @@ fn parse_epub_document<R: Read + Seek>(
     } else {
         Vec::new()
     };
+    if let Some(href) = contents_href {
+        crate::toc::rebase_relative_hrefs(&mut toc, &href);
+    }
     let indices = hierarchy_indices(&toc);
     let levels = toc_levels(&toc);
     let mut documents: Vec<epub_opening_toc::Document> = Vec::new();
