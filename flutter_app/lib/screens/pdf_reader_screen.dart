@@ -144,8 +144,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   void _narrationMoved(ReaderListeningPosition position) {
+    if (!mounted) return;
+    // The book may have been parsed after this PDF opened; narrating proves it exists now.
+    if (_narration == null && !_loadingNarration) unawaited(_loadNarration());
     final map = _narration;
-    if (map == null || !mounted) return;
+    if (map == null) return;
     final at = map.chapters.indexWhere((c) => c.index == position.chapterIndex);
     if (at < 0) return;
     final page = map.pageAt(
@@ -219,12 +222,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         : PdfHighlight(shown.page, shown.start, shown.end + (closed ? 1 : 0));
   }
 
+  bool _loadingNarration = false;
+
   Future<void> _loadNarration() async {
+    _loadingNarration = true;
     try {
       final map = await widget.loadNarration?.call();
       if (mounted && map != null) setState(() => _narration = map);
     } catch (_) {
       // Without a map the page cannot be placed on the narration, so Listen stays hidden.
+    } finally {
+      _loadingNarration = false;
     }
   }
 
