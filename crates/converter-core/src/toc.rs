@@ -114,6 +114,35 @@ pub fn parse_nav(xml: &str) -> Result<Vec<TocItem>, quick_xml::Error> {
     Ok(out)
 }
 
+/// Contents links are relative to the contents document, spine files to the package. Rewrites
+/// the dot-relative links (`../text/a.xhtml`) so both name a file the same way. Plain links stay
+/// as written: some books give them relative to the package even from a subfolder.
+pub(crate) fn rebase_relative_hrefs(toc: &mut [TocItem], contents_href: &str) {
+    let folder = contents_href
+        .rsplit_once('/')
+        .map_or("", |(folder, _)| folder);
+    for item in toc {
+        if item.href.starts_with("./") || item.href.starts_with("../") {
+            let (file, fragment) = item
+                .href
+                .find('#')
+                .map_or((item.href.as_str(), ""), |at| item.href.split_at(at));
+            let mut parts: Vec<&str> = Vec::new();
+            for part in folder.split('/').chain(file.split('/')) {
+                match part {
+                    "" | "." => {}
+                    ".." if parts.last().is_some_and(|last| *last != "..") => {
+                        parts.pop();
+                    }
+                    _ => parts.push(part),
+                }
+            }
+            item.href = format!("{}{fragment}", parts.join("/"));
+        }
+        rebase_relative_hrefs(&mut item.children, contents_href);
+    }
+}
+
 /// Fragments the TOC links into this chapter's file, percent-decoded.
 pub(crate) fn toc_fragments(
     toc: &[TocItem],

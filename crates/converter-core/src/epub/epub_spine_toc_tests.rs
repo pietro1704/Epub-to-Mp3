@@ -352,3 +352,23 @@ fn reader_listening_keeps_one_chapter_per_file_with_the_same_contents() {
         .ends_with("index_split_001.xhtml"));
     assert_eq!(listening.toc, parsed(bytes).toc);
 }
+
+#[test]
+fn contents_hrefs_relative_to_an_ncx_in_a_subfolder_resolve() {
+    let page = |title: &str| format!("<html><body><p>{title}. {BODY}</p></body></html>");
+    let entries: Vec<(String, Vec<u8>)> = vec![
+        ("META-INF/container.xml".into(), br#"<container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>"#.to_vec()),
+        ("OPS/package.opf".into(), br#"<package><metadata><title>T</title></metadata><manifest><item id="ncx" href="nav/toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="text/a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="text/b.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>"#.to_vec()),
+        ("OPS/nav/toc.ncx".into(), br#"<ncx><navMap><navPoint id="1"><navLabel><text>Primeiro</text></navLabel><content src="../text/a.xhtml"/></navPoint><navPoint id="2"><navLabel><text>Segundo</text></navLabel><content src="../text/b.xhtml#inicio"/></navPoint></navMap></ncx>"#.to_vec()),
+        ("OPS/text/a.xhtml".into(), page("Um").into_bytes()),
+        ("OPS/text/b.xhtml".into(), page("Dois").into_bytes()),
+    ];
+    let b = parsed(epub_fixture::epub_bytes(
+        entries,
+        SimpleFileOptions::default(),
+    ));
+    let names: Vec<&str> = b.chapters.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Primeiro", "Segundo"]);
+    let hrefs: Vec<&str> = b.toc.iter().map(|item| item.href.as_str()).collect();
+    assert_eq!(hrefs, ["text/a.xhtml", "text/b.xhtml#inicio"]);
+}
