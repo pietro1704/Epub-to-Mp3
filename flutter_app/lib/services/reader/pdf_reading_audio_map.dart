@@ -105,8 +105,9 @@ class PdfReadingAudioMap {
     for (final page in pages) {
       final mapped = _pages[page]!;
       if (mapped.chapterPosition != chapterPosition) continue;
-      if (mapped.scalarOffsets.any((offset) => offset >= scalarOffset))
+      if (mapped.scalarOffsets.any((offset) => offset >= scalarOffset)) {
         return page;
+      }
       last = page;
     }
     return last;
