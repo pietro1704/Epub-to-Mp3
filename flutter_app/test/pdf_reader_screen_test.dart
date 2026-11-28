@@ -177,6 +177,50 @@ void main() {
     );
   });
 
+  testWidgets('a page the person turned to is not pulled back to the audio', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+    const p2 = 'Segunda pagina continua a historia com novas frases.';
+    final map = PdfReadingAudioMap(
+      [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+      [p1, p2],
+    );
+    final narration = StreamController<ReaderListeningPosition>();
+    addTearDown(narration.close);
+    late void Function(int) turn;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfReaderScreen(
+          bookId: 'book-a',
+          title: 'A PDF',
+          filePath: '/tmp/initial.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadNarration: () async => map,
+          followNarration: narration.stream,
+          viewerBuilder: (context, path, initialPage, onPageChanged) {
+            turn = onPageChanged;
+            return Text('page:$initialPage');
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    await tester.pumpAndSettle();
+    expect(find.text('page:2'), findsOneWidget);
+
+    turn(1); // the person goes back to page 1 while page 2 is narrated
+    await tester.pumpAndSettle();
+    narration.add(ReaderListeningPosition(4, p1.length + 9));
+    await tester.pumpAndSettle();
+    expect(find.text('page:1'), findsOneWidget);
+  });
+
   group('PDF reader routing', () {
     test('recognizes PDF extension case-insensitively', () {
       expect(isPdfFilePath('/books/novel.PDF'), isTrue);
