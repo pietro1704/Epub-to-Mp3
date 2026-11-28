@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
+import { renderPdf } from "runtime/pdf_view"
 
 // Turbo can replace the nonce meta tag while the initial HTTP document's CSP
 // remains in force. This module shares that document's JS realm and lifetime.
@@ -11,9 +12,9 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice",
+    "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf",
   ]
-  static values = { page: String, matches: String, following: String, manual: String, stylesheet: String }
+  static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String }
 
   connect() { this.unsubscribe = readerSession.subscribe((state) => this.render(state)) }
   disconnect() { this.unsubscribe?.(); if (this.dialogTarget.open) this.dialogTarget.close() }
@@ -71,6 +72,17 @@ export default class extends Controller {
     return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match)
   }
 
+  // The PDF is drawn once per opened book; later state changes leave its pages alone.
+  renderPdfPages(state) {
+    this.pdfTarget.hidden = !state.pdf
+    if (!state.pdf || this.pdfFile === state.pdf) return
+    this.pdfFile = state.pdf
+    const current = () => this.pdfFile === state.pdf
+    renderPdf(this.pdfTarget, state.pdf, this.pdfWorkerValue, current).catch((error) => {
+      if (current()) readerSession.fail(error)
+    })
+  }
+
   render(state) {
     this.element.hidden = !state.bookId
     if (!state.bookId) {
@@ -78,6 +90,8 @@ export default class extends Controller {
       this.hostTarget.shadowRoot?.replaceChildren()
       this.renderedHtml = undefined
       this.openedBookId = null
+      this.pdfFile = null
+      this.pdfTarget.replaceChildren()
       return
     }
     this.titleTarget.textContent = state.title
@@ -86,7 +100,8 @@ export default class extends Controller {
     this.errorTarget.hidden = state.phase !== "error"
     this.errorDetailTarget.textContent = state.error
     this.emptyTarget.hidden = state.phase !== "empty"
-    this.articleTarget.hidden = state.phase !== "ready"
+    this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
+    this.renderPdfPages(state)
     this.element.setAttribute("aria-busy", String(state.phase === "loading"))
     this.syncChapters(state)
     const chapter = state.chapters.find((chapter) => chapter.index === state.chapterIndex)
@@ -110,7 +125,7 @@ export default class extends Controller {
     this.hostTarget.style.setProperty("--reader-line-height", state.preferences.lineHeight)
     this.hostTarget.style.setProperty("--reader-font-family", state.preferences.fontFamily === "sans" ? 'Arial, sans-serif' : 'Georgia, serif')
     this.articleTarget.style.setProperty("--reader-width", `${state.preferences.widthRem}rem`)
-    if (state.phase === "ready") this.renderPage(state)
+    if (state.phase === "ready" && !state.pdf) this.renderPage(state)
     this.syncPopup(state.modal)
     if (state.phase === "ready" && this.openedBookId !== state.bookId) {
       this.openedBookId = state.bookId

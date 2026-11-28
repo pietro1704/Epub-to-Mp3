@@ -4,7 +4,8 @@
          data-reader-matches-value="<%= t('status.readerSearchPosition') %>"
          data-reader-following-value="<%= t('status.readerFollowAudioOn') %>"
          data-reader-manual-value="<%= t('status.readerFollowAudioOff') %>"
-         data-reader-stylesheet-value="<%= asset_path('reader_content.css') %>">
+         data-reader-stylesheet-value="<%= asset_path('reader_content.css') %>"
+         data-reader-pdf-worker-value="<%= asset_path('vendor/pdfjs/pdf.worker.min.js') %>">
   <div data-reader-target="inline">
     <div class="reader__content" data-reader-target="content" data-theme="paper">
       <header class="reader__header">
@@ -60,6 +61,7 @@
             <button type="button" data-reader-target="next" data-action="reader#next"><%= t('status.readerNextPage') %></button>
           </div>
           <h4 data-reader-target="chapterName"></h4>
+          <div class="reader__pdf" data-reader-target="pdf" hidden></div>
           <article class="reader__article" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="article" hidden>
             <div data-reader-target="host"></div>
           </article>
