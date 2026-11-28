@@ -95,6 +95,29 @@ class StreamPlayerTest < ApplicationSystemTestCase
     assert_equal "itálico", reader_audio_mark("itálico")
   end
 
+  test "the reader's listen button takes the player to the chapter being read" do
+    click_button "Use sample book"
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector "[data-reader-target=article]"
+    page.execute_script(<<~JS)
+      import("runtime/workspace_store").then(async ({ bookQueue, conversionWorkspace }) => {
+        const [book] = bookQueue.snapshot()
+        const workspace = await conversionWorkspace()
+        const chapters = ["Alpha", "Bravo", "Charlie"].map(name => ({ name, text: (name + " travels in the morning. ").repeat(40) }))
+        workspace.submit([{ bookId: book.id, document: { ...book.document, chapters } }])
+      })
+    JS
+    assert_selector "#tab-downloads[aria-selected=true]"
+    click_button "2. Track progress"
+    click_button "Listen now (sequential streaming)"
+    assert_text "Alpha travels", wait: 25
+    find("[data-reader-target=chapters] button", text: "Charlie").click
+    click_button "Listen from this chapter"
+    assert_equal "2", find_field("Jump to").value
+    assert_text "Charlie travels", wait: 25
+  end
+
   private
 
   def reader_audio_mark(expected)
