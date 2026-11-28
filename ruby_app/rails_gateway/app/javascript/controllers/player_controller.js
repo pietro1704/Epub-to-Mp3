@@ -18,10 +18,12 @@ export default class extends Controller {
       publish: detail => this.publish(detail), render: () => this.render(),
     })
     this.listenRequest = ({ detail }) => {
-      if (detail.bookId !== this.bookId) return
-      const source = bookQueue.snapshot().find(book => book.id === this.bookId)
-      const position = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex)
-      if (position >= 0) this.player?.listenAt(position)
+      // The conversion may not have been submitted yet: only reject a different active book.
+      if (this.bookId && detail.bookId !== this.bookId) return
+      const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
+      const found = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex) ?? -1
+      // Documents without explicit chapter indexes use the reader's own index as the position.
+      this.player?.listenAt(found >= 0 ? found : Number(detail.chapterIndex) || 0, detail.pageText)
     }
     document.addEventListener("reader:listen", this.listenRequest)
     this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot }) => {

@@ -38,6 +38,7 @@
         <% end %>
         <label><input type="checkbox" data-reader-target="preference" data-preference="followAudio" data-action="change->reader#preference"><%= t('status.readerFollowAudioLabel') %></label>
         <span data-reader-target="follow"></span>
+        <button type="button" data-action="reader#listenPage"><%= t('status.readerListenFromPage') %></button>
         <button type="button" data-action="reader#listen"><%= t('status.readerListenFromChapter') %></button>
       </div>
       <div class="reader__layout">

@@ -117,6 +117,38 @@ class StreamPlayerTest < ApplicationSystemTestCase
     assert_selector "li[aria-current=true]", wait: 25
   end
 
+  test "the reader's listen-from-page button starts the player on the segment of the page being read" do
+    click_button "Use sample book"
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector "[data-reader-target=article]"
+    page.execute_script(<<~JS)
+      import("runtime/workspace_store").then(async ({ bookQueue, conversionWorkspace }) => {
+        const [book] = bookQueue.snapshot()
+        const workspace = await conversionWorkspace()
+        window.testSegments = []
+        document.addEventListener("player:segment", event => window.testSegments.push(event.detail))
+        document.addEventListener("playing", event => event.target.pause(), true)
+        workspace.submit([{ bookId: book.id, document: book.document }])
+      })
+    JS
+    assert_selector "#tab-downloads[aria-selected=true]"
+    click_button "2. Track progress"
+    page.execute_script("document.querySelector('[data-action=\"reader#listenPage\"]').click()")
+    # The reader's chapter list already marks a chapter current; wait for the player's own first segment.
+    started = page.evaluate_async_script(<<~JS)
+      const [done] = arguments
+      const deadline = performance.now() + 10000
+      const timer = setInterval(() => {
+        const first = window.testSegments.find(Boolean)
+        if (first || performance.now() > deadline) { clearInterval(timer); done(first ?? null) }
+      }, 25)
+    JS
+    assert started, "the player published no segment"
+    page_text = page.evaluate_script("document.querySelector('[data-reader-target=host]').shadowRoot.textContent")
+    assert_includes page_text, started.fetch("segmentText").strip[0, 20]
+  end
+
   private
 
   def reader_audio_mark(expected)
