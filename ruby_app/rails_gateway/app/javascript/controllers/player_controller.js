@@ -21,7 +21,7 @@ export default class extends Controller {
       if (detail.bookId !== this.bookId) return
       const source = bookQueue.snapshot().find(book => book.id === this.bookId)
       const position = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex)
-      if (position >= 0) this.player?.listenAt(position)
+      if (position >= 0) this.player?.listenAt(position, detail.pageText)
     }
     document.addEventListener("reader:listen", this.listenRequest)
     this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot }) => {

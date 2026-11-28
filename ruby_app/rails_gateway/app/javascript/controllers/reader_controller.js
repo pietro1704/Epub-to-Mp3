@@ -28,6 +28,11 @@ export default class extends Controller {
     const { bookId, chapterIndex } = readerSession.state
     document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex } }))
   }
+  listenPage() {
+    const { bookId, chapterIndex } = readerSession.state
+    const pageText = this.hostTarget.shadowRoot?.textContent ?? ""
+    document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex, pageText } }))
+  }
   retry() { readerSession.retry() }
   close() { readerSession.close() }
   popup() { readerSession.setModal(true) }

@@ -45,8 +45,9 @@ export class StreamPlayer {
   }
 
   // Starts at, or moves to, the first segment of a chapter.
-  listenAt(chapter) {
+  listenAt(chapter, pageText = "") {
     if (!this.chapters.some(entry => entry.index === chapter)) return
+    this.pageText = pageText
     if (!this.started) {
       this.started = true
       this.playJourney = this.latency.begin("progressive_playback", "play_requested")
@@ -134,6 +135,12 @@ export class StreamPlayer {
     }
     if (generation !== this.generation) return
     this.chunks = manifest?.chunks ?? []
+    if (this.pageText && this.segment === 0) {
+      // Start on the first segment that begins on the page being read.
+      const onPage = this.chunks.find(entry => entry.text && this.pageText.includes(entry.text.trim().slice(0, 20)))
+      if (onPage) { this.segment = onPage.index; this.bookmark() }
+    }
+    this.pageText = ""
     if (manifest?.legacyWholeChapter && this.segment > 0 && !advancing) {
       return this.fail(null, "unmapped")
     }
