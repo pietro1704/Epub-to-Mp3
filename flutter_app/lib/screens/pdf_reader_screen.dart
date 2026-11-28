@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/latency_observation.dart';
+import '../services/reader/pdf_highlight_geometry.dart';
 import '../views/reader_toc_rows.dart';
 
 typedef PdfViewerBuilder = Widget Function(
@@ -151,13 +152,46 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       chapterPosition: at,
       scalarOffset: position.textOffset,
     );
-    widget.highlight?.value = _sentence(map, at, position.textOffset);
+    final sentence = _sentence(map, at, position.textOffset);
+    _shown = sentence;
+    widget.highlight?.value = sentence;
+    if (sentence != null && sentence.page + 1 == _page) {
+      _controller.invalidate();
+    }
     // Only a change of the narrated page moves the reader, so a page the person turned to stays.
     if (page == null || page == _narratedPage) return;
     _narratedPage = page;
     if (page + 1 == _page) return;
     _pageChanged(page + 1);
     unawaited(_goToPage(page + 1));
+  }
+
+  PdfHighlight? _shown;
+  final Map<int, List<PdfRect>> _characters = {};
+
+  void _paintHighlight(Canvas canvas, Rect pageRect, PdfPage page) {
+    final shown = _shown;
+    if (shown == null || page.pageNumber - 1 != shown.page) return;
+    final characters = _characters[page.pageNumber];
+    if (characters == null) {
+      unawaited(_loadCharacters(page));
+      return;
+    }
+    final paint = Paint()..color = const Color(0x66FFC107);
+    for (final rect in pdfHighlightRects(characters, shown.start, shown.end)) {
+      canvas.drawRect(
+        rect.toRectInDocument(page: page, pageRect: pageRect),
+        paint,
+      );
+    }
+  }
+
+  Future<void> _loadCharacters(PdfPage page) async {
+    _characters[page.pageNumber] = const [];
+    final text = await page.loadText();
+    if (!mounted || text == null) return;
+    _characters[page.pageNumber] = text.charRects;
+    _controller.invalidate();
   }
 
   /// The sentence holding narration scalar [offset] of chapter [at], as characters of its page.
@@ -353,6 +387,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         onPageChanged: (page) {
           if (page != null) _pageChanged(page);
         },
+        pagePaintCallbacks: [_paintHighlight],
       ),
     );
   }
