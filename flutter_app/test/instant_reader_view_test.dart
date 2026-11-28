@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/l10n/app_localizations.dart';
+import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/views/instant_reader_view.dart';
@@ -546,8 +547,11 @@ void main() {
     Future<(FakeAudioPlayerService, List<Object>)> pumpListenChoice(
       WidgetTester t, {
       required int readerChapter,
+      EbookFulltext? fulltext,
+      Map<String, Object>? prefsSeed,
+      int seekSeconds = 15,
     }) async {
-      final prefs = await _mockPrefs();
+      final prefs = await _mockPrefs(prefsSeed);
       final player = FakeAudioPlayerService()..currentBookId = 'b1';
       await player.setQueue([
         const ChapterProgress(
@@ -564,13 +568,13 @@ void main() {
         ),
       ]);
       player.duration = const Duration(seconds: 60);
-      await player.seek(const Duration(seconds: 15), index: 0);
+      await player.seek(Duration(seconds: seekSeconds), index: 0);
       final started = <Object>[];
       await t.pumpWidget(
         _wrap(
           prefs,
           InstantReaderView(
-            fulltext: _sampleFulltext(),
+            fulltext: fulltext ?? _sampleFulltext(),
             bookId: 'b1',
             player: player,
             initialChapterIndex: readerChapter,
@@ -623,6 +627,35 @@ void main() {
         );
         expect(find.text('Continue from where?'), findsNothing);
         expect(started, isEmpty, reason: 'no new listen start');
+        expect(player.isPlaying, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Listen asks in the same chapter when the audio is on another page',
+      (t) async {
+        final sentences = List.generate(
+          300,
+          (i) => 'Sentence number $i fills the page with ordinary words.',
+        ).join(' ');
+        final fulltext = EbookFulltext.fromJson({
+          'jobId': 'long-chapter',
+          'chapters': [
+            {'index': 0, 'name': 'Introduction', 'text': sentences},
+            {'index': 1, 'name': 'Chapter 1', 'text': 'Short.'},
+          ],
+        });
+        final (player, started) = await pumpListenChoice(
+          t,
+          readerChapter: 0,
+          fulltext: fulltext,
+          prefsSeed: {'readerLayout': ReaderLayout.paginated.rawValue},
+          seekSeconds: 45,
+        );
+        expect(find.text('Continue from where?'), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('resume-choice-audio')));
+        await t.pumpAndSettle();
+        expect(started, isEmpty);
         expect(player.isPlaying, isTrue);
       },
     );
