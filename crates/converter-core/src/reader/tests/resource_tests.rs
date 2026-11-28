@@ -3,7 +3,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use std::io::{Cursor, Write};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
-const PNG: &str =
+pub(super) const PNG: &str =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTGUAAAAASUVORK5CYII=";
 
 fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -16,7 +16,11 @@ fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
-fn book(chapters: &[(&str, &str)], navigation: Option<&str>, extras: &[(&str, &[u8])]) -> Vec<u8> {
+pub(super) fn book(
+    chapters: &[(&str, &str)],
+    navigation: Option<&str>,
+    extras: &[(&str, &[u8])],
+) -> Vec<u8> {
     let mut manifest = String::new();
     let mut spine = String::new();
     for (index, (path, _)) in chapters.iter().enumerate() {

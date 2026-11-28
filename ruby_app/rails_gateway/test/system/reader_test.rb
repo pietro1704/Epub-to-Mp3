@@ -256,6 +256,26 @@ class ReaderSystemTest < ApplicationSystemTestCase
   end
 
   # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
+  test "a tall title page picture fits one screen and keeps its shape" do
+    visit root_path
+    click_button "Use sample book"
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_reader_ready
+    width, height, viewport = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 4000 })
+      const image = Object.assign(new Image(), { src: canvas.toDataURL() })
+      document.querySelector("[data-reader-target=host]").shadowRoot.querySelector(".reader-root").prepend(image)
+      image.decode().then(() => {
+        const box = image.getBoundingClientRect()
+        done([box.width, box.height, window.innerHeight])
+      })
+    JS
+    assert_operator height, :<=, viewport
+    assert_in_delta 10, height / width, 0.1
+  end
+
   def two_page_pdf
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
