@@ -7,6 +7,18 @@ final class EpubSkippedFileContentsImagePageTests: XCTestCase {
     private let pixel = Data(base64Encoded:
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")!
 
+    func testSavedContentsWithADeadRowAreParsedAgainOnce() {
+        let chapter = EbookFulltext.Chapter(index: 1, name: nil, sourcePath: "OEBPS/Text/title.xhtml", text: "x",
+            html: "<html><body/></html>", css: nil, charCount: 1, segments: nil)
+        var saved = EbookFulltext(jobId: "saved", bookTitle: nil, bookAuthor: nil, chapters: [chapter],
+            toc: [.init(title: "Title page", level: 1, chapterIndex: nil, children: [])])
+        saved.headingContentsChecked = true
+        saved.splitContentsChecked = true
+        XCTAssertTrue(EpubHeadingContents.isStale(saved))
+        saved.unplacedRowsChecked = true
+        XCTAssertFalse(EpubHeadingContents.isStale(saved), "A row the book itself leaves empty must not loop")
+    }
+
     func testImageOnlyTitlePageRowKeepsItsDocument() throws {
         func page(_ body: String, title: String = "Fixture") -> String {
             "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>\(title)</title></head><body>\(body)</body></html>"

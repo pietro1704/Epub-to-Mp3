@@ -42,8 +42,10 @@ enum EpubHeadingContents {
     }
 
     /// Rust's contents when it lists more files than the navigation does; `nil` otherwise.
-    static func skippedFileEntries(url: URL, chapters: [EbookFulltext.Chapter],
-                                   navigationCount: Int) -> [EbookFulltext.TocEntry]? {
+    /// `navigationChapters` places the rows Rust leaves without a chapter, such as a page that
+    /// holds only a picture: Rust has nothing to narrate there, but the reader still shows it.
+    static func skippedFileEntries(url: URL, chapters: [EbookFulltext.Chapter], navigationCount: Int,
+                                   navigationChapters: [String: Int]) -> [EbookFulltext.TocEntry]? {
         guard let metadata = metadata(url: url) else { return nil }
         var indices: [String: Int] = [:]
         for chapter in chapters {
@@ -55,7 +57,8 @@ enum EpubHeadingContents {
                     metadata.chapters.indices.contains(number - 1) ? metadata.chapters[number - 1] : nil
                 }
                 return .init(title: entry.title, level: entry.level,
-                             chapterIndex: source.flatMap { indices[EpubArchivePath.normalize($0.sourcePath)] },
+                             chapterIndex: source.flatMap { indices[EpubArchivePath.normalize($0.sourcePath)] }
+                                 ?? navigationChapters[entry.title],
                              children: place(entry.children ?? []))
             }
         }
@@ -85,11 +88,18 @@ enum EpubHeadingContents {
         return entries.count == metadata.toc.count ? entries : nil
     }
 
+    private static func hasUnplacedRow(_ entries: [EbookFulltext.TocEntry]) -> Bool {
+        entries.contains { $0.chapterIndex == nil || hasUnplacedRow($0.children) }
+    }
+
     /// A payload prepared before heading contents existed has to be parsed again.
     static func isStale(_ payload: EbookFulltext) -> Bool {
         let epubChapters = payload.chapters.filter { $0.html != nil && $0.sourcePath != nil }
         if payload.splitContentsChecked == nil,
            mayListSkippedFiles(chapterCount: epubChapters.count, contentsCount: count(payload.toc ?? [])) {
+            return true
+        }
+        if payload.unplacedRowsChecked == nil, !epubChapters.isEmpty, hasUnplacedRow(payload.toc ?? []) {
             return true
         }
         guard payload.headingContentsChecked == nil, (payload.toc?.count ?? 0) <= 1,
