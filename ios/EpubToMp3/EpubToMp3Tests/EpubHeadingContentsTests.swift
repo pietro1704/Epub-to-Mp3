@@ -66,6 +66,9 @@ final class EpubHeadingContentsTests: XCTestCase {
         defer { window.isHidden = true }
         harness.showChapter(0)
         harness.controller.view.layoutIfNeeded()
+        // The screen controller commits the page geometry on layout; the harness has no such controller.
+        harness.text.layoutCommittedViewport()
+        XCTAssertGreaterThan(harness.composition.scrollView.contentSize.height, harness.composition.scrollView.bounds.height)
         let rows = harness.document.tocRows
         XCTAssertEqual(rows.map(\.title), headings)
         let heading = try XCTUnwrap(rows.last?.heading)
