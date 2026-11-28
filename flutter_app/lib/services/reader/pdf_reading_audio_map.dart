@@ -1,6 +1,9 @@
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../models/ebook_fulltext.dart';
+import '../../models/reader_listening_position.dart';
+import '../playback/audio_player_interface.dart';
+import 'narration_switch_policy.dart';
 
 /// A place on the Rust narration axis: the chapter's position in the book and a Unicode-scalar
 /// offset inside its text.
@@ -239,3 +242,26 @@ Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
     await document.dispose();
   }
 }
+
+/// Where this book's audio is, as source positions the PDF reader can place on a page.
+Stream<ReaderListeningPosition> pdfNarrationPositions(
+  AudioPlayerInterface player,
+  String bookId,
+  List<FulltextChapter> chapters,
+) => player.position
+    .map((_) {
+      final playerIndex = player.currentIndexValue;
+      if (playerIndex == null || player.currentBookId != bookId) return null;
+      final queue = player.chapterIndexForPlayerIndex(playerIndex);
+      if (queue < 0 || queue >= player.chapters.length) return null;
+      final source = player.chapters[queue].index;
+      if (source < 0 || source >= chapters.length) return null;
+      return estimatedSentenceStart(
+        chapter: chapters[source],
+        position: source,
+        seconds: player.positionSeconds,
+        durationSeconds: player.durationSeconds,
+      );
+    })
+    .where((position) => position != null)
+    .cast<ReaderListeningPosition>();

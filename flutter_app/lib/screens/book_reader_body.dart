@@ -80,6 +80,17 @@ class _BookReaderBody extends ConsumerWidget {
               : await loadPdfReadingAudioMap(shown.path, book.chapters);
         },
         onListenFrom: onListenFrom,
+        followNarration:
+            Stream.fromFuture(ref.read(localFulltextCacheProvider).read(bookId))
+                .asyncExpand(
+                  (book) => book == null
+                      ? const Stream<ReaderListeningPosition>.empty()
+                      : pdfNarrationPositions(
+                          ref.read(globalAudioPlayerProvider),
+                          bookId,
+                          book.chapters,
+                        ),
+                ),
       );
     }
 

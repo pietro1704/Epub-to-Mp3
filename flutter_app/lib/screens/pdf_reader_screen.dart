@@ -49,6 +49,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.loadContents,
     this.loadNarration,
     this.onListenFrom,
+    this.followNarration,
   });
 
   final String bookId;
@@ -64,6 +65,9 @@ class PdfReaderScreen extends StatefulWidget {
   /// The page-to-narration map; Listen shows only once the book has been parsed for listening.
   final PdfNarrationLoader? loadNarration;
   final Future<void> Function(ReaderListeningPosition position)? onListenFrom;
+
+  /// Where the narration is; the reader turns to its page when the narrated page changes.
+  final Stream<ReaderListeningPosition>? followNarration;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -87,6 +91,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   String? _readerJourneyId;
   List<PdfContentsRow> _contents = const [];
   PdfReadingAudioMap? _narration;
+  StreamSubscription<ReaderListeningPosition>? _followSub;
+  int? _narratedPage;
 
   @override
   void initState() {
@@ -105,6 +111,30 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     }
     unawaited(_loadContents());
     unawaited(_loadNarration());
+    _followSub = widget.followNarration?.listen(_narrationMoved);
+  }
+
+  @override
+  void dispose() {
+    _followSub?.cancel();
+    super.dispose();
+  }
+
+  void _narrationMoved(ReaderListeningPosition position) {
+    final map = _narration;
+    if (map == null || !mounted) return;
+    final at = map.chapters.indexWhere((c) => c.index == position.chapterIndex);
+    if (at < 0) return;
+    final page = map.pageAt(
+      chapterPosition: at,
+      scalarOffset: position.textOffset,
+    );
+    // Only a change of the narrated page moves the reader, so a page the person turned to stays.
+    if (page == null || page == _narratedPage) return;
+    _narratedPage = page;
+    if (page + 1 == _page) return;
+    _pageChanged(page + 1);
+    unawaited(_goToPage(page + 1));
   }
 
   Future<void> _loadNarration() async {
