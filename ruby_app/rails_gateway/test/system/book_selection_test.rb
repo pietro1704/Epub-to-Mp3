@@ -82,17 +82,29 @@ class BookSelectionTest < ApplicationSystemTestCase
     assert_equal File.size(SAMPLE), byte_count
   end
 
+  test "a PDF is accepted into the queue as a book" do
+    visit root_path
+    assert_runtime_ready
+    page.execute_script(<<~JS)
+      const files = new DataTransfer()
+      files.items.add(new File(["%PDF-1.4\\n"], "story.pdf", {type: "application/pdf"}))
+      document.querySelector(".book-picker").dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: files}))
+    JS
+    assert_selector ".book-queue__item", text: "story"
+    assert_no_selector "[role=alert]", text: "files are supported"
+  end
+
   test "invalid files stay out, inspection errors stay visible and do not validate" do
     visit root_path
     assert_runtime_ready
     page.execute_script(<<~JS)
       const files = new DataTransfer()
-      files.items.add(new File(["pdf"], "unsupported.pdf"))
+      files.items.add(new File(["txt"], "unsupported.txt"))
       files.items.add(new File([new Blob([new Uint8Array(100 * 1024 * 1024 + 1)])], "large.epub"))
       files.items.add(new File(["invalid zip"], "broken.epub"))
       document.querySelector(".book-picker").dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: files}))
     JS
-    assert_selector "[role=alert]", text: "Only EPUB files are supported."
+    assert_selector "[role=alert]", text: "Only EPUB and PDF files are supported."
     assert_selector "[role=alert]", text: "File exceeds the 100 MB limit."
     assert_selector ".book-queue__item[data-status=error]", count: 1
     assert_selector ".book-queue__item [role=alert]"
@@ -151,11 +163,11 @@ class BookSelectionTest < ApplicationSystemTestCase
 
     page.execute_script(<<~JS)
       const files = new DataTransfer()
-      files.items.add(new File(["pdf"], "unsupported.pdf"))
+      files.items.add(new File(["txt"], "unsupported.txt"))
       files.items.add(new File([new Uint8Array(100 * 1024 * 1024 + 1)], "large.epub"))
       document.querySelector(".book-picker").dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: files}))
     JS
-    assert_selector "[role=alert]", text: "unsupported.pdf: Apenas arquivos EPUB são aceitos."
+    assert_selector "[role=alert]", text: "unsupported.txt: Apenas arquivos EPUB e PDF são aceitos."
     assert_selector "[role=alert]", text: "large.epub: O arquivo excede o limite de 100 MB."
     assert_ready_books 1
     assert_equal ids, queue_ids
