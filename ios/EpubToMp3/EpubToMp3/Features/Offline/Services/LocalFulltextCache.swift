@@ -109,6 +109,10 @@ enum LocalFulltextCache {
             return nil
         }
         guard !Task.isCancelled else { return nil }
+        // Text prepared before linked stylesheets were read lost the publisher's formatting.
+        guard !payload.chapters.contains(where: { chapter in
+            chapter.css == nil && chapter.html.map { !EpubFallbackResources.linkedStylesheetHrefs(in: $0).isEmpty } == true
+        }) else { return nil }
         retainInMemory(payload, bookId: bookId)
 
         // Repair a missing/corrupt primary only from a successfully decoded legacy payload.
