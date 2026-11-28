@@ -1,3 +1,5 @@
+import 'package:pdfrx/pdfrx.dart';
+
 import '../../models/ebook_fulltext.dart';
 
 /// A place on the Rust narration axis: the chapter's position in the book and a Unicode-scalar
@@ -218,5 +220,22 @@ class PdfReadingAudioMap {
       scalar++;
     }
     return _Folded(out.toString(), display, scalars);
+  }
+}
+
+/// Reads the text of every page of the PDF at [path] and places it on the narration of [chapters].
+Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
+  String path,
+  List<FulltextChapter> chapters,
+) async {
+  final document = await PdfDocument.openFile(path);
+  try {
+    final texts = <String>[];
+    for (final page in document.pages) {
+      texts.add((await page.loadText())?.fullText ?? '');
+    }
+    return PdfReadingAudioMap(chapters, texts);
+  } finally {
+    await document.dispose();
   }
 }

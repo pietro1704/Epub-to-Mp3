@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
+import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/models/reader_listening_position.dart';
+import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
 import 'package:flutter_app/screens/pdf_reader_screen.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -14,6 +17,43 @@ void main() {
     expect(initialPdfZoom(landscape: true, fitZoom: 0.4, coverZoom: 1.0), 1.0);
     expect(initialPdfZoom(landscape: false, fitZoom: 0.4, coverZoom: 1.0), 0.4);
   });
+
+  testWidgets(
+    'Listen from this page starts the narration at the page on screen',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'reader.pdf.page.book-a': 2});
+      final prefs = await SharedPreferences.getInstance();
+      const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+      const p2 = 'Segunda pagina continua a historia com novas frases.';
+      final map = PdfReadingAudioMap(
+        [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+        [p1, p2],
+      );
+      ReaderListeningPosition? started;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListenFrom: (position) async => started = position,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+      await tester.pumpAndSettle();
+
+      expect(started?.chapterIndex, 4);
+      expect(started?.textOffset, p1.length + 1);
+    },
+  );
 
   group('PDF reader routing', () {
     test('recognizes PDF extension case-insensitively', () {
