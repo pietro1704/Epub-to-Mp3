@@ -44,6 +44,7 @@ class RichReaderSurface extends StatefulWidget {
     this.onNextChapter,
     this.maxColumnWidth,
     this.onPreviousChapter,
+    this.onLinkTap,
     this.onVisibleTextOffset,
     this.onPlayFromHere,
     this.highlight,
@@ -64,6 +65,9 @@ this.onSetLanguage,
   final TextStyle bodyStyle, headingStyle;
   final VoidCallback? onCenterTap, onAutoHideChrome;
   final bool Function()? onNextChapter, onPreviousChapter;
+
+  /// A tapped link in the chapter, with its href.
+  final ValueChanged<String?>? onLinkTap;
 
   /// Width of the centered text column; the page and its edge zones keep the full width.
   final double? maxColumnWidth;
@@ -542,6 +546,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
         _document = ReaderHtmlChapterContent(
           html: widget.chapter.html!,
           css: widget.chapter.css,
+          onLinkTap: widget.onLinkTap,
           settings: widget.settings,
           bg: widget.background,
           fg: widget.foreground,

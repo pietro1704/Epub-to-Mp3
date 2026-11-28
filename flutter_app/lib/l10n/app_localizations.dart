@@ -1971,6 +1971,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not export the audio.'**
   String get manualExportFailed;
+
+  /// No description provided for @readerLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has no destination in the book.'**
+  String get readerLinkUnavailable;
 }
 
 class _AppLocalizationsDelegate

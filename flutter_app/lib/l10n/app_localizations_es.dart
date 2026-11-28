@@ -1099,4 +1099,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get manualExportFailed => 'No se pudo exportar el audio.';
+
+  @override
+  String get readerLinkUnavailable =>
+      'Este enlace no tiene destino en el libro.';
 }
