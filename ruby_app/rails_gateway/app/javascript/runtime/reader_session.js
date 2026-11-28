@@ -43,10 +43,16 @@ export class ReaderSession {
     Object.assign(this.state, {
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
-      phase: "loading", error: "", result: null, pageIndex: 0, query: "",
+      phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
       matchIndex: -1, followPaused: false,
     })
     this.notify()
+    if (/\.pdf$/i.test(book.file.name)) {
+      // A PDF is drawn page by page by the PDF view; it has no chapters to inspect.
+      Object.assign(this.state, { phase: "ready", pdf: book.file })
+      this.notify()
+      return
+    }
     try {
       const document = await this.inspect(book.file)
       if (revision !== this.revision) return
