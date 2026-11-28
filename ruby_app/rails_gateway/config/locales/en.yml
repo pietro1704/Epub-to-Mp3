@@ -99,6 +99,8 @@ en:
     searchNext: "Next match"
     readerFollowAudioLabel: "Follow audio"
     readerListenFromPage: "Listen from this page"
+    readerPlayFromPage: "Play from this page"
+    readerContinueAudio: "Continue audio"
     readerListenFromChapter: "Listen from this chapter"
     readerFollowAudioOn: "Following narration"
     readerFollowAudioOff: "Manual reading"

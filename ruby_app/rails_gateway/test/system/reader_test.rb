@@ -178,6 +178,38 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector "[data-reader-target=follow]", text: "Manual reading"
   end
 
+  test "listening from a page asks only when the highlighted audio is on another page" do
+    open_contract_book
+    uncheck "Follow audio"
+    page.execute_script("window.listenEvents = []; document.addEventListener('reader:listen', (event) => window.listenEvents.push(event.detail))")
+    send_playback("1", "narrated words")
+    assert_includes reader_text, "needle"
+
+    click_button "Listen from this page"
+    assert_button "Play from this page"
+    assert_equal 0, page.evaluate_script("window.listenEvents.length")
+    click_button "Continue audio"
+    assert_includes reader_text, "narrated words"
+    assert_no_button "Continue audio"
+    assert_equal 0, page.evaluate_script("window.listenEvents.length")
+
+    click_button "Listen from this page"
+    assert_no_button "Continue audio"
+    assert_equal 1, page.evaluate_script("window.listenEvents.length")
+  end
+
+  test "the play choice offers playing from the page being read" do
+    open_contract_book
+    uncheck "Follow audio"
+    page.execute_script("window.listenEvents = []; document.addEventListener('reader:listen', (event) => window.listenEvents.push(event.detail))")
+    send_playback("1", "narrated words")
+    click_button "Listen from this page"
+    click_button "Play from this page"
+    assert_no_button "Continue audio"
+    assert_equal 1, page.evaluate_script("window.listenEvents.length")
+    assert_includes page.evaluate_script("window.listenEvents[0].pageText"), "needle"
+  end
+
   test "an inspected document with no chapters presents the empty state" do
     visit root_path
     click_button "Use sample book"

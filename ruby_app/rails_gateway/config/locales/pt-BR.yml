@@ -99,6 +99,8 @@ pt-BR:
     searchNext: "Próxima ocorrência"
     readerFollowAudioLabel: "Seguir áudio"
     readerListenFromPage: "Ouvir desta página"
+    readerPlayFromPage: "Tocar desta página"
+    readerContinueAudio: "Continuar áudio"
     readerListenFromChapter: "Ouvir deste capítulo"
     readerFollowAudioOn: "Seguindo a narração"
     readerFollowAudioOff: "Leitura manual"

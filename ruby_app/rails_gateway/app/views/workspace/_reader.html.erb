@@ -40,6 +40,10 @@
         <span data-reader-target="follow"></span>
         <button type="button" data-action="reader#listenPage"><%= t('status.readerListenFromPage') %></button>
         <button type="button" data-action="reader#listen"><%= t('status.readerListenFromChapter') %></button>
+        <span data-reader-target="choice" hidden>
+          <button type="button" data-action="reader#playHere"><%= t('status.readerPlayFromPage') %></button>
+          <button type="button" data-action="reader#continueAudio"><%= t('status.readerContinueAudio') %></button>
+        </span>
       </div>
       <div class="reader__layout">
         <nav aria-label="<%= t('status.readerChaptersTitle') %>" class="reader__chapters" data-reader-target="chapters"></nav>
