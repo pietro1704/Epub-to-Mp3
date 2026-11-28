@@ -127,6 +127,12 @@ class ReaderDocumentGeometry {
         }
       }
       if (end <= start + 0.5) return const [];
+      // Nothing to show before the break (a blank line above a picture): the page
+      // starts at the break instead of turning into an empty page.
+      if (!fragments.any((f) => f.bottom > start + 0.5 && f.top < end - 0.5)) {
+        offsets[offsets.length - 1] = end;
+        continue;
+      }
       offsets.add(end);
     }
     return offsets;
