@@ -937,7 +937,10 @@ fn pdf_front_matter_is_named_in_the_book_language() {
                 &|| false,
             )
             .unwrap();
-            assert_eq!(book.chapters[0].name, expected, "{declared} outline={outline}");
+            assert_eq!(
+                book.chapters[0].name, expected,
+                "{declared} outline={outline}"
+            );
         }
     }
 }
