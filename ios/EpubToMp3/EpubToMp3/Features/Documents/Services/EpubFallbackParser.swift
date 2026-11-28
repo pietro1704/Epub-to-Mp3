@@ -52,9 +52,10 @@ enum EpubFallbackParser {
             guard let href = opfInfo.manifest[idref] else { continue }
             let chapterPath = EpubArchivePath.normalize(opfDir.isEmpty ? href : "\(opfDir)/\(href)")
             guard let htmlData = ZipReader.extract(member: chapterPath, from: url),
-                  let html = String(data: htmlData, encoding: .utf8) ?? String(data: htmlData, encoding: .isoLatin1) else {
+                  let source = String(data: htmlData, encoding: .utf8) ?? String(data: htmlData, encoding: .isoLatin1) else {
                 continue
             }
+            let html = EpubFallbackResources.inliningSvgPictures(source)
             let text = EpubFallbackText.stripHTML(html).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let title = navigationTitles[chapterPath] ?? EpubFallbackText.firstHeading(in: html) ?? L10n.fallbackChapterName(index)

@@ -113,6 +113,10 @@ enum LocalFulltextCache {
         guard !payload.chapters.contains(where: { chapter in
             chapter.css == nil && chapter.html.map { !EpubFallbackResources.linkedStylesheetHrefs(in: $0).isEmpty } == true
         }) else { return nil }
+        // So did pictures wrapped in SVG, which the HTML importer ignores.
+        guard !payload.chapters.contains(where: { chapter in
+            chapter.html.map { EpubFallbackResources.inliningSvgPictures($0) != $0 } == true
+        }) else { return nil }
         retainInMemory(payload, bookId: bookId)
 
         // Repair a missing/corrupt primary only from a successfully decoded legacy payload.
