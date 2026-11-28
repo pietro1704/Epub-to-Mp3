@@ -26,6 +26,7 @@ final class PlaybackObservation {
         let streamingChapter: (Int?) -> Void
         let structuralChange: () -> Void
         let pause: () -> Void
+        let checkStall: (_ now: TimeInterval) -> Void
         let resolveURL: (String?, String?, Int?) -> URL?
     }
     private let queueSession: PlaybackQueueSession
@@ -42,6 +43,21 @@ final class PlaybackObservation {
     private let sleepTimer: SleepPlaybackTimer
     private let actions: Actions
     private let speechAlignment = PlaybackSpeechAlignment()
+    private var stallWatch: Task<Void, Never>?
+    deinit { stallWatch?.cancel() }
+
+    /// Ends by itself once the queue is torn down.
+    private func watchForStalls() {
+        stallWatch?.cancel()
+        stallWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                self.actions.checkStall(ProcessInfo.processInfo.systemUptime)
+                if self.player == nil { return }
+            }
+        }
+    }
     init(queue: PlaybackQueueSession, segments: PlaybackSegmentSession, chapters: PlaybackChapterSession,
          seeking: PlaybackSeekExecution, navigation: ChapterNavigationDecision, journeys: PlaybackJourneyRecorder,
          resume: PlaybackResumeStore, retention: PlaybackArtifactRetention, clock: PlaybackClock, broadcast: PlaybackBroadcast,
@@ -121,6 +137,7 @@ final class PlaybackObservation {
     // MARK: Observers
 
     func attachObservers() {
+        watchForStalls()
         playbackClock.audioOutput.didMountQueue(for: snapshot?.jobId)
         queueSession.observe(time: { [weak self] in self?.observePlaybackTime($0, from: $1) },
             finished: { [weak self] in self?.handleFinishedItem($0) },
