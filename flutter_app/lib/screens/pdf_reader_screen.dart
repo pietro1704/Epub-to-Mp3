@@ -56,6 +56,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.followNarration,
     this.pausedAudio,
     this.resumeAudio,
+    this.highlight,
   });
 
   final String bookId;
@@ -79,6 +80,9 @@ class PdfReaderScreen extends StatefulWidget {
   final Future<PdfPausedAudio?> Function()? pausedAudio;
   final Future<void> Function()? resumeAudio;
 
+  /// Receives the narrated sentence as page text offsets (zero-based page, end exclusive), or null.
+  final ValueNotifier<PdfHighlight?>? highlight;
+
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
 }
@@ -90,6 +94,14 @@ double initialPdfZoom({
   required double fitZoom,
   required double coverZoom,
 }) => landscape ? coverZoom : fitZoom;
+
+/// The narrated sentence: its zero-based [page] and the page text characters [start]..[end).
+class PdfHighlight {
+  const PdfHighlight(this.page, this.start, this.end);
+  final int page;
+  final int start;
+  final int end;
+}
 
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
   late final PdfPageStore _pages = PdfPageStore(widget.prefs);
@@ -139,12 +151,38 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       chapterPosition: at,
       scalarOffset: position.textOffset,
     );
+    widget.highlight?.value = _sentence(map, at, position.textOffset);
     // Only a change of the narrated page moves the reader, so a page the person turned to stays.
     if (page == null || page == _narratedPage) return;
     _narratedPage = page;
     if (page + 1 == _page) return;
     _pageChanged(page + 1);
     unawaited(_goToPage(page + 1));
+  }
+
+  /// The sentence holding narration scalar [offset] of chapter [at], as characters of its page.
+  PdfHighlight? _sentence(PdfReadingAudioMap map, int at, int offset) {
+    final text = map.chapters[at].text.runes.toList();
+    if (offset < 0 || offset >= text.length) return null;
+    bool ends(int rune) => rune == 0x2E || rune == 0x21 || rune == 0x3F;
+    var start = offset;
+    while (start > 0 && !ends(text[start - 1])) {
+      start--;
+    }
+    var end = offset;
+    while (end < text.length && !ends(text[end])) {
+      end++;
+    }
+    if (end < text.length) end++;
+    while (start < end && text[start] <= 0x20) {
+      start++;
+    }
+    // The mapped glyphs are letters and digits: the closing mark follows the last one on the page.
+    final closed = end <= text.length && end > start && ends(text[end - 1]);
+    final shown = map.displayRange(chapterPosition: at, start: start, end: end);
+    return shown == null
+        ? null
+        : PdfHighlight(shown.page, shown.start, shown.end + (closed ? 1 : 0));
   }
 
   Future<void> _loadNarration() async {
