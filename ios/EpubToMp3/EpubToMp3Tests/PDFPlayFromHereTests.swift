@@ -35,6 +35,27 @@ final class PDFPlayFromHereTests: XCTestCase {
         XCTAssertTrue(narration.hasPrefix("Line 12 follows"), String(narration.prefix(40)))
     }
 
+    /// PDFKit may return the start and the end of a paragraph as one line, and its middle as the next.
+    func testALineHoldingBothEndsOfAParagraphIsHighlightedAndStartsWhereTouched() throws {
+        let before = (1...8).map { "Line \($0) keeps the boat close to the quiet shore." }
+        let after = (9...16).map { "Line \($0) follows the lantern across the silent bay." }
+        let middle = "The harbour bell rang twice before anyone moved."
+        let shown = (before + ["Hold fast. Stay by me.", middle] + after).joined(separator: "\n")
+        let narrated = (before + ["Hold fast. \(middle) Stay by me."] + after).joined(separator: "\n")
+        let map = try PDFReadingAudioMap(metadata: metadata(narrated), pageTexts: [shown])
+
+        for word in ["Hold", "fast", "harbour", "Stay", "me."] {
+            let found = map.displayRange(chapter: 0, range: (narrated as NSString).range(of: word))
+            let expected = (shown as NSString).range(of: word.trimmingCharacters(in: .punctuationCharacters))
+            XCTAssertEqual(found?.range, expected, word)
+        }
+        for word in ["Hold", "harbour", "Stay"] {
+            let anchor = try XCTUnwrap(map.playbackAnchor(page: 0, character: (shown as NSString).range(of: word).location))
+            let narration = String(String.UnicodeScalarView(narrated.unicodeScalars.dropFirst(anchor.sourceScalarOffset)))
+            XCTAssertTrue(narration.hasPrefix(word), "\(word): \(narration.prefix(30))")
+        }
+    }
+
     func testAPageThatDoesNotMatchTheNarrationStaysUnavailable() throws {
         let shown = (1...12).map { "Line \($0) belongs to a completely different story." }.joined(separator: "\n")
         let narrated = (1...12).map { "Line \($0) keeps the boat close to the quiet shore." }.joined(separator: "\n")
