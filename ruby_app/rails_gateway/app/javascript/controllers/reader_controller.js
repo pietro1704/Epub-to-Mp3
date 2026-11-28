@@ -31,7 +31,7 @@ export default class extends Controller {
   listenPage() {
     const { bookId, chapterIndex } = readerSession.state
     const pageText = this.hostTarget.shadowRoot?.textContent ?? ""
-    console.log("DIAG listenPage", JSON.stringify({ bookId, chapterIndex, pageText: pageText.length }))
+    (window.__diag ??= []).push(["listenPage", JSON.stringify({ bookId, chapterIndex, pageText: pageText.length })])
     document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex, pageText } }))
   }
   retry() { readerSession.retry() }

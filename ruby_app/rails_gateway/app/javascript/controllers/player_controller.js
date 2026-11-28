@@ -18,7 +18,7 @@ export default class extends Controller {
       publish: detail => this.publish(detail), render: () => this.render(),
     })
     this.listenRequest = ({ detail }) => {
-      console.log("DIAG reader:listen", JSON.stringify({ player: !!this.player, bookId: this.bookId, detailBook: detail.bookId, chapterIndex: detail.chapterIndex, pageText: (detail.pageText ?? "").length }))
+      (window.__diag ??= []).push(["reader:listen", JSON.stringify({ player: !!this.player, bookId: this.bookId, detailBook: detail.bookId, chapterIndex: detail.chapterIndex, pageText: (detail.pageText ?? "").length })])
       // The conversion may not have been submitted yet: only reject a different active book.
       if (this.bookId && detail.bookId !== this.bookId) return
       const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
