@@ -121,6 +121,60 @@ fn inspect_epub_json(bytes: &[u8]) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// A two-page text PDF built in memory; no fixture file and no private content.
+    fn synthetic_pdf() -> Vec<u8> {
+        let page = |content: u32| {
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents {content} 0 R >>")
+        };
+        let stream = |line: &str| {
+            let body = format!("BT /F1 18 Tf 72 700 Td ({line}) Tj ET");
+            format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len())
+        };
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".to_string(),
+            page(5),
+            page(6),
+            stream("The harbor was quiet at dawn."),
+            stream("Nobody answered the second bell."),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+        ];
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (number, object) in objects.iter().enumerate() {
+            offsets.push(pdf.len());
+            pdf.extend(format!("{} 0 obj\n{object}\nendobj\n", number + 1).bytes());
+        }
+        let start = pdf.len();
+        pdf.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).bytes());
+        for offset in offsets {
+            pdf.extend(format!("{offset:010} 00000 n \n").bytes());
+        }
+        pdf.extend(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .bytes(),
+        );
+        pdf
+    }
+
+    #[test]
+    fn inspects_a_text_pdf_into_page_addressed_chapters() {
+        let json = inspect_pdf_json(&synthetic_pdf(), "synthetic.pdf").expect("pdf");
+        let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+        let chapters = value["chapters"].as_array().expect("chapters");
+        assert_eq!(chapters[0]["sourcePath"], "page-1", "{value}");
+        let text: String = chapters
+            .iter()
+            .filter_map(|chapter| chapter["text"].as_str())
+            .collect();
+        assert!(text.contains("harbor was quiet"), "{text}");
+        assert!(text.contains("second bell"), "{text}");
+        assert_eq!(value["skippedPages"], 0);
+    }
+
     #[test]
     fn rejects_invalid_epub() {
         assert!(inspect_epub_json(b"not-an-epub").is_err());
