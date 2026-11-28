@@ -24,26 +24,35 @@ void main() {
 
   test('a running header and page number do not unmap the page', () {
     final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
-    final map = PdfReadingAudioMap([chapter], [
-      'Livro Titulo\n$_p1\n1',
-      'Livro Titulo\n$_p2\n2',
-      'Livro Titulo\n$_p3\n3',
-    ]);
+    final map = PdfReadingAudioMap(
+      [chapter],
+      [
+        'Livro Titulo\n$_p1\n1',
+        'Livro Titulo\n$_p2\n2',
+        'Livro Titulo\n$_p3\n3',
+      ],
+    );
     expect(map.anchor(0), isNotNull);
     expect(map.anchor(1)?.scalarOffset, _p1.length + 1);
     expect(map.anchor(2)?.scalarOffset, _p1.length + _p2.length + 2);
   });
 
-  test('a repeated paragraph resolves in page order, not to the first match', () {
-    const same = 'Texto repetido em duas paginas do mesmo capitulo.';
-    final chapter = _chapter(0, '$same $same', 1);
-    final map = PdfReadingAudioMap([chapter], [same, same]);
-    expect(map.anchor(1)?.scalarOffset, same.length + 1);
-  });
+  test(
+    'a repeated paragraph resolves in page order, not to the first match',
+    () {
+      const same = 'Texto repetido em duas paginas do mesmo capitulo.';
+      final chapter = _chapter(0, '$same $same', 1);
+      final map = PdfReadingAudioMap([chapter], [same, same]);
+      expect(map.anchor(1)?.scalarOffset, same.length + 1);
+    },
+  );
 
   test('a page whose text is not in the narration fails closed', () {
     final chapter = _chapter(0, _p1, 1);
-    final map = PdfReadingAudioMap([chapter], [_p1, 'Nada a ver com o capitulo narrado.']);
+    final map = PdfReadingAudioMap(
+      [chapter],
+      [_p1, 'Nada a ver com o capitulo narrado.'],
+    );
     expect(map.anchor(1), isNull);
     expect(map.playbackAnchor(1), isNull);
   });
@@ -68,5 +77,23 @@ void main() {
     final map = PdfReadingAudioMap([chapter], [_p1, _p2, _p3]);
     expect(map.pageAt(chapterPosition: 0, scalarOffset: 3), 0);
     expect(map.pageAt(chapterPosition: 0, scalarOffset: _p1.length + 5), 1);
+  });
+
+  test(
+    'an OCR-read page (no text layer) starts on itself, not on the next page',
+    () {
+      const ocr = 'Texto lido por reconhecimento optico na pagina escaneada.';
+      final chapter = _chapter(0, '$_p1 $ocr $_p3', 1);
+      final map = PdfReadingAudioMap([chapter], [_p1, '', _p3]);
+      expect(map.playbackAnchor(1)?.scalarOffset, _p1.length + 1);
+      expect(map.playbackAnchor(2)?.scalarOffset, _p1.length + ocr.length + 2);
+    },
+  );
+
+  test('a trailing OCR page of a chapter starts after the last text page', () {
+    const ocr = 'Ultima pagina escaneada do capitulo lida por OCR aqui.';
+    final chapter = _chapter(0, '$_p1 $ocr', 1);
+    final map = PdfReadingAudioMap([chapter], [_p1, '']);
+    expect(map.playbackAnchor(1)?.scalarOffset, _p1.length + 1);
   });
 }
