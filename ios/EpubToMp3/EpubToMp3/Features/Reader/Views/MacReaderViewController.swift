@@ -300,14 +300,18 @@ final class MacReaderViewController: NSViewController {
         onChromeChanged(chromeHidden)
     }
 
-    private lazy var textPresentation: MacReaderTextPresentation = MacReaderTextPresentation(
-        document: document, composition: composition, settings: settings, location: player.location, renderer: preparedRenderer,
-        initialPositionScheduler: initialPositionScheduler, stageObserver: openStageObserver, reducesMotion: reducesMotion,
-        repaintSavedHighlights: { [weak self] in self?.annotations.repaintSavedHighlights(chapterIndex: $0) },
-        prepareChapterProjection: { [weak self] in self?.bookLoad.prepareChapterProjection(bookID: $0, ordinal: $1) },
-        selectCurrentTOCRow: { [weak self] in self?.contentsPresentation.selectCurrentTOCRow() },
-        closeReader: { [weak self] in self?.onClose() }
-    )
+    private lazy var textPresentation: MacReaderTextPresentation = {
+        let presentation = MacReaderTextPresentation(
+            document: document, composition: composition, settings: settings, location: player.location,
+            renderer: preparedRenderer, initialPositionScheduler: initialPositionScheduler,
+            stageObserver: openStageObserver, reducesMotion: reducesMotion,
+            repaintSavedHighlights: { [weak self] in self?.annotations.repaintSavedHighlights(chapterIndex: $0) },
+            prepareChapterProjection: { [weak self] in self?.bookLoad.prepareChapterProjection(bookID: $0, ordinal: $1) },
+            selectCurrentTOCRow: { [weak self] in self?.contentsPresentation.selectCurrentTOCRow() },
+            closeReader: { [weak self] in self?.onClose() })
+        presentation.onChapterShown = { [weak self] in self?.narrationFollowing.chapterShown() }
+        return presentation
+    }()
     private func applyCurrentReaderTheme() {
         guard isViewLoaded else { return }
         textPresentation.applyCurrentReaderTheme()

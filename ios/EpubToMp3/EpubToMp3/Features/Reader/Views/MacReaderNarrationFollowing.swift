@@ -120,6 +120,14 @@ final class MacReaderNarrationFollowing {
         player.readerPairing.release(owner: ObjectIdentifier(self))
     }
 
+    /// The reader replaced the chapter. From the same scroll offset no viewport notification follows, and the
+    /// pairing must change even without user input: Play reads it to decide where to listen.
+    func chapterShown() {
+        guard !follower.isRevealing, document.hasRestoredInitialPosition, !document.isRestoringInitialPosition else { return }
+        viewportMoved()
+        refresh()
+    }
+
     /// Publishes the pairing and follows the narration when it left the visible area.
     func refresh() {
         guard isObserving else { return }

@@ -45,6 +45,8 @@ final class MacReaderTextPresentation {
     private let prepareChapterProjection: (String, Int) -> Void
     private let selectCurrentTOCRow: () -> Void
     private let closeReader: () -> Void
+    /// A chapter shown from the same scroll offset moves no viewport, so it must be announced.
+    var onChapterShown: () -> Void = {}
     private let observeOpenStage: (String) -> Void
     private var settingsCancellables: Set<AnyCancellable> = []
     private lazy var pageMask: MacReaderPageMaskView = {
@@ -286,6 +288,7 @@ final class MacReaderTextPresentation {
         composition.setFootnotesAvailable(chapter.footnotes?.isEmpty == false)
         ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: 0, defaults: location.defaults)
         if let bookID = currentBookId { prepareChapterProjection(bookID, index) }
+        onChapterShown()
     }
 
     private func chapter(at ordinal: Int) -> EbookFulltext.Chapter? { document.chapter(at: ordinal) }
