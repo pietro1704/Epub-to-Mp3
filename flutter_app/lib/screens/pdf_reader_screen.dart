@@ -93,6 +93,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   PdfReadingAudioMap? _narration;
   StreamSubscription<ReaderListeningPosition>? _followSub;
   int? _narratedPage;
+  int? _highlightPage;
+  List<PdfRect> _highlightRects = const [];
 
   @override
   void initState() {
@@ -125,6 +127,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (map == null || !mounted) return;
     final at = map.chapters.indexWhere((c) => c.index == position.chapterIndex);
     if (at < 0) return;
+    unawaited(_highlight(map, at, position.textOffset));
     final page = map.pageAt(
       chapterPosition: at,
       scalarOffset: position.textOffset,
@@ -164,6 +167,43 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       if (mounted && rows.isNotEmpty) setState(() => _contents = rows);
     } catch (_) {
       // No contents list is the same as a book without one.
+    }
+  }
+
+  /// Marks the sentence being narrated on its page.
+  Future<void> _highlight(PdfReadingAudioMap map, int at, int offset) async {
+    try {
+      final end = narratedSentenceEnd(map.chapters[at].text, offset);
+      final range = map.displayRange(
+        chapterPosition: at,
+        start: offset,
+        end: end,
+      );
+      if (range == null || !_controller.isReady) return;
+      final text = await _controller.document.pages[range.page].loadText();
+      if (text == null || !mounted) return;
+      final last = range.end.clamp(0, text.charRects.length);
+      _highlightPage = range.page + 1;
+      _highlightRects = text.charRects.sublist(
+        range.start.clamp(0, last),
+        last,
+      );
+      _controller.invalidate();
+    } catch (_) {
+      // No highlight is the same as a page the narration does not map to.
+    }
+  }
+
+  void _paintHighlight(Canvas canvas, Rect pageRect, PdfPage page) {
+    if (page.pageNumber != _highlightPage) return;
+    final paint = Paint()..color = Colors.orange.withAlpha(110);
+    for (final bounds in _highlightRects) {
+      canvas.drawRect(
+        bounds
+            .toRect(page: page, scaledPageSize: pageRect.size)
+            .translate(pageRect.left, pageRect.top),
+        paint,
+      );
     }
   }
 
@@ -253,6 +293,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               fitZoom: fitZoom,
               coverZoom: coverZoom,
             ),
+        pagePaintCallbacks: [_paintHighlight],
         onPageChanged: (page) {
           if (page != null) _pageChanged(page);
         },

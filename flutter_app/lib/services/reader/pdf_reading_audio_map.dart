@@ -365,3 +365,19 @@ Stream<ReaderListeningPosition> pdfNarrationPositions(
     })
     .where((position) => position != null)
     .cast<ReaderListeningPosition>();
+
+/// Where the sentence narrated at scalar [start] of [text] ends (a scalar offset, exclusive): the
+/// next `.`, `!`, `?` or `…` followed by whitespace or the end of the text.
+int narratedSentenceEnd(String text, int start) {
+  final runes = text.runes.toList();
+  for (var i = start < 0 ? 0 : start; i < runes.length; i++) {
+    final stop = '.!?…'.runes.contains(runes[i]);
+    if (!stop) continue;
+    final next = i + 1;
+    if (next >= runes.length ||
+        String.fromCharCode(runes[next]).trim().isEmpty) {
+      return next;
+    }
+  }
+  return runes.length;
+}
