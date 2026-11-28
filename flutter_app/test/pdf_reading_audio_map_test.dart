@@ -128,4 +128,31 @@ void main() {
     );
     expect(map.anchor(0), isNull);
   });
+
+  test('a narrated range resolves to its page and the characters shown there', () {
+    final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
+    final map = PdfReadingAudioMap(
+      [chapter],
+      [
+        'Livro Titulo\n$_p1\n1',
+        'Livro Titulo\n$_p2\n2',
+        'Livro Titulo\n$_p3\n3',
+      ],
+    );
+    final start = _p1.length + 1;
+    final range = map.displayRange(
+      chapterPosition: 0,
+      start: start,
+      end: start + 'Segunda pagina'.length,
+    );
+    expect(range?.page, 1);
+    // The page text starts with the running header line, which narration omits.
+    expect(range?.start, 'Livro Titulo\n'.length);
+    expect(range?.end, 'Livro Titulo\n'.length + 'Segunda pagina'.length);
+  });
+
+  test('a narrated range outside every mapped page has no display range', () {
+    final map = PdfReadingAudioMap([_chapter(0, _p1, 1)], [_p1]);
+    expect(map.displayRange(chapterPosition: 0, start: 999, end: 1010), isNull);
+  });
 }
