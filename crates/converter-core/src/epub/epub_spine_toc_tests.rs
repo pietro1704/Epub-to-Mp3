@@ -223,3 +223,34 @@ fn separate_untoc_file_is_not_shallower_than_the_toc_entry_above() {
         b.chapters.iter().map(|c| c.level).collect::<Vec<_>>()
     );
 }
+
+/// A single spine item whose navigation lists only the book: the contents come from the
+/// headings in the text, as anchors inside the one chapter of the file (no chapter shares a
+/// source path, which clients rely on).
+#[test]
+fn single_file_without_chapter_division_builds_contents_from_heading_anchors() {
+    let body = format!(
+        "<h2>Capítulo 1</h2><p>{BODY}</p><h2>Capítulo 2</h2><p>{BODY}</p><h2>Capítulo 3</h2><p>{BODY}</p>"
+    );
+    let b = parsed(book(&[("all", &body)], &[("Livro", "all.xhtml")], &[]));
+    assert_eq!(b.chapters.len(), 1, "one chapter per file");
+    let toc: Vec<&str> = b.toc.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(toc, ["Capítulo 1", "Capítulo 2", "Capítulo 3"], "{toc:?}");
+    let chapter = &b.chapters[0];
+    let text: Vec<char> = chapter.text.chars().collect();
+    for item in &b.toc {
+        let (file, fragment) = item.href.split_once('#').expect("anchored href");
+        assert_eq!(file, chapter.source_path);
+        let offset = chapter
+            .anchors
+            .iter()
+            .find(|(id, _)| id == fragment)
+            .unwrap_or_else(|| panic!("no anchor for {}", item.href))
+            .1;
+        let at: String = text[offset..]
+            .iter()
+            .take(item.title.chars().count())
+            .collect();
+        assert_eq!(at, item.title, "anchor must point at the heading text");
+    }
+}
