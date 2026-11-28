@@ -346,6 +346,73 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertTrue(resumed)
     }
 
+    /// REMOTE-JUMP-LOSES-FOLLOW on a PDF: after the user turned to another page, a media-key chapter change and a
+    /// remote skip must turn the PDF back to the narrated page.
+    func testMediaControlJumpsAfterAManualPDFPageChangeResumeFollowing() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First page", body: "First readable passage for narration."),
+            (heading: "Second page", body: "Second readable passage for narration."),
+            (heading: "Third page", body: "Third readable passage for narration.")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        pdf.displayMode = .singlePage
+        pdf.layoutDocumentView()
+        let input = UserInput()
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { _ in }, isUserInput: { input.active })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+        let document = try XCTUnwrap(pdf.document)
+        func page() -> Int? { pdf.currentPage.map { document.index(for: $0) } }
+        let player = harness.player, id = harness.id
+        func turnByHand(to index: Int) async throws {
+            input.active = true
+            pdf.go(to: try XCTUnwrap(document.page(at: index)))
+            try await Task.sleep(nanoseconds: 600_000_000)
+            input.active = false
+        }
+        UserDefaults.standard.set(id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        UserDefaults.standard.set(0, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        player.services.navigation.rememberReaderPlaybackAnchor()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("follow-pdf-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let entries = try (1...3).map { index -> String in
+            let url = folder.appendingPathComponent("\(index).wav")
+            try Self.silentWAV(seconds: 30).write(to: url)
+            return "{\"index\":\(index),\"status\":\"completed\",\"downloadUrl\":\"\(url.absoluteString)\",\"textOffset\":0}"
+        }.joined(separator: ",")
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data(
+            "{\"jobId\":\"\(id)\",\"state\":\"finished\",\"chapterIndexBase\":1,\"chapterProgress\":[\(entries)]}".utf8)))
+        player.services.observation.publishCurrentChapter()
+        player.playbackPlayingChanged(true)
+        let paired = await eventually { page() == 0 && player.readerPairing.isPaired }
+        XCTAssertTrue(paired, "page \(String(describing: page())), player \(player.currentChapterIndex)")
+
+        try await turnByHand(to: 2)
+        XCTAssertTrue(following.isSuspended)
+        XCTAssertEqual(page(), 2)
+
+        player.services.system.handleTrackCommand(forward: true)
+        player.playbackPlayingChanged(true)
+        let followed = await eventually { page() == 1 && player.readerPairing.isPaired }
+        XCTAssertTrue(followed, "page \(String(describing: page())), player \(player.currentChapterIndex), "
+            + "suspended \(following.isSuspended)")
+
+        try await turnByHand(to: 0)
+        XCTAssertTrue(following.isSuspended, "The second manual page change suspends following")
+        player.skip(by: 15)
+        let refollowed = await eventually { page() == 1 && player.readerPairing.isPaired }
+        XCTAssertTrue(refollowed, "page \(String(describing: page())), position \(player.positionSeconds), "
+            + "suspended \(following.isSuspended)")
+    }
+
     /// MAC-PDF-NARRATION-HIGHLIGHT: iOS paints the narrated passage on the PDF page; the Mac reader painted nothing.
     func testPDFReaderHighlightsTheNarratedPassageOnlyWhileFollowAudioIsEnabled() async throws {
         let harness = try NativeReaderTestHarness(chapters: [])
