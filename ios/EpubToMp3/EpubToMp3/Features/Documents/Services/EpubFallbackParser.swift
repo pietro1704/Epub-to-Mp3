@@ -90,10 +90,15 @@ enum EpubFallbackParser {
         let askRust = EpubHeadingContents.applies(to: navigation)
         var rustContents = askRust ? EpubHeadingContents.entries(url: url, chapters: chapters) : nil
         let navigationCount = EpubHeadingContents.count(navigation)
+        let navigationChapters = navigationTitles.reduce(into: [String: Int]()) { result, entry in
+            guard let index = chapterIndices[entry.key] else { return }
+            result[entry.value] = min(index, result[entry.value] ?? index)
+        }
         if rustContents == nil, !navigation.isEmpty,
            EpubHeadingContents.mayListSkippedFiles(chapterCount: chapters.count, contentsCount: navigationCount),
            let listed = EpubHeadingContents.skippedFileEntries(url: url, chapters: chapters,
-                                                              navigationCount: navigationCount) {
+                                                              navigationCount: navigationCount,
+                                                              navigationChapters: navigationChapters) {
             rustContents = listed
             // A file the navigation does not name takes the name it has in the contents.
             func rename(_ entries: [EbookFulltext.TocEntry]) {
@@ -116,6 +121,7 @@ enum EpubFallbackParser {
         )
         if askRust { fulltext.headingContentsChecked = true }
         fulltext.splitContentsChecked = true
+        fulltext.unplacedRowsChecked = true
         return fulltext
     }
 

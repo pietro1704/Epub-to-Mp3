@@ -347,6 +347,8 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     var headingContentsChecked: Bool? = nil
     /// True once the parser knew about chapter files the navigation skips.
     var splitContentsChecked: Bool? = nil
+    /// Set once rows without a Rust chapter were placed through the book's navigation.
+    var unplacedRowsChecked: Bool? = nil
 
     init(
         jobId: String,
@@ -374,6 +376,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
                                  chapters: renamed, toc: toc)
         copy.headingContentsChecked = headingContentsChecked
         copy.splitContentsChecked = splitContentsChecked
+        copy.unplacedRowsChecked = unplacedRowsChecked
         return copy
     }
 }
