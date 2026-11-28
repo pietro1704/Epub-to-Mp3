@@ -25,6 +25,8 @@ import 'reader_narration_menu.dart';
 import '../screens/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
+import '../features/reader/reader_link_resolver.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'reader_toc_rows.dart';
 import 'reader_toc_audio_state.dart';
@@ -263,6 +265,32 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     return chapters[clamped];
   }
 
+  void _openLink(String? href, FulltextChapter chapter) {
+    final destination = ReaderLinkResolver.destination(
+      href,
+      currentChapter: chapter,
+      chapters: widget.fulltext.chapters,
+    );
+    switch (destination) {
+      case ReaderLinkExternal(:final uri):
+        unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+      case ReaderLinkChapter(:final position, :final fragment):
+        final target = widget.fulltext.chapters[position];
+        final offset = fragment == null ? null : target.anchors?[fragment];
+        setState(() {
+          _currentChapterIndex = position;
+          _requestedSourceOffset = offset;
+        });
+        _savePosition();
+      case ReaderLinkUnresolved():
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.readerLinkUnavailable),
+          ),
+        );
+    }
+  }
+
   bool advanceToNextChapter() {
     final next = _currentChapterIndex + 1;
     if (next >= widget.fulltext.chapters.length) {
@@ -444,6 +472,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                       : 0),
               bookId: widget.bookId,
               chapterPosition: _currentChapterIndex,
+              onLinkTap: (href) => _openLink(href, chapter),
               onPlayFromHere: widget.onListenFrom == null
                   ? null
                   : (utf16) => _playFromHere(chapter, utf16),

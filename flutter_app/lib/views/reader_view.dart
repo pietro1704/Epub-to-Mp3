@@ -62,6 +62,9 @@ class ReaderView extends ConsumerStatefulWidget {
   final ChapterStepCallback? onAdvanceChapter;
   final ChapterStepCallback? onPreviousChapter;
 
+  /// A tapped link in the chapter, with its href.
+  final ValueChanged<String?>? onLinkTap;
+
   /// Called when the user taps the center zone of the reader. Used by
   /// the hosting screen to toggle chrome visibility (AppBar + player bar).
   final VoidCallback? onCenterTap;
@@ -87,6 +90,7 @@ class ReaderView extends ConsumerStatefulWidget {
     this.onJumpToSentence,
     this.onAdvanceChapter,
     this.onPreviousChapter,
+    this.onLinkTap,
     this.onCenterTap,
     this.onAutoHideChrome,
   });
@@ -320,6 +324,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
               onAutoHideChrome: widget.onAutoHideChrome,
               onNextChapter: widget.onAdvanceChapter,
               onPreviousChapter: widget.onPreviousChapter,
+              onLinkTap: widget.onLinkTap,
               followNarration: settings.readerAutoScroll,
               pairRequest: ref.watch(readerPairRequestProvider),
               onPairedChanged: (paired) =>

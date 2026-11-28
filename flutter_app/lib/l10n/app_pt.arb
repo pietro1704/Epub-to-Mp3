@@ -354,5 +354,6 @@
   "manualExportChooseFolder": "Escolher pasta",
   "manualExportDone": "{count, plural, =1{1 arquivo exportado.} other{{count} arquivos exportados.}}",
   "@manualExportDone": { "placeholders": { "count": { "type": "int" } } },
-  "manualExportFailed": "Não foi possível exportar o áudio."
+  "manualExportFailed": "Não foi possível exportar o áudio.",
+  "readerLinkUnavailable": "Este link não tem destino no livro."
 }
