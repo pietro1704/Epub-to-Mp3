@@ -176,6 +176,8 @@ final class AudioPlayer: ObservableObject {
     var usesSegmentQueue: Bool { isSegmentMode }
     var hasPendingAutoplay: Bool { pendingAutoPlay }
     var pendingPlaybackResumePosition: TimeInterval? { pendingSegmentResumePosition }
+    var stallDiagnostic = PlaybackStallDiagnostic()
+    func checkPlaybackStall(now: TimeInterval) {}
     func playbackSnapshotChanged(_ value: JobSnapshot?) { snapshot = value }
     func playbackPlayingChanged(_ value: Bool) {
         if !value { playbackClock.audioOutput.clear() }
