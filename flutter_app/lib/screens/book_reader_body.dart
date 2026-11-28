@@ -110,17 +110,11 @@ class _BookReaderBody extends ConsumerWidget {
           );
         },
         resumeAudio: () => ref.read(globalAudioPlayerProvider).play(),
-        followNarration:
-            Stream.fromFuture(ref.read(localFulltextCacheProvider).read(bookId))
-                .asyncExpand(
-                  (book) => book == null
-                      ? const Stream<ReaderListeningPosition>.empty()
-                      : pdfNarrationPositions(
-                          ref.read(globalAudioPlayerProvider),
-                          bookId,
-                          book.chapters,
-                        ),
-                ),
+        followNarration: pdfFollowPositions(
+          ref.read(globalAudioPlayerProvider),
+          bookId,
+          () => ref.read(localFulltextCacheProvider).read(bookId),
+        ),
       );
     }
 
