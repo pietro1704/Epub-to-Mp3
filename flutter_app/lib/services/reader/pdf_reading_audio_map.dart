@@ -1,0 +1,221 @@
+import '../../models/ebook_fulltext.dart';
+
+/// A place on the Rust narration axis: the chapter's position in the book and a Unicode-scalar
+/// offset inside its text.
+class PdfNarrationAnchor {
+  const PdfNarrationAnchor(this.chapterPosition, this.scalarOffset);
+  final int chapterPosition;
+  final int scalarOffset;
+}
+
+class _Folded {
+  _Folded(this.text, this.displayOffsets, this.scalarOffsets);
+  final String text;
+
+  /// Per folded unit: its UTF-16 offset in the source string.
+  final List<int> displayOffsets;
+
+  /// Per folded unit: its Unicode-scalar offset in the source string.
+  final List<int> scalarOffsets;
+}
+
+class _Page {
+  _Page(this.chapterPosition, this.displayOffsets, this.scalarOffsets);
+  final int chapterPosition;
+  final List<int> displayOffsets;
+  final List<int> scalarOffsets;
+}
+
+/// Places the pages of a PDF on the narration axis of the shared Rust chapters (a chapter's
+/// `sourcePath` is `page-N`, its first page). Matching is literal and ordered across pages, so a
+/// repeated paragraph cannot resolve to an earlier occurrence; an unmatched page fails closed.
+/// Mirrors the Apple `PDFReadingAudioMap`.
+class PdfReadingAudioMap {
+  PdfReadingAudioMap(this.chapters, List<String> pageTexts) {
+    for (var position = 0; position < chapters.length; position++) {
+      final start = _startPage(chapters[position]);
+      if (start == null || start >= pageTexts.length) continue;
+      var end = pageTexts.length;
+      for (var next = position + 1; next < chapters.length; next++) {
+        final nextStart = _startPage(chapters[next]);
+        if (nextStart != null) {
+          end = nextStart.clamp(0, pageTexts.length);
+          break;
+        }
+      }
+      if (end <= start) continue;
+      final canonical = _fold(chapters[position].text);
+      var cursor = 0;
+      for (var page = start; page < end; page++) {
+        final found = _locate(pageTexts[page], canonical, cursor);
+        if (found == null) continue;
+        _pages[page] = _Page(
+          position,
+          found.$1.displayOffsets,
+          found.$2.map((unit) => canonical.scalarOffsets[unit]).toList(),
+        );
+        cursor = found.$2.last + 1;
+      }
+    }
+    for (var page = 0; page < pageTexts.length; page++) {
+      if (_fold(pageTexts[page]).text.isEmpty) _textless.add(page);
+    }
+  }
+
+  final List<FulltextChapter> chapters;
+  final Map<int, _Page> _pages = {};
+  final Set<int> _textless = {};
+
+  static int? _startPage(FulltextChapter chapter) {
+    final path = chapter.sourcePath;
+    if (path == null || !path.startsWith('page-')) return null;
+    final number = int.tryParse(path.substring(5));
+    return number == null || number < 1 ? null : number - 1;
+  }
+
+  /// The narration position of [character] (a UTF-16 offset in the page text), or null when the
+  /// page does not match the narration.
+  PdfNarrationAnchor? anchor(int page, {int character = 0}) {
+    final mapped = _pages[page];
+    if (mapped == null || mapped.displayOffsets.isEmpty) return null;
+    var index = mapped.displayOffsets.indexWhere(
+      (offset) => offset >= (character < 0 ? 0 : character),
+    );
+    if (index < 0) index = mapped.displayOffsets.length - 1;
+    return PdfNarrationAnchor(
+      mapped.chapterPosition,
+      mapped.scalarOffsets[index],
+    );
+  }
+
+  /// Where "listen" starts for the page on screen: text-less pages are passed over, while a page
+  /// whose text does not match the narration still fails closed.
+  PdfNarrationAnchor? playbackAnchor(int page, {int character = 0}) {
+    var target = page;
+    while (_textless.contains(target)) {
+      target++;
+    }
+    return anchor(target, character: target == page ? character : 0);
+  }
+
+  /// The page holding narration offset [scalarOffset] of the chapter at [chapterPosition].
+  int? pageAt({required int chapterPosition, required int scalarOffset}) {
+    int? last;
+    final pages = _pages.keys.toList()..sort();
+    for (final page in pages) {
+      final mapped = _pages[page]!;
+      if (mapped.chapterPosition != chapterPosition) continue;
+      if (mapped.scalarOffsets.any((offset) => offset >= scalarOffset))
+        return page;
+      last = page;
+    }
+    return last;
+  }
+
+  static (_Folded, List<int>)? _locate(
+    String page,
+    _Folded narration,
+    int cursor,
+  ) {
+    final candidates = _candidates(page);
+    for (var attempt = 0; attempt < candidates.length; attempt++) {
+      final shown = _fold(candidates[attempt]);
+      // A trimmed leftover such as a lone page number would match anywhere.
+      if (shown.text.length < (attempt == 0 ? 1 : 8)) continue;
+      final at = narration.text.indexOf(shown.text, cursor);
+      if (at < 0) continue;
+      return (shown, [for (var i = 0; i < shown.text.length; i++) at + i]);
+    }
+    return null;
+  }
+
+  /// The page as shown, then without layout slugs and a repeated first or last line.
+  static List<String> _candidates(String page) {
+    final lines = page.split('\n');
+    final filled = [
+      for (var i = 0; i < lines.length; i++)
+        if (lines[i].trim().isNotEmpty) i,
+    ];
+    bool slug(int i) {
+      final lower = lines[i].toLowerCase();
+      return lower.contains('.indd') || lower.contains('.qxd');
+    }
+
+    final slugs = {
+      for (final i in filled)
+        if (slug(i)) i,
+    };
+    final content = filled.where((i) => !slugs.contains(i)).toList();
+    if (content.isEmpty) return [page];
+    final first = content.first, last = content.last;
+    return [
+      page,
+      for (final edges in [
+        <int>[],
+        [last],
+        [first],
+        [first, last],
+      ])
+        [
+          for (var i = 0; i < lines.length; i++)
+            slugs.contains(i) || edges.contains(i)
+                ? ' ' * lines[i].length
+                : lines[i],
+        ].join('\n'),
+    ];
+  }
+
+  static const _accents = {
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ñ': 'n',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+  };
+  static final _keep = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+  static _Folded _fold(String text) {
+    final out = StringBuffer();
+    final display = <int>[], scalars = <int>[];
+    var offset = 0, scalar = 0;
+    for (final rune in text.runes) {
+      final shown = String.fromCharCode(rune);
+      final lower = shown.toLowerCase();
+      final folded = _accents[lower] ?? lower;
+      for (final unit in folded.runes) {
+        final piece = String.fromCharCode(unit);
+        if (!_keep.hasMatch(piece)) continue;
+        out.write(piece);
+        for (var i = 0; i < piece.length; i++) {
+          display.add(offset);
+          scalars.add(scalar);
+        }
+      }
+      offset += shown.length;
+      scalar++;
+    }
+    return _Folded(out.toString(), display, scalars);
+  }
+}

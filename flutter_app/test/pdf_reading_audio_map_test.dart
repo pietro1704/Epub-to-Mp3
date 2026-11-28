@@ -1,0 +1,72 @@
+// Parity with the Apple PDFReadingAudioMap: pages of the PDF viewer are placed on the
+// narration axis of the shared Rust chapters, so listening can start at a page.
+
+import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+FulltextChapter _chapter(int index, String text, int startPage) =>
+    FulltextChapter(index: index, text: text, sourcePath: 'page-$startPage');
+
+const _p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+const _p2 = 'Segunda pagina continua a historia com novas frases.';
+const _p3 = 'Terceira pagina termina o capitulo com um final.';
+
+void main() {
+  test('each page maps to its start inside the chapter text', () {
+    final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
+    final map = PdfReadingAudioMap([chapter], [_p1, _p2, _p3]);
+    expect(map.anchor(0)?.scalarOffset, 0);
+    expect(map.anchor(1)?.scalarOffset, _p1.length + 1);
+    expect(map.anchor(2)?.scalarOffset, _p1.length + _p2.length + 2);
+    expect(map.anchor(1)?.chapterPosition, 0);
+  });
+
+  test('a running header and page number do not unmap the page', () {
+    final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
+    final map = PdfReadingAudioMap([chapter], [
+      'Livro Titulo\n$_p1\n1',
+      'Livro Titulo\n$_p2\n2',
+      'Livro Titulo\n$_p3\n3',
+    ]);
+    expect(map.anchor(0), isNotNull);
+    expect(map.anchor(1)?.scalarOffset, _p1.length + 1);
+    expect(map.anchor(2)?.scalarOffset, _p1.length + _p2.length + 2);
+  });
+
+  test('a repeated paragraph resolves in page order, not to the first match', () {
+    const same = 'Texto repetido em duas paginas do mesmo capitulo.';
+    final chapter = _chapter(0, '$same $same', 1);
+    final map = PdfReadingAudioMap([chapter], [same, same]);
+    expect(map.anchor(1)?.scalarOffset, same.length + 1);
+  });
+
+  test('a page whose text is not in the narration fails closed', () {
+    final chapter = _chapter(0, _p1, 1);
+    final map = PdfReadingAudioMap([chapter], [_p1, 'Nada a ver com o capitulo narrado.']);
+    expect(map.anchor(1), isNull);
+    expect(map.playbackAnchor(1), isNull);
+  });
+
+  test('listening from a textless page starts at the next page with text', () {
+    final chapter = _chapter(0, '$_p1 $_p2', 1);
+    final map = PdfReadingAudioMap([chapter], [_p1, '  ', _p2]);
+    expect(map.playbackAnchor(1)?.scalarOffset, _p1.length + 1);
+  });
+
+  test('chapters keep their own pages', () {
+    final map = PdfReadingAudioMap(
+      [_chapter(0, '$_p1 $_p2', 1), _chapter(1, _p3, 3)],
+      [_p1, _p2, _p3],
+    );
+    expect(map.anchor(2)?.chapterPosition, 1);
+    expect(map.anchor(2)?.scalarOffset, 0);
+  });
+
+  test('a narration offset resolves to the page that holds it', () {
+    final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
+    final map = PdfReadingAudioMap([chapter], [_p1, _p2, _p3]);
+    expect(map.pageAt(chapterPosition: 0, scalarOffset: 3), 0);
+    expect(map.pageAt(chapterPosition: 0, scalarOffset: _p1.length + 5), 1);
+  });
+}
