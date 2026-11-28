@@ -50,20 +50,62 @@ final class MacReaderAnnotationsPresentation: NSObject {
             currentChapter: chapter,
             chapters: fulltext.chapters
         ) {
-        case .chapter(let index):
-            guard fulltext.chapters.indices.contains(index) else { return true }
-            persistReadingProgress()
-            selectedChapter = index
-            showChapter(index)
-            return true
         case .footnote(let footnote):
             showFootnote(footnote)
             return true
         case .external:
             return false
-        case .unresolved:
+        case .chapter, .unresolved:
+            // As on the iPhone, only an exact target navigates; a title guess does not.
+            if let target = ReaderLinkResolver.internalTarget(for: url, currentChapter: chapter,
+                                                              chapters: fulltext.chapters) {
+                follow(target, in: fulltext.chapters)
+            } else {
+                showUnavailableLink()
+            }
             return true
         }
+    }
+
+    private func follow(_ target: ReaderLinkResolver.InternalTarget, in chapters: [EbookFulltext.Chapter]) {
+        let origin = selectedChapter
+        let clipView = composition.contentScrollView.contentView
+        let offset = clipView.bounds.origin
+        persistReadingProgress()
+        selectedChapter = target.chapterPosition
+        showChapter(target.chapterPosition)
+        guard target.fragment != nil else { return }
+        view.layoutSubtreeIfNeeded()
+        if let preview = preview(of: target, in: chapters[target.chapterPosition]),
+           let range = ReaderAnchorRange.uniqueRange(preview: preview, in: textView.string) {
+            composition.showCharacter(at: range.location)
+            persistReadingProgress()
+        } else {
+            selectedChapter = origin
+            showChapter(origin)
+            view.layoutSubtreeIfNeeded()
+            clipView.scroll(to: offset)
+            composition.contentScrollView.reflectScrolledClipView(clipView)
+            showUnavailableLink()
+        }
+    }
+
+    /// The anchored element as the reader renders it, so inline markup matches the chapter text.
+    private func preview(of target: ReaderLinkResolver.InternalTarget, in chapter: EbookFulltext.Chapter) -> String? {
+        guard let html = target.html else { return nil }
+        let rendered = EpubHtmlRenderer.render(html: html, css: chapter.css,
+            textSettings: ReaderTextSettings(settings: composition.settings),
+            fontDirectoryURL: nil, resources: chapter.resources)
+        return rendered.map { String($0.characters) } ?? EpubHtmlRenderer.plainText(from: html)
+    }
+
+    private func showUnavailableLink() {
+        guard let window = view.window else { return }
+        let alert = NSAlert()
+        alert.messageText = L10n.string("reader.link.title")
+        alert.informativeText = L10n.string("reader.link.unavailable")
+        alert.addButton(withTitle: L10n.string("common.ok"))
+        alert.beginSheetModal(for: window)
     }
 
     // MARK: - Selection → bookmark/highlight/note

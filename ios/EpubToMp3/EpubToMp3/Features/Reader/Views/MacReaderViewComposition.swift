@@ -31,7 +31,7 @@ final class MacReaderViewComposition {
     }
     let view: NSView
     private unowned let target: NSViewController
-    private let settings: AppSettings
+    let settings: AppSettings
     private let actions: Actions
     let loading: MacReaderLoadingPresentation
     private let onLink: (URL, String) -> Bool
@@ -225,9 +225,13 @@ final class MacReaderViewComposition {
 
     /// Opens the page of the shown chapter that holds `heading`. Page mask and number follow the scroll.
     func showHeading(_ heading: EbookFulltext.HeadingAnchor) {
+        showCharacter(at: heading.location(in: textView.string))
+    }
+
+    /// Scrolls to the line, or turns to the page or column pair, that holds the character.
+    func showCharacter(at location: Int) {
         guard contentScrollView.documentView === textView,
-              let line = MacReaderTextLayout.lineRect(forCharacterAt: heading.location(in: textView.string),
-                                                      in: textView) else { return }
+              let line = MacReaderTextLayout.lineRect(forCharacterAt: location, in: textView) else { return }
         let clipView = contentScrollView.contentView
         let height = clipView.bounds.height
         let lowest = max(0, textView.frame.height - height)
