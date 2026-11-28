@@ -35,7 +35,7 @@ export class BookQueue {
         errors.push({ code: "oversized", fileName: file.name })
         continue
       }
-      if (!/\.epub$/i.test(file.name)) {
+      if (!/\.(epub|pdf)$/i.test(file.name)) {
         errors.push({ code: "unsupported", fileName: file.name })
         continue
       }

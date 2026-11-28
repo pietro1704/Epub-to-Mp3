@@ -9,6 +9,8 @@ import { latencyObservations } from "runtime/latency_observation"
 
 /** Inspect locally. Neither File nor its bytes are sent to a server. */
 export async function inspectBook(file) {
+  // A PDF is listed by its file name; its pages are read by the PDF reader, not the EPUB inspector.
+  if (/\.pdf$/i.test(file.name)) return { bookTitle: file.name.replace(/\.pdf$/i, ""), bookAuthor: "", chapters: [] }
   const runtime = await loadConverterRuntime()
   const document = JSON.parse(runtime.inspect_epub(new Uint8Array(await file.arrayBuffer())))
   if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid EPUB inspection result.")
