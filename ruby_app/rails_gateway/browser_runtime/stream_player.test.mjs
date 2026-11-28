@@ -88,3 +88,17 @@ test("confirmed segments feed the remaining chapter buffer and speed back to the
   assert.equal(player.started, false)
   assert.equal(values.has("epub-to-mp3:player-pos:job"), false)
 })
+
+test("listening to another chapter while paused starts it instead of resuming the old audio", async () => {
+  const { player, audio } = fixture(async (_job, index) => manifest(index))
+  let plays = 0
+  audio.play = async () => { plays++ }
+  player.start()
+  await settled()
+  audio.pause()
+  player.listenAt(7)
+  await settled()
+  assert.equal(audio.src, "blob:chapter-7")
+  assert.equal(plays, 2)
+  player.stop()
+})
