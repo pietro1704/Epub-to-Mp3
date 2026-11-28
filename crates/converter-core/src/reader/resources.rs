@@ -111,7 +111,16 @@ pub(super) fn inspect(bytes: &[u8]) -> Result<ReaderBook> {
         let mut text = String::new();
         markup::text(&nodes, &mut text);
         let wanted = crate::toc::toc_fragments(&book.toc, &chapter.source_path);
-        let anchors = markup::anchors(&nodes, &wanted)
+        let mut found = markup::anchors(&nodes, &wanted);
+        let generated: std::collections::HashSet<String> = wanted
+            .iter()
+            .filter(|id| id.starts_with("heading-") && !found.iter().any(|(seen, _)| seen == *id))
+            .cloned()
+            .collect();
+        if !generated.is_empty() {
+            found.extend(markup::heading_anchors(&nodes, &generated));
+        }
+        let anchors = found
             .into_iter()
             .map(|(id, offset)| ChapterAnchor { id, offset })
             .collect();
