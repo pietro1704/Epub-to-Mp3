@@ -292,7 +292,6 @@ class ReaderSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
   test "a PDF is searched with next and previous, and the arrow keys turn its pages" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
@@ -331,6 +330,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_in_delta 10, height / width, 0.1
   end
 
+  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
   def two_page_pdf(box: "0 0 300 200")
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",

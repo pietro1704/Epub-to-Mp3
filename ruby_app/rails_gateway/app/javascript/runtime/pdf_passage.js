@@ -30,15 +30,7 @@ export function fold(text) {
 export function locatePassage(pageItems, passage, from, to) {
   const wanted = fold(passage).value
   if (!wanted) return null
-  let text = ""
-  const origin = []
-  for (const page of [ ...pageItems.keys() ].filter((page) => page >= from && page < to).sort((a, b) => a - b)) {
-    pageItems.get(page).forEach((item, index) => {
-      const folded = fold(item)
-      text += folded.value
-      for (const offset of folded.offsets) origin.push({ page, item: index, offset })
-    })
-  }
+  const { text, origin } = foldPages(pageItems, from, to)
   let length = wanted.length
   let start = text.indexOf(wanted)
   if (start < 0) {
@@ -50,7 +42,36 @@ export function locatePassage(pageItems, passage, from, to) {
       else { start = found; length = middle; low = middle + 1 }
     }
   }
-  if (start < 0) return null
+  return start < 0 ? null : partsOf(origin, start, length)
+}
+
+/** Every place `query` appears, in page order, ignoring case, accents, spacing and punctuation. */
+export function findInPages(pageItems, query) {
+  const wanted = fold(query).value
+  if (!wanted) return []
+  const { text, origin } = foldPages(pageItems, 1, Infinity)
+  const matches = []
+  for (let start = text.indexOf(wanted); start >= 0; start = text.indexOf(wanted, start + wanted.length)) {
+    matches.push(partsOf(origin, start, wanted.length))
+  }
+  return matches
+}
+
+/** The folded text of the pages `from` to `to` (exclusive) and where each unit of it came from. */
+function foldPages(pageItems, from, to) {
+  let text = ""
+  const origin = []
+  for (const page of [ ...pageItems.keys() ].filter((page) => page >= from && page < to).sort((a, b) => a - b)) {
+    pageItems.get(page).forEach((item, index) => {
+      const folded = fold(item)
+      text += folded.value
+      for (const offset of folded.offsets) origin.push({ page, item: index, offset })
+    })
+  }
+  return { text, origin }
+}
+
+function partsOf(origin, start, length) {
   const parts = []
   for (const { page, item, offset } of origin.slice(start, start + length)) {
     let part = parts.at(-1)

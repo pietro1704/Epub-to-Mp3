@@ -51,7 +51,7 @@ export class ReaderSession {
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
-      pdfMatch: null, pdfReveal: null,
+      pdfMatch: null, pdfReveal: null, pdfSearch: null, pdfPage: 1, pdfPageCount: 0,
       matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false,
     })
     this.notify()
@@ -91,6 +91,10 @@ export class ReaderSession {
 
   setPdfPageText(page, items) {
     this.pdf.setPageText(page, items)
+    this.state.pdfPageCount = this.pdf.pages.size
+    // A search typed while pages were still being drawn also covers the new ones.
+    if (this.state.query) this.findInPdf()
+    else this.notify()
     // The narrated page may be drawn after playback reached it.
     if (this.playback && !this.state.pdfMatch) this.refreshPdf({ audio: this.following() })
   }
@@ -100,12 +104,47 @@ export class ReaderSession {
     if (!pages.length) return
     const wasShown = this.pdf.isVisible(this.state.pdfMatch)
     this.pdf.setVisible(pages, current)
+    const turned = this.state.pdfPage !== this.pdf.current
+    this.state.pdfPage = this.pdf.current
     // Only the reader moves away from a visible passage; the view's own scrolls move towards it.
     if (wasShown && !this.pdf.isVisible(this.state.pdfMatch) && this.following()) {
       this.state.followPaused = true
       this.pauseAudioChapter = this.playback?.chapterIndex ?? null
       this.notify()
+    } else if (turned) this.notify()
+  }
+
+  /** The previous or next PDF page, from the pager and the arrow keys. */
+  turnPdfPage(delta) {
+    const page = this.pdf.current + delta
+    if (this.pdf.pages.has(page)) this.moveInPdf(page, "page")
+  }
+
+  findInPdf() {
+    const matches = this.pdf.find(this.state.query)
+    const index = Math.min(this.state.matchIndex, matches.length - 1)
+    this.pdfMatches = matches
+    this.state.pdfSearch = this.state.query.trim() ? { total: matches.length, match: matches[index] ?? null } : null
+    if (index < 0 && matches.length) return this.showPdfMatch(0)
+    this.state.matchIndex = index
+    this.notify()
+  }
+
+  showPdfMatch(index) {
+    const match = this.pdfMatches[index]
+    this.state.matchIndex = index
+    this.state.pdfSearch = { total: this.pdfMatches.length, match }
+    this.moveInPdf(match[0].page, "found")
+  }
+
+  // The reader chose where to look, so the narration stops pulling the view back.
+  moveInPdf(page, target) {
+    if (this.playback) {
+      this.state.followPaused = true
+      this.pauseAudioChapter = this.playback.chapterIndex
     }
+    this.state.pdfReveal = this.pdf.reveal(page, target)
+    this.notify()
   }
 
   pdfListenTarget() { return this.pdf.listenTarget(this.state.chapters) }
@@ -141,7 +180,8 @@ export class ReaderSession {
     this.pauseAudioChapter = null
     this.pdf.reset()
     Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false,
-      anchorTarget: null, linkUnavailable: false, pdf: null, pdfMatch: null, pdfReveal: null })
+      anchorTarget: null, linkUnavailable: false, pdf: null, pdfMatch: null, pdfReveal: null,
+      pdfSearch: null, pdfPage: 1, pdfPageCount: 0 })
     this.notify()
   }
 
@@ -207,15 +247,17 @@ export class ReaderSession {
   async search(query) {
     this.state.query = query
     this.state.matchIndex = -1
+    if (this.state.pdf) return this.findInPdf()
     await this.refresh({ search: true })
   }
 
   moveMatch(direction) {
-    const matches = this.state.result?.searchMatches ?? []
+    const matches = (this.state.pdf ? this.pdfMatches : this.state.result?.searchMatches) ?? []
     if (!matches.length) return
     const index = this.state.matchIndex < 0
       ? (direction < 0 ? matches.length - 1 : 0)
       : (this.state.matchIndex + direction + matches.length) % matches.length
+    if (this.state.pdf) return this.showPdfMatch(index)
     this.state.matchIndex = index
     this.state.pageIndex = matches[index].pageIndex
     this.notify()
