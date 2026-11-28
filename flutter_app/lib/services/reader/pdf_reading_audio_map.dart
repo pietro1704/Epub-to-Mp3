@@ -150,6 +150,34 @@ class PdfReadingAudioMap {
     return last;
   }
 
+  /// The page and the characters of its text (UTF-16 offsets, end exclusive) that narration scalars
+  /// [start]..[end) of the chapter at [chapterPosition] are shown as, or null when no mapped page
+  /// carries them.
+  ({int page, int start, int end})? displayRange({
+    required int chapterPosition,
+    required int start,
+    required int end,
+  }) {
+    if (end <= start) return null;
+    final pages = _pages.keys.toList()..sort();
+    for (final page in pages) {
+      final mapped = _pages[page]!;
+      if (mapped.chapterPosition != chapterPosition) continue;
+      final inside = [
+        for (var i = 0; i < mapped.scalarOffsets.length; i++)
+          if (mapped.scalarOffsets[i] >= start && mapped.scalarOffsets[i] < end)
+            i,
+      ];
+      if (inside.isEmpty) continue;
+      return (
+        page: page,
+        start: mapped.displayOffsets[inside.first],
+        end: mapped.displayOffsets[inside.last] + 1,
+      );
+    }
+    return null;
+  }
+
   static (List<int>, List<int>)? _locate(
     String page,
     _Folded narration,
