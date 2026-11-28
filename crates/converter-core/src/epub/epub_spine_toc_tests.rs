@@ -308,7 +308,8 @@ fn untitled_chapter_files_the_ncx_skips_become_numbered_chapters() {
     let contents: Vec<&str> = b.toc.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(contents, expected);
     for (item, chapter) in b.toc.iter().zip(&b.chapters) {
-        assert_eq!(item.href, chapter.source_path, "{}", item.title);
+        // NCX hrefs stay relative to the package; generated ones use the archive path.
+        assert!(chapter.source_path.ends_with(&item.href), "{}", item.title);
     }
     // A file split by size, with no chapter opening, still continues its chapter.
     assert!(b.chapters[2].text.contains("Resto do capitulo."));

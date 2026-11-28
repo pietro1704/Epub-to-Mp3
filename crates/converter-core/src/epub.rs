@@ -4,6 +4,7 @@ mod epub_heading_toc;
 mod epub_library_metadata;
 #[cfg(not(target_arch = "wasm32"))]
 mod epub_library_shelf;
+mod epub_opening_toc;
 mod epub_package;
 mod epub_resources;
 pub mod footnote_narration;
@@ -224,7 +225,7 @@ fn parse_epub_document<R: Read + Seek>(
     };
     let indices = hierarchy_indices(&toc);
     let levels = toc_levels(&toc);
-    let mut chapters = Vec::new();
+    let mut documents: Vec<epub_opening_toc::Document> = Vec::new();
     // Notes are optional, so they read from their own budget and never starve the book.
     let mut footnote_budget = EpubReadBudget::new(limits);
     let mut footnote_targets = epub_footnotes::FootnoteTargets::default();
@@ -277,16 +278,15 @@ fn parse_epub_document<R: Read + Seek>(
             orphan.to_string()
         };
         // With a TOC, a spine file it never mentions continues the chapter before it.
+        let previous = documents.last();
         let continues = !indices.is_empty()
             && !indices.contains_key(key)
             && !text.trim().is_empty()
-            && chapters.last().is_some_and(|previous: &Chapter| {
-                !previous.text.trim().is_empty() && same_logical_file(&previous.source_path, &path)
-            });
+            && epub_opening_toc::is_continuation(previous, &path);
         let level = levels
             .get(key)
             .copied()
-            .or_else(|| chapters.last().map(|previous: &Chapter| previous.level))
+            .or_else(|| previous.map(|previous| previous.chapter.level))
             .unwrap_or(1);
         let toc_title = toc_qualified_title(&toc, key);
         let found = epub_footnotes::chapter_footnotes_with_targets(
@@ -300,31 +300,7 @@ fn parse_epub_document<R: Read + Seek>(
         let anchors =
             epub_chapter_content::anchor_positions(&html, &crate::toc::toc_fragments(&toc, &path));
         let footnotes: Vec<_> = found.into_iter().map(|(note, _)| note).collect();
-        if continues {
-            let previous: &mut Chapter = chapters.last_mut().expect("checked above");
-            let base = previous.text.chars().count() + 1;
-            previous.text.push(' ');
-            previous.text.push_str(&text);
-            previous
-                .paragraph_ends
-                .extend(paragraph_ends.iter().map(|end| end + base));
-            previous
-                .heading_ends
-                .extend(heading_ends.iter().map(|end| end + base));
-            previous
-                .note_marks
-                .extend(note_marks.into_iter().map(|mut mark| {
-                    mark.reference_end += base;
-                    mark.body = mark.body.map(|body| body.start + base..body.end + base);
-                    mark
-                }));
-            previous
-                .anchors
-                .extend(anchors.into_iter().map(|(id, offset)| (id, offset + base)));
-            previous.footnotes.extend(footnotes);
-            continue;
-        }
-        chapters.push(Chapter {
+        let chapter = Chapter {
             index,
             name: toc_title
                 .or_else(|| first_heading(&html))
@@ -338,9 +314,16 @@ fn parse_epub_document<R: Read + Seek>(
             footnotes,
             note_marks,
             anchors,
-        });
+        };
+        documents.push(epub_opening_toc::Document::new(chapter, continues, &html));
     }
+    // The package declaration wins; markup only fills a missing or invalid one.
+    let language = language
+        .map(|value| value.trim().replace('_', "-"))
+        .filter(|value| crate::language::valid_tag(value) && !value.eq_ignore_ascii_case("und"))
+        .or(markup_language);
     let mut toc = toc;
+    let mut chapters = epub_opening_toc::assemble(documents, &mut toc, language.as_deref());
     // Only a book made of one text document has no division the navigation could have described.
     if text_documents == 1 {
         if let Some(generated) = epub_heading_toc::headings_toc(&mut chapters, &toc) {
@@ -357,11 +340,7 @@ fn parse_epub_document<R: Read + Seek>(
     Ok(Book {
         title,
         author,
-        // The package declaration wins; markup only fills a missing or invalid one.
-        language: language
-            .map(|value| value.trim().replace('_', "-"))
-            .filter(|value| crate::language::valid_tag(value) && !value.eq_ignore_ascii_case("und"))
-            .or(markup_language),
+        language,
         chapters,
         toc,
         cover,

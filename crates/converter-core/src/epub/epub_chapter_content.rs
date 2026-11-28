@@ -466,6 +466,43 @@ pub(super) fn anchor_positions(
         .collect()
 }
 
+/// The class of the innermost block around each run of text, one entry per block, in order.
+pub(super) fn block_classes(html: &str) -> Vec<Option<String>> {
+    let mut reader = Reader::from_str(html);
+    reader.config_mut().check_end_names = false;
+    // Open blocks: (class, already listed).
+    let mut open: Vec<(Option<String>, bool)> = Vec::new();
+    let mut classes = Vec::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(event)) => {
+                let name = event.name();
+                let name = local_name(name.as_ref());
+                if is_block_element(name) || is_heading(name) {
+                    open.push((attribute(&event, b"class"), false));
+                }
+            }
+            Ok(Event::End(event)) => {
+                let name = event.name();
+                let name = local_name(name.as_ref());
+                if is_block_element(name) || is_heading(name) {
+                    open.pop();
+                }
+            }
+            Ok(Event::Text(event)) => {
+                let blank = String::from_utf8_lossy(event.as_ref()).trim().is_empty();
+                if let Some((class, listed)) = open.last_mut() {
+                    if !blank && !std::mem::replace(listed, true) {
+                        classes.push(class.clone());
+                    }
+                }
+            }
+            Ok(Event::Eof) | Err(_) => return classes,
+            _ => {}
+        }
+    }
+}
+
 fn is_block_element(name: &[u8]) -> bool {
     matches!(
         name,
