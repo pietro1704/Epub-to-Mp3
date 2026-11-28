@@ -2,6 +2,7 @@ use super::*;
 use serde_json::{json, Value};
 
 mod layout_tests;
+mod picture_tests;
 mod resource_tests;
 mod security_tests;
 
