@@ -6,6 +6,7 @@ BookLanguageSheetSummaryTests
 BookReadingPreferencesTests
 BookVoiceOverrideTests
 CompactSliderTests
+EpubImageOnlyDocumentTests
 EpubLinkedStylesheetTests
 FullPlayerContentsTests
 FullPlayerFittingTests

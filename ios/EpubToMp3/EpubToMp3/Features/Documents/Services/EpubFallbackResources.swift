@@ -28,6 +28,27 @@ enum EpubFallbackResources {
         }
     }
 
+    /// The HTML importer ignores SVG, so a picture wrapped in SVG becomes a plain image.
+    static func inliningSvgPictures(_ html: String) -> String {
+        guard html.range(of: "<svg", options: .caseInsensitive) != nil,
+              let svg = try? NSRegularExpression(pattern: #"(?is)<svg\b.*?</svg>"#),
+              let picture = try? NSRegularExpression(
+                  pattern: #"(?i)<image\b[^>]*?\s(?:xlink:)?href\s*=\s*["']([^"']+)["']"#)
+        else { return html }
+        var result = html
+        for match in svg.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            let block = String(result[range])
+            let sources = picture.matches(in: block, range: NSRange(block.startIndex..., in: block)).compactMap {
+                Range($0.range(at: 1), in: block).map { String(block[$0]) }
+            }
+            // A drawing without pictures stays as written.
+            guard !sources.isEmpty else { continue }
+            result.replaceSubrange(range, with: sources.map { "<img src=\"\($0)\"/>" }.joined())
+        }
+        return result
+    }
+
     /// Hrefs of the stylesheets a chapter links, in cascade order.
     static func linkedStylesheetHrefs(in html: String) -> [String] {
         guard let links = try? NSRegularExpression(pattern: #"(?i)<link\b[^>]*>"#),
