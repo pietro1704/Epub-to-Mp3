@@ -360,10 +360,14 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             let audibleChapter = player.activeStreamingChapterIndex
                 ?? (playable.indices.contains(player.currentChapterIndex)
                     ? playable[player.currentChapterIndex].index : nil)
-            if case .offerStartChoice = decision, let audibleChapter, audibleChapter != chapterIndex {
-                // A newly selected chapter requires a new source-bound Rust job.
-                playbackSession.start(owner: self)
-                return
+            // A newly selected chapter requires a new source-bound Rust job.
+            let listenHere: () -> Void = { [weak self] in
+                guard let self else { return }
+                if let audibleChapter, audibleChapter != chapterIndex {
+                    self.playbackSession.start(owner: self)
+                } else {
+                    self.playCurrentReaderPage()
+                }
             }
             switch decision {
             case .pause: player.pause()
@@ -379,7 +383,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                 alert.addButton(withTitle: L10n.string("common.cancel"))
                 let resolve: (NSApplication.ModalResponse) -> Void = { [weak self] response in
                     guard let self else { return }
-                    if response == .alertSecondButtonReturn { self.playCurrentReaderPage() }
+                    if response == .alertSecondButtonReturn { listenHere() }
                     else if response == .alertFirstButtonReturn {
                         self.player.rememberReaderPlaybackAnchor()
                         self.player.resume()

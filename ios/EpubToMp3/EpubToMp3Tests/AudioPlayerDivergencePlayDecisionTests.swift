@@ -171,6 +171,46 @@ extension AudioPlayerDivergenceTests {
         )
     }
 
+    /// Play offers the choice only when the visible page does not hold the narration highlight.
+    @MainActor
+    func testPausedAudioShownOnTheVisiblePageResumesWithoutAChoice() {
+        let player = makePausedPlayer()
+        // The reader turned the page after Play; the spoken passage is still on screen.
+        player.location.pageRatio = 0.7
+        player.readerPairing.publish(paired: true, owner: ObjectIdentifier(self))
+
+        XCTAssertEqual(player.playTapDecision(readerChapterIndex: 2, readerPageRatio: 0.7), .resume)
+        XCTAssertEqual(player.playTapDecision(readerChapterIndex: 0, readerPageRatio: 0.2), .resume,
+                       "the highlight is on screen, whatever the reader position says")
+    }
+
+    @MainActor
+    func testPausedAudioOffTheVisiblePageOffersTheChoice() {
+        let player = makePausedPlayer()
+        player.readerPairing.publish(paired: false, owner: ObjectIdentifier(self))
+
+        // The reader did not move since Play; the narration did, off the visible page.
+        XCTAssertEqual(player.playTapDecision(readerChapterIndex: 1, readerPageRatio: 0.2), .offerStartChoice)
+    }
+
+    @MainActor
+    private func makePausedPlayer() -> AudioPlayer {
+        let suite = "play-choice-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let location = ReaderLocation(defaults: defaults)
+        location.setReadingBook("book")
+        location.setReaderAnchor(chapter: 1, pageRatio: 0.2)
+        let player = AudioPlayer(location: location)
+        player.backendBaseURL = URL(string: "http://localhost:0/")!
+        player.play(snapshot: snapshotWithChapters(3), startingAt: 1)
+        player.playbackPlayingChanged(true)
+        player.pause()
+        XCTAssertTrue(player.hasPausedPlaybackToResume)
+        player.rememberReaderPlaybackAnchor()
+        return player
+    }
+
     /// Real end-to-end exercise of `play(snapshot:startingAt:)` →
     /// `playTapDecision` → the index-translation pipeline. Goes
     /// through the public API instead of the test-hook setters so a

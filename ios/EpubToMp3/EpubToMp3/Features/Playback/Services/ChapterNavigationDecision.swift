@@ -48,13 +48,19 @@ final class ChapterNavigationDecision {
     func playTapDecision(
         readerChapterIndex: Int,
         readerPageRatio: Double? = nil, snapshot: JobSnapshot?, isPlaying: Bool,
-        hasPausedPlaybackToResume: Bool, isSegmentMode: Bool, hasPlayer: Bool, currentChapterIndex: Int
+        hasPausedPlaybackToResume: Bool, isSegmentMode: Bool, hasPlayer: Bool, currentChapterIndex: Int,
+        narrationOnVisiblePage: Bool? = nil
     ) -> PlayTapDecision {
         if isPlaying { return .pause }
         guard let snapshot else { return .resume }
         if let bookID = readerPlaybackAnchor?.bookID,
            bookID != location.readingBookID {
             return .resume
+        }
+        // With audio to continue and a reader on screen, only the page decides: the choice is
+        // for audio that is somewhere else than the highlight the listener can see.
+        if hasPausedPlaybackToResume || (isSegmentMode && hasPlayer), let narrationOnVisiblePage {
+            return narrationOnVisiblePage ? .resume : .offerStartChoice
         }
         if readerMovedFromPlaybackAnchor(chapterIndex: readerChapterIndex, pageRatio: readerPageRatio) {
             return .offerStartChoice
