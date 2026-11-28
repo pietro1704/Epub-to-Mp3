@@ -1,5 +1,3 @@
-import * as pdfjs from "pdfjs"
-
 const SCALE = 1.25
 
 /**
@@ -7,6 +5,8 @@ const SCALE = 1.25
  * browser. `current()` goes false once the reader moved to another book.
  */
 export async function renderPdf(container, file, workerSrc, current) {
+  // Loaded only when a PDF opens, so the EPUB reader never depends on pdf.js.
+  const pdfjs = await import("pdfjs")
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
   container.replaceChildren()
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
