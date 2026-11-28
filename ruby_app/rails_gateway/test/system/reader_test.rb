@@ -292,6 +292,19 @@ class ReaderSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # The search field keeps focus after typing, so the PDF takes it first, as a click or Tab would.
+  def press_on_pdf(name, key)
+    page.execute_script(<<~JS)
+      window.pdfKeys = []
+      const pdf = document.querySelector("[data-reader-target=pdf]")
+      pdf.addEventListener("keydown", (event) => window.pdfKeys.push(event.key), { once: true })
+      pdf.focus({ preventScroll: true })
+    JS
+    assert page.evaluate_script("document.activeElement.matches('[data-reader-target=pdf]')"), "the PDF takes focus"
+    page.driver.browser.keyboard.type(key)
+    assert_equal [ name ], page.evaluate_script("window.pdfKeys")
+  end
+
   test "a PDF is searched with next and previous, and the arrow keys turn its pages" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
@@ -302,9 +315,12 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
     assert_selector "[data-reader-target=matches]", text: /1\D+1/
     assert_pdf_scroll { |top| top.positive? }
-    find(".reader__pdf").send_keys(:left)
+    # The search left the match's page on screen, so that is the page the arrows turn from.
+    assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
+    press_on_pdf("ArrowLeft", :left)
     assert_pdf_scroll { |top| top < 100 }
-    find(".reader__pdf").send_keys(:right)
+    assert_selector "[data-reader-target=pageLabel]", text: /1\D+2/
+    press_on_pdf("ArrowRight", :right)
     assert_pdf_scroll { |top| top > 100 }
     find("[data-reader-target=search]").set("")
     assert_no_selector ".reader__pdf-text [data-found]"
