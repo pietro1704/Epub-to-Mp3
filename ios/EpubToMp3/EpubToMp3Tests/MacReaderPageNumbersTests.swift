@@ -90,6 +90,51 @@ final class MacReaderPageNumbersTests: XCTestCase {
         }
     }
 
+    /// MAC-BOTTOM-LINE-GUARD (#1826 on iOS): when a line ends exactly on the reading limit, the line that starts
+    /// there belongs to the next page and is never shown cut below it.
+    func testALineEndingOnTheReadingLimitLeavesNoCutLineBelowIt() async throws {
+        try await withReader(columns: 1) { textView, _ in
+            let scroll = try XCTUnwrap(textView.enclosingScrollView)
+            let window = try XCTUnwrap(textView.window)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.minimumLineHeight = 20
+            paragraph.maximumLineHeight = 20
+            textView.textStorage?.setAttributedString(NSAttributedString(
+                string: String(repeating: "A line of synthetic dialogue.\n", count: 200),
+                attributes: [.font: NSFont.systemFont(ofSize: 14), .paragraphStyle: paragraph]))
+            var exactFits = 0
+            // Twenty-one consecutive heights cover every remainder of the 20 point line.
+            for height in 660...680 {
+                window.setContentSize(NSSize(width: 1100, height: CGFloat(height)))
+                window.layoutIfNeeded()
+                try await Task.sleep(nanoseconds: 150_000_000)
+                let manager = try XCTUnwrap(textView.layoutManager)
+                let container = try XCTUnwrap(textView.textContainer)
+                manager.ensureLayout(for: container)
+                var lines: [NSRect] = []
+                manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { rect, _, _, _, _ in
+                    lines.append(rect.offsetBy(dx: 0, dy: textView.textContainerOrigin.y))
+                }
+                for page in 1...3 {
+                    let visible = scroll.contentView.documentVisibleRect
+                    let limit = visible.minY + visible.height - textView.textContainerInset.height
+                    if lines.contains(where: { abs($0.maxY - limit) <= 0.5 }) { exactFits += 1 }
+                    let mask = textView.subviews.first { $0.accessibilityIdentifier() == "reader.pageMask" && !$0.isHidden }
+                    let bottom = min(visible.maxY, mask?.frame.minY ?? visible.maxY)
+                    let cut = lines.filter { $0.minY < bottom - 0.5 && $0.maxY > bottom + 0.5 }
+                    XCTAssertTrue(cut.isEmpty, "height \(height), page \(page): lines \(cut) cut at \(bottom)")
+                    XCTAssertEqual(textView.onPageTap?(true), true)
+                    try await Task.sleep(nanoseconds: 150_000_000)
+                }
+                for _ in 1...3 {
+                    _ = textView.onPageTap?(false)
+                    try await Task.sleep(nanoseconds: 150_000_000)
+                }
+            }
+            XCTAssertGreaterThan(exactFits, 0, "no page ended exactly on the limit: the scenario was not exercised")
+        }
+    }
+
     /// MAC-READER-IMAGE-AFTER-HEADING-CLIP: a figure scaled to the page height that follows a heading must be shown
     /// whole on one page, never cut at the bottom of the heading's page.
     func testTallFigureAfterAHeadingIsNeverCut() async throws {
