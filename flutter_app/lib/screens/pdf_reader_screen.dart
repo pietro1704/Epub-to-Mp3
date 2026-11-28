@@ -58,6 +58,8 @@ class PdfReaderScreen extends StatefulWidget {
     this.pausedAudio,
     this.resumeAudio,
     this.highlight,
+    this.searchText,
+    this.goToPage,
   });
 
   final String bookId;
@@ -83,6 +85,12 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// Receives the narrated sentence as page text offsets (zero-based page, end exclusive), or null.
   final ValueNotifier<PdfHighlight?>? highlight;
+
+  /// Finds [query] in the document, in reading order; defaults to the page text of the open PDF.
+  final Future<List<PdfHighlight>> Function(String query)? searchText;
+
+  /// Turns to a one-based page; defaults to the viewer controller.
+  final Future<void> Function(int page)? goToPage;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -140,6 +148,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   void dispose() {
     _followSub?.cancel();
+    _searchField.dispose();
     super.dispose();
   }
 
@@ -170,17 +179,127 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   PdfHighlight? _shown;
+  PdfHighlight? _found;
+  bool _searching = false;
+  List<PdfHighlight> _hits = const [];
+  int _hitIndex = 0;
+  final _searchField = TextEditingController();
+
+  Future<List<PdfHighlight>> _searchDocument(String query) async {
+    final custom = widget.searchText;
+    if (custom != null) return custom(query);
+    if (!_controller.isReady) return const [];
+    final needle = query.toLowerCase();
+    final hits = <PdfHighlight>[];
+    for (final page in _controller.document.pages) {
+      final text = (await page.loadText())?.fullText.toLowerCase();
+      if (text == null) continue;
+      for (
+        var at = text.indexOf(needle);
+        at >= 0;
+        at = text.indexOf(needle, at + needle.length)
+      ) {
+        hits.add(PdfHighlight(page.pageNumber - 1, at, at + needle.length));
+      }
+    }
+    return hits;
+  }
+
+  Future<void> _runSearch(String query) async {
+    final text = query.trim();
+    if (text.isEmpty) return;
+    final hits = await _searchDocument(text);
+    if (!mounted) return;
+    setState(() {
+      _hits = hits;
+      _hitIndex = 0;
+    });
+    await _showHit();
+  }
+
+  Future<void> _stepHit(int delta) async {
+    if (_hits.isEmpty) return;
+    setState(() => _hitIndex = (_hitIndex + delta) % _hits.length);
+    await _showHit();
+  }
+
+  Future<void> _showHit() async {
+    _found = _hits.isEmpty ? null : _hits[_hitIndex];
+    final hit = _found;
+    if (hit != null) {
+      _pageChanged(hit.page + 1);
+      await _goToPage(hit.page + 1);
+    }
+    if (widget.viewerBuilder == null) _controller.invalidate();
+  }
+
+  void _closeSearch() {
+    _found = null;
+    setState(() {
+      _searching = false;
+      _hits = const [];
+    });
+    if (widget.viewerBuilder == null) _controller.invalidate();
+  }
+
+  Widget _searchBar() => Card(
+    child: Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextField(
+              key: const ValueKey('pdf-search-field'),
+              controller: _searchField,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _runSearch,
+              decoration: const InputDecoration(border: InputBorder.none),
+            ),
+          ),
+        ),
+        if (_hits.isNotEmpty) Text('${_hitIndex + 1} / ${_hits.length}'),
+        IconButton(
+          key: const ValueKey('pdf-search-previous'),
+          tooltip: 'Previous match',
+          onPressed: _hits.isEmpty ? null : () => _stepHit(_hits.length - 1),
+          icon: const Icon(Icons.keyboard_arrow_up),
+        ),
+        IconButton(
+          key: const ValueKey('pdf-search-next'),
+          tooltip: 'Next match',
+          onPressed: _hits.isEmpty ? null : () => _stepHit(1),
+          icon: const Icon(Icons.keyboard_arrow_down),
+        ),
+        IconButton(
+          tooltip: 'Close search',
+          onPressed: _closeSearch,
+          icon: const Icon(Icons.close),
+        ),
+      ],
+    ),
+  );
   final Map<int, List<PdfRect>> _characters = {};
 
   void _paintHighlight(Canvas canvas, Rect pageRect, PdfPage page) {
-    final shown = _shown;
+    _paintRange(canvas, pageRect, page, _shown, const Color(0x66FFC107));
+    _paintRange(canvas, pageRect, page, _found, const Color(0x6642A5F5));
+  }
+
+  void _paintRange(
+    Canvas canvas,
+    Rect pageRect,
+    PdfPage page,
+    PdfHighlight? shown,
+    Color color,
+  ) {
     if (shown == null || page.pageNumber - 1 != shown.page) return;
     final characters = _characters[page.pageNumber];
     if (characters == null) {
       unawaited(_loadCharacters(page));
       return;
     }
-    final paint = Paint()..color = const Color(0x66FFC107);
+    final paint = Paint()..color = color;
     for (final rect in pdfHighlightRects(characters, shown.start, shown.end)) {
       canvas.drawRect(
         rect.toRectInDocument(page: page, pageRect: pageRect),
@@ -407,6 +526,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           ? AppBar(
               title: Text(widget.title),
               actions: [
+                IconButton(
+                  key: const ValueKey('pdf-search-button'),
+                  tooltip: 'Search',
+                  onPressed: () => setState(() => _searching = true),
+                  icon: const Icon(Icons.search),
+                ),
                 if (_narration != null && widget.onListenFrom != null)
                   IconButton(
                     key: const ValueKey('pdf-listen-button'),
@@ -466,6 +591,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 ),
               ),
             ),
+          if (_searching)
+            Positioned(left: 12, right: 12, top: 12, child: _searchBar()),
           if (!_chromeVisible)
             Positioned(
               top: 12,
@@ -482,7 +609,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   Future<void> _goToPage(int page) async {
-    if (page < 1 || !_controller.isReady) return;
+    if (page < 1) return;
+    final custom = widget.goToPage;
+    if (custom != null) return custom(page);
+    if (!_controller.isReady) return;
     await _controller.goToPage(pageNumber: page);
   }
 
