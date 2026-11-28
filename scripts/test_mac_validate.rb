@@ -307,6 +307,17 @@ class MacValidateTest < Minitest::Test
     refute_match(/shutdown|kill/, trace)
   end
 
+  # The unsandboxed validation build would read the real library, and without -n
+  # `open` only activates a running copy and drops the arguments.
+  def test_gui_always_launches_a_new_isolated_instance
+    receipt
+    FileUtils.rm_f(@trace)
+    _out, error, status = invoke('gui')
+    assert status.success?, error
+    launches = File.readlines(@trace, chomp: true).grep(/\Aopen /)
+    assert_equal ["open -n #{@app} --args -uiTestIsolatedSettings"], launches
+  end
+
   def test_failed_guard_stops_build_without_writing_receipt
     with_environment do
       [75, 143].each do |exit_code|
