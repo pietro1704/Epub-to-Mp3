@@ -54,7 +54,7 @@ pub(super) fn structure(
     }
     if let Some((&page, _)) = parser.starts.first_key_value() {
         if page > 0 {
-            parser.starts.insert(0, ("Front matter".into(), 1));
+            parser.starts.insert(0, (super::pdf_text::FRONT_MATTER.into(), 1));
         }
     }
     Ok((

@@ -206,7 +206,7 @@ fn pdf_preserves_front_matter_before_the_first_outline() {
     );
     let session = open_bytes(&source).unwrap();
     assert_eq!(session.metadata().chapters.len(), 3);
-    assert_eq!(session.metadata().chapters[0].name, "Front matter");
+    assert_eq!(session.metadata().chapters[0].name, "Páginas iniciais");
     // Front matter before the first outline entry is reported, but the outline itself is sound.
     let check = session.structure_verification();
     assert!(check.warnings.is_empty(), "{:?}", check.warnings);
