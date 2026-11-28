@@ -302,9 +302,9 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
     assert_selector "[data-reader-target=matches]", text: /1\D+1/
     assert_pdf_scroll { |top| top.positive? }
-    find(".reader__pdf").send_keys(:arrow_left)
+    find(".reader__pdf").send_keys(:left)
     assert_pdf_scroll { |top| top < 100 }
-    find(".reader__pdf").send_keys(:arrow_right)
+    find(".reader__pdf").send_keys(:right)
     assert_pdf_scroll { |top| top > 100 }
     find("[data-reader-target=search]").set("")
     assert_no_selector ".reader__pdf-text [data-found]"
