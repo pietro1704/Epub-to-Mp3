@@ -94,6 +94,15 @@ abstract final class EpubReaderResources {
         final embedded = resource(source, original);
         if (embedded != null) image.attributes['src'] = embedded;
       }
+      // SVG cover pages reference their picture as <image xlink:href> or <image href>.
+      for (final image in document.querySelectorAll('image')) {
+        // Foreign attributes such as xlink:href use a non-String key in package:html.
+        for (final name in image.attributes.keys.toList()) {
+          if (!name.toString().endsWith('href')) continue;
+          final embedded = resource(source, image.attributes[name]!);
+          if (embedded != null) image.attributes[name] = embedded;
+        }
+      }
       // Cross-document links retain their href for the reader's link resolver.
       // Embedded scripts and remote resources never execute in flutter_html.
       entry['html'] = document.outerHtml;
