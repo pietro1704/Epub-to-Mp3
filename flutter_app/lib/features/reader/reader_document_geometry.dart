@@ -34,7 +34,9 @@ class ReaderDocumentGeometry {
         // A selection range counts the text of the document, not the widget
         // placeholders of wrapper paragraphs that hold nothing else.
         if (text.replaceAll('\uFFFC', '').isNotEmpty) {
-          segments.add(ReaderContentSegment(object, contentCursor, text.length));
+          segments.add(
+            ReaderContentSegment(object, contentCursor, text.length),
+          );
           contentCursor += text.length;
         }
         final origin = object.localToGlobal(Offset.zero, ancestor: content);
@@ -42,7 +44,8 @@ class ReaderDocumentGeometry {
         void protect(InlineSpan span) {
           if (span is TextSpan) {
             final length = span.text?.length ?? 0;
-            if (length > 0) {
+            // Blank lines hold nothing to clip, and never earn a page after a picture.
+            if (length > 0 && span.text!.trim().isNotEmpty) {
               fragments.addAll(
                 object
                     .getBoxesForSelection(
