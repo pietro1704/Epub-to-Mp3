@@ -189,10 +189,22 @@ class LibraryBookTile extends StatelessWidget {
   }
 
   Widget _cover(ColorScheme cs) {
+    // A cover Flutter cannot draw (an SVG file, a corrupt picture) falls back to the
+    // placeholder instead of leaving a blank card.
     if (book.coverBase64 != null) {
       final bytes = CoverDecoder.decode(book.coverBase64);
-      if (bytes != null) return Image.memory(bytes, fit: BoxFit.cover);
+      if (bytes != null) {
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _placeholderCover(cs),
+        );
+      }
     }
+    return _placeholderCover(cs);
+  }
+
+  Widget _placeholderCover(ColorScheme cs) {
     final isPdf = book.filePath.toLowerCase().endsWith('.pdf');
     final placeholder = Container(
       color: cs.primaryContainer,
