@@ -302,7 +302,8 @@ final class AudioPlayer: ObservableObject {
     func playTapDecision(readerChapterIndex: Int, readerPageRatio: Double? = nil) -> PlayTapDecision {
         services.navigation.playTapDecision(readerChapterIndex: readerChapterIndex, readerPageRatio: readerPageRatio,
             snapshot: snapshot, isPlaying: isPlaying, hasPausedPlaybackToResume: hasPausedPlaybackToResume,
-            isSegmentMode: isSegmentMode, hasPlayer: player != nil, currentChapterIndex: currentChapterIndex)
+            isSegmentMode: isSegmentMode, hasPlayer: player != nil, currentChapterIndex: currentChapterIndex,
+            narrationOnVisiblePage: readerPairing.visiblePageHasNarration)
     }
 
     var speechOutput: SpeechFallbackPlayer { services.speech }

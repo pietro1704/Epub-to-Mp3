@@ -9,6 +9,9 @@ final class ReaderNarrationPairing: ObservableObject {
     /// The reader that last published; a stale reader being torn down must not clobber its successor.
     private var owner: ObjectIdentifier?
 
+    /// Whether the page on screen holds the narration highlight; nil while no reader shows a page.
+    var visiblePageHasNarration: Bool? { owner == nil ? nil : isPaired }
+
     func publish(paired: Bool, owner: ObjectIdentifier? = nil) {
         self.owner = owner
         if paired != isPaired { isPaired = paired }

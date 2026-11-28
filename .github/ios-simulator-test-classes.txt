@@ -1,6 +1,7 @@
 # Default EpubToMp3Tests classes of ios-simulator-tests.yml: one per line, sorted.
 AppIsolationTests
 AppLaunchEnvironmentTests
+AudioPlayerDivergenceTests
 BookLanguageSheetSummaryTests
 BookReadingPreferencesTests
 BookVoiceOverrideTests
