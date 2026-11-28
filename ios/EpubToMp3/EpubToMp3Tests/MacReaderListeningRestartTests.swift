@@ -180,6 +180,11 @@ final class MacReaderListeningRestartTests: XCTestCase {
         XCTAssertEqual(item.status, .readyToPlay)
         player.resume()
         player.pause()
+        // The reader publishes what it shows on the next main-queue turn; a person cannot click sooner.
+        func waitUntil(_ condition: () -> Bool) async throws {
+            for _ in 0..<60 where !condition() { try await Task.sleep(nanoseconds: 50_000_000) }
+        }
+        try await waitUntil { player.readerPairing.isPaired }
         let play = try XCTUnwrap(descendants(root.view).compactMap { $0 as? NSButton }
             .first { $0.action == NSSelectorFromString("togglePlayback") })
         play.performClick(nil)
@@ -191,9 +196,14 @@ final class MacReaderListeningRestartTests: XCTestCase {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertEqual(player.currentChapterIndex, 1)
+        // The reader follows the narration into the next chapter.
+        try await waitUntil {
+            standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey) == 1
+                && player.readerPairing.isPaired
+        }
         play.performClick(nil)
         XCTAssertFalse(player.isPlaying)
-        XCTAssertEqual(standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey), 0)
+        XCTAssertEqual(standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey), 1)
         play.performClick(nil)
         for _ in 0..<10 where !player.isPlaying { try await Task.sleep(nanoseconds: 50_000_000) }
         XCTAssertTrue(submissions.isEmpty, "Audio advancement must not be mistaken for a new reader chapter selection.")
@@ -220,9 +230,16 @@ final class MacReaderListeningRestartTests: XCTestCase {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertEqual(standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey), 10)
+        try await waitUntil { !player.readerPairing.isPaired }
+        XCTAssertFalse(player.readerPairing.isPaired, "Chapter 11 does not show the passage being narrated.")
         play.performClick(nil)
+        // As on the iPhone, narration that is off the visible page asks where to play.
+        try await waitUntil { window.attachedSheet != nil }
+        let choice = try XCTUnwrap(window.attachedSheet, "Play away from the narration must ask where to play")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertTrue(submissions.isEmpty)
+        window.endSheet(choice, returnCode: .alertSecondButtonReturn)
         for _ in 0..<30 where submissions.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
-        XCTAssertNil(window.attachedSheet, "A newly selected chapter is an explicit source request, not an old-position resume choice.")
         XCTAssertEqual(submissions.count, 1)
         XCTAssertEqual(submissions.first?.chapter, 10)
         XCTAssertNotEqual(submissions.first?.jobID, suite)
