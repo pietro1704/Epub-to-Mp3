@@ -23,6 +23,7 @@ export class StreamPlayer {
     }
     this.snapshot = snapshot
     this.chapters = snapshot?.chapterProgress ?? []
+    this.applyPendingListen()
     if (this.started && [ "cancelled", "interrupted" ].includes(snapshot?.state)) this.stop()
     this.render()
   }
@@ -46,11 +47,19 @@ export class StreamPlayer {
 
   // Starts at, or moves to, the first segment of a chapter.
   listenAt(chapter, pageText = "") {
-    if (!this.chapters.some(entry => entry.index === chapter)) return
     this.pageText = pageText
     // Announce the requested start at once: the reader follows it before the audio is audible.
     const requested = pageText.trim().split(/(?<=[.!?])\s+/)[0]?.slice(0, 200) ?? ""
     if (requested) this.publish({ jobId: this.jobId, chapterIndex: chapter, segmentIndex: 0, segmentText: requested })
+    // Chapters appear as the conversion progresses: keep the request until the chapter exists.
+    this.pendingListen = chapter
+    this.applyPendingListen()
+  }
+
+  applyPendingListen() {
+    const chapter = this.pendingListen
+    if (chapter === undefined || !this.chapters.some(entry => entry.index === chapter)) return
+    this.pendingListen = undefined
     if (!this.started) {
       this.started = true
       this.playJourney = this.latency.begin("progressive_playback", "play_requested")
