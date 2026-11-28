@@ -69,4 +69,22 @@ final class ReaderConversionChapterMapTests: XCTestCase {
         XCTAssertThrowsError(try restored.manifest(Data(#"{"manifest":{"chapters":[{}]}}"#.utf8)))
     }
 
+#if !APP_FOUNDATION_HOST_TESTS
+    /// The Apple reader and the Rust conversion must agree on a one-document book with headings.
+    func testListeningMapsAOneDocumentBookWhoseHeadingsHaveNoNavigation() async throws {
+        let body = ["One", "Two"].map {
+            "<h1>Part \($0)</h1><p>" + String(repeating: "A synthetic sentence for part \($0). ", count: 40) + "</p>"
+        }.joined()
+        let url = try EpubFixture.createWithNavigation(documents: [(path: "book.xhtml",
+            html: "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>\(body)</body></html>")])
+        defer { try? FileManager.default.removeItem(at: url) }
+        let reader = EpubFallbackParser.parse(url: url, bookId: "headings")
+        let metadata = try ConverterFFIAdapter().openBook(at: url).metadataJSON
+
+        let map = try ReaderConversionChapterMap(reader: reader, metadata: metadata)
+
+        XCTAssertEqual(try map.corePosition(for: 0), 0)
+        XCTAssertEqual(try map.readerPosition(for: 0), 0)
+    }
+#endif
 }
