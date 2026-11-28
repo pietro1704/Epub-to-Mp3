@@ -96,4 +96,36 @@ void main() {
     final map = PdfReadingAudioMap([chapter], [_p1, '']);
     expect(map.playbackAnchor(1)?.scalarOffset, _p1.length + 1);
   });
+
+  test('a page whose line differs between extractors still maps by its matching lines', () {
+    const lines = [
+      'A primeira linha da pagina segue o texto narrado.',
+      'A segunda linha da pagina segue o texto narrado.',
+      'A terceira linha da pagina segue o texto narrado.',
+      'A quarta linha da pagina segue o texto narrado.',
+      'A quinta linha da pagina segue o texto narrado.',
+    ];
+    final chapter = _chapter(0, '${lines.join(' ')} $_p3', 1);
+    final damaged = [...lines]
+      ..[2] = 'A terc3ira l1nha da p4gina difere na extracao.';
+    final map = PdfReadingAudioMap([chapter], [damaged.join('\n'), _p3]);
+    expect(map.anchor(0)?.scalarOffset, 0);
+    expect(map.anchor(1)?.scalarOffset, lines.join(' ').length + 1);
+  });
+
+  test('a page with most lines unmatched still fails closed', () {
+    const lines = [
+      'A primeira linha da pagina segue o texto narrado.',
+      'A segunda linha da pagina segue o texto narrado.',
+      'A terceira linha da pagina segue o texto narrado.',
+    ];
+    final chapter = _chapter(0, lines.join(' '), 1);
+    final map = PdfReadingAudioMap(
+      [chapter],
+      [
+        '${lines.first}\nOutra coisa totalmente diferente aqui no meio.\nMais um trecho que nao existe na narracao do livro.',
+      ],
+    );
+    expect(map.anchor(0), isNull);
+  });
 }
