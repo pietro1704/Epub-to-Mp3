@@ -223,3 +223,27 @@ fn separate_untoc_file_is_not_shallower_than_the_toc_entry_above() {
         b.chapters.iter().map(|c| c.level).collect::<Vec<_>>()
     );
 }
+
+/// A single spine item whose navigation lists only the book: the contents come from the
+/// chapter headings in the text.
+#[test]
+fn single_file_without_chapter_division_builds_contents_from_headings() {
+    let body = format!(
+        "<h2>Capítulo 1</h2><p>{BODY}</p><h2>Capítulo 2</h2><p>{BODY}</p><h2>Capítulo 3</h2><p>{BODY}</p>"
+    );
+    let b = parsed(book(&[("all", &body)], &[("Livro", "all.xhtml")], &[]));
+    let names: Vec<&str> = b.chapters.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Capítulo 1", "Capítulo 2", "Capítulo 3"],
+        "{names:?}"
+    );
+    let toc: Vec<&str> = b.toc.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(toc, names, "contents must list the headings");
+    assert!(b.chapters.iter().all(|c| c.text.contains("Texto corrido")));
+    assert!(
+        !b.chapters[1].text.contains("Capítulo 1"),
+        "{:?}",
+        b.chapters[1].text
+    );
+}
