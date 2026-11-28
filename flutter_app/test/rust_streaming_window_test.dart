@@ -104,17 +104,21 @@ void main() {
             playbackChapterChanges: changes.stream,
             isActive: () => true,
             onChapterStreaming: (chapter, source) async {
-              expect(source.isComplete, false);
-              expect(await (await source.request()).stream.first, [1, 2, 3]);
-              early.complete();
+              try {
+                expect(source.isComplete, false);
+                expect(await (await source.request()).stream.first, [1, 2, 3]);
+                early.complete();
+              } catch (error, stack) {
+                early.completeError(error, stack);
+              }
             },
             onChapterCompleted: (_, _, _) async {
               completed = true;
             },
           );
-      await early.future;
+      await early.future.timeout(const Duration(seconds: 10));
       await changes.close();
-      final result = await job;
+      final result = await job.timeout(const Duration(seconds: 10));
       expect(converter.cancelled, converter.request);
       expect(converter.request, contains('/streaming/chapter_0_'));
       expect(completed, false);
@@ -197,7 +201,7 @@ void main() {
               announcedCompletion = true;
             },
           );
-      await early.future;
+      await early.future.timeout(const Duration(seconds: 10));
       converter.source!.complete();
       converter.release.complete(
         ConvertedChapterAudio(
@@ -208,7 +212,7 @@ void main() {
       );
       changes.add(4);
       active = false;
-      final result = await job;
+      final result = await job.timeout(const Duration(seconds: 10));
       expect(announcedCompletion, false);
       expect(result.chapters.single.status, 'completed');
       expect(await File(result.chapters.single.outputPath!).exists(), true);
