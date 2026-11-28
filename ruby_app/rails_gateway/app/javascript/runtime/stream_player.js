@@ -50,8 +50,7 @@ export class StreamPlayer {
     this.pageText = pageText
     // Announce the requested start at once: the reader follows it before the audio is audible.
     const requested = pageText.trim().split(/(?<=[.!?])\s+/)[0]?.slice(0, 200) ?? ""
-    (window.__diag ??= []).push(["listenAt", JSON.stringify({ chapter, jobId: this.jobId, pageTextLength: pageText.length, requested })])
-    this.publish({ jobId: this.jobId, chapterIndex: chapter, segmentIndex: 0, segmentText: requested })
+    if (requested) this.publish({ jobId: this.jobId, chapterIndex: chapter, segmentIndex: 0, segmentText: requested })
     // Chapters appear as the conversion progresses: keep the request until the chapter exists.
     this.pendingListen = chapter
     this.applyPendingListen()
