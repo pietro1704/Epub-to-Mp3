@@ -92,6 +92,51 @@ void main() {
     expect(find.text('page:2'), findsOneWidget);
   });
 
+  testWidgets('the narrated sentence is highlighted on its page', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+    const p2 = 'Segunda pagina continua a historia com novas frases.';
+    final map = PdfReadingAudioMap(
+      [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+      [p1, p2],
+    );
+    final narration = StreamController<ReaderListeningPosition>();
+    addTearDown(narration.close);
+    final highlight = ValueNotifier<PdfHighlight?>(null);
+    addTearDown(highlight.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfReaderScreen(
+          bookId: 'book-a',
+          title: 'A PDF',
+          filePath: '/tmp/initial.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadNarration: () async => map,
+          followNarration: narration.stream,
+          highlight: highlight,
+          viewerBuilder: (context, path, initialPage, onPageChanged) =>
+              const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(highlight.value, isNull);
+
+    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    await tester.pumpAndSettle();
+    expect(highlight.value?.page, 1);
+    expect(highlight.value?.start, 0);
+    expect(highlight.value?.end, p2.length);
+
+    narration.add(ReaderListeningPosition(4, 3));
+    await tester.pumpAndSettle();
+    expect(highlight.value?.page, 0);
+    expect(highlight.value?.end, p1.length);
+  });
+
   group('PDF play choice', () {
     const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
     const p2 = 'Segunda pagina continua a historia com novas frases.';
