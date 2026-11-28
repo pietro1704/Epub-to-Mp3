@@ -54,6 +54,65 @@ final class EpubHeadingContentsTests: XCTestCase {
         XCTAssertEqual(LocalFulltextCache.read(bookId: id)?.toc, parsed.toc)
     }
 
+    /// A size-split edition: each chapter is a file with no heading or number, opening with a
+    /// paragraph class used nowhere else, and the NCX names only the surrounding parts.
+    private func splitBook() throws -> URL {
+        let sentence = "<p class=\"body\">Synthetic sentence that is long enough to be narrated.</p>"
+        let named = { (title: String) in "<p class=\"mid\">\(title)</p>" + sentence }
+        let opening = { (number: Int) in
+            "<p class=\"epi\">Synthetic epigraph \(number).</p><p class=\"first\">First words.</p>" + sentence
+        }
+        let bodies = [named("Front"), opening(1), opening(2), sentence, opening(3), opening(4), named("Notes")]
+        let documents = bodies.enumerated().map { index, body in
+            (path: "index_split_00\(index).xhtml",
+             html: "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>\(body)</body></html>")
+        }
+        let points = [("Opening", 0), ("Book", 1), ("Notes", 6)].map { title, index in
+            "<navPoint id=\"p\(index)\"><navLabel><text>\(title)</text></navLabel><content src=\"index_split_00\(index).xhtml\"/></navPoint>"
+        }.joined()
+        let url = try EpubFixture.createWithNavigation(documents: documents,
+            ncx: "<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\"><navMap>\(points)</navMap></ncx>",
+            navigationDirectory: "")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private let splitContents = ["Opening", "Book", "Chapter 2", "Chapter 3", "Chapter 4", "Notes"]
+
+    func testContentsListTheUntitledChapterFilesTheNavigationSkips() throws {
+        let url = try splitBook()
+        let reader = EpubFallbackParser.parse(url: url, bookId: "split-contents")
+
+        XCTAssertEqual(reader.chapters.count, 7)
+        let rows = ReaderTocFlattener.rows(toc: reader.toc, chapters: reader.chapters)
+        XCTAssertEqual(rows.map(\.title), splitContents)
+        XCTAssertEqual(rows.map(\.chapterIndex), [0, 1, 2, 4, 5, 6])
+        XCTAssertEqual(reader.chapters.map(\.name).enumerated().filter { $0.offset != 3 }.map(\.element), splitContents)
+        // Conversion still maps one Rust chapter to one reader file.
+        let book = try ConverterFFIAdapter().openBook(at: url)
+        let map = try ReaderConversionChapterMap(reader: reader, metadata: book.metadataJSON)
+        XCTAssertEqual(map.coreToReader.values.sorted(), [0, 1, 2, 4, 5, 6])
+    }
+
+    func testPreparedTextWithoutTheSplitChaptersIsParsedAgain() throws {
+        let parsed = EpubFallbackParser.parse(url: try splitBook(), bookId: "split-cache")
+        // What the previous app prepared: only the NCX entries, never checked with Rust.
+        let older = EbookFulltext(jobId: parsed.jobId, bookTitle: nil, bookAuthor: nil, chapters: parsed.chapters,
+            toc: [("Opening", 1), ("Book", 2), ("Notes", 7)].map {
+                .init(title: $0.0, level: 1, chapterIndex: $0.1, children: [])
+            })
+        let id = "split-cache-\(UUID().uuidString)"
+        defer { LocalFulltextCache.evict(bookId: id) }
+
+        LocalFulltextCache.save(older, bookId: id)
+        LocalFulltextCache.evictInMemoryPayload(bookId: id)
+        XCTAssertNil(LocalFulltextCache.read(bookId: id))
+
+        LocalFulltextCache.save(parsed, bookId: id)
+        LocalFulltextCache.evictInMemoryPayload(bookId: id)
+        XCTAssertEqual(LocalFulltextCache.read(bookId: id)?.toc, parsed.toc)
+    }
+
 #if os(iOS)
     func testChoosingAHeadingInTheIOSContentsShowsThatHeading() throws {
         let reader = EpubFallbackParser.parse(url: try book(), bookId: "heading-jump-ios")
