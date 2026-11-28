@@ -100,22 +100,24 @@ enum ReaderPaginatedTextLayout {
         }
 
         /// The bottom slice of the viewport which must be covered as a
-        /// defense-in-depth presentation measure when a non-canonical offset
-        /// exposes part of the following protected fragment. This is never a
-        /// substitute for a clean `clippingReport` on a canonical page.
+        /// defense-in-depth presentation measure when part of the following
+        /// protected fragment is on screen. That fragment may cross the
+        /// reading limit or start below it, inside the bottom inset: either
+        /// way it belongs to the next page. This is never a substitute for a
+        /// clean `clippingReport` on a canonical page.
         func bottomOverflowMaskRange(at contentOffset: CGFloat) -> ClosedRange<CGFloat>? {
             let viewport = readingViewport(at: contentOffset)
-            let report = clippingReport(at: contentOffset)
-            guard report.clippedFragments.contains(where: { $0.contentRect.maxY > viewport.maxY + 0.5 }) else {
+            guard let following = protectedFragments.first(where: { $0.contentRect.maxY > viewport.maxY + 0.5 }),
+                  following.contentRect.minY < viewport.minY + pageHeight - 0.5 else {
                 return nil
             }
-            guard let lastCompleteBottom = report.intersectingFragments
+            guard let lastCompleteBottom = protectedFragments
                 .filter({ $0.contentRect.minY >= viewport.minY - 0.5 && $0.contentRect.maxY <= viewport.maxY + 0.5 })
                 .map(\.contentRect.maxY)
-                .max(), lastCompleteBottom < viewport.maxY - 0.5 else {
+                .max() else {
                 return nil
             }
-            return lastCompleteBottom...viewport.maxY
+            return min(lastCompleteBottom, viewport.maxY)...viewport.maxY
         }
 
         /// A raw chrome-transition offset can begin in the middle of a line.
