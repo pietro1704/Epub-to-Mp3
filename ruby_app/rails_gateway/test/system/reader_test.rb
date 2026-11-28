@@ -229,6 +229,44 @@ class ReaderSystemTest < ApplicationSystemTestCase
 
   private
 
+  test "a PDF opens in the reader as pages with a selectable text layer" do
+    visit root_path
+    assert_runtime_ready
+    attach_file "Book file (EPUB)", two_page_pdf
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2
+    assert_selector ".reader__pdf-page canvas", count: 2
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+  end
+
+  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
+  def two_page_pdf
+    objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
+      pdf_text_stream("Primeira pagina do livro."),
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
+      pdf_text_stream("Segunda pagina do livro."),
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    ]
+    body = +"%PDF-1.4\n"
+    offsets = objects.each_with_index.map do |object, index|
+      body.bytesize.tap { body << "#{index + 1} 0 obj\n#{object}\nendobj\n" }
+    end
+    xref = body.bytesize
+    body << "xref\n0 #{objects.size + 1}\n0000000000 65535 f \n"
+    offsets.each { |offset| body << format("%010d 00000 n \n", offset) }
+    body << "trailer\n<< /Size #{objects.size + 1} /Root 1 0 R >>\nstartxref\n#{xref}\n%%EOF\n"
+    Rails.root.join("tmp/two_pages.pdf").tap { |path| File.binwrite(path, body) }
+  end
+
+  def pdf_text_stream(text)
+    content = "BT /F1 18 Tf 20 100 Td (#{text}) Tj ET"
+    "<< /Length #{content.bytesize} >>\nstream\n#{content}\nendstream"
+  end
+
   def open_contract_book
     visit root_path
     click_button "Use sample book"
