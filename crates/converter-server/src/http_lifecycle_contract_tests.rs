@@ -97,6 +97,7 @@ async fn resume_executes_the_worker_with_a_fresh_cancellation_token() {
     std::fs::write(input_dir.join("source.epub"), b"invalid epub fixture").unwrap();
     let previous = ConversionWorker::new(state.config.clone()).unwrap();
     let previous_result = previous.run(ConversionRequest {
+        chapter_per_file: false,
         input: input_dir.join("source.epub"),
         job_id: "resume-job".into(),
         engine: None,

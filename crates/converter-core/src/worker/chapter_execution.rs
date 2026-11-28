@@ -48,6 +48,7 @@ impl ConversionWorker {
         let request = match language_profile.monolingual_language() {
             Some(primary) if context.request.language.is_none() => {
                 routed_request = ConversionRequest {
+                    chapter_per_file: false,
                     language: Some(primary.to_owned()),
                     ..context.request.clone()
                 };

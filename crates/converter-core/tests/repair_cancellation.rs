@@ -87,6 +87,7 @@ fn cancellation_during_repair_preserves_audio_and_releases_the_job_for_retry() {
         },
     )));
     let request = ConversionRequest {
+        chapter_per_file: false,
         input,
         job_id: "cancelled-repair".into(),
         tts_preferences: None,

@@ -60,6 +60,7 @@ fn fixture(root: &std::path::Path) -> (ConversionWorker, ConversionRequest) {
     );
     let worker = ConversionWorker::new(crate::config::AppConfig::from_paths(paths)).unwrap();
     let request = ConversionRequest {
+        chapter_per_file: false,
         input: root.join("unused.epub"),
         job_id: "provider-contract".into(),
         tts_preferences: None,

@@ -142,7 +142,13 @@ pub fn parse_epub_with_limits<R: Read + Seek>(
     reader: R,
     limits: EpubReadLimits,
 ) -> Result<Book, EpubError> {
-    parse_epub_document(reader, limits, false)
+    parse_epub_document(reader, limits, false, false)
+}
+
+/// Listening in a reader that shows one chapter per file: files the navigation never names stay
+/// chapters of their own instead of joining the chapter before them. The contents do not change.
+pub(crate) fn parse_epub_per_file<R: Read + Seek>(reader: R) -> Result<Book, EpubError> {
+    parse_epub_document(reader, EpubReadLimits::default(), false, true)
 }
 
 /// Reader inspection retains image-only spine items; the conversion API above
@@ -151,13 +157,14 @@ pub(crate) fn parse_epub_for_reader<R: Read + Seek>(
     reader: R,
     limits: EpubReadLimits,
 ) -> Result<Book, EpubError> {
-    parse_epub_document(reader, limits, true)
+    parse_epub_document(reader, limits, true, false)
 }
 
 fn parse_epub_document<R: Read + Seek>(
     reader: R,
     limits: EpubReadLimits,
     reader_mode: bool,
+    keep_files: bool,
 ) -> Result<Book, EpubError> {
     let mut budget = EpubReadBudget::new(limits);
     let mut archive = ZipArchive::new(reader)?;
@@ -323,7 +330,8 @@ fn parse_epub_document<R: Read + Seek>(
         .filter(|value| crate::language::valid_tag(value) && !value.eq_ignore_ascii_case("und"))
         .or(markup_language);
     let mut toc = toc;
-    let mut chapters = epub_opening_toc::assemble(documents, &mut toc, language.as_deref());
+    let mut chapters =
+        epub_opening_toc::assemble(documents, &mut toc, language.as_deref(), keep_files);
     // Only a book made of one text document has no division the navigation could have described.
     if text_documents == 1 {
         if let Some(generated) = epub_heading_toc::headings_toc(&mut chapters, &toc) {

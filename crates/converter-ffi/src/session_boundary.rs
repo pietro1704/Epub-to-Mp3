@@ -7,24 +7,54 @@ use super::*;
 #[no_mangle]
 pub unsafe extern "C" fn converter_session_open(path: *const c_char) -> *mut ConverterSession {
     ffi_guard("converter_session_open", std::ptr::null_mut(), || {
-        clear_last_error();
-        let path = match c_string(path, "path") {
-            Ok(path) => path,
-            Err(error) => return fail(error),
-        };
-        let config = AppConfig::from_paths(resolve_paths_from(
-            HashMap::<String, String>::new(),
-            std::env::temp_dir().join("converter-ffi"),
-        ));
-        match EmbeddedConversionSession::open(Path::new(&path), Default::default(), config) {
-            Ok(session) => Box::into_raw(Box::new(ConverterSession {
-                session,
-                platform_tts: None,
-            })),
-            // The additive code lets clients explain an image-only PDF page.
-            Err(error) => fail(error.message_with_code()),
-        }
+        open_session(path, |path, options, config| {
+            EmbeddedConversionSession::open(path, options, config)
+        })
     })
+}
+
+/// Like `converter_session_open`, for listening in a reader that shows one chapter per EPUB
+/// file: metadata and conversion keep unnamed files as chapters of their own.
+#[no_mangle]
+pub unsafe extern "C" fn converter_session_open_per_file_v1(
+    path: *const c_char,
+) -> *mut ConverterSession {
+    ffi_guard(
+        "converter_session_open_per_file_v1",
+        std::ptr::null_mut(),
+        || {
+            open_session(path, |path, options, config| {
+                EmbeddedConversionSession::open_per_file(path, options, config)
+            })
+        },
+    )
+}
+
+type OpenSession =
+    fn(
+        &Path,
+        converter_core::embedded::EmbeddedConversionOptions,
+        AppConfig,
+    ) -> Result<EmbeddedConversionSession, converter_core::embedded::EmbeddedConversionError>;
+
+unsafe fn open_session(path: *const c_char, open: OpenSession) -> *mut ConverterSession {
+    clear_last_error();
+    let path = match c_string(path, "path") {
+        Ok(path) => path,
+        Err(error) => return fail(error),
+    };
+    let config = AppConfig::from_paths(resolve_paths_from(
+        HashMap::<String, String>::new(),
+        std::env::temp_dir().join("converter-ffi"),
+    ));
+    match open(Path::new(&path), Default::default(), config) {
+        Ok(session) => Box::into_raw(Box::new(ConverterSession {
+            session,
+            platform_tts: None,
+        })),
+        // The additive code lets clients explain an image-only PDF page.
+        Err(error) => fail(error.message_with_code()),
+    }
 }
 
 /// Returns metadata as an owned UTF-8 JSON string, or null for an invalid handle.

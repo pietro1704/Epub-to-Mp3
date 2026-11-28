@@ -62,7 +62,7 @@ extension RustConversionCoordinator {
         let bookID = try BookContentIdentity.hash(of: bookURL)
         let reader = LocalFulltextCache.read(bookId: bookID)
             ?? EpubFallbackParser.parse(url: bookURL, bookId: bookID)
-        let metadata = try ConverterFFIAdapter().openBook(at: bookURL).metadataJSON
+        let metadata = try ConverterFFIAdapter().openBook(at: bookURL, chapterPerFile: true).metadataJSON
         return try ReaderConversionChapterMap(reader: reader, metadata: metadata)
     }
 }

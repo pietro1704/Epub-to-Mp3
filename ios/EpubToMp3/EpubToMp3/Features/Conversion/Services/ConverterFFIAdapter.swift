@@ -32,6 +32,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var modelCatalog = ConverterModelCatalog()
     private var languageModels = ConverterLanguageModels()
     private var _open: ConverterSessionOpen = { _ in nil }
+    private var _openPerFile: ConverterSessionOpen?
     private var convertStreamingJobOptionsJSON: ConverterSessionConvertStreamingJobOptionsV1?
     private var jobControlCreate: ConverterJobControlCreate?
     private var jobControlFree: ConverterJobControlFree?
@@ -138,6 +139,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         setPlatformTts = symbol("converter_session_set_platform_tts_v1", as: ConverterSetPlatformTts.self)
         _open = open
+        _openPerFile = dlsym(library, "converter_session_open_per_file_v1")
+            .map { unsafeBitCast($0, to: ConverterSessionOpen.self) }
         auditionVoice = symbol("converter_voice_audition_v1", as: ConverterVoiceAudition.self)
         convertStreamingJobOptionsJSON = symbol("converter_session_convert_streaming_job_options_json_v1", as: ConverterSessionConvertStreamingJobOptionsV1.self)
         jobControlCreate = symbol("converter_job_control_create", as: ConverterJobControlCreate.self)
@@ -246,11 +249,25 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return Data(String(cString: value).utf8)
     }
 
+    /// `chapterPerFile` opens the structure reader listening uses: one chapter per EPUB file.
+    private func sessionOpener(chapterPerFile: Bool) throws -> ConverterSessionOpen {
+        guard chapterPerFile else { return _open }
+        guard let _openPerFile else {
+            throw EmbeddedConverterError.artifactInvalid("Loaded converter library lacks the per-file session ABI.")
+        }
+        return _openPerFile
+    }
+
     func openBook(at url: URL) throws -> EmbeddedBook {
+        try openBook(at: url, chapterPerFile: false)
+    }
+
+    func openBook(at url: URL, chapterPerFile: Bool) throws -> EmbeddedBook {
         guard handle != nil else {
             throw EmbeddedConverterError.artifactInvalid("Converter dylib could not be loaded: \(loadError ?? "unknown dlopen error")")
         }
-        guard let session = _open(url.path) else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        let open = try sessionOpener(chapterPerFile: chapterPerFile)
+        guard let session = open(url.path) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { close(session) }
         guard let value = metadata(session) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { freeString(value) }
@@ -267,6 +284,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         chapterStart: Int32 = -1,
         chapterEnd: Int32 = -1,
         options: ConversionOptions? = nil,
+        chapterPerFile: Bool = false,
         playbackControl: ConverterPlaybackControl? = nil,
         onProgress: (@Sendable (Data) -> Void)? = nil,
         onChapterCompleted: (@Sendable (Data) -> Void)? = nil,
@@ -274,7 +292,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     ) throws -> Data {
         try validateConversionSupport(options: options)
         let optionsJSON = try (options ?? ConversionOptions()).encodedJSON()
-        guard let session = _open(url.path) else {
+        let open = try sessionOpener(chapterPerFile: chapterPerFile)
+        guard let session = open(url.path) else {
             throw EmbeddedConverterError.conversionFailed(readError())
         }
         defer { close(session) }

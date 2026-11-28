@@ -121,6 +121,7 @@ fn verify_rejected_legacy_low_cache(recover: bool, typed: bool) {
     let output = config.paths.output_dir.join(job).join(&filename);
     let worker = ConversionWorker::new(config).unwrap().with_control(control);
     let result = worker.run(ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: preferences,
         models_root: None,
         input,
@@ -197,6 +198,7 @@ fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts(
         ..Default::default()
     };
     let request = ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: Some(preferences.clone()),
         models_root: Some(models_root),
         input: root.path().join("unused.epub"),

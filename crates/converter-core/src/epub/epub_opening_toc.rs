@@ -43,6 +43,7 @@ pub(super) fn assemble(
     documents: Vec<Document>,
     toc: &mut Vec<TocItem>,
     language: Option<&str>,
+    keep_files: bool,
 ) -> Vec<Chapter> {
     let opening = opening_class(&documents);
     let opens = |document: &Document| {
@@ -63,7 +64,7 @@ pub(super) fn assemble(
             if let Some(previous) = chapters.last() {
                 add_entry(toc, &previous.source_path, &chapter);
             }
-        } else if continues {
+        } else if continues && !keep_files {
             if let Some(previous) = chapters.last_mut() {
                 append(previous, chapter);
                 continue;

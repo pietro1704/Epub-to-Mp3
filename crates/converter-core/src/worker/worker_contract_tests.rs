@@ -59,6 +59,7 @@ fn test_system_wav_at_rate(rate: u32) -> Vec<u8> {
 }
 fn preference_test_request() -> ConversionRequest {
     ConversionRequest {
+        chapter_per_file: false,
         input: PathBuf::new(),
         job_id: "policy-test".into(),
         engine: None,

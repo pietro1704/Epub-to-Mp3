@@ -332,3 +332,23 @@ fn files_split_by_size_that_open_with_body_paragraphs_stay_one_chapter() {
     assert_eq!(b.chapters.len(), 1);
     assert_eq!(b.toc.len(), 1);
 }
+
+#[test]
+fn reader_listening_keeps_one_chapter_per_file_with_the_same_contents() {
+    let part = format!(r#"<p class="body">{BODY}</p>"#);
+    let bytes = book(
+        &[
+            ("index_split_000", &part),
+            ("index_split_001", &part),
+            ("index_split_002", &part),
+        ],
+        &[("Livro", "index_split_000.xhtml")],
+        &[],
+    );
+    let listening = super::parse_epub_per_file(Cursor::new(bytes.clone())).unwrap();
+    assert_eq!(listening.chapters.len(), 3);
+    assert!(listening.chapters[1]
+        .source_path
+        .ends_with("index_split_001.xhtml"));
+    assert_eq!(listening.toc, parsed(bytes).toc);
+}

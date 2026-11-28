@@ -105,6 +105,7 @@ fn force_and_clear_apply_only_to_selected_chapter_through_actual_worker() {
         let baseline = ConversionWorker::new(AppConfig::from_paths(paths.clone())).unwrap();
         let baseline_result = baseline
             .run(ConversionRequest {
+                chapter_per_file: false,
                 tts_preferences: None,
                 models_root: None,
                 input: input.clone(),
@@ -141,6 +142,7 @@ fn force_and_clear_apply_only_to_selected_chapter_through_actual_worker() {
             });
         let result = worker
             .run(ConversionRequest {
+                chapter_per_file: false,
                 tts_preferences: None,
                 models_root: None,
                 input: input.clone(),
@@ -268,6 +270,7 @@ fn cancellation_from_final_chapter_completion_preserves_resumable_audio() {
             callback_cancel.cancel();
         }));
     let request = ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: None,
         models_root: None,
         input,

@@ -56,6 +56,7 @@ fn migrated_platform_fallback_publishes_receipt_but_regenerates_opaque_voice() {
         .with_progress(Arc::new(move |event| sink.lock().unwrap().push(event)));
     worker.test_edge = Some(Arc::new(|_| Err(WorkerError::Edge(EdgeError::Timeout))));
     let request = ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: None,
         models_root: None,
         input,
@@ -237,6 +238,7 @@ fn worker_rejects_empty_audio_instead_of_completing_the_job() {
     let audio = output.join(format!("0001-{}.mp3", sanitize(&book.chapters[0].name)));
     fs::write(&audio, []).unwrap();
     let result = worker.run(ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: None,
         models_root: None,
         input,

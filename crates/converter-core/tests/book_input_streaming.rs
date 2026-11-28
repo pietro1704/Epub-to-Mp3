@@ -98,6 +98,7 @@ fn worker_preserves_epub_error_identity_for_existing_resume_consumers() {
         root.path().to_path_buf(),
     ));
     let request = ConversionRequest {
+        chapter_per_file: false,
         input,
         job_id: "invalid-epub-identity".into(),
         tts_preferences: None,

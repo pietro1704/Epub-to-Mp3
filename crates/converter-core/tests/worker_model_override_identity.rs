@@ -81,6 +81,7 @@ fn explicit_selection_never_reuses_another_models_audio() {
             allow_online_fallback: false,
         });
         let request = ConversionRequest {
+            chapter_per_file: false,
             input: input.clone(),
             job_id: job.into(),
             engine: Some("piper".into()),

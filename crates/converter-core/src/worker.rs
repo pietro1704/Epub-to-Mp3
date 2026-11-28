@@ -46,6 +46,9 @@ pub struct ConversionRequest {
     pub piper_config: Option<PathBuf>,
     pub chapter_indices: Option<Vec<String>>,
     pub no_parallel: bool,
+    /// Reader listening: one chapter per EPUB file, matching the reader's own chapters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chapter_per_file: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
