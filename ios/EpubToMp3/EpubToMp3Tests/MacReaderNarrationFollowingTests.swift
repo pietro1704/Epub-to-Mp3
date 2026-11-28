@@ -290,6 +290,47 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertTrue(resumed)
     }
 
+    /// A move the user starts while the narrated page is still on screen can end after the input event
+    /// (scroll animation). The narration did not move, so the reader must not pull back (as on iOS).
+    func testPDFViewDoesNotPullBackWhenAUsersMoveEndsOutsideTheInputEvent() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First page", body: "First readable passage for narration."),
+            (heading: "Second page", body: "Second readable passage for narration."),
+            (heading: "Third page", body: "Third readable passage for narration.")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        pdf.displayMode = .singlePage
+        pdf.layoutDocumentView()
+        let input = UserInput()
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { _ in }, isUserInput: { input.active })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+        let document = try XCTUnwrap(pdf.document)
+        func page() -> Int? { pdf.currentPage.map { document.index(for: $0) } }
+
+        try narrate(harness.player, bookID: harness.id, chapter: 1, textOffset: 0)
+        let paired = await eventually { page() == 0 && harness.player.readerPairing.isPaired }
+        XCTAssertTrue(paired, "The reader starts on the narrated page")
+
+        // No input event is current when the move lands.
+        pdf.go(to: try XCTUnwrap(document.page(at: 1)))
+        try narrate(harness.player, bookID: harness.id, chapter: 1, textOffset: 0)
+        try await Task.sleep(nanoseconds: 900_000_000)
+        XCTAssertEqual(page(), 1, "The reader must not pull back while the narration stays on the page it left")
+
+        try narrate(harness.player, bookID: harness.id, chapter: 3, textOffset: 0)
+        harness.player.seek(to: 1)
+        let resumed = await eventually { page() == 2 }
+        XCTAssertTrue(resumed, "An explicit narration jump follows again")
+    }
+
     func testOnlyUserInputEventsCountAsManualMoves() throws {
         func event(_ type: NSEvent.EventType) -> NSEvent? {
             switch type {
