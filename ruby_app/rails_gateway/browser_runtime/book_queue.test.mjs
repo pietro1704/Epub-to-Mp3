@@ -10,13 +10,19 @@ const deferred = () => {
   return { promise, resolve, reject }
 }
 
+test("a PDF is accepted and queued like an EPUB", async () => {
+  const queue = new BookQueue(async () => document)
+  assert.deepEqual(queue.add([book("paper.PDF")]), [])
+  assert.deepEqual((await queue.readyBooks()).map((entry) => entry.file.name), ["paper.PDF"])
+})
+
 test("file validation never inspects or queues unsupported and oversized books", async () => {
   const seen = []
   const queue = new BookQueue(async (file) => { seen.push(file.name); return document })
   const oversized = { name: "large.epub", size: MAX_BOOK_BYTES + 1 }
-  const errors = queue.add([book("notes.pdf"), oversized, book("valid.EPUB")])
+  const errors = queue.add([book("notes.txt"), oversized, book("valid.EPUB")])
   assert.deepEqual(errors, [
-    { code: "unsupported", fileName: "notes.pdf" },
+    { code: "unsupported", fileName: "notes.txt" },
     { code: "oversized", fileName: "large.epub" },
   ])
   assert.equal(queue.snapshot().length, 1)

@@ -64,7 +64,7 @@ en:
     inspectionFailed: "Unable to inspect this book."
     errorNoFile: "Choose an EPUB file before converting."
     errorFileTooLarge: "File exceeds the 100 MB limit."
-    errorUnsupportedFile: "Only EPUB files are supported."
+    errorUnsupportedFile: "Only EPUB and PDF files are supported."
     errorSampleLoad: "Unable to load the sample book."
     validatingSelection: "Waiting for book inspection…"
     submitIdle: "Convert now"
