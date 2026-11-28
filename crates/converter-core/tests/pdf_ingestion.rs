@@ -868,3 +868,37 @@ fn pdf_without_outline_names_marker_chapters_with_their_real_title() {
     let names: Vec<&str> = book.chapters.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Capitulo 1 — A Chegada", "Capitulo 2"]);
 }
+
+#[test]
+fn pdf_without_outline_splits_chapters_at_titled_markers_on_one_line() {
+    let body = "Texto corrido com palavras suficientes para narrar a pagina inteira.";
+    let heading = |line: &str| format!("{line}\n{body}");
+    let mut pages = vec![body.to_string()];
+    for line in [
+        "Capitulo 1 - A chegada",
+        "Capitulo 2 - O porto antigo",
+        // One heading of the sequence lost its leading word.
+        "3 - A travessia",
+        "Capitulo 4 - Vento norte!",
+    ] {
+        pages.push(heading(line));
+        pages.extend([body.to_string(), body.to_string(), body.to_string()]);
+    }
+    // A numbered list item out of sequence is prose, not a chapter.
+    pages.push(heading("1 - primeiro item da lista"));
+    let refs: Vec<&str> = pages.iter().map(String::as_str).collect();
+    let book = ingest_pages(&refs);
+    let names: Vec<&str> = book.chapters.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Front matter",
+            "Capitulo 1 - A chegada",
+            "Capitulo 2 - O porto antigo",
+            "3 - A travessia",
+            "Capitulo 4 - Vento norte!"
+        ]
+    );
+    let contents: Vec<&str> = book.toc.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(contents, names);
+}
