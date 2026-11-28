@@ -18,8 +18,9 @@ export default class extends Controller {
       publish: detail => this.publish(detail), render: () => this.render(),
     })
     this.listenRequest = ({ detail }) => {
-      if (detail.bookId !== this.bookId) return
-      const source = bookQueue.snapshot().find(book => book.id === this.bookId)
+      // The conversion may not have been submitted yet: only reject a different active book.
+      if (this.bookId && detail.bookId !== this.bookId) return
+      const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
       const position = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex)
       if (position >= 0) this.player?.listenAt(position, detail.pageText)
     }
