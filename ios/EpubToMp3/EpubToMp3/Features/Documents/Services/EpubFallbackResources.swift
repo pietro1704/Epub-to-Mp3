@@ -28,6 +28,39 @@ enum EpubFallbackResources {
         }
     }
 
+    /// Hrefs of the stylesheets a chapter links, in cascade order.
+    static func linkedStylesheetHrefs(in html: String) -> [String] {
+        guard let links = try? NSRegularExpression(pattern: #"(?i)<link\b[^>]*>"#),
+              let href = try? NSRegularExpression(pattern: #"(?i)\bhref\s*=\s*([\"'])([^\"']+)\1"#) else { return [] }
+        return links.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match in
+            guard let range = Range(match.range, in: html) else { return nil }
+            let tag = String(html[range])
+            guard tag.range(of: #"(?i)\brel\s*=\s*[\"']stylesheet[\"']|text/css"#, options: .regularExpression) != nil,
+                  let found = href.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
+                  let value = Range(found.range(at: 2), in: tag) else { return nil }
+            return String(tag[value])
+        }
+    }
+
+    /// The publisher CSS of a chapter: nil when it links none, empty when none can be read.
+    static func stylesheets(in html: String, chapterPath: String, archiveURL: URL,
+                            loaded: inout [String: String]) -> String? {
+        let hrefs = linkedStylesheetHrefs(in: html)
+        guard !hrefs.isEmpty else { return nil }
+        let chapterDirectory = (chapterPath as NSString).deletingLastPathComponent
+        return hrefs.map { href in
+            let clean = String(href.prefix { $0 != "#" && $0 != "?" })
+            let decoded = clean.removingPercentEncoding ?? clean
+            let path = EpubArchivePath.normalize(chapterDirectory.isEmpty ? decoded : "\(chapterDirectory)/\(decoded)")
+            if let css = loaded[path] { return css }
+            // Every chapter carries its own copy, so one oversized sheet is not imported.
+            let data = ZipReader.extract(member: path, from: archiveURL).flatMap { $0.count <= 512 * 1024 ? $0 : nil }
+            let css = data.flatMap { String(data: $0, encoding: .utf8) ?? String(data: $0, encoding: .isoLatin1) } ?? ""
+            loaded[path] = css
+            return css
+        }.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     /// Extracts only explicitly-linked footnote bodies, with strict per-file
     /// bounds. This keeps a fallback payload navigable without duplicating
     /// the canonical parser's general TOC and note extraction logic.

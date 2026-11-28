@@ -188,7 +188,8 @@ enum EpubFixture {
 
     /// Source-shaped navigation fixture; labels and body text are entirely synthetic.
     static func createWithNavigation(documents: [(path: String, html: String)],
-                                     ncx: String? = nil, nav: String? = nil) throws -> URL {
+                                     ncx: String? = nil, nav: String? = nil,
+                                     assets: [(path: String, data: Data)] = []) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-\(UUID().uuidString).epub")
         let items = documents.enumerated().map { index, document in
             let href = document.path.replacingOccurrences(of: " ", with: "%20")
@@ -205,6 +206,7 @@ enum EpubFixture {
         var members: [Member] = [.stored("mimetype", Data("application/epub+zip".utf8)),
             .deflated("META-INF/container.xml", containerXML), .deflated("OEBPS/content.opf", Data(opf.utf8))]
         for document in documents { members.append(.deflated("OEBPS/\(document.path)", Data(document.html.utf8))) }
+        for asset in assets { members.append(.deflated("OEBPS/\(asset.path)", asset.data)) }
         if let ncx { members.append(.deflated("OEBPS/Navigation/toc.ncx", Data(ncx.utf8))) }
         if let nav { members.append(.deflated("OEBPS/Navigation/nav.xhtml", Data(nav.utf8))) }
         try buildArchive(members: members).write(to: url)
