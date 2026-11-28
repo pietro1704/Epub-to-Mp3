@@ -229,6 +229,59 @@ final class MacReaderListeningRestartTests: XCTestCase {
         XCTAssertEqual(player.snapshot?.jobId, submissions.first?.jobID)
     }
 
+    /// MAC-PLAYER-POPS-OVER-READER: iPhone reader Play never opens the full player; only the mini player does.
+    func testReaderPlayNeverOpensTheFullPlayerOverTheReader() async throws {
+        let suite = "mac-listening-popup-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library", importDirectory: root)
+        let source = try EpubFixture.createWithChapter(body: "A short synthetic passage.", includeCover: false)
+        let book = try library.importBook(from: source)
+        let settings = AppSettings(defaults: defaults)
+        settings.selectSecondaryNarration(.systemDefault)
+        let standard = UserDefaults.standard
+        let keys = ["reader.recentTool.v1", ReaderSessionState.currentlyReadingBookIDKey,
+            AudioPlayer.readerCurrentChapterIndexDefaultsKey, AudioPlayer.readerCurrentPageRatioDefaultsKey,
+            AudioPlayer.currentBookIDDefaultsKey, AudioPlayer.currentChapterIndexDefaultsKey]
+        let saved = keys.map { standard.object(forKey: $0) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)), location: .standard)
+        let presentation = PlayerPresentation(defaults: defaults)
+        var opened = false
+        let watch = presentation.$showingFullPlayer.sink { if $0 { opened = true } }
+        let completed = expectation(description: "The whole conversion is delivered")
+        let session = MacReaderPlaybackSession(settings: settings, library: library,
+            player: player, playerPresentation: presentation,
+            conversionExecutor: { url, jobID, start, _, control, options, onProgress, onChapter, onChunk in
+                var scoped = options ?? ConversionOptions()
+                scoped.language = "en"
+                scoped.modelsRoot = root.appendingPathComponent("missing-models").path
+                let result = try await RustConversionCoordinator.executeStreaming(bookURL: url,
+                    jobID: jobID, chapterStart: start, chapterEnd: start, control: control, options: scoped,
+                    onProgress: onProgress, onChapterCompleted: onChapter, onAudioChunk: onChunk)
+                completed.fulfill()
+                return result
+            })
+        defer {
+            watch.cancel()
+            session.cancel()
+            player.stop()
+            for (key, value) in zip(keys, saved) { standard.set(value, forKey: key) }
+            defaults.removePersistentDomain(forName: suite)
+            for url in [root, source] { try? FileManager.default.removeItem(at: url) }
+        }
+        standard.set(book.id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        standard.set(0, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        standard.set(0.0, forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
+        session.start(owner: self)
+        await fulfillment(of: [completed], timeout: 60)
+        for _ in 0..<100 where player.snapshot?.state != "finished" {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(player.snapshot?.state, "finished", "The completion path must have run")
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertFalse(opened, "Reader Play must keep the reader visible")
+    }
+
     func testTimelineSeekRestartsMacListeningWithoutLosingPauseOrRequestIdentity() async throws {
         let suite = "mac-listening-seek-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -217,7 +217,7 @@ final class ReaderListeningSession {
                presentsFullPlayer: Bool, chapterEstimates: [Int: TimeInterval] = [:],
                pendingSeek: PendingPlaybackSeek.ChapterRequest? = nil,
                voiceChange: ReaderVoiceChange? = nil, pdfAnchor: PDFReadingAudioMap.Anchor? = nil,
-               owner: AnyObject? = nil, showsPlayerOnCompletion: Bool = false) {
+               owner: AnyObject? = nil) {
         cancel()
         guard let chapterStart = Int32(exactly: priority), chapterStart >= 0 else { return }
         // The playback control schedules only the active chapter and one ahead.
@@ -370,7 +370,6 @@ final class ReaderListeningSession {
                 let showsCurrentBook = currentBookID() == book.id
                 if !hasDeliveredListeningChapter, !showsCurrentBook { player.pause() }
                 player.finishStreaming(snapshot: snapshot)
-                if showsCurrentBook, showsPlayerOnCompletion { playerPresentation.showFullPlayer() }
             } catch let redirect as ReaderListeningStartRedirect {
                 guard ownsInstalledJob(jobID) else { return }
                 // The requested page offset belongs to the skipped page.

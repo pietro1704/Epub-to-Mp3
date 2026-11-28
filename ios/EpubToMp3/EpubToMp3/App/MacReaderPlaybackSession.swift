@@ -88,14 +88,12 @@ final class MacReaderPlaybackSession {
                   pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange)
         }
         let chapters = LocalFulltextCache.inMemoryPayload(bookId: bookID)?.chapters ?? []
-        let showsPlayer = voiceChange == nil
         observePlayback()
         listening.start(book: book, priority: chapter, pageRatio: pageRatio, catalog: [],
-                        conversionOptions: options, presentsFullPlayer: showsPlayer,
+                        conversionOptions: options, presentsFullPlayer: false,
                         chapterEstimates: chapters.isEmpty ? readerChapterEstimates(bookID)
                             : ChapterPlaybackTimeline.estimates(for: chapters),
-                        voiceChange: voiceChange, pdfAnchor: pdfAnchor, owner: owner,
-                        showsPlayerOnCompletion: showsPlayer)
+                        voiceChange: voiceChange, pdfAnchor: pdfAnchor, owner: owner)
     }
 
     private var languageResolution: UUID?
