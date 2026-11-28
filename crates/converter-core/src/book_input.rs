@@ -59,6 +59,9 @@ pub(crate) fn parse_source_with_layout(
         epub::parse_epub(std::io::Cursor::new(source))?
     };
     resolve_language(&mut book, cancelled);
+    if is_pdf(path) {
+        localize_front_matter(&mut book);
+    }
     Ok(book)
 }
 
@@ -79,6 +82,52 @@ fn resolve_language(book: &mut Book, cancelled: &dyn Fn() -> bool) {
         )
         .ok()
         .and_then(|analysis| analysis.confirmed);
+    }
+}
+
+/// Names the synthetic pre-chapter section of a PDF in the book language. An outline
+/// entry that the source itself titles keeps its words.
+fn localize_front_matter(book: &mut Book) {
+    use crate::ingestion::pdf_text::FRONT_MATTER;
+    let primary = book
+        .language
+        .as_deref()
+        .and_then(|tag| tag.split('-').next())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let name = match primary.as_str() {
+        "pt" => "Páginas iniciais",
+        "es" => "Páginas preliminares",
+        "fr" => "Pages liminaires",
+        "it" => "Pagine iniziali",
+        "de" => "Vorspann",
+        _ => return,
+    };
+    fn titled(items: &[crate::toc::TocItem], path: &str) -> bool {
+        items.iter().any(|item| {
+            (item.href == path && item.title == FRONT_MATTER) || titled(&item.children, path)
+        })
+    }
+    // Without an outline the contents list is built from the chapters, one entry each.
+    let derived = book.toc.len() == book.chapters.len()
+        && book.toc.iter().zip(&book.chapters).all(|(item, chapter)| {
+            item.children.is_empty()
+                && item.href == chapter.source_path
+                && item.title == chapter.name
+        });
+    let Some(first) = book.chapters.first_mut() else {
+        return;
+    };
+    if !derived && titled(&book.toc, &first.source_path) {
+        return;
+    }
+    // A long section is cut into numbered parts, which keep their number.
+    let Some(part) = first.name.strip_prefix(FRONT_MATTER) else {
+        return;
+    };
+    first.name = format!("{name}{part}");
+    if derived {
+        book.toc[0].title.clone_from(&first.name);
     }
 }
 
@@ -157,6 +206,9 @@ pub(crate) fn parse_reader_with_layout<R: std::io::Read + std::io::Seek>(
         epub::parse_epub(reader)?
     };
     resolve_language(&mut book, &|| false);
+    if is_pdf(path) {
+        localize_front_matter(&mut book);
+    }
     Ok(book)
 }
 

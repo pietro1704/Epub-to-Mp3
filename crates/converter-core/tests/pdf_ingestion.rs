@@ -206,7 +206,7 @@ fn pdf_preserves_front_matter_before_the_first_outline() {
     );
     let session = open_bytes(&source).unwrap();
     assert_eq!(session.metadata().chapters.len(), 3);
-    assert_eq!(session.metadata().chapters[0].name, "Front matter");
+    assert_eq!(session.metadata().chapters[0].name, "Páginas iniciais");
     // Front matter before the first outline entry is reported, but the outline itself is sound.
     let check = session.structure_verification();
     assert!(check.warnings.is_empty(), "{:?}", check.warnings);
@@ -901,4 +901,46 @@ fn pdf_without_outline_splits_chapters_at_titled_markers_on_one_line() {
     );
     let contents: Vec<&str> = book.toc.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(contents, names);
+}
+
+/// PDF-FRONT-MATTER-L10N: the synthetic opening section follows the book language, like the
+/// "Capítulo N" names of untitled EPUB chapters.
+#[test]
+fn pdf_front_matter_is_named_in_the_book_language() {
+    let pages = [
+        "Prefacio do autor com texto longo o bastante.",
+        "Capitulo 1\nO primeiro capitulo comeca aqui com bastante texto.",
+        "Mais texto do primeiro capitulo, continuando a historia.",
+        "Capitulo 2\nO segundo capitulo comeca aqui com bastante texto.",
+    ];
+    for (declared, expected) in [
+        ("pt-BR", "Páginas iniciais"),
+        ("es", "Páginas preliminares"),
+        ("fr", "Pages liminaires"),
+        ("it", "Pagine iniziali"),
+        ("de", "Vorspann"),
+        ("en-US", "Front matter"),
+    ] {
+        for outline in [false, true] {
+            let source = fixture::pdf_with(outline, &pages, |objects| {
+                for object in objects.iter_mut() {
+                    *object = object.replace("/Lang (pt-BR)", &format!("/Lang ({declared})"));
+                    // The outline opens after the first page, so the front matter is synthetic.
+                    if object.contains("/Title (First section)") {
+                        *object = object.replace("/Dest [3 0 R /Fit]", "/Dest [5 0 R /Fit]");
+                    }
+                }
+            });
+            let book = converter_core::book_input::parse_book_source_with_cancel(
+                std::path::Path::new("front.pdf"),
+                &source,
+                &|| false,
+            )
+            .unwrap();
+            assert_eq!(
+                book.chapters[0].name, expected,
+                "{declared} outline={outline}"
+            );
+        }
+    }
 }

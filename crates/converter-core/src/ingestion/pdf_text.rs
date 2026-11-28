@@ -403,11 +403,14 @@ fn heading_starts(pages: &[String]) -> Vec<(usize, String, u32)> {
     }
     let mut starts = Vec::new();
     if found[0].0 > 0 {
-        starts.push((0, "Front matter".to_string(), 1));
+        starts.push((0, FRONT_MATTER.to_string(), 1));
     }
     starts.extend(found.into_iter().map(|(i, h)| (i, h, 1)));
     starts
 }
+
+/// The pages before the first detected chapter, until the book language is known.
+pub(crate) const FRONT_MATTER: &str = "Front matter";
 
 const MAX_HEURISTIC_CHARS: usize = 300_000;
 
