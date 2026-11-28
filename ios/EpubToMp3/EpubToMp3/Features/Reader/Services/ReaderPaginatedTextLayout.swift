@@ -183,6 +183,12 @@ enum ReaderPaginatedTextLayout {
                 contentRect: containerRect.offsetBy(dx: 0, dy: input.topInset)
             ))
         }
+        // Blank lines after the last visible character draw nothing, so they never earn a page of their own.
+        let inkEnd = inkEnd(of: input.layoutManager)
+        while fragments.count > 1, let last = fragments.last,
+              input.layoutManager.characterRange(forGlyphRange: last.glyphRange, actualGlyphRange: nil).location >= inkEnd {
+            fragments.removeLast()
+        }
         guard let lastFragment = fragments.last else {
             return Result(
                 contentHeight: max(input.pageHeight, 1),
@@ -256,6 +262,13 @@ enum ReaderPaginatedTextLayout {
             pageHeight: input.pageHeight,
             bottomInset: input.bottomInset
         )
+    }
+
+    /// The UTF-16 offset just past the last character that draws something (pictures count).
+    static func inkEnd(of layoutManager: NSLayoutManager) -> Int {
+        let text = (layoutManager.textStorage?.string ?? "") as NSString
+        let last = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, options: .backwards)
+        return last.location == NSNotFound ? 0 : NSMaxRange(last)
     }
 
     static func measuredContentHeight(

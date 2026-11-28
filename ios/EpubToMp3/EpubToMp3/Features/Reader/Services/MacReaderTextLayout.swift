@@ -73,7 +73,10 @@ enum MacReaderTextLayout {
         let originY = textView.textContainerOrigin.y
         let usable = max(1, viewportHeight - textView.textContainerInset.height)
         var starts: [CGFloat] = [0]
+        let inkEnd = ReaderPaginatedTextLayout.inkEnd(of: manager)
         manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { rect, _, _, glyphs, _ in
+            // Trailing blank lines draw nothing, so they never earn a page.
+            guard manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil).location < inkEnd else { return }
             let line = rect.union(manager.boundingRect(forGlyphRange: glyphs, in: container))
                 .offsetBy(dx: 0, dy: originY)
             while line.maxY > starts[starts.count - 1] + usable + 0.5 {

@@ -152,7 +152,11 @@ enum EpubResourcePresentation {
             guard range.location != NSNotFound else { continue }
             let attachment = NSTextAttachment()
             attachment.image = image
-            attr.replaceCharacters(in: range, with: NSAttributedString(attachment: attachment))
+            // The picture keeps the placeholder's attributes: the publisher's centering lives there.
+            let picture = NSMutableAttributedString(attachment: attachment)
+            picture.addAttributes(attr.attributes(at: range.location, effectiveRange: nil),
+                                  range: NSRange(location: 0, length: picture.length))
+            attr.replaceCharacters(in: range, with: picture)
         }
     }
 
