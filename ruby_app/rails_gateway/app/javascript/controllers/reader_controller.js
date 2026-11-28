@@ -24,6 +24,10 @@ export default class extends Controller {
   search() { readerSession.search(this.searchTarget.value) }
   previousMatch() { readerSession.moveMatch(-1) }
   nextMatch() { readerSession.moveMatch(1) }
+  listen() {
+    const { bookId, chapterIndex } = readerSession.state
+    document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex } }))
+  }
   retry() { readerSession.retry() }
   close() { readerSession.close() }
   popup() { readerSession.setModal(true) }

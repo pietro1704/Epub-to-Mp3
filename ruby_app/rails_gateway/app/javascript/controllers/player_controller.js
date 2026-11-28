@@ -17,6 +17,13 @@ export default class extends Controller {
       client: workspace.client, audio: this.audioTarget, storage, latency: latencyObservations,
       publish: detail => this.publish(detail), render: () => this.render(),
     })
+    this.listenRequest = ({ detail }) => {
+      if (detail.bookId !== this.bookId) return
+      const source = bookQueue.snapshot().find(book => book.id === this.bookId)
+      const position = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex)
+      if (position >= 0) this.player?.listenAt(position)
+    }
+    document.addEventListener("reader:listen", this.listenRequest)
     this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot }) => {
       this.bookId = activeBookId
       this.player.update(activeJobId, snapshot)
@@ -25,6 +32,7 @@ export default class extends Controller {
 
   disconnect() {
     this.lifecycle = null
+    document.removeEventListener("reader:listen", this.listenRequest)
     this.unsubscribe?.()
     this.player?.stop()
     this.player = null

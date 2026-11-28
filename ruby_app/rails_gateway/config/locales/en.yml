@@ -98,6 +98,7 @@ en:
     searchPrev: "Previous match"
     searchNext: "Next match"
     readerFollowAudioLabel: "Follow audio"
+    readerListenFromChapter: "Listen from this chapter"
     readerFollowAudioOn: "Following narration"
     readerFollowAudioOff: "Manual reading"
     readerThemeLabel: "Reader theme"
