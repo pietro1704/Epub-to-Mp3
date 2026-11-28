@@ -10,6 +10,9 @@ final class MacReaderAnnotationsPresentation: NSObject {
     private let persistReadingProgress: () -> Void
     private let showChapter: (Int) -> Void
     private(set) var searchTask: Task<Void, Never>?
+    /// The narration highlight keeps a PDF search result painted; set by the reader that owns it.
+    var showPDFSearchResult: ((PDFSelection) -> Void)?
+    private var pdfView: MacReaderPDFView? { composition.contentScrollView.documentView as? MacReaderPDFView }
     private var textView: MacReaderTextView { composition.textView }
     private var view: NSView { composition.view }
     private var selectedChapter: Int {
@@ -204,7 +207,8 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
     // MARK: - In-chapter search
 
     func promptSearch() {
-        guard fulltext != nil else { return }
+        let pdf = pdfView
+        guard pdf != nil || fulltext != nil else { return }
         let alert = NSAlert()
         alert.messageText = L10n.string("reader.search.placeholder")
         alert.addButton(withTitle: L10n.string("common.ok"))
@@ -212,7 +216,20 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         alert.accessoryView = field
         guard alert.runModal() == .alertFirstButtonReturn, !field.stringValue.isEmpty else { return }
-        performSearch(query: field.stringValue)
+        if let pdf { searchPDF(pdf, query: field.stringValue) }
+        else { performSearch(query: field.stringValue) }
+    }
+
+    /// As on the iPhone, a PDF shows the first match of the document.
+    private func searchPDF(_ pdf: MacReaderPDFView, query: String) {
+        guard pdfView === pdf else { return }
+        guard let result = pdf.document?.findString(query, withOptions: .caseInsensitive).first else {
+            return showNoSearchResults()
+        }
+        pdf.go(to: result)
+        result.color = .systemYellow
+        if let showPDFSearchResult { showPDFSearchResult(result) }
+        else { pdf.highlightedSelections = [result] }
     }
 
     func performSearch(query: String) {

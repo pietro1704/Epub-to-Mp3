@@ -309,6 +309,11 @@ final class MacReaderTextPresentation {
     func scrollPage(forward: Bool) {
         guard activeBookOpenJourneyID == nil, !isRestoringInitialPosition else { return }
         guard let documentView = contentScrollView.documentView else { return }
+        // PDFKit owns PDF paging: its view fills the outer viewport, so there is nothing here to scroll.
+        if let pdf = documentView as? PDFView {
+            if forward { pdf.goToNextPage(nil) } else { pdf.goToPreviousPage(nil) }
+            return
+        }
         contentScrollView.layoutSubtreeIfNeeded()
         let clipView = contentScrollView.contentView
         let visibleBounds = clipView.bounds
