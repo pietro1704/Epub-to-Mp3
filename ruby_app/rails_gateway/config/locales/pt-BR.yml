@@ -101,6 +101,7 @@ pt-BR:
     searchNext: "Próxima ocorrência"
     readerFollowAudioLabel: "Seguir áudio"
     readerListenFromPage: "Ouvir desta página"
+    readerPdfAudioUnavailable: "Não foi possível vincular esta página ao texto da narração. Um PDF escaneado precisa de OCR verificado antes de gerar áudio."
     readerPlayFromPage: "Tocar desta página"
     readerContinueAudio: "Continuar áudio"
     readerListenFromChapter: "Ouvir deste capítulo"

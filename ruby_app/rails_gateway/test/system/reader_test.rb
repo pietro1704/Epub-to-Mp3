@@ -255,6 +255,41 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
 
+  test "a PDF is listened to from the page on screen, with highlight, follow and play choice" do
+    visit root_path
+    assert_runtime_ready
+    # Pages taller than any test window, so only one of them can be on screen.
+    attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    assert_selector ".reader__chapters button"
+    page.execute_script("document.addEventListener('reader:listen', (event) => { window.listened = event.detail })")
+
+    click_button "Listen from this page"
+    assert_includes page.evaluate_script("window.listened.pageText"), "Primeira pagina do livro."
+
+    chapter = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/workspace_store").then(({readerSession}) => done(readerSession.state.chapters[0].index))
+    JS
+    send_playback(chapter, "Segunda pagina do livro.")
+    assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-narrated]"
+    assert_pdf_scroll { |top| top.positive? }
+
+    page.execute_script("document.querySelector('[data-reader-target=pdf]').scrollTop = 0")
+    assert_selector "[data-reader-target=follow]", text: "Manual reading"
+    click_button "Listen from this page"
+    click_button "Continue audio"
+    assert_pdf_scroll { |top| top.positive? }
+  end
+
+  def assert_pdf_scroll
+    page.document.synchronize(Capybara.default_max_wait_time, errors: [ Minitest::Assertion ]) do
+      assert yield(page.evaluate_script("document.querySelector('[data-reader-target=pdf]').scrollTop"))
+    end
+  end
+
   # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
   test "a tall title page picture fits one screen and keeps its shape" do
     visit root_path
@@ -276,13 +311,13 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_in_delta 10, height / width, 0.1
   end
 
-  def two_page_pdf
+  def two_page_pdf(box: "0 0 300 200")
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
       "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [#{box}] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
       pdf_text_stream("Primeira pagina do livro."),
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [#{box}] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
       pdf_text_stream("Segunda pagina do livro."),
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
     ]

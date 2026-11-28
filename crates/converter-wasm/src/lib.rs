@@ -1,6 +1,9 @@
 use std::io::{BufReader, Cursor};
 
-use converter_core::epub::parse_epub;
+use std::path::Path;
+
+use converter_core::epub::{parse_epub, Book};
+use converter_core::ingestion::pdf_text::PdfTextIngestion;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod reader;
@@ -92,8 +95,25 @@ pub fn inspect_epub(bytes: &[u8]) -> Result<String, JsValue> {
     inspect_epub_json(bytes).map_err(|error| JsValue::from_str(&error))
 }
 
+/// The same book structure for a text PDF; each chapter's `sourcePath` is `page-N`, its
+/// first page, as the native clients receive it.
+#[wasm_bindgen]
+pub fn inspect_pdf(bytes: &[u8], file_name: &str) -> Result<String, JsValue> {
+    inspect_pdf_json(bytes, file_name).map_err(|error| JsValue::from_str(&error))
+}
+
+fn inspect_pdf_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
+    let book = PdfTextIngestion::from_bytes(Path::new(file_name), bytes)
+        .map_err(|error| error.to_string())?;
+    book_json(&book)
+}
+
 fn inspect_epub_json(bytes: &[u8]) -> Result<String, String> {
     let book = parse_epub(BufReader::new(Cursor::new(bytes))).map_err(|error| error.to_string())?;
+    book_json(&book)
+}
+
+fn book_json(book: &Book) -> Result<String, String> {
     let chapters: Vec<_> = book
         .chapters
         .iter()
@@ -113,6 +133,7 @@ fn inspect_epub_json(bytes: &[u8]) -> Result<String, String> {
         "bookAuthor": book.author,
         "language": book.language,
         "chapters": chapters,
+        "skippedPages": book.skipped_pages,
     }))
     .map_err(|error| error.to_string())
 }

@@ -1,11 +1,15 @@
+import { PdfListening, firstPage } from "runtime/pdf_listening"
+
 /**
  * Reader selection and presentation state. The injected runtime owns all
  * sanitisation, text offsets, pagination, search and highlight generation.
  * Module singleton ownership keeps this state alive across Turbo navigation.
  */
 export class ReaderSession {
-  constructor({ inspect, render, preferences, savePreferences, latency }) {
+  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency }) {
     this.inspect = inspect
+    this.inspectPdf = inspectPdf
+    this.pdf = new PdfListening()
     /** Optional LatencyObservationStore; reader-open journeys are recorded as in React (P-44). */
     this.latency = latency
     this.journey = ""
@@ -21,7 +25,7 @@ export class ReaderSession {
     this.state = {
       bookId: null, title: "", author: "", chapters: [], chapterIndex: null,
       phase: "idle", error: "", result: null, pageIndex: 0,
-      query: "", matchIndex: -1, preferences, modal: false, followPaused: false,
+      query: "", pdf: null, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
       anchorTarget: null, linkUnavailable: false,
     }
     this.linkRevision = 0
@@ -42,18 +46,20 @@ export class ReaderSession {
     this.document = null
     this.playback = null
     this.pauseAudioChapter = null
+    this.pdf.reset()
     Object.assign(this.state, {
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
+      pdfMatch: null, pdfReveal: null,
       matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false,
     })
     this.notify()
     if (/\.pdf$/i.test(book.file.name)) {
-      // A PDF is drawn page by page by the PDF view; it has no chapters to inspect.
+      // A PDF is drawn page by page by the PDF view; its chapters only serve listening.
       Object.assign(this.state, { phase: "ready", pdf: book.file })
       this.notify()
-      return
+      return this.openPdfChapters(book, revision)
     }
     try {
       const document = await this.inspect(book.file)
@@ -70,6 +76,49 @@ export class ReaderSession {
       if (revision !== this.revision) return
       this.fail(error)
     }
+  }
+
+  async openPdfChapters(book, revision) {
+    let document
+    // A PDF without readable text is still shown; it just has nothing to listen to.
+    // The queue has usually inspected the file already; extracting a large PDF twice would stall the page.
+    try { document = book.document?.chapters.length ? book.document : await this.inspectPdf?.(book.file) } catch { return }
+    if (!document || revision !== this.revision) return
+    this.document = document
+    Object.assign(this.state, { chapters: document.chapters, chapterIndex: document.chapters[0]?.index ?? null })
+    this.refreshPdf()
+  }
+
+  setPdfPageText(page, items) {
+    this.pdf.setPageText(page, items)
+    // The narrated page may be drawn after playback reached it.
+    if (this.playback && !this.state.pdfMatch) this.refreshPdf({ audio: this.following() })
+  }
+
+  /** `pages` are the ones on screen; `current` is the one being read. */
+  setPdfVisiblePages(pages, current) {
+    if (!pages.length) return
+    const wasShown = this.pdf.isVisible(this.state.pdfMatch)
+    this.pdf.setVisible(pages, current)
+    // Only the reader moves away from a visible passage; the view's own scrolls move towards it.
+    if (wasShown && !this.pdf.isVisible(this.state.pdfMatch) && this.following()) {
+      this.state.followPaused = true
+      this.pauseAudioChapter = this.playback?.chapterIndex ?? null
+      this.notify()
+    }
+  }
+
+  pdfListenTarget() { return this.pdf.listenTarget(this.state.chapters) }
+
+  following() { return this.state.preferences.followAudio && !this.state.followPaused }
+
+  refreshPdf({ audio = false } = {}) {
+    const playback = this.playback?.bookId === this.state.bookId ? this.playback : null
+    this.state.pdfMatch = this.pdf.locate(this.state.chapters, playback)
+    if (audio && this.state.pdfMatch && !this.pdf.isVisible(this.state.pdfMatch)) {
+      this.state.pdfReveal = this.pdf.reveal(this.state.pdfMatch[0].page)
+    }
+    this.notify()
   }
 
   startJourney() {
@@ -90,7 +139,9 @@ export class ReaderSession {
     this.document = null
     this.playback = null
     this.pauseAudioChapter = null
-    Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false, anchorTarget: null, linkUnavailable: false })
+    this.pdf.reset()
+    Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false,
+      anchorTarget: null, linkUnavailable: false, pdf: null, pdfMatch: null, pdfReveal: null })
     this.notify()
   }
 
@@ -107,6 +158,12 @@ export class ReaderSession {
     ++this.linkRevision
     Object.assign(this.state, { anchorTarget: null, linkUnavailable: false })
     this.pauseAudioChapter = this.playback?.chapterIndex ?? null
+    if (this.state.pdf) {
+      const page = firstPage(chapter)
+      Object.assign(this.state, { chapterIndex: chapter.index, followPaused: true })
+      if (page !== null) this.state.pdfReveal = this.pdf.reveal(page)
+      return this.notify()
+    }
     Object.assign(this.state, { chapterIndex: chapter.index, pageIndex: 0, matchIndex: -1, followPaused: true, result: null })
     await this.refresh({ fragment })
   }
@@ -187,6 +244,7 @@ export class ReaderSession {
     const { bookId, chapterIndex, pageIndex, result } = this.state
     const playback = this.playback
     if (!playback?.segmentText || playback.bookId !== bookId) return false
+    if (this.state.pdf) return Boolean(this.state.pdfMatch) && !this.pdf.isVisible(this.state.pdfMatch)
     if (playback.chapterIndex !== chapterIndex) return true
     return result?.audioMatch ? result.audioMatch.pageIndex !== pageIndex : false
   }
@@ -213,6 +271,7 @@ export class ReaderSession {
   }
 
   async refresh({ search = false, audio = false, fragment = "" } = {}) {
+    if (this.state.pdf) return this.refreshPdf({ audio })
     const chapter = this.document?.chapters.find((chapter) => chapter.index === this.state.chapterIndex)
     if (!chapter) {
       this.state.phase = this.document ? "empty" : this.book ? "loading" : "idle"

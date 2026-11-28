@@ -11,6 +11,8 @@ default = []
 
 [dependencies]
 quick-xml = "0.41"
+unicode-normalization = "0.1"
+pdf-extract = "0.12.1"
 scraper = { version = "0.24", default-features = false }
 base64 = "0.22"
 percent-encoding = "2"
@@ -29,8 +31,6 @@ js-sys = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libc = "0.2"
-unicode-normalization = "0.1"
-pdf-extract = "0.12.1"
 tempfile.workspace = true
 sha1 = "0.10"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time", "sync"] }
