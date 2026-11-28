@@ -16,7 +16,7 @@ void main() {
         '<p style="text-align:center"><img alt="" src="data:image/png;base64,$png"/></p><p>&nbsp;</p><p><br/></p>',
     'leading empty block': (png) =>
         '<p>&nbsp;</p><p style="text-align:center"><img alt="" src="data:image/png;base64,$png"/></p>',
-  }.entries)
+  }.entries) {
     testWidgets(
       'an image-only page stays one page with the image centered: ${variant.key}',
       (tester) async {
@@ -72,4 +72,5 @@ void main() {
         );
       },
     );
+  }
 }
