@@ -96,6 +96,7 @@ final class PlaybackServices {
             streamingChapter: { [weak authority] in authority?.playbackStreamingChapterChanged($0) },
             structuralChange: { [weak authority] in authority?.objectWillChange.send() },
             pause: { [weak authority] in authority?.pause() },
+            checkStall: { [weak authority] in authority?.checkPlaybackStall(now: $0) },
             resolveURL: { [weak self] in self?.resolveURL($0, job: $1, chapter: $2) }))
 
     lazy var lifecycle: PlaybackSessionLifecycle = PlaybackSessionLifecycle(

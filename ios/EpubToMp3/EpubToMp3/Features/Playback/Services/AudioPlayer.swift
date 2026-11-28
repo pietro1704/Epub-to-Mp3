@@ -177,7 +177,17 @@ final class AudioPlayer: ObservableObject {
     var hasPendingAutoplay: Bool { pendingAutoPlay }
     var pendingPlaybackResumePosition: TimeInterval? { pendingSegmentResumePosition }
     var stallDiagnostic = PlaybackStallDiagnostic()
-    func checkPlaybackStall(now: TimeInterval) {}
+    /// The periodic time observer is silent while media time stands still, so
+    /// this runs on its own clock while a queue is mounted.
+    func checkPlaybackStall(now: TimeInterval) {
+        let queued = player
+        stallDiagnostic.observe(wantsAudio: isPlaying && !isSeeking && !isUsingSpeechFallback,
+            progress: .init(item: queued?.currentItem.map(ObjectIdentifier.init), position: playbackClock.positionSeconds),
+            now: now) {
+            PlaybackStallFacts.player(queued) + PlaybackStallFacts.job(snapshot, isConverting: isConverting)
+                + ["segmentMode=\(isSegmentMode) chapter=\(currentChapterIndex) deferredSegments=\(services.segments.deferredCount)"]
+        }
+    }
     func playbackSnapshotChanged(_ value: JobSnapshot?) { snapshot = value }
     func playbackPlayingChanged(_ value: Bool) {
         if !value { playbackClock.audioOutput.clear() }
