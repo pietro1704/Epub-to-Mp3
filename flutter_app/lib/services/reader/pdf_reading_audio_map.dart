@@ -51,9 +51,32 @@ class PdfReadingAudioMap {
       if (end <= start) continue;
       final canonical = _fold(chapters[position].text);
       var cursor = 0;
+      // Pages without a text layer: their narration (OCR) sits between the neighbouring pages.
+      final pending = <int>[];
+      void placePending(int upTo) {
+        final gap = upTo - cursor;
+        // A gap with no narration is a blank page: it stays unmapped and listening passes over it.
+        if (pending.isNotEmpty && gap >= _minimumGap) {
+          for (var i = 0; i < pending.length; i++) {
+            final unit = cursor + gap * i ~/ pending.length;
+            _pages[pending[i]] = _Page(
+              position,
+              [0],
+              [canonical.scalarOffsets[unit]],
+            );
+          }
+        }
+        pending.clear();
+      }
+
       for (var page = start; page < end; page++) {
+        if (_fold(pageTexts[page]).text.isEmpty) {
+          pending.add(page);
+          continue;
+        }
         final found = _locate(pageTexts[page], canonical, cursor);
         if (found == null) continue;
+        placePending(found.$2.first);
         _pages[page] = _Page(
           position,
           found.$1.displayOffsets,
@@ -61,11 +84,15 @@ class PdfReadingAudioMap {
         );
         cursor = found.$2.last + 1;
       }
+      placePending(canonical.text.length);
     }
     for (var page = 0; page < pageTexts.length; page++) {
       if (_fold(pageTexts[page]).text.isEmpty) _textless.add(page);
     }
   }
+
+  /// Narration between two text pages shorter than this is no scanned page.
+  static const _minimumGap = 8;
 
   final List<FulltextChapter> chapters;
   final Map<int, _Page> _pages = {};
@@ -97,7 +124,8 @@ class PdfReadingAudioMap {
   /// whose text does not match the narration still fails closed.
   PdfNarrationAnchor? playbackAnchor(int page, {int character = 0}) {
     var target = page;
-    while (_textless.contains(target)) {
+    // An OCR-read page starts on itself; only a blank page is passed over.
+    while (!_pages.containsKey(target) && _textless.contains(target)) {
       target++;
     }
     return anchor(target, character: target == page ? character : 0);
