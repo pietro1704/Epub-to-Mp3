@@ -70,7 +70,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         }
 
         let index: Int
-        let name: String?
+        var name: String?
         /// Zip-root-relative EPUB document path, retained so a reader can
         /// resolve a relative `<a href>` to the chapter that owns it.
         let sourcePath: String?
@@ -345,6 +345,8 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     let toc: [TocEntry]?
     /// True once the parser asked Rust for heading contents; `nil` in payloads prepared before that.
     var headingContentsChecked: Bool? = nil
+    /// True once the parser knew about chapter files the navigation skips.
+    var splitContentsChecked: Bool? = nil
 
     init(
         jobId: String,
@@ -371,6 +373,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         var copy = EbookFulltext(jobId: jobId, bookTitle: bookTitle, bookAuthor: bookAuthor,
                                  chapters: renamed, toc: toc)
         copy.headingContentsChecked = headingContentsChecked
+        copy.splitContentsChecked = splitContentsChecked
         return copy
     }
 }
