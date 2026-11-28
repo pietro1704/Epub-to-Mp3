@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
-import { renderPdf } from "runtime/pdf_view"
+import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage } from "runtime/pdf_view"
 
 // Turbo can replace the nonce meta tag while the initial HTTP document's CSP
 // remains in force. This module shares that document's JS realm and lifetime.
@@ -12,7 +12,7 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "linkNotice", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf",
+    "linkNotice", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String }
 
@@ -36,9 +36,21 @@ export default class extends Controller {
   }
   playHere() {
     this.choiceTarget.hidden = true
+    this.pdfUnavailableTarget.hidden = true
+    if (readerSession.state.pdf) return this.playPdfPage()
     const { bookId, chapterIndex } = readerSession.state
     const pageText = this.hostTarget.shadowRoot?.textContent ?? ""
     document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex, pageText } }))
+  }
+  playPdfPage() {
+    const target = readerSession.pdfListenTarget()
+    if (!target) { this.pdfUnavailableTarget.hidden = false; return }
+    const detail = { bookId: readerSession.state.bookId, ...target }
+    document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
+  }
+  pdfScrolled() {
+    const { pages, current } = visiblePdfPages(this.pdfTarget)
+    readerSession.setPdfVisiblePages(pages, current)
   }
   continueAudio() { this.choiceTarget.hidden = true; readerSession.showAudio() }
   retry() { readerSession.retry() }
@@ -82,9 +94,18 @@ export default class extends Controller {
     if (!state.pdf || this.pdfFile === state.pdf) return
     this.pdfFile = state.pdf
     const current = () => this.pdfFile === state.pdf
-    renderPdf(this.pdfTarget, state.pdf, this.pdfWorkerValue, current).catch((error) => {
+    const drawn = (page, items) => { this.pdfScrolled(); readerSession.setPdfPageText(page, items) }
+    renderPdf(this.pdfTarget, state.pdf, this.pdfWorkerValue, current, drawn).catch((error) => {
       if (current()) readerSession.fail(error)
     })
+  }
+
+  followPdf(state) {
+    paintPdfPassage(this.pdfTarget, state.pdfMatch)
+    const reveal = state.pdfReveal
+    // A page not drawn yet is revealed on the render that follows its drawing.
+    if (!reveal || reveal.id === this.revealedPdf) return
+    if (revealPdfPage(this.pdfTarget, reveal.page)) this.revealedPdf = reveal.id
   }
 
   render(state) {
@@ -95,6 +116,7 @@ export default class extends Controller {
       this.renderedHtml = undefined
       this.openedBookId = null
       this.pdfFile = null
+      paintPdfPassage(this.pdfTarget, null)
       this.pdfTarget.replaceChildren()
       return
     }
@@ -107,6 +129,8 @@ export default class extends Controller {
     this.linkNoticeTarget.hidden = !state.linkUnavailable
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
+    if (state.pdf) this.followPdf(state)
+    else this.pdfUnavailableTarget.hidden = true
     this.element.setAttribute("aria-busy", String(state.phase === "loading"))
     this.syncChapters(state)
     const chapter = state.chapters.find((chapter) => chapter.index === state.chapterIndex)

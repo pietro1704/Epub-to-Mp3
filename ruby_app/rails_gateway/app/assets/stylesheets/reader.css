@@ -25,9 +25,10 @@
 .reader [hidden] { display: none !important; }
 @media (max-width: 700px) { .reader__layout { grid-template-columns: 1fr; } }
 
-.reader__pdf { display: grid; gap: 1rem; justify-items: center; overflow: auto; padding: 1rem; }
+.reader__pdf { display: grid; gap: 1rem; justify-items: center; overflow: auto; max-height: 80vh; padding: 1rem; }
 .reader__pdf-page { position: relative; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.3); }
 .reader__pdf-page canvas { display: block; }
 .reader__pdf-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; color: transparent; }
 .reader__pdf-text span, .reader__pdf-text br { position: absolute; white-space: pre; transform-origin: 0 0; cursor: text; }
+::highlight(reader-narration) { background: rgb(255 204 0 / 0.45); }
 .reader__pdf-text ::selection { background: rgb(0 100 255 / 0.3); }

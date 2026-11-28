@@ -30,7 +30,6 @@ pub mod desktop_tts;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod embedded;
 pub mod epub;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod ingestion;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod jobs;

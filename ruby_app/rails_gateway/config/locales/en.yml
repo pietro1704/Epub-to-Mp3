@@ -101,6 +101,7 @@ en:
     searchNext: "Next match"
     readerFollowAudioLabel: "Follow audio"
     readerListenFromPage: "Listen from this page"
+    readerPdfAudioUnavailable: "This page could not be matched to the narration text. A scanned PDF requires verified OCR before audio can start."
     readerPlayFromPage: "Play from this page"
     readerContinueAudio: "Continue audio"
     readerListenFromChapter: "Listen from this chapter"

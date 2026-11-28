@@ -9,12 +9,23 @@ import { latencyObservations } from "runtime/latency_observation"
 
 /** Inspect locally. Neither File nor its bytes are sent to a server. */
 export async function inspectBook(file) {
-  // A PDF is listed by its file name; its pages are read by the PDF reader, not the EPUB inspector.
-  if (/\.pdf$/i.test(file.name)) return { bookTitle: file.name.replace(/\.pdf$/i, ""), bookAuthor: "", chapters: [] }
+  if (/\.pdf$/i.test(file.name)) {
+    // A PDF without readable text is still listed and read; it only has nothing to convert.
+    return inspectPdfBook(file).catch(() => ({ bookTitle: pdfTitle(file), bookAuthor: "", chapters: [] }))
+  }
   const runtime = await loadConverterRuntime()
   const document = JSON.parse(runtime.inspect_epub(new Uint8Array(await file.arrayBuffer())))
   if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid EPUB inspection result.")
   return document
+}
+
+const pdfTitle = (file) => file.name.replace(/\.pdf$/i, "")
+
+async function inspectPdfBook(file) {
+  const runtime = await loadConverterRuntime()
+  const document = JSON.parse(runtime.inspect_pdf(new Uint8Array(await file.arrayBuffer()), file.name))
+  if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid PDF inspection result.")
+  return { ...document, bookTitle: document.bookTitle || pdfTitle(file) }
 }
 
 // Turbo replaces the document body for preferences, but keeps this module and
@@ -25,7 +36,7 @@ export const bookQueue = new BookQueue(inspectBook)
 let pageStorage
 try { pageStorage = window.localStorage } catch { /* Preferences stay in memory. */ }
 export const readerSession = new ReaderSession({
-  inspect: inspectReaderBook, render: renderReaderChapter,
+  inspect: inspectReaderBook, inspectPdf: inspectPdfBook, render: renderReaderChapter,
   preferences: loadReaderPreferences(pageStorage),
   savePreferences: (preferences) => saveReaderPreferences(pageStorage, preferences),
   latency: latencyObservations,

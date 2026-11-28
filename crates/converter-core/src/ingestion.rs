@@ -28,9 +28,6 @@ impl std::fmt::Display for IngestionError {
 
 impl std::error::Error for IngestionError {}
 
-#[cfg(not(target_arch = "wasm32"))]
 mod pdf_outline;
-#[cfg(not(target_arch = "wasm32"))]
 mod pdf_page_labels;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod pdf_text;
