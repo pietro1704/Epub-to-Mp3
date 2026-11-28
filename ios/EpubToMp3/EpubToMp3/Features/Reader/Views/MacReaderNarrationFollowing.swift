@@ -118,7 +118,10 @@ final class MacReaderNarrationFollowing {
         guard isObserving else { return }
         let paired = computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
-        follower.evaluate(paired: paired)
+        let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { pdf in
+            ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) }
+        }
+        follower.evaluate(paired: paired, spokenPage: pdfPage)
     }
 
     nonisolated static func currentEventIsUserInput() -> Bool {
