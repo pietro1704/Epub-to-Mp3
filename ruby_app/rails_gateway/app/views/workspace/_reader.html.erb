@@ -38,6 +38,7 @@
         <% end %>
         <label><input type="checkbox" data-reader-target="preference" data-preference="followAudio" data-action="change->reader#preference"><%= t('status.readerFollowAudioLabel') %></label>
         <span data-reader-target="follow"></span>
+        <button type="button" data-action="reader#listen"><%= t('status.readerListenFromChapter') %></button>
       </div>
       <div class="reader__layout">
         <nav aria-label="<%= t('status.readerChaptersTitle') %>" class="reader__chapters" data-reader-target="chapters"></nav>

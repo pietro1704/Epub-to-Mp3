@@ -44,6 +44,16 @@ export class StreamPlayer {
     this.select(chapter, segment, true)
   }
 
+  // Starts at, or moves to, the first segment of a chapter.
+  listenAt(chapter) {
+    if (!this.chapters.some(entry => entry.index === chapter)) return
+    if (!this.started) {
+      this.started = true
+      this.playJourney = this.latency.begin("progressive_playback", "play_requested")
+      this.select(chapter, 0, true)
+    } else this.jump(chapter)
+  }
+
   jump(chapter) {
     if (!this.started || !this.chapters.some(entry => entry.index === chapter)) return
     this.latency.cancel(this.seekJourney)

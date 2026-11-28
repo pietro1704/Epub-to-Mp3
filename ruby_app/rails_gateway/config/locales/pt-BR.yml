@@ -98,6 +98,7 @@ pt-BR:
     searchPrev: "Ocorrência anterior"
     searchNext: "Próxima ocorrência"
     readerFollowAudioLabel: "Seguir áudio"
+    readerListenFromChapter: "Ouvir deste capítulo"
     readerFollowAudioOn: "Seguindo a narração"
     readerFollowAudioOff: "Leitura manual"
     readerThemeLabel: "Tema do leitor"
