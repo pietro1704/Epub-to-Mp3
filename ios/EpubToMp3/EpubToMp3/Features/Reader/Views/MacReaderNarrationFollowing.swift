@@ -42,6 +42,11 @@ final class MacReaderNarrationFollowing {
                 MacNarrationPaint.apply(sentence: sentence, word: word, to: self.composition.textView)
             }))
 
+    private lazy var pdfHighlight = PDFNarrationHighlight(player: player, settings: settings, surface: .init(
+        bookID: { [weak self] in self?.document.currentBookId },
+        pdfView: { [weak self] in self?.scrollView.documentView as? MacReaderPDFView },
+        audioMap: { [weak self] in (self?.scrollView.documentView as? MacReaderPDFView)?.audioMap }))
+
     init(document: MacReaderDocument, composition: MacReaderViewComposition, player: AudioPlayer,
          settings: AppSettings, showChapterIndex: @escaping (Int) -> Void,
          isUserInput: @escaping () -> Bool = MacReaderNarrationFollowing.currentEventIsUserInput) {
@@ -79,6 +84,7 @@ final class MacReaderNarrationFollowing {
         player.readerPages = pageSource
         follower.start { [weak self] in self?.refresh() }
         highlight.observe()
+        pdfHighlight.observe()
         player.playbackClock.audioOutput.$position
             .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in self?.refresh() }
@@ -109,6 +115,7 @@ final class MacReaderNarrationFollowing {
         observations.removeAll()
         follower.stop()
         highlight.stop()
+        pdfHighlight.stop()
         isObserving = false
         player.readerPairing.release(owner: ObjectIdentifier(self))
     }

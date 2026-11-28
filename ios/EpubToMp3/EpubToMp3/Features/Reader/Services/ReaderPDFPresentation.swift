@@ -12,14 +12,7 @@ final class ReaderPDFPresentation {
     private weak var player: AudioPlayer?
     private var settings: AppSettings?
     private var observers: Set<AnyCancellable> = []
-    private let sync = SyncEngine()
-    private var timingIdentity: (chapter: Int, duration: Double)?
-    private var sentenceRanges: [String: NSRange] = [:]
-    private var latestAudio: PlaybackAudioOutput.Position?
-    private var audioObservedAt: TimeInterval = 0
-    private var searchSelection: PDFSelection?
-    /// The last narrated passage, shown again while paused to mark where narration resumes.
-    private var heldAudioSelection: PDFSelection?
+    private var highlight: PDFNarrationHighlight?
     private var hasLoaded = false
     private var viewportPage: PDFPage?
     private var viewportOffset: CGPoint?
@@ -54,19 +47,10 @@ final class ReaderPDFPresentation {
             MainActor.assumeIsolated { if view?.currentSelection != nil { view?.clearSelection() } }
         }.store(in: &observers)
         if let player {
-            player.narrationJumps.sink { [weak self] in
-                self?.heldAudioSelection = nil
-                self?.latestAudio = nil
-                self?.paintAudio()
-            }.store(in: &observers)
-            player.playbackClock.audioOutput.$position.sink { [weak self] position in
-                self?.latestAudio = position
-                self?.audioObservedAt = ProcessInfo.processInfo.systemUptime
-                self?.paintAudio()
-            }.store(in: &observers)
-            player.transportContentUpdates.sink { [weak self] _ in self?.paintAudio() }.store(in: &observers)
-            player.speechOutput.$spokenWord.sink { [weak self] _ in self?.paintAudio() }.store(in: &observers)
-            Timer.publish(every: 0.1, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.paintAudio() }.store(in: &observers)
+            let highlight = PDFNarrationHighlight(player: player, settings: settings, surface: .init(
+                bookID: { bookID }, pdfView: { [weak view] in view }, audioMap: { [weak self] in self?.audioMap }))
+            highlight.observe()
+            self.highlight = highlight
             player.playbackClock.audioOutput.$position
                 .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
                 .sink { [weak self] _ in self?.refreshPairing() }.store(in: &observers)
@@ -79,7 +63,7 @@ final class ReaderPDFPresentation {
     func load(document: PDFDocument?, metadata: Data?) {
         hasLoaded = false
         audioMap = nil
-        heldAudioSelection = nil
+        highlight?.forget()
         toldSkippedPages = false
         if let document, let metadata {
             audioMap = try? PDFReadingAudioMap(metadata: metadata,
@@ -395,10 +379,9 @@ final class ReaderPDFPresentation {
             guard let self, let query = alert?.textFields?.first?.text, !query.isEmpty,
                   let result = view.document?.findString(query, withOptions: .caseInsensitive).first else { return }
             view.go(to: result)
-            searchSelection = result
-            heldAudioSelection = nil
             result.color = .systemYellow
-            view.highlightedSelections = [result]
+            if let highlight { highlight.showSearchResult(result) }
+            else { view.highlightedSelections = [result] }
             publishPosition()
         })
         alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel))
@@ -413,74 +396,5 @@ final class ReaderPDFPresentation {
         }
         return nil
     }
-
-    private func paintAudio() {
-        if player?.isSeeking == true || settings?.readerAudioTrackingEnabled != true { heldAudioSelection = nil }
-        guard let player, player.isPlaying, !player.isSeeking, player.isPlaybackForReaderBook(bookID),
-              settings?.readerAudioTrackingEnabled == true, let map = audioMap else {
-            paintPausedPassage(); return
-        }
-        let chapterIndex: Int
-        let range: NSRange?
-        var measuredWord = false
-        if player.isUsingSpeechFallback, let spoken = player.speechOutput.spokenWord,
-           let index = spoken.chapterIndex, map.chapters.indices.contains(index) {
-            chapterIndex = index
-            measuredWord = true
-            let text = map.chapters[index].text as NSString
-            let occurrence = text.range(of: spoken.text)
-            if occurrence.location != NSNotFound,
-               text.range(of: spoken.text, range: NSRange(location: NSMaxRange(occurrence), length: text.length - NSMaxRange(occurrence))).location == NSNotFound,
-               NSMaxRange(spoken.range) <= occurrence.length {
-                range = NSRange(location: occurrence.location + spoken.range.location, length: spoken.range.length)
-            } else { range = nil }
-        } else if let latestAudio, map.chapters.indices.contains(latestAudio.chapterIndex),
-                  ProcessInfo.processInfo.systemUptime - audioObservedAt < 0.8 {
-            let position = ReaderAudioHighlightPresentation.projected(latestAudio,
-                age: ProcessInfo.processInfo.systemUptime - audioObservedAt, rate: Double(player.rate.rawValue))
-            chapterIndex = position.chapterIndex
-            let text = map.chapters[chapterIndex].text
-            if let measured = position.alignment?.spokenWord(at: position.itemSeconds),
-               let word = ReaderSpokenTextResolver.word(measured.word, passage: measured.passage, chapterText: text,
-                                                        renderedText: text),
-               map.displayRange(chapter: chapterIndex, range: word) != nil {
-                measuredWord = true
-                range = word
-            } else {
-                // As in the EPUB reader, a word that cannot be located falls back to its sentence.
-                range = approximateSentence(position, map: map)
-            }
-        } else { paintPausedPassage(); return }
-        guard let range, let match = map.displayRange(chapter: chapterIndex, range: range),
-              let page = view.document?.page(at: match.page), let selection = page.selection(for: match.range) else {
-            paintPausedPassage(); return
-        }
-        selection.color = UIColor.systemYellow.withAlphaComponent(measuredWord ? 0.65 : 0.2)
-        heldAudioSelection = selection
-        view.highlightedSelections = [selection]
-    }
-
-    /// Erases the narration paint, except for the passage where a paused narration will resume.
-    private func paintPausedPassage() {
-        let paused = player.map { !$0.isPlaying && $0.isPlaybackForReaderBook(bookID) } ?? false
-        view.highlightedSelections = ((paused ? heldAudioSelection : nil) ?? searchSelection).map { [$0] }
-    }
-    private func approximateSentence(_ position: PlaybackAudioOutput.Position, map: PDFReadingAudioMap) -> NSRange? {
-        let index = position.chapterIndex
-        if timingIdentity?.chapter != index || timingIdentity?.duration != position.duration {
-            let source = map.chapters[index]
-            let chapter = EbookFulltext.Chapter(index: index + 1, name: source.name, text: source.text,
-                html: nil, css: nil, charCount: source.text.count, segments: nil)
-            sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
-            sentenceRanges = ReaderAudioHighlightPresentation.sentenceRanges(spans: sync.spans, in: source.text as NSString)
-            timingIdentity = (index, position.duration)
-        }
-        let entry = sync.timing.first {
-            if let id = position.sentenceID { return sync.readerSentenceID(forTimingID: $0.id) == sync.readerSentenceID(forTimingID: id) }
-            return position.seconds * 1000 >= Double($0.startMs) && position.seconds * 1000 < Double($0.endMs)
-        }
-        return sync.readerSentenceID(forTimingID: entry?.id).flatMap { sentenceRanges[$0] }
-    }
-
 }
 #endif
