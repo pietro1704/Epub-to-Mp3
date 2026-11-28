@@ -11,7 +11,7 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow",
+    "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String }
 
@@ -28,11 +28,18 @@ export default class extends Controller {
     const { bookId, chapterIndex } = readerSession.state
     document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex } }))
   }
+  // The choice appears only while the highlighted audio is not on the page being read.
   listenPage() {
+    if (readerSession.audioOffPage()) { this.choiceTarget.hidden = false; return }
+    this.playHere()
+  }
+  playHere() {
+    this.choiceTarget.hidden = true
     const { bookId, chapterIndex } = readerSession.state
     const pageText = this.hostTarget.shadowRoot?.textContent ?? ""
     document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex, pageText } }))
   }
+  continueAudio() { this.choiceTarget.hidden = true; readerSession.showAudio() }
   retry() { readerSession.retry() }
   close() { readerSession.close() }
   popup() { readerSession.setModal(true) }

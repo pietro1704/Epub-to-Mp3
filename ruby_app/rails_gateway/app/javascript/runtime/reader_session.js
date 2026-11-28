@@ -142,6 +142,23 @@ export class ReaderSession {
     return this.refresh()
   }
 
+  /** True when playback is highlighted in this book but not on the page being read. */
+  audioOffPage() {
+    const { bookId, chapterIndex, pageIndex, result } = this.state
+    const playback = this.playback
+    if (!playback?.segmentText || playback.bookId !== bookId) return false
+    if (playback.chapterIndex !== chapterIndex) return true
+    return result?.audioMatch ? result.audioMatch.pageIndex !== pageIndex : false
+  }
+
+  /** Brings the page holding the highlighted audio into view. */
+  async showAudio() {
+    const playback = this.playback
+    if (!playback) return
+    if (this.state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) this.state.chapterIndex = playback.chapterIndex
+    await this.refresh({ audio: true })
+  }
+
   /** Playback follows the selected book and its canonical EPUB chapter index. */
   async followAudio(playback) {
     if (playback.bookId !== this.state.bookId) return
