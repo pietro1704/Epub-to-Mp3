@@ -293,6 +293,24 @@ class ReaderSystemTest < ApplicationSystemTestCase
   end
 
   # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
+  test "a PDF is searched with next and previous, and the arrow keys turn its pages" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    find("[data-reader-target=search]").set("segunda")
+    assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
+    assert_selector "[data-reader-target=matches]", text: /1\D+1/
+    assert_pdf_scroll { |top| top.positive? }
+    find(".reader__pdf").send_keys(:arrow_left)
+    assert_pdf_scroll { |top| top < 100 }
+    find(".reader__pdf").send_keys(:arrow_right)
+    assert_pdf_scroll { |top| top > 100 }
+    find("[data-reader-target=search]").set("")
+    assert_no_selector ".reader__pdf-text [data-found]"
+  end
+
   test "a tall title page picture fits one screen and keeps its shape" do
     visit root_path
     click_button "Use sample book"
