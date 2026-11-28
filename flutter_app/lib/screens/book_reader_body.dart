@@ -73,6 +73,13 @@ class _BookReaderBody extends ConsumerWidget {
           final book = await ref.read(localFulltextCacheProvider).read(bookId);
           return book == null ? const [] : pdfContentsRows(book);
         },
+        loadNarration: () async {
+          final book = await ref.read(localFulltextCacheProvider).read(bookId);
+          return book == null
+              ? null
+              : await loadPdfReadingAudioMap(shown.path, book.chapters);
+        },
+        onListenFrom: onListenFrom,
       );
     }
 

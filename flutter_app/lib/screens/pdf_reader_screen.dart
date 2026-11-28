@@ -1,3 +1,6 @@
+import '../models/reader_listening_position.dart';
+import '../services/reader/pdf_reading_audio_map.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -15,6 +18,7 @@ typedef PdfViewerBuilder = Widget Function(
   int initialPage,
   ValueChanged<int> onPageChanged,
 );
+typedef PdfNarrationLoader = Future<PdfReadingAudioMap?> Function();
 typedef PdfDocumentLoader = Future<void> Function();
 typedef PdfContentsLoader = Future<List<PdfContentsRow>> Function();
 
@@ -43,6 +47,8 @@ class PdfReaderScreen extends StatefulWidget {
     this.viewerBuilder,
     this.loadDocument,
     this.loadContents,
+    this.loadNarration,
+    this.onListenFrom,
   });
 
   final String bookId;
@@ -54,6 +60,10 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// The automatic contents list; the Contents action shows only when it has rows.
   final PdfContentsLoader? loadContents;
+
+  /// The page-to-narration map; Listen shows only once the book has been parsed for listening.
+  final PdfNarrationLoader? loadNarration;
+  final Future<void> Function(ReaderListeningPosition position)? onListenFrom;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -76,6 +86,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   bool _chromeVisible = true;
   String? _readerJourneyId;
   List<PdfContentsRow> _contents = const [];
+  PdfReadingAudioMap? _narration;
 
   @override
   void initState() {
@@ -93,6 +104,28 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       unawaited(_load());
     }
     unawaited(_loadContents());
+    unawaited(_loadNarration());
+  }
+
+  Future<void> _loadNarration() async {
+    try {
+      final map = await widget.loadNarration?.call();
+      if (mounted && map != null) setState(() => _narration = map);
+    } catch (_) {
+      // Without a map the page cannot be placed on the narration, so Listen stays hidden.
+    }
+  }
+
+  Future<void> _listenFromPage() async {
+    final map = _narration;
+    final anchor = map?.playbackAnchor(_page - 1);
+    if (map == null || anchor == null) return;
+    await widget.onListenFrom?.call(
+      ReaderListeningPosition(
+        map.chapters[anchor.chapterPosition].index,
+        anchor.scalarOffset,
+      ),
+    );
   }
 
   Future<void> _loadContents() async {
@@ -204,6 +237,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           ? AppBar(
               title: Text(widget.title),
               actions: [
+                if (_narration != null && widget.onListenFrom != null)
+                  IconButton(
+                    key: const ValueKey('pdf-listen-button'),
+                    tooltip: 'Listen from this page',
+                    onPressed: _listenFromPage,
+                    icon: const Icon(Icons.headphones),
+                  ),
                 if (_contents.isNotEmpty)
                   IconButton(
                     key: const ValueKey('pdf-contents-button'),
