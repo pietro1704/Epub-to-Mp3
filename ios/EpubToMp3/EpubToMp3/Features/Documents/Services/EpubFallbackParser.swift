@@ -88,15 +88,34 @@ enum EpubFallbackParser {
             }
         }
         let askRust = EpubHeadingContents.applies(to: navigation)
-        let headingContents = askRust ? EpubHeadingContents.entries(url: url, chapters: chapters) : nil
+        var rustContents = askRust ? EpubHeadingContents.entries(url: url, chapters: chapters) : nil
+        let navigationCount = EpubHeadingContents.count(navigation)
+        if rustContents == nil, !navigation.isEmpty,
+           EpubHeadingContents.mayListSkippedFiles(chapterCount: chapters.count, contentsCount: navigationCount),
+           let listed = EpubHeadingContents.skippedFileEntries(url: url, chapters: chapters,
+                                                              navigationCount: navigationCount) {
+            rustContents = listed
+            // A file the navigation does not name takes the name it has in the contents.
+            func rename(_ entries: [EbookFulltext.TocEntry]) {
+                for entry in entries {
+                    if let position = chapters.firstIndex(where: { $0.index == entry.chapterIndex }),
+                       chapters[position].sourcePath.map({ navigationTitles[$0] == nil }) == true {
+                        chapters[position].name = entry.title
+                    }
+                    rename(entry.children)
+                }
+            }
+            rename(listed)
+        }
         var fulltext = EbookFulltext(
             jobId: bookId,
             bookTitle: opfInfo.title,
             bookAuthor: opfInfo.author,
             chapters: chapters,
-            toc: headingContents ?? (navigation.isEmpty ? nil : entries(navigation, level: 1))
+            toc: rustContents ?? (navigation.isEmpty ? nil : entries(navigation, level: 1))
         )
         if askRust { fulltext.headingContentsChecked = true }
+        fulltext.splitContentsChecked = true
         return fulltext
     }
 
