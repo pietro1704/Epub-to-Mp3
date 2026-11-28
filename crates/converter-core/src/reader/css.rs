@@ -4,7 +4,7 @@ use super::{bounded, Result, MAX_CSS_BYTES};
 
 pub(super) fn stylesheet(source: &str) -> Result<String> {
     bounded(source.len(), MAX_CSS_BYTES, "CSS bytes")?;
-    let source = without_comments(source);
+    let source = without_at_rules(&without_comments(source));
     let mut output = String::new();
     let mut count = 0;
     for block in source.split('}') {
@@ -36,6 +36,46 @@ pub(super) fn stylesheet(source: &str) -> Result<String> {
         output.push_str(" }\n");
     }
     Ok(output)
+}
+
+/// Drops whole at-rules, so a statement (`@charset`, `@namespace`) does not take
+/// the next rule with it and conditional blocks (`@media print`) never apply.
+fn without_at_rules(source: &str) -> String {
+    let mut output = String::with_capacity(source.len());
+    let mut depth = 0usize;
+    let mut skipping = false;
+    let mut quote = None;
+    // True where a new top-level rule may start.
+    let mut boundary = true;
+    for character in source.chars() {
+        if boundary && character == '@' {
+            skipping = true;
+        }
+        if !skipping {
+            output.push(character);
+        }
+        let mut ends_rule = false;
+        match character {
+            _ if quote.is_some() => {
+                if quote == Some(character) || character == '\n' {
+                    quote = None;
+                }
+            }
+            '"' | '\'' => quote = Some(character),
+            '{' => depth += 1,
+            '}' => {
+                depth = depth.saturating_sub(1);
+                ends_rule = depth == 0;
+            }
+            ';' => ends_rule = depth == 0,
+            _ => {}
+        }
+        if ends_rule {
+            skipping = false;
+        }
+        boundary = ends_rule || (boundary && character.is_whitespace());
+    }
+    output
 }
 
 fn root_selectors(selector: &str) -> String {
@@ -77,7 +117,12 @@ pub(super) fn inline(source: &str) -> String {
             continue;
         };
         let property = property.trim().to_ascii_lowercase();
+        // The flag only changes cascade priority, so the declaration is kept without it.
         let value = value.trim();
+        let value = value
+            .rsplit_once('!')
+            .filter(|(_, flag)| flag.trim().eq_ignore_ascii_case("important"))
+            .map_or(value, |(kept, _)| kept.trim_end());
         if !allowed_property(&property) || !safe_value(value) {
             continue;
         }

@@ -8,7 +8,8 @@ p, blockquote, ol, ul, figure, pre { margin: 0 0 1.1rem; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.2em 0 0.7em; }
 blockquote { border-left: 3px solid currentColor; padding-left: 1rem; }
 pre { white-space: pre-wrap; }
-img { max-width: 100%; height: auto; }
+/* A cover or plate fits one screen, as the iPhone reader fits it to one page. */
+img { max-width: 100%; max-height: 85vh; width: auto; height: auto; }
 table { display: block; overflow-x: auto; border-collapse: collapse; }
 th, td { border: 1px solid var(--reader-border); padding: 0.3rem; }
 a { color: inherit; }

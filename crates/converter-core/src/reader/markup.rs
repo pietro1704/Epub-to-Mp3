@@ -67,6 +67,14 @@ fn children(element: ElementRef<'_>, depth: usize, count: &mut usize) -> Result<
             HtmlNode::Text(text) => nodes.push(Node::Text(text.to_string())),
             HtmlNode::Element(value) => {
                 let tag = value.name().to_ascii_lowercase();
+                if tag == "svg" {
+                    svg_pictures(
+                        ElementRef::wrap(child).expect("element node"),
+                        count,
+                        &mut nodes,
+                    )?;
+                    continue;
+                }
                 // Drop foreign-content subtrees, even if browser repair gave a
                 // descendant the same spelling as an allowed HTML tag.
                 if value.name.ns.as_ref() != "http://www.w3.org/1999/xhtml" || remove_entirely(&tag)
@@ -93,6 +101,30 @@ fn children(element: ElementRef<'_>, depth: usize, count: &mut usize) -> Result<
         }
     }
     Ok(nodes)
+}
+
+/// EPUB covers are often a picture wrapped in SVG. As on the Apple reader, each
+/// `<image>` becomes a plain `<img>` (resolved and checked like any other) and
+/// the rest of the drawing is dropped.
+fn svg_pictures(svg: ElementRef<'_>, count: &mut usize, nodes: &mut Vec<Node>) -> Result<()> {
+    for node in svg.descendants().skip(1) {
+        *count += 1;
+        bounded(*count, MAX_NODES, "markup nodes")?;
+        let Some(image) = node.value().as_element() else {
+            continue;
+        };
+        // `href` and `xlink:href` share the local name.
+        if let ("image", Some((_, href))) =
+            (image.name(), image.attrs().find(|(key, _)| *key == "href"))
+        {
+            nodes.push(Node::Element {
+                tag: "img".into(),
+                attrs: BTreeMap::from([("src".into(), href.to_owned())]),
+                children: Vec::new(),
+            });
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn sanitize(source: &str, stylesheet: &str) -> Result<Document> {
