@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
@@ -54,6 +56,41 @@ void main() {
       expect(started?.textOffset, p1.length + 1);
     },
   );
+
+  testWidgets('the reader turns to the page being narrated', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+    const p2 = 'Segunda pagina continua a historia com novas frases.';
+    final map = PdfReadingAudioMap(
+      [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+      [p1, p2],
+    );
+    final narration = StreamController<ReaderListeningPosition>();
+    addTearDown(narration.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfReaderScreen(
+          bookId: 'book-a',
+          title: 'A PDF',
+          filePath: '/tmp/initial.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadNarration: () async => map,
+          followNarration: narration.stream,
+          viewerBuilder: (context, path, initialPage, onPageChanged) =>
+              Text('page:$initialPage'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('page:1'), findsOneWidget);
+
+    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    await tester.pumpAndSettle();
+    expect(find.text('page:2'), findsOneWidget);
+  });
 
   group('PDF reader routing', () {
     test('recognizes PDF extension case-insensitively', () {
