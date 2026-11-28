@@ -32,6 +32,17 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         player.playbackPlayingChanged(true)
     }
 
+    private static func silentWAV(seconds: Int) -> Data {
+        let rate: UInt32 = 8_000, length = rate * UInt32(seconds) * 2
+        var data = Data()
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); append(36 + length)
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); append(UInt32(16)); append(UInt16(1)); append(UInt16(1))
+        append(rate); append(rate * 2); append(UInt16(2)); append(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); append(length); data.append(Data(count: Int(length)))
+        return data
+    }
+
     private func eventually(timeout: Int = 80, _ condition: () -> Bool) async -> Bool {
         for _ in 0..<timeout {
             if condition() { return true }
@@ -243,6 +254,51 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         try narrate(player, bookID: id, textOffset: 6_000)
         let byPairing = await eventually { rig.offset > 0 && player.readerPairing.isPaired }
         XCTAssertTrue(byPairing, "Scrolling back to the narrated passage resumes following")
+    }
+
+    /// REMOTE-JUMP-LOSES-FOLLOW: a chapter change from the media keys, headset or Now Playing after the user
+    /// scrolled away must move the narration and make the reader follow it again.
+    func testMediaControlJumpsAfterAManualScrollResumeFollowing() async throws {
+        let rig = try makeTextRig()
+        let player = rig.harness.player, id = rig.harness.id
+        UserDefaults.standard.set(id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        UserDefaults.standard.set(0, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        player.services.navigation.rememberReaderPlaybackAnchor()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("follow-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let entries = try (1...3).map { index -> String in
+            let url = folder.appendingPathComponent("\(index).wav")
+            try Self.silentWAV(seconds: 30).write(to: url)
+            return "{\"index\":\(index),\"status\":\"completed\",\"downloadUrl\":\"\(url.absoluteString)\",\"textOffset\":0}"
+        }.joined(separator: ",")
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data(
+            "{\"jobId\":\"\(id)\",\"state\":\"finished\",\"chapterIndexBase\":1,\"chapterProgress\":[\(entries)]}".utf8)))
+        player.services.observation.publishCurrentChapter()
+        player.playbackPlayingChanged(true)
+        _ = await eventually { player.readerPairing.isPaired }
+
+        rig.manualScroll(to: 1_000)
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertTrue(rig.following.isSuspended)
+
+        player.services.system.handleTrackCommand(forward: true)
+        player.playbackPlayingChanged(true)
+        let followed = await eventually {
+            rig.harness.document.selectedChapter == 1 && player.readerPairing.isPaired
+        }
+        XCTAssertTrue(followed, "chapter \(rig.harness.document.selectedChapter), player \(player.currentChapterIndex), "
+            + "offset \(rig.offset), suspended \(rig.following.isSuspended)")
+        // The ±N s remote buttons: scroll away again, then jump inside the chapter.
+        rig.manualScroll(to: 0)
+        rig.manualScroll(to: rig.harness.composition.contentScrollView.documentView!.frame.height - rig.clip.bounds.height)
+        try await Task.sleep(nanoseconds: 600_000_000)
+        let away = rig.offset
+        XCTAssertTrue(rig.following.isSuspended, "The second manual scroll suspends following")
+        player.skip(by: 15)
+        let refollowed = await eventually { player.readerPairing.isPaired && rig.offset != away }
+        XCTAssertTrue(refollowed, "offset \(rig.offset), position \(player.positionSeconds), "
+            + "suspended \(rig.following.isSuspended)")
     }
 
     func testPDFViewFollowsTheNarrationAndStopsAfterAManualPageChange() async throws {
