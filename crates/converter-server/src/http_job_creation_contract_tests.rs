@@ -184,6 +184,7 @@ async fn resume_of_a_legacy_snapshot_repeats_the_selection_its_worker_recorded()
         ConversionWorker::new(state.config.clone())
             .unwrap()
             .run(ConversionRequest {
+                chapter_per_file: false,
                 input: input_dir.join("source.epub"),
                 job_id: "legacy-resume".into(),
                 engine: Some("edge".into()),

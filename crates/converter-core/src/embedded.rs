@@ -153,6 +153,7 @@ pub struct EmbeddedConversionSession {
     metadata: EmbeddedBookMetadata,
     structure: StructureVerification,
     config: AppConfig,
+    chapter_per_file: bool,
 }
 
 impl EmbeddedConversionSession {
@@ -162,17 +163,40 @@ impl EmbeddedConversionSession {
         options: EmbeddedConversionOptions,
         config: AppConfig,
     ) -> Result<Self, EmbeddedConversionError> {
+        Self::open_with(input, options, config, false)
+    }
+
+    /// Open for listening in a reader with one chapter per EPUB file; metadata and conversion
+    /// share that structure.
+    pub fn open_per_file<P: AsRef<Path>>(
+        input: P,
+        options: EmbeddedConversionOptions,
+        config: AppConfig,
+    ) -> Result<Self, EmbeddedConversionError> {
+        Self::open_with(input, options, config, true)
+    }
+
+    fn open_with<P: AsRef<Path>>(
+        input: P,
+        options: EmbeddedConversionOptions,
+        config: AppConfig,
+        chapter_per_file: bool,
+    ) -> Result<Self, EmbeddedConversionError> {
         let input = input.as_ref().to_path_buf();
         let file =
             std::fs::File::open(&input).map_err(|source| EmbeddedConversionError::ReadInput {
                 path: input.clone(),
                 source,
             })?;
-        let book = crate::book_input::parse_book_reader(&input, std::io::BufReader::new(file))
-            .map_err(|source| EmbeddedConversionError::ParseInput {
-                path: input.clone(),
-                source,
-            })?;
+        let book = crate::book_input::parse_reader_with_layout(
+            &input,
+            std::io::BufReader::new(file),
+            chapter_per_file,
+        )
+        .map_err(|source| EmbeddedConversionError::ParseInput {
+            path: input.clone(),
+            source,
+        })?;
         let structure = crate::book_input::verify_book_source(&input, &book);
         Ok(Self {
             input,
@@ -181,6 +205,7 @@ impl EmbeddedConversionSession {
             metadata: metadata_from_book(&book),
             structure,
             config,
+            chapter_per_file,
         })
     }
 
@@ -225,7 +250,7 @@ impl EmbeddedConversionSession {
         )
         .ok()
         .and_then(|manifest| manifest.source_sha256);
-        let mut session = Self::open(
+        let mut session = Self::open_with(
             input,
             EmbeddedConversionOptions {
                 job_id: Some(request.job_id),
@@ -241,6 +266,7 @@ impl EmbeddedConversionSession {
                 execution_options: ExecutionOptions::default(),
             },
             config,
+            request.chapter_per_file,
         )?;
         session.expected_source_sha256 = expected_source_sha256;
         Ok(session)
@@ -320,6 +346,7 @@ impl EmbeddedConversionSession {
 
     fn request(&self, job_id: String) -> ConversionRequest {
         ConversionRequest {
+            chapter_per_file: self.chapter_per_file,
             input: self.input.clone(),
             job_id,
             tts_preferences: self.options.tts_preferences.clone(),

@@ -32,6 +32,16 @@ pub fn parse_book_source_with_cancel(
     source: &[u8],
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Book, BookInputError> {
+    parse_source_with_layout(path, source, false, cancelled)
+}
+
+/// `chapter_per_file` keeps one chapter per EPUB file; PDFs are unaffected.
+pub(crate) fn parse_source_with_layout(
+    path: &Path,
+    source: &[u8],
+    chapter_per_file: bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Book, BookInputError> {
     let mut book = if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
@@ -43,6 +53,8 @@ pub fn parse_book_source_with_cancel(
             cancelled,
             ocr.as_ref().map(|pages| pages as &dyn PageOcr),
         )?
+    } else if chapter_per_file {
+        epub::parse_epub_per_file(std::io::Cursor::new(source))?
     } else {
         epub::parse_epub(std::io::Cursor::new(source))?
     };
@@ -122,6 +134,14 @@ pub fn parse_book_reader<R: std::io::Read + std::io::Seek>(
     path: &Path,
     reader: R,
 ) -> Result<Book, BookInputError> {
+    parse_reader_with_layout(path, reader, false)
+}
+
+pub(crate) fn parse_reader_with_layout<R: std::io::Read + std::io::Seek>(
+    path: &Path,
+    reader: R,
+    chapter_per_file: bool,
+) -> Result<Book, BookInputError> {
     let mut book = if is_pdf(path) {
         let source = read_pdf_source(reader)?;
         let ocr = recognised_pages(path)?;
@@ -131,6 +151,8 @@ pub fn parse_book_reader<R: std::io::Read + std::io::Seek>(
             &|| false,
             ocr.as_ref().map(|pages| pages as &dyn PageOcr),
         )?
+    } else if chapter_per_file {
+        epub::parse_epub_per_file(reader)?
     } else {
         epub::parse_epub(reader)?
     };

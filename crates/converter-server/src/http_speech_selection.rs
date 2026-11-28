@@ -156,6 +156,7 @@ pub(super) fn conversion_request(
     no_parallel: bool,
 ) -> ConversionRequest {
     ConversionRequest {
+        chapter_per_file: false,
         input,
         job_id,
         engine: Some(selection.preferences.primary.engine.clone()),

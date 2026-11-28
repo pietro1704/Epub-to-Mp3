@@ -46,11 +46,13 @@ impl ConversionWorker {
         let book_key = cache::sha256_bytes(&source);
         self.validate_source_identity(&book_key)?;
         *self.source_identity.lock().expect("source identity lock") = Some(book_key.clone());
-        let book =
-            crate::book_input::parse_book_source_with_cancel(&request.input, &source, &|| {
-                self.cancel.is_cancelled()
-            })
-            .map_err(WorkerError::from)?;
+        let book = crate::book_input::parse_source_with_layout(
+            &request.input,
+            &source,
+            request.chapter_per_file,
+            &|| self.cancel.is_cancelled(),
+        )
+        .map_err(WorkerError::from)?;
         let source_chapters_total = book.chapters.len();
         let cache_dir = self.config.paths.cache_dir.join(&book_key);
         let output_dir = self.config.paths.output_dir.join(&request.job_id);

@@ -19,6 +19,7 @@ fn persistent_edge_outage_fails_real_job_without_publishing_partial_audio() {
         }));
     worker.test_edge = Some(Arc::new(|_| Err(WorkerError::Edge(EdgeError::Timeout))));
     let request = ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: None,
         models_root: None,
         input,
@@ -167,6 +168,7 @@ fn token_cancellation_is_durable_and_preserves_job_store_errors() {
             calls: Arc::clone(&calls),
         }));
         let result = worker.run(ConversionRequest {
+            chapter_per_file: false,
             tts_preferences: None,
             models_root: None,
             input,

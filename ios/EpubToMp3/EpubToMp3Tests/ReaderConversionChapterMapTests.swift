@@ -86,5 +86,29 @@ final class ReaderConversionChapterMapTests: XCTestCase {
         XCTAssertEqual(try map.corePosition(for: 0), 0)
         XCTAssertEqual(try map.readerPosition(for: 0), 0)
     }
+
+    /// A file split by size that the navigation never names must still be narrated from its own start.
+    func testPlayOnASizeSplitFileTheNavigationSkipsStartsOnThatFile() throws {
+        let documents = (0..<3).map { index in
+            (path: "index_split_00\(index).xhtml",
+             html: "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>"
+                + String(repeating: "Synthetic sentence of part \(index). ", count: 20) + "</p></body></html>")
+        }
+        let points = [("Whole", 0), ("Notes", 2)].map { title, index in
+            "<navPoint id=\"p\(index)\"><navLabel><text>\(title)</text></navLabel>"
+                + "<content src=\"index_split_00\(index).xhtml\"/></navPoint>"
+        }.joined()
+        let url = try EpubFixture.createWithNavigation(documents: documents,
+            ncx: "<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\"><navMap>\(points)</navMap></ncx>",
+            navigationDirectory: "")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let map = try RustConversionCoordinator.listeningChapterMap(bookURL: url)
+
+        XCTAssertNil(map.listeningRedirect(from: 1), "Play must not jump past the second file")
+        for position in 0..<3 {
+            XCTAssertEqual(try map.readerPosition(for: map.corePosition(for: position)), position)
+        }
+    }
 #endif
 }

@@ -144,6 +144,7 @@ fn worker_reuses_proven_audio_and_publishes_the_matching_archive() {
     cache::atomic_write_json(&cached_text, &"x".repeat(chapter.text.chars().count())).unwrap();
 
     let request = ConversionRequest {
+        chapter_per_file: false,
         tts_preferences: None,
         models_root: None,
         input,
@@ -199,6 +200,7 @@ fn worker_reuses_proven_audio_and_publishes_the_matching_archive() {
     .unwrap();
     assert!(worker
         .run(ConversionRequest {
+            chapter_per_file: false,
             tts_preferences: None,
             models_root: None,
             job_id: "changed-option-audio".into(),

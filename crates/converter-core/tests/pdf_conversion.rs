@@ -48,6 +48,7 @@ impl PlatformTts for Speech {
 }
 fn request(input: &Path, job: &str) -> ConversionRequest {
     ConversionRequest {
+        chapter_per_file: false,
         input: input.into(),
         job_id: job.into(),
         tts_preferences: Some(TtsPreferences {

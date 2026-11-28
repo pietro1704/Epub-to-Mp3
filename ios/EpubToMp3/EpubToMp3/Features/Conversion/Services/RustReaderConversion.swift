@@ -25,11 +25,7 @@ extension RustConversionCoordinator {
             )
         }
         let chapterMap = try await Task.detached(priority: .userInitiated) {
-            let bookID = try BookContentIdentity.hash(of: bookURL)
-            let reader = LocalFulltextCache.read(bookId: bookID)
-                ?? EpubFallbackParser.parse(url: bookURL, bookId: bookID)
-            let metadata = try ConverterFFIAdapter().openBook(at: bookURL).metadataJSON
-            return try ReaderConversionChapterMap(reader: reader, metadata: metadata)
+            try listeningChapterMap(bookURL: bookURL)
         }.value
         try Task.checkCancellation()
         // An open-ended request is listening from here on, so a page without text starts at the next one.
@@ -61,4 +57,12 @@ extension RustConversionCoordinator {
         return Result(jobID: result.jobID, manifestJSON: projected, outputDirectory: result.outputDirectory)
     }
 
+    /// The map listening uses between the reader's chapters and the Rust conversion chapters.
+    nonisolated static func listeningChapterMap(bookURL: URL) throws -> ReaderConversionChapterMap {
+        let bookID = try BookContentIdentity.hash(of: bookURL)
+        let reader = LocalFulltextCache.read(bookId: bookID)
+            ?? EpubFallbackParser.parse(url: bookURL, bookId: bookID)
+        let metadata = try ConverterFFIAdapter().openBook(at: bookURL, chapterPerFile: true).metadataJSON
+        return try ReaderConversionChapterMap(reader: reader, metadata: metadata)
+    }
 }

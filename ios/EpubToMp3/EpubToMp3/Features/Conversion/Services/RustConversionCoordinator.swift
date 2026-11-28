@@ -94,7 +94,8 @@ final class RustConversionCoordinator {
         let requestedChapterPositions = try requestedChapterRange(
             in: bookURL,
             chapterStart: chapterStart,
-            chapterEnd: chapterEnd
+            chapterEnd: chapterEnd,
+            chapterPerFile: readerChapterMap != nil
         )
         #if os(iOS)
         if playbackControl != nil { try await TtsMissingVoicePreflight.validate(options: options) }
@@ -150,6 +151,7 @@ final class RustConversionCoordinator {
                                 chapterStart: chapterStart,
                                 chapterEnd: chapterEnd,
                                 options: options,
+                                chapterPerFile: readerChapterMap != nil,
                                 playbackControl: effectiveControl,
                                 onProgress: { data in
                                     guard let event = callbacks.progress(data) else {
@@ -236,7 +238,8 @@ final class RustConversionCoordinator {
     private func requestedChapterRange(
         in bookURL: URL,
         chapterStart: Int32,
-        chapterEnd: Int32
+        chapterEnd: Int32,
+        chapterPerFile: Bool
     ) throws -> ClosedRange<Int>? {
         do {
             try ConversionChapterSelection.validateBounds(start: chapterStart, end: chapterEnd)
@@ -244,7 +247,7 @@ final class RustConversionCoordinator {
             throw EmbeddedConverterError.conversionFailed("Invalid Rust chapter selection.")
         }
         if chapterStart == -1 && chapterEnd == -1 { return nil }
-        let book = try adapter.openBook(at: bookURL)
+        let book = try adapter.openBook(at: bookURL, chapterPerFile: chapterPerFile)
         guard
             let metadata = try JSONSerialization.jsonObject(with: book.metadataJSON) as? [String: Any],
             let chapters = metadata["chapters"] as? [[String: Any]]

@@ -70,6 +70,7 @@ fn explicit_model_paths_reach_worker_thread_without_environment_override() {
     let worker = ConversionWorker::new(AppConfig::from_paths(paths)).unwrap();
     let result = worker
         .run(ConversionRequest {
+            chapter_per_file: false,
             tts_preferences: None,
             models_root: None,
             piper_model: Some(model_path.canonicalize().unwrap()),
