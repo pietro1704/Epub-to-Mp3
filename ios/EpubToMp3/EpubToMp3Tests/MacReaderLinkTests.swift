@@ -59,5 +59,84 @@ final class MacReaderLinkTests: XCTestCase {
         XCTAssertEqual(links.first?.1, "referêncía")
         XCTAssertFalse(textView.shouldDeferMouseUpToTextSystem(at: contents.length))
     }
+
+    /// PARITY-MAC-LINK-PREVIEW: an internal link must land on its anchor, as the iPhone's "Go to position" does.
+    @MainActor
+    func testInternalLinkWithAnAnchorLandsOnTheAnchorWhileScrolling() throws {
+        try assertAnchorIsVisibleAfterFollowingTheLink(layout: .scrolling)
+    }
+
+    @MainActor
+    func testInternalLinkWithAnAnchorLandsOnThePageThatHoldsTheAnchor() throws {
+        try assertAnchorIsVisibleAfterFollowingTheLink(layout: .paginated)
+    }
+
+    @MainActor
+    func testLinkWithoutADestinationShowsTheUnavailableNoticeAndStaysPut() throws {
+        for target in ["missing.xhtml", "b.xhtml#nowhere"] {
+            let harness = try linkHarness()
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = harness.controller.view
+            harness.showChapter(0)
+            let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: target))
+
+            XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"), target)
+
+            XCTAssertEqual(harness.document.selectedChapter, 0, target)
+            let sheet = try XCTUnwrap(window.attachedSheet, target)
+            XCTAssertTrue(texts(in: sheet.contentView).contains(L10n.string("reader.link.unavailable")), target)
+            window.endSheet(sheet)
+        }
+    }
+
+    @MainActor
+    private func assertAnchorIsVisibleAfterFollowingTheLink(layout: ReaderLayout) throws {
+        let harness = try linkHarness()
+        harness.settings.readerLayout = layout
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.showChapter(0)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#target"))
+
+        XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"))
+        harness.controller.view.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(harness.document.selectedChapter, 1)
+        let textView = harness.composition.textView
+        let location = (textView.string as NSString).range(of: "The marked destination").location
+        XCTAssertNotEqual(location, NSNotFound)
+        let line = try XCTUnwrap(MacReaderTextLayout.lineRect(forCharacterAt: location, in: textView))
+        let visible = harness.composition.contentScrollView.contentView.bounds
+        XCTAssertTrue(visible.minY <= line.minY + 1 && line.maxY <= visible.maxY + 1,
+                      "anchor line \(line) is outside the viewport \(visible)")
+    }
+
+    @MainActor
+    private func linkHarness() throws -> NativeReaderTestHarness {
+        func chapter(_ index: Int, _ path: String, paragraphs: [String], html: String) -> EbookFulltext.Chapter {
+            .init(index: index, name: "Chapter \(index)", sourcePath: path, text: paragraphs.joined(separator: "\n\n"),
+                  html: html, css: nil, charCount: nil, segments: nil)
+        }
+        let filler = (1...60).map { "Filler paragraph \($0) follows the winding river through the quiet forest." }
+        let destination = filler + ["The marked destination paragraph."] + filler.map { "Later. " + $0 }
+        let html = (filler.map { "<p>\($0)</p>" } + ["<p id=\"target\">The marked destination paragraph.</p>"]
+            + filler.map { "<p>Later. \($0)</p>" }).joined()
+        let harness = try NativeReaderTestHarness(chapters: [
+            chapter(1, "text/a.xhtml", paragraphs: ["See the destination."], html: "<p>See the destination.</p>"),
+            chapter(2, "text/b.xhtml", paragraphs: destination, html: html),
+        ])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        return harness
+    }
+
+    @MainActor
+    private func texts(in view: NSView?) -> [String] {
+        guard let view else { return [] }
+        let own = (view as? NSTextField).map { [$0.stringValue] } ?? []
+        return own + view.subviews.flatMap { texts(in: $0) }
+    }
 }
 #endif
