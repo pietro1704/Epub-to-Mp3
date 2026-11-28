@@ -87,13 +87,17 @@ enum EpubFallbackParser {
                       children: entries(node.children, level: level + 1))
             }
         }
-        return EbookFulltext(
+        let askRust = EpubHeadingContents.applies(to: navigation)
+        let headingContents = askRust ? EpubHeadingContents.entries(url: url, chapters: chapters) : nil
+        var fulltext = EbookFulltext(
             jobId: bookId,
             bookTitle: opfInfo.title,
             bookAuthor: opfInfo.author,
             chapters: chapters,
-            toc: navigation.isEmpty ? nil : entries(navigation, level: 1)
+            toc: headingContents ?? (navigation.isEmpty ? nil : entries(navigation, level: 1))
         )
+        if askRust { fulltext.headingContentsChecked = true }
+        return fulltext
     }
 
 }

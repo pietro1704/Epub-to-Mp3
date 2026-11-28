@@ -56,9 +56,16 @@ final class ReaderContentsPresentation {
             ?? ReaderPlaybackAnchor.epubIndex(forReaderPosition: document.selectedChapter, in: fulltext?.chapters ?? [])
         let playingIndex = player.location.playingBookID == document.book.id
             ? player.playbackClock.audioOutput.position?.chapterIndex : nil
+        let bookID = document.book.id
+        let generation = document.loadGenerationID
         (presentIn ?? present)(Self.makeSheet(book: document.book, rows: rows, library: library,
             settings: settings, snapshot: player.snapshot, playingIndex: playingIndex,
-            readingIndex: current, renaming: renaming, onSelect: select))
+            readingIndex: current, renaming: renaming, onSelect: select,
+            onSelectHeading: onSelect != nil ? nil : { [weak self] chapter, heading in
+                guard let self, self.document.book.id == bookID, self.document.loadGenerationID == generation else { return }
+                self.onUserJump?()
+                self.readingPosition.revealHeading(heading, in: chapter)
+            }))
     }
 
     private var chapterRenaming: ChapterRenaming {
@@ -118,14 +125,15 @@ final class ReaderContentsPresentation {
                 ReaderPlaybackAnchor.epubIndex(forReaderPosition: $0, in: chapters)
             }
             return ReaderTocRow(title: row.title, level: row.level, chapterIndex: index,
-                                opensChapter: row.opensChapter)
+                                opensChapter: row.opensChapter, heading: row.heading)
         }
     }
 
     static func makeSheet(book: BookEntity, rows: [ReaderTocRow], library: LibraryStore,
                           settings: AppSettings, snapshot: JobSnapshot?, playingIndex: Int?,
                           readingIndex: Int?, renaming: ContentsRenaming? = nil, canSelectChapter: @escaping (Int) -> Bool = { _ in true },
-                          onSelect: @escaping (Int) -> Void) -> UINavigationController {
+                          onSelect: @escaping (Int) -> Void,
+                          onSelectHeading: ((Int, EbookFulltext.HeadingAnchor) -> Void)? = nil) -> UINavigationController {
         let downloads = ReaderChapterDownloads(book: book, library: library, settings: settings, snapshot: snapshot)
         let downloadEnabled = book.fileType.supportsAudioConversion
         let scopedSnapshot = snapshot.flatMap {
@@ -145,6 +153,7 @@ final class ReaderContentsPresentation {
             sourceRows: rows, downloadBookID: downloadEnabled ? book.id : nil,
             canSelectChapter: canSelectChapter)
         controller.renaming = renaming
+        controller.onJumpToHeading = onSelectHeading
         downloads.onBusyChange = { [weak controller] busy in
             controller?.navigationItem.prompt = busy ? L10n.string("toc.audioPreparing") : nil
         }

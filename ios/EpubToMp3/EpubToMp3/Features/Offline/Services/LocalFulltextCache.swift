@@ -117,6 +117,8 @@ enum LocalFulltextCache {
         guard !payload.chapters.contains(where: { chapter in
             chapter.html.map { EpubFallbackResources.inliningSvgPictures($0) != $0 } == true
         }) else { return nil }
+        // And the headings of a one-document book were not in its contents.
+        guard !EpubHeadingContents.isStale(payload) else { return nil }
         retainInMemory(payload, bookId: bookId)
 
         // Repair a missing/corrupt primary only from a successfully decoded legacy payload.

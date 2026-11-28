@@ -307,6 +307,35 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         let level: Int
         let chapterIndex: Int?
         let children: [TocEntry]
+        /// Set when the entry opens a heading inside its chapter instead of the chapter start.
+        var heading: HeadingAnchor? = nil
+    }
+
+    /// A heading inside a chapter, found again in whatever text a reader renders.
+    struct HeadingAnchor: Codable, Equatable, Sendable {
+        let title: String
+        /// Where Rust found the heading, as a fraction of the chapter's text.
+        let position: Double
+
+        /// UTF-16 offset of the line that holds the heading. Titles repeat and may appear in a
+        /// printed contents list, so the line closest to `position` wins.
+        func location(in text: String) -> Int {
+            func normalized(_ line: String) -> String {
+                line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            }
+            let string = text as NSString
+            let expected = Int(position * Double(string.length))
+            let wanted = normalized(title)
+            var best: Int?
+            string.enumerateSubstrings(in: NSRange(location: 0, length: string.length),
+                                       options: .byLines) { line, range, _, _ in
+                guard let line, normalized(line) == wanted else { return }
+                if best.map({ abs(range.location - expected) < abs($0 - expected) }) ?? true {
+                    best = range.location
+                }
+            }
+            return best ?? min(max(expected, 0), max(string.length - 1, 0))
+        }
     }
 
     let jobId: String
@@ -314,6 +343,8 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     let bookAuthor: String?
     let chapters: [Chapter]
     let toc: [TocEntry]?
+    /// True once the parser asked Rust for heading contents; `nil` in payloads prepared before that.
+    var headingContentsChecked: Bool? = nil
 
     init(
         jobId: String,
@@ -337,8 +368,10 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             chapter.customName = names[chapter.index]
             return chapter
         }
-        return EbookFulltext(jobId: jobId, bookTitle: bookTitle, bookAuthor: bookAuthor,
-                             chapters: renamed, toc: toc)
+        var copy = EbookFulltext(jobId: jobId, bookTitle: bookTitle, bookAuthor: bookAuthor,
+                                 chapters: renamed, toc: toc)
+        copy.headingContentsChecked = headingContentsChecked
+        return copy
     }
 }
 

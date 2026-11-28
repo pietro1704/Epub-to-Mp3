@@ -37,6 +37,53 @@ final class EpubHeadingContentsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.chapterIndex), [0, 0, 0])
     }
 
+    /// Reader text prepared by an older app lists only the old entry, so it is parsed again.
+    func testPreparedTextWithoutHeadingContentsIsParsedAgain() throws {
+        let parsed = EpubFallbackParser.parse(url: try book(), bookId: "heading-cache")
+        let older = EbookFulltext(jobId: parsed.jobId, bookTitle: nil, bookAuthor: nil, chapters: parsed.chapters,
+            toc: [.init(title: "Whole book", level: 1, chapterIndex: 1, children: [])])
+        let id = "heading-cache-\(UUID().uuidString)"
+        defer { LocalFulltextCache.evict(bookId: id) }
+
+        LocalFulltextCache.save(older, bookId: id)
+        LocalFulltextCache.evictInMemoryPayload(bookId: id)
+        XCTAssertNil(LocalFulltextCache.read(bookId: id))
+
+        LocalFulltextCache.save(parsed, bookId: id)
+        LocalFulltextCache.evictInMemoryPayload(bookId: id)
+        XCTAssertEqual(LocalFulltextCache.read(bookId: id)?.toc, parsed.toc)
+    }
+
+#if os(iOS)
+    func testChoosingAHeadingInTheIOSContentsShowsThatHeading() throws {
+        let reader = EpubFallbackParser.parse(url: try book(), bookId: "heading-jump-ios")
+        let harness = try NativeReaderTestHarness(chapters: reader.chapters)
+        harness.installTeardown(in: self)
+        harness.document.fulltext = reader
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 600))
+        window.rootViewController = harness.controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        harness.showChapter(0)
+        harness.controller.view.layoutIfNeeded()
+        let rows = harness.document.tocRows
+        XCTAssertEqual(rows.map(\.title), headings)
+        let heading = try XCTUnwrap(rows.last?.heading)
+
+        harness.position.revealHeading(heading, in: 0)
+
+        let textView = harness.composition.textView
+        let range = (textView.text as NSString).range(of: "Part Three\n")
+        let glyphs = textView.layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let line = textView.layoutManager.boundingRect(forGlyphRange: glyphs, in: textView.textContainer)
+            .offsetBy(dx: 0, dy: textView.textContainerInset.top)
+        let visible = harness.composition.scrollView.bounds
+        XCTAssertGreaterThan(visible.minY, 0, "the reader must leave the first page")
+        XCTAssertTrue(line.minY >= visible.minY - 1 && line.maxY <= visible.maxY + 1,
+                      "heading \(line.minY)-\(line.maxY) outside the page \(visible.minY)-\(visible.maxY)")
+    }
+#endif
+
 #if os(macOS)
     func testChoosingAHeadingInTheMacContentsShowsThatHeading() throws {
         let reader = EpubFallbackParser.parse(url: try book(), bookId: "heading-jump")
