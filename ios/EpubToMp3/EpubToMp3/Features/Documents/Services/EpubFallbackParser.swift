@@ -3,7 +3,8 @@ import Foundation
 /// Local Apple reader projection of an EPUB. Preserve spine document identity
 /// and source markup, while using the declared EPUB navigation for labels and
 /// hierarchy. Rust remains responsible for conversion and synthesis structure.
-/// This reader projection does not split/reorder chapters or import publisher CSS.
+/// This reader projection does not split/reorder chapters. It carries the
+/// publisher stylesheets each document links, so class-based formatting survives.
 /// Unreadable input yields an empty payload; missing navigation keeps a flat list.
 enum EpubFallbackParser {
 
@@ -46,6 +47,7 @@ enum EpubFallbackParser {
         // 3. Resolve each spine idref to its href and preserve source markup.
         var chapters: [EbookFulltext.Chapter] = []
         var index = 1
+        var stylesheets: [String: String] = [:]
         for idref in opfInfo.spineOrder {
             guard let href = opfInfo.manifest[idref] else { continue }
             let chapterPath = EpubArchivePath.normalize(opfDir.isEmpty ? href : "\(opfDir)/\(href)")
@@ -64,7 +66,8 @@ enum EpubFallbackParser {
                 sourcePath: chapterPath,
                 text: text,
                 html: html,
-                css: nil,
+                css: EpubFallbackResources.stylesheets(in: html, chapterPath: chapterPath,
+                                                       archiveURL: url, loaded: &stylesheets),
                 charCount: text.count,
                 segments: nil,
                 resources: resources.isEmpty ? nil : resources,

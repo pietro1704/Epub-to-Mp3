@@ -1,0 +1,75 @@
+#if os(iOS) || os(macOS)
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
+import XCTest
+@testable import EpubToMp3
+
+/// Publisher formatting that lives in a linked stylesheet, as converters write it (class-based spans).
+@MainActor
+final class EpubLinkedStylesheetTests: XCTestCase {
+    private func book() throws -> URL {
+        let html = """
+        <html xmlns="http://www.w3.org/1999/xhtml"><head>
+        <link href="../Styles/book.css" rel="stylesheet" type="text/css"/></head><body>
+        <p class="epigraph">Synthetic epigraph line.</p>
+        <p>Plain words, <span class="slanted">class slanted words</span>, <span class="heavy">class heavy words</span>, <em>tag slanted words</em>.</p>
+        </body></html>
+        """
+        let css = ".slanted { font-style: italic } .heavy { font-weight: bold } .epigraph { text-align: right }"
+        return try EpubFixture.createWithNavigation(documents: [(path: "Text/one.xhtml", html: html)],
+                                                    assets: [(path: "Styles/book.css", data: Data(css.utf8))])
+    }
+
+    func testClassStylesFromTheLinkedStylesheetReachTheReader() throws {
+        let url = try book()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let chapter = try XCTUnwrap(EpubFallbackParser.parse(url: url, bookId: "css").chapters.first)
+        let suite = "css-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let rendered = try XCTUnwrap(EpubHtmlRenderer.render(html: try XCTUnwrap(chapter.html), css: chapter.css,
+            textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults))))
+        let text = NSAttributedString(rendered)
+
+        XCTAssertFalse(traits(of: "Plain words", in: text).italic)
+        XCTAssertTrue(traits(of: "tag slanted words", in: text).italic)
+        XCTAssertTrue(traits(of: "class slanted words", in: text).italic)
+        XCTAssertTrue(traits(of: "class heavy words", in: text).bold)
+        let epigraph = (text.string as NSString).range(of: "Synthetic epigraph")
+        let paragraph = text.attribute(.paragraphStyle, at: epigraph.location, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(paragraph?.alignment, .right)
+    }
+
+    /// Books opened before the stylesheet was read must be prepared again.
+    func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
+        let id = "stale-css-\(UUID().uuidString)"
+        let html = #"<html><head><link rel="stylesheet" href="book.css"/></head><body><p>Body</p></body></html>"#
+        let stale = EbookFulltext(jobId: id, bookTitle: "Stale", bookAuthor: nil, chapters: [
+            .init(index: 1, name: "One", text: "Body", html: html, css: nil, charCount: 4, segments: nil)])
+        LocalFulltextCache.save(stale, bookId: id)
+        defer { LocalFulltextCache.evict(bookId: id) }
+        // An earlier app version left it on disk only.
+        LocalFulltextCache.evictInMemoryPayload(bookId: id)
+
+        XCTAssertNil(LocalFulltextCache.read(bookId: id))
+    }
+
+    private func traits(of phrase: String, in text: NSAttributedString) -> (italic: Bool, bold: Bool) {
+        let range = (text.string as NSString).range(of: phrase)
+        guard range.location != NSNotFound else { XCTFail("missing \(phrase)"); return (false, false) }
+#if os(iOS)
+        let font = text.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont
+        let traits = font?.fontDescriptor.symbolicTraits ?? []
+        return (traits.contains(.traitItalic), traits.contains(.traitBold))
+#else
+        let font = text.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont
+        let traits = font?.fontDescriptor.symbolicTraits ?? []
+        return (traits.contains(.italic), traits.contains(.bold))
+#endif
+    }
+}
+#endif
