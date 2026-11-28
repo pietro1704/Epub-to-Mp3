@@ -91,6 +91,45 @@ void main() {
     ]);
   });
 
+  // EPUB-TOC-FROM-HEADINGS: a one-document book keeps one chapter; every contents row points at
+  // a heading anchor inside it, so each row opens at its own heading.
+  test(
+    'contents built from headings open one chapter at their heading anchors',
+    () {
+      final fulltext = EbookFulltext.fromJson({
+        'jobId': 'job',
+        'chapters': [
+          {
+            ...chapter(1, 'Livro'),
+            'anchors': {'heading-1': 0, 'heading-2': 120, 'heading-3': 260},
+          },
+        ],
+        'toc': [
+          for (final (n, title) in [
+            'Capítulo 1',
+            'Capítulo 2',
+            'Capítulo 3',
+          ].indexed)
+            {
+              'title': title,
+              'level': 1,
+              'chapterIndex': 1,
+              'fragment': 'heading-${n + 1}',
+              'children': [],
+            },
+        ],
+      });
+      final rows = readerTocRows(fulltext);
+      expect(rows.map((row) => row.title), [
+        'Capítulo 1',
+        'Capítulo 2',
+        'Capítulo 3',
+      ]);
+      expect(rows.map((row) => row.chapterIndex), [0, 0, 0]);
+      expect(rows.map((row) => row.anchorOffset), [0, 120, 260]);
+    },
+  );
+
   test(
     'chapter name overrides rename chapter rows but not rows inside a chapter',
     () {
