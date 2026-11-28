@@ -9,6 +9,15 @@ const BODY: &str = "Texto corrido do capitulo com frases suficientes para narrar
 
 /// Builds an EPUB 2 book: `files` are (name, xhtml body) in spine order, `toc` is (title, href).
 fn book(files: &[(&str, &str)], toc: &[(&str, &str)], extra: &[(&str, &str)]) -> Vec<u8> {
+    book_in("", files, toc, extra)
+}
+
+fn book_in(
+    language: &str,
+    files: &[(&str, &str)],
+    toc: &[(&str, &str)],
+    extra: &[(&str, &str)],
+) -> Vec<u8> {
     let manifest: String = files
         .iter()
         .map(|(n, _)| {
@@ -31,7 +40,7 @@ fn book(files: &[(&str, &str)], toc: &[(&str, &str)], extra: &[(&str, &str)]) ->
         })
         .collect();
     let opf = format!(
-        r#"<package><metadata><title>T</title></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>{manifest}{extra_manifest}</manifest><spine toc="ncx">{spine}</spine></package>"#
+        r#"<package><metadata><title>T</title><language>{language}</language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>{manifest}{extra_manifest}</manifest><spine toc="ncx">{spine}</spine></package>"#
     );
     let ncx = format!(r#"<ncx><navMap>{points}</navMap></ncx>"#);
     let mut entries: Vec<(String, Vec<u8>)> = vec![
@@ -253,4 +262,72 @@ fn single_file_without_chapter_division_builds_contents_from_heading_anchors() {
             .collect();
         assert_eq!(at, item.title, "anchor must point at the heading text");
     }
+}
+
+/// A size-split edition whose chapters have no heading or number: each one is its own spine file
+/// opening with a paragraph class used nowhere else, and the NCX names only the surrounding parts.
+#[test]
+fn untitled_chapter_files_the_ncx_skips_become_numbered_chapters() {
+    let front = format!(r#"<p class="mid">Rosto</p><p class="body">{BODY}</p>"#);
+    let opening = |n: u32| {
+        format!(
+            r#"<div><p class="epi">Epigrafe {n}. {BODY}</p><p class="by"><span>Fonte {n}</span></p><p class="first">{BODY}</p><p class="body">{BODY}</p></div>"#
+        )
+    };
+    let size_split = format!(r#"<p class="body">Resto do capitulo. {BODY}</p>"#);
+    let back = format!(r#"<p class="mid">Notas</p><p class="body">{BODY}</p>"#);
+    let (one, two, three, four) = (opening(1), opening(2), opening(3), opening(4));
+    let b = parsed(book_in(
+        "pt-BR",
+        &[
+            ("index_split_000", &front),
+            ("index_split_001", &one),
+            ("index_split_002", &two),
+            ("index_split_003", &size_split),
+            ("index_split_004", &three),
+            ("index_split_005", &four),
+            ("index_split_006", &back),
+        ],
+        &[
+            ("Abertura", "index_split_000.xhtml"),
+            ("Livro", "index_split_001.xhtml"),
+            ("Notas", "index_split_006.xhtml"),
+        ],
+        &[],
+    ));
+    let expected = [
+        "Abertura",
+        "Livro",
+        "Capítulo 2",
+        "Capítulo 3",
+        "Capítulo 4",
+        "Notas",
+    ];
+    let names: Vec<&str> = b.chapters.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, expected);
+    let contents: Vec<&str> = b.toc.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(contents, expected);
+    for (item, chapter) in b.toc.iter().zip(&b.chapters) {
+        assert_eq!(item.href, chapter.source_path, "{}", item.title);
+    }
+    // A file split by size, with no chapter opening, still continues its chapter.
+    assert!(b.chapters[2].text.contains("Resto do capitulo."));
+    assert!(b.chapters[2].source_path.ends_with("index_split_002.xhtml"));
+}
+
+#[test]
+fn files_split_by_size_that_open_with_body_paragraphs_stay_one_chapter() {
+    let part = format!(r#"<p class="body">{BODY}</p><p class="body">{BODY}</p>"#);
+    let b = parsed(book(
+        &[
+            ("index_split_000", &part),
+            ("index_split_001", &part),
+            ("index_split_002", &part),
+            ("index_split_003", &part),
+        ],
+        &[("Livro", "index_split_000.xhtml")],
+        &[],
+    ));
+    assert_eq!(b.chapters.len(), 1);
+    assert_eq!(b.toc.len(), 1);
 }
