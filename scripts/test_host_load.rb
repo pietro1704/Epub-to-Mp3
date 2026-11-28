@@ -175,6 +175,16 @@ class HostLoadTest < Minitest::Test
     assert_equal ["a compiler is already running (cargo 7000, rustc 7001)"], HostLoad.notes(limits, calm)
   end
 
+  def test_a_probe_whose_stderr_outlives_it_never_reports_a_reader_thread_error
+    # A child left holding stderr: the probe exits, stdout ends, stderr is still open
+    # when capture closes the pipes. The stderr reader must not die with an IOError.
+    _, err = capture_io do
+      assert_equal "", HostLoad.capture("/bin/sh", "-c", "(sleep 2; echo late >&2) >/dev/null & exit 0")
+      sleep 0.3
+    end
+    refute_match(/IOError|terminated with exception/, err)
+  end
+
   def test_a_probe_that_fails_or_answers_nothing_is_a_note_never_a_silent_clean_reading
     assert_match(/false failed \(exit 1\)/, assert_raises(RuntimeError) { HostLoad.capture("/usr/bin/false") }.message)
     assert_equal "", HostLoad.capture("/usr/bin/false", tolerate_failure: true)
