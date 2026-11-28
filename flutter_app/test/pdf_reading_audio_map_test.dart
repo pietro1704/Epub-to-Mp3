@@ -155,4 +155,36 @@ void main() {
     final map = PdfReadingAudioMap([_chapter(0, _p1, 1)], [_p1]);
     expect(map.displayRange(chapterPosition: 0, start: 999, end: 1010), isNull);
   });
+
+  test('a line holding both ends of a paragraph is highlighted and playable', () {
+    final before = [
+      for (var i = 1; i <= 8; i++) 'Line $i keeps the boat close to the quiet shore.',
+    ];
+    final after = [
+      for (var i = 9; i <= 16; i++) 'Line $i follows the lantern across the silent bay.',
+    ];
+    const middle = 'The harbour bell rang twice before anyone moved.';
+    final shown = [...before, 'Hold fast. Stay by me.', middle, ...after].join('\n');
+    final narrated =
+        [...before, 'Hold fast. $middle Stay by me.', ...after].join('\n');
+    final map = PdfReadingAudioMap([_chapter(0, narrated, 1)], [shown]);
+
+    for (final word in ['Hold', 'fast', 'harbour', 'Stay', 'me']) {
+      final at = narrated.indexOf(word);
+      final found = map.displayRange(
+        chapterPosition: 0,
+        start: at,
+        end: at + word.length,
+      );
+      expect(found, isNotNull, reason: word);
+      expect(shown.substring(found!.start, found.end).startsWith(word), isTrue,
+          reason: word);
+    }
+    for (final word in ['Hold', 'harbour', 'Stay']) {
+      final anchor = map.playbackAnchor(0, character: shown.indexOf(word));
+      expect(anchor, isNotNull, reason: word);
+      expect(narrated.substring(anchor!.scalarOffset).startsWith(word), isTrue,
+          reason: word);
+    }
+  });
 }

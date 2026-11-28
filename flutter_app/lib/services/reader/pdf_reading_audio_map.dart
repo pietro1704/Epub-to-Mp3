@@ -114,9 +114,16 @@ class PdfReadingAudioMap {
   PdfNarrationAnchor? anchor(int page, {int character = 0}) {
     final mapped = _pages[page];
     if (mapped == null || mapped.displayOffsets.isEmpty) return null;
-    var index = mapped.displayOffsets.indexWhere(
-      (offset) => offset >= (character < 0 ? 0 : character),
-    );
+    // The nearest glyph at or after the touch; page order may differ from narration order.
+    final from = character < 0 ? 0 : character;
+    var index = -1;
+    for (var i = 0; i < mapped.displayOffsets.length; i++) {
+      final offset = mapped.displayOffsets[i];
+      if (offset >= from &&
+          (index < 0 || offset < mapped.displayOffsets[index])) {
+        index = i;
+      }
+    }
     if (index < 0) index = mapped.displayOffsets.length - 1;
     return PdfNarrationAnchor(
       mapped.chapterPosition,
@@ -171,8 +178,8 @@ class PdfReadingAudioMap {
       if (inside.isEmpty) continue;
       return (
         page: page,
-        start: mapped.displayOffsets[inside.first],
-        end: mapped.displayOffsets[inside.last] + 1,
+        start: inside.map((i) => mapped.displayOffsets[i]).reduce(math.min),
+        end: inside.map((i) => mapped.displayOffsets[i]).reduce(math.max) + 1,
       );
     }
     return null;
@@ -206,6 +213,7 @@ class PdfReadingAudioMap {
     int cursor,
   ) {
     final display = <int>[], units = <int>[];
+    final unmatched = <(String, List<int>, int)>[];
     final size = narration.text.length;
     final pageLength = _fold(page).text.length;
     var end = cursor, lineStart = 0, total = 0, reach = size;
@@ -225,14 +233,60 @@ class PdfReadingAudioMap {
         continue;
       }
       final at = narration.text.indexOf(shown.text, end);
-      if (at < 0 || at + length > limit) continue;
+      if (at < 0 || at + length > limit) {
+        unmatched.add((
+          shown.text,
+          shown.displayOffsets.map((offset) => start + offset).toList(),
+          end,
+        ));
+        continue;
+      }
       if (units.isEmpty) reach = at + pageLength * 2;
       display.addAll(shown.displayOffsets.map((offset) => start + offset));
       units.addAll([for (var i = 0; i < length; i++) at + i]);
       end = at + length;
     }
+    for (final line in unmatched) {
+      _placeSplit(line.$1, line.$2, line.$3, narration, display, units);
+    }
     if (units.isEmpty || units.length * 10 < total * 7) return null;
     return (display, units);
+  }
+
+  /// A text extractor may return both ends of a paragraph as one line and its middle as the
+  /// following ones. Such a line is placed only when its two parts enclose lines already matched.
+  static void _placeSplit(
+    String line,
+    List<int> offsets,
+    int gap,
+    _Folded narration,
+    List<int> display,
+    List<int> units,
+  ) {
+    var index = units.indexWhere((unit) => unit >= gap);
+    if (index < 0) return;
+    final first = index;
+    final head = units[index] - gap, tail = line.length - head;
+    final text = narration.text;
+    if (head < 4 ||
+        tail < 4 ||
+        gap + head > text.length ||
+        text.substring(gap, gap + head) != line.substring(0, head)) {
+      return;
+    }
+    while (index + 1 < units.length && units[index + 1] == units[index] + 1) {
+      index++;
+    }
+    final resume = units[index] + 1;
+    final bound = index + 1 < units.length ? units[index + 1] : text.length;
+    if (resume + tail > math.min(text.length, bound) ||
+        text.substring(resume, resume + tail) != line.substring(head)) {
+      return;
+    }
+    units.insertAll(index + 1, [for (var i = 0; i < tail; i++) resume + i]);
+    display.insertAll(index + 1, offsets.sublist(head));
+    units.insertAll(first, [for (var i = 0; i < head; i++) gap + i]);
+    display.insertAll(first, offsets.sublist(0, head));
   }
 
   /// The page as shown, then without layout slugs and a repeated first or last line.
