@@ -326,6 +326,32 @@ fn is_heading_line(line: &str) -> bool {
     }
 }
 
+/// "Chapter 3 - Title" on one line. `number` is set for the digits-only chapter number that
+/// lets a later "4 - Title" (the word left out) continue the sequence.
+struct TitledMarker {
+    worded: bool,
+    number: Option<u32>,
+}
+
+fn titled_marker(line: &str) -> Option<TitledMarker> {
+    let line = line.trim();
+    if line.chars().count() > 80 {
+        return None;
+    }
+    let (at, separator) = [" - ", " – ", " — ", ": "]
+        .iter()
+        .filter_map(|s| line.find(s).map(|at| (at, *s)))
+        .min()?;
+    let (prefix, title) = (line[..at].trim(), line[at + separator.len()..].trim());
+    if !is_titleable(title) {
+        return None;
+    }
+    let worded = prefix.split_whitespace().count() == 2 && is_heading_line(prefix);
+    let number = prefix.split_whitespace().last()?.parse().ok();
+    let bare = number.is_some() && prefix.split_whitespace().count() == 1;
+    (worded || bare).then_some(TitledMarker { worded, number })
+}
+
 /// A title needs letters or digits: ornaments such as "✤✤✤", "* * *" or "———" never qualify.
 fn is_titleable(line: &str) -> bool {
     line.chars().any(char::is_alphanumeric)
@@ -335,27 +361,43 @@ fn is_titleable(line: &str) -> bool {
 /// least two such pages, and a page packed with markers (a table of contents) never counts.
 /// Falls back to one chapter per page, which stays the navigation anchor.
 fn heading_starts(pages: &[String]) -> Vec<(usize, String, u32)> {
-    let heading = |page: &String| -> Option<String> {
+    let is_marker =
+        |line: &str| is_heading_line(line) || titled_marker(line).is_some_and(|m| m.worded);
+    let heading = |page: &String, previous: Option<u32>| -> Option<(String, Option<u32>)> {
         let mut lines = page.lines().map(str::trim).filter(|l| !l.is_empty());
-        let first = lines.next().filter(|l| is_heading_line(l))?;
-        let markers = page.lines().filter(|l| is_heading_line(l)).count();
+        let first = lines.next()?;
+        let markers = page.lines().filter(|l| is_marker(l)).count();
+        if markers >= 3 {
+            return None;
+        }
+        if let Some(titled) = titled_marker(first) {
+            let continues = previous.is_some() && titled.number == previous.map(|n| n + 1);
+            return (titled.worded || continues).then(|| (first.to_string(), titled.number));
+        }
+        if !is_heading_line(first) {
+            return None;
+        }
         // The real chapter name is the short line right after the marker, if any.
         let name = lines.next().filter(|l| {
             is_titleable(l)
-                && !is_heading_line(l)
+                && !is_marker(l)
                 && l.chars().count() <= 60
                 && !l.ends_with(['.', ',', ';', ':'])
         });
-        (markers < 3).then(|| match name {
+        let title = match name {
             Some(name) => format!("{first} — {name}"),
             None => first.to_string(),
-        })
+        };
+        Some((title, None))
     };
-    let found: Vec<(usize, String)> = pages
-        .iter()
-        .enumerate()
-        .filter_map(|(i, p)| heading(p).map(|h| (i, h)))
-        .collect();
+    let mut previous = None;
+    let mut found: Vec<(usize, String)> = Vec::new();
+    for (i, page) in pages.iter().enumerate() {
+        if let Some((title, number)) = heading(page, previous) {
+            previous = number;
+            found.push((i, title));
+        }
+    }
     if found.len() < 2 {
         return Vec::new();
     }
