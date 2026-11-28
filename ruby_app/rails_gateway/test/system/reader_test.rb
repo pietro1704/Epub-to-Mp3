@@ -210,6 +210,21 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_includes page.evaluate_script("window.listenEvents[0].pageText"), "needle"
   end
 
+  test "a link with no destination shows a notice and keeps the reading position" do
+    open_contract_book
+    click_button "Next page"
+    label = find("[data-reader-target=pageLabel]").text
+    [ { "data-reader-missing" => "" },
+      { "data-reader-chapter" => "2", "data-reader-fragment" => "nowhere" } ].each do |attributes|
+      follow_injected_link(attributes)
+      assert_selector "[data-reader-target=linkNotice]", text: "This destination is unavailable in the book."
+      assert_selector "[data-reader-target=chapterName]", text: "First chapter"
+      assert_selector "[data-reader-target=pageLabel]", text: label
+      within("[data-reader-target=linkNotice]") { click_button "OK" }
+      assert_no_selector "[data-reader-target=linkNotice]"
+    end
+  end
+
   test "an inspected document with no chapters presents the empty state" do
     visit root_path
     click_button "Use sample book"
@@ -282,6 +297,19 @@ class ReaderSystemTest < ApplicationSystemTestCase
     JS
     click_button "Open reader"
     assert_reader_ready
+  end
+
+  def follow_injected_link(attributes)
+    assert_reader_ready
+    page.execute_script(<<~JS, attributes)
+      const root = document.querySelector('[data-reader-target=host]').shadowRoot.querySelector('.reader-root')
+      const link = document.createElement('a')
+      link.href = '#'
+      for (const [name, value] of Object.entries(arguments[0])) link.setAttribute(name, value)
+      link.textContent = 'Injected link'
+      root.append(link)
+      link.click()
+    JS
   end
 
   def assert_reader_ready

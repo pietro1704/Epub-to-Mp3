@@ -62,6 +62,35 @@ test("latest search result wins and returned match/page mappings drive navigatio
   assert.equal(session.state.matchIndex, 0)
 })
 
+test("a link with no destination keeps the reading position and says so", async () => {
+  for (const [index, fragment] of [["9", ""], ["2.1", "nowhere"]]) {
+    const session = make()
+    await session.open(book())
+    session.setPage(1)
+    await session.followLink(index, fragment)
+    assert.equal(session.state.chapterIndex, "1", `${index}#${fragment}`)
+    assert.equal(session.state.pageIndex, 1)
+    assert.equal(session.state.followPaused, false)
+    assert.equal(session.state.linkUnavailable, true)
+    session.setPage(0)
+    assert.equal(session.state.linkUnavailable, false)
+  }
+  const session = make()
+  await session.open(book())
+  await session.followLink(null)
+  assert.equal(session.state.linkUnavailable, true)
+})
+
+test("a link to an anchor asks the view to bring that element into view", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followLink("2.1", "last")
+  assert.equal(session.state.chapterIndex, "2.1")
+  assert.equal(session.state.pageIndex, 1)
+  assert.equal(session.state.anchorTarget?.id, "last")
+  assert.equal(session.state.linkUnavailable, false)
+})
+
 test("literal chapter identity and returned anchor mappings control internal links", async () => {
   const session = make()
   await session.open(book())
