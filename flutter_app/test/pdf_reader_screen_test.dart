@@ -92,7 +92,50 @@ void main() {
     expect(find.text('page:2'), findsOneWidget);
   });
 
-  testWidgets('the narrated sentence is highlighted on its page', (tester) async {
+  testWidgets(
+    'Listen appears once the audio narrates a book parsed after the PDF opened',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+      const p2 = 'Segunda pagina continua a historia com novas frases.';
+      final map = PdfReadingAudioMap(
+        [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+        [p1, p2],
+      );
+      var parsed = false;
+      final narration = StreamController<ReaderListeningPosition>();
+      addTearDown(narration.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => parsed ? map : null,
+            onListenFrom: (_) async {},
+            followNarration: narration.stream,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const Text('viewer'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pdf-listen-button')), findsNothing);
+
+      parsed = true;
+      narration.add(ReaderListeningPosition(4, p1.length + 5));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pdf-listen-button')), findsOneWidget);
+    },
+  );
+
+  testWidgets('the narrated sentence is highlighted on its page', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
