@@ -89,6 +89,8 @@ pt-BR:
     readerLoading: "Carregando texto do EPUB…"
     readerUnavailable: "Não foi possível carregar o texto do livro. Tente novamente em instantes."
     readerRetryLoad: "Tentar carregar novamente"
+    readerLinkUnavailable: "Este destino não está disponível no livro."
+    readerLinkDismiss: "OK"
     readerEmpty: "Selecione um capítulo para começar a ler."
     readerPageLabel: "Página {current} de {total}"
     readerPrevPage: "Página anterior"

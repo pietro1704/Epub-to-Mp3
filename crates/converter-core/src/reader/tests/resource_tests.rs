@@ -54,7 +54,10 @@ fn book(chapters: &[(&str, &str)], navigation: Option<&str>, extras: &[(&str, &[
 fn a_local_link_with_no_destination_stays_a_link_that_can_say_so() {
     let first = r##"<html><body><h1>One</h1><a href="missing.xhtml">Gone</a><a href="second.xhtml#there">There</a><a href="javascript:alert(1)" data-reader-missing="">Forged</a><a name="here" data-reader-missing="">Alias</a></body></html>"##;
     let bytes = book(
-        &[("first.xhtml", first), ("second.xhtml", "<h1 id=\"there\">Two</h1>")],
+        &[
+            ("first.xhtml", first),
+            ("second.xhtml", "<h1 id=\"there\">Two</h1>"),
+        ],
         None,
         &[],
     );
@@ -64,7 +67,11 @@ fn a_local_link_with_no_destination_stays_a_link_that_can_say_so() {
     let mut input = request(html);
     input.css = Some(String::new());
     let rendered = joined(&render_chapter(input).unwrap());
-    assert_eq!(rendered.matches("data-reader-missing").count(), 1, "{rendered}");
+    assert_eq!(
+        rendered.matches("data-reader-missing").count(),
+        1,
+        "{rendered}"
+    );
     assert_eq!(rendered.matches("href=\"#\"").count(), 2, "{rendered}");
 }
 

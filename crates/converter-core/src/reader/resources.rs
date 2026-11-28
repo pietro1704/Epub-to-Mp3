@@ -206,6 +206,7 @@ fn resolve_nodes(
         // Only this resolution pass can introduce book-relative navigation.
         attrs.remove("data-reader-chapter");
         attrs.remove("data-reader-fragment");
+        attrs.remove("data-reader-missing");
         if tag == "a" {
             if let Some((path, fragment)) = attrs
                 .get("href")
@@ -214,6 +215,9 @@ fn resolve_nodes(
                 if let Some(index) = paths.get(&path) {
                     attrs.insert("data-reader-chapter".into(), index.clone());
                     attrs.insert("data-reader-fragment".into(), fragment);
+                } else {
+                    // Kept clickable so a client can say the destination is gone.
+                    attrs.insert("data-reader-missing".into(), String::new());
                 }
             }
         }

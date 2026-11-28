@@ -89,6 +89,8 @@ en:
     readerLoading: "Loading EPUB text…"
     readerUnavailable: "Could not load the book text. Please try again in a moment."
     readerRetryLoad: "Retry loading"
+    readerLinkUnavailable: "This destination is unavailable in the book."
+    readerLinkDismiss: "OK"
     readerEmpty: "Select a chapter to start reading."
     readerPageLabel: "Page {current} of {total}"
     readerPrevPage: "Previous page"
