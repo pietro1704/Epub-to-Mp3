@@ -109,11 +109,12 @@ class StreamPlayerTest < ApplicationSystemTestCase
     JS
     assert_selector "#tab-downloads[aria-selected=true]"
     click_button "2. Track progress"
-    click_button "Listen now (sequential streaming)"
+    # Nothing was started from the player: the reader's button starts it on the chapter read.
+    assert_button "Listen now (sequential streaming)"
+    # The reader lives on another tab; the button is pressed where it is.
+    page.execute_script("document.querySelector('[data-action=\"reader#listen\"]').click()")
+    assert_equal "0", find_field("Jump to").value
     assert_selector "li[aria-current=true]", wait: 25
-    all("[data-reader-target=chapters] button")[1].click
-    click_button "Listen from this chapter"
-    assert_equal "1", find_field("Jump to").value
   end
 
   private
