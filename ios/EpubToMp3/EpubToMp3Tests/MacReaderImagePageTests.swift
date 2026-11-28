@@ -44,6 +44,41 @@ final class MacReaderImagePageTests: XCTestCase {
         XCTAssertEqual(drawn.midX, container.containerSize.width / 2, accuracy: 2, "the picture is centered")
     }
 
+    /// The same page through the reader itself, at the window heights where the first proof still showed a blank page.
+    func testImageOnlyChapterInTheReaderIsOnePage() throws {
+        let html = """
+        <html><body><p class="c"><img class="full" src="data:image/png;base64,\(try picture())" alt=""/></p>
+        <div class="br"> </div></body></html>
+        """
+        let harness = try NativeReaderTestHarness(chapters: [
+            .init(index: 1, name: "Title page", sourcePath: "text/title.xhtml", text: "", html: html,
+                  css: ".c { text-align: center } img.full { width: 828px; height: 1200px } .br { page-break-after: always }",
+                  charCount: nil, segments: nil),
+        ])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let composition = harness.composition
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 700),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView?.addSubview(composition.view)
+        composition.view.frame = window.contentView?.bounds ?? .zero
+        composition.view.autoresizingMask = [.width, .height]
+
+        for height in [CGFloat(560), 640, 700, 760] {
+            window.setContentSize(NSSize(width: 820, height: height))
+            composition.view.layoutSubtreeIfNeeded()
+            harness.showChapter(0)
+            composition.view.layoutSubtreeIfNeeded()
+            let textView = composition.textView
+            let viewport = try XCTUnwrap(textView.enclosingScrollView).contentView.bounds.height
+            XCTAssertTrue(textView.string.contains("\u{FFFC}"), "the picture is in the text at \(height)")
+            let starts = MacReaderTextLayout.pageStarts(of: textView, viewportHeight: viewport)
+            XCTAssertEqual(starts.count, 1, "window \(height), viewport \(viewport): page starts \(starts)")
+        }
+    }
+
     private func picture() throws -> String {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 828, pixelsHigh: 1200, bitsPerSample: 8, samplesPerPixel: 4,
