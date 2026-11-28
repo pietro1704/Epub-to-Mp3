@@ -101,7 +101,7 @@ class MacValidateTest < Minitest::Test
     assert File.file?(File.join(@derived, 'mac-validation-Debug.json'))
     _out, error, status = invoke('gui')
     assert status.success?, error
-    assert_includes File.read(@trace), "open #{@app}"
+    assert_includes File.read(@trace), "open -n #{@app} --args -uiTestIsolatedSettings"
   end
 
   # MAC-VALIDATE-STALE-DYLIB: the build embeds target/release as found, so a
@@ -159,7 +159,7 @@ class MacValidateTest < Minitest::Test
     receipt
     _out, error, status = invoke('gui')
     assert status.success?, error
-    assert_includes File.read(@trace), "open #{@app}"
+    assert_includes File.read(@trace), "open -n #{@app} --args -uiTestIsolatedSettings"
     refute_includes File.read(@trace), '-jobs'
   end
 
@@ -303,7 +303,7 @@ class MacValidateTest < Minitest::Test
     _out, error, status = invoke('gui')
     assert status.success?, error
     trace = File.read(@trace)
-    assert_includes trace, "open #{@app}"
+    assert_includes trace, "open -n #{@app}"
     refute_match(/shutdown|kill/, trace)
   end
 
