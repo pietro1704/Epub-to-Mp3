@@ -43,10 +43,16 @@ instruction edits alone do not invalidate that identity. Manual Xcode validation
 may use Xcode's own build/run path within the execution policy; receipt refusal
 is not evidence that an existing app is defective.
 
-Explicit Debug validation builds use local ad-hoc signing with no entitlements,
-so GUI signature checks do not require a provisioning profile. This local build
-does not validate sandbox or app-group capabilities. Release builds retain the
-project signing configuration; the receipt records the selected signing policy.
+Explicit Debug validation builds use local ad-hoc signing with no entitlements
+file and no App Sandbox (Xcode still adds a few entitlements from build settings),
+so GUI signature checks do not require a provisioning profile. This local build does not validate sandbox or app-group capabilities.
+Release builds retain the project signing configuration; the receipt records the
+selected signing policy.
+
+`gui` always starts a new instance with `-uiTestIsolatedSettings`, so it never
+reads or writes the real library or settings. Do not open the Debug validation
+product any other way: without the sandbox and without that argument it uses the
+real `~/Library/Application Support/EpubToMp3`.
 
 For signing or linking regressions, start with `package` and real platform
 tools. Preserve the failing output and compare with the corrected script before

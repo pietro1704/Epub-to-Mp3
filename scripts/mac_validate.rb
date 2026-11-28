@@ -14,6 +14,8 @@ require_relative 'native_job'
 module MacValidate
   ROOT = File.expand_path('..', __dir__)
   MODES = %w[inspect package build gui].freeze
+  # AppIsolation.launchArgument in the app.
+  ISOLATION_ARGUMENT = '-uiTestIsolatedSettings'
 
   def self.capture(*command)
     out, error, status = Open3.capture3(*command)
@@ -57,7 +59,7 @@ module MacValidate
     digests = files.sort.to_h { |path| [path.delete_prefix(root + '/'), Digest::SHA256.file(path).hexdigest] }
     { 'sources' => digests, 'root' => File.realpath(root), 'configuration' => configuration,
       'destination' => 'platform=macOS', 'scheme' => 'EpubToMp3Mac', 'jobs' => 1,
-      'signing_policy' => (configuration == 'Debug' ? 'ad-hoc-no-entitlements' : 'project'),
+      'signing_policy' => (configuration == 'Debug' ? 'ad-hoc-no-entitlements-no-sandbox' : 'project'),
       'developer' => ENV['DEVELOPER_DIR'] || capture('xcode-select', '-p'), 'xcode' => capture('xcodebuild', '-version'),
       'architecture' => capture('uname', '-m'),
       'flags' => %w[DEVELOPER_DIR TOOLCHAINS SDKROOT ARCHS OTHER_SWIFT_FLAGS OTHER_CFLAGS OTHER_LDFLAGS SWIFT_VERSION SWIFT_ACTIVE_COMPILATION_CONDITIONS MACOSX_DEPLOYMENT_TARGET].to_h { |name| [name, ENV[name]] } }
@@ -87,8 +89,10 @@ module MacValidate
                  '-derivedDataPath', derived, '-jobs', '1']
     # The project permits unsigned Debug iteration, while GUI validation requires
     # a sealed bundle. Sign this explicit validation build locally with no team.
+    # An empty entitlements file is not enough: ENABLE_APP_SANDBOX still makes
+    # Xcode sandbox the app.
     if configuration == 'Debug'
-      arguments += %w[CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=]
+      arguments += %w[CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= ENABLE_APP_SANDBOX=NO]
     end
     arguments + ['build']
   end
@@ -172,7 +176,9 @@ module MacValidate
       raise 'Build identity unknown or changed; use explicit incremental build before GUI validation' unless compatible
       capture('codesign', '--verify', '--deep', '--strict', app)
       verify_entitlements!(app)
-      run!('open', app)
+      # No validator launch may reach the real library. Without -n, `open`
+      # activates a running copy and drops the arguments.
+      run!('open', '-n', app, '--args', ISOLATION_ARGUMENT)
     when 'build'
       verify_ffi_current!(root)
       status = NativeJob.run(phase: 'build', build_dir: derived, command: [RbConfig.ruby, __FILE__,

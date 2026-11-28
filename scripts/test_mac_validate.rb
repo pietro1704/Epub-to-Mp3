@@ -101,11 +101,17 @@ class MacValidateTest < Minitest::Test
     assert File.file?(File.join(@derived, 'mac-validation-Debug.json'))
     _out, error, status = invoke('gui')
     assert status.success?, error
-    assert_includes File.read(@trace), "open #{@app}"
+    assert_includes File.read(@trace), "open -n #{@app} --args -uiTestIsolatedSettings"
   end
 
   # MAC-VALIDATE-STALE-DYLIB: the build embeds target/release as found, so a
   # converter older than its Rust sources produced an app without export.
+  # project.yml sets ENABLE_APP_SANDBOX[sdk=macosx*]=YES; empty CODE_SIGN_ENTITLEMENTS does not undo it.
+  def test_debug_validation_build_disables_the_app_sandbox_and_release_keeps_the_project_setting
+    assert_includes MacValidate.build_command(@derived, 'Debug'), 'ENABLE_APP_SANDBOX=NO'
+    refute MacValidate.build_command(@derived, 'Release').any? { |argument| argument.start_with?('ENABLE_APP_SANDBOX') }
+  end
+
   def test_build_refuses_a_converter_dylib_older_than_its_rust_sources
     File.write(File.join(@bin, 'xcodegen'), "#!/bin/sh\nexit 0\n")
     File.chmod(0o755, File.join(@bin, 'xcodegen'))
@@ -153,7 +159,7 @@ class MacValidateTest < Minitest::Test
     receipt
     _out, error, status = invoke('gui')
     assert status.success?, error
-    assert_includes File.read(@trace), "open #{@app}"
+    assert_includes File.read(@trace), "open -n #{@app} --args -uiTestIsolatedSettings"
     refute_includes File.read(@trace), '-jobs'
   end
 
@@ -297,8 +303,19 @@ class MacValidateTest < Minitest::Test
     _out, error, status = invoke('gui')
     assert status.success?, error
     trace = File.read(@trace)
-    assert_includes trace, "open #{@app}"
+    assert_includes trace, "open -n #{@app}"
     refute_match(/shutdown|kill/, trace)
+  end
+
+  # The unsandboxed validation build would read the real library, and without -n
+  # `open` only activates a running copy and drops the arguments.
+  def test_gui_always_launches_a_new_isolated_instance
+    receipt
+    FileUtils.rm_f(@trace)
+    _out, error, status = invoke('gui')
+    assert status.success?, error
+    launches = File.readlines(@trace, chomp: true).grep(/\Aopen /)
+    assert_equal ["open -n #{@app} --args -uiTestIsolatedSettings"], launches
   end
 
   def test_failed_guard_stops_build_without_writing_receipt
