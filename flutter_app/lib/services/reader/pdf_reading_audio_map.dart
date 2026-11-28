@@ -419,3 +419,38 @@ Stream<ReaderListeningPosition> pdfNarrationPositions(
     })
     .where((position) => position != null)
     .cast<ReaderListeningPosition>();
+
+/// Like [pdfNarrationPositions], but reads the parsed book on demand: a PDF opened
+/// before its text is parsed starts following as soon as the book is there.
+Stream<ReaderListeningPosition> pdfFollowPositions(
+  AudioPlayerInterface player,
+  String bookId,
+  Future<EbookFulltext?> Function() readBook,
+) async* {
+  List<FulltextChapter>? chapters;
+  await for (final _ in player.position) {
+    chapters ??= (await readBook())?.chapters;
+    if (chapters == null) continue;
+    final position = _narrationPosition(player, bookId, chapters);
+    if (position != null) yield position;
+  }
+}
+
+ReaderListeningPosition? _narrationPosition(
+  AudioPlayerInterface player,
+  String bookId,
+  List<FulltextChapter> chapters,
+) {
+  final playerIndex = player.currentIndexValue;
+  if (playerIndex == null || player.currentBookId != bookId) return null;
+  final queue = player.chapterIndexForPlayerIndex(playerIndex);
+  if (queue < 0 || queue >= player.chapters.length) return null;
+  final source = player.chapters[queue].index;
+  if (source < 0 || source >= chapters.length) return null;
+  return estimatedSentenceStart(
+    chapter: chapters[source],
+    position: source,
+    seconds: player.positionSeconds,
+    durationSeconds: player.durationSeconds,
+  );
+}
