@@ -1050,6 +1050,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String pdfResumeChoiceMessage(String reader, String audio, String time) {
+    return 'Estás en la página $reader. El audio se detuvo en la página $audio ($time).';
+  }
+
+  @override
+  String pdfResumeChoiceFromHere(String reader) {
+    return 'Escuchar desde aquí (página $reader)';
+  }
+
+  @override
+  String pdfResumeChoiceBackToAudio(String audio, String time) {
+    return 'Volver al audio (página $audio, $time)';
+  }
+
+  @override
   String get manualAddToLibrary => 'Añadir a la biblioteca';
 
   @override

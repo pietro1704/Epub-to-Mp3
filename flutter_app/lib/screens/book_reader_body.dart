@@ -80,6 +80,36 @@ class _BookReaderBody extends ConsumerWidget {
               : await loadPdfReadingAudioMap(shown.path, book.chapters);
         },
         onListenFrom: onListenFrom,
+        pausedAudio: () async {
+          final player = ref.read(globalAudioPlayerProvider);
+          final index = player.currentIndexValue;
+          if (player.isPlaying ||
+              player.currentBookId != bookId ||
+              index == null) {
+            return null;
+          }
+          final book = await ref.read(localFulltextCacheProvider).read(bookId);
+          final queue = player.chapterIndexForPlayerIndex(index);
+          if (book == null || queue < 0 || queue >= player.chapters.length) {
+            return null;
+          }
+          final source = player.chapters[queue].index;
+          if (source < 0 || source >= book.chapters.length) return null;
+          final position = estimatedSentenceStart(
+            chapter: book.chapters[source],
+            position: source,
+            seconds: player.positionSeconds,
+            durationSeconds: player.durationSeconds,
+          );
+          if (position == null) return null;
+          final seconds = player.positionSeconds.floor();
+          return (
+            position: position,
+            time:
+                '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+          );
+        },
+        resumeAudio: () => ref.read(globalAudioPlayerProvider).play(),
         followNarration:
             Stream.fromFuture(ref.read(localFulltextCacheProvider).read(bookId))
                 .asyncExpand(

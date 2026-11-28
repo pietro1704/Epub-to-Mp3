@@ -1900,6 +1900,24 @@ abstract class AppLocalizations {
   /// **'Back to the audio (chapter {audio}, {time})'**
   String resumeChoiceBackToAudio(String audio, String time);
 
+  /// No description provided for @pdfResumeChoiceMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on page {reader}. The audio stopped on page {audio} ({time}).'**
+  String pdfResumeChoiceMessage(String reader, String audio, String time);
+
+  /// No description provided for @pdfResumeChoiceFromHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from here (page {reader})'**
+  String pdfResumeChoiceFromHere(String reader);
+
+  /// No description provided for @pdfResumeChoiceBackToAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the audio (page {audio}, {time})'**
+  String pdfResumeChoiceBackToAudio(String audio, String time);
+
   /// No description provided for @manualAddToLibrary.
   ///
   /// In en, this message translates to:

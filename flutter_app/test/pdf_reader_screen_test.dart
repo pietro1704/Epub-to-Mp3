@@ -92,6 +92,91 @@ void main() {
     expect(find.text('page:2'), findsOneWidget);
   });
 
+  group('PDF play choice', () {
+    const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+    const p2 = 'Segunda pagina continua a historia com novas frases.';
+    Future<(List<ReaderListeningPosition>, List<int>)> pumpChoice(
+      WidgetTester tester, {
+      required int audioOffset,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final map = PdfReadingAudioMap(
+        [FulltextChapter(index: 4, text: '$p1 $p2', sourcePath: 'page-1')],
+        [p1, p2],
+      );
+      final started = <ReaderListeningPosition>[];
+      final resumed = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListenFrom: (position) async => started.add(position),
+            pausedAudio: () async => (
+              position: ReaderListeningPosition(4, audioOffset),
+              time: '0:45',
+            ),
+            resumeAudio: () async => resumed.add(1),
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+      await tester.pumpAndSettle();
+      return (started, resumed);
+    }
+
+    testWidgets('audio on the visible page resumes without asking', (
+      tester,
+    ) async {
+      final (started, resumed) = await pumpChoice(tester, audioOffset: 4);
+      expect(find.byKey(const ValueKey('resume-choice-here')), findsNothing);
+      expect(resumed, hasLength(1));
+      expect(started, isEmpty);
+    });
+
+    testWidgets(
+      'audio on another page asks, and Back to the audio resumes it',
+      (tester) async {
+        final (started, resumed) = await pumpChoice(
+          tester,
+          audioOffset: p1.length + 5,
+        );
+        expect(
+          find.byKey(const ValueKey('resume-choice-here')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('resume-choice-audio')));
+        await tester.pumpAndSettle();
+        expect(resumed, hasLength(1));
+        expect(started, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'audio on another page asks, and Listen from here starts here',
+      (tester) async {
+        final (started, resumed) = await pumpChoice(
+          tester,
+          audioOffset: p1.length + 5,
+        );
+        await tester.tap(find.byKey(const ValueKey('resume-choice-here')));
+        await tester.pumpAndSettle();
+        expect(started.single.textOffset, 0);
+        expect(resumed, isEmpty);
+      },
+    );
+  });
+
   group('PDF reader routing', () {
     test('recognizes PDF extension case-insensitively', () {
       expect(isPdfFilePath('/books/novel.PDF'), isTrue);
