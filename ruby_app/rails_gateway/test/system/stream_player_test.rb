@@ -135,8 +135,15 @@ class StreamPlayerTest < ApplicationSystemTestCase
     assert_selector "#tab-downloads[aria-selected=true]"
     click_button "2. Track progress"
     page.execute_script("document.querySelector('[data-action=\"reader#listenPage\"]').click()")
-    assert_selector "li[aria-current=true]", wait: 25
-    started = page.evaluate_script("window.testSegments[0]")
+    # The reader's chapter list already marks a chapter current; wait for the player's own first segment.
+    started = page.evaluate_async_script(<<~JS)
+      const [done] = arguments
+      const deadline = performance.now() + 10000
+      const timer = setInterval(() => {
+        if (window.testSegments.length > 0 || performance.now() > deadline) { clearInterval(timer); done(window.testSegments[0] ?? null) }
+      }, 25)
+    JS
+    assert started, "the player published no segment"
     page_text = page.evaluate_script("document.querySelector('[data-reader-target=host]').shadowRoot.textContent")
     assert_includes page_text, started.fetch("segmentText").strip[0, 20]
   end
