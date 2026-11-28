@@ -106,6 +106,12 @@ class MacValidateTest < Minitest::Test
 
   # MAC-VALIDATE-STALE-DYLIB: the build embeds target/release as found, so a
   # converter older than its Rust sources produced an app without export.
+  # project.yml sets ENABLE_APP_SANDBOX[sdk=macosx*]=YES; empty CODE_SIGN_ENTITLEMENTS does not undo it.
+  def test_debug_validation_build_disables_the_app_sandbox_and_release_keeps_the_project_setting
+    assert_includes MacValidate.build_command(@derived, 'Debug'), 'ENABLE_APP_SANDBOX=NO'
+    refute MacValidate.build_command(@derived, 'Release').any? { |argument| argument.start_with?('ENABLE_APP_SANDBOX') }
+  end
+
   def test_build_refuses_a_converter_dylib_older_than_its_rust_sources
     File.write(File.join(@bin, 'xcodegen'), "#!/bin/sh\nexit 0\n")
     File.chmod(0o755, File.join(@bin, 'xcodegen'))
