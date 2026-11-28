@@ -77,8 +77,12 @@ enum MacReaderTextLayout {
         manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { rect, _, _, glyphs, _ in
             // Trailing blank lines draw nothing, so they never earn a page.
             guard manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil).location < inkEnd else { return }
-            let line = rect.union(manager.boundingRect(forGlyphRange: glyphs, in: container))
+            var line = rect.union(manager.boundingRect(forGlyphRange: glyphs, in: container))
                 .offsetBy(dx: 0, dy: originY)
+            // A picture is fitted to the page height, so the spacing under it must not push it off the page.
+            if let bottom = pictureBottom(inLine: glyphs, of: manager) {
+                line.size.height = max(0, rect.minY + bottom + originY - line.minY)
+            }
             while line.maxY > starts[starts.count - 1] + usable + 0.5 {
                 let current = starts[starts.count - 1]
                 starts.append(line.minY > current + 0.5 ? line.minY : current + usable)
@@ -86,6 +90,17 @@ enum MacReaderTextLayout {
         }
         host?.cachedPageStarts = (viewportHeight, starts)
         return starts
+    }
+
+    /// For a line that draws nothing but a picture, the picture's bottom edge below the line's top.
+    private static func pictureBottom(inLine glyphs: NSRange, of manager: NSLayoutManager) -> CGFloat? {
+        guard let text = manager.textStorage?.string as NSString? else { return nil }
+        let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        let drawn = text.substring(with: characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard drawn == "\u{FFFC}" else { return nil }
+        let picture = text.range(of: "\u{FFFC}", range: characters)
+        // An attachment sits on the baseline.
+        return manager.location(forGlyphAt: manager.glyphIndexForCharacter(at: picture.location)).y
     }
 
     /// The page that holds the document position `y`.
