@@ -9,6 +9,9 @@ module ActiveSupport
   class TestCase
     # Two workers at most, on developer machines and in continuous integration.
     parallelize(workers: [ 2, Etc.nprocessors ].min)
+    # Each worker serves its system tests on its own port: two workers asking Capybara
+    # for a free port at once got the same one (EADDRINUSE in CI on #1813).
+    parallelize_setup { |worker| Capybara.server_port = 45_100 + worker if defined?(Capybara) }
 
     def converter_runtime = Rails.configuration.x.converter_runtime.tree
 
