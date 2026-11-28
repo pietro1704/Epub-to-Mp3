@@ -376,6 +376,52 @@ pub(super) fn anchors(
     out
 }
 
+/// Scalar offset on the `text` axis of the n-th non-empty heading, for each wanted `heading-n`
+/// id (the generated contents of a one-file book, which has no ids in its markup).
+pub(super) fn heading_anchors(
+    nodes: &[Node],
+    wanted: &std::collections::HashSet<String>,
+) -> Vec<(String, usize)> {
+    fn text_len(nodes: &[Node]) -> usize {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Separator => 0,
+                Node::Text(value) => value.trim().chars().count(),
+                Node::Element { children, .. } => text_len(children),
+            })
+            .sum()
+    }
+    fn walk(
+        nodes: &[Node],
+        wanted: &std::collections::HashSet<String>,
+        offset: &mut usize,
+        count: &mut usize,
+        out: &mut Vec<(String, usize)>,
+    ) {
+        for node in nodes {
+            match node {
+                Node::Separator => *offset += 1,
+                Node::Text(value) => *offset += value.chars().count(),
+                Node::Element { tag, children, .. } => {
+                    let heading = matches!(tag.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6");
+                    if heading && text_len(children) > 0 {
+                        *count += 1;
+                        let id = format!("heading-{count}");
+                        if wanted.contains(&id) {
+                            out.push((id, *offset));
+                        }
+                    }
+                    walk(children, wanted, offset, count, out);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(nodes, wanted, &mut 0, &mut 0, &mut out);
+    out
+}
+
 fn remove_entirely(tag: &str) -> bool {
     matches!(
         tag,

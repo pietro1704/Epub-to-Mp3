@@ -331,3 +331,26 @@ fn toc_fragments_become_anchors_on_the_reader_text_axis_without_splitting_the_fi
     // Only ids the TOC points at are exposed.
     assert!(chapter.anchors.iter().all(|a| a.id != "unused"));
 }
+
+#[test]
+fn headings_of_a_single_file_become_reader_anchors_for_the_generated_contents() {
+    let body = "Texto do capitulo com bastante conteudo para o livro de um arquivo so. ".repeat(6);
+    let chapter = format!(
+        "<html><body><h2>Primeiro</h2><p>{body}</p><h2>Segundo</h2><p>{body}</p><h2>Terceiro</h2><p>{body}</p></body></html>"
+    );
+    let bytes = book(&[("c.xhtml", &chapter)], None, &[]);
+    let reader = resources::inspect(&bytes).unwrap();
+    assert_eq!(reader.chapters.len(), 1);
+    let chapter = &reader.chapters[0];
+    assert_eq!(
+        chapter.anchors.len(),
+        3,
+        "contents entries need anchors on the reader text axis: {:?}",
+        chapter.anchors
+    );
+    let rest = |n: usize| {
+        let anchor = &chapter.anchors[n];
+        chapter.text.chars().skip(anchor.offset).collect::<String>()
+    };
+    assert!(rest(1).trim_start().starts_with("Segundo"), "{:?}", rest(1));
+}
