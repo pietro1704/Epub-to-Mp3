@@ -23,11 +23,13 @@ final class ReaderReadingPosition {
     let playback: ReaderPlaybackPosition
     private enum Destination {
         case chapterStart(Int)
+        case heading(EbookFulltext.HeadingAnchor, chapter: Int)
         case playback(ReaderPlaybackLocation)
 
         var sourceChapterIndex: Int {
             switch self {
             case let .chapterStart(index): return index
+            case let .heading(_, index): return index
             case let .playback(location): return location.chapterIndex
             }
         }
@@ -89,6 +91,10 @@ final class ReaderReadingPosition {
         reveal(.chapterStart(sourceChapterIndex))
     }
 
+    func revealHeading(_ heading: EbookFulltext.HeadingAnchor, in sourceChapterIndex: Int) {
+        reveal(.heading(heading, chapter: sourceChapterIndex))
+    }
+
     private func reveal(_ destination: Destination) {
         pendingDestination = nil
         let chapter: EbookFulltext.Chapter
@@ -115,6 +121,12 @@ final class ReaderReadingPosition {
             document.pendingProjectionAnchor = nil
             document.hasRestoredInitialPosition = true
             composition.scrollView.setContentOffset(.zero, animated: false)
+        case let .heading(heading, _):
+            scheduledInitialRestore = nil
+            document.pendingProjectionAnchor = nil
+            document.hasRestoredInitialPosition = true
+            restoreReadingAnchor(.init(offsetFraction: 0,
+                                       characterOffset: heading.location(in: composition.textView.text)))
         case let .playback(location):
             let offset = location.characterOffset(chapterText: chapter.text, renderedText: composition.textView.text)
             restoreReadingAnchor(.init(offsetFraction: 0, characterOffset: offset))

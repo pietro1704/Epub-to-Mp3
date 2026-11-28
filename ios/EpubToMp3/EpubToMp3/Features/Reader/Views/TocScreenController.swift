@@ -26,6 +26,8 @@ final class TocScreenController: UITableViewController {
     private var isVisible = false
     private var sourceRows: [ReaderTocRow]?
     var renaming: ContentsRenaming?
+    /// Takes over for a row that opens a heading inside its chapter.
+    var onJumpToHeading: ((Int, EbookFulltext.HeadingAnchor) -> Void)?
     private let downloadBookID: String?
     private let canSelectChapter: (Int) -> Bool
 
@@ -176,7 +178,12 @@ final class TocScreenController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         guard let chapter = selectionTarget(at: indexPath) else { return }
-        onJump(chapter)
+        if let onJumpToHeading, let sourceRows, sourceRows.indices.contains(indexPath.row),
+           let heading = sourceRows[indexPath.row].heading {
+            onJumpToHeading(chapter, heading)
+        } else {
+            onJump(chapter)
+        }
         dismiss(animated: true)
     }
 

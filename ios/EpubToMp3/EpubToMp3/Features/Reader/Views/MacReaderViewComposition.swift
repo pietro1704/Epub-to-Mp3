@@ -223,6 +223,27 @@ final class MacReaderViewComposition {
         ])
     }
 
+    /// Opens the page of the shown chapter that holds `heading`. Page mask and number follow the scroll.
+    func showHeading(_ heading: EbookFulltext.HeadingAnchor) {
+        guard contentScrollView.documentView === textView,
+              let line = MacReaderTextLayout.lineRect(forCharacterAt: heading.location(in: textView.string),
+                                                      in: textView) else { return }
+        let clipView = contentScrollView.contentView
+        let height = clipView.bounds.height
+        let lowest = max(0, textView.frame.height - height)
+        let top: CGFloat
+        if settings.readerLayout != .paginated {
+            top = min(line.minY, lowest)
+        } else if MacReaderTextLayout.showsColumns(textView) {
+            top = (line.minY / height).rounded(.down) * height
+        } else {
+            top = MacReaderTextLayout.pageStarts(of: textView, viewportHeight: height)
+                .last(where: { $0 <= line.minY + 1 }) ?? min(line.minY, lowest)
+        }
+        clipView.scroll(to: NSPoint(x: 0, y: top))
+        contentScrollView.reflectScrolledClipView(clipView)
+    }
+
     /// Visibility follows the reading settings, never the chrome, so hiding the chrome does not reflow the page.
     func setPageIndicatorShown(_ shown: Bool) {
         guard pageIndicator.isHidden == shown else { return }

@@ -13,6 +13,8 @@ struct ReaderTocRow: Equatable {
     let chapterIndex: Int?
     /// True for the first row that leads to its chapter, the one that carries its name.
     var opensChapter = true
+    /// Set when the row opens a heading inside its chapter.
+    var heading: EbookFulltext.HeadingAnchor? = nil
 }
 
 enum ReaderTocFlattener {
@@ -31,7 +33,7 @@ enum ReaderTocFlattener {
                     return row
                 }
                 guard let name = chapters[index].customName else { return row }
-                return ReaderTocRow(title: name, level: row.level, chapterIndex: index)
+                return ReaderTocRow(title: name, level: row.level, chapterIndex: index, heading: row.heading)
             }
         }
         return chapters.enumerated().map { offset, chapter in
@@ -42,7 +44,8 @@ enum ReaderTocFlattener {
     private static func flatten(_ entries: [EbookFulltext.TocEntry], level: Int) -> [ReaderTocRow] {
         entries.flatMap { entry -> [ReaderTocRow] in
             let row = ReaderTocRow(
-                title: entry.title, level: level, chapterIndex: entry.chapterIndex.map { $0 - 1 }
+                title: entry.title, level: level, chapterIndex: entry.chapterIndex.map { $0 - 1 },
+                heading: entry.heading
             )
             return [row] + flatten(entry.children, level: level + 1)
         }

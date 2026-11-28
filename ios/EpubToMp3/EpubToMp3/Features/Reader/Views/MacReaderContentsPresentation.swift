@@ -243,6 +243,7 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         persistProgress()
         selectedChapter = chapterIndex
         showChapter(chapterIndex)
+        if let heading = tocRows[safe: row]?.heading { composition.showHeading(heading) }
         tocPopover.performClose(nil)
     }
 
