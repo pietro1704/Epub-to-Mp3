@@ -45,6 +45,7 @@ ReaderFontChoiceControllerTests
 ReaderHighlightContrastTests
 ReaderLinkContrastTests
 ReaderNarrationFollowerTests
+ReaderPageBottomLineTests
 ReaderPagePlaybackChoiceTests
 ReaderPlayFromPageTests
 ReaderProgressiveListeningTests
