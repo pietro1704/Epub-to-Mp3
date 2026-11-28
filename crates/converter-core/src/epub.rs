@@ -1,6 +1,5 @@
 mod epub_chapter_content;
 mod epub_footnotes;
-mod epub_heading_chapters;
 mod epub_library_metadata;
 #[cfg(not(target_arch = "wasm32"))]
 mod epub_library_shelf;
@@ -230,7 +229,6 @@ fn parse_epub_document<R: Read + Seek>(
     let mut footnote_targets = epub_footnotes::FootnoteTargets::default();
     let mut markup_language = None;
     let mut skipped_documents: Vec<SkippedDocument> = Vec::new();
-    let mut text_documents = 0usize;
     let mut orphan = indices
         .values()
         .filter_map(|v| v.parse::<u32>().ok())
@@ -264,7 +262,6 @@ fn parse_epub_document<R: Read + Seek>(
             });
             continue;
         }
-        text_documents += usize::from(!text.trim().is_empty());
         let key = href.split('#').next().unwrap_or(&href);
         let index = if let Some(value) = indices.get(key) {
             value.clone()
@@ -339,13 +336,6 @@ fn parse_epub_document<R: Read + Seek>(
             note_marks,
             anchors,
         });
-    }
-    let mut toc = toc;
-    // Only a book made of one text document has no division the navigation could have described.
-    if text_documents == 1 {
-        if let Some(generated) = epub_heading_chapters::split_at_headings(&mut chapters, &toc) {
-            toc = generated;
-        }
     }
     let mut compacted: Vec<u32> = chapters.iter().map(|c| c.level).collect();
     epub_chapter_content::compact_levels(&mut compacted);
