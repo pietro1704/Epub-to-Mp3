@@ -346,6 +346,41 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertTrue(resumed)
     }
 
+    /// MAC-PDF-NARRATION-HIGHLIGHT: iOS paints the narrated passage on the PDF page; the Mac reader painted nothing.
+    func testPDFReaderHighlightsTheNarratedPassageOnlyWhileFollowAudioIsEnabled() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First page", body: "First readable passage for narration.")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        harness.settings.readerAudioTrackingEnabled = true
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { _ in }, isUserInput: { false })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+        let player = harness.player
+        func painted() -> String { (pdf.highlightedSelections ?? []).compactMap(\.string).joined() }
+
+        try narrate(player, bookID: harness.id, textOffset: 0)
+        let item = OutputItem()
+        output(player, item: item, at: 1)
+        let highlighted = await eventually { painted().contains("First") }
+        XCTAssertTrue(highlighted, "The narrated PDF passage must be painted, got '\(painted())'")
+
+        player.playbackPlayingChanged(false)
+        try await Task.sleep(nanoseconds: 1_100_000_000)
+        XCTAssertTrue(painted().contains("First"), "A pause keeps the passage where narration resumes")
+
+        harness.settings.readerAudioTrackingEnabled = false
+        let cleared = await eventually { painted().isEmpty }
+        XCTAssertTrue(cleared, "Turning follow audio off must remove the highlight")
+    }
+
     /// A move the user starts while the narrated page is still on screen can end after the input event
     /// (scroll animation). The narration did not move, so the reader must not pull back (as on iOS).
     func testPDFViewDoesNotPullBackWhenAUsersMoveEndsOutsideTheInputEvent() async throws {
