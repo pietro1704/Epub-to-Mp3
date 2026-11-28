@@ -209,6 +209,11 @@ pub(super) fn clean(
                 }
                 // Makes the inert route keyboard-operable; click is intercepted.
                 attrs.insert("href".into(), "#".into());
+            } else if original.contains_key("data-reader-missing") {
+                attrs.remove("target");
+                attrs.remove("rel");
+                attrs.insert("data-reader-missing".into(), String::new());
+                attrs.insert("href".into(), "#".into());
             }
         }
         if tag == "img" {

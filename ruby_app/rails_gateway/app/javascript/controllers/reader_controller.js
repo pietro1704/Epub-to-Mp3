@@ -12,7 +12,7 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf",
+    "linkNotice", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String }
 
@@ -62,10 +62,14 @@ export default class extends Controller {
   }
 
   followLink(event) {
-    const anchor = event.composedPath().find((node) => node instanceof Element && node.matches("a[data-reader-chapter]"))
+    const anchor = event.composedPath().find((node) => node instanceof Element && node.matches("a[data-reader-chapter], a[data-reader-missing]"))
     if (!anchor) return
     event.preventDefault()
-    readerSession.selectChapter(anchor.dataset.readerChapter, anchor.dataset.readerFragment ?? "")
+    readerSession.followLink(anchor.dataset.readerChapter, anchor.dataset.readerFragment ?? "")
+  }
+  dismissLinkNotice() {
+    readerSession.dismissLinkNotice()
+    this.articleTarget.focus({ preventScroll: true })
   }
 
   format(template, values) {
@@ -100,6 +104,7 @@ export default class extends Controller {
     this.errorTarget.hidden = state.phase !== "error"
     this.errorDetailTarget.textContent = state.error
     this.emptyTarget.hidden = state.phase !== "empty"
+    this.linkNoticeTarget.hidden = !state.linkUnavailable
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
     this.element.setAttribute("aria-busy", String(state.phase === "loading"))
@@ -127,6 +132,7 @@ export default class extends Controller {
     this.articleTarget.style.setProperty("--reader-width", `${state.preferences.widthRem}rem`)
     if (state.phase === "ready" && !state.pdf) this.renderPage(state)
     this.syncPopup(state.modal)
+    if (state.phase === "ready") this.showAnchor(state.anchorTarget)
     if (state.phase === "ready" && this.openedBookId !== state.bookId) {
       this.openedBookId = state.bookId
       if (!state.modal) {
@@ -174,6 +180,14 @@ export default class extends Controller {
     for (const mark of shadow.querySelectorAll("[data-reader-search]")) {
       mark.classList.toggle("is-current-search", mark.getAttribute("data-reader-search") === String(state.matchIndex))
     }
+  }
+
+  /** Brings a followed link's element into view once; pages longer than the window need it. */
+  showAnchor(target) {
+    if (!target || target === this.shownAnchor) return
+    this.shownAnchor = target
+    const id = CSS.escape(target.id)
+    this.hostTarget.shadowRoot?.querySelector(`[id="${id}"], a[name="${id}"]`)?.scrollIntoView({ block: "start" })
   }
 
   syncPopup(open) {

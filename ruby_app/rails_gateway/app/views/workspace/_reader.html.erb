@@ -55,6 +55,10 @@
             <button type="button" data-action="reader#retry"><%= t('status.readerRetryLoad') %></button>
           </div>
           <p data-reader-target="empty" hidden><%= t('status.readerEmpty') %></p>
+          <div role="alert" data-reader-target="linkNotice" hidden>
+            <p><%= t('status.readerLinkUnavailable') %></p>
+            <button type="button" data-action="reader#dismissLinkNotice"><%= t('status.readerLinkDismiss') %></button>
+          </div>
           <div class="reader__pager">
             <button type="button" data-reader-target="previous" data-action="reader#previous"><%= t('status.readerPrevPage') %></button>
             <span role="status" data-reader-target="pageLabel"></span>

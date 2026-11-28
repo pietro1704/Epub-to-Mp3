@@ -22,7 +22,9 @@ export class ReaderSession {
       bookId: null, title: "", author: "", chapters: [], chapterIndex: null,
       phase: "idle", error: "", result: null, pageIndex: 0,
       query: "", matchIndex: -1, preferences, modal: false, followPaused: false,
+      anchorTarget: null, linkUnavailable: false,
     }
+    this.linkRevision = 0
   }
 
   snapshot() { return { ...this.state, preferences: { ...this.state.preferences } } }
@@ -44,7 +46,7 @@ export class ReaderSession {
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
-      matchIndex: -1, followPaused: false,
+      matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false,
     })
     this.notify()
     if (/\.pdf$/i.test(book.file.name)) {
@@ -88,7 +90,7 @@ export class ReaderSession {
     this.document = null
     this.playback = null
     this.pauseAudioChapter = null
-    Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false })
+    Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false, anchorTarget: null, linkUnavailable: false })
     this.notify()
   }
 
@@ -102,12 +104,44 @@ export class ReaderSession {
   async selectChapter(index, fragment = "") {
     const chapter = this.document?.chapters.find((chapter) => String(chapter.index) === String(index))
     if (!chapter) return
+    ++this.linkRevision
+    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false })
     this.pauseAudioChapter = this.playback?.chapterIndex ?? null
     Object.assign(this.state, { chapterIndex: chapter.index, pageIndex: 0, matchIndex: -1, followPaused: true, result: null })
     await this.refresh({ fragment })
   }
 
+  /** Follows a book link; a destination that does not exist leaves the reading position alone. */
+  async followLink(index, fragment = "") {
+    const link = ++this.linkRevision
+    const document = this.document
+    const chapter = document?.chapters.find((chapter) => String(chapter.index) === String(index))
+    let found = Boolean(chapter)
+    if (found && fragment) {
+      try {
+        const result = chapter.index === this.state.chapterIndex && this.state.result
+          ? this.state.result
+          : await this.render(this.renderRequest(chapter))
+        found = Boolean(result.anchors?.some((anchor) => anchor.id === fragment))
+      } catch {
+        found = false
+      }
+    }
+    // A newer link, navigation or another book replaces this one.
+    if (link !== this.linkRevision || document !== this.document) return
+    if (found) return this.selectChapter(chapter.index, fragment)
+    this.state.linkUnavailable = true
+    this.notify()
+  }
+
+  dismissLinkNotice() {
+    this.state.linkUnavailable = false
+    this.notify()
+  }
+
   setPage(index) {
+    ++this.linkRevision
+    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false })
     const count = this.state.result?.pages.length ?? 0
     this.state.pageIndex = Math.max(0, Math.min(Math.max(0, count - 1), index))
     this.notify()
@@ -193,11 +227,7 @@ export class ReaderSession {
     this.state.error = ""
     this.notify()
     try {
-      const result = await this.render({
-        version: 1, html: chapter.html, css: chapter.css, text: chapter.text,
-        preferences: this.state.preferences, searchText: this.state.query,
-        audioText: this.playback?.chapterIndex === chapter.index ? this.playback.segmentText ?? "" : "",
-      })
+      const result = await this.render(this.renderRequest(chapter))
       if (revision !== this.revision) return
       this.state.result = result
       this.state.matchIndex = Math.min(this.state.matchIndex, result.searchMatches.length - 1)
@@ -210,7 +240,10 @@ export class ReaderSession {
       }
       if (audio && result.audioMatch) this.state.pageIndex = result.audioMatch.pageIndex
       const target = result.anchors?.find((anchor) => anchor.id === fragment)
-      if (target) this.state.pageIndex = target.pageIndex
+      if (target) {
+        this.state.pageIndex = target.pageIndex
+        this.state.anchorTarget = { id: target.id }
+      }
       if (this.state.phase === "empty") this.cancelJourney()
       this.notify()
       // The subscriber applies the page and control state synchronously.
@@ -222,6 +255,14 @@ export class ReaderSession {
       }
     } catch (error) {
       if (revision === this.revision) this.fail(error)
+    }
+  }
+
+  renderRequest(chapter) {
+    return {
+      version: 1, html: chapter.html, css: chapter.css, text: chapter.text,
+      preferences: this.state.preferences, searchText: this.state.query,
+      audioText: this.playback?.chapterIndex === chapter.index ? this.playback.segmentText ?? "" : "",
     }
   }
 
