@@ -271,8 +271,10 @@ class ReaderSystemTest < ApplicationSystemTestCase
 
     chapter = page.evaluate_async_script(<<~JS)
       const done = arguments[0]
-      import("runtime/workspace_store").then(({readerSession}) => done(readerSession.state.chapters[0].index))
+      import("runtime/workspace_store").then(({readerSession}) =>
+        done(readerSession.state.chapters.find((chapter) => chapter.sourcePath === "page-2").index))
     JS
+    # Each page of this PDF is a chapter, and the player names the one that narrates the passage.
     send_playback(chapter, "Segunda pagina do livro.")
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-narrated]"
     assert_pdf_scroll { |top| top.positive? }
