@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../models/ebook_fulltext.dart';
@@ -74,12 +76,14 @@ class PdfReadingAudioMap {
           pending.add(page);
           continue;
         }
-        final found = _locate(pageTexts[page], canonical, cursor);
+        final found =
+            _locate(pageTexts[page], canonical, cursor) ??
+            _locateByLines(pageTexts[page], canonical, cursor);
         if (found == null) continue;
         placePending(found.$2.first);
         _pages[page] = _Page(
           position,
-          found.$1.displayOffsets,
+          found.$1,
           found.$2.map((unit) => canonical.scalarOffsets[unit]).toList(),
         );
         cursor = found.$2.last + 1;
@@ -146,7 +150,35 @@ class PdfReadingAudioMap {
     return last;
   }
 
-  static (_Folded, List<int>)? _locate(
+  /// The page and the characters of its text (UTF-16 offsets, end exclusive) that narration scalars
+  /// [start]..[end) of the chapter at [chapterPosition] are shown as, or null when no mapped page
+  /// carries them.
+  ({int page, int start, int end})? displayRange({
+    required int chapterPosition,
+    required int start,
+    required int end,
+  }) {
+    if (end <= start) return null;
+    final pages = _pages.keys.toList()..sort();
+    for (final page in pages) {
+      final mapped = _pages[page]!;
+      if (mapped.chapterPosition != chapterPosition) continue;
+      final inside = [
+        for (var i = 0; i < mapped.scalarOffsets.length; i++)
+          if (mapped.scalarOffsets[i] >= start && mapped.scalarOffsets[i] < end)
+            i,
+      ];
+      if (inside.isEmpty) continue;
+      return (
+        page: page,
+        start: mapped.displayOffsets[inside.first],
+        end: mapped.displayOffsets[inside.last] + 1,
+      );
+    }
+    return null;
+  }
+
+  static (List<int>, List<int>)? _locate(
     String page,
     _Folded narration,
     int cursor,
@@ -158,9 +190,49 @@ class PdfReadingAudioMap {
       if (shown.text.length < (attempt == 0 ? 1 : 8)) continue;
       final at = narration.text.indexOf(shown.text, cursor);
       if (at < 0) continue;
-      return (shown, [for (var i = 0; i < shown.text.length; i++) at + i]);
+      return (
+        shown.displayOffsets,
+        [for (var i = 0; i < shown.text.length; i++) at + i],
+      );
     }
     return null;
+  }
+
+  /// The two text extractors may disagree on a few lines of a page. The lines that do match, in
+  /// reading order and close together, still place the page when they are most of it.
+  static (List<int>, List<int>)? _locateByLines(
+    String page,
+    _Folded narration,
+    int cursor,
+  ) {
+    final display = <int>[], units = <int>[];
+    final size = narration.text.length;
+    final pageLength = _fold(page).text.length;
+    var end = cursor, lineStart = 0, total = 0, reach = size;
+    for (final line in page.split('\n')) {
+      final start = lineStart;
+      lineStart += line.length + 1;
+      final shown = _fold(line);
+      final length = shown.text.length;
+      total += length;
+      // A short line is only trusted where the previous one ended.
+      final limit = length >= 8
+          ? math.min(reach, size)
+          : math.min(end + length, size);
+      if (length == 0 ||
+          (units.isEmpty && length < 8) ||
+          limit - end < length) {
+        continue;
+      }
+      final at = narration.text.indexOf(shown.text, end);
+      if (at < 0 || at + length > limit) continue;
+      if (units.isEmpty) reach = at + pageLength * 2;
+      display.addAll(shown.displayOffsets.map((offset) => start + offset));
+      units.addAll([for (var i = 0; i < length; i++) at + i]);
+      end = at + length;
+    }
+    if (units.isEmpty || units.length * 10 < total * 7) return null;
+    return (display, units);
   }
 
   /// The page as shown, then without layout slugs and a repeated first or last line.
