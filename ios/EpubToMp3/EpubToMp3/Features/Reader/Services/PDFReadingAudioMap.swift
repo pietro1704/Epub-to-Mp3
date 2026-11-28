@@ -81,7 +81,9 @@ struct PDFReadingAudioMap: Sendable {
     func anchor(page: Int, character: Int = 0) -> Anchor? {
         guard let mapped = pages[page], mapped.chapterLength > 0,
               !mapped.displayOffsets.isEmpty else { return nil }
-        let index = mapped.displayOffsets.firstIndex(where: { $0 >= max(0, character) }) ?? mapped.displayOffsets.count - 1
+        // The nearest glyph at or after the touch; page order may differ from narration order.
+        let index = mapped.displayOffsets.indices.filter { mapped.displayOffsets[$0] >= max(0, character) }
+            .min { mapped.displayOffsets[$0] < mapped.displayOffsets[$1] } ?? mapped.displayOffsets.count - 1
         return Anchor(chapterIndex: mapped.chapterIndex, sourceScalarOffset: mapped.speechOffsets[index],
                       chapterLength: mapped.chapterLength)
     }
@@ -99,7 +101,8 @@ struct PDFReadingAudioMap: Sendable {
         for (index, page) in pages.sorted(by: { $0.key < $1.key }) where page.chapterIndex == chapter {
             let matches = page.chapterOffsets.indices.filter { NSLocationInRange(page.chapterOffsets[$0], range) }
             guard let first = matches.first, let last = matches.last else { continue }
-            let start = page.displayOffsets[first], end = page.displayOffsets[last] + 1
+            let shown = page.displayOffsets[first...last]
+            let start = shown.min()!, end = shown.max()! + 1
             return (index, NSRange(location: start, length: end - start))
         }
         return nil
@@ -146,6 +149,7 @@ struct PDFReadingAudioMap: Sendable {
     private static func locateByLines(_ page: String, in narration: NSString, from cursor: Int) -> Placement? {
         var placement = Placement(displayOffsets: [], narration: [], end: cursor)
         var lineStart = 0, total = 0, reach = narration.length
+        var unmatched: [(text: NSString, offsets: [Int], gap: Int)] = []
         for line in page.components(separatedBy: "\n") {
             defer { lineStart += line.utf16.count + 1 }
             let displayed = normalized(line)
@@ -156,14 +160,39 @@ struct PDFReadingAudioMap: Sendable {
             guard length > 0, !placement.narration.isEmpty || length >= 8, limit - placement.end >= length else { continue }
             let match = narration.range(of: displayed.text as String, options: .literal,
                 range: NSRange(location: placement.end, length: limit - placement.end))
-            guard match.location != NSNotFound, match.length == length else { continue }
+            guard match.location != NSNotFound, match.length == length else {
+                unmatched.append((displayed.text, displayed.offsets.map { lineStart + $0 }, placement.end))
+                continue
+            }
             if placement.narration.isEmpty { reach = match.location + normalized(page).text.length * 2 }
             placement.displayOffsets += displayed.offsets.map { lineStart + $0 }
             placement.narration += match.location..<NSMaxRange(match)
             placement.end = NSMaxRange(match)
         }
+        for line in unmatched { placeSplit(line.text, offsets: line.offsets, at: line.gap, in: narration, &placement) }
         guard !placement.narration.isEmpty, placement.narration.count * 10 >= total * 7 else { return nil }
         return placement
+    }
+
+    /// PDFKit may return both ends of a paragraph as one line and its middle as the following ones.
+    /// Such a line is placed only when its two parts enclose lines already matched, with no gap.
+    private static func placeSplit(_ line: NSString, offsets: [Int], at gap: Int, in narration: NSString,
+                                   _ placement: inout Placement) {
+        let matched = placement.narration
+        guard var index = matched.firstIndex(where: { $0 >= gap }) else { return }
+        let head = matched[index] - gap, tail = line.length - head
+        guard head >= 4, tail >= 4,
+              narration.substring(with: NSRange(location: gap, length: head)) == line.substring(to: head) else { return }
+        while index + 1 < matched.count, matched[index + 1] == matched[index] + 1 { index += 1 }
+        let resume = matched[index] + 1
+        guard resume + tail <= min(narration.length, index + 1 < matched.count ? matched[index + 1] : narration.length),
+              narration.substring(with: NSRange(location: resume, length: tail)) == line.substring(from: head),
+              let first = matched.firstIndex(where: { $0 >= gap }) else { return }
+        placement.narration.insert(contentsOf: resume..<(resume + tail), at: index + 1)
+        placement.displayOffsets.insert(contentsOf: offsets[head...], at: index + 1)
+        placement.narration.insert(contentsOf: gap..<(gap + head), at: first)
+        placement.displayOffsets.insert(contentsOf: offsets[..<head], at: first)
+        placement.end = max(placement.end, resume + tail)
     }
 
     /// The page as shown, then without what Rust may leave out of the narration: layout slugs and a
