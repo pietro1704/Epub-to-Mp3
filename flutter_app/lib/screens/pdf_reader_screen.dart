@@ -19,6 +19,10 @@ typedef PdfViewerBuilder = Widget Function(
   ValueChanged<int> onPageChanged,
 );
 typedef PdfNarrationLoader = Future<PdfReadingAudioMap?> Function();
+
+/// Audio of this book that is paused somewhere: where, and its elapsed time as text.
+typedef PdfPausedAudio = ({ReaderListeningPosition position, String time});
+
 typedef PdfDocumentLoader = Future<void> Function();
 typedef PdfContentsLoader = Future<List<PdfContentsRow>> Function();
 
@@ -50,6 +54,8 @@ class PdfReaderScreen extends StatefulWidget {
     this.loadNarration,
     this.onListenFrom,
     this.followNarration,
+    this.pausedAudio,
+    this.resumeAudio,
   });
 
   final String bookId;
@@ -68,6 +74,10 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// Where the narration is; the reader turns to its page when the narrated page changes.
   final Stream<ReaderListeningPosition>? followNarration;
+
+  /// The book's paused audio, if any; with [resumeAudio] it drives the play choice.
+  final Future<PdfPausedAudio?> Function()? pausedAudio;
+  final Future<void> Function()? resumeAudio;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -148,12 +158,61 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   Future<void> _listenFromPage() async {
     final map = _narration;
-    final anchor = map?.playbackAnchor(_page - 1);
-    if (map == null || anchor == null) return;
+    final here = map?.playbackAnchor(_page - 1);
+    if (map == null || here == null) return;
+    final paused = await widget.pausedAudio?.call();
+    if (!mounted) return;
+    if (paused != null) {
+      final at = map.chapters.indexWhere(
+        (c) => c.index == paused.position.chapterIndex,
+      );
+      final audioPage = at < 0
+          ? null
+          : map.pageAt(
+              chapterPosition: at,
+              scalarOffset: paused.position.textOffset,
+            );
+      if (audioPage != null) {
+        // Audio on the page shown: play acts directly; elsewhere the person chooses.
+        if (audioPage + 1 == _page) {
+          await widget.resumeAudio?.call();
+          return;
+        }
+        final back = await _askWhere(audioPage + 1, paused.time);
+        if (!mounted || back == null) return;
+        if (back) {
+          await widget.resumeAudio?.call();
+          return;
+        }
+      }
+    }
     await widget.onListenFrom?.call(
       ReaderListeningPosition(
-        map.chapters[anchor.chapterPosition].index,
-        anchor.scalarOffset,
+        map.chapters[here.chapterPosition].index,
+        here.scalarOffset,
+      ),
+    );
+  }
+
+  Future<bool?> _askWhere(int audioPage, String time) {
+    final t = AppLocalizations.of(context)!;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t.resumeChoiceTitle),
+        content: Text(t.pdfResumeChoiceMessage('$_page', '$audioPage', time)),
+        actions: [
+          TextButton(
+            key: const ValueKey('resume-choice-here'),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(t.pdfResumeChoiceFromHere('$_page')),
+          ),
+          TextButton(
+            key: const ValueKey('resume-choice-audio'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(t.pdfResumeChoiceBackToAudio('$audioPage', time)),
+          ),
+        ],
       ),
     );
   }
