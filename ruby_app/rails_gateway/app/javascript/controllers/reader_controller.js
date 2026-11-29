@@ -124,7 +124,9 @@ export default class extends Controller {
     const current = () => this.pdfFile === state.pdf
     const drawn = (page, items) => { this.pdfScrolled(); readerSession.setPdfPageText(page, items) }
     renderPdf(this.pdfTarget, state.pdf, this.pdfWorkerValue, current, drawn).catch((error) => {
-      if (current()) readerSession.fail(error)
+      if (!current()) return
+      this.pdfTarget.dataset.pdfState = "failed"
+      readerSession.fail(error)
     })
   }
 
@@ -149,6 +151,7 @@ export default class extends Controller {
       paintPdfPassage(this.pdfTarget, null)
       paintPdfPassage(this.pdfTarget, null, "found")
       this.pdfTarget.replaceChildren()
+      delete this.pdfTarget.dataset.pdfState
       return
     }
     this.titleTarget.textContent = state.title

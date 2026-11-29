@@ -10,16 +10,22 @@ function fittingScale(container, page) {
 /**
  * Draws every page of a PDF as a canvas with a selectable text layer, locally in the
  * browser. `current()` goes false once the reader moved to another book.
+ * `data-pdf-state` on the container names the step in progress, and is `ready` once
+ * every page is drawn, so a stalled load shows where it stopped.
  */
 export async function renderPdf(container, file, workerSrc, current, drawn) {
+  const reached = (state) => { if (current()) container.dataset.pdfState = state }
+  reached("library")
   // Loaded only when a PDF opens, so the EPUB reader never depends on pdf.js.
   const pdfjs = await import("pdfjs")
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
   container.replaceChildren()
+  reached("document")
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
   const pdf = await task.promise
   try {
     for (let number = 1; number <= pdf.numPages && current(); number++) {
+      reached(`page-${number}`)
       const page = await pdf.getPage(number)
       const scale = fittingScale(container, page)
       const viewport = page.getViewport({ scale })
@@ -37,7 +43,9 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
       text.style.setProperty("--scale-factor", String(scale))
       wrapper.append(canvas, text)
       container.append(wrapper)
+      reached(`page-${number}-canvas`)
       await page.render({ canvas, viewport }).promise
+      reached(`page-${number}-text`)
       const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport })
       await layer.render()
       if (!current()) break
@@ -45,6 +53,7 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
       wrapper.textDivs = layer.textDivs
       drawn(number, layer.textContentItemsStr)
     }
+    reached("ready")
   } finally {
     // pdf.js 6 releases a document through its loading task; the document proxy has no destroy().
     await task.destroy()
