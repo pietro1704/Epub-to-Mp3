@@ -71,13 +71,7 @@ final class ReaderPDFPresentation {
             pageTexts: PDFReadingAudioMap.pageTexts(of: document)))
     }
 
-    /// Reads the text of every page from its own copy of the file, so it can run off the main thread
-    /// while the shown document is in use.
-    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? {
-        guard let metadata = try? ConverterFFIAdapter().openBook(at: url).metadataJSON,
-              let document = PDFDocument(url: url) else { return nil }
-        return try? PDFReadingAudioMap(metadata: metadata, pageTexts: PDFReadingAudioMap.pageTexts(of: document))
-    }
+    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? { PDFReadingAudioMap.read(url) }
 
     /// Shows the pages and restores the saved position. With `mapsNarration`, the caller owes a
     /// `finishMappingNarration` call.
