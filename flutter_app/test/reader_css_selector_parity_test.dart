@@ -37,6 +37,7 @@ double _left(WidgetTester tester, String text) =>
     tester.getTopLeft(find.textContaining(text, findRichText: true)).dx;
 
 void main() {
+  smallCapsTests();
   testWidgets('p.class rule applies to that paragraph only', (tester) async {
     await _show(
       tester,
@@ -68,5 +69,28 @@ void main() {
     );
     expect(_left(tester, 'noted') - _left(tester, 'after'), greaterThan(40));
     expect((_left(tester, 'divtext') - _left(tester, 'after')).abs(), lessThan(1));
+  });
+}
+
+void smallCapsTests() {
+  testWidgets('font-variant: small-caps shows lowercase as smaller capitals', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><p class="sc">Small caps</p>',
+      'p.sc { font-variant: small-caps; }',
+    );
+    expect(
+      find.textContaining('SMALL CAPS', findRichText: true),
+      findsOneWidget,
+    );
+    final plain = tester
+        .getSize(find.textContaining('plain', findRichText: true))
+        .height;
+    final caps = tester
+        .getSize(find.textContaining('SMALL CAPS', findRichText: true))
+        .height;
+    expect(caps, lessThan(plain));
   });
 }
