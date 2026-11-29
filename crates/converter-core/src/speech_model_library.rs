@@ -84,6 +84,9 @@ impl SpeechModelLibrary {
                 {
                     compatibility_reasons.push(CompatibilityReason::AndroidApiTooLow);
                 }
+                if !model.has_phoneme_data(query.platform) {
+                    compatibility_reasons.push(CompatibilityReason::MissingPhonemeData);
+                }
                 let compatible = compatibility_reasons.is_empty();
                 let mut selection_reasons = Vec::new();
                 if !compatible {

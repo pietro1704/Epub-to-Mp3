@@ -29,6 +29,11 @@ pub enum ModelPlatform {
     Windows,
 }
 
+/// Languages whose eSpeak NG dictionary the Apple apps ship. Keep in sync with
+/// `scripts/bundle_espeak_ng_data.sh`.
+pub const APPLE_PHONEME_LANGUAGES: [&str; 9] =
+    ["pt", "en", "es", "it", "fr", "de", "la", "el", "grc"];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TtsArtifactDescriptor {
     pub name: &'static str,
@@ -69,6 +74,17 @@ impl TtsModelDescriptor {
             .try_fold(0u64, |bytes, artifact| bytes.checked_add(artifact.bytes))
     }
 
+    /// False when this Piper voice cannot be phonemized with the data the
+    /// platform's app ships.
+    pub fn has_phoneme_data(&self, platform: ModelPlatform) -> bool {
+        self.engine != "piper"
+            || !matches!(platform, ModelPlatform::Ios | ModelPlatform::Macos)
+            || self
+                .languages
+                .iter()
+                .all(|language| APPLE_PHONEME_LANGUAGES.contains(language))
+    }
+
     pub fn supports(
         &self,
         language: &str,
@@ -82,6 +98,7 @@ impl TtsModelDescriptor {
             .to_ascii_lowercase();
         self.languages.iter().any(|value| *value == language)
             && self.platforms.contains(&platform)
+            && self.has_phoneme_data(platform)
             && (platform != ModelPlatform::Android
                 || self.minimum_android_api.is_none()
                 || android_api.unwrap_or(0) >= self.minimum_android_api.unwrap())

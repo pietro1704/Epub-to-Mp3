@@ -107,6 +107,7 @@ pub enum CompatibilityReason {
     UnsupportedPlatform,
     AndroidApiTooLow,
     QualityDisabled,
+    MissingPhonemeData,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
