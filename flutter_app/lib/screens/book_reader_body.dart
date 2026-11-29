@@ -80,6 +80,7 @@ class _BookReaderBody extends ConsumerWidget {
               : await loadPdfReadingAudioMap(shown.path, book.chapters);
         },
         onListenFrom: onListenFrom,
+        onListeningPosition: onListeningPosition,
         pausedAudio: () async {
           final player = ref.read(globalAudioPlayerProvider);
           final index = player.currentIndexValue;
