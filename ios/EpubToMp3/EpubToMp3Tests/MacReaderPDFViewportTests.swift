@@ -6,6 +6,35 @@ import XCTest
 
 @MainActor
 final class MacReaderPDFViewportTests: XCTestCase {
+    /// Mapping a long book to its narration takes seconds; the pages must not wait for it.
+    func testPDFIsShownBeforeItsNarrationMapIsReady() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        let source = try PdfFixture.createMultiPage(pages: (1...80).map { page in
+            (heading: "Page \(page)",
+             body: (1...30).map { "Line \($0) of page \(page) follows the synthetic river \(page * 31 + $0)." }.joined(separator: "\n"))
+        })
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        let opening = Task { await harness.text.showPDF(source) }
+        var shown: MacReaderPDFView?
+        for _ in 0..<20_000 where shown == nil {
+            try await Task.sleep(nanoseconds: 1_000_000)
+            let view = harness.composition.contentScrollView.documentView as? MacReaderPDFView
+            if view?.document != nil { shown = view }
+        }
+        let view = try XCTUnwrap(shown)
+        XCTAssertNil(view.audioMap, "the document must not wait for the narration map")
+        var unavailable = 0
+        XCTAssertTrue(harness.text.playFromVisiblePDFPosition(presentUnavailable: { unavailable += 1 }))
+        var played: [PDFReadingAudioMap.Anchor] = []
+        view.onPlayFrom = { played.append($0) }
+        _ = await opening.value
+        XCTAssertNotNil(view.audioMap)
+        XCTAssertEqual(unavailable, 0, "an early Listen waits for the map instead of saying there is no audio")
+        XCTAssertEqual(played.count, 1)
+    }
+
     func testPDFHasVisiblePagesAndTracksReaderViewport() async throws {
         let harness = try NativeReaderTestHarness(chapters: [])
         harness.installTeardown(in: self)
@@ -353,10 +382,10 @@ final class MacReaderPDFViewportTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         var surface: MacReaderPDFView?
-        for _ in 0..<200 {
+        for _ in 0..<1_000 {
             controller.view.layoutSubtreeIfNeeded()
             surface = descendants(controller.view).compactMap { $0 as? MacReaderPDFView }.first
-            if surface?.document?.pageCount == sourcePageCount { break }
+            if surface?.document?.pageCount == sourcePageCount, surface?.isMappingNarration == false { break }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         let pdf = try XCTUnwrap(surface)
