@@ -36,11 +36,15 @@ final class MacReaderPDFView: PDFView {
     }
 
     private var positionObservers: Set<AnyCancellable> = []
+    /// Where the open book's visible position is published for playback (as `ReaderPDFPresentation` does on iOS).
+    private var publication: (bookID: String, location: ReaderLocation)?
 
     /// Reopens the saved position, then saves every later move. Call once, after the document is laid out:
     /// PDFKit's moves while opening must not replace the saved position.
-    func keepPosition(bookID: String, defaults: UserDefaults) {
+    func keepPosition(bookID: String, location: ReaderLocation) {
         positionObservers.removeAll()
+        publication = (bookID, location)
+        let defaults = location.defaults
         if let saved = ReaderProgressStore.savedPDFPosition(bookId: bookID, defaults: defaults),
            let page = document?.page(at: saved.page) {
             go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y)))
@@ -53,8 +57,26 @@ final class MacReaderPDFView: PDFView {
             names.append(NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip))
         }
         Publishers.MergeMany(names).sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.savePosition(bookID: bookID, defaults: defaults) }
+            MainActor.assumeIsolated {
+                self?.publishVisiblePosition()
+                self?.savePosition(bookID: bookID, defaults: defaults)
+            }
         }.store(in: &positionObservers)
+        publishVisiblePosition()
+    }
+
+    /// Without a published reader chapter, a new listening has no reader to highlight or follow.
+    private func publishVisiblePosition() {
+        guard let document, let page = currentPage else { return }
+        let viewport = convert(visibleRect, to: page).intersection(page.bounds(for: displayBox))
+        let character = viewport.isEmpty ? 0 : firstCharacter(in: page.selection(for: viewport), on: page) ?? 0
+        publish(audioMap?.playbackAnchor(page: document.index(for: page), character: character))
+    }
+
+    private func publish(_ anchor: PDFReadingAudioMap.Anchor?) {
+        guard let anchor, let publication, publication.location.readingBookID == publication.bookID else { return }
+        publication.location.readerChapter = anchor.chapterIndex
+        publication.location.pageRatio = anchor.ratio
     }
 
     private func savePosition(bookID: String, defaults: UserDefaults) {
@@ -140,6 +162,7 @@ final class MacReaderPDFView: PDFView {
 
     /// Starts playback, then says once per opened book what the narration leaves out.
     private func play(from anchor: PDFReadingAudioMap.Anchor, using start: (PDFReadingAudioMap.Anchor) -> Void) {
+        publish(anchor)
         start(anchor)
         guard !toldSkippedPages, let notice = audioMap?.skippedPagesNotice, let window else { return }
         toldSkippedPages = true
