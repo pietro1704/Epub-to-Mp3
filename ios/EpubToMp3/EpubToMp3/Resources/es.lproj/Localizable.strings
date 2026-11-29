@@ -525,9 +525,6 @@
 "error.pdfOpen" = "No se pudo abrir %@. El PDF puede estar dañado.";
 "error.pdfEncrypted" = "%@ está protegido con contraseña. Elimina la contraseña antes de importar.";
 "error.pdfNoText" = "%@ no tiene texto seleccionable. Los PDF escaneados necesitan reconocimiento de texto antes de la conversión.";
-"error.http" = "El servidor devolvió el error %d. Inténtalo de nuevo.";
-"error.response" = "No se pudo leer la respuesta. Inténtalo de nuevo.";
-"error.network" = "No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.";
 
 // Conversion states and actionable warnings.
 "convert.failed" = "Error en la conversión";
@@ -539,10 +536,6 @@
 "error.localAudioInvalid" = "El audio guardado está vacío o dañado. Convierte este capítulo de nuevo.";
 "error.epubInvalid" = "%@ no es un paquete EPUB válido.";
 "error.epubTooLarge" = "%@ es demasiado grande para empaquetarlo como EPUB.";
-"error.readerOffline" = "El texto aún no está disponible sin conexión.";
-"error.bookUnavailable" = "Este libro ya no está disponible.";
-"error.bookNoText" = "No se pudo extraer texto legible de este libro.";
-"error.textPreparing" = "El texto todavía se está preparando. Inténtalo de nuevo en un momento.";
 "convert.partial" = "Conversión parcial";
 
 // Conversion Live Activity states.
