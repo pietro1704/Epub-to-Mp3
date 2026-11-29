@@ -112,3 +112,4 @@ export function languageOptions(selections, models, option, locale = document.do
     return [ group ]
   })
 }
+export function listedBrowserSelections(catalog) { return browserSelections(catalog) }
