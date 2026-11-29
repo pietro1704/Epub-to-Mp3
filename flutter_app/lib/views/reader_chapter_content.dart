@@ -105,7 +105,9 @@ class ReaderHtmlChapterContent extends StatelessWidget {
           ? headingStyle.fontFamily
           : null,
     );
-    final bookCss = css == null ? null : withoutPercentHeights(css!);
+    final bookCss = css == null
+        ? null
+        : withoutPercentHeights(css!.replaceFirst('\uFEFF', ''));
     final sourceStyles = bookCss == null
         ? <String, Style>{}
         : Style.fromCss(bookCss, null);
