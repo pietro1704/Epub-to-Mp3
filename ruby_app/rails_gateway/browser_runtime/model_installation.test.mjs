@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import * as installation from "../app/javascript/runtime/model_installation.js"
 import { installArtifacts, installedModel } from "../app/javascript/runtime/model_installation.js"
 
 const model = { id: "voice", artifacts: [] }
@@ -72,4 +73,14 @@ test("download and digest failures leave the old pair untouched", async () => {
     assert.deepEqual([...directory.files.keys()], [ "voice.onnx" ])
     assert.equal(directory.files.get("voice.onnx"), original)
   }
+})
+
+test("removing a model deletes only its own artifacts and can be repeated", async () => {
+  const directory = new Directory()
+  directory.files.set("another.onnx", new Blob([ "unrelated" ]))
+  await installArtifacts(model, directory, async url => new Response(content.get(url)))
+  await installation.removeArtifacts(model, directory)
+  assert.deepEqual([...directory.files.keys()], [ "another.onnx" ])
+  await installation.removeArtifacts(model, directory)
+  assert.equal(await installedModel(model, directory), false)
 })

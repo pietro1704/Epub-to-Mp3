@@ -15,3 +15,8 @@ en:
       unavailable: "Unavailable in this browser"
       installing: "Downloading…"
       installed: "Installed"
+      remove: "Remove"
+      removeTitle: "Remove {model}?"
+      removeMessage: "Only this model's installed files will be removed."
+      removeConfigured: "Choose another primary and secondary voice before removing this model."
+      removed: "Model removed"

@@ -15,3 +15,8 @@ pt-BR:
       unavailable: "Indisponível neste navegador"
       installing: "Baixando…"
       installed: "Instalado"
+      remove: "Remover"
+      removeTitle: "Remover {model}?"
+      removeMessage: "Somente os arquivos instalados deste modelo serão removidos."
+      removeConfigured: "Escolha outra voz primária e secundária antes de remover este modelo."
+      removed: "Modelo removido"

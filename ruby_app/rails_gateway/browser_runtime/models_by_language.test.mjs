@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import * as models from "../app/javascript/runtime/models_by_language.js"
 import { languageOrder, modelSections, relevantSections } from "../app/javascript/runtime/models_by_language.js"
 import { faber, loadTtsPreferences, preferencesForLanguage, withLanguageChoice } from "../app/javascript/runtime/tts_preferences.js"
 
@@ -64,4 +65,28 @@ test("a language default applies only to books of that language", () => {
   assert.deepEqual(preferencesForLanguage(saved, "pt-BR").primary, { ...faber })
   assert.equal("languages" in preferencesForLanguage(saved, "en"), false)
   assert.equal("languages" in preferencesForLanguage(saved, undefined), false)
+})
+
+test("the section opens at the book's language, as the iPhone does", () => {
+  const sections = make({ installed: new Set([ "pt_BR-faber-medium" ]) })
+  assert.deepEqual(models.focusFirst(sections, "en-US").map(section => section.language), [ "en", "pt", "ru" ])
+  assert.deepEqual(models.focusFirst(sections, null).map(section => section.language), [ "pt", "en", "ru" ])
+})
+
+test("the book's language is the picker's choice, else the first ready book's", () => {
+  const books = [ { status: "error" }, { status: "ready", document: { language: "en-US" } } ]
+  assert.equal(models.bookFocus(books, "auto"), "en-US")
+  assert.equal(models.bookFocus(books, "pt"), "pt")
+  assert.equal(models.bookFocus([], "auto"), null)
+})
+
+test("only a downloaded voice that no default uses can be removed", () => {
+  const rows = make({ installed: new Set([ "en-high" ]) }).find(section => section.language === "en").rows
+  assert.deepEqual(rows.filter(models.canRemove).map(row => row.id), [ "piper:en-high" ])
+  const voice = { engine: "piper", model_id: "en-high", voice: null }
+  const base = loadTtsPreferences(undefined)
+  assert.equal(models.isConfigured(base, "en-high"), false)
+  assert.equal(models.isConfigured(base, faber.model_id), true)
+  assert.equal(models.isConfigured({ ...base, secondary: voice }, "en-high"), true)
+  assert.equal(models.isConfigured(withLanguageChoice(base, "en", voice), "en-high"), true)
 })

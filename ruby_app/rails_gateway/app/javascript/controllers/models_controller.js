@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadConverterRuntime, loadTtsCatalog } from "runtime/converter_runtime"
-import { installedModel, installModel } from "runtime/model_installation"
-import { languageOrder, modelSections, relevantSections } from "runtime/models_by_language"
+import { installedModel, installModel, removeModel } from "runtime/model_installation"
+import { bookFocus, canRemove, focusFirst, isConfigured, languageOrder, modelSections, relevantSections } from "runtime/models_by_language"
+import { bookQueue } from "runtime/workspace_store"
 import { languageKey, loadTtsPreferences, saveTtsPreferences, withLanguageChoice } from "runtime/tts_preferences"
 
 /** Voices grouped by book language, with one default voice per language. */
@@ -13,6 +14,9 @@ export default class extends Controller {
     const lifecycle = this.lifecycle = {}
     this.onVoices = () => this.render()
     window.speechSynthesis?.addEventListener("voiceschanged", this.onVoices)
+    this.onChange = event => { if (event.target.matches?.("[data-book-picker-target='language']")) this.render() }
+    document.addEventListener("change", this.onChange)
+    this.unsubscribe = bookQueue.subscribe(books => { this.books = books; this.render() })
     try {
       const [ catalog, runtime ] = await Promise.all([ loadTtsCatalog(true), loadConverterRuntime() ])
       if (this.lifecycle !== lifecycle) return
@@ -27,6 +31,8 @@ export default class extends Controller {
 
   disconnect() {
     this.lifecycle = null
+    this.unsubscribe?.()
+    document.removeEventListener("change", this.onChange)
     window.speechSynthesis?.removeEventListener("voiceschanged", this.onVoices)
   }
 
@@ -46,15 +52,16 @@ export default class extends Controller {
   render() {
     if (!this.installed) return
     const preferred = Array.from(navigator.languages ?? [ navigator.language ])
-    const sections = modelSections({
+    const book = bookFocus(this.books ?? [], document.querySelector("[data-book-picker-target='language']")?.value)
+    const sections = focusFirst(modelSections({
       catalog: this.catalog,
       languages: languageOrder(this.languages, preferred),
       installed: this.installed,
       choices: this.preferences().languages ?? {},
       systemLanguages: new Set((window.speechSynthesis?.getVoices() ?? []).map(voice => languageKey(voice.lang))),
       showLowQuality: this.includeLowTarget.checked,
-    })
-    const focus = relevantSections(sections, null, preferred)
+    }), book)
+    const focus = relevantSections(sections, book, preferred)
     this.names = new Intl.DisplayNames([ document.documentElement.lang || "en" ], { type: "language" })
     this.focusTarget.replaceChildren(...focus.map(section => this.section(section)))
     this.allTarget.replaceChildren(...sections.filter(section => !focus.includes(section)).map(section => this.section(section)))
@@ -96,7 +103,32 @@ export default class extends Controller {
     button.disabled = [ "listeningOnly", "unavailable" ].includes(row.availability)
     button.addEventListener("click", () => this.choose(language, row))
     item.append(button)
+    if (canRemove(row)) {
+      const removal = document.createElement("button")
+      removal.type = "button"
+      removal.textContent = this.stringsValue.remove
+      removal.setAttribute("aria-label", `${this.stringsValue.remove}: ${title}`)
+      removal.addEventListener("click", () => this.remove(row, title))
+      item.append(removal)
+    }
     return item
+  }
+
+  async remove(row, title) {
+    if (this.installing) return
+    if (isConfigured(this.preferences(), row.model.id)) {
+      this.statusTarget.textContent = this.stringsValue.removeConfigured
+      return
+    }
+    if (!window.confirm(`${this.stringsValue.removeTitle.replace("{model}", title)}\n${this.stringsValue.removeMessage}`)) return
+    try {
+      this.installing = true
+      await removeModel(row.model)
+      this.statusTarget.textContent = this.stringsValue.removed
+      this.dispatch("installed")
+      await this.refresh()
+    } catch (error) { this.showError(error) }
+    finally { this.installing = false }
   }
 
   async choose(language, row) {
