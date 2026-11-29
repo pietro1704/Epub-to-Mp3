@@ -71,7 +71,32 @@ final class ReaderPDFPresentation {
             pageTexts: PDFReadingAudioMap.pageTexts(of: document)))
     }
 
-    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? { PDFReadingAudioMap.read(url) }
+    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? {
+#if DEBUG
+        let started = Date()
+        defer { lastNarrationMapSeconds = Date().timeIntervalSince(started) }
+#endif
+        return PDFReadingAudioMap.read(url)
+    }
+
+#if DEBUG
+    /// Written by the read before its result is awaited; read only by the device measurement probe.
+    nonisolated(unsafe) private static var lastNarrationMapSeconds: TimeInterval = 0
+    private var narrationMapProbe: UILabel?
+
+    /// In a launch with a generated long PDF, shows how long its narration map took to read.
+    private func publishNarrationMapProbe(_ map: PDFReadingAudioMap?) {
+        guard UITestGeneratedPDF.requestedPages(arguments: ProcessInfo.processInfo.arguments,
+                                               isolated: AppIsolation.isActive) != nil else { return }
+        narrationMapProbe?.removeFromSuperview()
+        let label = UILabel(frame: CGRect(x: 0, y: 0, width: 280, height: 14))
+        label.font = .monospacedSystemFont(ofSize: 9, weight: .regular)
+        label.accessibilityIdentifier = "reader.pdf.narrationMapProbe"
+        label.text = String(format: "mappedPages=%d seconds=%.2f", map?.pages.count ?? 0, Self.lastNarrationMapSeconds)
+        view.superview?.addSubview(label)
+        narrationMapProbe = label
+    }
+#endif
 
     /// Shows the pages and restores the saved position. With `mapsNarration`, the caller owes a
     /// `finishMappingNarration` call.
@@ -96,6 +121,9 @@ final class ReaderPDFPresentation {
     func finishMappingNarration(_ map: PDFReadingAudioMap?) {
         isMappingNarration = false
         audioMap = map
+#if DEBUG
+        publishNarrationMapProbe(map)
+#endif
         let names = ChapterNameStore.shared.names(bookID: bookID)
         for (index, chapter) in (map?.chapters ?? []).enumerated() {
             player?.updateReaderChapterTitle(chapter.title(names), for: index)
