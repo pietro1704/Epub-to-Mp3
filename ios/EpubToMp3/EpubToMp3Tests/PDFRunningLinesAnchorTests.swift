@@ -52,4 +52,24 @@ final class PDFRunningLinesAnchorTests: XCTestCase {
                           "page \(page + 1) starts at its own sentence, got: \(spoken.prefix(60))", file: file, line: line)
         }
     }
+
+    /// Opening a PDF shows nothing until this map exists, so a long book must not take tens of seconds.
+    func testMapsAThreeHundredPageBookQuickly() throws {
+        let pages = (1...300).map { page in
+            (1...34).map { "Linha \($0) da página \(page): a canção sintética do rio \(page * 31 + $0) e suas margens." }
+                .joined(separator: "\n")
+        }
+        let chapters: [[String: String]] = (0..<15).map { index in
+            ["index": "\(index)", "name": "Chapter \(index)", "sourcePath": "page-\(index * 20 + 1)",
+             "text": pages[(index * 20)..<(index * 20 + 20)].joined(separator: "\n")]
+        }
+        let metadata = try JSONSerialization.data(withJSONObject: ["chapters": chapters])
+        let start = Date()
+        let map = try PDFReadingAudioMap(metadata: metadata, pageTexts: pages)
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertEqual(map.pages.count, 300)
+        XCTAssertEqual(map.anchor(page: 20)?.chapterIndex, 1)
+        XCTAssertLessThan(elapsed, 8, "mapping took \(elapsed) s")
+    }
+
 }
