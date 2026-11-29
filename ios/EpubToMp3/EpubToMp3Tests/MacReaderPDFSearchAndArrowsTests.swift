@@ -64,6 +64,36 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         XCTAssertEqual(marks().count, 1, "only the matched word is highlighted")
     }
 
+    /// A PDF with no text layer at all can be listened to once OCR has read it.
+    func testListeningStartsFromAFullyScannedPDFThatOCRRead() async throws {
+        let sentences = ["The lighthouse keeper counted seven grey boats before breakfast.",
+                         "A second boat crossed the quiet harbor late in the afternoon."]
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("scan-\(UUID().uuidString).pdf")
+        let sidecar = URL(fileURLWithPath: source.path + ".ocr.json")
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: sidecar)
+        }
+        try ScannedPdfFixture.write(sentences.map { .image($0) }, to: source)
+        for (index, sentence) in sentences.enumerated() {
+            try ConverterFFIAdapter().setPdfOcrText(sentence, page: index + 1, at: source)
+        }
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.controller.view.frame = NSRect(x: 0, y: 0, width: 900, height: 500)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.document.currentBookId = harness.id
+        harness.document.fulltext = nil
+
+        _ = await harness.text.showPDF(source)
+
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        let anchor = try XCTUnwrap(pdf.audioMap?.playbackAnchor(page: 0), "no narration to listen to")
+        let narration = pdf.audioMap?.chapters[anchor.chapterIndex].text.unicodeScalars
+        let heard = String(String.UnicodeScalarView(try XCTUnwrap(narration).dropFirst(anchor.sourceScalarOffset)))
+        XCTAssertTrue(heard.hasPrefix("The lighthouse keeper"), "listening starts at: \(heard.prefix(60))")
+    }
+
     private func answerSearchPrompt(with query: String, answered: @escaping @MainActor () -> Void) {
         let answer = Timer(timeInterval: 0.2, repeats: false) { _ in
             MainActor.assumeIsolated {
