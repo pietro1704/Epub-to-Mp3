@@ -44,6 +44,17 @@ String withoutPercentHeights(String css) => css.replaceAll(
   '',
 );
 
+/// EPUB covers are often a picture wrapped in SVG (Apple and web show them): each `<image>`
+/// becomes a plain `<img>` and the rest of the drawing is dropped.
+String svgPicturesAsImages(String html) => html.replaceAllMapped(
+  RegExp(r'<svg\b[^>]*>.*?</svg>', caseSensitive: false, dotAll: true),
+  (svg) => RegExp(
+    r'''<image\b[^>]*?\b(?:xlink:)?href\s*=\s*("([^"]*)"|'([^']*)')[^>]*>''',
+    caseSensitive: false,
+    dotAll: true,
+  ).allMatches(svg[0]!).map((m) => '<img src="${m[2] ?? m[3]}"/>').join(),
+);
+
 class ReaderHtmlChapterContent extends StatelessWidget {
   const ReaderHtmlChapterContent({
     super.key,
@@ -99,7 +110,9 @@ class ReaderHtmlChapterContent extends StatelessWidget {
         ? <String, Style>{}
         : Style.fromCss(bookCss, null);
     return Html(
-      data: bookCss == null ? html : '<style>$bookCss</style>$html',
+      data: bookCss == null
+          ? svgPicturesAsImages(html)
+          : '<style>$bookCss</style>${svgPicturesAsImages(html)}',
       onLinkTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
         // flutter_html converts `em` only for elements with children, so the empty `hr` kept
