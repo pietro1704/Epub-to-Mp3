@@ -15,6 +15,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var setPlatformTts: ConverterSetPlatformTts?
     private var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?)?
+    private var libraryMetadata: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var filenameCoverJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfImagePagesJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
@@ -91,6 +92,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             dlclose(library); handle = nil; close = { _ in }; metadata = { _ in nil }; freeString = { _ in }; lastError = { nil }; return
         }
         handle = library
+        libraryMetadata = symbol("converter_book_library_metadata_json_v2", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
         chapterNamesUpdate = symbol("converter_chapter_names_update_json_v1", as: (@convention(c) (UnsafePointer<CChar>?,
             UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         filenameCoverJSON = symbol("converter_filename_cover_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
@@ -362,6 +365,13 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         guard json.withCString({ validator($0) }) else {
             throw EmbeddedConverterError.conversionFailed(readError())
         }
+    }
+
+    /// Title, author, language and cover of an EPUB as JSON, or nil when it cannot be read.
+    func libraryMetadataJSON(at url: URL) -> Data? {
+        guard let read = libraryMetadata, let result = url.path.withCString({ read($0) }) else { return nil }
+        defer { freeString(result) }
+        return Data(String(cString: result).utf8)
     }
 
     /// Reads (`index == nil`), sets or resets (`name == nil`) a chapter name override.

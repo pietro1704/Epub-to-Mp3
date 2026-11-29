@@ -25,45 +25,6 @@ final class EpubMetadataReaderTests: XCTestCase {
         XCTAssertNil(EpubMetadataReader.parseOPFPath(in: xml.data(using: .utf8)!))
     }
 
-    func testParsesOPFTitleAndCreator() {
-        let opf = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
-          <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-            <dc:title>Foundation</dc:title>
-            <dc:creator>Isaac Asimov</dc:creator>
-            <dc:language>en</dc:language>
-            <meta name="cover" content="cover-img"/>
-          </metadata>
-          <manifest>
-            <item id="cover-img" href="images/cover.jpg" media-type="image/jpeg"/>
-          </manifest>
-        </package>
-        """
-        let parsed = EpubMetadataReader.parseOPF(data: opf.data(using: .utf8)!)
-        XCTAssertEqual(parsed.title, "Foundation")
-        XCTAssertEqual(parsed.author, "Isaac Asimov")
-        XCTAssertEqual(parsed.language, "en")
-        XCTAssertEqual(parsed.coverHref, "images/cover.jpg")
-    }
-
-    func testParsesOPFCoverViaPropertiesAttribute() {
-        // EPUB 3 spec form: cover image identified via
-        // `<item properties="cover-image">` on the manifest entry.
-        let opf = """
-        <package version="3.0" xmlns="http://www.idpf.org/2007/opf">
-          <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-            <dc:title>Hobbit</dc:title>
-          </metadata>
-          <manifest>
-            <item id="x" href="cover.png" media-type="image/png" properties="cover-image"/>
-          </manifest>
-        </package>
-        """
-        let parsed = EpubMetadataReader.parseOPF(data: opf.data(using: .utf8)!)
-        XCTAssertEqual(parsed.coverHref, "cover.png")
-    }
-
     // MARK: - Device vs Simulator parity: raw-DEFLATE ZipReader
 
     /// Regression test for the real-device "container malformed" failure.
