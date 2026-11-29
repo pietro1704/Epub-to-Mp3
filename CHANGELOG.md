@@ -1,9 +1,51 @@
 # Changelog
 
+## [0.18.0] — 2026-11-29
+
+### Bug Fixes
+
+- Group narration voices and model downloads by language (#1909) ([e97f811](https://github.com/pietro1704/Epub-to-Mp3/commit/e97f8118a79c53dcbb9850ac7b980741c84b5fb4))
+- Play on a scanned PDF starts at the next readable chapter (#1910) ([156729f](https://github.com/pietro1704/Epub-to-Mp3/commit/156729f9d39b3f6c969e83bfffa97d72b7028826))
+- Keep XML references in metadata; Apple import reads it through Rust (#1908) ([0c51551](https://github.com/pietro1704/Epub-to-Mp3/commit/0c51551e64d062403cb83a9e3fa13d2e7267dd64))
+- Keep languages with only hidden voices in the Models screen (#1901) ([134d8cd](https://github.com/pietro1704/Epub-to-Mp3/commit/134d8cd3e1ede62097d89d7614c1d08330c7a101))
+
+### Chores
+
+- Bump version to 0.18.0 ([22c4cf4](https://github.com/pietro1704/Epub-to-Mp3/commit/22c4cf41565248f93dc86d89fb6d8e0932b184de))
+
+### Features
+
+- Strip local symbols from the packaged ONNX Runtime (#1902) ([58d33c9](https://github.com/pietro1704/Epub-to-Mp3/commit/58d33c9a2a17ddfd70ef24896a729511db748be9))
+
+### Performance
+
+- Build the PDF narration map in the background (#1905) ([2e1b67c](https://github.com/pietro1704/Epub-to-Mp3/commit/2e1b67ceb551b92c7482ae044536ae51e63917ab))
+- Show a PDF before its narration map is ready (#1904) ([fc3f412](https://github.com/pietro1704/Epub-to-Mp3/commit/fc3f412a366bc3e6e4c9fe65585bb166ab57c4fc))
+- Open long PDFs in seconds instead of most of a minute (#1903) ([c030f4a](https://github.com/pietro1704/Epub-to-Mp3/commit/c030f4aeb13e5e4317b8ddbe47578ab2da6a2ae4))
+
+### Refactoring
+
+- Read speech alignment tags through converter-core (#1906) ([1970c5c](https://github.com/pietro1704/Epub-to-Mp3/commit/1970c5c3785091ab66c520d1e25e59c0c0a3e3f1))
+- Place PDF pages on the narration through converter-core (#1907) ([6ab3e78](https://github.com/pietro1704/Epub-to-Mp3/commit/6ab3e78db6758ecfd034e89df343f901acefeab9))
+
 ## [0.17.0] — 2026-11-29
 
 ### Bug Fixes
 
+- PDF Next stops at the last page (#1899) ([b746e8c](https://github.com/pietro1704/Epub-to-Mp3/commit/b746e8c08727eed0541c532a2a1b3d235106cd6e))
+- CSS with a leading BOM keeps its rules; PDF search ignores accents (#1897) ([cddab39](https://github.com/pietro1704/Epub-to-Mp3/commit/cddab39bb52d2747efb81826d74a07e9afaacd30))
+- Search a PDF without blocking the reader (#1892) ([75d3652](https://github.com/pietro1704/Epub-to-Mp3/commit/75d3652c097ee8d24a90aa945deb5869913584bc))
+- Ignore accents when searching a PDF (#1891) ([7ec7200](https://github.com/pietro1704/Epub-to-Mp3/commit/7ec7200de2831f6a1a0e578dadce05db8cccef32))
+- Keep publisher rules after a CSS byte order mark (#1890) ([aa545a3](https://github.com/pietro1704/Epub-to-Mp3/commit/aa545a38e01766f71013716722606202c4079379))
+- Show the drawn cover instead of a blank card for an SVG EPUB cover (#1888) ([0630393](https://github.com/pietro1704/Epub-to-Mp3/commit/063039362e859d23fce2360039b425b4133f875c))
+- Follow narration that started before the PDF chapters arrived (#1889) ([bf12d6d](https://github.com/pietro1704/Epub-to-Mp3/commit/bf12d6d7282bb100b68a8ace13aafeb1f0f6b09a))
+- Keep publisher paragraph rules next to at-rules and comments (#1887) ([2f2fc5d](https://github.com/pietro1704/Epub-to-Mp3/commit/2f2fc5d3e84582a92c1478eda620335f53a2bf09))
+- Refill the queue when the current item changes (#1885) ([00103d4](https://github.com/pietro1704/Epub-to-Mp3/commit/00103d4a053342a1e3aef55cce75fc80baf7b478))
+- PDF reader owns Back and Escape (restored PDF is the root route) (#1886) ([d3fd464](https://github.com/pietro1704/Epub-to-Mp3/commit/d3fd46483e544bd1c6678e4891523b91cae3162c))
+- Ui.sh uses isolated XDG data and documents the file chooser (#1883) ([09a91e7](https://github.com/pietro1704/Epub-to-Mp3/commit/09a91e7441669f347b73c5495ef7d14903079a37))
+- Reader bar Play pauses or resumes the book's audio instead of restarting (#1881) ([0f2e4cf](https://github.com/pietro1704/Epub-to-Mp3/commit/0f2e4cf8efcee2e14e068956c72475404149d2ec))
+- PDF bar Play pauses playing audio instead of restarting (#1879) ([072df1b](https://github.com/pietro1704/Epub-to-Mp3/commit/072df1be27c4ddbbef1c24a6e8072720c5994b03))
+- Reader Play over PDF audio pauses or resumes instead of restarting (#1875) ([ab13e56](https://github.com/pietro1704/Epub-to-Mp3/commit/ab13e564339d345f8087c37b94d4c14b9a8d97cf))
 - Search a PDF with next and previous and turn its pages (#1871) ([de96f86](https://github.com/pietro1704/Epub-to-Mp3/commit/de96f86f0713a4cba43ffdce4784f2f035b510f6))
 - Show SVG covers; guard CSS at-rules and tall pictures (web #1868 audit) (#1874) ([5bf2c6c](https://github.com/pietro1704/Epub-to-Mp3/commit/5bf2c6cbff3a71bccf6b0e4b6c5207d2091a43af))
 - Highlight and follow a new listening started from a PDF (#1873) ([a114731](https://github.com/pietro1704/Epub-to-Mp3/commit/a1147315c76ee46e8672cc7ab5ff14b78f389b63))
@@ -37,10 +79,20 @@ test(mac): remote chapter change and skip resume PDF following (REMOTE-JUMP-LOSE
 
 ### Chores
 
-- Bump version to 0.17.0 ([325f562](https://github.com/pietro1704/Epub-to-Mp3/commit/325f562c5402b1877eff9c635ce4dcbe3b82cb8d))
+- Remove unused stream receipt and publication diagnostics (#1900) ([11335dc](https://github.com/pietro1704/Epub-to-Mp3/commit/11335dcb75ce4f70c1f5d8dacf231a7fc9aa5199))
+- Remove Swift functions with no callers (#1895) ([6f5780b](https://github.com/pietro1704/Epub-to-Mp3/commit/6f5780bbd509f27a112c5d001e93afdfaa06d1ec))
+- Remove the inert streaming diagnostics consent and its Settings row (#1896) ([6265285](https://github.com/pietro1704/Epub-to-Mp3/commit/6265285925dcca9f4944cfde4103de73ff434273))
+- Remove the legacy server fulltext fetcher (#1894) ([c1e2c19](https://github.com/pietro1704/Epub-to-Mp3/commit/c1e2c19d3d5a23a876d528618276fa2f44807ae0))
+- Remove the unused local conversion scheduler (#1893) ([8a64a86](https://github.com/pietro1704/Epub-to-Mp3/commit/8a64a86a95ecd4841b9ecea9660458826dba575e))
+- V0.17.0 (#1878) ([26c4513](https://github.com/pietro1704/Epub-to-Mp3/commit/26c4513c041da6c4413ac725d3e81569f87b73f0))
 
 ### Features
 
+- Ship only nine eSpeak NG dictionaries (#1898) ([0c96670](https://github.com/pietro1704/Epub-to-Mp3/commit/0c96670d991eb14eb23881b43705518c06337606))
+- Book link preview with Go to position (#1884) ([03fa0db](https://github.com/pietro1704/Epub-to-Mp3/commit/03fa0db39bd60f36e302eaf6570471e8cc689333))
+- Internal link preview with Go to position (#1882) ([5fd674f](https://github.com/pietro1704/Epub-to-Mp3/commit/5fd674f06e71ceb341f6839890a83e063db9ac16))
+- Headless UI automation helper (Xvfb, xdotool, screenshot) (#1880) ([0706a11](https://github.com/pietro1704/Epub-to-Mp3/commit/0706a111bda91aa6c6e59bb3498afef16bdc6c55))
+- Internal link preview with Go to position (parity with 16e) (#1877) ([be88dd7](https://github.com/pietro1704/Epub-to-Mp3/commit/be88dd70f74fb3388cc641f01d294bf6a6642210))
 - PDF search with next and previous arrows (#1870) ([788627f](https://github.com/pietro1704/Epub-to-Mp3/commit/788627f177b0f5b3c8f3d76f21205f2806e62218))
 - Listen from a PDF page with highlight, follow and play choice (#1865) ([048026e](https://github.com/pietro1704/Epub-to-Mp3/commit/048026e0199c1b5144528bb9fd5f01815b6bb33d))
 - Record why playback stalled while it says it is playing (#1863) ([7cfdf3f](https://github.com/pietro1704/Epub-to-Mp3/commit/7cfdf3f407db2b87c62c53e4ae42636b7d767792))
@@ -52,6 +104,7 @@ test(mac): remote chapter change and skip resume PDF following (REMOTE-JUMP-LOSE
 
 ### Tests
 
+- A PDF page with text is never OCR-read nor replaced (#1876) ([0272f9f](https://github.com/pietro1704/Epub-to-Mp3/commit/0272f9f400d4227fc2f231013401bf32029bbbd4))
 - Streaming window tests fail fast instead of hanging (#1869) ([9eaff75](https://github.com/pietro1704/Epub-to-Mp3/commit/9eaff75408f8f27a5256cf5893912ced44b7fb7b))
 - A PDF opens in the reader as pages with a text layer (#1856) ([ab1a186](https://github.com/pietro1704/Epub-to-Mp3/commit/ab1a186627f9bbcf2c7b302defb9cd89ab1f064e))
 - Remote chapter change and skip resume PDF following (REMOTE-JUMP-LOSES-FOLLOW) ([f29363b](https://github.com/pietro1704/Epub-to-Mp3/commit/f29363bbd19f2220e858ab888e50dbeedbb6cc72))
