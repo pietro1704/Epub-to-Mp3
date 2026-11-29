@@ -35,11 +35,19 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         }
     }
 
-    private func assertSearch(_ query: String, finds word: String,
-                              onReturn: (PDFView) -> Void = { _ in }) async throws {
-        let (harness, pdf) = try await openPDF(words: ["lighthouse", "crossing", word])
-        var prompted = false
-        // `promptSearch` runs a modal alert; answer it from inside the modal run loop.
+    /// PDF-OCR-IMAGE-PAGES (a): an image page has no text layer; its words are in the OCR sidecar.
+    func testSearchFindsTextThatOnlyOCRRead() async throws {
+        let (harness, pdf) = try await openPDF(ocr: ["3": "A zebra crossed the scanned page."])
+        answerSearchPrompt(with: "zébra") {}
+
+        harness.annotations.promptSearch()
+        for _ in 0..<40 where pageIndex(of: pdf) != 2 { try await Task.sleep(nanoseconds: 50_000_000) }
+
+        XCTAssertEqual(pageIndex(of: pdf), 2, "the reader must show the OCR page with the match")
+        XCTAssertNil(pdf.window?.attachedSheet, "no 'no results' alert for a word OCR read")
+    }
+
+    private func answerSearchPrompt(with query: String, answered: @escaping @MainActor () -> Void) {
         let answer = Timer(timeInterval: 0.2, repeats: false) { _ in
             MainActor.assumeIsolated {
                 guard let content = NSApp.modalWindow?.contentView else { return }
@@ -48,13 +56,20 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
                 guard let field = views.compactMap({ $0 as? NSTextField }).first(where: \.isEditable),
                       let confirm = views.compactMap({ $0 as? NSButton })
                         .first(where: { $0.title == L10n.string("common.ok") }) else { return NSApp.abortModal() }
-                prompted = true
+                answered()
                 field.stringValue = query
                 confirm.performClick(nil)
             }
         }
         RunLoop.main.add(answer, forMode: .modalPanel)
-        defer { answer.invalidate() }
+    }
+
+    private func assertSearch(_ query: String, finds word: String,
+                              onReturn: (PDFView) -> Void = { _ in }) async throws {
+        let (harness, pdf) = try await openPDF(words: ["lighthouse", "crossing", word])
+        var prompted = false
+        // `promptSearch` runs a modal alert; answer it from inside the modal run loop.
+        answerSearchPrompt(with: query) { prompted = true }
 
         harness.annotations.promptSearch()
         onReturn(pdf)
@@ -65,11 +80,17 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         XCTAssertEqual(pdf.highlightedSelections?.first?.string?.lowercased(), word)
     }
 
-    private func openPDF(words: [String] = ["lighthouse", "crossing", "harbor"]) async throws -> (NativeReaderTestHarness, PDFView) {
+    private func openPDF(words: [String] = ["lighthouse", "crossing", "harbor"],
+                         ocr: [String: String] = [:]) async throws -> (NativeReaderTestHarness, PDFView) {
         let source = try PdfFixture.createMultiPage(pages: words.map {
             (heading: "Page about the \($0)", body: "The boat keeps following the coast on this synthetic page.")
         })
         addTeardownBlock { try? FileManager.default.removeItem(at: source) }
+        if !ocr.isEmpty {
+            let sidecar = URL(fileURLWithPath: source.path + ".ocr.json")
+            try JSONSerialization.data(withJSONObject: ["pages": ocr]).write(to: sidecar)
+            addTeardownBlock { try? FileManager.default.removeItem(at: sidecar) }
+        }
         let harness = try NativeReaderTestHarness(chapters: [])
         harness.installTeardown(in: self)
         let size = NSSize(width: 900, height: 500)
