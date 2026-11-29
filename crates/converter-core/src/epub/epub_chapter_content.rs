@@ -425,19 +425,33 @@ pub(super) fn note_positions(html: &str) -> Vec<NoteRef> {
     refs
 }
 
-/// Scalar offsets (normalized text axis) of the wanted fragment ids, in document order.
+/// Most ids kept per chapter besides the wanted ones, so a book with an id on every element
+/// cannot inflate the chapter metadata.
+const MAX_LINK_TARGETS: usize = 2000;
+
+/// Scalar offsets (normalized text axis) of the wanted fragment ids and of the other element
+/// ids a link may point at (up to `MAX_LINK_TARGETS`, first in document order), in document order.
 pub(super) fn anchor_positions(
     html: &str,
     wanted: &std::collections::HashSet<String>,
 ) -> Vec<(String, usize)> {
-    if wanted.is_empty() {
-        return Vec::new();
-    }
     let raw = project_raw(html);
+    let mut others: Vec<(usize, &String)> = raw
+        .id_ranges
+        .iter()
+        .filter(|(id, _)| !wanted.contains(*id))
+        .map(|(id, (start, _))| (*start, id))
+        .collect();
+    others.sort();
+    let extra: std::collections::HashSet<&String> = others
+        .into_iter()
+        .take(MAX_LINK_TARGETS)
+        .map(|(_, id)| id)
+        .collect();
     let mut found: Vec<(usize, &String)> = raw
         .id_ranges
         .iter()
-        .filter(|(id, _)| wanted.contains(*id))
+        .filter(|(id, _)| wanted.contains(*id) || extra.contains(id))
         .map(|(id, (start, _))| (*start, id))
         .collect();
     found.sort();
@@ -737,7 +751,12 @@ mod note_position_tests {
             .collect();
         assert_eq!(
             anchor_positions(html, &wanted),
-            [("mark".into(), 11), ("in".into(), 17), ("h".into(), 23)]
+            [
+                ("mark".into(), 11),
+                ("in".into(), 17),
+                ("h".into(), 23),
+                ("other".into(), 28)
+            ]
         );
     }
 
