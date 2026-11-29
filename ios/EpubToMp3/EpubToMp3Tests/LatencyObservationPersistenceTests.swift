@@ -20,7 +20,6 @@ final class LatencyObservationPersistenceTests: XCTestCase {
         XCTAssertEqual(exported.first?.streamRequest, receipt)
         XCTAssertEqual(exported.first?.records.map(\.transition), [.seekRequested, .cancelled])
         XCTAssertFalse(restored.attachStreamRequest(receipt, for: id))
-        XCTAssertFalse(StreamingDiagnosticsSession().isActive)
     }
 
     func testArchiveRejectsWrongJourneyAndBookOpenHTTPReceipts() async throws {

@@ -399,16 +399,6 @@ final class AudioPlayer: ObservableObject {
         services.transport.skip(by: deltaSeconds)
     }
 
-    func streamRequestAuthorization(
-        jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int,
-        session: StreamingDiagnosticsSession = .shared
-    ) -> StreamingDiagnosticsSession.Authorization? {
-        guard generation == remoteSegmentGeneration, let snapshot else { return nil }
-        return services.stream.authorization(jobID: jobID, chapterIndex: chapterIndex, segmentIndex: segmentIndex,
-            snapshot: snapshot, pendingChapter: pendingSeek.chapter, hasPlayer: player != nil,
-            pendingAutoplay: pendingAutoPlay, session: session)
-    }
-
     func enqueueRemoteSegment(
         data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int,
         publication: LatencyObservation.StreamPublication?,

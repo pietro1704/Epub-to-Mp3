@@ -6,13 +6,11 @@ struct SettingsCellPresentation {
     /// Rows of the Advanced section, in display order.
     enum AdvancedRow: Int, CaseIterable {
         case exportPerformanceDiagnostics
-        case streamingDiagnostics
     }
 
     let tableView: UITableView
     let settings: AppSettings
     let storageUsage: StorageUsageSnapshot
-    let diagnosticsSession: StreamingDiagnosticsSession
 
     private static var platformMinimumLabel: String {
         let info = Bundle.main.infoDictionary
@@ -78,14 +76,6 @@ struct SettingsCellPresentation {
             content.secondaryText = L10n.string("settings.exportPerformanceDiagnosticsDescription")
             content.image = UIImage(systemName: "square.and.arrow.up")
             cell.accessibilityIdentifier = "settings.exportPerformanceDiagnostics"
-        case .streamingDiagnostics:
-            content.text = L10n.string(diagnosticsSession.isActive
-                ? "settings.stopStreamingDiagnostics" : "settings.recordStreamingDiagnostics")
-            content.secondaryText = L10n.string(diagnosticsSession.isActive
-                ? "settings.streamingDiagnosticsActive" : "settings.streamingDiagnosticsInactive")
-            content.image = UIImage(systemName: "waveform.path")
-            cell.accessibilityIdentifier = "settings.recordStreamingDiagnostics"
-            cell.accessoryType = .none
         case .none:
             return UITableViewCell()
         }

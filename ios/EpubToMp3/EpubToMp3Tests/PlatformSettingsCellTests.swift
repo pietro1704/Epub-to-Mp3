@@ -32,7 +32,7 @@ final class PlatformSettingsCellTests: XCTestCase {
         let table = UITableView(frame: .zero, style: .insetGrouped)
         table.register(IOSContentCell.self, forCellReuseIdentifier: "Cell")
         let presentation = SettingsCellPresentation(tableView: table, settings: AppSettings(defaults: defaults),
-            storageUsage: StorageUsageScanner.current(), diagnosticsSession: StreamingDiagnosticsSession(clock: { 0 }))
+            storageUsage: StorageUsageScanner.current())
         let row = presentation.aboutCell(for: IndexPath(row: 1, section: 6))
         XCTAssertNil(row.accessoryView)
         XCTAssertEqual(row.accessoryType, .none)

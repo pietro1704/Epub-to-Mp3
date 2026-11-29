@@ -414,13 +414,6 @@
 "settings.clearAllDownloadsConfirmMessage" = "All offline MP3s and generated chapter audio caches will be deleted.";
 "settings.exportPerformanceDiagnostics" = "Export performance diagnostics";
 "settings.exportPerformanceDiagnosticsDescription" = "Share private local timing observations for support.";
-"settings.recordStreamingDiagnostics" = "Record streaming diagnostics…";
-"settings.stopStreamingDiagnostics" = "Stop streaming diagnostics";
-"settings.streamingDiagnosticsActive" = "Active temporarily. Permission expires automatically.";
-"settings.streamingDiagnosticsInactive" = "Off. Optional backend correlation requires your permission.";
-"settings.streamingDiagnosticsConfirmTitle" = "Record streaming diagnostics?";
-"settings.streamingDiagnosticsConfirmMessage" = "For 5 minutes, send random temporary request IDs to the configured backend to correlate streaming diagnostics. No book titles, text, or audio are uploaded as diagnostic data. Permission expires automatically and is off after restarting the app.";
-"settings.enableStreamingDiagnostics" = "Enable for 5 minutes";
 "settings.exportPerformanceDiagnosticsError" = "Performance diagnostics could not be exported.";
 "settings.autoScrollHint" = "Double-tap to toggle automatic scrolling.";
 "settings.openOptionHint" = "Double-tap to choose this setting.";
