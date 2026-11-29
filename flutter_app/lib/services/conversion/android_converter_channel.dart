@@ -269,11 +269,13 @@ class AndroidEmbeddedConverter
     try {
       await ensureRuntimeLoaded();
       try {
-        await PdfOcrPreparer.android(_channel).prepare(
+        final ocr = PdfOcrPreparer.android(_channel);
+        await ocr.prepare(
           inputPath,
           onProgress: (page, total) =>
               pdfOcrProgress.value = (page: page, total: total),
         );
+        unawaited(ocr.reboxMissing(inputPath));
       } finally {
         pdfOcrProgress.value = null;
       }

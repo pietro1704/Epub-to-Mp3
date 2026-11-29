@@ -106,8 +106,22 @@ void main() {
   test('words recognised again are aligned to the stored text', () {
     final json = PdfOcrPreparer.alignWords(
       jsonEncode([
-        {'start': 0, 'length': 4, 'x': 0.1, 'y': 0.2, 'width': 0.1, 'height': 0.1},
-        {'start': 5, 'length': 5, 'x': 0.3, 'y': 0.2, 'width': 0.1, 'height': 0.1},
+        {
+          'start': 0,
+          'length': 4,
+          'x': 0.1,
+          'y': 0.2,
+          'width': 0.1,
+          'height': 0.1,
+        },
+        {
+          'start': 5,
+          'length': 5,
+          'x': 0.3,
+          'y': 0.2,
+          'width': 0.1,
+          'height': 0.1,
+        },
       ]),
       'gato dorme',
       'O gato dorme',
