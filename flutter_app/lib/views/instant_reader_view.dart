@@ -78,6 +78,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   bool _chromeVisible = true;
   int _visibleTextOffset = 0;
   int? _requestedSourceOffset;
+  int _contentsJumpCount = 0;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<String?>? _sentenceSub;
   SentenceSyncCoordinator? _sentenceSync;
@@ -515,7 +516,11 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
 
               Expanded(
                 child: ReaderView(
-                  key: ValueKey((_currentChapterIndex, _requestedSourceOffset)),
+                  key: ValueKey((
+                    _currentChapterIndex,
+                    _requestedSourceOffset,
+                    _contentsJumpCount,
+                  )),
                   initialSourceOffset:
                       _requestedSourceOffset ??
                       (ref

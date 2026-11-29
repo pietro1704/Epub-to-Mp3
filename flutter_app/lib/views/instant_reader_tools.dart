@@ -260,11 +260,16 @@ extension _InstantReaderTools on _InstantReaderViewState {
     _jumpToChapter(request.chapterIndex);
   }
 
-  void _jumpToChapter(int index) {
+  void _jumpToChapter(int index, {int? contentsOffset}) {
     if (index < 0 || index >= widget.fulltext.chapters.length) return;
     _update(() {
       _currentChapterIndex = index;
       _visibleTextOffset = 0;
+      if (contentsOffset != null) {
+        _requestedSourceOffset = contentsOffset;
+        // Returning to the same entry after reading must restore its position.
+        _contentsJumpCount++;
+      }
     });
     _savePosition();
   }
@@ -398,13 +403,10 @@ extension _InstantReaderTools on _InstantReaderViewState {
                               ? null
                               : () {
                                   Navigator.pop(context);
-                                  _jumpToChapter(index);
-                                  final offset = row.anchorOffset;
-                                  if (offset != null) {
-                                    _update(
-                                      () => _requestedSourceOffset = offset,
-                                    );
-                                  }
+                                  _jumpToChapter(
+                                    index,
+                                    contentsOffset: row.anchorOffset,
+                                  );
                                 },
                         );
                       },
