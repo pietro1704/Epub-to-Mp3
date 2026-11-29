@@ -5,9 +5,23 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Where one recognised word sits: a UTF-16 range of the stored page text and its box as
+/// fractions of the page as displayed (rotation applied), measured from the bottom-left.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct OcrWord {
+    pub start: u32,
+    pub length: u32,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OcrPages {
     pub pages: BTreeMap<u32, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub words: BTreeMap<u32, Vec<OcrWord>>,
 }
 
 impl OcrPages {
@@ -25,6 +39,9 @@ impl OcrPages {
             self.pages.insert(page, text.trim().to_owned());
         }
     }
+
+    /// Positions only exist for a page that has text.
+    pub fn set_words(&mut self, _page: u32, _words: Vec<OcrWord>) {}
 
     /// A missing sidecar means no recognised pages; a corrupt one is an error.
     pub fn load(book: &Path) -> Result<Self, crate::cache::CacheError> {
