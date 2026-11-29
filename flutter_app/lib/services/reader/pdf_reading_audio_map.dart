@@ -200,6 +200,12 @@ class PdfReadingAudioMap {
   }
 }
 
+/// Places [pageTexts] on the narration of [chapters] for the reader.
+Future<PdfReadingAudioMap> buildPdfReadingAudioMap(
+  List<FulltextChapter> chapters,
+  List<String> pageTexts,
+) async => PdfReadingAudioMap(chapters, pageTexts);
+
 /// Reads the text of every page of the PDF at [path] and places it on the narration of [chapters].
 Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
   String path,
@@ -211,7 +217,7 @@ Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
     for (final page in document.pages) {
       texts.add((await page.loadText())?.fullText ?? '');
     }
-    return PdfReadingAudioMap(chapters, texts);
+    return await buildPdfReadingAudioMap(chapters, texts);
   } finally {
     await document.dispose();
   }
