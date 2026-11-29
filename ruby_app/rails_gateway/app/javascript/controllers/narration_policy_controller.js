@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel } from "runtime/model_installation"
-import { browserSelections, installedManualBrowserSelections, languageOptions } from "runtime/tts_catalog"
+import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
 import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
@@ -20,7 +20,7 @@ export default class extends Controller {
       const catalog = await loadTtsCatalog()
       if (this.lifecycle !== lifecycle) return
       this.catalogModels = catalog.models
-      this.models = browserSelections(catalog)
+      this.models = listedBrowserSelections(catalog)
       await this.refreshInstalledManual()
       if (this.lifecycle !== lifecycle) return
       this.initialized = true
