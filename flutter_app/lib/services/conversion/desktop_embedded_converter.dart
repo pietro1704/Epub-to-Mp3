@@ -14,6 +14,7 @@ import 'package:ffi/ffi.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../models/language_model_resolution.dart';
 import '../../models/narration_plan.dart';
+import 'converter_core_json.dart';
 import 'desktop_language_model_bindings.dart';
 import 'embedded_converter.dart';
 import 'voice_audition.dart';
@@ -96,14 +97,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
   late final _StringDart _freeString;
   late final _LastErrorDart _lastError;
 
-  static String _resolveLibraryPath() {
-    final override = Platform.environment['EPUB2MP3_CONVERTER_FFI'];
-    if (override != null && override.isNotEmpty) return override;
-    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    if (Platform.isWindows) return '$executableDirectory/converter_ffi.dll';
-    if (Platform.isMacOS) return 'libconverter_ffi.dylib';
-    return '$executableDirectory/lib/libconverter_ffi.so';
-  }
+  static String _resolveLibraryPath() => converterLibraryPath();
 
   @override
   ListeningSchedule createListeningSchedule(int initialChapterIndex) =>

@@ -1,3 +1,4 @@
+import 'support/fake_converter_core_json.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Apple parity: the PDF reader tells the host which chapter/offset it shows, so a Play on a NEW
 // job starts there instead of replaying chapter 0.
 void main() {
+  setUpAll(FakeConverterCoreJson.install);
   testWidgets('the PDF reader reports the position of the page on screen', (
     tester,
   ) async {

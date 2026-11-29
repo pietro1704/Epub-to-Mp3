@@ -1,3 +1,4 @@
+import 'support/fake_converter_core_json.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(FakeConverterCoreJson.install);
   TestWidgetsFlutterBinding.ensureInitialized();
   test('landscape fills the width; portrait keeps the whole page', () {
     expect(initialPdfZoom(landscape: true, fitZoom: 0.4, coverZoom: 1.0), 1.0);

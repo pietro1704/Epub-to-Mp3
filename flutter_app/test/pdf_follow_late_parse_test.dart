@@ -1,3 +1,4 @@
+import 'support/fake_converter_core_json.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
@@ -9,6 +10,7 @@ import 'support/fake_audio_player_service.dart';
 // parsed, never followed the narration (audio on page 3, screen on page 1 for 12 s).
 // The follow stream read the book once and stayed empty when it was not there yet.
 void main() {
+  setUpAll(FakeConverterCoreJson.install);
   test(
     'narration is followed once the book is parsed after the reader opened',
     () async {
