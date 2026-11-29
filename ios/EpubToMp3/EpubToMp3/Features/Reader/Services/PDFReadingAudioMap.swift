@@ -154,7 +154,21 @@ extension PDFReadingAudioMap {
 
     /// Reads the narration text and the page texts of a PDF, the two inputs of the map.
     static func readInputs(metadata: () -> Data?, pageTexts: () -> [String]) -> (metadata: Data?, pageTexts: [String]) {
-        (metadata(), pageTexts())
+        let results = ReadResults()
+        withoutActuallyEscaping(metadata) { metadata in
+            withoutActuallyEscaping(pageTexts) { pageTexts in
+                // Each closure runs once, on one thread, and writes its own result.
+                DispatchQueue.concurrentPerform(iterations: 2) { index in
+                    if index == 0 { results.metadata = metadata() } else { results.pageTexts = pageTexts() }
+                }
+            }
+        }
+        return (results.metadata, results.pageTexts)
+    }
+
+    private final class ReadResults: @unchecked Sendable {
+        var metadata: Data?
+        var pageTexts: [String] = []
     }
 
     /// Takes seconds for a long book. Reads its own copy of the file, so it can run off the main thread
