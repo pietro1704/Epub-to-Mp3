@@ -8,7 +8,7 @@ const SHA = /^[a-f0-9]{40}$/;
 const requireThat = (value, message) => { if (!value) throw new Error(message); };
 // requiredJob: publish when that aggregate job of the latest attempt succeeded, even if
 // unrelated validations of the same run failed. Without it the whole run must succeed.
-export async function validatedMerge({ repo, ref, tag, latest = false, skipSuperseded = false, requiredJob, api }) {
+export async function validatedMerge({ repo, ref, tag, latest = false, skipSuperseded = false, allowAncestor = false, requiredJob, api }) {
   requireThat(requiredJob === undefined || (typeof requiredJob === 'string' && /^[\w .'-]{1,100}$/.test(requiredJob)), 'Invalid required job');
   requireThat(/^[\w.-]+\/[\w.-]+$/.test(repo ?? ''), 'Invalid repository');
   requireThat(typeof ref === 'string' && ref.length > 0 && !ref.startsWith('-'), 'Invalid source');
@@ -67,14 +67,17 @@ export async function validatedMerge({ repo, ref, tag, latest = false, skipSuper
   requireThat(SHA.test(master ?? ''), 'Missing current master');
   const comparison = await read(`/compare/${sha}...${master}`);
   requireThat(comparison.behind_by === 0 && ['ahead', 'identical'].includes(comparison.status), 'Source is not reachable on current master');
-  if (latest && skipSuperseded && master !== sha && comparison.status === 'ahead') return { superseded: sha, master };
-  requireThat(!latest || master === sha, 'Source is superseded on master');
+  // Master merges faster than a validation runs, so the tip is never the validated commit.
+  // Auto Release may then publish the validated, reachable ancestor itself (never a newer one).
+  const ancestor = latest && allowAncestor && SHA.test(ref) && master !== sha && comparison.status === 'ahead';
+  if (latest && skipSuperseded && !ancestor && master !== sha && comparison.status === 'ahead') return { superseded: sha, master };
+  requireThat(!latest || ancestor || master === sha, 'Source is superseded on master');
   // Detect identity changes during the metadata checks, immediately before returning authorization.
   const currentRun = await read(`/actions/runs/${run.id}`);
   requireThat(trusted(currentRun) && currentRun.id === run.id && currentRun.run_attempt === run.run_attempt
     && currentRun.status === 'completed' && accepted(currentRun), 'Validation changed during publication checks');
   if (tag) requireThat((await read(`/commits/${encodeURIComponent(tag)}`)).sha === sha, 'Tag changed during publication checks');
-  if (latest) requireThat((await read('/git/ref/heads/master')).object?.sha === sha, 'Master advanced during publication checks');
+  if (latest && !ancestor) requireThat((await read('/git/ref/heads/master')).object?.sha === sha, 'Master advanced during publication checks');
   return { sha, master, run_id: run.id, run_attempt: run.run_attempt };
 }
 export function githubApi(path) {
@@ -86,7 +89,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const { values } = parseArgs({ options: { repo: { type: 'string' }, ref: { type: 'string' }, tag: { type: 'string' }, latest: { type: 'boolean', default: false }, 'required-job': { type: 'string' } } });
     const { 'required-job': requiredJob, ...rest } = values;
-    const result = await validatedMerge({ ...rest, requiredJob, skipSuperseded: process.env.SKIP_SUPERSEDED === 'true', api: githubApi });
+    const result = await validatedMerge({ ...rest, requiredJob, skipSuperseded: process.env.SKIP_SUPERSEDED === 'true', allowAncestor: process.env.ALLOW_VALIDATED_ANCESTOR === 'true', api: githubApi });
     if (result.sha && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `sha=${result.sha}\n`);
     console.log(JSON.stringify(result));
   } catch (error) { console.error(`Publication blocked: ${error.message}`); process.exitCode = 1; }

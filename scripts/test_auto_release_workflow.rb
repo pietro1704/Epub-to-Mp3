@@ -39,7 +39,8 @@ class AutoReleaseWorkflowTest < Minitest::Test
 
   def test_the_released_commit_is_the_validated_latest_master_commit
     validated = step("Require validated current merge")
-    assert_equal "${{ github.sha }}", validated.fetch("env").fetch("SOURCE_REF")
+    assert_equal "${{ inputs.source_sha != '' && inputs.source_sha || github.sha }}", validated.fetch("env").fetch("SOURCE_REF")
+    assert_equal "${{ inputs.source_sha != '' }}", validated.fetch("env").fetch("ALLOW_VALIDATED_ANCESTOR")
     assert_includes validated.fetch("run"), "--latest"
     assert_equal "${{ steps.validated.outputs.sha }}", step("Checkout").fetch("with").fetch("ref")
     revalidated = step("Revalidate immediately before creating a release tag")

@@ -194,11 +194,11 @@ jobs:
           VALIDATION_RUN: ${{ github.run_id }}
         run: |
           current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)"
+          gh workflow run auto-release.yml --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN" -f source_sha="$GITHUB_SHA"
           if [ "$current" != "$GITHUB_SHA" ]; then
-            echo "Master advanced to $current; the newer validation owns the release."
+            echo "Master advanced to $current; Auto Release publishes the validated $GITHUB_SHA, the pull request waits for the newer validation."
             exit 0
           fi
-          gh workflow run auto-release.yml --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN"
           gh workflow run release-pr.yml --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN"
 
   publication-followup:
