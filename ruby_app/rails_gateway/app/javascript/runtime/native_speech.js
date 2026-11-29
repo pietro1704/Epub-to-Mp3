@@ -1,5 +1,18 @@
 // A single Web Speech engine serves the page. Playback is owned by the current
 // job/chapter selection and publishes presentation only. It has no conversion API.
+// The Apple apps' fallback order (PlatformSpeechSynthesizer.swift). Safari identifies a voice
+// by its Apple URI; Chrome on macOS repeats the name as the URI.
+const robotic = /^com\.apple\.(eloquence|speech\.synthesis\.voice)\.|^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)( \(.*)?$/
+
+export const isRoboticVoice = voice => robotic.test(voice.voiceURI) || robotic.test(voice.name)
+
+// Premium, enhanced, standard, compact: lower is better.
+function qualityRank(voice) {
+  const id = `${voice.voiceURI} ${voice.name}`.toLowerCase()
+  const found = ["premium", "enhanced"].findIndex(quality => id.includes(quality))
+  return found >= 0 ? found : id.includes("compact") ? 3 : 2
+}
+
 function pickVoice(voices, language, requested) {
   const normalize = (tag) => tag.toLowerCase().replaceAll("_", "-")
   const locale = normalize(language)
@@ -8,8 +21,16 @@ function pickVoice(voices, language, requested) {
     return voice.localService && (lang === locale || lang.split("-")[0] === locale)
   })
   if (requested) return compatible.find(voice => voice.name === requested || voice.voiceURI === requested)
-  const luciana = voice => normalize(voice.lang) === "pt-br" && /luciana/i.test(voice.name)
-  return compatible.sort((a, b) => Number(luciana(b)) - Number(luciana(a)) || a.voiceURI.localeCompare(b.voiceURI))[0]
+  const preferred = { pt: "pt-br", en: "en-us", es: "es-es" }[locale] ?? locale
+  const rank = voice => [
+    ["pt", "pt-br"].includes(locale) && normalize(voice.lang) === "pt-br" && /^luciana\b/i.test(voice.name) ? 0 : 1,
+    qualityRank(voice),
+    normalize(voice.lang) === preferred ? 0 : 1,
+  ]
+  return compatible.filter(voice => !isRoboticVoice(voice)).sort((a, b) => {
+    const other = rank(b)
+    return rank(a).reduce((order, value, i) => order || value - other[i], 0) || a.voiceURI.localeCompare(b.voiceURI)
+  })[0]
 }
 
 export class NativeSpeech {

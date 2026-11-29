@@ -4,6 +4,7 @@ import { installedModel, installModel, removeModel } from "runtime/model_install
 import { bookFocus, canRemove, focusFirst, isConfigured, languageOrder, modelSections, relevantSections } from "runtime/models_by_language"
 import { bookQueue } from "runtime/workspace_store"
 import { languageKey, loadTtsPreferences, saveTtsPreferences, withLanguageChoice } from "runtime/tts_preferences"
+import { isRoboticVoice } from "runtime/native_speech"
 
 /** Voices grouped by book language, with one default voice per language. */
 export default class extends Controller {
@@ -58,7 +59,8 @@ export default class extends Controller {
       languages: languageOrder(this.languages, preferred),
       installed: this.installed,
       choices: this.preferences().languages ?? {},
-      systemLanguages: new Set((window.speechSynthesis?.getVoices() ?? []).map(voice => languageKey(voice.lang))),
+      systemLanguages: new Set((window.speechSynthesis?.getVoices() ?? [])
+        .filter(voice => !isRoboticVoice(voice)).map(voice => languageKey(voice.lang))),
       showLowQuality: this.includeLowTarget.checked,
     }), book)
     const focus = relevantSections(sections, book, preferred)
