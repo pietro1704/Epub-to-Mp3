@@ -11,7 +11,7 @@ final class TocAudioAvailabilityPresentationTests: XCTestCase {
         func row(downloaded: Bool) -> TocAudioAvailabilityPresentation.Row {
             .init(title: "Original chapter", zeroBasedIndex: 7, charCount: 20,
                   isCurrent: false, audioReady: true, downloaded: downloaded,
-                  artifactState: .available, schedulerState: nil)
+                  artifactState: .available)
         }
         let ready = try XCTUnwrap(TocAudioAvailabilityPresentation.makeAccessoryView(
             for: row(downloaded: false), onDownload: { downloads.append($0) },

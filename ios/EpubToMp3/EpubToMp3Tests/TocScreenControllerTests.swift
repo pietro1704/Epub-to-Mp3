@@ -119,28 +119,6 @@ final class TocScreenControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testPendingArtifactUsesTheBookLevelQueueStatus() {
-        XCTAssertTrue(
-            TocChapterPresentation.usesSchedulerStatus(
-                artifactState: .pending,
-                schedulerState: .waitingForWiFi
-            )
-        )
-        XCTAssertTrue(
-            TocChapterPresentation.usesSchedulerStatus(
-                artifactState: nil,
-                schedulerState: .queued
-            )
-        )
-        XCTAssertFalse(
-            TocChapterPresentation.usesSchedulerStatus(
-                artifactState: .generating,
-                schedulerState: .waitingForWiFi
-            )
-        )
-    }
-
-    @MainActor
     func testEmbeddedTocReleasesItsNotificationObservers() async {
         weak var releasedController: TocScreenController?
 

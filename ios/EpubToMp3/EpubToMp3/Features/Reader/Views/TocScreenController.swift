@@ -256,12 +256,11 @@ final class TocScreenController: UITableViewController {
                            charCount: nil, isCurrent: index >= 0 && isCurrent(zeroBasedIndex: index),
                            audioReady: downloadBookID != nil && index >= 0,
                            downloaded: locallyDownloaded.contains(index),
-                           artifactState: localArtifactStates[index], schedulerState: nil,
+                           artifactState: localArtifactStates[index],
                            level: row.level)
             }
         }
         let usesEmbeddedAudio = false
-        let schedulerState: LocalAudioConversionScheduler.WorkState? = nil
         if let fulltext, !fulltext.chapters.isEmpty {
             return fulltext.chapters.map { chapter in
                 let zeroBased = chapter.index - 1
@@ -274,8 +273,7 @@ final class TocScreenController: UITableViewController {
                         $0.index == zeroBased && $0.downloadUrl != nil
                     },
                     downloaded: locallyDownloaded.contains(zeroBased),
-                    artifactState: localArtifactStates[zeroBased],
-                    schedulerState: schedulerState
+                    artifactState: localArtifactStates[zeroBased]
                 )
             }
         }
@@ -287,8 +285,7 @@ final class TocScreenController: UITableViewController {
                 isCurrent: isCurrent(zeroBasedIndex: chapter.index),
                 audioReady: usesEmbeddedAudio || chapter.downloadUrl != nil,
                 downloaded: locallyDownloaded.contains(chapter.index),
-                artifactState: localArtifactStates[chapter.index],
-                schedulerState: schedulerState
+                artifactState: localArtifactStates[chapter.index]
             )
         }
     }

@@ -332,7 +332,6 @@
 "toc.downloaded" = "downloaded";
 "toc.audioPreparing" = "Preparing audio";
 "toc.waitingForWiFi" = "Waiting for Wi-Fi";
-"toc.audioQueued" = "Queued";
 "toc.retryFailed" = "Retry failed chapters";
 "player.downloadChapter" = "Download chapter";
 "toc.textOnly" = "text only";

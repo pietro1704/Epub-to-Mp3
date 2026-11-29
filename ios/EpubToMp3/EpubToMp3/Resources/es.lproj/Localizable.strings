@@ -329,7 +329,6 @@
 "toc.downloaded" = "descargado";
 "toc.audioPreparing" = "Preparando audio";
 "toc.waitingForWiFi" = "Esperando Wi-Fi";
-"toc.audioQueued" = "En cola";
 "toc.retryFailed" = "Reintentar capítulos fallidos";
 "player.downloadChapter" = "Descargar capítulo";
 "toc.textOnly" = "solo texto";

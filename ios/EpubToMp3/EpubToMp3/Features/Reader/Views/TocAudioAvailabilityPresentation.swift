@@ -11,7 +11,6 @@ enum TocAudioAvailabilityPresentation {
         let audioReady: Bool
         let downloaded: Bool
         let artifactState: LocalAudioArtifactStore.ArtifactState?
-        let schedulerState: LocalAudioConversionScheduler.WorkState?
         var level: Int = 0
     }
 
@@ -27,12 +26,6 @@ enum TocAudioAvailabilityPresentation {
         if row.downloaded {
             secondary.append(L10n.string("toc.downloaded"))
         } else if let status = TocChapterPresentation.artifactStatusText(for: row.artifactState) {
-            secondary.append(status)
-        } else if TocChapterPresentation.usesSchedulerStatus(
-            artifactState: row.artifactState,
-            schedulerState: row.schedulerState
-        ),
-                  let status = TocChapterPresentation.schedulerStatusText(for: row.schedulerState) {
             secondary.append(status)
         } else if (!row.audioReady || !isSelectable) && row.zeroBasedIndex >= 0 {
             secondary.append(L10n.string("toc.textOnly"))
@@ -53,10 +46,6 @@ enum TocAudioAvailabilityPresentation {
         cell.accessibilityValue = row.zeroBasedIndex < 0 ? nil : row.downloaded
             ? L10n.string("toc.downloaded")
             : (TocChapterPresentation.artifactStatusText(for: row.artifactState)
-                ?? (TocChapterPresentation.usesSchedulerStatus(
-                    artifactState: row.artifactState,
-                    schedulerState: row.schedulerState
-                ) ? TocChapterPresentation.schedulerStatusText(for: row.schedulerState) : nil)
                 ?? (row.audioReady && isSelectable ? L10n.string("player.downloadChapter") : L10n.string("toc.textOnly")))
         cell.selectionStyle = isSelectable ? .default : .none
         cell.isUserInteractionEnabled = true
@@ -67,13 +56,7 @@ enum TocAudioAvailabilityPresentation {
     static func makeAccessoryView(for row: Row, onDownload: ((Int) -> Void)?, onRemoveDownload: ((Int, String) -> Void)?) -> UIView? {
         guard let onDownload else { return nil }
         let button = UIButton(type: .system)
-        let usesSchedulerStatus = TocChapterPresentation.usesSchedulerStatus(
-            artifactState: row.artifactState,
-            schedulerState: row.schedulerState
-        )
-        let isWorking = row.artifactState == .generating
-            || row.artifactState == .waitingForWiFi
-            || (usesSchedulerStatus && (row.schedulerState == .waitingForWiFi || row.schedulerState == .waitingForResources))
+        let isWorking = row.artifactState == .generating || row.artifactState == .waitingForWiFi
         let imageName: String
         if row.downloaded {
             imageName = "checkmark.circle.fill"
@@ -81,14 +64,6 @@ enum TocAudioAvailabilityPresentation {
             imageName = "arrow.triangle.2.circlepath.circle"
         } else if row.artifactState == .waitingForWiFi {
             imageName = "wifi"
-        } else if usesSchedulerStatus, row.schedulerState == .waitingForWiFi {
-            imageName = "wifi"
-        } else if usesSchedulerStatus, row.schedulerState == .waitingForResources {
-            imageName = "pause.circle"
-        } else if usesSchedulerStatus, row.schedulerState == .queued {
-            imageName = "clock"
-        } else if usesSchedulerStatus, row.schedulerState == .generating {
-            imageName = "arrow.triangle.2.circlepath.circle"
         } else if row.artifactState == .failed {
             imageName = "arrow.clockwise.circle"
         } else {
@@ -107,7 +82,6 @@ enum TocAudioAvailabilityPresentation {
         button.frame.size = CGSize(width: 44, height: 44)
         if isWorking {
             button.accessibilityValue = TocChapterPresentation.artifactStatusText(for: row.artifactState)
-                ?? (usesSchedulerStatus ? TocChapterPresentation.schedulerStatusText(for: row.schedulerState) : nil)
         } else if row.downloaded, let onRemoveDownload {
             button.showsMenuAsPrimaryAction = true
             button.menu = UIMenu(children: [
