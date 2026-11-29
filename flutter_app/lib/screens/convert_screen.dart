@@ -23,6 +23,7 @@ import '../widgets/silence_trim_field.dart';
 
 import '../state/providers.dart';
 import '../l10n/app_localizations.dart';
+import '../services/conversion/pdf_ocr_preparer.dart';
 import '../models/tts_preferences.dart';
 
 part 'conversion_options_section.dart';
@@ -470,6 +471,18 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             onPressed: _pickFile,
             icon: const Icon(Icons.attach_file),
             label: Text(_filePath == null ? t.convertChooseFile : _filePath!),
+          ),
+          ValueListenableBuilder<({int page, int total})?>(
+            valueListenable: pdfOcrProgress,
+            builder: (context, progress, _) => progress == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      t.ocrRecognizingPage(progress.page, progress.total),
+                      key: const ValueKey('ocr-progress'),
+                    ),
+                  ),
           ),
           if (_skippedPages > 0)
             Padding(

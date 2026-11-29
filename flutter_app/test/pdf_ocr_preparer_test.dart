@@ -55,4 +55,25 @@ void main() {
     );
     expect(await preparer.prepare(pdf), 0);
   });
+
+  // Parity with Apple #1926: the wait shows which page is read; the total counts only the
+  // pages that still need OCR.
+  test('reports "page N of M" for each page still to read', () async {
+    File('$pdf.ocr.json').writeAsStringSync(
+      jsonEncode({
+        'pages': {'2': 'ja lida'},
+      }),
+    );
+    final seen = <String>[];
+    final preparer = PdfOcrPreparer(
+      listPages: (_) async => [2, 3, 5],
+      recognize: (_, page) async => 'texto $page',
+      store: (_, page, text) async {},
+    );
+    await preparer.prepare(
+      pdf,
+      onProgress: (page, total) => seen.add('$page/$total'),
+    );
+    expect(seen, ['3/2', '5/2']);
+  });
 }

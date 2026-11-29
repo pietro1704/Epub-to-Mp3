@@ -356,5 +356,6 @@
   "@manualExportDone": { "placeholders": { "count": { "type": "int" } } },
   "manualExportFailed": "Não foi possível exportar o áudio.",
   "readerLinkUnavailable": "Este link não tem destino no livro.",
-  "readerLinkGoToPosition": "Ir para a posição"
+  "readerLinkGoToPosition": "Ir para a posição",
+  "ocrRecognizingPage": "Reconhecendo texto: pág. {page} de {total}"
 }

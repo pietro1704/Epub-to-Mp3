@@ -1,7 +1,9 @@
+
 import '../models/reader_listening_position.dart';
 import '../services/reader/pdf_reading_audio_map.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -69,6 +71,25 @@ List<int> pdfSearchOffsets(String text, String query) {
     )
       at,
   ];
+}
+
+/// Pages (zero based) whose OCR text, kept in the sidecar next to the PDF, holds [query].
+/// A scanned page has no text layer, so its words are only there; the page has no selection to
+/// highlight.
+List<int> pdfOcrSearchPages(String pdfPath, String query) {
+  final needle = foldForSearch(query);
+  if (needle.isEmpty) return const [];
+  try {
+    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    final pages = <int>[
+      for (final entry in (map['pages'] as Map).entries)
+        if (foldForSearch('${entry.value}').contains(needle))
+          int.parse('${entry.key}') - 1,
+    ]..sort();
+    return pages;
+  } on Object {
+    return const [];
+  }
 }
 
 class PdfReaderScreen extends StatefulWidget {
@@ -236,15 +257,21 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Future<List<PdfHighlight>> _searchDocument(String query) async {
     final custom = widget.searchText;
     if (custom != null) return custom(query);
-    if (!_controller.isReady) return const [];
     final hits = <PdfHighlight>[];
-    for (final page in _controller.document.pages) {
-      final text = (await page.loadText())?.fullText;
-      if (text == null) continue;
-      for (final at in pdfSearchOffsets(text, query)) {
-        hits.add(PdfHighlight(page.pageNumber - 1, at, at + query.length));
+    if (_controller.isReady) {
+      for (final page in _controller.document.pages) {
+        final text = (await page.loadText())?.fullText;
+        if (text == null) continue;
+        for (final at in pdfSearchOffsets(text, query)) {
+          hits.add(PdfHighlight(page.pageNumber - 1, at, at + query.length));
+        }
       }
     }
+    final seen = {for (final hit in hits) hit.page};
+    for (final page in pdfOcrSearchPages(widget.filePath, query)) {
+      if (seen.add(page)) hits.add(PdfHighlight(page, 0, 0));
+    }
+    hits.sort((a, b) => a.page != b.page ? a.page - b.page : a.start - b.start);
     return hits;
   }
 
