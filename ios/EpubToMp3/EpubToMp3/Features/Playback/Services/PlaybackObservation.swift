@@ -147,6 +147,9 @@ final class PlaybackObservation {
                 // Drop a previous chapter's proportional seek before any new
                 // duration may apply it to the wrong text anchor.
                 self.seeking.pending.proportional = nil
+                // A skipped or failed item posts no end notification. Refill here too, or an emptied
+                // queue strands the buffered audio while the producer waits for capacity.
+                if self.isSegmentMode { self.queueSession.drainSegments(self.segments) }
                 let changed = self.queueSession.reconcileChapter(segmentMode: self.isSegmentMode, segments: self.segments, chapterURLs: { self.playbackChapterURLs })
                 self.publishCurrentChapter(auto: changed)
                 self.updateNowPlayingInfo()
