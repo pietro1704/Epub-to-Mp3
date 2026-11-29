@@ -138,4 +138,18 @@ void smallCapsTests() {
         });
     expect(sizes.length, greaterThan(1), reason: 'lowercase runs are smaller');
   });
+
+  testWidgets('an inline font-variant: small-caps style shows smaller capitals', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><p><span style="font-variant:small-caps">Small caps</span></p>',
+      'p { margin: 0; }',
+    );
+    expect(
+      find.textContaining('SMALL CAPS', findRichText: true),
+      findsOneWidget,
+    );
+  });
 }
