@@ -47,6 +47,14 @@ test("listening from a page starts at that page's text, passing textless pages",
   assert.ok(third.pageText.startsWith("Nobody answered"), third.pageText)
 })
 
+test("the current chapter follows the page being read", async () => {
+  const session = await open()
+  session.setPdfVisiblePages([ 4 ])
+  assert.equal(session.snapshot().chapterIndex, "2")
+  session.setPdfVisiblePages([ 2, 3 ])
+  assert.equal(session.snapshot().chapterIndex, "1")
+})
+
 test("the narrated passage is located on the text layer, across a page break", async () => {
   const session = await open()
   await speak(session, "1", "A lantern moved along the pier and stopped beside the old boat.")

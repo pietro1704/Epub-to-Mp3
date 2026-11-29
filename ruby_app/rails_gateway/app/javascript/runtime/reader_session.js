@@ -200,12 +200,22 @@ export class ReaderSession {
     this.pdf.setVisible(pages, current)
     const turned = this.state.pdfPage !== this.pdf.current
     this.state.pdfPage = this.pdf.current
+    if (turned) this.followPdfChapter()
     // Only the reader moves away from a visible passage; the view's own scrolls move towards it.
     if (wasShown && !this.pdf.isVisible(this.state.pdfMatch) && this.following()) {
       this.state.followPaused = true
       this.pauseAudioChapter = this.playback?.chapterIndex ?? null
       this.notify()
     } else if (turned) this.notify()
+  }
+
+  /** The chapter list, the title and "listen from this chapter" name the page being read. */
+  followPdfChapter() {
+    const { chapters, chapterIndex } = this.state
+    const chapter = this.pdf.chapterAt(chapters, this.pdf.current)
+    const selected = chapters.find((entry) => entry.index === chapterIndex)
+    // Two outline entries may share a page: the chosen one stays.
+    if (chapter && firstPage(chapter) !== firstPage(selected)) this.state.chapterIndex = chapter.index
   }
 
   /** The previous or next PDF page, from the pager and the arrow keys. */
