@@ -30,7 +30,7 @@ internal fun selectLocalSpeechVoice(voices: List<LocalSpeechVoice>, language: St
         val candidate = Locale.forLanguageTag(it.locale)
         it.installed && !it.requiresNetwork && (if (locale.country.isEmpty()) candidate.language == locale.language else candidate.toLanguageTag() == requested)
     }.sortedWith(compareBy<LocalSpeechVoice> { if (locale.country.isEmpty() && it.locale == preferred) 0 else 1 }
-        .thenBy { it.latency }.thenBy { it.name }).firstOrNull()?.name
+        .thenByDescending { it.quality }.thenBy { it.latency }.thenBy { it.name }).firstOrNull()?.name
 }
 
 internal data class SpeechEngineVoices(val packageName: String, val voices: List<LocalSpeechVoice>)
