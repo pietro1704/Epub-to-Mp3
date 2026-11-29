@@ -45,8 +45,7 @@ final class SettingsStorageActionTests: XCTestCase {
         let originalBooks = library.books
         let originalPlayback = player.snapshot
         let controller = SettingsScreenController(settings: settings,
-            library: library, player: player, playbackClock: PlaybackClock(),
-            diagnosticsSession: StreamingDiagnosticsSession())
+            library: library, player: player, playbackClock: PlaybackClock())
         let previousKeyWindow = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows).first(where: \.isKeyWindow)
         let window = UIWindow(frame: UIScreen.main.bounds)

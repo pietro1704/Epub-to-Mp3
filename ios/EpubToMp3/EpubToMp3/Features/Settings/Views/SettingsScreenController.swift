@@ -6,7 +6,7 @@ final class SettingsScreenController: UITableViewController {
     private typealias Section = SettingsSection
     private var cellPresentation: SettingsCellPresentation {
         SettingsCellPresentation(tableView: tableView, settings: settings,
-                                 storageUsage: storageUsage, diagnosticsSession: diagnosticsSession)
+                                 storageUsage: storageUsage)
     }
     private lazy var choicePresentation = ReaderPlaybackSettingsChoices(
         controller: self, settings: settings, player: player,
@@ -28,13 +28,8 @@ final class SettingsScreenController: UITableViewController {
     var speechModelState: SpeechModelLibraryViewState { modelLibrary.state }
     var speechModelInstallEvents: [String: SpeechModelInstallEvent] { modelLibrary.installEvents }
     private var storageUsage = StorageUsageScanner.current()
-    private let diagnosticsSession: StreamingDiagnosticsSession
-    private let confirmStreamingDiagnostics: ((String, String, @escaping () -> Void) -> Void)?
-    private var diagnosticsExpiryTask: Task<Void, Never>?
 
     init(settings: AppSettings, library: LibraryStore, player: AudioPlayer, playbackClock: PlaybackClock,
-         diagnosticsSession: StreamingDiagnosticsSession? = nil,
-         confirmStreamingDiagnostics: ((String, String, @escaping () -> Void) -> Void)? = nil,
          termsAcceptance: SpeechModelTermsAcceptanceStore = .init(),
          speechModels: SpeechModelLibraryClient = .shared) {
         self.settings = settings
@@ -44,8 +39,6 @@ final class SettingsScreenController: UITableViewController {
         self.speechModels = speechModels
         self.termsAcceptance = termsAcceptance
         self.modelLibrary = SpeechModelLibrarySession(client: speechModels)
-        self.diagnosticsSession = diagnosticsSession ?? .shared
-        self.confirmStreamingDiagnostics = confirmStreamingDiagnostics
         super.init(style: .insetGrouped)
         bindModelLibrary()
         title = L10n.string("settings.title")
@@ -76,17 +69,6 @@ final class SettingsScreenController: UITableViewController {
         super.viewWillAppear(animated)
         refreshStorageUsage()
         tableView.reloadData()
-        scheduleDiagnosticsExpiryRefresh()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        diagnosticsExpiryTask?.cancel()
-        diagnosticsExpiryTask = nil
-    }
-
-    deinit {
-        diagnosticsExpiryTask?.cancel()
     }
 
     func refreshFromStores() {
@@ -177,8 +159,6 @@ final class SettingsScreenController: UITableViewController {
         switch row {
         case SettingsCellPresentation.AdvancedRow.exportPerformanceDiagnostics.rawValue:
             exportPerformanceDiagnostics()
-        case SettingsCellPresentation.AdvancedRow.streamingDiagnostics.rawValue:
-            toggleStreamingDiagnostics()
         default:
             break
         }
@@ -201,48 +181,6 @@ final class SettingsScreenController: UITableViewController {
                     message: AppErrorReporter.message(L10n.string("settings.exportPerformanceDiagnosticsError"), context: "Diagnostics export: \(error.localizedDescription)")
                 )
             }
-        }
-    }
-
-    private func toggleStreamingDiagnostics() {
-        if diagnosticsSession.isActive {
-            diagnosticsSession.deactivate()
-            refreshStreamingDiagnostics()
-            return
-        }
-        let title = L10n.string("settings.streamingDiagnosticsConfirmTitle")
-        let message = L10n.string("settings.streamingDiagnosticsConfirmMessage")
-        let enable: () -> Void = { [weak self] in
-            guard let self else { return }
-            _ = self.diagnosticsSession.activate()
-            self.refreshStreamingDiagnostics()
-        }
-        if let confirmStreamingDiagnostics {
-            confirmStreamingDiagnostics(title, message, enable)
-        } else {
-            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel))
-            alert.addAction(UIAlertAction(title: L10n.string("settings.enableStreamingDiagnostics"), style: .default) { _ in enable() })
-            present(alert, animated: true)
-        }
-    }
-
-    private func refreshStreamingDiagnostics() {
-        tableView.reloadRows(at: [IndexPath(row: SettingsCellPresentation.AdvancedRow.streamingDiagnostics.rawValue,
-                                            section: Section.advanced.rawValue)], with: .none)
-        scheduleDiagnosticsExpiryRefresh()
-    }
-
-    private func scheduleDiagnosticsExpiryRefresh() {
-        diagnosticsExpiryTask?.cancel()
-        diagnosticsExpiryTask = nil
-        let remaining = diagnosticsSession.remainingTime
-        guard remaining > 0 else { return }
-        diagnosticsExpiryTask = Task { @MainActor [weak self] in
-            do { try await Task.sleep(nanoseconds: UInt64((remaining + 0.05) * 1_000_000_000)) }
-            catch { return }
-            guard !Task.isCancelled else { return }
-            self?.refreshStreamingDiagnostics()
         }
     }
 

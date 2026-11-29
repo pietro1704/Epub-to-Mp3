@@ -75,7 +75,7 @@ final class LocalAudioSettingsScreenControllerTests: XCTestCase {
         let controller = makeSettingsController(settings: AppSettings(defaults: defaults))
         controller.loadViewIfNeeded()
         XCTAssertEqual(controller.tableView(controller.tableView,
-            numberOfRowsInSection: SettingsSection.advanced.rawValue), 2)
+            numberOfRowsInSection: SettingsSection.advanced.rawValue), 1)
         for key in ["settings.clearTemporaryAudio", "settings.clearAllDownloads", "settings.manageDownloads"] {
             let positions = (0..<controller.numberOfSections(in: controller.tableView)).flatMap { section in
                 (0..<controller.tableView(controller.tableView, numberOfRowsInSection: section)).compactMap { row -> Int? in

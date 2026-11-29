@@ -115,29 +115,4 @@ final class PlaybackStreamAdmission {
         journeys.recordQueuedAudioIfNeeded()
         actions.ready()
     }
-    /// Only the first unbuffered segment carrying explicit Play/Seek intent
-    /// may attach a diagnostic journey; prefetch never inherits consent.
-    /// Only the first available segment of an explicitly requested, unbuffered
-    /// chapter can carry consent. The manifest owner requests segments in order;
-    /// sparse/resumed manifests need not start at zero. Prefetch has no journey.
-    func authorization(jobID: String, chapterIndex: Int, segmentIndex: Int,
-                       snapshot: JobSnapshot, pendingChapter: PendingPlaybackSeek.ChapterRequest?,
-                       hasPlayer: Bool, pendingAutoplay: Bool,
-                       session: StreamingDiagnosticsSession) -> StreamingDiagnosticsSession.Authorization? {
-        guard snapshot.jobId == jobID, segmentIndex >= 0 else { return nil }
-        let chapter = chapterIndex - PlaybackSegmentSession.segmentManifestIndexOffset(snapshot)
-        guard chapter >= 0,
-              !segments.files.keys.contains(where: { $0.chapterIndex == chapter }) else { return nil }
-        if let pending = pendingChapter, let journeyID = journeys.seekID {
-            guard pending.jobID == jobID, pending.chapterIndex == chapter else { return nil }
-            return session.authorization(for: journeyID)
-        }
-        // The manifest owner calls this immediately before downloading its
-        // next available candidate. A queue offset is not a chapter identity:
-        // subset conversions or empty earlier manifests may begin much later.
-        guard !hasPlayer, pendingAutoplay, let journeyID = journeys.playbackID,
-              let candidate = snapshot.chapterProgress?.first(where: { $0.index == chapterIndex }),
-              candidate.isCompleted || candidate.status?.lowercased() == "processing" else { return nil }
-        return session.authorization(for: journeyID)
-    }
 }

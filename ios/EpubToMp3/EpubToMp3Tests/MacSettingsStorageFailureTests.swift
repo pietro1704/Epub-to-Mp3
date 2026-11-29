@@ -186,7 +186,7 @@ final class MacSettingsStorageFailureTests: XCTestCase {
         try await store.requestPlaybackRetention(bookID: identifier, chapterIndex: 0)
         let attempts = Attempts()
         let controller = MacSettingsViewController(settings: AppSettings(defaults: defaults), library: library,
-            diagnosticsSession: StreamingDiagnosticsSession(), clearDownloadsOperation: {
+            clearDownloadsOperation: {
                 attempts.count += 1
                 defer { attempts.finished = true }
                 guard performRemoval else { return }

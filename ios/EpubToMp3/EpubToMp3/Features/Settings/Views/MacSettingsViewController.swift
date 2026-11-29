@@ -17,15 +17,8 @@ final class MacSettingsViewController: NSViewController {
     private let remoteButtonsControl = NSSegmentedControl()
     private let statusLabel = NSTextField(labelWithString: "")
     private let storageLabel = NSTextField(labelWithString: "")
-    private let diagnosticsButton = NSButton()
-    private let diagnosticsLabel = NSTextField(wrappingLabelWithString: "")
-    private let diagnosticsSession: StreamingDiagnosticsSession
-    private let confirmStreamingDiagnostics: ((String, String, @escaping () -> Void) -> Void)?
-    private var diagnosticsExpiryTask: Task<Void, Never>?
 
     init(settings: AppSettings, library: LibraryStore,
-         diagnosticsSession: StreamingDiagnosticsSession? = nil,
-         confirmStreamingDiagnostics: ((String, String, @escaping () -> Void) -> Void)? = nil,
          clearDownloadsOperation: (() async throws -> Void)? = nil,
          termsAcceptance: SpeechModelTermsAcceptanceStore = .init(),
          speechModels: SpeechModelLibraryClient = .shared) {
@@ -36,8 +29,6 @@ final class MacSettingsViewController: NSViewController {
         self.clearDownloadsOperation = clearDownloadsOperation ?? {
             try await AudioStorageMaintenance().clearAllDownloads()
         }
-        self.diagnosticsSession = diagnosticsSession ?? .shared
-        self.confirmStreamingDiagnostics = confirmStreamingDiagnostics
         super.init(nibName: nil, bundle: nil)
         title = L10n.string("settings.title")
     }
@@ -56,22 +47,6 @@ final class MacSettingsViewController: NSViewController {
         super.viewDidLoad()
         configureControls()
         refresh()
-        refreshStreamingDiagnostics()
-    }
-
-    override func viewWillAppear() {
-        super.viewWillAppear()
-        refreshStreamingDiagnostics()
-    }
-
-    override func viewDidDisappear() {
-        super.viewDidDisappear()
-        diagnosticsExpiryTask?.cancel()
-        diagnosticsExpiryTask = nil
-    }
-
-    deinit {
-        diagnosticsExpiryTask?.cancel()
     }
 
     /// MAC-SETTINGS-TABS-LIKE-LINUX: sections follow the Linux client — Models,
@@ -201,18 +176,11 @@ final class MacSettingsViewController: NSViewController {
             action: #selector(exportPerformanceDiagnostics)
         )
         exportDiagnosticsButton.setAccessibilityLabel(L10n.string("settings.exportPerformanceDiagnostics"))
-        diagnosticsButton.target = self
-        diagnosticsButton.action = #selector(toggleStreamingDiagnostics)
-        diagnosticsButton.setAccessibilityIdentifier("settings.recordStreamingDiagnostics")
-        diagnosticsLabel.setAccessibilityIdentifier("settings.streamingDiagnosticsStatus")
-        let diagnostics = NSStackView(views: [exportDiagnosticsButton, diagnosticsButton, diagnosticsLabel])
+        let diagnostics = NSStackView(views: [exportDiagnosticsButton])
         diagnostics.orientation = .vertical
         diagnostics.alignment = .leading
         diagnostics.spacing = 8
         diagnostics.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
-        diagnosticsLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        diagnosticsLabel.widthAnchor.constraint(lessThanOrEqualTo: diagnostics.widthAnchor,
-                                                constant: -32).isActive = true
         return [diagnostics]
     }
 
@@ -341,56 +309,6 @@ final class MacSettingsViewController: NSViewController {
                 alert.addButton(withTitle: L10n.string("common.ok"))
                 alert.runModal()
             }
-        }
-    }
-
-    @objc private func toggleStreamingDiagnostics() {
-        if diagnosticsSession.isActive {
-            diagnosticsSession.deactivate()
-            refreshStreamingDiagnostics()
-            return
-        }
-        let title = L10n.string("settings.streamingDiagnosticsConfirmTitle")
-        let message = L10n.string("settings.streamingDiagnosticsConfirmMessage")
-        let enable: () -> Void = { [weak self] in
-            guard let self else { return }
-            _ = self.diagnosticsSession.activate()
-            self.refreshStreamingDiagnostics()
-        }
-        if let confirmStreamingDiagnostics {
-            confirmStreamingDiagnostics(title, message, enable)
-        } else {
-            let alert = NSAlert()
-            alert.messageText = title
-            alert.informativeText = message
-            alert.addButton(withTitle: L10n.string("settings.enableStreamingDiagnostics"))
-            alert.addButton(withTitle: L10n.string("common.cancel"))
-            if let window = view.window {
-                alert.beginSheetModal(for: window) { response in
-                    if response == .alertFirstButtonReturn { enable() }
-                }
-            } else if alert.runModal() == .alertFirstButtonReturn {
-                enable()
-            }
-        }
-    }
-
-    private func refreshStreamingDiagnostics() {
-        let active = diagnosticsSession.isActive
-        diagnosticsButton.title = L10n.string(active
-            ? "settings.stopStreamingDiagnostics" : "settings.recordStreamingDiagnostics")
-        diagnosticsButton.setAccessibilityLabel(diagnosticsButton.title)
-        diagnosticsLabel.stringValue = L10n.string(active
-            ? "settings.streamingDiagnosticsActive" : "settings.streamingDiagnosticsInactive")
-        diagnosticsExpiryTask?.cancel()
-        diagnosticsExpiryTask = nil
-        let remaining = diagnosticsSession.remainingTime
-        guard remaining > 0 else { return }
-        diagnosticsExpiryTask = Task { @MainActor [weak self] in
-            do { try await Task.sleep(nanoseconds: UInt64((remaining + 0.05) * 1_000_000_000)) }
-            catch { return }
-            guard !Task.isCancelled else { return }
-            self?.refreshStreamingDiagnostics()
         }
     }
 

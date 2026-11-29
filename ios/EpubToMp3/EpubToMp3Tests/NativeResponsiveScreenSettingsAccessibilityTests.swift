@@ -14,8 +14,7 @@ extension NativeResponsiveScreenTests {
         let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
         defer { player.stop() }
         let controller = SettingsScreenController(settings: AppSettings(defaults: defaults),
-            library: LibraryStore(defaults: defaults), player: player, playbackClock: PlaybackClock(),
-            diagnosticsSession: StreamingDiagnosticsSession())
+            library: LibraryStore(defaults: defaults), player: player, playbackClock: PlaybackClock())
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))
         window.rootViewController = controller
         window.isHidden = false
