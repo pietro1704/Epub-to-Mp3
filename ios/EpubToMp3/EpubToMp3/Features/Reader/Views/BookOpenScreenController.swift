@@ -1,9 +1,8 @@
 #if os(iOS)
 import UIKit
-import UniformTypeIdentifiers
 
 @MainActor
-final class BookOpenScreenController: UIViewController, UIDocumentPickerDelegate {
+final class BookOpenScreenController: UIViewController {
     private let document: ReaderBookDocument
     private let library: LibraryStore
     private let settings: AppSettings
@@ -55,7 +54,6 @@ final class BookOpenScreenController: UIViewController, UIDocumentPickerDelegate
     private let openStageObserver: (@Sendable (String, UInt64) -> Void)?
     private let location: ReaderLocation
     private var sessionDefaults: UserDefaults { location.defaults }
-    private var reimportRequestID = UUID()
     private let deferInitialReaderGestures: Bool
 
     private lazy var preparedPresentation: ReaderPreparedPresentation = ReaderPreparedPresentation(
@@ -191,7 +189,6 @@ private func listenFromToolBar() {
 
 /// Stable native bar items let the direct-access tool update without replacing the host bar.
 func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.install(in: item) }
-    private static let reimportTypes: [UTType] = SupportedImportTypes.all
 
     init(book initialBook: BookEntity, library: LibraryStore, settings: AppSettings, bookmarkStore: BookmarkStore,
          player: AudioPlayer, preparedRenderer: PreparedChapterRenderer? = nil,
@@ -264,7 +261,6 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
     }
 
     func update(book incomingBook: BookEntity) {
-        reimportRequestID = UUID()
         document.book = incomingBook
         settings.enterBookScope(incomingBook.id)
         document.hasRestoredInitialPosition = false
@@ -519,39 +515,6 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
             }))
         composition.contentSurface.mount(.pdf(url))
         textPresentation.applyReaderLayoutMode()
-    }
-
-    func presentDocumentPicker() {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: Self.reimportTypes, asCopy: false)
-        picker.delegate = self
-        present(picker, animated: true)
-    }
-
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let url = urls.first else { return }
-        let request = UUID()
-        reimportRequestID = request
-        let originalBookID = document.book.id
-        let originalSelection = location.readingBookID
-        Task { [weak self] in
-            guard let self else { return }
-            defer { if reimportRequestID == request { reimportRequestID = UUID() } }
-            do {
-                let imported = try await library.importBookAsync(from: url)
-                guard !Task.isCancelled, reimportRequestID == request, document.book.id == originalBookID,
-                      location.readingBookID == originalSelection else { return }
-                document.book = imported
-                location.setReadingBook(imported.id)
-                document.hasRestoredInitialPosition = false
-                loadBook()
-            } catch {
-                guard !Task.isCancelled, reimportRequestID == request, document.book.id == originalBookID,
-                      location.readingBookID == originalSelection else { return }
-                let alert = UIAlertController(title: L10n.string("bookOpen.error"), message: AppErrorReporter.message(error, context: #function), preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default))
-                present(alert, animated: true)
-            }
-        }
     }
 }
 

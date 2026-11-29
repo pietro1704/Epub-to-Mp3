@@ -123,10 +123,6 @@ struct SpeechModelLibraryViewState: Sendable {
         Array(Set(entries.flatMap { $0.languageEvidence.exactTags.map(\.tag) } + [studyLanguage])).sorted()
     }
 
-    func languageTitle(_ tag: String) -> String {
-        Locale.current.localizedString(forIdentifier: tag) ?? tag
-    }
-
     var defaultEntry: SpeechModelSnapshot.Entry? {
         guard let identity = snapshot?.defaultSelection.modelID else { return nil }
         return snapshot?.entries.first { $0.identity.modelID == identity }

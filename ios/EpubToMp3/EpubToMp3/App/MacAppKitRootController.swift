@@ -37,13 +37,6 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             return (bookID, jobID)
         },
         presentUnavailable: { [weak self] in MacBookDownloadAction.presentUnavailable(in: self?.view.window) })
-    static func shouldShowPlayerBar(
-        hasSnapshot: Bool,
-        hasCurrentBook: Bool,
-        hasPreviouslyOpenedBook: Bool
-    ) -> Bool {
-        hasSnapshot || hasCurrentBook || hasPreviouslyOpenedBook
-    }
 
     init(
         settings: AppSettings,
@@ -507,12 +500,6 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             ?? player.location.readingBookID
         let cover = bookID.flatMap { id in library.books.first(where: { $0.id == id })?.displayCoverPNG }
         player.updateCoverArtData(cover)
-    }
-}
-
-private extension NSViewController {
-    func removeChildControllers() {
-        children.forEach { $0.removeFromParent() }
     }
 }
 #endif
