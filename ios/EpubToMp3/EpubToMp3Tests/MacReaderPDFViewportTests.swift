@@ -218,6 +218,47 @@ final class MacReaderPDFViewportTests: XCTestCase {
         }
     }
 
+    /// MAC-PDF-HIGHLIGHT-NEW-JOB: with this book's audio loaded, the reader's Play is the transport Play
+    /// (pause, resume or the start choice). Starting from the visible page again would restart the audio.
+    func testReaderPlayOverTheBooksOwnAudioDoesNotStartANewListening() async throws {
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First page", body: "First readable passage."),
+            (heading: "Second page", body: "Second readable passage.")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        var played: [PDFReadingAudioMap.Anchor] = []
+        var transportPlays = 0
+        try await withImportedPDF(source, onListen: { transportPlays += 1 },
+            onPlayPDF: { played.append($0) }) { controller, _, _, player in
+            let listen = { XCTAssertTrue(try XCTUnwrap(MacReaderToolControl.find(.listen, in: controller.view)).send()) }
+            try listen()
+            XCTAssertEqual(played.count, 1, "Without audio, Play starts at the visible page")
+            XCTAssertEqual(transportPlays, 0)
+
+            let bookID = try XCTUnwrap(player.location.readingBookID)
+            let job = "own-\(bookID)"
+            let audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(job).wav")
+            try Self.silentWAV(seconds: 30).write(to: audio)
+            addTeardownBlock { try? FileManager.default.removeItem(at: audio) }
+            player.play(snapshot: .listeningPending(jobID: job, bookTitle: "PDF", bookAuthor: nil, chapters: []),
+                        startingAt: 0, restoreAutoplay: false)
+            player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+                {"jobId":"\(job)","state":"finished","chapterIndexBase":1,"chapterProgress":[
+                    {"index":1,"status":"completed","downloadUrl":"\(audio.absoluteString)","textOffset":0}]}
+                """.utf8)))
+            player.resume()
+            XCTAssertTrue(player.hasLoadedAudioQueue)
+            XCTAssertTrue(player.isPlaybackForReaderBook(bookID))
+
+            try listen()
+            XCTAssertEqual(played.count, 1, "Play over this book's audio must not start again from the page")
+            XCTAssertEqual(transportPlays, 1, "It must reach the transport Play, which pauses or resumes")
+
+            player.stop()
+            try listen()
+            XCTAssertEqual(played.count, 2, "After the audio is closed, Play starts at the visible page again")
+        }
+    }
+
     func testListeningFromATextlessCoverStartsAtTheNextPageWithText() async throws {
         let source = try PdfFixture.createMultiPage(pages: [
             (heading: "", body: ""),
@@ -241,6 +282,17 @@ final class MacReaderPDFViewportTests: XCTestCase {
             XCTAssertFalse(pdf.playFromVisiblePosition())
             XCTAssertNil(pdf.playbackMenu(at: NSPoint(x: pdf.bounds.midX, y: pdf.bounds.midY)))
         }
+    }
+
+    private static func silentWAV(seconds: Int) -> Data {
+        let rate: UInt32 = 8_000, length = rate * UInt32(seconds) * 2
+        var data = Data()
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); append(36 + length)
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); append(UInt32(16)); append(UInt16(1)); append(UInt16(1))
+        append(rate); append(rate * 2); append(UInt16(2)); append(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); append(length); data.append(Data(count: Int(length)))
+        return data
     }
 
     private func playMenuItem(in pdf: MacReaderPDFView, page index: Int, text: String,

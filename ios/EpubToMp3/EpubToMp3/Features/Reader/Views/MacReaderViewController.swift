@@ -282,8 +282,17 @@ final class MacReaderViewController: NSViewController {
 
     @objc private func closeReader() { onClose() }
     @objc private func listenFromReader() {
-        if textPresentation.playFromVisiblePDFPosition(presentUnavailable: presentUnavailablePDFPlayback) { return }
+        // Over this book's own audio the reader's Play is the transport Play:
+        // pause, resume or the start choice, never a silent new listening.
+        let controlsThisBook = player.hasLoadedAudioQueue
+            && player.location.readingBookID.map(player.isPlaybackForReaderBook) == true
+        if !controlsThisBook, playFromVisiblePDFPage() { return }
         onListen()
+    }
+
+    /// Starts a new listening at the text visible in a PDF; false for other books.
+    func playFromVisiblePDFPage() -> Bool {
+        textPresentation.playFromVisiblePDFPosition(presentUnavailable: presentUnavailablePDFPlayback)
     }
 
     private func presentUnavailablePDFPlayback() {
