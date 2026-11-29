@@ -190,6 +190,13 @@ class AudioPlayerService extends AudioPlayerInterface
     }
 
     if (keepsExistingQueue) {
+      // The player reached the end of the last queued chapter while the next
+      // one was still being synthesized: appended audio is not resumed by the
+      // platform player, so continue with the first new chapter.
+      final ended =
+          _player.playing &&
+          _player.processingState == ProcessingState.completed;
+      final firstNew = _chapterQueueURLs.length;
       for (
         var index = _chapterQueueURLs.length;
         index < children.length;
@@ -198,6 +205,10 @@ class AudioPlayerService extends AudioPlayerInterface
         await _player.addAudioSource(children[index]);
       }
       _chapterQueueURLs = urls;
+      if (ended && firstNew < children.length) {
+        await _player.seek(Duration.zero, index: firstNew);
+        unawaited(_player.play());
+      }
       return;
     }
 
