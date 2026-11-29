@@ -92,6 +92,8 @@ class _BookReaderBody extends ConsumerWidget {
       }
 
       return PdfReaderScreen(
+        onBack: () => ref.read(appDestinationProvider.notifier).state =
+            AppDestination.library,
         bookId: bookId,
         title: bookTitle,
         filePath: shown.path,

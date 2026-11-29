@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,7 +64,11 @@ class PdfReaderScreen extends StatefulWidget {
     this.highlight,
     this.searchText,
     this.goToPage,
+    this.onBack,
   });
+
+  /// Leaves the reader; a restored PDF is the root route, so it owns Back and Escape.
+  final VoidCallback? onBack;
 
   final String bookId;
   final String title;
@@ -550,9 +555,22 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        if (widget.onBack != null)
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onBack!,
+      },
+      child: Focus(autofocus: true, child: _scaffold(context)),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: _chromeVisible
           ? AppBar(
+              leading: widget.onBack == null
+                  ? null
+                  : BackButton(onPressed: widget.onBack),
               title: Text(widget.title),
               actions: [
                 IconButton(
