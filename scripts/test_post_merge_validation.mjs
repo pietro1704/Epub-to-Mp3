@@ -252,11 +252,20 @@ test('every master validation run starts its follow-up workflows, which wait for
     const step = job.steps.at(-1);
     assert.equal(step.env.VALIDATION_RUN, '${{ github.run_id }}');
     assert.equal(step.env.GH_TOKEN, '${{ github.token }}');
-    // A superseded commit starts nothing: the newer validation owns the publication.
-    assert.match(step.run, /current="\$\(gh api "repos\/\$GITHUB_REPOSITORY\/git\/ref\/heads\/master" --jq \.object\.sha\)"\n\s*if \[ "\$current" != "\$GITHUB_SHA" \]; then/, name);
-    assert.ok(step.run.indexOf('GITHUB_SHA') < step.run.indexOf('gh workflow run'), name);
+    // Auto Release publishes the validated commit even when master moved on (it merges faster
+    // than a validation runs); every other follow-up skips a superseded commit.
+    assert.match(step.run, /current="\$\(gh api "repos\/\$GITHUB_REPOSITORY\/git\/ref\/heads\/master" --jq \.object\.sha\)"/, name);
+    const skip = step.run.indexOf('if [ "$current" != "$GITHUB_SHA" ]');
+    assert.ok(skip > 0, name);
     for (const file of files) {
-      assert.ok(step.run.includes(`gh workflow run ${file} --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN"`), file);
+      const command = `gh workflow run ${file} --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN"`;
+      assert.ok(step.run.includes(command), file);
+      const at = step.run.indexOf(command);
+      if (file === 'auto-release.yml') {
+        assert.ok(at < skip && step.run.includes(`${command} -f source_sha="$GITHUB_SHA"`), file);
+      } else {
+        assert.ok(at > skip, file);
+      }
       const called = workflow(file);
       assert.equal((called.on ?? called.true).workflow_dispatch.inputs.validation_run.required, false, file);
       const [gateJob] = Object.values(called.jobs).filter(candidate => candidate.steps?.some(s => s.id === 'validated'));
