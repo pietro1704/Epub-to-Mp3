@@ -9,7 +9,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
   const pdfjs = await import("pdfjs")
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
   container.replaceChildren()
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  const pdf = await task.promise
   try {
     for (let number = 1; number <= pdf.numPages && current(); number++) {
       const page = await pdf.getPage(number)
@@ -37,7 +38,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
       drawn(number, layer.textContentItemsStr)
     }
   } finally {
-    await pdf.destroy()
+    // pdf.js 6 releases a document through its loading task; the document proxy has no destroy().
+    await task.destroy()
   }
 }
 
