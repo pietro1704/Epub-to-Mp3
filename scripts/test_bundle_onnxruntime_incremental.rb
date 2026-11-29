@@ -42,7 +42,8 @@ class OnnxIncrementalPackagingTest < Minitest::Test
     File.write(File.join(bin, 'codesign'), <<~SH)
       #!/bin/bash
       for argument in "$@"; do
-        if [[ "$argument" == --sign ]]; then
+        if [[ "$argument" == --sign && "${!#}" == */Fixture.app/* ]]; then
+          # Only packaged-library signing counts; the private stripped copy is always signed.
           printf 'sign\n' >> "$ONNX_TEST_TRACE"
           [[ "${ONNX_TEST_REJECT_SIGNING:-0}" == 1 ]] && exit 42
         fi
@@ -98,10 +99,22 @@ class OnnxIncrementalPackagingTest < Minitest::Test
 
   def test_corrupted_destination_is_replaced_and_verified
     bundle_success
+    packaged = Digest::SHA256.file(@destination).hexdigest
     File.open(@destination, 'r+b') { |file| file.seek(4096); value = file.read(1).getbyte(0); file.seek(4096); file.write((value ^ 1).chr) }
     bundle_success
     assert_equal %w[copy sign copy sign], operations
-    assert_equal Digest::SHA256.file(@source).hexdigest, Digest::SHA256.file(@destination).hexdigest
+    assert_equal packaged, Digest::SHA256.file(@destination).hexdigest
+    assert_valid_signature
+  end
+
+  def test_packaged_runtime_drops_local_symbols_and_keeps_its_api
+    output, error, status = bundle
+    assert status.success?, "#{output}\n#{error}"
+    refute_includes error, 'will invalidate the code signature'
+    assert_operator File.size(@destination), :<, File.size(@source) * 0.75
+    symbols, status = Open3.capture2('xcrun', 'nm', '-gU', @destination)
+    assert status.success?
+    assert_includes symbols, '_OrtGetApiBase'
     assert_valid_signature
   end
 

@@ -51,6 +51,11 @@ class BundleOnnxruntimeAppleTest < Minitest::Test
       if [ "${FIXTURE_FAIL_STAGE:-}" = "$stage" ]; then exit 43; fi
     SH
     tool('xcrun', 'exec "$@"')
+    # Fixture runtimes are plain text, which only some strip implementations accept.
+    tool('strip', <<~SH)
+      printf "strip:%s\\n" "$1" >> "$FIXTURE_TRACE"
+      cp "$4" "$3"
+    SH
     tool('mise', <<~SH)
       shift 2
       if [ "$2" = - ]; then exec "$@"; fi
@@ -172,7 +177,11 @@ class BundleOnnxruntimeAppleTest < Minitest::Test
     FileUtils.ln_s(File.basename(@source), File.join(File.dirname(@source), 'libonnxruntime.dylib'))
     _, stderr, status = bundle('PLATFORM_NAME' => 'macosx', 'ARCHS' => 'x86_64')
     assert status.success?, stderr
-    assert_equal expected_steps.drop(1), File.readlines(@trace, chomp: true)
+    strip, staging_sign, *packaging = File.readlines(@trace, chomp: true)
+    assert_equal 'strip:-x', strip
+    assert_match(/\Asign:--force:--sign:-:.*libonnxruntime\.1\.24\.2\.dylib\z/, staging_sign)
+    refute_includes staging_sign, @products
+    assert_equal expected_steps.drop(1), packaging
     assert_equal 'original macOS runtime', File.binread(@source)
   end
 end
