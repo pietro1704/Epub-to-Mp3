@@ -216,4 +216,34 @@ extension EpubHtmlRendererTests {
         XCTAssertEqual(try indent("Third body line."), 30, accuracy: 0.5)
         XCTAssertEqual(try indent("Last body line."), 0, accuracy: 0.5)
     }
+
+    /// An epigraph is usually indented through its wrapper; the first line must move with the others.
+    @MainActor
+    func testLeftMarginMovesEveryLineIncludingWrappers() throws {
+        let html = """
+        <blockquote class="epigraph"><p>Wrapped epigraph line.</p></blockquote>
+        <div class="outer"><div class="epigraph"><p class="inner">Nested line.</p></div></div>
+        <p class="own">Own margin line.</p>
+        <p>Body line.</p>
+        """
+        let css = """
+        .epigraph { margin-left: 40pt; }
+        .outer { margin: 0 0 0 10pt; }
+        .own { margin-left: 24pt; text-indent: 12pt; }
+        .inner { text-indent: 0; }
+        """
+        let rendered = ns(try XCTUnwrap(EpubHtmlRenderer.render(
+            html: html, css: css, textSettings: ReaderTextSettings(settings: makeSettings()))))
+        func indents(_ line: String) throws -> [CGFloat] {
+            let range = (rendered.string as NSString).range(of: line)
+            XCTAssertNotEqual(range.location, NSNotFound, line)
+            let value = rendered.attribute(.paragraphStyle, at: range.location, effectiveRange: nil)
+            let style = try XCTUnwrap(value as? NSParagraphStyle)
+            return [style.headIndent.rounded(), style.firstLineHeadIndent.rounded()]
+        }
+        XCTAssertEqual(try indents("Wrapped epigraph line."), [40, 40])
+        XCTAssertEqual(try indents("Nested line."), [50, 50])
+        XCTAssertEqual(try indents("Own margin line."), [24, 36])
+        XCTAssertEqual(try indents("Body line."), [0, 0])
+    }
 }
