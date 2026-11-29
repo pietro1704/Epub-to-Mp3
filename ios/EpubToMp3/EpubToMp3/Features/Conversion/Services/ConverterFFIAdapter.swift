@@ -20,6 +20,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
     private var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
     /// `converter_set_background_cpu_limit_v1`: absent in older libraries (then pacing is simply unavailable).
@@ -99,6 +100,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         prepareAudio = symbol("converter_audio_prepare_v1", as: (@convention(c) (UnsafePointer<CChar>?) -> Bool).self)
         setBackgroundCPULimitSymbol = symbol("converter_set_background_cpu_limit_v1", as: (@convention(c) (UInt32) -> Void).self)
+        pdfReadingMap = symbol("converter_pdf_reading_map_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
         freeString = free
@@ -389,6 +392,16 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         }
         defer { freeString(result) }
         return try JSONDecoder().decode(FilenameCover.self, from: Data(String(cString: result).utf8))
+    }
+
+    /// Where each PDF page sits in the narration, as the JSON of `converter_pdf_reading_map_json_v1`.
+    func pdfReadingMapJSON(request: Data) throws -> Data {
+        guard let map = pdfReadingMap else { throw EmbeddedConverterError.artifactUnavailable }
+        guard let result = String(decoding: request, as: UTF8.self).withCString({ map($0) }) else {
+            throw EmbeddedConverterError.conversionFailed(readError())
+        }
+        defer { freeString(result) }
+        return Data(String(cString: result).utf8)
     }
 
     /// Writes MP3 files for a finished book and returns them in chapter order.

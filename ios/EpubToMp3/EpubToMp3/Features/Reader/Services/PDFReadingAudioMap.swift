@@ -55,27 +55,12 @@ struct PDFReadingAudioMap: Sendable {
         let decoded = try JSONDecoder().decode(Metadata.self, from: metadata)
         chapters = decoded.chapters
         skippedPages = decoded.skippedPages ?? 0
-        var mapped: [Int: Page] = [:]
-        for (chapterIndex, chapter) in chapters.enumerated() {
-            guard let start = chapter.startPage, pageTexts.indices.contains(start) else { continue }
-            let end = min(chapters.dropFirst(chapterIndex + 1).first?.startPage ?? pageTexts.count, pageTexts.count)
-            guard end > start else { continue }
-            let canonical = Self.normalized(chapter.text)
-            var cursor = 0
-            for pageIndex in start..<end {
-                guard cursor <= canonical.text.length,
-                      let found = Self.locate(pageTexts[pageIndex], in: canonical.text, from: cursor)
-                        ?? Self.locateByLines(pageTexts[pageIndex], in: canonical.text, from: cursor)
-                else { continue }
-                mapped[pageIndex] = Page(chapterIndex: chapterIndex, displayOffsets: found.displayOffsets,
-                    chapterOffsets: found.narration.map { canonical.offsets[$0] },
-                    speechOffsets: found.narration.map { canonical.scalarOffsets[$0] },
-                    chapterLength: chapter.text.unicodeScalars.count)
-                cursor = found.end
-            }
-        }
-        pages = mapped
-        textlessPages = Set(pageTexts.indices.filter { Self.normalized(pageTexts[$0]).text.length == 0 })
+        let request = try JSONEncoder().encode(PlacementRequest(
+            chapters: chapters.map { .init(sourcePath: $0.sourcePath, text: $0.text) }, pageTexts: pageTexts))
+        let placed = try JSONDecoder().decode(PlacementResponse.self,
+            from: ConverterFFIAdapter().pdfReadingMapJSON(request: request))
+        pages = Dictionary(uniqueKeysWithValues: placed.pages.map { ($0.page, $0.expanded) })
+        textlessPages = Set(placed.textlessPages)
     }
 
     func anchor(page: Int, character: Int = 0) -> Anchor? {
@@ -121,132 +106,36 @@ struct PDFReadingAudioMap: Sendable {
         return lastLocation
     }
 
-    /// Where a page sits in the narration: for each matched unit, its page and narration positions.
-    private struct Placement {
-        var displayOffsets: [Int]
-        var narration: [Int]
-        var end: Int
-    }
-
-    private static func locate(_ page: String, in narration: NSString, from cursor: Int) -> Placement? {
-        for (attempt, candidate) in narrationCandidates(page).enumerated() {
-            let displayed = normalized(candidate)
-            // A trimmed leftover such as a lone page number would match anywhere.
-            guard displayed.text.length >= (attempt == 0 ? 1 : 8) else { continue }
-            // Literal matching keeps the offset tables aligned with the matched range.
-            let match = narration.range(of: displayed.text as String, options: .literal,
-                range: NSRange(location: cursor, length: narration.length - cursor))
-            if match.location != NSNotFound, match.length == displayed.text.length {
-                return Placement(displayOffsets: displayed.offsets,
-                                 narration: Array(match.location..<NSMaxRange(match)), end: NSMaxRange(match))
-            }
+    private struct PlacementRequest: Encodable {
+        struct Source: Encodable {
+            let sourcePath: String
+            let text: String
         }
-        return nil
+        let chapters: [Source]
+        let pageTexts: [String]
     }
 
-    /// PDFKit and Rust extract text separately, so a few lines of a page may differ. The lines that
-    /// do match, in reading order and close together, still place the page when they are most of it.
-    private static func locateByLines(_ page: String, in narration: NSString, from cursor: Int) -> Placement? {
-        var placement = Placement(displayOffsets: [], narration: [], end: cursor)
-        var lineStart = 0, total = 0, reach = narration.length
-        var unmatched: [(text: NSString, offsets: [Int], gap: Int)] = []
-        for line in page.components(separatedBy: "\n") {
-            defer { lineStart += line.utf16.count + 1 }
-            let displayed = normalized(line)
-            let length = displayed.text.length
-            total += length
-            // A short line is only trusted where the previous one ended.
-            let limit = length >= 8 ? min(reach, narration.length) : min(placement.end + length, narration.length)
-            guard length > 0, !placement.narration.isEmpty || length >= 8, limit - placement.end >= length else { continue }
-            let match = narration.range(of: displayed.text as String, options: .literal,
-                range: NSRange(location: placement.end, length: limit - placement.end))
-            guard match.location != NSNotFound, match.length == length else {
-                unmatched.append((displayed.text, displayed.offsets.map { lineStart + $0 }, placement.end))
-                continue
-            }
-            if placement.narration.isEmpty { reach = match.location + normalized(page).text.length * 2 }
-            placement.displayOffsets += displayed.offsets.map { lineStart + $0 }
-            placement.narration += match.location..<NSMaxRange(match)
-            placement.end = NSMaxRange(match)
-        }
-        for line in unmatched { placeSplit(line.text, offsets: line.offsets, at: line.gap, in: narration, &placement) }
-        guard !placement.narration.isEmpty, placement.narration.count * 10 >= total * 7 else { return nil }
-        return placement
-    }
+    private struct PlacementResponse: Decodable {
+        struct Placed: Decodable {
+            let page: Int
+            let chapterIndex: Int
+            let chapterLength: Int
+            /// `[display, chapter, speech, count]`: all three offsets grow by one along a run.
+            let runs: [[Int]]
 
-    /// PDFKit may return both ends of a paragraph as one line and its middle as the following ones.
-    /// Such a line is placed only when its two parts enclose lines already matched, with no gap.
-    private static func placeSplit(_ line: NSString, offsets: [Int], at gap: Int, in narration: NSString,
-                                   _ placement: inout Placement) {
-        let matched = placement.narration
-        guard var index = matched.firstIndex(where: { $0 >= gap }) else { return }
-        let head = matched[index] - gap, tail = line.length - head
-        guard head >= 4, tail >= 4,
-              narration.substring(with: NSRange(location: gap, length: head)) == line.substring(to: head) else { return }
-        while index + 1 < matched.count, matched[index + 1] == matched[index] + 1 { index += 1 }
-        let resume = matched[index] + 1
-        guard resume + tail <= min(narration.length, index + 1 < matched.count ? matched[index + 1] : narration.length),
-              narration.substring(with: NSRange(location: resume, length: tail)) == line.substring(from: head),
-              let first = matched.firstIndex(where: { $0 >= gap }) else { return }
-        placement.narration.insert(contentsOf: resume..<(resume + tail), at: index + 1)
-        placement.displayOffsets.insert(contentsOf: offsets[head...], at: index + 1)
-        placement.narration.insert(contentsOf: gap..<(gap + head), at: first)
-        placement.displayOffsets.insert(contentsOf: offsets[..<head], at: first)
-        placement.end = max(placement.end, resume + tail)
-    }
-
-    /// The page as shown, then without what Rust may leave out of the narration: layout slugs and a
-    /// repeated first or last line (running header, page number). Lines are blanked in place, so
-    /// UTF-16 offsets still point into the page.
-    private static func narrationCandidates(_ page: String) -> [String] {
-        let lines = page.components(separatedBy: "\n")
-        let filled = lines.indices.filter { !lines[$0].trimmingCharacters(in: .whitespaces).isEmpty }
-        let slugs = Set(filled.filter { lines[$0].lowercased().contains(".indd") || lines[$0].lowercased().contains(".qxd") })
-        let content = filled.filter { !slugs.contains($0) }
-        guard let first = content.first, let last = content.last else { return [page] }
-        return [page] + [[], [last], [first], [first, last]].map { (edges: [Int]) in
-            let dropped = slugs.union(edges)
-            return lines.indices.map {
-                dropped.contains($0) ? String(repeating: " ", count: lines[$0].utf16.count) : lines[$0]
-            }.joined(separator: "\n")
-        }
-    }
-
-    /// Letters and digits only, folded, with where each kept UTF-16 unit came from. This runs over
-    /// every page and chapter while a book opens, so ASCII skips Foundation and the rest is folded once.
-    private static func normalized(_ text: String) -> (text: NSString, offsets: [Int], scalarOffsets: [Int]) {
-        var result: [unichar] = [], offsets: [Int] = [], scalarOffsets: [Int] = [], offset = 0, scalarOffset = 0
-        var known: [Unicode.Scalar: [unichar]] = [:]
-        func keep(_ unit: unichar) {
-            result.append(unit)
-            offsets.append(offset)
-            scalarOffsets.append(scalarOffset)
-        }
-        for scalar in text.unicodeScalars {
-            if scalar.isASCII {
-                switch UInt8(scalar.value) {
-                case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"):
-                    keep(unichar(scalar.value))
-                case UInt8(ascii: "A")...UInt8(ascii: "Z"):
-                    keep(unichar(scalar.value + 32))
-                default: break
+            var expanded: Page {
+                var display: [Int] = [], chapter: [Int] = [], speech: [Int] = []
+                for run in runs where run.count == 4 {
+                    display += run[0]..<(run[0] + run[3])
+                    chapter += run[1]..<(run[1] + run[3])
+                    speech += run[2]..<(run[2] + run[3])
                 }
-            } else {
-                let units = known[scalar] ?? folded(scalar)
-                known[scalar] = units
-                units.forEach(keep)
+                return Page(chapterIndex: chapterIndex, displayOffsets: display, chapterOffsets: chapter,
+                            speechOffsets: speech, chapterLength: chapterLength)
             }
-            offset += UTF16.width(scalar)
-            scalarOffset += 1
         }
-        return (NSString(characters: result, length: result.count), offsets, scalarOffsets)
-    }
-
-    private static func folded(_ scalar: Unicode.Scalar) -> [unichar] {
-        String(scalar).folding(options: [.diacriticInsensitive, .widthInsensitive, .caseInsensitive],
-                               locale: Locale(identifier: "en_US_POSIX"))
-            .unicodeScalars.filter(CharacterSet.alphanumerics.contains)
-            .flatMap { Array(String($0).utf16) }
+        let pages: [Placed]
+        let textlessPages: [Int]
     }
 }
 
