@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url"
 import { test } from "node:test"
 import { prepareTtsRuntime } from "./prepare_tts_runtime.mjs"
 
+// The worker picks one LSTM core by the browser's SIMD support; the wasm is inside the script.
+const OCR_CORES = ["tesseract-core-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js"]
 const CLASSIC_PHONEMIZER = "var createPiperPhonemize = (() => (options) => ({ options }))();\n"
 
 async function installedPackages(root, phonemizer = CLASSIC_PHONEMIZER) {
@@ -18,6 +20,13 @@ async function installedPackages(root, phonemizer = CLASSIC_PHONEMIZER) {
     await writeFile(join(onnx, name), `onnx ${name}`)
   for (const name of ["piper_phonemize.wasm", "piper_phonemize.data"]) await writeFile(join(piper, name), `piper ${name}`)
   await writeFile(join(piper, "piper_phonemize.js"), phonemizer)
+  const tesseract = join(root, "tesseract.js/dist")
+  const core = join(root, "tesseract.js-core")
+  await mkdir(tesseract, { recursive: true })
+  await mkdir(core, { recursive: true })
+  for (const name of ["tesseract.esm.min.js", "worker.min.js", "tesseract.min.js"])
+    await writeFile(join(tesseract, name), `ocr ${name}`)
+  for (const name of [...OCR_CORES, "tesseract-core.wasm.js"]) await writeFile(join(core, name), `core ${name}`)
 }
 
 async function workspace(t) {
@@ -33,6 +42,7 @@ test("copies exactly the files the worker loads, with their original names", asy
   await prepareTtsRuntime(destination, packages)
 
   assert.deepEqual((await readdir(destination)).sort(), [
+    "ocr",
     "ort-wasm-simd-threaded.mjs",
     "ort-wasm-simd-threaded.wasm",
     "ort.wasm.min.mjs",
@@ -41,6 +51,16 @@ test("copies exactly the files the worker loads, with their original names", asy
     "piper_phonemize.wasm",
   ])
   assert.equal(await readFile(join(destination, "ort-wasm-simd-threaded.wasm"), "utf8"), "onnx ort-wasm-simd-threaded.wasm")
+})
+
+test("copies the OCR engine the page and its worker load, and no language data", async (t) => {
+  const { packages, destination } = await workspace(t)
+  await installedPackages(packages)
+
+  await prepareTtsRuntime(destination, packages)
+
+  assert.deepEqual((await readdir(join(destination, "ocr"))).sort(),
+    [...OCR_CORES, "tesseract.esm.min.js", "worker.min.js"].sort())
 })
 
 test("publishes the classic phonemizer script as an importable ES module", async (t) => {
