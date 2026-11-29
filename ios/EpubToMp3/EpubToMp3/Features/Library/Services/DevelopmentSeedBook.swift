@@ -13,6 +13,10 @@ enum DevelopmentSeedBook {
         fileManager: FileManager = .default
     ) -> Bool {
 #if DEBUG && os(iOS)
+        if let pages = UITestGeneratedPDF.requestedPages(arguments: arguments, isolated: AppIsolation.isActive) {
+            return stage(UITestGeneratedPDF.data(pages: pages), filename: "EpubToMp3UITestLongFixture.pdf",
+                into: store, fileManager: fileManager)
+        }
         if let index = arguments.firstIndex(of: "-uiTestTextPDFSeed") {
             guard arguments.indices.contains(index + 1) else { return false }
             return installUITestFixture(arguments[index + 1], filename: "EpubToMp3UITestTextFixture.pdf",
@@ -52,6 +56,11 @@ enum DevelopmentSeedBook {
                                              into store: LibraryStore, fileManager: FileManager) -> Bool {
         guard encoded.utf8.count <= 32 * 1024, let data = Data(base64Encoded: encoded),
               data.starts(with: signature) else { return false }
+        return stage(data, filename: filename, into: store, fileManager: fileManager)
+    }
+
+    private static func stage(_ data: Data, filename: String, into store: LibraryStore,
+                              fileManager: FileManager) -> Bool {
         let directory = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let url = directory.appendingPathComponent(filename)
         defer { try? fileManager.removeItem(at: directory) }
