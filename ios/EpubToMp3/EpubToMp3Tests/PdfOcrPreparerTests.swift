@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 @testable import EpubToMp3
 
@@ -34,6 +35,61 @@ final class PdfOcrPreparerTests: XCTestCase {
             _ = try await preparer.prepare(book) { true }
             XCTFail("A cancelled preparation must not report success")
         } catch is CancellationError {}
+    }
+
+    /// PDF-OCR-IMAGE-PAGES (c): a scanned page has no selectable text, so the narration is
+    /// painted over the picture where OCR read the words.
+    @MainActor
+    func testNarrationIsPaintedOverAScannedPage() async throws {
+        let url = try temporaryDirectory().appendingPathComponent("scan.pdf")
+        try ScannedPdfFixture.write([.image("The lighthouse keeper counted seven grey boats.")], to: url)
+        try await PdfOcrPreparer.vision().prepare(url)
+        let suite = "pdf-scan-highlight-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defaults.set("scan-pdf", forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        defaults.set(0, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        player.services.navigation.rememberReaderPlaybackAnchor()
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"scan-pdf","state":"finished","chapterIndexBase":1,"chapterProgress":[
+                {"index":1,"status":"completed","downloadUrl":"file:///tmp/scan-pdf.mp3","textOffset":0}]}
+            """.utf8)))
+        player.services.observation.publishCurrentChapter()
+        player.playbackPlayingChanged(true)
+        let settings = AppSettings(defaults: defaults)
+        settings.readerAudioTrackingEnabled = true
+        let document = try XCTUnwrap(PDFDocument(url: url))
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        view.document = document
+        let map = try PDFReadingAudioMap(metadata: try ConverterFFIAdapter().openBook(at: url).metadataJSON,
+                                         pageTexts: PDFReadingAudioMap.pageTexts(of: document))
+        let highlight = PDFNarrationHighlight(player: player, settings: settings,
+            surface: .init(bookID: { "scan-pdf" }, pdfView: { view }, audioMap: { map }))
+        highlight.observe()
+        defer { highlight.stop() }
+        let page = try XCTUnwrap(document.page(at: 0))
+        let item = NSObject()
+        for seconds in [1.0, 2.0] {
+            player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: seconds, isOutputting: true,
+                position: .init(chapterIndex: 0, seconds: seconds, duration: 10, sentenceID: nil,
+                    itemSeconds: seconds, itemDuration: 10))
+        }
+        func marks() -> [CGRect] { page.annotations.filter { $0.userName == "narration-highlight" }.map(\.bounds) }
+        let narrated = marks()
+        XCTAssertFalse(narrated.isEmpty, "The narrated words of a scanned page must be marked")
+        // The fixture writes one line near the top of a 612 x 792 page.
+        for mark in narrated {
+            XCTAssertTrue(CGRect(x: 60, y: 600, width: 500, height: 120).contains(mark), "\(mark)")
+        }
+
+        player.playbackPlayingChanged(false)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        XCTAssertEqual(marks(), narrated, "The paused words must stay marked")
+
+        player.narrationJumps.send()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(marks(), [], "After a jump the old marks are removed")
     }
 
     func testOtherFormatsAreNotRead() async throws {
