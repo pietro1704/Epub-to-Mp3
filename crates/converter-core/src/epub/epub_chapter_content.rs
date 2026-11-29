@@ -160,7 +160,7 @@ fn is_heading(name: &[u8]) -> bool {
 /// Append the character an XML reference stands for: the five predefined entities,
 /// numeric references and `&nbsp;`. Any other name becomes a space so the words
 /// around it are never joined.
-fn push_reference(out: &mut String, reference: &quick_xml::events::BytesRef<'_>) {
+pub(super) fn push_reference(out: &mut String, reference: &quick_xml::events::BytesRef<'_>) {
     if let Ok(Some(character)) = reference.resolve_char_ref() {
         out.push(character);
         return;

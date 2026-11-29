@@ -1,4 +1,5 @@
 //! EPUB manifest/spine metadata and normalized resource references.
+use super::epub_chapter_content::push_reference;
 use super::EpubError;
 use percent_encoding::percent_decode_str;
 use quick_xml::events::Event;
@@ -124,14 +125,15 @@ pub(super) fn xml_text(xml: &str, wanted: &[u8]) -> Option<String> {
     loop {
         match r.read_event().ok()? {
             Event::Start(e) if local_name(e.name().as_ref()) == wanted => on = true,
-            Event::Start(_) if on => {}
+            // Markup inside the element separates words; references and text do not.
+            Event::Start(_) | Event::Empty(_) if on => out.push(' '),
+            Event::End(e) if on && local_name(e.name().as_ref()) != wanted => out.push(' '),
+            Event::GeneralRef(e) if on => push_reference(&mut out, &e),
             Event::Text(e) if on => {
                 out.push_str(&String::from_utf8_lossy(e.as_ref()));
-                out.push(' ');
             }
             Event::CData(e) if on => {
                 out.push_str(&String::from_utf8_lossy(e.as_ref()));
-                out.push(' ');
             }
             Event::End(e) if on && local_name(e.name().as_ref()) == wanted => {
                 return Some(out.split_whitespace().collect::<Vec<_>>().join(" "))
