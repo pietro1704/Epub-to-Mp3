@@ -80,3 +80,18 @@ test("the view follows the narration until the reader scrolls away", async () =>
   assert.equal(session.snapshot().pdfReveal.page, 4)
   assert.notEqual(session.snapshot().pdfReveal.id, before.id)
 })
+
+test("narration that started before the PDF chapters arrived is followed once they do", async () => {
+  let deliver
+  const session = new ReaderSession({ inspect: async () => assert.fail("EPUB inspector used for a PDF"),
+    inspectPdf: () => new Promise((resolve) => { deliver = resolve }),
+    render: async () => assert.fail("EPUB renderer used for a PDF"),
+    preferences: { ...DEFAULT_READER_PREFS, followAudio: true }, savePreferences: () => {} })
+  const opening = session.open({ id: "pdf", file: new File([ "%PDF" ], "book.pdf") })
+  await speak(session, "2", "Nobody answered the second bell.")
+  for (const [ page, items ] of Object.entries(pages)) session.setPdfPageText(Number(page), items)
+  session.setPdfVisiblePages([ 1 ])
+  deliver(pdfDocument)
+  await opening
+  assert.equal(session.snapshot().pdfReveal?.page, 4)
+})
