@@ -57,4 +57,24 @@ class LocalSpeechVoiceTest {
         val reason = noOfflineVoiceReason("pt-BR", "samsung", listOf("samsung", "google"))
         assertEquals(true, reason.contains("pt-BR") && reason.contains("samsung") && reason.contains("google") && reason.contains("Install"))
     }
+
+    @Test fun neverPicksLowQualityWhenBetterExists() {
+        val voices = listOf(
+            LocalSpeechVoice("a-low", "pt-BR", false, latency = 100, quality = 200),
+            LocalSpeechVoice("z-high", "pt-BR", false, latency = 500, quality = 400),
+            LocalSpeechVoice("m-normal", "pt-BR", false, latency = 100, quality = 300),
+        )
+        assertEquals("z-high", selectLocalSpeechVoice(voices, "pt-BR"))
+        assertEquals("z-high", selectLocalSpeechVoice(voices.reversed(), "pt-BR"))
+        assertEquals("m-normal", selectLocalSpeechVoice(voices.filter { it.name != "z-high" }, "pt-BR"))
+        assertEquals("a-low", selectLocalSpeechVoice(voices.take(1), "pt-BR"))
+    }
+
+    @Test fun qualityBeatsRegionPreferenceOnlyWithinTheRequestedRegion() {
+        val voices = listOf(
+            LocalSpeechVoice("portugal-high", "pt-PT", false, quality = 500),
+            LocalSpeechVoice("brazil-normal", "pt-BR", false, quality = 300),
+        )
+        assertEquals("brazil-normal", selectLocalSpeechVoice(voices, "pt"))
+    }
 }
