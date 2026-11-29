@@ -22,34 +22,13 @@ struct SpeechAudioAlignment: Equatable, Sendable {
         }
     }
     let passages: [Passage]
-    private static let owner = Data("epubtomp3.speech-alignment\0".utf8)
     private static let maximumTagBytes = 4 * 1024 * 1024 + 1024
+    private static let reader = ConverterFFIAdapter()
 
+    /// Rust parses and validates the tag it wrote.
     init?(tag: Data) {
-        let bytes = [UInt8](tag)
-        guard bytes.count >= 10, bytes.count <= Self.maximumTagBytes,
-              Array(bytes[0..<3]) == [73, 68, 51], [3, 4].contains(bytes[3]), bytes[5] == 0,
-              bytes[6..<10].allSatisfy({ $0 < 128 }) else { return nil }
-        let end = 10 + bytes[6..<10].reduce(0) { $0 * 128 + Int($1) }
-        guard end <= bytes.count else { return nil }
-        var cursor = 10
-        var decoded: [Passage]?
-        while cursor + 10 <= end {
-            let length = bytes[(cursor + 4)..<(cursor + 8)]
-            guard bytes[3] != 4 || length.allSatisfy({ $0 < 128 }) else { return nil }
-            let count = length.reduce(0) { $0 * (bytes[3] == 4 ? 128 : 256) + Int($1) }
-            guard count <= end - cursor - 10 else { return nil }
-            let payload = Data(bytes[(cursor + 10)..<(cursor + 10 + count)])
-            if Array(bytes[cursor..<(cursor + 4)]) == [80, 82, 73, 86], payload.starts(with: Self.owner) {
-                guard bytes[cursor + 8] == 0, bytes[cursor + 9] == 0 else { return nil }
-                decoded = try? JSONDecoder().decode([Passage].self, from: payload.dropFirst(Self.owner.count))
-            }
-            cursor += 10 + count
-            if count == 0 { break }
-        }
-        guard let decoded, !decoded.isEmpty, decoded.count <= 20_000,
-              decoded.allSatisfy(Self.valid),
-              zip(decoded, decoded.dropFirst()).allSatisfy({ $0.audioStart <= $1.audioStart }) else { return nil }
+        guard tag.count <= Self.maximumTagBytes, let json = Self.reader.speechAlignmentJSON(tag: tag),
+              let decoded = try? JSONDecoder().decode([Passage].self, from: json) else { return nil }
         passages = decoded
     }
 
@@ -70,27 +49,5 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             if let word = passage.word(at: seconds) { return (passage, word) }
         }
         return nil
-    }
-
-    private static func valid(_ passage: Passage) -> Bool {
-        guard passage.version == 1, passage.audioStart.isFinite, passage.audioStart >= 0,
-              passage.sourceOffset.map({ $0 >= 0 }) ?? true,
-              !passage.words.isEmpty, passage.words.count <= 20_000 else { return false }
-        let text = passage.text as NSString
-        func scalarBoundary(_ offset: Int) -> Bool {
-            guard offset > 0, offset < text.length else { return true }
-            return !(0xD800...0xDBFF).contains(text.character(at: offset - 1))
-                || !(0xDC00...0xDFFF).contains(text.character(at: offset))
-        }
-        for word in passage.words {
-            guard word.location >= 0, word.length > 0, word.location <= text.length,
-                  word.length <= text.length - word.location,
-                  word.start.isFinite, word.end.isFinite,
-                  word.start >= 0, word.end > word.start,
-                  scalarBoundary(word.location), scalarBoundary(NSMaxRange(word.range)) else { return false }
-        }
-        return zip(passage.words, passage.words.dropFirst()).allSatisfy {
-            $0.end <= $1.start + 0.001 && NSMaxRange($0.range) <= $1.location
-        }
     }
 }
