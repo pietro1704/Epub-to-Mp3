@@ -286,10 +286,14 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_pdf_scroll { |top| top.positive? }
   end
 
-  def assert_pdf_scroll
+  def assert_pdf_scroll(message = nil)
+    top = nil
     page.document.synchronize(Capybara.default_max_wait_time, errors: [ Minitest::Assertion ]) do
-      assert yield(page.evaluate_script("document.querySelector('[data-reader-target=pdf]').scrollTop"))
+      top = page.evaluate_script("document.querySelector('[data-reader-target=pdf]').scrollTop")
+      assert yield(top)
     end
+  rescue Minitest::Assertion
+    flunk "PDF scrollTop is #{top}#{"; #{message.call}" if message}"
   end
 
   # The search field keeps focus after typing, so the PDF takes it first, as a click or Tab would.
@@ -305,6 +309,38 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_equal [ name ], page.evaluate_script("window.pdfKeys")
   end
 
+  # Records what an arrow key does to the PDF, for the failure message of a page turn.
+  def trace_pdf_turns
+    page.execute_script(<<~JS)
+      const pdf = document.querySelector("[data-reader-target=pdf]")
+      const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")
+      window.pdfWrites = []
+      window.pdfHandled = []
+      Object.defineProperty(pdf, "scrollTop", {
+        configurable: true,
+        get() { return scrollTop.get.call(this) },
+        set(value) { window.pdfWrites.push(Math.round(value)); scrollTop.set.call(this, value) },
+      })
+      window.addEventListener("keydown", (event) => window.pdfHandled.push(`${event.key}:${event.defaultPrevented}`))
+    JS
+  end
+
+  def pdf_turn_state
+    page.evaluate_script(<<~JS)
+      (() => {
+        const pdf = document.querySelector("[data-reader-target=pdf]")
+        const active = document.activeElement
+        return JSON.stringify({
+          scrollTop: pdf.scrollTop, scrollHeight: pdf.scrollHeight, clientHeight: pdf.clientHeight,
+          writes: window.pdfWrites, keysHandled: window.pdfHandled,
+          active: `${active.tagName} ${active.dataset.readerTarget ?? ""}`,
+          label: document.querySelector("[data-reader-target=pageLabel]").textContent,
+          pages: Array.from(pdf.children, (page) => [page.dataset.page, Math.round(page.getBoundingClientRect().top - pdf.getBoundingClientRect().top)]),
+        })
+      })()
+    JS
+  end
+
   test "a PDF is searched with next and previous, and the arrow keys turn its pages" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
@@ -317,11 +353,12 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_pdf_scroll { |top| top.positive? }
     # The search left the match's page on screen, so that is the page the arrows turn from.
     assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
+    trace_pdf_turns
     press_on_pdf("ArrowLeft", :left)
-    assert_pdf_scroll { |top| top < 100 }
+    assert_pdf_scroll(-> { pdf_turn_state }) { |top| top < 100 }
     assert_selector "[data-reader-target=pageLabel]", text: /1\D+2/
     press_on_pdf("ArrowRight", :right)
-    assert_pdf_scroll { |top| top > 100 }
+    assert_pdf_scroll(-> { pdf_turn_state }) { |top| top > 100 }
     find("[data-reader-target=search]").set("")
     assert_no_selector ".reader__pdf-text [data-found]"
   end
