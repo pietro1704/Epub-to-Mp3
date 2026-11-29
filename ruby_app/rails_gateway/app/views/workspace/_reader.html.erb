@@ -60,6 +60,12 @@
             <p><%= t('status.readerLinkUnavailable') %></p>
             <button type="button" data-action="reader#dismissLinkNotice"><%= t('status.readerLinkDismiss') %></button>
           </div>
+          <div class="reader__link-preview" role="dialog" aria-labelledby="reader-link-preview-title" data-reader-target="linkPreview" hidden>
+            <h4 id="reader-link-preview-title" data-reader-target="linkPreviewTitle"></h4>
+            <p data-reader-target="linkPreviewText" tabindex="0"></p>
+            <button type="button" data-action="reader#goToLink"><%= t('status.readerLinkGoToPosition') %></button>
+            <button type="button" data-action="reader#dismissLinkPreview"><%= t('status.readerLinkClose') %></button>
+          </div>
           <div class="reader__pager">
             <button type="button" data-reader-target="previous" data-action="reader#previous"><%= t('status.readerPrevPage') %></button>
             <span role="status" data-reader-target="pageLabel"></span>

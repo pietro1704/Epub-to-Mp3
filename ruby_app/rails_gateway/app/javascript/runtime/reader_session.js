@@ -26,7 +26,7 @@ export class ReaderSession {
       bookId: null, title: "", author: "", chapters: [], chapterIndex: null,
       phase: "idle", error: "", result: null, pageIndex: 0,
       query: "", pdf: null, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
-      anchorTarget: null, linkUnavailable: false,
+      anchorTarget: null, linkUnavailable: false, linkPreview: null,
     }
     this.linkRevision = 0
   }
@@ -52,7 +52,7 @@ export class ReaderSession {
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
       pdfMatch: null, pdfReveal: null, pdfSearch: null, pdfPage: 1, pdfPageCount: 0,
-      matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false,
+      matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false, linkPreview: null,
     })
     this.notify()
     if (/\.pdf$/i.test(book.file.name)) {
@@ -180,7 +180,7 @@ export class ReaderSession {
     this.pauseAudioChapter = null
     this.pdf.reset()
     Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false,
-      anchorTarget: null, linkUnavailable: false, pdf: null, pdfMatch: null, pdfReveal: null,
+      anchorTarget: null, linkUnavailable: false, linkPreview: null, pdf: null, pdfMatch: null, pdfReveal: null,
       pdfSearch: null, pdfPage: 1, pdfPageCount: 0 })
     this.notify()
   }
@@ -196,7 +196,7 @@ export class ReaderSession {
     const chapter = this.document?.chapters.find((chapter) => String(chapter.index) === String(index))
     if (!chapter) return
     ++this.linkRevision
-    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false })
+    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false, linkPreview: null })
     this.pauseAudioChapter = this.playback?.chapterIndex ?? null
     if (this.state.pdf) {
       const page = firstPage(chapter)
@@ -208,26 +208,38 @@ export class ReaderSession {
     await this.refresh({ fragment })
   }
 
-  /** Follows a book link; a destination that does not exist leaves the reading position alone. */
+  /** Previews a book link's destination; a missing one leaves the reading position alone. */
   async followLink(index, fragment = "") {
     const link = ++this.linkRevision
     const document = this.document
     const chapter = document?.chapters.find((chapter) => String(chapter.index) === String(index))
-    let found = Boolean(chapter)
-    if (found && fragment) {
+    let preview = null
+    if (chapter) {
       try {
         const result = chapter.index === this.state.chapterIndex && this.state.result
           ? this.state.result
           : await this.render(this.renderRequest(chapter))
-        found = Boolean(result.anchors?.some((anchor) => anchor.id === fragment))
+        const anchor = fragment ? result.anchors?.find((anchor) => anchor.id === fragment) : { pageIndex: 0 }
+        const page = anchor && result.pages[anchor.pageIndex]
+        if (page) preview = { title: chapter.name, text: result.text.slice(page.start, page.end).trim(), index: chapter.index, fragment }
       } catch {
-        found = false
+        preview = null
       }
     }
     // A newer link, navigation or another book replaces this one.
     if (link !== this.linkRevision || document !== this.document) return
-    if (found) return this.selectChapter(chapter.index, fragment)
-    this.state.linkUnavailable = true
+    Object.assign(this.state, { linkPreview: preview, linkUnavailable: !preview })
+    this.notify()
+  }
+
+  async goToLink() {
+    const preview = this.state.linkPreview
+    if (preview) await this.selectChapter(preview.index, preview.fragment)
+  }
+
+  dismissLinkPreview() {
+    ++this.linkRevision
+    this.state.linkPreview = null
     this.notify()
   }
 
@@ -238,7 +250,7 @@ export class ReaderSession {
 
   setPage(index) {
     ++this.linkRevision
-    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false })
+    Object.assign(this.state, { anchorTarget: null, linkUnavailable: false, linkPreview: null })
     const count = this.state.result?.pages.length ?? 0
     this.state.pageIndex = Math.max(0, Math.min(Math.max(0, count - 1), index))
     this.notify()

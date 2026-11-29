@@ -33,3 +33,4 @@
 ::highlight(reader-narration) { background: rgb(255 204 0 / 0.45); }
 ::highlight(reader-pdf-search) { background: rgb(255 128 0 / 0.55); }
 .reader__pdf-text ::selection { background: rgb(0 100 255 / 0.3); }
+.reader__link-preview p { white-space: pre-wrap; max-height: 12rem; overflow: auto; }
