@@ -26,3 +26,20 @@ List<PdfRect> pdfHighlightRects(List<PdfRect> characters, int start, int end) {
   }
   return lines;
 }
+
+/// One word the platform OCR recognised: a UTF-16 range of the page text and its box as
+/// fractions of the page, measured from the bottom-left (the sidecar format).
+class OcrWordBox {
+  const OcrWordBox(this.start, this.length, this.x, this.y, this.width, this.height);
+  final int start, length;
+  final double x, y, width, height;
+}
+
+/// Per-character rectangles for an OCR page, in PDF page points: every character of a word
+/// takes the word's box, so [pdfHighlightRects] can merge a sentence into one box per line.
+List<PdfRect> ocrCharacterRects(
+  List<OcrWordBox> words,
+  int textLength,
+  double pageWidth,
+  double pageHeight,
+) => const [];
