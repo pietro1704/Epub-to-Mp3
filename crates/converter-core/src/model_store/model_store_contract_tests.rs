@@ -422,3 +422,31 @@ fn inspection_treats_an_invalid_receipt_as_corrupted_without_exposing_paths() {
     assert_eq!(inspection.installed_bytes, None);
     assert!(store.is_manifest_installed(&manifest).unwrap());
 }
+
+// The Models screen takes one snapshot per catalogue language, and each one inspects every model.
+#[test]
+fn inspecting_an_unchanged_model_again_does_not_rehash_it() {
+    let root = tempfile::tempdir().unwrap();
+    let store = ModelStore::new(root.path());
+    let (manifest, artifacts) = inspection_manifest();
+    let directory = root.path().join(&manifest.model_id);
+    std::fs::create_dir_all(&directory).unwrap();
+    for (name, bytes) in &artifacts {
+        std::fs::write(directory.join(name), bytes).unwrap();
+    }
+    write_inspection_metadata(&directory, &manifest, "current-revision");
+    // A file written this instant is never trusted from memory.
+    std::thread::sleep(std::time::Duration::from_millis(1_100));
+    let hashed = || model_inspection::HASHED_FILES.with(std::cell::Cell::get);
+    let state = || store.inspect_manifest(&manifest).unwrap().state;
+
+    let before = hashed();
+    for _ in 0..40 {
+        assert_eq!(state(), InstalledModelState::Verified);
+    }
+    assert_eq!(hashed() - before, artifacts.len());
+
+    let same_length = vec![b'x'; artifacts[0].1.len()];
+    std::fs::write(directory.join(artifacts[0].0), same_length).unwrap();
+    assert_eq!(state(), InstalledModelState::Corrupted);
+}

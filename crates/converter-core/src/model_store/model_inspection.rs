@@ -270,7 +270,14 @@ fn open_scoped_file(root: &Path, relative: &Path) -> ScopedFile {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static HASHED_FILES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn hash_file(mut file: File) -> std::io::Result<(String, u64)> {
+    #[cfg(test)]
+    HASHED_FILES.with(|count| count.set(count.get() + 1));
     let mut digest = Sha256::new();
     let mut bytes = 0u64;
     let mut buffer = [0u8; 8192];
