@@ -257,7 +257,8 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2, wait: FIRST_PDF_WAIT
+    assert_pdf_ready
+    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2
     assert_selector ".reader__pdf-page canvas", count: 2
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
@@ -269,7 +270,8 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
+    assert_pdf_ready
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
     assert_selector ".reader__chapters button"
     page.execute_script("document.addEventListener('reader:listen', (event) => { window.listened = event.detail })")
 
@@ -356,7 +358,8 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
+    assert_pdf_ready
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
     trace_pdf_turns
     find("[data-reader-target=search]").set("segunda")
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
@@ -378,7 +381,8 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
+    assert_pdf_ready
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
     client, scroll = page.evaluate_script("(() => { const pdf = document.querySelector('[data-reader-target=pdf]'); return [pdf.clientWidth, pdf.scrollWidth] })()")
     assert_operator scroll, :<=, client, "the page is cut at the right edge"
   end
@@ -401,6 +405,22 @@ class ReaderSystemTest < ApplicationSystemTestCase
     JS
     assert_operator height, :<=, viewport
     assert_in_delta 10, height / width, 0.1
+  end
+
+  # The PDF reader says how far it got, so a test never guesses from the first element drawn
+  # and a failure says where the reader stopped.
+  def assert_pdf_ready
+    return if has_selector?("[data-reader-target=pdf][data-pdf-state=ready]", wait: FIRST_PDF_WAIT)
+
+    stopped = page.evaluate_script(<<~JS)
+      (() => {
+        const pdf = document.querySelector("[data-reader-target=pdf]")
+        return { state: pdf?.dataset.pdfState ?? null, hidden: pdf?.hidden, pages: pdf?.children.length,
+          error: document.querySelector("[data-reader-target=errorDetail]")?.textContent ?? "",
+          visibility: document.visibilityState }
+      })()
+    JS
+    flunk "the PDF reader did not become ready: #{stopped.inspect}"
   end
 
   # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
