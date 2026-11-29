@@ -76,14 +76,16 @@ Map<String, Style> bySpecificity(Map<String, Style> styles) {
 /// so text under a `font-variant: small-caps` rule becomes capitals, lowercase ones at 80%
 /// (as the Apple reader does).
 String withSmallCaps(String html, String? css) {
-  if (css == null || !css.toLowerCase().contains('small-caps')) return html;
+  final inline = RegExp(r'font-variant\s*:\s*small-caps', caseSensitive: false);
+  final inCss = css != null && css.toLowerCase().contains('small-caps');
+  if (!inCss && !inline.hasMatch(html)) return html;
   final rule = RegExp(
     r'([^{}]+)\{[^}]*font-variant\s*:\s*small-caps[^}]*\}',
     caseSensitive: false,
   );
   final fragment = html_parser.parseFragment(html);
   final marked = <dom.Element>{};
-  for (final match in rule.allMatches(css)) {
+  for (final match in rule.allMatches(css ?? '')) {
     for (final raw in match.group(1)!.split(',')) {
       final selector = raw.trim();
       if (selector.isEmpty || selector.startsWith('@')) continue;
@@ -93,6 +95,10 @@ String withSmallCaps(String html, String? css) {
         // A selector the parser does not support stays unstyled.
       }
     }
+  }
+  // A style attribute (the book's own, or one inside the chapter) is not in the sheet.
+  for (final element in fragment.querySelectorAll('[style]')) {
+    if (inline.hasMatch(element.attributes['style'] ?? '')) marked.add(element);
   }
   if (marked.isEmpty) return html;
   final lower = RegExp(r'[^\p{Lu}\P{L}]+', unicode: true);
@@ -203,9 +209,10 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     final rawCss = css == null
         ? null
         : withoutPercentHeights(css!.replaceFirst('\uFEFF', ''));
+    final smallCapsHtml = withSmallCaps(html, rawCss);
     final (pageHtml, bookCss) = rawCss == null
-        ? (html, null)
-        : inlineStylesAsRules(withSmallCaps(html, rawCss), rawCss);
+        ? (smallCapsHtml, null)
+        : inlineStylesAsRules(smallCapsHtml, rawCss);
     final sourceStyles = bookCss == null
         ? <String, Style>{}
         : Style.fromCss(bookCss, null);
