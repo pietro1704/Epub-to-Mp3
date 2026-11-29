@@ -117,13 +117,19 @@ extension MacAppKitRootControllerTests {
             let file = try AVAudioFile(forWriting: audioURL, settings: format.settings)
             try file.write(from: buffer)
         }
-        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)), location: .standard)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)), location: ReaderLocation(defaults: defaults))
         defer { player.stop() }
         // Prevent launch restoration from replacing the fixture with the
         // listener's real persisted audiobook while this test is suspended.
-        standard.set(suiteName, forKey: readerKey)
+        // The reader position lives in the test's own suite: controllers left by other
+        // classes in the same process write the shared one at any time.
+        defaults.set(suiteName, forKey: readerKey)
+        defaults.set(suiteName, forKey: playbackKey)
+        defaults.set(0.0, forKey: ratioKey)
+        // An open reader always publishes its chapter. Without it no playback anchor is kept, and
+        // this test only passed where an earlier run had left the key in the shared defaults.
+        defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
         standard.set(suiteName, forKey: playbackKey)
-        standard.set(0.0, forKey: ratioKey)
         let root = MacAppKitRootController(
             settings: AppSettings(defaults: defaults),
             library: LibraryStore(defaults: defaults, defaultsKey: "library"),
