@@ -114,6 +114,18 @@ class EspeakIncrementalPackagingTest < Minitest::Test
     assert_equal before, File.read(File.join(@destination, 'phontab'))
   end
 
+  def test_only_shipped_language_dictionaries_reach_the_app
+    shipped = %w[pt en es it fr de la el grc].map { |language| "#{language}_dict" }
+    (shipped + %w[ru_dict cmn_dict]).each { |name| File.write(File.join(@source, name), name) }
+    bundle_success
+    assert_equal shipped.sort, Dir.children(@destination).grep(/_dict\z/).sort
+    assert_includes bundle_success, 'preserved existing resources'
+    File.write(File.join(@destination, 'ru_dict'), 'stale')
+    bundle_success
+    refute File.exist?(File.join(@destination, 'ru_dict'))
+    assert File.exist?(File.join(@source, 'ru_dict')), 'The host data must stay complete'
+  end
+
   def test_disabled_piper_does_not_create_resources
     FileUtils.remove_entry(@source)
     _output, error, status = bundle('CONVERTER_FFI_ENABLE_PIPER' => '0')

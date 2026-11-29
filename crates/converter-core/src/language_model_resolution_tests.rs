@@ -165,7 +165,8 @@ fn catalog_languages_are_sorted_distinct_base_tags_with_models() {
 
 #[test]
 fn catalog_languages_carry_the_shared_popularity_rank() {
-    let languages = catalog_languages(ModelPlatform::Macos, None);
+    // Linux keeps the whole catalog, including languages outside the popularity list.
+    let languages = catalog_languages(ModelPlatform::Linux, None);
     let rank = |tag: &str| {
         languages
             .iter()

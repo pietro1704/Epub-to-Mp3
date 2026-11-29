@@ -72,6 +72,8 @@ struct ModelsByLanguageViewState: Sendable, Equatable {
                 .filter { entry in entry.languageEvidence.routingTags.contains { SpeechPreferences.languageKey($0) == key } }
                 // The "piper-default" alias is a catalog placeholder, not a voice.
                 .filter { $0.identity.modelID != "piper-default" }
+                // The app ships no phoneme data for these; an installed one stays listed so it can be removed.
+                .filter { !$0.compatibility.reasons.contains("missing_phoneme_data") || $0.installation.state == .installed }
             var rows = entries.compactMap { row(for: $0, chosen: chosen, allowOnlineFallback: allowOnlineFallback) }
                 // Low voices appear only on request; hiding never drops the voice the listener chose.
                 .filter { showLowQuality || !$0.isExplicitOnly || $0.isChosen }
