@@ -76,4 +76,58 @@ void main() {
     );
     expect(seen, ['3/2', '5/2']);
   });
+
+  // Parity with Apple #1932: pages stored by an earlier build have text but no word boxes; they are
+  // read again in the background, once each, and only the boxes are written.
+  test('reads again, once, the stored pages that have no word boxes', () async {
+    File('$pdf.ocr.json').writeAsStringSync(
+      jsonEncode({
+        'pages': {'2': 'gato dorme', '3': 'outra'},
+        'words': {
+          '3': [
+            {'start': 0, 'length': 5, 'x': 0, 'y': 0, 'width': 1, 'height': 1},
+          ],
+        },
+      }),
+    );
+    final again = <String>[];
+    final preparer = PdfOcrPreparer(
+      listPages: (_) async => [2, 3],
+      recognize: (_, _) async => null,
+      store: (_, _, _) async {},
+      rebox: (_, page, text) async => again.add('$page:$text'),
+    );
+    expect(await preparer.reboxMissing(pdf), 1);
+    expect(again, ['2:gato dorme']);
+    expect(await preparer.reboxMissing(pdf), 0);
+    expect(again.length, 1);
+  });
+
+  test('words recognised again are aligned to the stored text', () {
+    final json = PdfOcrPreparer.alignWords(
+      jsonEncode([
+        {
+          'start': 0,
+          'length': 4,
+          'x': 0.1,
+          'y': 0.2,
+          'width': 0.1,
+          'height': 0.1,
+        },
+        {
+          'start': 5,
+          'length': 5,
+          'x': 0.3,
+          'y': 0.2,
+          'width': 0.1,
+          'height': 0.1,
+        },
+      ]),
+      'gato dorme',
+      'O gato dorme',
+    );
+    final words = (jsonDecode(json) as List).cast<Map>();
+    expect(words.map((w) => w['start']), [2, 7]);
+    expect(words.map((w) => w['length']), [4, 5]);
+  });
 }
