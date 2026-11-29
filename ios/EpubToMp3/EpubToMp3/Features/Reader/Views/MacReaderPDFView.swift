@@ -31,13 +31,7 @@ final class MacReaderPDFView: PDFView {
         return (document, false, hasText || !PdfOcrPreparer.storedText(url).isEmpty)
     }
 
-    /// Takes seconds for a long book. Reads its own copy of the file, not the document on screen.
-    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? {
-        // Rust supplies the same native text used for narration.
-        guard let document = PDFDocument(url: url),
-              let metadata = try? ConverterFFIAdapter().openBook(at: url).metadataJSON else { return nil }
-        return try? PDFReadingAudioMap(metadata: metadata, pageTexts: PDFReadingAudioMap.pageTexts(of: document))
-    }
+    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? { PDFReadingAudioMap.read(url) }
 
     var isMappingNarration = false
     /// A Listen asked for while the map was being built.

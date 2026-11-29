@@ -152,6 +152,22 @@ extension PDFReadingAudioMap {
         }
     }
 
+    /// Reads the narration text and the page texts of a PDF, the two inputs of the map.
+    static func readInputs(metadata: () -> Data?, pageTexts: () -> [String]) -> (metadata: Data?, pageTexts: [String]) {
+        (metadata(), pageTexts())
+    }
+
+    /// Takes seconds for a long book. Reads its own copy of the file, so it can run off the main thread
+    /// while the shown document is in use.
+    static func read(_ url: URL) -> PDFReadingAudioMap? {
+        guard let document = PDFDocument(url: url) else { return nil }
+        // Rust supplies the same native text used for narration.
+        let inputs = readInputs(metadata: { try? ConverterFFIAdapter().openBook(at: url).metadataJSON },
+                                pageTexts: { Self.pageTexts(of: document) })
+        guard let metadata = inputs.metadata else { return nil }
+        return try? PDFReadingAudioMap(metadata: metadata, pageTexts: inputs.pageTexts)
+    }
+
     /// The position in `page.string` of the text touched at `point` (page space).
     /// `characterIndex(at:)` drifts from `page.string` line by line; a word's range does not.
     static func character(at point: CGPoint, on page: PDFPage) -> Int? {
