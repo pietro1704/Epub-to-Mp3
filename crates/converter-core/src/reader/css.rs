@@ -177,6 +177,7 @@ fn allowed_property(property: &str) -> bool {
             | "font-size"
             | "font-style"
             | "font-variant"
+            | "font-variant-caps"
             | "font-weight"
             | "line-height"
             | "letter-spacing"
