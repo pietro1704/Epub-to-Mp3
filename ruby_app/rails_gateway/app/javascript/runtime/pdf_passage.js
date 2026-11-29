@@ -86,8 +86,10 @@ function partsOf(origin, start, length) {
 export function textFromPage(items, text) {
   const chapter = fold(text)
   // A page may open with a running header or page number the narration leaves out.
-  for (let first = 0; first < Math.min(items.length, 5); first++) {
-    const lead = fold(items.slice(first).join(" ")).value.slice(0, ANCHOR)
+  // A recognised scan is a single item, so lines are what gets skipped.
+  const lines = items.flatMap((item) => item.split("\n")).filter((line) => line.trim())
+  for (let first = 0; first < Math.min(lines.length, 5); first++) {
+    const lead = fold(lines.slice(first).join(" ")).value.slice(0, ANCHOR)
     if (lead.length < Math.min(ANCHOR, 8)) continue
     const found = chapter.value.indexOf(lead)
     if (found >= 0) return text.slice(chapter.offsets[found])
