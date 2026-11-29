@@ -1,6 +1,8 @@
 // Parity with the Apple PDFReadingAudioMap: pages of the PDF viewer are placed on the
 // narration axis of the shared Rust chapters, so listening can start at a page.
 
+import 'dart:async';
+
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
@@ -18,6 +20,24 @@ void main() {
   group(
     'with the converter library',
     () {
+      test('a long PDF is mapped without holding the UI isolate', () async {
+        final texts = [
+          for (var page = 0; page < 1000; page++)
+            'Pagina $page conta uma parte diferente da historia narrada.',
+        ];
+        var ticks = 0;
+        final timer = Timer.periodic(
+          const Duration(milliseconds: 1),
+          (_) => ticks++,
+        );
+        final map = await buildPdfReadingAudioMap([
+          _chapter(0, texts.join(' '), 1),
+        ], texts);
+        timer.cancel();
+        expect(ticks, greaterThan(0));
+        expect(map.anchor(999), isNotNull);
+      });
+
       test('each page maps to its start inside the chapter text', () {
         final chapter = _chapter(0, '$_p1 $_p2 $_p3', 1);
         final map = PdfReadingAudioMap([chapter], [_p1, _p2, _p3]);
