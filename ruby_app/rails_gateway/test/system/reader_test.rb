@@ -373,6 +373,16 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_no_selector ".reader__pdf-text [data-found]"
   end
 
+  test "a PDF page fits the reader width" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
+    client, scroll = page.evaluate_script("(() => { const pdf = document.querySelector('[data-reader-target=pdf]'); return [pdf.clientWidth, pdf.scrollWidth] })()")
+    assert_operator scroll, :<=, client, "the page is cut at the right edge"
+  end
+
   test "a tall title page picture fits one screen and keeps its shape" do
     visit root_path
     click_button "Use sample book"
