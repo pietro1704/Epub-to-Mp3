@@ -160,7 +160,9 @@ fn catalog_languages_are_sorted_distinct_base_tags_with_models() {
     sorted.dedup();
     assert_eq!(tags, sorted);
     assert!(tags.contains(&"pt") && tags.contains(&"en"));
-    assert!(languages.iter().all(|language| language.model_count > 0));
+    // Only a language whose voices the Apple apps hide may list no model.
+    assert!(languages.iter().all(|language| language.model_count > 0
+        || !crate::model_catalog::APPLE_PHONEME_LANGUAGES.contains(&language.tag.as_str())));
 }
 
 #[test]
