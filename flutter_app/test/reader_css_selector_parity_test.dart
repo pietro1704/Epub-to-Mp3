@@ -38,6 +38,7 @@ double _left(WidgetTester tester, String text) =>
 
 void main() {
   smallCapsTests();
+  marginInlineTests();
   testWidgets('p.class rule applies to that paragraph only', (tester) async {
     await _show(
       tester,
@@ -69,6 +70,41 @@ void main() {
     );
     expect(_left(tester, 'noted') - _left(tester, 'after'), greaterThan(40));
     expect((_left(tester, 'divtext') - _left(tester, 'after')).abs(), lessThan(1));
+  });
+}
+
+void marginInlineTests() {
+  testWidgets('a wrapper margin-left indents its paragraph (Apple #1951)', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><div class="epi"><p>epigraph</p></div>',
+      '.epi { margin-left: 50px; }',
+    );
+    expect(_left(tester, 'epigraph') - _left(tester, 'plain'), greaterThan(40));
+  });
+
+  testWidgets('a paragraph own margin-left indents its first line', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><p class="in">indented</p>',
+      '.in { margin-left: 30px; }',
+    );
+    expect(_left(tester, 'indented') - _left(tester, 'plain'), greaterThan(20));
+  });
+
+  testWidgets('an inline style beats a publisher p.class rule (Apple #1952)', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><p class="flush" style="margin-left: 0">flushed</p>',
+      'p.flush { margin-left: 60px; }',
+    );
+    expect(_left(tester, 'flushed') - _left(tester, 'plain'), lessThan(5));
   });
 }
 

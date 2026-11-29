@@ -35,12 +35,34 @@ Color readerLinkColor(Color background) {
   return dark ? Colors.white : Colors.black;
 }
 
+const inlineStyleClass = 'reader-inline-';
+
+/// flutter_html ranks selector rules above a `style` attribute, so a publisher `p.flush` beat
+/// `style="text-indent: 0"`. Each inline style becomes a class rule that [bySpecificity] ranks
+/// last, as a style attribute does in a browser. Returns the rewritten (html, css).
+(String, String) inlineStylesAsRules(String html, String css) {
+  if (!html.contains('style=')) return (html, css);
+  final fragment = html_parser.parseFragment(html);
+  final rules = StringBuffer();
+  var n = 0;
+  for (final element in fragment.querySelectorAll('[style]')) {
+    final declarations = element.attributes['style']!;
+    if (declarations.trim().isEmpty) continue;
+    final name = '$inlineStyleClass${n++}';
+    element.classes.add(name);
+    rules.writeln('.$name { $declarations }');
+  }
+  if (n == 0) return (html, css);
+  return (fragment.outerHtml, '$css\n$rules');
+}
+
 /// Orders selectors so a more specific rule is applied later and wins (element, then class,
 /// then element.class), keeping source order within the same specificity.
 Map<String, Style> bySpecificity(Map<String, Style> styles) {
-  int weight(String selector) =>
-      '.'.allMatches(selector).length * 10 +
-      (RegExp(r'^[a-zA-Z]').hasMatch(selector) ? 1 : 0);
+  int weight(String selector) => selector.startsWith('.$inlineStyleClass')
+      ? 1000
+      : '.'.allMatches(selector).length * 10 +
+            (RegExp(r'^[a-zA-Z]').hasMatch(selector) ? 1 : 0);
   final entries = styles.entries.toList();
   final order = {for (var i = 0; i < entries.length; i++) entries[i].key: i};
   entries.sort((a, b) {
@@ -178,16 +200,19 @@ class ReaderHtmlChapterContent extends StatelessWidget {
           ? headingStyle.fontFamily
           : null,
     );
-    final bookCss = css == null
+    final rawCss = css == null
         ? null
         : withoutPercentHeights(css!.replaceFirst('\uFEFF', ''));
+    final (pageHtml, bookCss) = rawCss == null
+        ? (html, null)
+        : inlineStylesAsRules(withSmallCaps(html, rawCss), rawCss);
     final sourceStyles = bookCss == null
         ? <String, Style>{}
         : Style.fromCss(bookCss, null);
     return Html(
       data: bookCss == null
-          ? svgPicturesAsImages(html)
-          : '<style>$bookCss</style>${svgPicturesAsImages(withSmallCaps(html, bookCss))}',
+          ? svgPicturesAsImages(pageHtml)
+          : '<style>$bookCss</style>${svgPicturesAsImages(pageHtml)}',
       onLinkTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
         // flutter_html converts `em` only for elements with children, so the empty `hr` kept
