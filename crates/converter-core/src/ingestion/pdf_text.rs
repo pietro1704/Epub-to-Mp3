@@ -4,6 +4,13 @@ use crate::epub::{Book, Chapter};
 use crate::toc::TocItem;
 use pdf_extract::{decode_text_string, Document, Object, PlainTextOutput};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+/// Page extraction is CPU bound; more threads than this cost memory on phones for little time.
+const MAX_EXTRACTION_THREADS: usize = 4;
+/// Pages extracted between two cancellation checks.
+const EXTRACTION_BATCH: usize = 32;
 
 /// A page needs this many non-space characters to count as having a text layer.
 const MIN_READABLE_CHARS: usize = 20;
@@ -29,8 +36,40 @@ impl PageOcr for RecordPages {
 }
 
 /// `work` applied to every item, with the results in the order of the items.
+/// Uses a few threads where the platform has them.
 fn map_in_order<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    items.iter().map(work).collect()
+    let workers = if cfg!(target_arch = "wasm32") {
+        1
+    } else {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(MAX_EXTRACTION_THREADS)
+            .min(items.len())
+    };
+    if workers < 2 {
+        return items.iter().map(work).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let done = Mutex::new(Vec::with_capacity(items.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some(item) = items.get(index) else {
+                    break;
+                };
+                let result = work(item);
+                done.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((index, result));
+            });
+        }
+    });
+    let mut done = done
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    done.sort_unstable_by_key(|(index, _)| *index);
+    done.into_iter().map(|(_, result)| result).collect()
 }
 
 pub struct PdfTextIngestion;
@@ -107,53 +146,63 @@ impl PdfTextIngestion {
         let mut skipped_pages = 0usize;
         let mut drawn_without_text = false;
         let mut readable_pages = 0usize;
-        for (number, page_id) in &pages {
+        let numbered: Vec<_> = pages.iter().collect();
+        for batch in numbered.chunks(EXTRACTION_BATCH) {
             if cancelled() {
                 return Err(IngestionError::Cancelled);
             }
-            let mut page = String::new();
-            // One page the extractor cannot read (an image or form-only page, damaged
-            // content) is skipped and counted; it never rejects the rest of the book.
-            let extracted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                pdf_extract::output_doc_page(&doc, &mut PlainTextOutput::new(&mut page), *number)
-            }));
-            let unreadable = !matches!(extracted, Ok(Ok(_)));
-            if unreadable {
-                // A page that shows text but cannot be extracted is damage, not an image.
-                if page_shows_text(&doc, *page_id) {
-                    return Err(extraction_error("malformed or unsupported PDF content"));
+            let extracted = map_in_order(batch, |(number, _)| {
+                let mut page = String::new();
+                // One page the extractor cannot read (an image or form-only page, damaged
+                // content) is skipped and counted; it never rejects the rest of the book.
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    pdf_extract::output_doc_page(
+                        &doc,
+                        &mut PlainTextOutput::new(&mut page),
+                        **number,
+                    )
+                }));
+                (page, matches!(result, Ok(Ok(_))))
+            });
+            for (&(number, page_id), (mut page, readable)) in batch.iter().zip(extracted) {
+                let unreadable = !readable;
+                if unreadable {
+                    // A page that shows text but cannot be extracted is damage, not an image.
+                    if page_shows_text(&doc, *page_id) {
+                        return Err(extraction_error("malformed or unsupported PDF content"));
+                    }
+                    page.clear();
                 }
-                page.clear();
-            }
-            page = normalize_page(page.trim());
-            if page.trim().is_empty() {
-                let drawn = unreadable || has_drawn_content(&doc, *page_id).unwrap_or(true);
-                if drawn {
-                    if let Some(recognized) = ocr
-                        .and_then(|ocr| ocr.recognize(*number))
-                        .map(|text| normalize_page(text.trim()))
-                        .filter(|text| !text.is_empty())
-                    {
-                        page = recognized;
+                page = normalize_page(page.trim());
+                if page.trim().is_empty() {
+                    let drawn = unreadable || has_drawn_content(&doc, *page_id).unwrap_or(true);
+                    if drawn {
+                        if let Some(recognized) = ocr
+                            .and_then(|ocr| ocr.recognize(*number))
+                            .map(|text| normalize_page(text.trim()))
+                            .filter(|text| !text.is_empty())
+                        {
+                            page = recognized;
+                        }
+                    }
+                    if page.trim().is_empty() {
+                        // Covers, figures and blank pages have nothing to narrate: skip and count.
+                        skipped_pages += 1;
+                        drawn_without_text |= drawn;
                     }
                 }
-                if page.trim().is_empty() {
-                    // Covers, figures and blank pages have nothing to narrate: skip and count.
-                    skipped_pages += 1;
-                    drawn_without_text |= drawn;
+                if page.chars().filter(|c| !c.is_whitespace()).count() >= MIN_READABLE_CHARS {
+                    readable_pages += 1;
+                } else if !page.trim().is_empty() {
+                    // A stray mark on a scanned page is not a text layer.
+                    drawn_without_text |= has_drawn_content(&doc, *page_id).unwrap_or(true);
                 }
+                total = total.saturating_add(page.len());
+                if total > 32 * 1024 * 1024 {
+                    return Err(invalid("PDF extracted text exceeds the 32 MiB limit"));
+                }
+                text.push(page);
             }
-            if page.chars().filter(|c| !c.is_whitespace()).count() >= MIN_READABLE_CHARS {
-                readable_pages += 1;
-            } else if !page.trim().is_empty() {
-                // A stray mark on a scanned page is not a text layer.
-                drawn_without_text |= has_drawn_content(&doc, *page_id).unwrap_or(true);
-            }
-            total = total.saturating_add(page.len());
-            if total > 32 * 1024 * 1024 {
-                return Err(invalid("PDF extracted text exceeds the 32 MiB limit"));
-            }
-            text.push(page);
         }
         // A scan with an OCR artefact or two per page has pages, but nothing to narrate.
         let nearly_textless = text.len() >= MIN_PAGES_FOR_SCAN_CHECK
