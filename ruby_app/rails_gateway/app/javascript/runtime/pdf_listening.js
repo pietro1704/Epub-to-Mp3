@@ -1,4 +1,4 @@
-import { firstPage, locatePassage, textFromPage } from "runtime/pdf_passage"
+import { findInPages, firstPage, locatePassage, textFromPage } from "runtime/pdf_passage"
 
 export { firstPage }
 
@@ -47,8 +47,13 @@ export class PdfListening {
     return locatePassage(this.pages, playback.segmentText, from, next === null ? Infinity : Math.max(next, from + 1))
   }
 
+  find(query) { return findInPages(this.pages, query) }
+
   isVisible(match) { return Boolean(match?.some((part) => this.visible.includes(part.page))) }
 
-  /** A scroll request for the view; the id tells a repeated request from a handled one. */
-  reveal(page) { return { page, id: ++this.revealId } }
+  /**
+   * A scroll request for the view; the id tells a repeated request from a handled one.
+   * `target` is what to bring into view: the narration (default), a search match or the page top.
+   */
+  reveal(page, target = "narration") { return { page, target, id: ++this.revealId } }
 }

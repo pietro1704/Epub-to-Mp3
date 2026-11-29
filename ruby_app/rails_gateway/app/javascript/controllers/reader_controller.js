@@ -20,8 +20,12 @@ export default class extends Controller {
   disconnect() { this.unsubscribe?.(); if (this.dialogTarget.open) this.dialogTarget.close() }
 
   selectChapter(event) { readerSession.selectChapter(event.currentTarget.dataset.chapterIndex) }
-  previous() { readerSession.setPage(readerSession.state.pageIndex - 1) }
-  next() { readerSession.setPage(readerSession.state.pageIndex + 1) }
+  previous() { this.turn(-1) }
+  next() { this.turn(1) }
+  turn(delta) {
+    if (readerSession.state.pdf) readerSession.turnPdfPage(delta)
+    else readerSession.setPage(readerSession.state.pageIndex + delta)
+  }
   search() { readerSession.search(this.searchTarget.value) }
   previousMatch() { readerSession.moveMatch(-1) }
   nextMatch() { readerSession.moveMatch(1) }
@@ -102,10 +106,11 @@ export default class extends Controller {
 
   followPdf(state) {
     paintPdfPassage(this.pdfTarget, state.pdfMatch)
+    paintPdfPassage(this.pdfTarget, state.pdfSearch?.match, "found")
     const reveal = state.pdfReveal
     // A page not drawn yet is revealed on the render that follows its drawing.
     if (!reveal || reveal.id === this.revealedPdf) return
-    if (revealPdfPage(this.pdfTarget, reveal.page)) this.revealedPdf = reveal.id
+    if (revealPdfPage(this.pdfTarget, reveal.page, reveal.target)) this.revealedPdf = reveal.id
   }
 
   render(state) {
@@ -117,6 +122,7 @@ export default class extends Controller {
       this.openedBookId = null
       this.pdfFile = null
       paintPdfPassage(this.pdfTarget, null)
+      paintPdfPassage(this.pdfTarget, null, "found")
       this.pdfTarget.replaceChildren()
       return
     }
@@ -135,11 +141,12 @@ export default class extends Controller {
     this.syncChapters(state)
     const chapter = state.chapters.find((chapter) => chapter.index === state.chapterIndex)
     this.chapterNameTarget.textContent = chapter?.name ?? ""
-    const total = state.result?.pages.length ?? 0
-    this.pageLabelTarget.textContent = this.format(this.pageValue, { current: total ? state.pageIndex + 1 : 0, total })
-    this.previousTarget.disabled = state.phase !== "ready" || state.pageIndex <= 0
-    this.nextTarget.disabled = state.phase !== "ready" || state.pageIndex >= total - 1
-    const matches = state.result?.searchMatches.length ?? 0
+    const total = state.pdf ? state.pdfPageCount : state.result?.pages.length ?? 0
+    const position = state.pdf ? state.pdfPage - 1 : state.pageIndex
+    this.pageLabelTarget.textContent = this.format(this.pageValue, { current: total ? position + 1 : 0, total })
+    this.previousTarget.disabled = state.phase !== "ready" || position <= 0
+    this.nextTarget.disabled = state.phase !== "ready" || position >= total - 1
+    const matches = (state.pdf ? state.pdfSearch?.total : state.result?.searchMatches.length) ?? 0
     this.matchesTarget.textContent = this.format(this.matchesValue, { current: state.matchIndex < 0 ? 0 : state.matchIndex + 1, total: matches })
     this.previousMatchTarget.disabled = this.nextMatchTarget.disabled = !matches || state.phase !== "ready"
     if (this.searchTarget.value !== state.query) this.searchTarget.value = state.query
@@ -161,7 +168,7 @@ export default class extends Controller {
       this.openedBookId = state.bookId
       if (!state.modal) {
         this.element.scrollIntoView({ block: "start" })
-        this.articleTarget.focus({ preventScroll: true })
+        ;(state.pdf ? this.pdfTarget : this.articleTarget).focus({ preventScroll: true })
       }
     }
   }

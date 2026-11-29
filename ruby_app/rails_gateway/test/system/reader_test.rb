@@ -286,13 +286,83 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_pdf_scroll { |top| top.positive? }
   end
 
-  def assert_pdf_scroll
+  def assert_pdf_scroll(message = nil)
+    top = nil
     page.document.synchronize(Capybara.default_max_wait_time, errors: [ Minitest::Assertion ]) do
-      assert yield(page.evaluate_script("document.querySelector('[data-reader-target=pdf]').scrollTop"))
+      top = page.evaluate_script("document.querySelector('[data-reader-target=pdf]').scrollTop")
+      assert yield(top)
     end
+  rescue Minitest::Assertion
+    flunk "PDF scrollTop is #{top}#{"; #{message.call}" if message}"
   end
 
-  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
+  # The search field keeps focus after typing, so the PDF takes it first, as a click or Tab would.
+  def press_on_pdf(name, key)
+    page.execute_script(<<~JS)
+      window.pdfKeys = []
+      const pdf = document.querySelector("[data-reader-target=pdf]")
+      pdf.addEventListener("keydown", (event) => window.pdfKeys.push(event.key), { once: true })
+      pdf.focus({ preventScroll: true })
+    JS
+    assert page.evaluate_script("document.activeElement.matches('[data-reader-target=pdf]')"), "the PDF takes focus"
+    page.driver.browser.keyboard.type(key)
+    assert_equal [ name ], page.evaluate_script("window.pdfKeys")
+  end
+
+  # Records what an arrow key does to the PDF, for the failure message of a page turn.
+  def trace_pdf_turns
+    page.execute_script(<<~JS)
+      const pdf = document.querySelector("[data-reader-target=pdf]")
+      const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")
+      window.pdfWrites = []
+      window.pdfHandled = []
+      Object.defineProperty(pdf, "scrollTop", {
+        configurable: true,
+        get() { return scrollTop.get.call(this) },
+        set(value) { window.pdfWrites.push(Math.round(value)); scrollTop.set.call(this, value) },
+      })
+      window.addEventListener("keydown", (event) => window.pdfHandled.push(`${event.key}:${event.defaultPrevented}`))
+    JS
+  end
+
+  def pdf_turn_state
+    page.evaluate_script(<<~JS)
+      (() => {
+        const pdf = document.querySelector("[data-reader-target=pdf]")
+        const active = document.activeElement
+        return JSON.stringify({
+          scrollTop: pdf.scrollTop, scrollHeight: pdf.scrollHeight, clientHeight: pdf.clientHeight,
+          writes: window.pdfWrites, keysHandled: window.pdfHandled,
+          active: `${active.tagName} ${active.dataset.readerTarget ?? ""}`,
+          label: document.querySelector("[data-reader-target=pageLabel]").textContent,
+          pages: Array.from(pdf.children, (page) => [page.dataset.page, Math.round(page.getBoundingClientRect().top - pdf.getBoundingClientRect().top)]),
+        })
+      })()
+    JS
+  end
+
+  test "a PDF is searched with next and previous, and the arrow keys turn its pages" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    find("[data-reader-target=search]").set("segunda")
+    assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
+    assert_selector "[data-reader-target=matches]", text: /1\D+1/
+    assert_pdf_scroll { |top| top.positive? }
+    # The search left the match's page on screen, so that is the page the arrows turn from.
+    assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
+    trace_pdf_turns
+    press_on_pdf("ArrowLeft", :left)
+    assert_pdf_scroll(-> { pdf_turn_state }) { |top| top < 100 }
+    assert_selector "[data-reader-target=pageLabel]", text: /1\D+2/
+    press_on_pdf("ArrowRight", :right)
+    assert_pdf_scroll(-> { pdf_turn_state }) { |top| top > 100 }
+    find("[data-reader-target=search]").set("")
+    assert_no_selector ".reader__pdf-text [data-found]"
+  end
+
   test "a tall title page picture fits one screen and keeps its shape" do
     visit root_path
     click_button "Use sample book"
@@ -313,6 +383,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_in_delta 10, height / width, 0.1
   end
 
+  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
   def two_page_pdf(box: "0 0 300 200")
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",

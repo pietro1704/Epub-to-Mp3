@@ -9,7 +9,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
   const pdfjs = await import("pdfjs")
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
   container.replaceChildren()
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  const pdf = await task.promise
   try {
     for (let number = 1; number <= pdf.numPages && current(); number++) {
       const page = await pdf.getPage(number)
@@ -37,7 +38,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
       drawn(number, layer.textContentItemsStr)
     }
   } finally {
-    await pdf.destroy()
+    // pdf.js 6 releases a document through its loading task; the document proxy has no destroy().
+    await task.destroy()
   }
 }
 
@@ -56,11 +58,16 @@ export function visiblePdfPages(container) {
   return { pages, current }
 }
 
-const HIGHLIGHT = "reader-narration"
+/** Each highlight has its own CSS name and marks the spans it touches with its own attribute. */
+const HIGHLIGHTS = {
+  narration: { name: "reader-narration", mark: "narrated" },
+  found: { name: "reader-pdf-search", mark: "found" },
+}
 
-/** Paints a located passage over the text layer; spans it touches are marked `data-narrated`. */
-export function paintPdfPassage(container, match) {
-  for (const span of container.querySelectorAll("[data-narrated]")) delete span.dataset.narrated
+/** Paints a located passage over the text layer. */
+export function paintPdfPassage(container, match, kind = "narration") {
+  const { name, mark } = HIGHLIGHTS[kind]
+  for (const span of container.querySelectorAll(`[data-${mark}]`)) delete span.dataset[mark]
   const ranges = []
   for (const part of match ?? []) {
     const spans = container.querySelector(`.reader__pdf-page[data-page="${part.page}"]`)?.textDivs
@@ -68,7 +75,7 @@ export function paintPdfPassage(container, match) {
     for (let item = part.startItem; item <= part.endItem; item++) {
       const node = spans[item]?.firstChild
       if (!node) continue
-      spans[item].dataset.narrated = ""
+      spans[item].dataset[mark] = ""
       const range = document.createRange()
       range.setStart(node, item === part.startItem ? part.startOffset : 0)
       range.setEnd(node, item === part.endItem ? part.endOffset : node.length)
@@ -76,15 +83,15 @@ export function paintPdfPassage(container, match) {
     }
   }
   if (!globalThis.Highlight || !CSS.highlights) return
-  if (ranges.length) CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges))
-  else CSS.highlights.delete(HIGHLIGHT)
+  if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges))
+  else CSS.highlights.delete(name)
 }
 
-/** Scrolls only the PDF container, never the window, to the narrated text or the page top. */
-export function revealPdfPage(container, number) {
+/** Scrolls only the PDF container, never the window, to a highlight on the page or to its top. */
+export function revealPdfPage(container, number, kind = "narration") {
   const wrapper = container.querySelector(`.reader__pdf-page[data-page="${number}"]`)
   if (!wrapper?.textDivs) return false
-  const target = wrapper.querySelector("[data-narrated]")
+  const target = HIGHLIGHTS[kind] && wrapper.querySelector(`[data-${HIGHLIGHTS[kind].mark}]`)
   const top = (target ?? wrapper).getBoundingClientRect().top - container.getBoundingClientRect().top
   container.scrollTop += top - (target ? container.clientHeight / 3 : 0)
   return true
