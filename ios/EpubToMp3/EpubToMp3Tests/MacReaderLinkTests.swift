@@ -71,6 +71,41 @@ final class MacReaderLinkTests: XCTestCase {
         try assertAnchorIsVisibleAfterFollowingTheLink(layout: .paginated)
     }
 
+    /// The anchored element is chosen by its position, even when its text repeats in the chapter.
+    @MainActor
+    func testAnAnchorWithRepeatedTextLandsOnTheAnchoredOccurrence() throws {
+        for layout in [ReaderLayout.scrolling, .paginated] {
+            let filler = (1...60).map { "Filler paragraph \($0) follows the winding river through the quiet forest." }
+            let paragraphs = ["Ibid."] + filler + ["Ibid."] + filler + ["Ibid."]
+            let html = (["<p>Ibid.</p>"] + filler.map { "<p>\($0)</p>" } + ["<p><a id=\"second\"></a>Ibid.</p>"]
+                + filler.map { "<p>\($0)</p>" } + ["<p>Ibid.</p>"]).joined()
+            let harness = try linkHarness(destination: paragraphs, html: html)
+            harness.settings.readerLayout = layout
+            harness.controller.view.layoutSubtreeIfNeeded()
+            harness.showChapter(0)
+            harness.controller.view.layoutSubtreeIfNeeded()
+            let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#second"))
+            let window = hostingWindow(harness)
+            XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"))
+            try press(L10n.string("reader.link.goToPosition"), in: window)
+            harness.controller.view.layoutSubtreeIfNeeded()
+
+            XCTAssertEqual(harness.document.selectedChapter, 1)
+            guard harness.document.selectedChapter == 1 else { return }
+            let textView = harness.composition.textView
+            let text = textView.string as NSString
+            let first = text.range(of: "Ibid.")
+            let rest = NSRange(location: NSMaxRange(first), length: text.length - NSMaxRange(first))
+            let second = text.range(of: "Ibid.", range: rest)
+            XCTAssertNotEqual(second.location, NSNotFound)
+            let line = try XCTUnwrap(MacReaderTextLayout.lineRect(forCharacterAt: second.location, in: textView))
+            let visible = harness.composition.contentScrollView.contentView.bounds
+            XCTAssertTrue(visible.minY <= line.minY + 1 && line.maxY <= visible.maxY + 1,
+                          "anchor line \(line) is outside the viewport \(visible)")
+            window.contentView = nil
+        }
+    }
+
     @MainActor
     func testLinkWithoutADestinationShowsTheUnavailableNoticeAndStaysPut() throws {
         for target in ["missing.xhtml", "b.xhtml#nowhere"] {
@@ -156,7 +191,7 @@ final class MacReaderLinkTests: XCTestCase {
     }
 
     @MainActor
-    private func linkHarness() throws -> NativeReaderTestHarness {
+    private func linkHarness(destination custom: [String]? = nil, html customHTML: String? = nil) throws -> NativeReaderTestHarness {
         func chapter(_ index: Int, _ path: String, paragraphs: [String], html: String) -> EbookFulltext.Chapter {
             .init(index: index, name: "Chapter \(index)", sourcePath: path, text: paragraphs.joined(separator: "\n\n"),
                   html: html, css: nil, charCount: nil, segments: nil)
@@ -167,7 +202,7 @@ final class MacReaderLinkTests: XCTestCase {
             + filler.map { "<p>Later. \($0)</p>" }).joined()
         let harness = try NativeReaderTestHarness(chapters: [
             chapter(1, "text/a.xhtml", paragraphs: ["See the destination."], html: "<p>See the destination.</p>"),
-            chapter(2, "text/b.xhtml", paragraphs: destination, html: html),
+            chapter(2, "text/b.xhtml", paragraphs: custom ?? destination, html: customHTML ?? html),
         ])
         harness.installTeardown(in: self)
         harness.document.hasRestoredInitialPosition = true

@@ -108,7 +108,9 @@ final class MacReaderAnnotationsPresentation: NSObject {
         guard target.fragment != nil else { return }
         view.layoutSubtreeIfNeeded()
         if let preview = preview(of: target, in: chapters[target.chapterPosition]),
-           let range = ReaderAnchorRange.uniqueRange(preview: preview, in: textView.string) {
+           let range = ReaderAnchorRange.anchoredRange(preview: preview,
+               marked: markedText(of: target, in: chapters[target.chapterPosition]),
+               marker: EpubAnchorFragment.marker, in: textView.string) {
             composition.showCharacter(at: range.location)
             persistReadingProgress()
         } else {
@@ -123,7 +125,16 @@ final class MacReaderAnnotationsPresentation: NSObject {
 
     /// The anchored element as the reader renders it, so inline markup matches the chapter text.
     private func preview(of target: ReaderLinkResolver.InternalTarget, in chapter: EbookFulltext.Chapter) -> String? {
-        guard let html = target.html else { return nil }
+        target.html.map { plainRendering(of: $0, in: chapter) }
+    }
+
+    private func markedText(of target: ReaderLinkResolver.InternalTarget, in chapter: EbookFulltext.Chapter) -> String? {
+        guard let fragment = target.fragment, let html = chapter.html else { return nil }
+        return EpubAnchorFragment.markedDocument(identifier: fragment, in: html)
+            .map { plainRendering(of: $0, in: chapter) }
+    }
+
+    private func plainRendering(of html: String, in chapter: EbookFulltext.Chapter) -> String {
         let rendered = EpubHtmlRenderer.render(html: html, css: chapter.css,
             textSettings: ReaderTextSettings(settings: composition.settings),
             fontDirectoryURL: nil, resources: chapter.resources)

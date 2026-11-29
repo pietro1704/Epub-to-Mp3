@@ -38,6 +38,43 @@ enum ReaderAnchorRange {
         return uniqueRange(preview: (rendered as NSString).substring(with: selection), in: sourceText)
     }
 
+    /// The occurrence of `preview` that the anchor points at. `marked` is the rendered chapter with
+    /// `marker` before the anchored element: its position picks among repeated texts. Without a
+    /// matching marked text, only unique text is accepted.
+    static func anchoredRange(preview: String, marked: String?, marker: String, in rendered: String) -> NSRange? {
+        if let marked, let split = marked.range(of: marker) {
+            let target = normalized(preview).text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let before = String(marked[..<split.lowerBound])
+            let whole = normalized(before + marked[split.upperBound...])
+            let expected = occurrences(of: target, in: whole.text)
+            let source = normalized(rendered)
+            let found = occurrences(of: target, in: source.text)
+            let boundary = normalized(before).text.utf16.count
+            // A space collapsed across the marker may shift the boundary by one.
+            if expected.count == found.count,
+               let index = expected.firstIndex(where: { $0 >= boundary - 1 }) {
+                let start = source.offsets[found[index]].lowerBound
+                let end = source.offsets[found[index] + target.utf16.count - 1].upperBound
+                return NSRange(location: start, length: end - start)
+            }
+        }
+        return uniqueRange(preview: preview, in: rendered)
+    }
+
+    private static func occurrences(of target: String, in text: String) -> [Int] {
+        guard !target.isEmpty else { return [] }
+        let text = text as NSString
+        var result: [Int] = []
+        var location = 0
+        while location < text.length {
+            let match = text.range(of: target, range: NSRange(location: location, length: text.length - location))
+            guard match.location != NSNotFound else { break }
+            result.append(match.location)
+            location = match.location + 1
+        }
+        return result
+    }
+
     static func uniqueRange(preview: String, in rendered: String) -> NSRange? {
         let target = normalized(preview).text.trimmingCharacters(in: .whitespacesAndNewlines)
         let source = normalized(rendered)
