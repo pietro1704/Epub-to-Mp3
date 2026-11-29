@@ -4,6 +4,7 @@
 // Layout: [cover 44x44] [chapter / book] [spacer] [play/pause] [skip +15s].
 // Tap opens FullPlayerSheet. Hidden when nothing is playing.
 
+import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/cover_decoder.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -162,12 +163,20 @@ class MiniPlayerBar extends ConsumerWidget {
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
-                          Text(
-                            book.resolvedTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ValueListenableBuilder<({int page, int total})?>(
+                            valueListenable: pdfOcrProgress,
+                            builder: (context, ocr, _) => Text(
+                              ocr != null && t != null
+                                  ? t.ocrRecognizingPage(ocr.page, ocr.total)
+                                  : book.resolvedTitle,
+                              key: ocr != null && t != null
+                                  ? const ValueKey('ocr-progress')
+                                  : null,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
                           ),
                         ],
                       ),
