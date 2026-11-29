@@ -77,16 +77,23 @@ class RustPlaybackConversionService {
       );
     }
 
-    final initialSource = selected.where((chapter) => chapter.index == initialChapterIndex).firstOrNull;
-    if (initialSource == null || initialTextOffset < 0 || initialTextOffset >= initialSource.text.runes.length) {
+    // A chapter with no text (a scanned page still waiting for OCR) cannot be
+    // narrated: listening starts at the next readable chapter, from its start.
+    final requestedSource = selected.where((chapter) => chapter.index == initialChapterIndex).firstOrNull;
+    final startSource = requestedSource ??
+        selected.where((chapter) => chapter.index > initialChapterIndex).firstOrNull ??
+        selected.first;
+    final startChapter = startSource.index;
+    final startOffset = requestedSource == null ? 0 : initialTextOffset;
+    if (startOffset < 0 || startOffset >= startSource.text.runes.length) {
       throw const FormatException('Listening position is outside the selected source text');
     }
-    if (initialTextOffset > 0 && converter is! PositionedChapterConverter) {
+    if (startOffset > 0 && converter is! PositionedChapterConverter) {
       throw EmbeddedConverterUnavailable('This runtime cannot start at a source text position');
     }
-    var currentChapter = initialChapterIndex;
+    var currentChapter = startChapter;
     final schedule = converter is ListeningScheduleFactory
-        ? (converter as ListeningScheduleFactory).createListeningSchedule(initialChapterIndex)
+        ? (converter as ListeningScheduleFactory).createListeningSchedule(startChapter)
         : null;
     _schedule = schedule;
     _currentChapter = currentChapter;
@@ -211,7 +218,7 @@ class RustPlaybackConversionService {
         ...job.chapters.where((item) => item.status == 'completed'),
       ]) {
         final path = chapter.outputPath;
-        final expectedOffset = chapter.index == initialChapterIndex ? initialTextOffset : 0;
+        final expectedOffset = chapter.index == startChapter ? startOffset : 0;
         if (path == null || !await File(path).exists() || chapter.textOffset != expectedOffset) {
           job = await coordinator.retryChapter(job, chapter.index);
         }
@@ -280,7 +287,7 @@ class RustPlaybackConversionService {
                     await onChapterStreaming?.call(chapter, source);
                     deliveredStreamSource = true;
           }
-          final offset = chapterIndex == initialChapterIndex ? initialTextOffset : 0;
+          final offset = chapterIndex == startChapter ? startOffset : 0;
           final result = converter is PositionedChapterConverter
               ? await (converter as PositionedChapterConverter).convertPositionedChapter(
                   inputPath: inputPath, outputPath: chapterDirectory.path,
