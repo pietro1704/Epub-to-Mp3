@@ -83,7 +83,7 @@ class ResponseHeadersTest < ActionDispatch::IntegrationTest
     assert_equal [ "'self'", "blob:" ], policy.fetch("worker-src")
     assert_equal [ "'self'", "blob:" ], policy.fetch("media-src")
     assert_equal [ "'self'", "data:", "blob:" ], policy.fetch("img-src")
-    assert_equal [ "'self'", "blob:", "https://huggingface.co", "https://us.aws.cdn.hf.co" ], policy.fetch("connect-src")
+    assert_equal [ "'self'", "blob:", "https://huggingface.co", "https://us.aws.cdn.hf.co", "https://raw.githubusercontent.com" ], policy.fetch("connect-src")
     assert_equal [ "'self'", "https://huggingface.co" ], policy.fetch("frame-ancestors")
   end
 
