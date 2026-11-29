@@ -62,6 +62,29 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         }
     }
 
+    /// MAC-LISTEN-STALL-MIDCHAPTER: a queue that empties without an end notification (a skipped or failed
+    /// item) must still take the buffered audio, or the producer waits for capacity forever.
+    @MainActor
+    func testQueueEmptiedWithoutAnEndNotificationStillTakesTheBufferedAudio() async throws {
+        let player = AudioPlayer()
+        defer { player.stop() }
+        for segment in 0..<18 {
+            player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: segment)
+        }
+        let queue = try XCTUnwrap(player.services.queue.player)
+        let buffered = player.services.segments.deferredCount
+        XCTAssertGreaterThan(buffered, 0)
+
+        queue.removeAllItems()
+        let deadline = Date().addingTimeInterval(3)
+        while player.services.segments.deferredCount == buffered, Date() < deadline {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+
+        XCTAssertLessThan(player.services.segments.deferredCount, buffered)
+        XCTAssertFalse(queue.items().isEmpty)
+    }
+
     @MainActor
     func testStopFencesOffMainWriteAndRemovesOldSessionBeforeAcceptingNewAudio() async throws {
         let started = expectation(description: "Old session write is in progress")
