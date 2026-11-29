@@ -37,6 +37,36 @@ struct PdfOcrPreparer: Sendable {
         return (try? store(url, page, text)) != nil
     }
 
+    /// Where a recognised word sits: a UTF-16 range of the stored page text and its box as
+    /// fractions of the page as displayed, from the bottom-left (Rust `OcrWord`).
+    struct Word: Codable, Equatable, Sendable {
+        let start, length: Int
+        let x, y, width, height: Double
+
+        /// The box in `page` space, which ignores the page rotation.
+        func bounds(in crop: CGRect, rotation: Int) -> CGRect {
+            let (u, v) = (x, y)
+            let unit: CGRect
+            switch ((rotation % 360) + 360) % 360 {
+            case 90: unit = CGRect(x: 1 - v - height, y: u, width: height, height: width)
+            case 180: unit = CGRect(x: 1 - u - width, y: 1 - v - height, width: width, height: height)
+            case 270: unit = CGRect(x: v, y: 1 - u - width, width: height, height: width)
+            default: unit = CGRect(x: u, y: v, width: width, height: height)
+            }
+            return CGRect(x: crop.minX + unit.minX * crop.width, y: crop.minY + unit.minY * crop.height,
+                          width: unit.width * crop.width, height: unit.height * crop.height)
+        }
+    }
+
+    /// The word positions Rust keeps with the OCR text, by 1-based page.
+    static func storedWords(_ url: URL) -> [Int: [Word]] {
+        struct Sidecar: Decodable { let words: [String: [Word]]? }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: url.path + ".ocr.json")),
+              let words = (try? JSONDecoder().decode(Sidecar.self, from: data))?.words else { return [:] }
+        return Dictionary(words.compactMap { page, list in Int(page).map { ($0, list) } },
+                          uniquingKeysWith: { first, _ in first })
+    }
+
     /// The text the Rust core keeps beside the book, by 1-based page.
     static func storedText(_ url: URL) -> [Int: String] {
         struct Sidecar: Decodable { let pages: [String: String] }
@@ -50,25 +80,40 @@ struct PdfOcrPreparer: Sendable {
 #if canImport(Vision)
 extension PdfOcrPreparer {
     static func vision(adapter: ConverterFFIAdapter = ConverterFFIAdapter()) -> PdfOcrPreparer {
-        PdfOcrPreparer(
+        let positions = RecognizedPositions()
+        return PdfOcrPreparer(
             listPages: { try adapter.pdfImagePages(at: $0) },
             recognize: { url, page in
                 // A mixed book tells its language; a pure scan has no text to tell it from.
                 let bookLanguage = (try? adapter.bookLanguage(at: url))?.resolvedLanguage(userCorrection: nil)
-                return try autoreleasepool {
-                    try VisionPageReader.text(of: url, page: page, bookLanguage: bookLanguage)
+                let read = try autoreleasepool {
+                    try VisionPageReader.read(url, page: page, bookLanguage: bookLanguage)
                 }
+                positions.set(read.words, page: page)
+                return read.text
             },
-            store: { try adapter.setPdfOcrText($2, page: $1, at: $0) }
+            store: { url, page, text in
+                try adapter.setPdfOcrText(text, page: page, at: url)
+                try adapter.setPdfOcrWords(positions.take(page: page), page: page, at: url)
+            }
         )
     }
+}
+
+/// Carries one page's word positions from recognition to storage.
+private final class RecognizedPositions: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pages: [Int: [PdfOcrPreparer.Word]] = [:]
+    func set(_ words: [PdfOcrPreparer.Word], page: Int) { lock.withLock { pages[page] = words } }
+    func take(page: Int) -> [PdfOcrPreparer.Word] { lock.withLock { pages.removeValue(forKey: page) ?? [] } }
 }
 
 /// Renders one PDF page and reads it with the on-device Vision recognizer (blocking).
 enum VisionPageReader {
     private static let targetWidth: CGFloat = 1600
 
-    static func text(of url: URL, page number: Int, bookLanguage: String?) throws -> String {
+    static func read(_ url: URL, page number: Int, bookLanguage: String?) throws
+        -> (text: String, words: [PdfOcrPreparer.Word]) {
         guard let page = PDFDocument(url: url)?.page(at: number - 1), let image = render(page) else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -79,7 +124,44 @@ enum VisionPageReader {
         let languages = recognitionLanguages(bookLanguage: bookLanguage, supported: supported)
         if !languages.isEmpty { request.recognitionLanguages = languages }
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        return positioned((request.results ?? []).compactMap { $0.topCandidates(1).first },
+                          imageShare: visibleShare(of: page, imageHeight: image.height))
+    }
+
+    /// Joins the lines as stored (trimmed) and places each word on that text.
+    private static func positioned(_ lines: [VNRecognizedText], imageShare: Double)
+        -> (text: String, words: [PdfOcrPreparer.Word]) {
+        var text = ""
+        var words: [PdfOcrPreparer.Word] = []
+        for line in lines {
+            let content = line.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !content.isEmpty else { continue }
+            if !text.isEmpty { text += "\n" }
+            let lineStart = text.utf16.count
+            text += content
+            let source = line.string
+            let leading = source.range(of: content)?.lowerBound ?? source.startIndex
+            source.enumerateSubstrings(in: source.startIndex..., options: .byWords) { _, range, _, _ in
+                guard let box = (try? line.boundingBox(for: range))?.boundingBox else { return }
+                let range = NSRange(range, in: source)
+                let offset = range.location - NSRange(source.startIndex..<leading, in: source).length
+                words.append(.init(start: lineStart + offset, length: range.length,
+                                   x: box.minX, y: box.minY * imageShare,
+                                   width: box.width, height: box.height * imageShare))
+            }
+        }
+        return (text, words)
+    }
+
+    /// The part of the page height the bitmap covers; less than 1 only for very tall pages.
+    private static func visibleShare(of page: PDFPage, imageHeight: Int) -> Double {
+        let size = displayedSize(page)
+        return Double(imageHeight) / Double(size.height * targetWidth / size.width)
+    }
+
+    private static func displayedSize(_ page: PDFPage) -> CGSize {
+        let bounds = page.bounds(for: .cropBox)
+        return page.rotation % 180 != 0 ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
     }
 
     /// The book language first, then pt-BR, limited to what this system's recognizer reads.
@@ -95,9 +177,7 @@ enum VisionPageReader {
     }
 
     private static func render(_ page: PDFPage) -> CGImage? {
-        let bounds = page.bounds(for: .cropBox)
-        let sideways = page.rotation % 180 != 0
-        let size = sideways ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
+        let size = displayedSize(page)
         guard size.width > 0, size.height > 0 else { return nil }
         let scale = targetWidth / size.width
         // A very tall page must not allocate an unbounded bitmap.

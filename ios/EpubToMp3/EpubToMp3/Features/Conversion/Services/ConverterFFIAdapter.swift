@@ -20,6 +20,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var pdfImagePagesJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var pdfOcrPageWordsSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
+        UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var speechAlignment: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -146,6 +148,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         pdfOcrPageSet = symbol("converter_pdf_ocr_page_set_json_v1", as: (@convention(c) (UnsafePointer<CChar>?,
             UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        pdfOcrPageWordsSet = symbol("converter_pdf_ocr_page_words_set_json_v1", as: (@convention(c) (UnsafePointer<CChar>?,
+            UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         setPlatformTts = symbol("converter_session_set_platform_tts_v1", as: ConverterSetPlatformTts.self)
         _open = open
         _openPerFile = dlsym(library, "converter_session_open_per_file_v1")
@@ -249,6 +253,15 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         guard let pdfOcrPageSet else { throw EmbeddedConverterError.artifactInvalid("PDF OCR ABI is unavailable") }
         _ = try ownedJSON(url.path.withCString { path in
             String(page).withCString { page in text.withCString { pdfOcrPageSet(path, page, $0) } }
+        })
+    }
+
+    /// Positions for the stored text of a page; new text clears them.
+    func setPdfOcrWords(_ words: [PdfOcrPreparer.Word], page: Int, at url: URL) throws {
+        guard let pdfOcrPageWordsSet else { throw EmbeddedConverterError.artifactInvalid("PDF OCR ABI is unavailable") }
+        let json = String(decoding: try JSONEncoder().encode(words), as: UTF8.self)
+        _ = try ownedJSON(url.path.withCString { path in
+            String(page).withCString { page in json.withCString { pdfOcrPageWordsSet(path, page, $0) } }
         })
     }
 

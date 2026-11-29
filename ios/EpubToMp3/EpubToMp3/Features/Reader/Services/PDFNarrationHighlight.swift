@@ -31,6 +31,16 @@ final class PDFNarrationHighlight {
     /// The last narrated passage, shown again while paused to mark where narration resumes.
     private var held: PDFSelection?
     private var searchSelection: PDFSelection?
+    /// A scanned page has nothing to select: its narrated words are marked with temporary annotations.
+    private struct ScanMark: Equatable {
+        let page: PDFPage
+        let bounds: [CGRect]
+        let alpha: CGFloat
+    }
+    private static let scanMarkName = "narration-highlight"
+    private var heldScan: ScanMark?
+    private var shownScan: (mark: ScanMark, annotations: [PDFAnnotation])?
+    private var scannedWords: (url: URL, pages: [Int: [PdfOcrPreparer.Word]])?
 
     init(player: AudioPlayer, settings: AppSettings?, surface: Surface) {
         self.player = player
@@ -42,6 +52,7 @@ final class PDFNarrationHighlight {
         observers.removeAll()
         player.narrationJumps.sink { [weak self] in
             self?.held = nil
+            self?.heldScan = nil
             self?.latestAudio = nil
             self?.paint()
         }.store(in: &observers)
@@ -60,11 +71,14 @@ final class PDFNarrationHighlight {
         observers.removeAll()
         forget()
         show(nil)
+        showScan(nil)
     }
 
     /// A new document: the held passage belongs to the previous one.
     func forget() {
         held = nil
+        heldScan = nil
+        scannedWords = nil
         latestAudio = nil
         timingIdentity = nil
     }
@@ -73,11 +87,13 @@ final class PDFNarrationHighlight {
     func showSearchResult(_ selection: PDFSelection) {
         searchSelection = selection
         held = nil
+        heldScan = nil
+        showScan(nil)
         show(selection)
     }
 
     func paint() {
-        if player.isSeeking || settings?.readerAudioTrackingEnabled != true { held = nil }
+        if player.isSeeking || settings?.readerAudioTrackingEnabled != true { held = nil; heldScan = nil }
         guard let bookID = surface.bookID(), player.isPlaying, !player.isSeeking, player.isPlaybackForReaderBook(bookID),
               settings?.readerAudioTrackingEnabled == true, let map = surface.audioMap(),
               let view = surface.pdfView() else {
@@ -115,12 +131,50 @@ final class PDFNarrationHighlight {
             }
         } else { paintPausedPassage(); return }
         guard let range, let match = map.displayRange(chapter: chapterIndex, range: range),
-              let page = view.document?.page(at: match.page), let selection = page.selection(for: match.range) else {
+              let page = view.document?.page(at: match.page) else {
             paintPausedPassage(); return
         }
-        selection.color = Self.color(alpha: measuredWord ? 0.65 : 0.2)
-        held = selection
-        show(selection)
+        let alpha: CGFloat = measuredWord ? 0.65 : 0.2
+        // Same rule as `pageTexts`: without a text layer the range points into the OCR text.
+        let isScan = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isScan, let selection = page.selection(for: match.range) {
+            selection.color = Self.color(alpha: alpha)
+            held = selection
+            heldScan = nil
+            showScan(nil)
+            show(selection)
+        } else if let mark = scanMark(match.range, on: page, number: match.page + 1, alpha: alpha) {
+            held = nil
+            heldScan = mark
+            show(nil)
+            showScan(mark)
+        } else {
+            paintPausedPassage()
+        }
+    }
+
+    private func scanMark(_ range: NSRange, on page: PDFPage, number: Int, alpha: CGFloat) -> ScanMark? {
+        guard let url = page.document?.documentURL else { return nil }
+        if scannedWords?.url != url { scannedWords = (url, PdfOcrPreparer.storedWords(url)) }
+        let bounds = (scannedWords?.pages[number] ?? [])
+            .filter { NSIntersectionRange(NSRange(location: $0.start, length: $0.length), range).length > 0 }
+            .map { $0.bounds(in: page.bounds(for: .cropBox), rotation: page.rotation) }
+        return bounds.isEmpty ? nil : ScanMark(page: page, bounds: bounds, alpha: alpha)
+    }
+
+    /// The marks live only in the open document; the PDF file is never written.
+    private func showScan(_ mark: ScanMark?) {
+        guard shownScan?.mark != mark else { return }
+        shownScan?.annotations.forEach { shownScan?.mark.page.removeAnnotation($0) }
+        shownScan = mark.map { mark in
+            (mark, mark.bounds.map { bounds in
+                let annotation = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
+                annotation.color = Self.color(alpha: mark.alpha)
+                annotation.userName = Self.scanMarkName
+                mark.page.addAnnotation(annotation)
+                return annotation
+            })
+        }
     }
 
     /// Erases the narration paint, except for the passage where a paused narration will resume.
@@ -129,6 +183,8 @@ final class PDFNarrationHighlight {
         let current = held.flatMap { selection in
             selection.pages.first?.document === surface.pdfView()?.document ? selection : nil
         }
+        let scan = heldScan.flatMap { $0.page.document === surface.pdfView()?.document ? $0 : nil }
+        showScan(paused ? scan : nil)
         show((paused ? current : nil) ?? searchSelection)
     }
 
