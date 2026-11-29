@@ -21,6 +21,9 @@ final class ReaderPDFPresentation {
     private var requestedLayout: ReaderLayout = .scrolling
     private var isViewportTransitioning = false
     private(set) var audioMap: PDFReadingAudioMap?
+    private(set) var isMappingNarration = false
+    /// Listen pressed while the narration map was pending; runs when the map arrives.
+    private var pendingListen: (() -> Void)?
     var onToggleChrome: (() -> Void)?
     var onPlayFrom: ((PDFReadingAudioMap.Anchor) -> Void)?
     var onPositionChanged: ((PDFReadingAudioMap.Anchor?, Int, Int) -> Void)?
@@ -62,14 +65,29 @@ final class ReaderPDFPresentation {
     }
 
     func load(document: PDFDocument?, metadata: Data?) {
+        show(document: document, mapsNarration: false)
+        guard let document, let metadata else { return }
+        finishMappingNarration(try? PDFReadingAudioMap(metadata: metadata,
+            pageTexts: PDFReadingAudioMap.pageTexts(of: document)))
+    }
+
+    /// Reads the text of every page from its own copy of the file, so it can run off the main thread
+    /// while the shown document is in use.
+    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? {
+        guard let metadata = try? ConverterFFIAdapter().openBook(at: url).metadataJSON,
+              let document = PDFDocument(url: url) else { return nil }
+        return try? PDFReadingAudioMap(metadata: metadata, pageTexts: PDFReadingAudioMap.pageTexts(of: document))
+    }
+
+    /// Shows the pages and restores the saved position. With `mapsNarration`, the caller owes a
+    /// `finishMappingNarration` call.
+    func show(document: PDFDocument?, mapsNarration: Bool) {
         hasLoaded = false
         audioMap = nil
+        isMappingNarration = mapsNarration
+        pendingListen = nil
         highlight?.forget()
         toldSkippedPages = false
-        if let document, let metadata {
-            audioMap = try? PDFReadingAudioMap(metadata: metadata,
-                pageTexts: PDFReadingAudioMap.pageTexts(of: document))
-        }
         view.document = document
         if let document, let saved = ReaderProgressStore.savedPDFPosition(bookId: bookID, defaults: defaults),
            let page = document.page(at: saved.page) {
@@ -77,12 +95,21 @@ final class ReaderPDFPresentation {
             if view.isUsingPageViewController { view.go(to: page) }
             else { view.go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y))) }
         }
-        let names = ChapterNameStore.shared.names(bookID: bookID)
-        for (index, chapter) in (audioMap?.chapters ?? []).enumerated() {
-            player?.updateReaderChapterTitle(chapter.title(names), for: index)
-        }
         hasLoaded = true
         publishPosition()
+    }
+
+    func finishMappingNarration(_ map: PDFReadingAudioMap?) {
+        isMappingNarration = false
+        audioMap = map
+        let names = ChapterNameStore.shared.names(bookID: bookID)
+        for (index, chapter) in (map?.chapters ?? []).enumerated() {
+            player?.updateReaderChapterTitle(chapter.title(names), for: index)
+        }
+        publishPosition()
+        let listen = pendingListen
+        pendingListen = nil
+        listen?()
     }
 
     private var documentScrollView: UIScrollView? {
@@ -294,6 +321,10 @@ final class ReaderPDFPresentation {
     }
 
     func playFromCurrentPosition() {
+        if isMappingNarration {
+            pendingListen = { [weak self] in self?.playFromCurrentPosition() }
+            return
+        }
         // A textless current page has no anchor of its own; narration starts at the next page with text.
         guard let anchor = currentAnchor ?? currentPage.flatMap({ audioMap?.playbackAnchor(page: $0) }) else {
             showUnavailable(); return
@@ -315,6 +346,7 @@ final class ReaderPDFPresentation {
     }
 
     private func showActions(at point: CGPoint) {
+        guard !isMappingNarration else { return } // "Audio unavailable" would be false while the map is pending.
         presentPlaybackActions(at: point, anchor: anchor(at: point))
     }
 
