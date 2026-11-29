@@ -73,6 +73,37 @@ final class ReaderContentSurfaceTests: XCTestCase {
         XCTAssertFalse(comicView.isUserInteractionEnabled)
     }
 
+    /// The pages must not wait for the narration map, which reads the text of every page.
+    func testPDFIsShownBeforeItsNarrationMapIsReady() async throws {
+        let source = try PdfFixture.createMultiPage(pages: (1...80).map {
+            (heading: "Page \($0)", body: "Readable passage number \($0).")
+        })
+        let suite = "reader-surface-pdf-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: source)
+        }
+        let (surface, container, _, _) = makeSurface()
+        var played = 0
+        surface.configurePDF(.init(bookID: suite, settings: AppSettings(defaults: defaults),
+            player: AudioPlayer(), defaults: defaults, toggleChrome: {},
+            playFrom: { _ in played += 1 }, positionChanged: { _, _, _ in }))
+
+        surface.mount(.pdf(source))
+        let pdfView = try XCTUnwrap(container.subviews.compactMap { $0 as? PDFView }.first)
+        for _ in 0..<2_000 where pdfView.document == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        let presentation = try XCTUnwrap(surface.pdfPresentation)
+        XCTAssertNotNil(pdfView.document)
+        XCTAssertNil(presentation.audioMap, "The pages must be shown before the narration map is built")
+
+        presentation.playFromCurrentPosition()
+        for _ in 0..<2_000 where presentation.audioMap == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertNotNil(presentation.audioMap)
+        XCTAssertEqual(played, 1, "Listen pressed while the map was pending must start when it arrives")
+        surface.mount(.text)
+    }
+
     func testReplacingPDFDoesNotAccumulateViews() {
         let (surface, container, _, _) = makeSurface()
 
