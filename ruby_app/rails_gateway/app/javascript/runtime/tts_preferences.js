@@ -90,3 +90,6 @@ export function effectiveTtsPreferences(saved, override, useSecondary = false) {
     allow_online_fallback: (secondary !== null || override.engine === "edge") && saved.allow_online_fallback,
   } : saved)
 }
+
+export function withLanguageChoice(preferences) { return preferences }
+export function preferencesForLanguage(preferences) { return preferences }
