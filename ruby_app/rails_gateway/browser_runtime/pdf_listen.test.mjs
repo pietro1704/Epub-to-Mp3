@@ -95,3 +95,14 @@ test("narration that started before the PDF chapters arrived is followed once th
   await opening
   assert.equal(session.snapshot().pdfReveal?.page, 4)
 })
+
+// A recognised scan is one item holding every line, running header included.
+test("listening from a recognised page skips the header line the narration leaves out", async () => {
+  const session = await open()
+  session.setPdfPageText(4, [ "Scanned page number 4.\n\nNobody answered the second bell. The tide kept\nrising under the wooden stairs." ])
+  session.setPdfVisiblePages([ 4 ])
+  const target = session.pdfListenTarget()
+  assert.ok(target, "no listen target")
+  assert.equal(target.chapterIndex, "2")
+  assert.ok(target.pageText.startsWith("Nobody answered"), target.pageText)
+})
