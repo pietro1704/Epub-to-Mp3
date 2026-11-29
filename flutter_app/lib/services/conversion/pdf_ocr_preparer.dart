@@ -47,7 +47,10 @@ class PdfOcrPreparer {
   final Future<bool> Function()? available;
 
   /// Returns how many pages were newly read.
-  Future<int> prepare(String path) async {
+  Future<int> prepare(
+    String path, {
+    void Function(int page, int total)? onProgress,
+  }) async {
     if (!path.toLowerCase().endsWith('.pdf')) return 0;
     if (available != null && !await available!()) return 0;
     final done = _storedPages(path);
