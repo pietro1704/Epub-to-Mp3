@@ -254,7 +254,8 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2
+    # The first PDF of a run also loads pdf.js and its worker.
+    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2, wait: 15
     assert_selector ".reader__pdf-page canvas", count: 2
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
