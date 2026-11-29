@@ -426,7 +426,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       // Without a map the page cannot be placed on the narration, so Listen stays hidden.
     } finally {
       _loadingNarration = false;
+      if (mounted && !_loading) _retryNarration();
     }
+  }
+
+  bool _narrationRetried = false;
+
+  void _retryNarration() {
+    if (_narration != null || _loadingNarration || _narrationRetried) return;
+    _narrationRetried = true;
+    unawaited(_loadNarration());
   }
 
   Future<void> _listenFromPage() async {
@@ -538,6 +547,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       _completeReaderJourney();
+      // The first narration load can lose to the document opening (reopened from the player);
+      // retry once the document is ready so Listen does not stay hidden.
+      _retryNarration();
     } catch (error) {
       if (!mounted) return;
       setState(() {
