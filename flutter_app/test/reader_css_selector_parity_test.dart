@@ -37,6 +37,7 @@ double _left(WidgetTester tester, String text) =>
     tester.getTopLeft(find.textContaining(text, findRichText: true)).dx;
 
 void main() {
+  smallCapsTests();
   testWidgets('p.class rule applies to that paragraph only', (tester) async {
     await _show(
       tester,
@@ -68,5 +69,37 @@ void main() {
     );
     expect(_left(tester, 'noted') - _left(tester, 'after'), greaterThan(40));
     expect((_left(tester, 'divtext') - _left(tester, 'after')).abs(), lessThan(1));
+  });
+}
+
+void smallCapsTests() {
+  testWidgets('font-variant: small-caps shows lowercase as smaller capitals', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      '<p>plain</p><p class="sc">Small caps</p>',
+      'p.sc { font-variant: small-caps; }',
+    );
+    expect(
+      find.textContaining('SMALL CAPS', findRichText: true),
+      findsOneWidget,
+    );
+    final sizes = <double>{};
+    tester
+        .widget<RichText>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == 'SMALL CAPS',
+          ),
+        )
+        .text
+        .visitChildren((span) {
+          if (span is TextSpan) {
+            final size = span.style?.fontSize;
+            if (size != null && span.text != null) sizes.add(size);
+          }
+          return true;
+        });
+    expect(sizes.length, greaterThan(1), reason: 'lowercase runs are smaller');
   });
 }
