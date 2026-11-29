@@ -30,6 +30,9 @@
 .reader__pdf-page canvas { display: block; }
 .reader__pdf-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; color: transparent; }
 .reader__pdf-text span, .reader__pdf-text br { position: absolute; white-space: pre; transform-origin: 0 0; cursor: text; }
+.reader__pdf-box { position: absolute; pointer-events: none; mix-blend-mode: multiply; }
+.reader__pdf-box[data-narrated] { background: rgb(255 204 0 / 0.45); }
+.reader__pdf-box[data-found] { background: rgb(255 128 0 / 0.55); }
 ::highlight(reader-narration) { background: rgb(255 204 0 / 0.45); }
 ::highlight(reader-pdf-search) { background: rgb(255 128 0 / 0.55); }
 .reader__pdf-text ::selection { background: rgb(0 100 255 / 0.3); }

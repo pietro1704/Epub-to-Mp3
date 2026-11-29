@@ -20,7 +20,7 @@ test("the OCR worker gets the installed language bytes and is never given a down
   const worker = fakeWorker()
   const data = new Uint8Array([ 1, 2 ])
   const engine = await startOcrWorker(worker, { corePath: "/runtime/core.js", language: "por", data })
-  assert.equal(await engine.recognize(new Uint8Array()), "lido")
+  assert.equal((await engine.recognize(new Uint8Array())).text, "lido")
   assert.deepEqual(worker.sent.map((message) => message.action), [ "load", "loadLanguage", "initialize", "recognize" ])
   assert.deepEqual(worker.sent[1].payload.langs, [ { code: "por", data } ])
   assert.equal(worker.sent[1].payload.options.cacheMethod, "none")

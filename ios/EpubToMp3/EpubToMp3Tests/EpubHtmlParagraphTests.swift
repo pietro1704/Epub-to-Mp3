@@ -184,4 +184,36 @@ extension EpubHtmlRendererTests {
                        "real Pinocchio body paragraphs (text-align:justify) must never render centred")
     }
 
+    /// A wrapper block (`<blockquote><p>`, the usual epigraph) or a text `<div>` has no rendered
+    /// paragraph of its own: the styles of the blocks after it must still land on their own text.
+    @MainActor
+    func testBlockStylesStayOnTheirOwnParagraphAfterEpigraphAndTextDiv() throws {
+        let html = """
+        <blockquote><p class="quote">Epigraph line.</p></blockquote>
+        <p class="indented">First body line.</p>
+        <p class="flush">Second body line.</p>
+        <div>Plain division line.</div>
+        <p class="indented">Third body line.</p>
+        <p class="flush">Last body line.</p>
+        """
+        let css = """
+        .quote { text-indent: 0; }
+        .indented { text-indent: 30pt; }
+        .flush { text-indent: 0; }
+        """
+        let out = try XCTUnwrap(EpubHtmlRenderer.render(
+            html: html, css: css, textSettings: ReaderTextSettings(settings: makeSettings())))
+        let rendered = ns(out)
+        func indent(_ line: String) throws -> CGFloat {
+            let range = (rendered.string as NSString).range(of: line)
+            XCTAssertNotEqual(range.location, NSNotFound, line)
+            let style = rendered.attribute(.paragraphStyle, at: range.location, effectiveRange: nil)
+            return try XCTUnwrap(style as? NSParagraphStyle).firstLineHeadIndent
+        }
+        XCTAssertEqual(try indent("Epigraph line."), 0, accuracy: 0.5)
+        XCTAssertEqual(try indent("First body line."), 30, accuracy: 0.5)
+        XCTAssertEqual(try indent("Second body line."), 0, accuracy: 0.5)
+        XCTAssertEqual(try indent("Third body line."), 30, accuracy: 0.5)
+        XCTAssertEqual(try indent("Last body line."), 0, accuracy: 0.5)
+    }
 }

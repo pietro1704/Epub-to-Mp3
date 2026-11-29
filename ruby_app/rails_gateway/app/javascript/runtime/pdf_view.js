@@ -64,14 +64,34 @@ const HIGHLIGHTS = {
   found: { name: "reader-pdf-search", mark: "found" },
 }
 
-/** Paints a located passage over the text layer. */
-export function paintPdfPassage(container, match, kind = "narration") {
+/** A scan has no spans to range over: its words are covered by boxes instead. */
+function paintWordBoxes(wrapper, part, words, mark) {
+  const percent = (fraction) => `${Math.round(fraction * 10000) / 100}%`
+  for (const word of words) {
+    if (word.start + word.length <= part.startOffset || word.start >= part.endOffset) continue
+    const box = document.createElement("div")
+    box.className = "reader__pdf-box"
+    box.dataset[mark] = ""
+    Object.assign(box.style, { left: percent(word.x), top: percent(1 - word.y - word.height),
+      width: percent(word.width), height: percent(word.height) })
+    wrapper.append(box)
+  }
+}
+
+/** Paints a located passage over the text layer, or over a scan's recognised words. */
+export function paintPdfPassage(container, match, kind = "narration", wordsOn = () => undefined) {
   const { name, mark } = HIGHLIGHTS[kind]
-  for (const span of container.querySelectorAll(`[data-${mark}]`)) delete span.dataset[mark]
+  for (const element of container.querySelectorAll(`[data-${mark}]`)) {
+    if (element.className === "reader__pdf-box") element.remove()
+    else delete element.dataset[mark]
+  }
   const ranges = []
   for (const part of match ?? []) {
-    const spans = container.querySelector(`.reader__pdf-page[data-page="${part.page}"]`)?.textDivs
+    const wrapper = container.querySelector(`.reader__pdf-page[data-page="${part.page}"]`)
+    const spans = wrapper?.textDivs
     if (!spans) continue
+    const words = wordsOn(part.page)
+    if (words) { paintWordBoxes(wrapper, part, words, mark); continue }
     for (let item = part.startItem; item <= part.endItem; item++) {
       const node = spans[item]?.firstChild
       if (!node) continue

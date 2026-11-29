@@ -33,6 +33,21 @@ Color readerLinkColor(Color background) {
   return dark ? Colors.white : Colors.black;
 }
 
+/// Orders selectors so a more specific rule is applied later and wins (element, then class,
+/// then element.class), keeping source order within the same specificity.
+Map<String, Style> bySpecificity(Map<String, Style> styles) {
+  int weight(String selector) =>
+      '.'.allMatches(selector).length * 10 +
+      (RegExp(r'^[a-zA-Z]').hasMatch(selector) ? 1 : 0);
+  final entries = styles.entries.toList();
+  final order = {for (var i = 0; i < entries.length; i++) entries[i].key: i};
+  entries.sort((a, b) {
+    final byWeight = weight(a.key).compareTo(weight(b.key));
+    return byWeight != 0 ? byWeight : order[a.key]!.compareTo(order[b.key]!);
+  });
+  return {for (final e in entries) e.key: e.value};
+}
+
 /// Drops `height: N%` declarations from book CSS. Against an auto-height parent a
 /// percentage height computes to auto, but flutter_html lays it out as zero, which
 /// hid e.g. a book's full-page map (`.style20 { height: 95% }`).
@@ -131,7 +146,7 @@ class ReaderHtmlChapterContent extends StatelessWidget {
             builder: (context) => _pageFittedImage(context, height),
           ),
       ],
-      style: {
+      style: bySpecificity({
         ...sourceStyles,
         'body': (sourceStyles['body'] ?? Style()).merge(bodyStyleHtml),
         'p': (sourceStyles['p'] ?? Style()).merge(bodyStyleHtml),
@@ -146,7 +161,7 @@ class ReaderHtmlChapterContent extends StatelessWidget {
         'a': (sourceStyles['a'] ?? Style()).merge(
           Style(color: readerLinkColor(bg)),
         ),
-      },
+      }),
     );
   }
 }
