@@ -186,8 +186,7 @@ final class ReaderContentSurface {
         pdfPreparationTask = Task { [weak self, weak pdfView] in
             let prepared = await Task.detached(priority: .userInitiated) {
                 let normalized = PdfReadingPageNormalizer.normalizedDocument(from: url)
-                let metadata = normalized == nil ? (try? ConverterFFIAdapter().openBook(at: url).metadataJSON) : nil
-                return (document: normalized ?? PDFDocument(url: url), metadata: metadata, normalized: normalized != nil)
+                return (document: normalized ?? PDFDocument(url: url), normalized: normalized != nil)
             }.value
             guard let self,
                   self.pdfMountGeneration == generation,
@@ -195,7 +194,9 @@ final class ReaderContentSurface {
             else {
                 return
             }
-            self.pdfPresentation?.load(document: prepared.document, metadata: prepared.metadata)
+            let presentation = self.pdfPresentation
+            let mapsNarration = !prepared.normalized && prepared.document != nil
+            presentation?.show(document: prepared.document, mapsNarration: mapsNarration)
             self.pdfLoadingIndicator?.stopAnimating()
             self.pdfLoadingIndicator?.removeFromSuperview()
             self.pdfLoadingIndicator = nil
@@ -209,6 +210,12 @@ final class ReaderContentSurface {
                 }
                 self.onPDFPageReady?(prepared.normalized)
             }
+            guard mapsNarration else { return }
+            let map = await Task.detached(priority: .userInitiated) {
+                ReaderPDFPresentation.narrationMap(of: url)
+            }.value
+            guard self.pdfMountGeneration == generation, self.pdfView === pdfView else { return }
+            presentation?.finishMappingNarration(map)
         }
     }
 
