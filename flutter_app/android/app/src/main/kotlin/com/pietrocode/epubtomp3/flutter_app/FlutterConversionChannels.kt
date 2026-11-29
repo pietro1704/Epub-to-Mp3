@@ -21,6 +21,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
     // Read-only lookups (catalog, metadata, parse, renames) must not wait for a running conversion,
     // which holds the single converter thread for minutes.
     private val queryExecutor = Executors.newCachedThreadPool()
+    private val pdfOcrSidecarLock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val replies = ChannelReplies()
     private var audioChunkSink: EventChannel.EventSink? = null
@@ -196,7 +197,12 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         } else {
                             runQuery(result) {
                                 try {
-                                    val native = if (isPages) nativePdfImagePages(path) else nativePdfOcrPageSet(path, page!!, text)
+                                    val native = if (isPages) {
+                                        nativePdfImagePages(path)
+                                    } else {
+                                        // Reader repair and conversion can update the same sidecar.
+                                        synchronized(pdfOcrSidecarLock) { nativePdfOcrPageSet(path, page!!, text) }
+                                    }
                                     runOnUiThread {
                                         if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
                                         else result.success(native)
@@ -233,7 +239,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                     } else {
                         runQuery(result) {
                             try {
-                                val native = nativePdfOcrPageWordsSet(path, page, words)
+                                val native = synchronized(pdfOcrSidecarLock) {
+                                    nativePdfOcrPageWordsSet(path, page, words)
+                                }
                                 runOnUiThread {
                                     if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
                                     else result.success(native)
