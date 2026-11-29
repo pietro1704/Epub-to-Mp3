@@ -1,6 +1,9 @@
 require "application_system_test_case"
 
 class ReaderSystemTest < ApplicationSystemTestCase
+  # The first PDF of a run also loads pdf.js and its worker, and tests run in random order.
+  FIRST_PDF_WAIT = 15
+
   CONTRACT = JSON.parse(Rails.root.join("test/fixtures/reader_contract.json").read).freeze
 
   test "a queued sample opens inline and moves into a modal without replacing its content" do
@@ -254,8 +257,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    # The first PDF of a run also loads pdf.js and its worker.
-    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2, wait: 15
+    assert_selector ".reader [data-reader-target=pdf] .reader__pdf-page", count: 2, wait: FIRST_PDF_WAIT
     assert_selector ".reader__pdf-page canvas", count: 2
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
@@ -267,7 +269,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
     assert_selector ".reader__chapters button"
     page.execute_script("document.addEventListener('reader:listen', (event) => { window.listened = event.detail })")
 
@@ -283,6 +285,9 @@ class ReaderSystemTest < ApplicationSystemTestCase
     send_playback(chapter, "Segunda pagina do livro.")
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-narrated]"
     assert_pdf_scroll { |top| top.positive? }
+    # scrollTop changes before its scroll event. Scrolling back in the same frame merges both
+    # into one event, and the reader never learns that the narrated page was on screen.
+    assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
 
     page.execute_script("document.querySelector('[data-reader-target=pdf]').scrollTop = 0")
     assert_selector "[data-reader-target=follow]", text: "Manual reading"
@@ -351,14 +356,14 @@ class ReaderSystemTest < ApplicationSystemTestCase
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 2400")
     assert_selector ".book-queue__item[data-status=ready]"
     click_button "Open reader"
-    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro.", wait: FIRST_PDF_WAIT
+    trace_pdf_turns
     find("[data-reader-target=search]").set("segunda")
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-found]"
     assert_selector "[data-reader-target=matches]", text: /1\D+1/
-    assert_pdf_scroll { |top| top.positive? }
+    assert_pdf_scroll(-> { pdf_turn_state }) { |top| top.positive? }
     # The search left the match's page on screen, so that is the page the arrows turn from.
     assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
-    trace_pdf_turns
     press_on_pdf("ArrowLeft", :left)
     assert_pdf_scroll(-> { pdf_turn_state }) { |top| top < 100 }
     assert_selector "[data-reader-target=pageLabel]", text: /1\D+2/
