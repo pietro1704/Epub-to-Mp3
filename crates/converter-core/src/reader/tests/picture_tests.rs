@@ -102,3 +102,13 @@ fn indents_survive_a_byte_order_mark_comments_imports_and_print_blocks() {
     assert!(css.contains(".after { margin: 0 }"), "{css}");
     assert!(!css.contains("9em") && !css.contains('@'), "{css}");
 }
+
+#[test]
+fn small_caps_longhand_survives_in_rules_and_inline_styles() {
+    let mut input =
+        super::request(r#"<p class="lead" style="font-variant-caps: all-small-caps">line</p>"#);
+    input.css = Some(".lead { font-variant-caps: small-caps }".into());
+    let css = super::render_chapter(input).unwrap().css;
+    assert!(css.contains("font-variant-caps: small-caps"), "{css}");
+    assert!(css.contains("font-variant-caps: all-small-caps"), "{css}");
+}
