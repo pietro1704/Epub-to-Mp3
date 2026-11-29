@@ -53,6 +53,7 @@
 "settings.embeddedRuntime.ready" = "Listo";
 "reader.contents" = "Contenido";
 "reader.chapterCount" = "%d capítulos";
+"reader.chapterCount.one" = "%d capítulo";
 "reader.close" = "Cerrar libro";
 "library.openBook" = "Abrir libro";
 "jobs.book" = "Libro";

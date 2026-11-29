@@ -224,6 +224,10 @@ final class MacReaderViewController: NSViewController {
         guard isViewLoaded else { return }
         bookLoad.loadCurrentBook()
     }
+    private func chapterCountText(_ count: Int) -> String {
+        L10n.string(count == 1 ? "reader.chapterCount.one" : "reader.chapterCount", count)
+    }
+
     private func applyLoadEvent(_ event: MacReaderBookLoad.Event) {
         switch event {
         case .resetTextSurface:
@@ -240,7 +244,7 @@ final class MacReaderViewController: NSViewController {
         case let .warmHeader(book, count):
             bookTitleLabel.stringValue = book.resolvedTitle
             chapterTitleLabel.stringValue = ""
-            statusLabel.stringValue = L10n.string("reader.chapterCount", count)
+            statusLabel.stringValue = chapterCountText(count)
             chaptersTable.reloadData()
         case let .clearForLoad(book):
             textView.string = ""
@@ -253,7 +257,7 @@ final class MacReaderViewController: NSViewController {
         case .hideLoading: hideLoading()
         case .reloadContents: chaptersTable.reloadData()
         case .selectCurrentContents: selectCurrentTOCRow()
-        case let .chapterCount(count): statusLabel.stringValue = L10n.string("reader.chapterCount", count)
+        case let .chapterCount(count): statusLabel.stringValue = chapterCountText(count)
         case let .selectRow(row): chaptersTable.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         case let .failure(error):
             composition.setFootnotesAvailable(false)
