@@ -372,3 +372,25 @@ fn contents_hrefs_relative_to_an_ncx_in_a_subfolder_resolve() {
     let hrefs: Vec<&str> = b.toc.iter().map(|item| item.href.as_str()).collect();
     assert_eq!(hrefs, ["text/a.xhtml", "text/b.xhtml#inicio"]);
 }
+
+/// A link in the book can point at any element id, not only at a contents entry: the chapter
+/// keeps where each id sits in its text so a client can stop on that page.
+#[test]
+fn body_ids_outside_the_contents_are_anchors_of_the_chapter() {
+    let one = format!("<h1>Um</h1><p>{BODY}</p><p id=\"alvo\">Alvo aqui.</p><p>{BODY}</p>");
+    let two = format!("<h1>Dois</h1><p>{BODY}</p>");
+    let b = parsed(book(
+        &[("a", &one), ("b", &two)],
+        &[("Um", "a.xhtml"), ("Dois", "b.xhtml")],
+        &[],
+    ));
+    let chapter = &b.chapters[0];
+    let offset = chapter
+        .anchors
+        .iter()
+        .find(|(id, _)| id == "alvo")
+        .map(|(_, offset)| *offset)
+        .expect("anchor for a body id");
+    let text: String = chapter.text.chars().skip(offset).take(4).collect();
+    assert_eq!(text, "Alvo");
+}
