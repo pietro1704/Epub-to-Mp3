@@ -6,6 +6,7 @@ final class LatencyObservationPersistenceTests: XCTestCase {
     func testArchiveWrittenWithRetiredStreamFieldsStillLoads() async throws {
         let url = try location()
         let id = UUID()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("""
         {"version":1,"journeys":[{"id":"\(id.uuidString)","kind":"seek",
         "context":{"documentKind":"epub","cacheClass":"unknown"},
