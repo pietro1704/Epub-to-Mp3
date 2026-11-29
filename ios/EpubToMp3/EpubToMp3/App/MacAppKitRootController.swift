@@ -364,7 +364,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             let listenHere: () -> Void = { [weak self] in
                 guard let self else { return }
                 if let audibleChapter, audibleChapter != chapterIndex {
-                    self.playbackSession.start(owner: self)
+                    self.startNewListeningFromReader()
                 } else {
                     self.playCurrentReaderPage()
                 }
@@ -415,12 +415,18 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         if playbackSession.localPlaybackGeneration != nil
             || player.snapshot?.chapterProgress?.contains(where: { ($0.textOffset ?? 0) > 0 }) == true {
             // Partial audio needs a new Rust source range and job identity.
-            playbackSession.start(owner: self)
+            startNewListeningFromReader()
         } else {
             player.startFromReaderPage(ReaderPlaybackPriorityChapter.index(bookID: bookID, location: player.location),
                 sentenceId: player.location.sentenceID,
                 sentenceOffsetRatio: readerPageRatio(bookID: bookID))
         }
+    }
+
+    private func startNewListeningFromReader() {
+        // A PDF's range starts at the text visible on its page.
+        if (detailController as? MacReaderViewController)?.playFromVisiblePDFPage() == true { return }
+        playbackSession.start(owner: self)
     }
 
     private func goToReading(bookID: String) {
