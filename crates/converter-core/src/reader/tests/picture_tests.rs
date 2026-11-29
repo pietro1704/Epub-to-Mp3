@@ -80,3 +80,25 @@ fn publisher_rules_survive_at_rules_and_important_declarations() {
     assert!(!css.contains("red"), "{css}");
     assert!(!css.contains('@') && !css.contains("url("), "{css}");
 }
+
+#[test]
+fn indents_survive_a_byte_order_mark_comments_imports_and_print_blocks() {
+    let chapter = page(
+        r#"<link rel="stylesheet" href="book.css"/>"#,
+        r#"<p class="indented">Synthetic words</p>"#,
+    );
+    let css = "\u{feff}@charset \"utf-8\";\n@import url(\"other.css\");\n/* } @media { */\n.indented { text-indent: 3em; margin-left: 2em }\n@media print { .indented { text-indent: 9em } }\n.after { margin: 0 }";
+    let bytes = book(
+        &[("one.xhtml", &chapter)],
+        None,
+        &[("book.css", css.as_bytes())],
+    );
+    let reader = resources::inspect(&bytes).unwrap();
+    let css = &reader.chapters[0].css;
+    assert!(
+        css.contains(".indented { text-indent: 3em; margin-left: 2em }"),
+        "{css}"
+    );
+    assert!(css.contains(".after { margin: 0 }"), "{css}");
+    assert!(!css.contains("9em") && !css.contains('@'), "{css}");
+}
