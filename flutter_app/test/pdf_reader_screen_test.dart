@@ -9,6 +9,7 @@ import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
 import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -353,6 +354,33 @@ void main() {
 
       expect(find.text('viewer:/tmp/initial.pdf:1'), findsOneWidget);
       expect(find.text('A PDF'), findsOneWidget);
+    });
+
+    testWidgets('the reader wait shows the OCR page progress', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final gate = Completer<void>();
+      pdfOcrProgress.value = (page: 4, total: 9);
+      addTearDown(() => pdfOcrProgress.value = null);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'wait',
+            title: 'Waiting PDF',
+            filePath: '/tmp/wait.pdf',
+            prefs: prefs,
+            loadDocument: () => gate.future,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Recognizing text: page 4 of 9'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('PDF reader shows loading then error from injected loader', (

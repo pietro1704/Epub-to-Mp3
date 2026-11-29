@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/latency_observation.dart';
+import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/reader/pdf_highlight_geometry.dart';
 import '../views/reader_toc_rows.dart';
 
@@ -659,9 +660,30 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         children: [
           Positioned.fill(
             child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      key: Key('pdf-reader-loading'),
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(
+                          key: Key('pdf-reader-loading'),
+                        ),
+                        ValueListenableBuilder<({int page, int total})?>(
+                          valueListenable: pdfOcrProgress,
+                          builder: (context, ocr, _) {
+                            final t = AppLocalizations.of(context);
+                            if (ocr == null || t == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Text(
+                                t.ocrRecognizingPage(ocr.page, ocr.total),
+                                key: const ValueKey('ocr-progress'),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   )
                 : _error != null
