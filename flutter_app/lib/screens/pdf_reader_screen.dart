@@ -54,6 +54,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.loadContents,
     this.loadNarration,
     this.onListenFrom,
+    this.onListeningPosition,
     this.followNarration,
     this.pausedAudio,
     this.resumeAudio,
@@ -75,6 +76,9 @@ class PdfReaderScreen extends StatefulWidget {
   /// The page-to-narration map; Listen shows only once the book has been parsed for listening.
   final PdfNarrationLoader? loadNarration;
   final Future<void> Function(ReaderListeningPosition position)? onListenFrom;
+
+  /// Tells the host the position of the page on screen, so Play on a new job starts there.
+  final ValueChanged<ReaderListeningPosition?>? onListeningPosition;
 
   /// Where the narration is; the reader turns to its page when the narrated page changes.
   final Stream<ReaderListeningPosition>? followNarration;
@@ -347,7 +351,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     _loadingNarration = true;
     try {
       final map = await widget.loadNarration?.call();
-      if (mounted && map != null) setState(() => _narration = map);
+      if (mounted && map != null) {
+        setState(() => _narration = map);
+        _reportPosition();
+      }
     } catch (_) {
       // Without a map the page cannot be placed on the narration, so Listen stays hidden.
     } finally {
@@ -491,6 +498,19 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (page < 1) return;
     setState(() => _page = page);
     unawaited(_pages.savePage(widget.bookId, page));
+    _reportPosition();
+  }
+
+  void _reportPosition() {
+    final map = _narration;
+    final here = map?.playbackAnchor(_page - 1);
+    if (map == null || here == null) return;
+    widget.onListeningPosition?.call(
+      ReaderListeningPosition(
+        map.chapters[here.chapterPosition].index,
+        here.scalarOffset,
+      ),
+    );
   }
 
   Widget _viewer() {
