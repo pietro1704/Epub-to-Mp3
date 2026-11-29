@@ -88,6 +88,15 @@ export async function installArtifacts(model, directory, download = fetch) {
   }
 }
 
+export async function removeArtifacts(model, directory) {
+  for (const { name } of browserArtifacts(model)) await remove(directory, name)
+}
+
+/** Shares the install lock, so a removal never interleaves with a download. */
+export function removeModel(model) {
+  return navigator.locks.request("ebook-tts:install-model", async () => removeArtifacts(model, await openModels(true)))
+}
+
 let active
 export const pendingModelInstallation = modelId => active?.modelId === modelId ? active?.promise : undefined
 

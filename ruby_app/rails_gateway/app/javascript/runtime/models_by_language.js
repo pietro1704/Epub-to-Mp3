@@ -57,3 +57,24 @@ export function relevantSections(sections, focus, preferred) {
   const fallback = preferred.map(languageKey).map(key => sections.find(section => section.language === key)).find(Boolean)
   return fallback ? [ fallback ] : []
 }
+
+/** The book on screen: the picker's language, or the first ready book's when it is "auto". */
+export function bookFocus(books, chosen) {
+  if (chosen && chosen !== "auto") return chosen
+  return books.find(book => book.status === "ready" && book.document?.language)?.document.language ?? null
+}
+
+/** The book's language comes first, as on the iPhone. */
+export function focusFirst(sections, focus) {
+  const key = focus ? languageKey(focus) : null
+  return [ ...sections ].sort((a, b) => (b.language === key) - (a.language === key))
+}
+
+/** Only a downloaded Piper voice has files to remove. */
+export const canRemove = row => row.availability === "ready" && row.model?.engine === "piper"
+
+/** A voice that a default or a language still names cannot be removed (iPhone rule). */
+export function isConfigured(preferences, modelId) {
+  return [ preferences.primary, preferences.secondary, ...Object.values(preferences.languages ?? {}) ]
+    .some(selection => selection?.model_id === modelId)
+}
