@@ -489,6 +489,70 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertTrue(resumed, "An explicit narration jump follows again")
     }
 
+    /// MAC-PDF-HIGHLIGHT-NEW-JOB: on an installation that never opened an EPUB there is no saved reader chapter.
+    /// Play on a new job from the PDF reader must still bind the audio to that reader: it highlights, follows, and
+    /// the reader's Play continues the audio.
+    func testNewListeningFromAPDFWithNoSavedReaderChapterIsHighlightedAndFollowed() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First page", body: "First readable passage for narration."),
+            (heading: "Second page", body: "Second readable passage for narration."),
+            (heading: "Third page", body: "Third readable passage for narration.")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        UserDefaults.standard.removeObject(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
+        UserDefaults.standard.set(harness.id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        pdf.displayMode = .singlePage
+        pdf.layoutDocumentView()
+        harness.settings.readerAudioTrackingEnabled = true
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { _ in }, isUserInput: { false })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+        let document = try XCTUnwrap(pdf.document)
+        func page() -> Int? { pdf.currentPage.map { document.index(for: $0) } }
+        func painted() -> String { (pdf.highlightedSelections ?? []).compactMap(\.string).joined() }
+        let player = harness.player, id = harness.id
+
+        // As ReaderListeningSession starts a new job: the pending snapshot, then Play.
+        player.play(snapshot: .listeningPending(jobID: id, bookTitle: "Reader seam", bookAuthor: nil, chapters: []),
+                    startingAt: 0, restoreAutoplay: false)
+        player.resume()
+        XCTAssertTrue(player.isPlaybackForReaderBook(id), "The new job belongs to the open PDF reader")
+
+        func narrateJob(chapter: Int) throws {
+            player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+                {"jobId":"\(id)","state":"finished","chapterIndexBase":1,"chapterProgress":[
+                    {"index":\(chapter),"status":"completed","downloadUrl":"file:///tmp/follow.mp3","textOffset":0}]}
+                """.utf8)))
+            player.services.observation.publishCurrentChapter()
+            player.playbackPlayingChanged(true)
+        }
+        try narrateJob(chapter: 1)
+        let item = OutputItem()
+        output(player, item: item, at: 1)
+        let highlighted = await eventually { painted().contains("First") }
+        XCTAssertTrue(highlighted, "The narrated passage must be painted, got '\(painted())'")
+
+        try narrateJob(chapter: 3)
+        let followed = await eventually { page() == 2 }
+        XCTAssertTrue(followed, "The PDF must follow the narration, page \(String(describing: page()))")
+
+        // The reader now publishes the page it shows, so Play there continues this audio.
+        player.playbackPlayingChanged(false)
+        player.playbackPauseOwnershipChanged(true)
+        let published = await eventually { player.location.readerChapter == 2 }
+        XCTAssertTrue(published, "reader chapter \(String(describing: player.location.readerChapter))")
+        XCTAssertEqual(player.playTapDecision(readerChapterIndex: 2, readerPageRatio: player.location.pageRatio),
+                       .resume, "Play on the narrated page continues instead of starting again")
+    }
+
     func testOnlyUserInputEventsCountAsManualMoves() throws {
         func event(_ type: NSEvent.EventType) -> NSEvent? {
             switch type {
