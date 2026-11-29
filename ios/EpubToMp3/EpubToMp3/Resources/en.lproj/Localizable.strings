@@ -54,6 +54,7 @@
 "settings.embeddedRuntime.ready" = "Ready";
 "reader.contents" = "Contents";
 "reader.chapterCount" = "%d chapters";
+"reader.chapterCount.one" = "%d chapter";
 "reader.close" = "Close book";
 "reader.settings" = "Reader settings";
 "reader.retry" = "Try again";
