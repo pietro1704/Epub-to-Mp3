@@ -18,6 +18,7 @@ internal data class LocalSpeechVoice(
     val requiresNetwork: Boolean,
     val installed: Boolean = true,
     val latency: Int = 500,
+    val quality: Int = 300,
 )
 
 /** Never substitute another region or a network voice for an offline request. */
@@ -29,7 +30,7 @@ internal fun selectLocalSpeechVoice(voices: List<LocalSpeechVoice>, language: St
         val candidate = Locale.forLanguageTag(it.locale)
         it.installed && !it.requiresNetwork && (if (locale.country.isEmpty()) candidate.language == locale.language else candidate.toLanguageTag() == requested)
     }.sortedWith(compareBy<LocalSpeechVoice> { if (locale.country.isEmpty() && it.locale == preferred) 0 else 1 }
-        .thenBy { it.latency }.thenBy { it.name }).firstOrNull()?.name
+        .thenByDescending { it.quality }.thenBy { it.latency }.thenBy { it.name }).firstOrNull()?.name
 }
 
 internal data class SpeechEngineVoices(val packageName: String, val voices: List<LocalSpeechVoice>)
@@ -176,7 +177,7 @@ internal class PlatformSpeechProvider(private val context: Context) {
         private set
 
     private fun toLocalVoice(it: android.speech.tts.Voice) = LocalSpeechVoice(it.name, it.locale.toLanguageTag(), it.isNetworkConnectionRequired,
-        !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED), it.latency)
+        !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED), it.latency, it.quality)
 
     private fun await(latch: CountDownLatch, cancelled: () -> Boolean, seconds: Long, operation: String) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
