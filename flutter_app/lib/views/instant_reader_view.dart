@@ -277,15 +277,25 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
         unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
       case ReaderLinkChapter(:final position, :final fragment):
         final target = widget.fulltext.chapters[position];
-        final offset = fragment == null ? null : target.anchors?[fragment];
+        final anchors = target.anchors;
+        final offset = fragment == null ? null : anchors?[fragment];
+        if (fragment != null && anchors != null && offset == null) {
+          // The book records every element id of the chapter: an id it lacks is a broken link.
+          _noticeBrokenLink();
+          return;
+        }
         unawaited(_previewLink(target, position, offset));
       case ReaderLinkUnresolved():
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.readerLinkUnavailable),
-          ),
-        );
+        _noticeBrokenLink();
     }
+  }
+
+  void _noticeBrokenLink() {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.readerLinkUnavailable),
+      ),
+    );
   }
 
   Future<void> _previewLink(
