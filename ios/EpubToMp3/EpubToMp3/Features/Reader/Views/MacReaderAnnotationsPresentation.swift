@@ -296,7 +296,7 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
     /// As on the iPhone, a PDF shows the first match of the document.
     private func searchPDF(_ pdf: MacReaderPDFView, query: String) {
         guard pdfView === pdf else { return }
-        guard let result = pdf.document?.findString(query, withOptions: .caseInsensitive).first else {
+        guard let result = pdf.document?.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive]).first else {
             return showNoSearchResults()
         }
         pdf.go(to: result)
