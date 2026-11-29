@@ -27,7 +27,8 @@ final class MacReaderPDFView: PDFView {
         if !hasText, let normalized = PdfReadingPageNormalizer.normalizedDocument(from: url) {
             return (normalized, true, false)
         }
-        return (document, false, hasText)
+        // A scan has no text layer; OCR text read earlier is what Rust narrates.
+        return (document, false, hasText || !PdfOcrPreparer.storedText(url).isEmpty)
     }
 
     /// Takes seconds for a long book. Reads its own copy of the file, not the document on screen.
