@@ -54,3 +54,15 @@ fn apple_platforms_refuse_piper_voices_without_phoneme_data() {
 fn other_platforms_keep_every_piper_voice() {
     assert_eq!(russian_voice(ModelPlatform::Linux)["compatible"], true);
 }
+
+#[test]
+fn apple_platforms_keep_listing_a_language_whose_piper_voices_are_hidden() {
+    for platform in [ModelPlatform::Ios, ModelPlatform::Macos] {
+        let languages = catalog_languages(platform, None);
+        let russian = languages
+            .iter()
+            .find(|language| language.tag == "ru")
+            .expect("Russian stays listed for its system voice");
+        assert_eq!(russian.model_count, 0);
+    }
+}
