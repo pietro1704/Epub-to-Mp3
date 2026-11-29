@@ -75,7 +75,7 @@ final class PdfOcrPreparerTests: XCTestCase {
         try ConverterFFIAdapter().setPdfOcrText(
             "The lighthouse keeper counted seven grey boats before breakfast.", page: 2, at: source)
 
-        let map = try XCTUnwrap(MacReaderPDFView.prepare(source).audioMap)
+        let map = try XCTUnwrap(MacReaderPDFView.narrationMap(of: source))
 
         let anchor = try XCTUnwrap(map.playbackAnchor(page: 1))
         let narration = map.chapters[anchor.chapterIndex].text.unicodeScalars

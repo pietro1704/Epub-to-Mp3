@@ -583,13 +583,17 @@ final class MacReaderTextPresentation {
         (contentScrollView.documentView as? MacReaderPDFView)?.audioMap?.chapterEstimates ?? [:]
     }
 
-    func playFromVisiblePDFPosition(presentUnavailable: () -> Void) -> Bool {
+    func playFromVisiblePDFPosition(presentUnavailable: @escaping () -> Void) -> Bool {
         guard let pdf = contentScrollView.documentView as? MacReaderPDFView else { return false }
-        if !pdf.playFromVisiblePosition() { presentUnavailable() }
+        let listen = { [weak pdf] in
+            if pdf?.playFromVisiblePosition() == false { presentUnavailable() }
+        }
+        if pdf.isMappingNarration { pdf.pendingListen = listen } else { listen() }
         return true
     }
 
-    func showPDF(_ url: URL) async -> Bool? {
+    /// `onShown` runs once the pages are on screen; the call returns when listening is ready too.
+    func showPDF(_ url: URL, onShown: (Bool) -> Void = { _ in }) async -> Bool? {
         let generation = loadGeneration
         let bookID = currentBookId
         let view = MacReaderPDFView(frame: contentScrollView.contentView.bounds)
@@ -612,10 +616,18 @@ final class MacReaderTextPresentation {
         let prepared = await Task.detached(priority: .userInitiated) { MacReaderPDFView.prepare(url) }.value
         guard contentScrollView.documentView === view, loadGeneration == generation,
               currentBookId == bookID, !Task.isCancelled else { return nil }
-        view.audioMap = prepared.audioMap
+        view.isMappingNarration = prepared.hasText
         view.document = prepared.document
         composition.protectPDFOpeningPosition(view)
         if let bookID { view.keepPosition(bookID: bookID, location: location) }
+        onShown(prepared.wasNormalized)
+        guard prepared.hasText else { return prepared.wasNormalized }
+        let map = await Task.detached(priority: .userInitiated) { MacReaderPDFView.narrationMap(of: url) }.value
+        guard contentScrollView.documentView === view, loadGeneration == generation,
+              currentBookId == bookID, !Task.isCancelled else { return nil }
+        view.finishMappingNarration(map)
+        // A contents list opened meanwhile has no rows yet.
+        composition.chaptersTable.reloadData()
         return prepared.wasNormalized
     }
 }

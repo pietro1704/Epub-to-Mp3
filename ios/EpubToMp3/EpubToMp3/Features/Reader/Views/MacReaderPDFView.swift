@@ -17,22 +17,38 @@ final class MacReaderPDFView: PDFView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    nonisolated static func prepare(_ url: URL) -> (document: PDFDocument?, audioMap: PDFReadingAudioMap?, wasNormalized: Bool) {
-        guard let document = PDFDocument(url: url) else { return (nil, nil, false) }
-        let pageTexts = (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" }
-        if pageTexts.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            // Rust supplies the same native text used for narration. The
-            // scanned-spread path must not replace selectable source text.
-            let metadata = try? ConverterFFIAdapter().openBook(at: url).metadataJSON
-            let audioMap = metadata.flatMap {
-                try? PDFReadingAudioMap(metadata: $0, pageTexts: PDFReadingAudioMap.pageTexts(of: document))
-            }
-            return (document, audioMap, false)
+    /// The pages to show. Their narration map is built afterwards by `narrationMap(of:)`.
+    nonisolated static func prepare(_ url: URL) -> (document: PDFDocument?, wasNormalized: Bool, hasText: Bool) {
+        guard let document = PDFDocument(url: url) else { return (nil, false, false) }
+        let hasText = (0..<document.pageCount).contains {
+            document.page(at: $0)?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         }
-        if let normalized = PdfReadingPageNormalizer.normalizedDocument(from: url) {
-            return (normalized, nil, true)
+        // The scanned-spread path must not replace selectable source text.
+        if !hasText, let normalized = PdfReadingPageNormalizer.normalizedDocument(from: url) {
+            return (normalized, true, false)
         }
-        return (document, nil, false)
+        return (document, false, hasText)
+    }
+
+    /// Takes seconds for a long book. Reads its own copy of the file, not the document on screen.
+    nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? {
+        // Rust supplies the same native text used for narration.
+        guard let document = PDFDocument(url: url),
+              let metadata = try? ConverterFFIAdapter().openBook(at: url).metadataJSON else { return nil }
+        return try? PDFReadingAudioMap(metadata: metadata, pageTexts: PDFReadingAudioMap.pageTexts(of: document))
+    }
+
+    var isMappingNarration = false
+    /// A Listen asked for while the map was being built.
+    var pendingListen: (() -> Void)?
+
+    func finishMappingNarration(_ map: PDFReadingAudioMap?) {
+        audioMap = map
+        isMappingNarration = false
+        publishVisiblePosition()
+        let listen = pendingListen
+        pendingListen = nil
+        listen?()
     }
 
     private var positionObservers: Set<AnyCancellable> = []

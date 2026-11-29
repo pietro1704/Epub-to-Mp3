@@ -382,10 +382,10 @@ final class MacReaderPDFViewportTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         var surface: MacReaderPDFView?
-        for _ in 0..<200 {
+        for _ in 0..<1_000 {
             controller.view.layoutSubtreeIfNeeded()
             surface = descendants(controller.view).compactMap { $0 as? MacReaderPDFView }.first
-            if surface?.document?.pageCount == sourcePageCount { break }
+            if surface?.document?.pageCount == sourcePageCount, surface?.isMappingNarration == false { break }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         let pdf = try XCTUnwrap(surface)

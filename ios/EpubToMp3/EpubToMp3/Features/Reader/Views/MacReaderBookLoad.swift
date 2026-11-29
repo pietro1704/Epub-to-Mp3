@@ -208,9 +208,12 @@ final class MacReaderBookLoad {
                 }
             switch arrival {
             case .pdf(let url):
-                guard let wasNormalized = try await attempt.read({ await self.textPresentation.showPDF(url) }) else { return }
-                observation.recordFirstPDFPage(wasNormalized: wasNormalized)
-                send(.hideLoading)
+                guard try await attempt.read({
+                    await self.textPresentation.showPDF(url) { wasNormalized in
+                        self.observation.recordFirstPDFPage(wasNormalized: wasNormalized)
+                        self.send(.hideLoading)
+                    }
+                }) != nil else { return }
                 try attempt.check()
                 observation.recordControlsUsable()
             case .text(let payload, let fromDisk):
