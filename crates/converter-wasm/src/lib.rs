@@ -4,6 +4,7 @@ use std::path::Path;
 
 use converter_core::epub::{parse_epub, Book};
 use converter_core::ingestion::pdf_text::PdfTextIngestion;
+use converter_core::ocr_pages::OcrPages;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod reader;
@@ -102,9 +103,44 @@ pub fn inspect_pdf(bytes: &[u8], file_name: &str) -> Result<String, JsValue> {
     inspect_pdf_json(bytes, file_name).map_err(|error| JsValue::from_str(&error))
 }
 
+/// The 1-based numbers of the pages with content but no text layer, which the browser's
+/// OCR has to read, as a JSON array.
+#[wasm_bindgen]
+pub fn pdf_image_pages(bytes: &[u8], file_name: &str) -> Result<String, JsValue> {
+    pdf_image_pages_json(bytes, file_name).map_err(|error| JsValue::from_str(&error))
+}
+
+/// [`inspect_pdf`] with the text recognised for those pages, as `{"pages":{"1":"..."}}`.
+#[wasm_bindgen]
+pub fn inspect_pdf_with_ocr(
+    bytes: &[u8],
+    file_name: &str,
+    ocr_json: &str,
+) -> Result<String, JsValue> {
+    inspect_pdf_with_ocr_json(bytes, file_name, ocr_json).map_err(|error| JsValue::from_str(&error))
+}
+
 fn inspect_pdf_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
     let book = PdfTextIngestion::from_bytes(Path::new(file_name), bytes)
         .map_err(|error| error.to_string())?;
+    book_json(&book)
+}
+
+fn pdf_image_pages_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
+    let pages = PdfTextIngestion::image_pages(Path::new(file_name), bytes)
+        .map_err(|error| error.to_string())?;
+    serde_json::to_string(&pages).map_err(|error| error.to_string())
+}
+
+fn inspect_pdf_with_ocr_json(
+    bytes: &[u8],
+    file_name: &str,
+    ocr_json: &str,
+) -> Result<String, String> {
+    let ocr: OcrPages = serde_json::from_str(ocr_json).map_err(|error| error.to_string())?;
+    let book =
+        PdfTextIngestion::from_bytes_with_ocr(Path::new(file_name), bytes, &|| false, Some(&ocr))
+            .map_err(|error| error.to_string())?;
     book_json(&book)
 }
 
@@ -160,6 +196,10 @@ mod tests {
             stream("Nobody answered the second bell."),
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
         ];
+        pdf_of(&objects)
+    }
+
+    fn pdf_of(objects: &[String]) -> Vec<u8> {
         let mut pdf = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (number, object) in objects.iter().enumerate() {
@@ -194,6 +234,50 @@ mod tests {
         assert!(text.contains("harbor was quiet"), "{text}");
         assert!(text.contains("second bell"), "{text}");
         assert_eq!(value["skippedPages"], 0);
+    }
+
+    /// A scan: two pages that only paint a shape, as a picture of text would, with no text layer.
+    fn synthetic_scan() -> Vec<u8> {
+        let drawing = "q 612 0 0 792 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 ID x EI Q";
+        let stream = format!(
+            "<< /Length {} >>\nstream\n{drawing}\nendstream",
+            drawing.len()
+        );
+        let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R >>";
+        pdf_of(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".to_string(),
+            page.to_string(),
+            page.to_string(),
+            stream,
+        ])
+    }
+
+    #[test]
+    fn lists_the_scanned_pages_a_browser_ocr_must_read() {
+        let pages = pdf_image_pages_json(&synthetic_scan(), "scan.pdf").expect("pages");
+        assert_eq!(pages, "[1,2]");
+        let text = pdf_image_pages_json(&synthetic_pdf(), "text.pdf").expect("pages");
+        assert_eq!(text, "[]");
+    }
+
+    #[test]
+    fn narrates_a_scan_from_the_recognised_page_text() {
+        let ocr = r#"{"pages":{"1":"The lighthouse keeper counted seven grey boats.","2":"Nobody answered the second bell."}}"#;
+        let json =
+            inspect_pdf_with_ocr_json(&synthetic_scan(), "scan.pdf", ocr).expect("recognised");
+        let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+        assert_eq!(value["chapters"][0]["sourcePath"], "page-1", "{value}");
+        let text: String = value["chapters"]
+            .as_array()
+            .expect("chapters")
+            .iter()
+            .filter_map(|chapter| chapter["text"].as_str())
+            .collect();
+        assert!(text.contains("seven grey boats"), "{text}");
+        assert!(text.contains("second bell"), "{text}");
+        assert_eq!(value["skippedPages"], 0);
+        assert!(inspect_pdf_with_ocr_json(&synthetic_scan(), "scan.pdf", "not json").is_err());
     }
 
     #[test]
