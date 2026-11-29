@@ -101,14 +101,25 @@ enum EpubParagraphPresentation {
             }
             if merged["margin-top"] == nil { merged["margin-top"] = wrapperTopMargin }
             wrapperTopMargin = nil
-            guard merged["text-indent"] != nil || merged["margin-top"] != nil || merged["margin-bottom"] != nil else {
+            let ownLeft = leftMargin(merged)
+            let left = (wrapperLeftMargins(before: match.range.location, in: source, css: css) + [ownLeft ?? "0"])
+                .reduce(0) { $0 + cssLength($1, bodyFontSize: bodyFontSize) }
+            let movesLeftEdge = left != 0 || ownLeft != nil
+            guard movesLeftEdge || merged["text-indent"] != nil || merged["margin-top"] != nil
+                    || merged["margin-bottom"] != nil else {
                 continue
             }
 
             let style = (attr.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
                 ?? NSMutableParagraphStyle()
-            if let value = merged["text-indent"] {
-                style.firstLineHeadIndent = cssLength(value, bodyFontSize: bodyFontSize)
+            // CSS measures the first line from the left edge; the importer leaves that line at zero.
+            let importedIndent = max(style.firstLineHeadIndent - style.headIndent, 0)
+            let indent = merged["text-indent"].map { cssLength($0, bodyFontSize: bodyFontSize) }
+            if movesLeftEdge {
+                style.headIndent = left
+                style.firstLineHeadIndent = left + (indent ?? importedIndent)
+            } else if let indent {
+                style.firstLineHeadIndent = indent
             }
             if let value = merged["margin-top"] {
                 style.paragraphSpacingBefore = cssLength(value, bodyFontSize: bodyFontSize)
@@ -118,6 +129,31 @@ enum EpubParagraphPresentation {
             }
             attr.addAttribute(.paragraphStyle, value: style, range: range)
         }
+    }
+
+    private static func leftMargin(_ declarations: [String: String]) -> String? {
+        if let value = declarations["margin-left"] { return value }
+        guard let sides = declarations["margin"]?.split(whereSeparator: \.isWhitespace), !sides.isEmpty else { return nil }
+        // top right bottom left, with the CSS defaults for the omitted sides.
+        return String(sides[sides.count == 4 ? 3 : min(sides.count - 1, 1)])
+    }
+
+    /// Left margins of the containers still open at `location`: the importer applies none of them.
+    private static func wrapperLeftMargins(before location: Int, in html: NSString, css: String) -> [String] {
+        let containers = try? NSRegularExpression(pattern: "(?is)<(/?)(blockquote|div|section|aside|ul|ol|li)\\b([^>]*)>")
+        var open: [String] = []
+        for match in containers?.matches(in: html as String, range: NSRange(location: 0, length: location)) ?? [] {
+            let attributes = html.substring(with: match.range(at: 3))
+            if match.range(at: 1).length > 0 {
+                if !open.isEmpty { open.removeLast() }
+            } else if !attributes.hasSuffix("/") {
+                let declarations = cssDeclarations(for: html.substring(with: match.range(at: 2)).lowercased(),
+                                                   classes: classNames(in: attributes), css: css)
+                    .merging(cssDeclarations(from: inlineStyle(in: attributes))) { _, inline in inline }
+                open.append(leftMargin(declarations) ?? "0")
+            }
+        }
+        return open
     }
 
     /// Leaves only rules the rule pattern can read: comments, `@charset`-like statements and print blocks would
