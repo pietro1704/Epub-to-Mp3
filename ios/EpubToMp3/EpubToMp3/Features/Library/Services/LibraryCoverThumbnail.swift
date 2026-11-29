@@ -23,11 +23,18 @@ enum LibraryCoverThumbnail {
     /// limit across the App Group suite).
     static let coverMaxBytes = 80_000
 
+    static func isSVG(_ data: Data) -> Bool {
+        let head = String(decoding: data.prefix(4_096), as: UTF8.self)
+        return head.drop(while: { $0.isWhitespace || $0 == "\u{FEFF}" }).hasPrefix("<")
+            && head.range(of: "<svg", options: .caseInsensitive) != nil
+    }
+
     /// Downsample raw cover image data to fit within `coverMaxWidth` x
     /// `coverMaxHeight` and compress as JPEG. Returns the original data
     /// unchanged if it is already small enough.
     static func downsampleCover(_ data: Data?) -> Data? {
-        guard let data, !data.isEmpty else { return nil }
+        // UIKit cannot draw SVG: without a stored cover the library draws its own.
+        guard let data, !data.isEmpty, !isSVG(data) else { return nil }
         // Already small enough — keep as-is.
         if data.count <= coverMaxBytes {
             return data

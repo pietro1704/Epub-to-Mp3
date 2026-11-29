@@ -23,7 +23,7 @@ enum LibraryIndexCodec {
                     migrated = true
                 }
                 if let cover = result[i].coverPNG,
-                   cover.count > LibraryCoverThumbnail.coverMaxBytes {
+                   cover.count > LibraryCoverThumbnail.coverMaxBytes || LibraryCoverThumbnail.isSVG(cover) {
                     result[i].coverPNG = LibraryCoverThumbnail.downsampleCover(cover)
                     migrated = true
                 }
