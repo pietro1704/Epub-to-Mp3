@@ -15,7 +15,8 @@ struct PdfOcrPreparer: Sendable {
     /// Returns how many pages were newly read. Only cancellation is an error: the open
     /// that follows reports an unreadable or still textless PDF itself.
     @discardableResult
-    func prepare(_ url: URL, isCancelled: @escaping @Sendable () -> Bool = { false }) async throws -> Int {
+    func prepare(_ url: URL, isCancelled: @escaping @Sendable () -> Bool = { false },
+                 onPage: @escaping @Sendable (_ page: Int, _ total: Int) async -> Void = { _, _ in }) async throws -> Int {
         guard url.pathExtension.lowercased() == "pdf" else { return 0 }
         let work = Task.detached(priority: .userInitiated) { () throws -> Int in
             guard let pages = try? listPages(url) else { return 0 }

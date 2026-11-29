@@ -13,7 +13,19 @@ extension RustConversionCoordinator {
         var voice: String? = nil
         var fallbackUsed: Bool? = nil
         var renderProgress: RenderProgressPresentation? = nil
+        /// Set while the platform OCR reads image pages, before the Rust conversion starts.
+        var recognizing: RecognizingPage? = nil
         let message: String
+
+        struct RecognizingPage: Decodable, Sendable {
+            let page: Int
+            let total: Int
+        }
+
+        static func recognizing(jobID: String, page: Int, total: Int) -> Self {
+            .init(jobId: jobID, state: "running", chapterIndex: nil, chaptersTotal: 0, chaptersCompleted: 0,
+                  percent: 0, engine: nil, recognizing: .init(page: page, total: total), message: "")
+        }
 
         func updating(_ snapshot: JobSnapshot) -> JobSnapshot {
             guard jobId == snapshot.jobId else { return snapshot }

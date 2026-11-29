@@ -23,6 +23,35 @@ final class PdfOcrPreparerTests: XCTestCase {
         XCTAssertEqual(stored.values, ["4:page 4"])
     }
 
+    /// PDF-OCR-IMAGE-PAGES (b): the wait shows which page is being read.
+    func testEachPageToReadIsReportedBeforeItIsRead() async throws {
+        let book = try temporaryDirectory().appendingPathComponent("book.pdf")
+        try Data(#"{"pages":{"1":"already read"}}"#.utf8)
+            .write(to: URL(fileURLWithPath: book.path + ".ocr.json"))
+        let seen = Recorder()
+        let preparer = PdfOcrPreparer(
+            listPages: { _ in [1, 4, 7] },
+            recognize: { _, page in seen.add("read \(page)"); return "text" },
+            store: { _, _, _ in })
+
+        try await preparer.prepare(book, onPage: { page, total in seen.add("\(page) of \(total)") })
+
+        XCTAssertEqual(seen.values, ["1 of 2", "read 4", "2 of 2", "read 7"])
+    }
+
+    func testPageRecognitionIsShownByThePendingJobAndTheConversionScreen() async throws {
+        let event = RustConversionCoordinator.ConversionProgressEvent.recognizing(jobID: "job", page: 2, total: 5)
+        let pending = JobSnapshot.listeningPending(jobID: "job", bookTitle: "Book", bookAuthor: nil, chapters: [])
+        let expected = L10n.string("convert.recognizingPage", 2, 5)
+        XCTAssertTrue(expected.contains("2") && expected.contains("5"), expected)
+
+        let shown = event.updating(pending)
+
+        XCTAssertEqual(shown.preparationDetail, expected)
+        XCTAssertEqual(shown.state, "running")
+        XCTAssertEqual(shown.chaptersTotal, pending.chaptersTotal)
+    }
+
     func testCancelledListeningStopsBeforeTheNextPage() async throws {
         let preparer = PdfOcrPreparer(
             listPages: { _ in [1] },
