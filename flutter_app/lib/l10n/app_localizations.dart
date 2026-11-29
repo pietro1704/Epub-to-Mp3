@@ -1977,6 +1977,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This link has no destination in the book.'**
   String get readerLinkUnavailable;
+
+  /// No description provided for @readerLinkGoToPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to position'**
+  String get readerLinkGoToPosition;
 }
 
 class _AppLocalizationsDelegate

@@ -75,7 +75,7 @@ void main() {
     );
     expect(find.textContaining('target chapter text'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('reader-link-preview-go')));
-    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('reader-link-preview-go')), findsNothing);
   });
 

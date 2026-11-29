@@ -26,6 +26,7 @@ import '../screens/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
 import '../features/reader/reader_link_resolver.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import 'reader_toc_rows.dart';
@@ -277,11 +278,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
       case ReaderLinkChapter(:final position, :final fragment):
         final target = widget.fulltext.chapters[position];
         final offset = fragment == null ? null : target.anchors?[fragment];
-        setState(() {
-          _currentChapterIndex = position;
-          _requestedSourceOffset = offset;
-        });
-        _savePosition();
+        unawaited(_previewLink(target, position, offset));
       case ReaderLinkUnresolved():
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
@@ -289,6 +286,48 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
           ),
         );
     }
+  }
+
+  Future<void> _previewLink(
+    FulltextChapter target,
+    int position,
+    int? offset,
+  ) async {
+    final runes = target.text.runes.toList();
+    final from = (offset ?? 0).clamp(0, runes.length);
+    final preview = String.fromCharCodes(runes.skip(from).take(400));
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                target.displayTitle,
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Flexible(child: SingleChildScrollView(child: Text(preview))),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const ValueKey('reader-link-preview-go'),
+                onPressed: () => Navigator.of(sheet).pop(true),
+                child: Text(AppLocalizations.of(sheet)!.readerLinkGoToPosition),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    setState(() {
+      _currentChapterIndex = position;
+      _requestedSourceOffset = offset;
+    });
+    _savePosition();
   }
 
   bool advanceToNextChapter() {
