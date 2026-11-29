@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
 
 import '../models/app_settings.dart';
 import '../models/ebook_fulltext.dart';
@@ -46,6 +48,62 @@ Map<String, Style> bySpecificity(Map<String, Style> styles) {
     return byWeight != 0 ? byWeight : order[a.key]!.compareTo(order[b.key]!);
   });
   return {for (final e in entries) e.key: e.value};
+}
+
+/// The reader fonts have no small-cap glyphs and flutter_html does not inherit `text-transform`,
+/// so text under a `font-variant: small-caps` rule becomes capitals, lowercase ones at 80%
+/// (as the Apple reader does).
+String withSmallCaps(String html, String? css) {
+  if (css == null || !css.toLowerCase().contains('small-caps')) return html;
+  final rule = RegExp(
+    r'([^{}]+)\{[^}]*font-variant\s*:\s*small-caps[^}]*\}',
+    caseSensitive: false,
+  );
+  final fragment = html_parser.parseFragment(html);
+  final marked = <dom.Element>{};
+  for (final match in rule.allMatches(css)) {
+    for (final raw in match.group(1)!.split(',')) {
+      final selector = raw.trim();
+      if (selector.isEmpty || selector.startsWith('@')) continue;
+      try {
+        marked.addAll(fragment.querySelectorAll(selector));
+      } catch (_) {
+        // A selector the parser does not support stays unstyled.
+      }
+    }
+  }
+  if (marked.isEmpty) return html;
+  final lower = RegExp(r'[^\p{Lu}\P{L}]+', unicode: true);
+  void convert(dom.Node node) {
+    for (final child in node.nodes.toList()) {
+      if (child is dom.Text) {
+        final text = child.data;
+        if (!lower.hasMatch(text)) continue;
+        final parts = <dom.Node>[];
+        var at = 0;
+        for (final m in lower.allMatches(text)) {
+          if (m.start > at) parts.add(dom.Text(text.substring(at, m.start)));
+          final span = dom.Element.tag('span')
+            ..attributes['style'] = 'font-size: 80%'
+            ..append(dom.Text(m.group(0)!.toUpperCase()));
+          parts.add(span);
+          at = m.end;
+        }
+        if (at < text.length) parts.add(dom.Text(text.substring(at)));
+        for (final part in parts) {
+          child.parentNode!.insertBefore(part, child);
+        }
+        child.remove();
+      } else {
+        convert(child);
+      }
+    }
+  }
+
+  for (final element in marked) {
+    convert(element);
+  }
+  return fragment.outerHtml;
 }
 
 /// Drops `height: N%` declarations from book CSS. Against an auto-height parent a
@@ -129,7 +187,7 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     return Html(
       data: bookCss == null
           ? svgPicturesAsImages(html)
-          : '<style>$bookCss</style>${svgPicturesAsImages(html)}',
+          : '<style>$bookCss</style>${svgPicturesAsImages(withSmallCaps(html, bookCss))}',
       onLinkTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
         // flutter_html converts `em` only for elements with children, so the empty `hr` kept
