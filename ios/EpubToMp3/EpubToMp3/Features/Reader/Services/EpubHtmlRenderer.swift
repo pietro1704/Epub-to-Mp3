@@ -97,7 +97,7 @@ enum EpubHtmlRenderer {
         <!DOCTYPE html>
         \(EpubCssLengths.importerHTML(htmlTag))<head><meta charset="utf-8">
         <style>\(EpubCssLengths.importerCSS(cleanedCSS))</style>
-        </head>\(EpubCssLengths.importerHTML(bodyTag))\(EpubCssLengths.importerHTML(placeholderBody))</body></html>
+        </head>\(EpubCssLengths.importerHTML(bodyTag))\(EpubCssLengths.importerHTML(EpubParagraphPresentation.markBlocks(in: placeholderBody)))</body></html>
         """
 
         guard let data = doc.data(using: .utf8) else { return nil }
