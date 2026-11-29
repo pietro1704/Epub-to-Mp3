@@ -28,7 +28,15 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         try await assertSearch("farol", finds: "faról")
     }
 
-    private func assertSearch(_ query: String, finds word: String) async throws {
+    /// A long PDF must not freeze the window while it is scanned.
+    func testPDFSearchDoesNotScanOnTheCallingTurn() async throws {
+        try await assertSearch("harbor", finds: "harbor") { pdf in
+            XCTAssertNil(pdf.highlightedSelections, "the caller must get control back before the match is shown")
+        }
+    }
+
+    private func assertSearch(_ query: String, finds word: String,
+                              onReturn: (PDFView) -> Void = { _ in }) async throws {
         let (harness, pdf) = try await openPDF(words: ["lighthouse", "crossing", word])
         var prompted = false
         // `promptSearch` runs a modal alert; answer it from inside the modal run loop.
@@ -49,6 +57,7 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         defer { answer.invalidate() }
 
         harness.annotations.promptSearch()
+        onReturn(pdf)
         for _ in 0..<40 where pageIndex(of: pdf) != 2 { try await Task.sleep(nanoseconds: 50_000_000) }
 
         XCTAssertTrue(prompted, "the search button must ask for a query on a PDF")
