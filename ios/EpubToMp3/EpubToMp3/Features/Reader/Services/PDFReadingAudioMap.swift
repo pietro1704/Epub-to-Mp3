@@ -57,8 +57,7 @@ struct PDFReadingAudioMap: Sendable {
         skippedPages = decoded.skippedPages ?? 0
         let request = try JSONEncoder().encode(PlacementRequest(
             chapters: chapters.map { .init(sourcePath: $0.sourcePath, text: $0.text) }, pageTexts: pageTexts))
-        let placed = try JSONDecoder().decode(PlacementResponse.self,
-            from: ConverterFFIAdapter().pdfReadingMapJSON(request: request))
+        let placed = try PlacementResponse(ConverterFFIAdapter().pdfReadingMapJSON(request: request))
         pages = Dictionary(uniqueKeysWithValues: placed.pages.map { ($0.page, $0.expanded) })
         textlessPages = Set(placed.textlessPages)
     }
@@ -115,8 +114,10 @@ struct PDFReadingAudioMap: Sendable {
         let pageTexts: [String]
     }
 
-    private struct PlacementResponse: Decodable {
-        struct Placed: Decodable {
+    /// Read with `JSONSerialization`: a long book has hundreds of thousands of runs, which take
+    /// seconds through `Codable`.
+    private struct PlacementResponse {
+        struct Placed {
             let page: Int
             let chapterIndex: Int
             let chapterLength: Int
@@ -124,18 +125,37 @@ struct PDFReadingAudioMap: Sendable {
             let runs: [[Int]]
 
             var expanded: Page {
-                var display: [Int] = [], chapter: [Int] = [], speech: [Int] = []
-                for run in runs where run.count == 4 {
-                    display += run[0]..<(run[0] + run[3])
-                    chapter += run[1]..<(run[1] + run[3])
-                    speech += run[2]..<(run[2] + run[3])
+                let valid = runs.filter { $0.count == 4 && $0[3] > 0 }
+                let length = valid.reduce(0) { $0 + $1[3] }
+                func column(_ column: Int) -> [Int] {
+                    [Int](unsafeUninitializedCapacity: length) { buffer, filled in
+                        for run in valid {
+                            for step in 0..<run[3] {
+                                buffer[filled] = run[column] + step
+                                filled += 1
+                            }
+                        }
+                    }
                 }
-                return Page(chapterIndex: chapterIndex, displayOffsets: display, chapterOffsets: chapter,
-                            speechOffsets: speech, chapterLength: chapterLength)
+                return Page(chapterIndex: chapterIndex, displayOffsets: column(0), chapterOffsets: column(1),
+                            speechOffsets: column(2), chapterLength: chapterLength)
             }
         }
         let pages: [Placed]
         let textlessPages: [Int]
+
+        init(_ data: Data) throws {
+            guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let entries = root["pages"] as? [[String: Any]],
+                  let textless = root["textlessPages"] as? [Int] else { throw CocoaError(.coderReadCorrupt) }
+            pages = try entries.map { entry in
+                guard let page = entry["page"] as? Int, let chapterIndex = entry["chapterIndex"] as? Int,
+                      let chapterLength = entry["chapterLength"] as? Int,
+                      let runs = entry["runs"] as? [[Int]] else { throw CocoaError(.coderReadCorrupt) }
+                return Placed(page: page, chapterIndex: chapterIndex, chapterLength: chapterLength, runs: runs)
+            }
+            textlessPages = textless
+        }
     }
 }
 
@@ -145,8 +165,7 @@ extension PDFReadingAudioMap {
     /// narrates. OCR offsets do not point into the page, so such a page is turned to but not highlighted.
     static func pageTexts(of document: PDFDocument) -> [String] {
         let recognized = document.documentURL.map(PdfOcrPreparer.storedText) ?? [:]
-        return (0..<document.pageCount).map { index in
-            let text = document.page(at: index)?.string ?? ""
+        return textLayers(of: document).enumerated().map { index, text in
             guard text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return text }
             return recognized[index + 1] ?? text
         }
@@ -155,8 +174,37 @@ extension PDFReadingAudioMap {
     /// Every page read by one of `workers` readers, in page order. A reader is only used by its
     /// own worker.
     static func readPages(count: Int, workers: Int, makeReader: () -> (Int) -> String) -> [String] {
-        let read = makeReader()
-        return (0..<count).map(read)
+        let workers = max(1, min(workers, count))
+        let readers = (0..<workers).map { _ in makeReader() }
+        let results = ReadResults()
+        results.pageTexts = Array(repeating: "", count: count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: workers) { worker in
+            for page in stride(from: worker, to: count, by: workers) {
+                let text = autoreleasepool { readers[worker](page) }
+                lock.lock()
+                results.pageTexts[page] = text
+                lock.unlock()
+            }
+        }
+        return results.pageTexts
+    }
+
+    /// PDFKit extracts one page at a time per document, so a long file is opened once per thread.
+    private static func textLayers(of document: PDFDocument) -> [String] {
+        let count = document.pageCount
+        let workers = min(4, ProcessInfo.processInfo.activeProcessorCount)
+        if count >= 32, workers > 1, let url = document.documentURL {
+            let copies = (0..<workers).compactMap { _ in PDFDocument(url: url) }
+            if copies.count == workers, copies.allSatisfy({ !$0.isLocked && $0.pageCount == count }) {
+                var unused = copies
+                return readPages(count: count, workers: workers) {
+                    let copy = unused.removeLast()
+                    return { copy.page(at: $0)?.string ?? "" }
+                }
+            }
+        }
+        return (0..<count).map { document.page(at: $0)?.string ?? "" }
     }
 
     /// Reads the narration text and the page texts of a PDF, the two inputs of the map.
