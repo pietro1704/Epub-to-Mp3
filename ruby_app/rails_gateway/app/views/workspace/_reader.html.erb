@@ -5,7 +5,14 @@
          data-reader-following-value="<%= t('status.readerFollowAudioOn') %>"
          data-reader-manual-value="<%= t('status.readerFollowAudioOff') %>"
          data-reader-stylesheet-value="<%= asset_path('reader_content.css') %>"
-         data-reader-pdf-worker-value="<%= asset_path('vendor/pdfjs/pdf.worker.min.js') %>">
+         data-reader-pdf-worker-value="<%= asset_path('vendor/pdfjs/pdf.worker.min.js') %>"
+         data-reader-ocr-offer-value="<%= t('status.readerOcrOffer') %>"
+         data-reader-ocr-download-value="<%= t('status.readerOcrDownload') %>"
+         data-reader-ocr-recognize-value="<%= t('status.readerOcrRecognize') %>"
+         data-reader-ocr-installing-value="<%= t('status.readerOcrInstalling') %>"
+         data-reader-ocr-reading-value="<%= t('status.readerOcrReading') %>"
+         data-reader-ocr-done-value="<%= t('status.readerOcrDone') %>"
+         data-reader-ocr-error-value="<%= t('status.readerOcrError') %>">
   <div data-reader-target="inline">
     <div class="reader__content" data-reader-target="content" data-theme="paper">
       <header class="reader__header">
@@ -45,6 +52,10 @@
           <button type="button" data-action="reader#playHere"><%= t('status.readerPlayFromPage') %></button>
           <button type="button" data-action="reader#continueAudio"><%= t('status.readerContinueAudio') %></button>
         </span>
+        <div data-reader-target="ocr" hidden>
+          <p role="status" data-reader-target="ocrStatus"></p>
+          <button type="button" data-reader-target="ocrStart" data-action="reader#recognize" hidden></button>
+        </div>
         <p role="status" data-reader-target="pdfUnavailable" hidden><%= t('status.readerPdfAudioUnavailable') %></p>
       </div>
       <div class="reader__layout">

@@ -6,7 +6,10 @@ import { PdfListening, firstPage } from "runtime/pdf_listening"
  * Module singleton ownership keeps this state alive across Turbo navigation.
  */
 export class ReaderSession {
-  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency }) {
+  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency, ocr }) {
+    this.ocr = ocr
+    /** Page number to recognised text for the scanned pages of the open PDF. */
+    this.recognised = new Map()
     this.inspect = inspect
     this.inspectPdf = inspectPdf
     this.pdf = new PdfListening()
@@ -25,7 +28,7 @@ export class ReaderSession {
     this.state = {
       bookId: null, title: "", author: "", chapters: [], chapterIndex: null,
       phase: "idle", error: "", result: null, pageIndex: 0,
-      query: "", pdf: null, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
+      query: "", pdf: null, pdfOcr: null, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
       anchorTarget: null, linkUnavailable: false, linkPreview: null,
     }
     this.linkRevision = 0
@@ -47,7 +50,11 @@ export class ReaderSession {
     this.playback = null
     this.pauseAudioChapter = null
     this.pdf.reset()
+    // Kept on the queued book, so reopening it does not read its pages again.
+    this.recognised = new Map(Object.entries(book.ocrPages ?? {}).map(([ page, text ]) => [ Number(page), text ]))
+    this.scanned = []
     Object.assign(this.state, {
+      pdfOcr: null,
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
@@ -59,7 +66,8 @@ export class ReaderSession {
       // A PDF is drawn page by page by the PDF view; its chapters only serve listening.
       Object.assign(this.state, { phase: "ready", pdf: book.file })
       this.notify()
-      return this.openPdfChapters(book, revision)
+      await this.openPdfChapters(book, revision)
+      return this.offerOcr(book, revision)
     }
     try {
       const document = await this.inspect(book.file)
@@ -90,8 +98,85 @@ export class ReaderSession {
     this.refreshPdf({ audio: this.following() })
   }
 
+  async offerOcr(book, revision) {
+    if (!this.ocr || revision !== this.revision) return
+    try {
+      const scanned = await this.ocr.scannedPages(book.file)
+      if (!scanned.length || revision !== this.revision) return
+      const model = this.ocr.modelFor(book.document?.language)
+      const done = scanned.every((page) => this.recognised.has(page))
+      const installed = done || await this.ocr.installed(model)
+      if (revision !== this.revision) return
+      this.scanned = scanned
+      this.ocrModel = model
+      this.state.pdfOcr = { phase: done ? "done" : "offer", total: scanned.length,
+        page: done ? scanned.length : 0, installed, bytes: model.bytes }
+      this.notify()
+    } catch {
+      // Without the list of scanned pages there is nothing to offer; the PDF stays readable.
+    }
+  }
+
+  /** Runs only from the reader's button; it may download the language model. */
+  async recognizeScans() {
+    if (this.state.pdfOcr?.busy || ![ "offer", "error" ].includes(this.state.pdfOcr?.phase)) return
+    const revision = this.revision
+    const book = this.book
+    const model = this.ocrModel
+    const current = () => revision === this.revision
+    const step = (changes) => {
+      if (!current()) return
+      this.state.pdfOcr = { ...this.state.pdfOcr, ...changes }
+      this.notify()
+    }
+    let reader
+    try {
+      // Hides the button while the engine loads, so a second press does nothing.
+      step({ busy: true })
+      if (!this.state.pdfOcr.installed) {
+        step({ phase: "installing", page: 0 })
+        await this.ocr.install(model)
+        step({ installed: true })
+      }
+      if (!current()) return
+      reader = await this.ocr.open(model, book.file)
+      for (const [ position, page ] of this.scanned.entries()) {
+        if (this.recognised.has(page)) continue
+        step({ phase: "reading", page: position + 1 })
+        if (!current()) return
+        const text = (await reader.read(page)).trim()
+        if (!current()) return
+        this.recognised.set(page, text)
+        book.ocrPages = { ...book.ocrPages, [page]: text }
+        this.setPdfPageText(page, [])
+      }
+      await this.applyRecognised(book, revision)
+      step({ phase: "done", page: this.scanned.length, busy: false })
+    } catch (error) {
+      // The pages already read stay searchable and can be narrated.
+      await this.applyRecognised(book, revision).catch(() => {})
+      step({ phase: "error", error: String(error?.message ?? error), busy: false })
+    } finally {
+      await reader?.close()
+    }
+  }
+
+  async applyRecognised(book, revision) {
+    const pages = Object.fromEntries([ ...this.recognised ].filter(([ , text ]) => text))
+    if (!Object.keys(pages).length || revision !== this.revision) return
+    const document = await this.ocr.inspect(book.file, pages)
+    if (revision !== this.revision) return
+    const named = { ...document, bookTitle: document.bookTitle || this.state.title }
+    // Conversion reads the queued book's chapters, which now include the scanned text.
+    book.document = this.document = named
+    Object.assign(this.state, { chapters: named.chapters, chapterIndex: named.chapters[0]?.index ?? null })
+    this.refreshPdf({ audio: this.following() })
+  }
+
   setPdfPageText(page, items) {
-    this.pdf.setPageText(page, items)
+    const text = this.recognised.get(page)
+    // A scan has no text layer; its recognised text stands in for it.
+    this.pdf.setPageText(page, text ? [ text ] : items)
     this.state.pdfPageCount = this.pdf.pages.size
     // A search typed while pages were still being drawn also covers the new ones.
     if (this.state.query) this.findInPdf()
@@ -181,7 +266,7 @@ export class ReaderSession {
     this.pauseAudioChapter = null
     this.pdf.reset()
     Object.assign(this.state, { bookId: null, chapters: [], chapterIndex: null, result: null, phase: "idle", modal: false,
-      anchorTarget: null, linkUnavailable: false, linkPreview: null, pdf: null, pdfMatch: null, pdfReveal: null,
+      anchorTarget: null, linkUnavailable: false, linkPreview: null, pdf: null, pdfOcr: null, pdfMatch: null, pdfReveal: null,
       pdfSearch: null, pdfPage: 1, pdfPageCount: 0 })
     this.notify()
   }

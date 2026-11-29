@@ -6,6 +6,7 @@ import { loadReaderPreferences, saveReaderPreferences } from "runtime/reader_pre
 import { createConversionPlatform } from "runtime/conversion_platform"
 import { ConversionWorkspace } from "runtime/conversion_workspace"
 import { latencyObservations } from "runtime/latency_observation"
+import { browserOcr } from "runtime/ocr_engine"
 
 /** Inspect locally. Neither File nor its bytes are sent to a server. */
 export async function inspectBook(file) {
@@ -40,6 +41,10 @@ export const readerSession = new ReaderSession({
   preferences: loadReaderPreferences(pageStorage),
   savePreferences: (preferences) => saveReaderPreferences(pageStorage, preferences),
   latency: latencyObservations,
+  ocr: browserOcr({
+    pdfWorkerSrc: () => document.querySelector('[data-controller~="reader"]')?.dataset.readerPdfWorkerValue,
+    fallbackLanguage: () => document.documentElement.lang,
+  }),
 })
 bookQueue.subscribe((books) => {
   if (readerSession.state.bookId && !books.some((book) => book.id === readerSession.state.bookId)) readerSession.close()

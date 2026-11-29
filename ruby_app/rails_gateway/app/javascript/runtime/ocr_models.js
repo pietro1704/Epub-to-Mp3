@@ -38,6 +38,12 @@ export async function installedOcrModel(model, directory) {
   }
 }
 
+/** The stored bytes of an installed model. */
+export async function ocrModelBytes(model, directory) {
+  directory ??= await openDirectory()
+  return new Uint8Array(await (await (await directory.getFileHandle(model.file)).getFile()).arrayBuffer())
+}
+
 /** Downloads, verifies and only then stores the model; an installed one is kept. */
 export async function installOcrModel(model, directory, download = fetch) {
   directory ??= await openDirectory()

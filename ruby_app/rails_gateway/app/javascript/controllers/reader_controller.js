@@ -13,8 +13,11 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
+    "ocr", "ocrStatus", "ocrStart",
   ]
-  static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String }
+  static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
+    ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
+    ocrReading: String, ocrDone: String, ocrError: String }
 
   connect() { this.unsubscribe = readerSession.subscribe((state) => this.render(state)) }
   disconnect() { this.unsubscribe?.(); if (this.dialogTarget.open) this.dialogTarget.close() }
@@ -55,6 +58,19 @@ export default class extends Controller {
   pdfScrolled() {
     const { pages, current } = visiblePdfPages(this.pdfTarget)
     readerSession.setPdfVisiblePages(pages, current)
+  }
+  recognize() { readerSession.recognizeScans() }
+  syncOcr(ocr) {
+    this.ocrTarget.hidden = !ocr
+    if (!ocr) return
+    const text = this[`ocr${ocr.phase[0].toUpperCase()}${ocr.phase.slice(1)}Value`]
+    const values = { current: ocr.page, total: ocr.total, detail: ocr.error ?? "" }
+    const status = this.format(text, values)
+    // Rewriting an unchanged status would make screen readers repeat it.
+    if (this.ocrStatusTarget.textContent !== status) this.ocrStatusTarget.textContent = status
+    this.ocrStartTarget.hidden = ocr.busy || ![ "offer", "error" ].includes(ocr.phase)
+    this.ocrStartTarget.textContent = ocr.installed ? this.ocrRecognizeValue
+      : this.format(this.ocrDownloadValue, { size: (ocr.bytes / 1_000_000).toFixed(1) })
   }
   continueAudio() { this.choiceTarget.hidden = true; readerSession.showAudio() }
   retry() { readerSession.retry() }
@@ -146,6 +162,7 @@ export default class extends Controller {
     this.linkPreviewTextTarget.textContent = state.linkPreview?.text ?? ""
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
+    this.syncOcr(state.pdfOcr)
     if (state.pdf) this.followPdf(state)
     else this.pdfUnavailableTarget.hidden = true
     this.element.setAttribute("aria-busy", String(state.phase === "loading"))
