@@ -421,12 +421,16 @@ final class ReaderPDFPresentation {
         searchTask?.cancel()
         guard let document = view.document else { return }
         searchTask = Task { [weak self] in
-            let result = await ReaderPDFSearch.firstMatch(query: query, in: document)
-            guard let self, !Task.isCancelled, view.document === document, let result else { return }
-            view.go(to: result)
-            result.color = .systemYellow
-            if let highlight { highlight.showSearchResult(result) }
-            else { view.highlightedSelections = [result] }
+            let hit = await ReaderPDFSearch.firstHit(query: query, in: document)
+            guard let self, !Task.isCancelled, view.document === document, let hit else { return }
+            if let result = hit.selection {
+                view.go(to: result)
+                result.color = .systemYellow
+                if let highlight { highlight.showSearchResult(result) }
+                else { view.highlightedSelections = [result] }
+            } else {
+                view.go(to: hit.page)
+            }
             publishPosition()
         }
     }
