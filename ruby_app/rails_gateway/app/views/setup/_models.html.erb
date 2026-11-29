@@ -1,0 +1,11 @@
+<details class="models" data-controller="models"
+         data-models-strings-value="<%= t("narration.models").to_json %>">
+  <summary><%= t("narration.models.title") %></summary>
+  <label><input type="checkbox" data-models-target="includeLow" data-action="change->models#toggleLow:stop"><%= t("form.ttsPreferences.showLowQuality") %></label>
+  <div data-models-target="focus"></div>
+  <details>
+    <summary><%= t("narration.models.allLanguages") %></summary>
+    <div data-models-target="all"></div>
+  </details>
+  <output data-models-target="status"></output>
+</details>

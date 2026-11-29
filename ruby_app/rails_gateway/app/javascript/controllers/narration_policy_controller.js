@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel } from "runtime/model_installation"
 import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
-import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system } from "runtime/tts_preferences"
+import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, preferencesForLanguage, saveTtsPreferences, system } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
 
@@ -64,9 +64,15 @@ export default class extends Controller {
   }
 
   // Capture the choice once for all books in the submitted batch.
-  capture() {
+  capture(language) {
     const saved = this.storage ? loadTtsPreferences(this.storage) : this.preferences
-    return effectiveTtsPreferences(availableTtsPreferences(saved, this.installedManual), this.inheritTarget.checked ? null : this.manual, this.reserveTarget.checked)
+    const book = preferencesForLanguage(saved, language)
+    return effectiveTtsPreferences(availableTtsPreferences(book, this.installedManual), this.inheritTarget.checked ? null : this.manual, this.reserveTarget.checked)
+  }
+
+  onLanguageDefault() {
+    if (!this.initialized) return
+    this.preferences = loadTtsPreferences(this.storage)
   }
 
   change(event) {

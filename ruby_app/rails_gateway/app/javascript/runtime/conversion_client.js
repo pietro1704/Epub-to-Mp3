@@ -4,6 +4,7 @@
 // by the book queue, so there is no upload step: the document never leaves
 // this page.
 
+import { preferencesForLanguage } from "runtime/tts_preferences"
 import { isTerminal } from "runtime/job_execution"
 
 /**
@@ -55,7 +56,8 @@ export class ConversionClient {
 
   /** @param {SubmitRequest} request @returns {Promise<{jobId: string}>} */
   async submit(request) {
-    let preferences = structuredClone(request.preferences ?? this.loadPreferences())
+    const bookLanguage = request.language || request.document?.language
+    let preferences = structuredClone(request.preferences ?? preferencesForLanguage(this.loadPreferences(), bookLanguage))
     // A system or Edge primary, or an online secondary, is rejected rather than switched (P-25).
     if (preferences.primary.engine === "system" || preferences.primary.engine === "edge" || preferences.secondary?.engine === "edge")
       throw new Error(EDGE_UNAVAILABLE_ERROR)
