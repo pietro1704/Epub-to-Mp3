@@ -1,4 +1,11 @@
-const SCALE = 1.25
+const MAX_SCALE = 1.25
+
+/** The largest scale, up to MAX_SCALE, at which the page fits inside the container. */
+function fittingScale(container, page) {
+  const style = getComputedStyle(container)
+  const room = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  return room > 0 ? Math.min(MAX_SCALE, room / page.getViewport({ scale: 1 }).width) : MAX_SCALE
+}
 
 /**
  * Draws every page of a PDF as a canvas with a selectable text layer, locally in the
@@ -14,7 +21,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
   try {
     for (let number = 1; number <= pdf.numPages && current(); number++) {
       const page = await pdf.getPage(number)
-      const viewport = page.getViewport({ scale: SCALE })
+      const scale = fittingScale(container, page)
+      const viewport = page.getViewport({ scale })
       const wrapper = document.createElement("div")
       wrapper.className = "reader__pdf-page"
       wrapper.dataset.page = String(number)
@@ -25,8 +33,8 @@ export async function renderPdf(container, file, workerSrc, current, drawn) {
       canvas.height = Math.floor(viewport.height)
       const text = document.createElement("div")
       text.className = "reader__pdf-text"
-      text.style.setProperty("--total-scale-factor", String(SCALE))
-      text.style.setProperty("--scale-factor", String(SCALE))
+      text.style.setProperty("--total-scale-factor", String(scale))
+      text.style.setProperty("--scale-factor", String(scale))
       wrapper.append(canvas, text)
       container.append(wrapper)
       await page.render({ canvas, viewport }).promise
