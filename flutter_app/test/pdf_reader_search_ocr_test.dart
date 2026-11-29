@@ -8,6 +8,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // Parity with Apple #1925: a scanned page has no text layer, its words are in the OCR sidecar.
 void main() {
+  test('an OCR hit carries the match range so the word can be highlighted', () {
+    final dir = Directory.systemTemp.createTempSync('pdf_ocr_hits');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final pdf = '${dir.path}/scan.pdf';
+    File('$pdf.ocr.json').writeAsStringSync(
+      '{"pages": {"3": "A zebra met another Zebra."}}',
+    );
+    final hits = pdfOcrSearchHits(pdf, 'ZEBRA');
+    expect([for (final h in hits) (h.page, h.start, h.end)], [
+      (2, 2, 7),
+      (2, 20, 25),
+    ]);
+  });
+
   testWidgets('PDF search finds text that only OCR read', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
