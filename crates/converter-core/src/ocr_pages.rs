@@ -33,6 +33,7 @@ impl OcrPages {
 
     /// Blank text clears the page.
     pub fn set(&mut self, page: u32, text: &str) {
+        self.words.remove(&page);
         if text.trim().is_empty() {
             self.pages.remove(&page);
         } else {
@@ -41,7 +42,13 @@ impl OcrPages {
     }
 
     /// Positions only exist for a page that has text.
-    pub fn set_words(&mut self, _page: u32, _words: Vec<OcrWord>) {}
+    pub fn set_words(&mut self, page: u32, words: Vec<OcrWord>) {
+        if words.is_empty() || !self.pages.contains_key(&page) {
+            self.words.remove(&page);
+        } else {
+            self.words.insert(page, words);
+        }
+    }
 
     /// A missing sidecar means no recognised pages; a corrupt one is an error.
     pub fn load(book: &Path) -> Result<Self, crate::cache::CacheError> {

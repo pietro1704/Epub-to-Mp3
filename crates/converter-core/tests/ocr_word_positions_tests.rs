@@ -23,7 +23,13 @@ fn word_positions_survive_a_reload_and_follow_their_page_text() {
     let mut loaded = OcrPages::load(&book).unwrap();
 
     assert_eq!(loaded.words.get(&2), Some(&vec![WORD]));
-    assert!(!loaded.words.contains_key(&3), "a page without text keeps no positions");
+    assert!(
+        !loaded.words.contains_key(&3),
+        "a page without text keeps no positions"
+    );
     loaded.set(2, "other text");
-    assert!(loaded.words.is_empty(), "new text invalidates old positions");
+    assert!(
+        loaded.words.is_empty(),
+        "new text invalidates old positions"
+    );
 }
