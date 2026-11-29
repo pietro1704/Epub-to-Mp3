@@ -30,7 +30,7 @@ export function fold(text) {
 export function locatePassage(pageItems, passage, from, to) {
   const wanted = fold(passage).value
   if (!wanted) return null
-  const { text, origin } = foldPages(pageItems, from, to)
+  const { text, starts } = foldPages(pageItems, from, to)
   let length = wanted.length
   let start = text.indexOf(wanted)
   if (start < 0) {
@@ -42,38 +42,65 @@ export function locatePassage(pageItems, passage, from, to) {
       else { start = found; length = middle; low = middle + 1 }
     }
   }
-  return start < 0 ? null : partsOf(origin, start, length)
+  return start < 0 ? null : partsOf(starts, start, length)
 }
 
 /** Every place `query` appears, in page order, ignoring case, accents, spacing and punctuation. */
 export function findInPages(pageItems, query) {
   const wanted = fold(query).value
   if (!wanted) return []
-  const { text, origin } = foldPages(pageItems, 1, Infinity)
+  const { text, starts } = foldPages(pageItems, 1, Infinity)
   const matches = []
   for (let start = text.indexOf(wanted); start >= 0; start = text.indexOf(wanted, start + wanted.length)) {
-    matches.push(partsOf(origin, start, wanted.length))
+    matches.push(partsOf(starts, start, wanted.length))
   }
   return matches
 }
 
-/** The folded text of the pages `from` to `to` (exclusive) and where each unit of it came from. */
-function foldPages(pageItems, from, to) {
-  let text = ""
-  const origin = []
-  for (const page of [ ...pageItems.keys() ].filter((page) => page >= from && page < to).sort((a, b) => a - b)) {
-    pageItems.get(page).forEach((item, index) => {
-      const folded = fold(item)
-      text += folded.value
-      for (const offset of folded.offsets) origin.push({ page, item: index, offset })
+// Folding is the costly part and narration looks a passage up again for every sentence, so each
+// page is folded once. A page drawn again brings a new items array.
+const foldedPages = new WeakMap()
+
+function foldPage(items) {
+  let folded = foldedPages.get(items)
+  if (!folded) {
+    let text = ""
+    const origin = []
+    items.forEach((item, index) => {
+      const { value, offsets } = fold(item)
+      text += value
+      for (const offset of offsets) origin.push({ item: index, offset })
     })
+    foldedPages.set(items, folded = { text, origin })
   }
-  return { text, origin }
+  return folded
 }
 
-function partsOf(origin, start, length) {
+/** The folded text of the pages `from` to `to` (exclusive) and where each page starts in it. */
+function foldPages(pageItems, from, to) {
+  let text = ""
+  const starts = []
+  for (const page of [ ...pageItems.keys() ].filter((page) => page >= from && page < to).sort((a, b) => a - b)) {
+    const folded = foldPage(pageItems.get(page))
+    starts.push({ page, start: text.length, origin: folded.origin })
+    text += folded.text
+  }
+  return { text, starts }
+}
+
+function partsOf(starts, start, length) {
   const parts = []
-  for (const { page, item, offset } of origin.slice(start, start + length)) {
+  // The last page starting at or before `start`.
+  let low = 0, high = starts.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (starts[middle].start <= start) low = middle
+    else high = middle - 1
+  }
+  for (let unit = start, index = low; unit < start + length; unit++) {
+    while (unit >= starts[index].start + starts[index].origin.length) index++
+    const { page, start: pageStart, origin } = starts[index]
+    const { item, offset } = origin[unit - pageStart]
     let part = parts.at(-1)
     if (part?.page !== page) parts.push(part = { page, startItem: item, startOffset: offset })
     part.endItem = item
