@@ -28,6 +28,11 @@ impl PageOcr for RecordPages {
     }
 }
 
+/// `work` applied to every item, with the results in the order of the items.
+fn map_in_order<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    items.iter().map(work).collect()
+}
+
 pub struct PdfTextIngestion;
 impl PdfTextIngestion {
     /// The 1-based numbers of the pages that draw content but have no text layer: the pages a
@@ -693,5 +698,37 @@ mod tests {
         let (text, ends) = reflow_paragraphs("Rio-\nBranco segue\n\nFim");
         assert_eq!(text, "Rio- Branco segue\n\nFim");
         assert_eq!(ends, vec![17, 22]);
+    }
+}
+
+#[cfg(test)]
+mod parallel_tests {
+    use std::sync::{mpsc, Mutex};
+    use std::time::Duration;
+
+    #[test]
+    fn pages_are_worked_on_at_the_same_time_and_stay_in_order() {
+        if std::thread::available_parallelism().map_or(1, usize::from) < 2 {
+            return;
+        }
+        let (second_started, wait_for_second) = mpsc::channel();
+        let wait_for_second = Mutex::new(wait_for_second);
+        let pages: Vec<usize> = (0..32).collect();
+        let results = super::map_in_order(&pages, |&page| {
+            if page == 1 {
+                let _ = second_started.send(());
+            }
+            let overlapped = page != 0
+                || wait_for_second
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(5))
+                    .is_ok();
+            (page, overlapped)
+        });
+        assert_eq!(
+            results,
+            pages.iter().map(|&page| (page, true)).collect::<Vec<_>>()
+        );
     }
 }
