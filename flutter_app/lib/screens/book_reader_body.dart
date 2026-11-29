@@ -62,6 +62,35 @@ class _BookReaderBody extends ConsumerWidget {
     final bookTitle = shown?.title ?? '';
 
     if (shown != null && isPdfFilePath(shown.path)) {
+      Future<PdfPausedAudio?> audioAt({required bool playing}) async {
+        final player = ref.read(globalAudioPlayerProvider);
+        final index = player.currentIndexValue;
+        if (player.isPlaying != playing ||
+            player.currentBookId != bookId ||
+            index == null) {
+          return null;
+        }
+        final book = await ref.read(localFulltextCacheProvider).read(bookId);
+        final queue = player.chapterIndexForPlayerIndex(index);
+        if (book == null || queue < 0 || queue >= player.chapters.length) {
+          return null;
+        }
+        final source = player.chapters[queue].index;
+        if (source < 0 || source >= book.chapters.length) return null;
+        final position = estimatedSentenceStart(
+          chapter: book.chapters[source],
+          position: source,
+          seconds: player.positionSeconds,
+          durationSeconds: player.durationSeconds,
+        );
+        if (position == null) return null;
+        final seconds = player.positionSeconds.floor();
+        return (
+          position: position,
+          time: '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+        );
+      }
+
       return PdfReaderScreen(
         bookId: bookId,
         title: bookTitle,
@@ -81,35 +110,9 @@ class _BookReaderBody extends ConsumerWidget {
         },
         onListenFrom: onListenFrom,
         onListeningPosition: onListeningPosition,
-        pausedAudio: () async {
-          final player = ref.read(globalAudioPlayerProvider);
-          final index = player.currentIndexValue;
-          if (player.isPlaying ||
-              player.currentBookId != bookId ||
-              index == null) {
-            return null;
-          }
-          final book = await ref.read(localFulltextCacheProvider).read(bookId);
-          final queue = player.chapterIndexForPlayerIndex(index);
-          if (book == null || queue < 0 || queue >= player.chapters.length) {
-            return null;
-          }
-          final source = player.chapters[queue].index;
-          if (source < 0 || source >= book.chapters.length) return null;
-          final position = estimatedSentenceStart(
-            chapter: book.chapters[source],
-            position: source,
-            seconds: player.positionSeconds,
-            durationSeconds: player.durationSeconds,
-          );
-          if (position == null) return null;
-          final seconds = player.positionSeconds.floor();
-          return (
-            position: position,
-            time:
-                '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-          );
-        },
+        pausedAudio: () => audioAt(playing: false),
+        playingAudio: () => audioAt(playing: true),
+        pauseAudio: () => ref.read(globalAudioPlayerProvider).pause(),
         resumeAudio: () => ref.read(globalAudioPlayerProvider).play(),
         followNarration: pdfFollowPositions(
           ref.read(globalAudioPlayerProvider),

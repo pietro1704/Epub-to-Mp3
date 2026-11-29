@@ -58,6 +58,8 @@ class PdfReaderScreen extends StatefulWidget {
     this.followNarration,
     this.pausedAudio,
     this.resumeAudio,
+    this.playingAudio,
+    this.pauseAudio,
     this.highlight,
     this.searchText,
     this.goToPage,
@@ -86,6 +88,11 @@ class PdfReaderScreen extends StatefulWidget {
   /// The book's paused audio, if any; with [resumeAudio] it drives the play choice.
   final Future<PdfPausedAudio?> Function()? pausedAudio;
   final Future<void> Function()? resumeAudio;
+
+  /// The book's audio while it is playing, and the way to pause it: Play on the page
+  /// being narrated pauses instead of restarting.
+  final Future<PdfPausedAudio?> Function()? playingAudio;
+  final Future<void> Function()? pauseAudio;
 
   /// Receives the narrated sentence as page text offsets (zero-based page, end exclusive), or null.
   final ValueNotifier<PdfHighlight?>? highlight;
@@ -366,7 +373,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final map = _narration;
     final here = map?.playbackAnchor(_page - 1);
     if (map == null || here == null) return;
-    final paused = await widget.pausedAudio?.call();
+    final playingNow = await widget.playingAudio?.call();
+    final paused = playingNow ?? await widget.pausedAudio?.call();
+    final isPlaying = playingNow != null;
     if (!mounted) return;
     if (paused != null) {
       final at = map.chapters.indexWhere(
@@ -381,13 +390,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       if (audioPage != null) {
         // Audio on the page shown: play acts directly; elsewhere the person chooses.
         if (audioPage + 1 == _page) {
-          await widget.resumeAudio?.call();
+          await (isPlaying ? widget.pauseAudio : widget.resumeAudio)?.call();
           return;
         }
         final back = await _askWhere(audioPage + 1, paused.time);
         if (!mounted || back == null) return;
         if (back) {
-          await widget.resumeAudio?.call();
+          if (!isPlaying) await widget.resumeAudio?.call();
           return;
         }
       }
