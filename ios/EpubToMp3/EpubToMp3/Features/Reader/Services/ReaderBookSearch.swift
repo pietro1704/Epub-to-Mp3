@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(PDFKit)
+import PDFKit
+#endif
 
 enum ReaderBookSearch {
     struct Chapter: Sendable {
@@ -26,3 +29,54 @@ enum ReaderBookSearch {
         return isCancelled() ? [] : matches
     }
 }
+
+#if canImport(PDFKit)
+/// The first match of a PDF, found with PDFKit's asynchronous search so a long
+/// document does not freeze the reader.
+@MainActor
+final class ReaderPDFSearch {
+    private var observers: [NSObjectProtocol] = []
+    private var continuation: CheckedContinuation<PDFSelection?, Never>?
+    private let document: PDFDocument
+
+    private init(document: PDFDocument) { self.document = document }
+
+    static func firstMatch(query: String, in document: PDFDocument) async -> PDFSelection? {
+        let search = ReaderPDFSearch(document: document)
+        return await withTaskCancellationHandler {
+            await search.run(query)
+        } onCancel: {
+            Task { @MainActor in search.finish(nil) }
+        }
+    }
+
+    private func run(_ query: String) async -> PDFSelection? {
+        await withCheckedContinuation { continuation in
+            guard !Task.isCancelled else { return continuation.resume(returning: nil) }
+            self.continuation = continuation
+            observe(.PDFDocumentDidFindMatch) { [weak self] in self?.finish($0) }
+            observe(.PDFDocumentDidEndFind) { [weak self] _ in self?.finish(nil) }
+            // A running search of the same document would report into this one.
+            document.cancelFindString()
+            document.beginFindString(query, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        }
+    }
+
+    private func observe(_ name: Notification.Name, _ handle: @escaping @MainActor (PDFSelection?) -> Void) {
+        observers.append(NotificationCenter.default.addObserver(forName: name, object: document,
+                                                                queue: .main) { note in
+            let match = note.userInfo?["PDFDocumentFoundSelection"] as? PDFSelection
+            MainActor.assumeIsolated { handle(match) }
+        })
+    }
+
+    private func finish(_ match: PDFSelection?) {
+        guard let continuation else { return }
+        self.continuation = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        document.cancelFindString()
+        continuation.resume(returning: match)
+    }
+}
+#endif

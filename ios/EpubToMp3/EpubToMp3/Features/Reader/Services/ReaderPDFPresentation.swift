@@ -14,6 +14,7 @@ final class ReaderPDFPresentation {
     private var observers: Set<AnyCancellable> = []
     private var highlight: PDFNarrationHighlight?
     private var hasLoaded = false
+    private var searchTask: Task<Void, Never>?
     private var viewportPage: PDFPage?
     private var viewportOffset: CGPoint?
     private var viewportWidth: CGFloat = 0
@@ -193,6 +194,7 @@ final class ReaderPDFPresentation {
     func refreshPosition() { publishPosition() }
 
     deinit {
+        searchTask?.cancel()
         // The reader is going away: it no longer shows anything, so the player must offer "Go to reading".
         let pairing = player?.readerPairing
         let owner = ObjectIdentifier(self)
@@ -376,16 +378,25 @@ final class ReaderPDFPresentation {
         let alert = UIAlertController(title: L10n.string("reader.search.placeholder"), message: nil, preferredStyle: .alert)
         alert.addTextField()
         alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default) { [weak self, weak alert] _ in
-            guard let self, let query = alert?.textFields?.first?.text, !query.isEmpty,
-                  let result = view.document?.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive]).first else { return }
+            guard let self, let query = alert?.textFields?.first?.text, !query.isEmpty else { return }
+            search(query)
+        })
+        alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel))
+        controller.present(alert, animated: true)
+    }
+
+    private func search(_ query: String) {
+        searchTask?.cancel()
+        guard let document = view.document else { return }
+        searchTask = Task { [weak self] in
+            let result = await ReaderPDFSearch.firstMatch(query: query, in: document)
+            guard let self, !Task.isCancelled, view.document === document, let result else { return }
             view.go(to: result)
             result.color = .systemYellow
             if let highlight { highlight.showSearchResult(result) }
             else { view.highlightedSelections = [result] }
             publishPosition()
-        })
-        alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel))
-        controller.present(alert, animated: true)
+        }
     }
 
     private func presenter() -> UIViewController? {
