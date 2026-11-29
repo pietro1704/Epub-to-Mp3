@@ -96,19 +96,27 @@ enum EpubParagraphPresentation {
     private static func cssDeclarations(for tag: String, classes: [String], css: String) -> [String: String] {
         let rules = try? NSRegularExpression(pattern: "(?s)([^{}]+)\\{([^{}]*)\\}")
         let ns = css as NSString
-        var result: [String: String] = [:]
+        // Rules apply by specificity, then by order: element, then class, then element.class.
+        var matched: [(specificity: Int, declarations: [String: String])] = []
         for rule in rules?.matches(in: css, range: NSRange(location: 0, length: ns.length)) ?? [] {
             let selectors = ns.substring(with: rule.range(at: 1)).lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            let matches = selectors.contains { selector in
-                selector == tag || classes.contains { className in
-                    selector == ".\(className.lowercased())"
-                        || selector.hasSuffix(" .\(className.lowercased())")
-                        || selector.hasSuffix(">.\(className.lowercased())")
-                }
-            }
-            if matches { result.merge(cssDeclarations(from: ns.substring(with: rule.range(at: 2)))) { _, new in new } }
+            let specificity = selectors.compactMap { selectorSpecificity($0, tag: tag, classes: classes) }.max()
+            guard let specificity else { continue }
+            matched.append((specificity, cssDeclarations(from: ns.substring(with: rule.range(at: 2)))))
         }
-        return result
+        return matched.enumerated()
+            .sorted { ($0.element.specificity, $0.offset) < ($1.element.specificity, $1.offset) }
+            .reduce(into: [:]) { result, rule in result.merge(rule.element.declarations) { _, new in new } }
+    }
+
+    private static func selectorSpecificity(_ selector: String, tag: String, classes: [String]) -> Int? {
+        if selector == tag { return 1 }
+        let names = classes.map { $0.lowercased() }
+        if names.contains(where: { selector == "\(tag).\($0)" }) { return 11 }
+        let isClass = names.contains {
+            selector == ".\($0)" || selector.hasSuffix(" .\($0)") || selector.hasSuffix(">.\($0)")
+        }
+        return isClass ? 10 : nil
     }
 
     private static func cssDeclarations(from text: String) -> [String: String] {
