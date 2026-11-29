@@ -1,11 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 typedef PdfOcrListPages = Future<List<int>> Function(String path);
 typedef PdfOcrRecognize = Future<String?> Function(String path, int page);
 typedef PdfOcrStore = Future<void> Function(String path, int page, String text);
+
+/// The page being read by OCR right now (`page`, `total`), or null. The screens that wait for
+/// the book show it ("Recognizing text: page N of M").
+final ValueNotifier<({int page, int total})?> pdfOcrProgress = ValueNotifier(
+  null,
+);
 
 /// Reads the image-only pages of a PDF with the platform OCR and hands the text to the Rust
 /// core (a sidecar it reads on open). Pages already stored are not read again; a page that
@@ -61,8 +68,12 @@ class PdfOcrPreparer {
     } on Object {
       return 0; // the open itself reports an unreadable PDF
     }
-    for (final page in pages) {
-      if (done.contains(page)) continue;
+    final todo = [
+      for (final page in pages)
+        if (!done.contains(page)) page,
+    ];
+    for (final page in todo) {
+      onProgress?.call(page, todo.length);
       try {
         final text = (await recognize(path, page))?.trim() ?? '';
         if (text.isEmpty) continue;

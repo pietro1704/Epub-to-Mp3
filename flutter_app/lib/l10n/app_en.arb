@@ -375,5 +375,7 @@
   "@manualExportDone": { "placeholders": { "count": { "type": "int" } } },
   "manualExportFailed": "Could not export the audio.",
   "readerLinkUnavailable": "This link has no destination in the book.",
-  "readerLinkGoToPosition": "Go to position"
+  "readerLinkGoToPosition": "Go to position",
+  "ocrRecognizingPage": "Recognizing text: page {page} of {total}",
+  "@ocrRecognizingPage": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}}
 }
