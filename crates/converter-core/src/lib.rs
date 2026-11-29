@@ -45,6 +45,8 @@ mod parallel_columns;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod paths;
 pub mod pcm;
+mod pdf_reading_map;
+pub use pdf_reading_map::pdf_reading_map_json;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]
