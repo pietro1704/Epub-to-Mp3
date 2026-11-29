@@ -605,6 +605,10 @@ jobs:
             -only-testing:EpubToMp3Tests/MacSpeechModelProductActionsTests
             -only-testing:EpubToMp3Tests/AudioPlayerDivergenceTests
             -only-testing:EpubToMp3Tests/MacScrollableStackWindowTests
+            -only-testing:EpubToMp3Tests/LibraryLegacySecurityScopeTests
+            -only-testing:EpubToMp3Tests/MacAppKitRootControllerTests
+            -only-testing:EpubToMp3Tests/MacLibraryCollectionLayoutTests
+            -only-testing:EpubToMp3Tests/ReaderSearchScopeTests
             -only-testing:EpubToMp3Tests/FaberNativeInferenceTests
           )
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild build-for-testing "${test_arguments[@]}" \
