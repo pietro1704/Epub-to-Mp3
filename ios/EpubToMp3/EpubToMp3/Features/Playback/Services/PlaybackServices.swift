@@ -79,7 +79,6 @@ final class PlaybackServices {
             resume: { [weak authority] in authority?.resume() },
             publish: { [weak self] in self?.observation.updateNowPlayingInfo() },
             chapterChanged: { [weak self] in self?.observation.publishCurrentChapter(auto: false) },
-            attachPublication: { [weak self] in self?.observation.attachCurrentStreamPublication(to: $0) },
             resolveURL: { [weak self] in self?.resolveURL($0, job: $1, chapter: $2) },
             chapterURLs: { [weak self] in self?.observation.playbackChapterURLs }))
 

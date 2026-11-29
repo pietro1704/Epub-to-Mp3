@@ -23,7 +23,7 @@ final class PlaybackSeekExecutionTests: XCTestCase {
                 resume: { [weak self] in self?.events.append("resume") },
                 publish: { [weak self] in self?.events.append("publish") },
                 chapterChanged: { [weak self] in self?.events.append("chapter") },
-                attachPublication: { _ in }, resolveURL: { _, _, _ in nil }, chapterURLs: { nil }))
+                resolveURL: { _, _, _ in nil }, chapterURLs: { nil }))
     }
 
     @MainActor

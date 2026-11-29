@@ -27,11 +27,11 @@ final class PlaybackStreamAdmissionTests: XCTestCase {
                 }, ready: { ready += 1 }, failed: { _ in XCTFail("Usable data must persist") }))
         let identity = SegmentBacklog.Identity(chapterIndex: 7, segmentIndex: 0)
         let accepted = await owner.enqueueAsync(data: Data([1, 2]), identity: identity, generation: generation,
-            sentenceID: "original", publication: nil, receipt: nil, maximumDeferredSegments: 1)
+            sentenceID: "original", maximumDeferredSegments: 1)
         XCTAssertTrue(accepted)
         let original = try XCTUnwrap(segments.files[identity])
         let duplicate = await owner.enqueueAsync(data: Data([9]), identity: identity, generation: generation,
-            sentenceID: "replacement", publication: nil, receipt: nil, maximumDeferredSegments: 1)
+            sentenceID: "replacement", maximumDeferredSegments: 1)
         XCTAssertTrue(duplicate)
         XCTAssertEqual(try Data(contentsOf: original), Data([1, 2]))
         XCTAssertEqual(segments.sentenceIDs[identity], "original")
@@ -61,7 +61,7 @@ final class PlaybackStreamAdmissionTests: XCTestCase {
                     failed: { _ in XCTFail("Cancellation is not a write failure") }))
             let pending = Task { @MainActor in
                 await owner.enqueueAsync(data: Data([1]), identity: .init(chapterIndex: 3, segmentIndex: 0),
-                    generation: generation, sentenceID: nil, publication: nil, receipt: nil, maximumDeferredSegments: 1)
+                    generation: generation, sentenceID: nil, maximumDeferredSegments: 1)
             }
             for _ in 0..<200 where segments.capacityWaiterCount == 0 { await Task.yield() }
             XCTAssertEqual(segments.capacityWaiterCount, 1)
@@ -90,7 +90,7 @@ final class PlaybackStreamAdmissionTests: XCTestCase {
                 created: { _, _ in XCTFail("Failed write cannot create") }, ready: { XCTFail("Failed write cannot publish") },
                 failed: { errors.append($0) }))
         let accepted = await owner.enqueueAsync(data: Data([1]), identity: .init(chapterIndex: 1, segmentIndex: 0),
-            generation: UUID(), sentenceID: nil, publication: nil, receipt: nil, maximumDeferredSegments: 1)
+            generation: UUID(), sentenceID: nil, maximumDeferredSegments: 1)
         XCTAssertFalse(accepted)
         XCTAssertEqual(errors, [.segmentWriteFailed])
         XCTAssertFalse(readiness.firstSegmentReady)

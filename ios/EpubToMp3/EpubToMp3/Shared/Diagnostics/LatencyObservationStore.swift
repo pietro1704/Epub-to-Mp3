@@ -2,76 +2,6 @@ import Dispatch
 import Foundation
 
 enum LatencyObservation {
-    struct StreamPublication: Codable, Equatable, Sendable {
-        let publicationID: String
-        let producer: ProducerObservation
-
-        private enum CodingKeys: String, CodingKey {
-            case publicationID = "publicationId"
-            case producer
-        }
-
-        init?(publicationID: String, producer: ProducerObservation) {
-            guard Self.isOpaquePublicationID(publicationID) else { return nil }
-            self.publicationID = publicationID
-            self.producer = producer
-        }
-
-        init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            let identifier = try values.decode(String.self, forKey: .publicationID)
-            let producer = try values.decode(ProducerObservation.self, forKey: .producer)
-            guard let publication = Self(publicationID: identifier, producer: producer) else {
-                throw DecodingError.dataCorrupted(.init(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Invalid opaque publication identifier"))
-            }
-            self = publication
-        }
-
-        private static func isOpaquePublicationID(_ value: String) -> Bool {
-            let count = value.utf8.count
-            guard count > 0, count <= 36 else { return false }
-            let bytes = Array(value.utf8)
-            if count <= 20, bytes.allSatisfy({ (48...57).contains($0) }) { return true }
-            if count == 32, bytes.allSatisfy({
-                (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
-            }) { return true }
-            return count == 36 && UUID(uuidString: value)?.uuidString.lowercased() == value.lowercased()
-        }
-    }
-
-    /// Producer-relative elapsed values must never enter client-clock records.
-    struct ProducerObservation: Codable, Equatable, Sendable {
-        let version: Int
-        let attemptID: UUID
-        let segmentReadyElapsedNanoseconds: UInt64
-        let artifactPublishedElapsedNanoseconds: UInt64
-
-        private enum CodingKeys: String, CodingKey {
-            case version
-            case attemptID = "attemptId"
-            case segmentReadyElapsedNanoseconds
-            case artifactPublishedElapsedNanoseconds
-        }
-
-        init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            version = try values.decode(Int.self, forKey: .version)
-            attemptID = try values.decode(UUID.self, forKey: .attemptID)
-            segmentReadyElapsedNanoseconds = try values.decode(
-                UInt64.self, forKey: .segmentReadyElapsedNanoseconds)
-            artifactPublishedElapsedNanoseconds = try values.decode(
-                UInt64.self, forKey: .artifactPublishedElapsedNanoseconds)
-            guard version == 1,
-                  artifactPublishedElapsedNanoseconds >= segmentReadyElapsedNanoseconds else {
-                throw DecodingError.dataCorrupted(.init(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Invalid producer observation version or ordering"))
-            }
-        }
-    }
-
     enum JourneyKind: String, Codable, Equatable, Sendable {
         case bookOpen = "book_open"
         case progressivePlayback = "progressive_playback"
@@ -119,8 +49,6 @@ enum LatencyObservation {
         let kind: JourneyKind
         var context: Context
         var records: [Record]
-        var streamPublication: StreamPublication? = nil
-        var streamRequest: StreamRequestReceipt? = nil
     }
 }
 
@@ -276,38 +204,6 @@ final class LatencyObservationStore: @unchecked Sendable {
         active.journey.records.append(
             .init(transition: transition, elapsedNanoseconds: elapsedNanoseconds(for: active))
         )
-        activeJourneys[journeyID] = active
-        schedulePersistenceLocked()
-        return true
-    }
-
-    @discardableResult
-    func attachStreamPublication(
-        _ publication: LatencyObservation.StreamPublication, for journeyID: UUID
-    ) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard var active = activeJourneys[journeyID], !active.isTerminal,
-              active.journey.kind != .bookOpen,
-              active.journey.streamPublication == nil,
-              active.journey.streamRequest.map({ $0.publicationID == publication.publicationID }) ?? true
-        else { return false }
-        active.journey.streamPublication = publication
-        activeJourneys[journeyID] = active
-        schedulePersistenceLocked()
-        return true
-    }
-
-    @discardableResult
-    func attachStreamRequest(_ request: LatencyObservation.StreamRequestReceipt, for journeyID: UUID) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard request.journeyID == journeyID,
-              var active = activeJourneys[journeyID], !active.isTerminal,
-              active.journey.kind != .bookOpen, active.journey.streamRequest == nil,
-              active.journey.streamPublication.map({ $0.publicationID == request.publicationID }) ?? true
-        else { return false }
-        active.journey.streamRequest = request
         activeJourneys[journeyID] = active
         schedulePersistenceLocked()
         return true

@@ -116,11 +116,6 @@ final class LatencyObservationPersistence: @unchecked Sendable {
     private static func isValidArchive(_ journey: LatencyObservation.Journey) -> Bool {
         guard !journey.records.isEmpty, journey.records.count <= 5,
               journey.records.first?.elapsedNanoseconds == 0 else { return false }
-        if let request = journey.streamRequest {
-            guard request.journeyID == journey.id,
-                  journey.streamPublication.map({ $0.publicationID == request.publicationID }) ?? true
-            else { return false }
-        }
         var previous: UInt64 = 0
         var seen = Set<LatencyObservation.Transition>()
         for record in journey.records {
@@ -133,7 +128,6 @@ final class LatencyObservationPersistence: @unchecked Sendable {
         let allowed: Set<LatencyObservation.Transition>
         switch journey.kind {
         case .bookOpen:
-            guard journey.streamPublication == nil, journey.streamRequest == nil else { return false }
             initial = .openRequested
             allowed = [.openRequested, .readableContent, .controlsUsable, .firstPDFPage, .cancelled]
         case .progressivePlayback:

@@ -16,8 +16,6 @@ final class PlaybackSegmentSession {
     private(set) var files: [SegmentBacklog.Identity: URL] = [:]
     private(set) var durations: [SegmentBacklog.Identity: TimeInterval] = [:]
     private(set) var sentenceIDs: [SegmentBacklog.Identity: String] = [:]
-    private(set) var publications: [SegmentBacklog.Identity: LatencyObservation.StreamPublication] = [:]
-    private(set) var requestReceipts: [SegmentBacklog.Identity: LatencyObservation.StreamRequestReceipt] = [:]
     private(set) var estimatedDurations: [Int: TimeInterval] = [:]
     private var startingPositions: [Int: TimeInterval] = [:]
     private(set) var chapterIndex = -1
@@ -38,27 +36,18 @@ final class PlaybackSegmentSession {
     var deferredCount: Int { backlog.count }
     var capacityWaiterCount: Int { segmentCapacityWaiters.count }
 
-    func register(_ file: URL, identity: SegmentBacklog.Identity, sentenceID: String?,
-                  publication: LatencyObservation.StreamPublication?, receipt: LatencyObservation.StreamRequestReceipt?) {
+    func register(_ file: URL, identity: SegmentBacklog.Identity, sentenceID: String?) {
         files[identity] = file
-        if let publication { publications[identity] = publication }
-        if let receipt, publication.map({ $0.publicationID == receipt.publicationID }) ?? true {
-            requestReceipts[identity] = receipt
-        }
         if let sentenceID { sentenceIDs[identity] = sentenceID }
     }
     func remove(_ identity: SegmentBacklog.Identity) {
         files.removeValue(forKey: identity)
-        publications.removeValue(forKey: identity)
-        requestReceipts.removeValue(forKey: identity)
         sentenceIDs.removeValue(forKey: identity)
     }
     func resetMetadata() {
         files.removeAll()
         durations.removeAll()
         sentenceIDs.removeAll()
-        publications.removeAll()
-        requestReceipts.removeAll()
         estimatedDurations.removeAll()
         startingPositions.removeAll()
         resetCursor()
@@ -304,9 +293,8 @@ final class PlaybackSegmentSession {
         case duplicate
     }
     func admit(_ file: URL, identity: SegmentBacklog.Identity, sentenceID: String?,
-               publication: LatencyObservation.StreamPublication?, receipt: LatencyObservation.StreamRequestReceipt?,
                queueSession: PlaybackQueueSession) -> Admission {
-        register(file, identity: identity, sentenceID: sentenceID, publication: publication, receipt: receipt)
+        register(file, identity: identity, sentenceID: sentenceID)
         guard let queue = queueSession.player else {
             let item = AVPlayerItem(url: file)
             let queue = AVQueuePlayer(items: [item])

@@ -110,7 +110,7 @@ extension AudioPlayerPendingSeekTests {
             let jobID = try XCTUnwrap(player.snapshot?.jobId)
             player.stop()
             let accepted = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: jobID,
-                generation: generation, chapterIndex: 0, segmentIndex: 11, publication: nil)
+                generation: generation, chapterIndex: 0, segmentIndex: 11)
             XCTAssertFalse(accepted)
             XCTAssertNil(player.pendingNavigation)
             XCTAssertNil(player.services.queue.player?.currentItem)

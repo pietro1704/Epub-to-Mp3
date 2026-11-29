@@ -400,46 +400,36 @@ final class AudioPlayer: ObservableObject {
     }
 
     func enqueueRemoteSegment(
-        data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int,
-        publication: LatencyObservation.StreamPublication?,
-        receipt: LatencyObservation.StreamRequestReceipt? = nil
+        data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int
     ) {
         guard generation == remoteSegmentGeneration, snapshot?.jobId == jobID else { return }
-        enqueueSegment(data: data, chapterIndex: chapterIndex, segmentIndex: segmentIndex,
-                       publication: publication, receipt: receipt)
+        enqueueSegment(data: data, chapterIndex: chapterIndex, segmentIndex: segmentIndex)
     }
 
     /// Production callers await this acknowledgement before downloading more
     /// bytes. A stale completion must never attach audio to another session.
     func enqueueRemoteSegmentAsync(
-        data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int,
-        publication: LatencyObservation.StreamPublication?,
-        receipt: LatencyObservation.StreamRequestReceipt? = nil
+        data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int
     ) async -> Bool {
         guard generation == remoteSegmentGeneration, snapshot?.jobId == jobID else { return false }
-        return await enqueueSegmentAsync(data: data, chapterIndex: chapterIndex, segmentIndex: segmentIndex,
-                                         publication: publication, receipt: receipt)
+        return await enqueueSegmentAsync(data: data, chapterIndex: chapterIndex, segmentIndex: segmentIndex)
     }
 
     func enqueueSegmentAsync(
         data: Data, chapterIndex: Int, segmentIndex: Int, sentenceId: String? = nil,
-        publication: LatencyObservation.StreamPublication? = nil,
-        receipt: LatencyObservation.StreamRequestReceipt? = nil,
         maximumDeferredSegments: Int = SegmentBacklog.maximumDeferredSegmentCount
     ) async -> Bool {
         await services.stream.enqueueAsync(data: data,
             identity: .init(chapterIndex: chapterIndex, segmentIndex: segmentIndex),
             generation: remotePlaybackGeneration, sentenceID: sentenceId,
-            publication: publication, receipt: receipt, maximumDeferredSegments: maximumDeferredSegments)
+            maximumDeferredSegments: maximumDeferredSegments)
     }
 
     func enqueueSegment(
-        data: Data, chapterIndex: Int, segmentIndex: Int, sentenceId: String? = nil,
-        publication: LatencyObservation.StreamPublication? = nil,
-        receipt: LatencyObservation.StreamRequestReceipt? = nil
+        data: Data, chapterIndex: Int, segmentIndex: Int, sentenceId: String? = nil
     ) {
         services.stream.enqueue(data: data, identity: .init(chapterIndex: chapterIndex, segmentIndex: segmentIndex),
-                                sentenceID: sentenceId, publication: publication, receipt: receipt)
+                                sentenceID: sentenceId)
     }
 
     func activateQueue(_ queue: AVQueuePlayer) {

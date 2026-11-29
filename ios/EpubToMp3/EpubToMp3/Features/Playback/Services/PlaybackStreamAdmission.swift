@@ -52,8 +52,7 @@ final class PlaybackStreamAdmission {
     }
 
     func enqueueAsync(data: Data, identity: SegmentBacklog.Identity, generation: UUID,
-                      sentenceID: String?, publication: LatencyObservation.StreamPublication?,
-                      receipt: LatencyObservation.StreamRequestReceipt?, maximumDeferredSegments: Int) async -> Bool {
+                      sentenceID: String?, maximumDeferredSegments: Int) async -> Bool {
         await persistence.enqueue(data: data, identity: identity,
             validate: { [weak self] in
                 guard let self, self.actions.isCurrent(generation) else { return .invalid }
@@ -63,13 +62,11 @@ final class PlaybackStreamAdmission {
                 return await self.segments.waitForCapacity(maximumCount: maximumDeferredSegments)
             }, failed: { [weak self] in self?.actions.failed(.segmentWriteFailed) },
             accept: { [weak self] file in
-                self?.accept(file, identity: identity,
-                             sentenceID: sentenceID, publication: publication, receipt: receipt)
+                self?.accept(file, identity: identity, sentenceID: sentenceID)
             })
     }
 
-    func enqueue(data: Data, identity: SegmentBacklog.Identity, sentenceID: String?,
-                 publication: LatencyObservation.StreamPublication?, receipt: LatencyObservation.StreamRequestReceipt?) {
+    func enqueue(data: Data, identity: SegmentBacklog.Identity, sentenceID: String?) {
         guard prepare(data: data, identity: identity) else { return }
         let file: URL
         do {
@@ -78,8 +75,7 @@ final class PlaybackStreamAdmission {
             actions.failed(.segmentWriteFailed)
             return
         }
-        accept(file, identity: identity,
-               sentenceID: sentenceID, publication: publication, receipt: receipt)
+        accept(file, identity: identity, sentenceID: sentenceID)
     }
 
     private func prepare(data: Data, identity: SegmentBacklog.Identity) -> Bool {
@@ -93,12 +89,9 @@ final class PlaybackStreamAdmission {
         }
     }
 
-    private func accept(_ file: URL, identity: SegmentBacklog.Identity,
-                        sentenceID: String?, publication: LatencyObservation.StreamPublication?,
-                        receipt: LatencyObservation.StreamRequestReceipt?) {
+    private func accept(_ file: URL, identity: SegmentBacklog.Identity, sentenceID: String?) {
         actions.accepting()
-        switch segments.admit(file, identity: identity, sentenceID: sentenceID,
-                              publication: publication, receipt: receipt, queueSession: queue) {
+        switch segments.admit(file, identity: identity, sentenceID: sentenceID, queueSession: queue) {
         case .created(let player): actions.created(player, identity)
         case .duplicate:
             persistence.remove(file)
