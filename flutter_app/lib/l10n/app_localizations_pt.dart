@@ -1104,4 +1104,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get readerLinkGoToPosition => 'Ir para a posição';
+
+  @override
+  String ocrRecognizingPage(int page, int total) {
+    return 'Reconhecendo texto: pág. $page de $total';
+  }
 }

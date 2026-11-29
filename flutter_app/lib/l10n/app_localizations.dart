@@ -1983,6 +1983,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to position'**
   String get readerLinkGoToPosition;
+
+  /// No description provided for @ocrRecognizingPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizing text: page {page} of {total}'**
+  String ocrRecognizingPage(int page, int total);
 }
 
 class _AppLocalizationsDelegate

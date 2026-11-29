@@ -408,7 +408,15 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
   }) async {
     _requireWorkerLibrary();
     final libraryPath = _libraryPath;
-    await _pdfOcr?.prepare(inputPath);
+    try {
+      await _pdfOcr?.prepare(
+        inputPath,
+        onProgress: (page, total) =>
+            pdfOcrProgress.value = (page: page, total: total),
+      );
+    } finally {
+      pdfOcrProgress.value = null;
+    }
     return _enqueueWorker(
       () => runDesktopParseWorker(libraryPath, inputPath, jobId),
     );
