@@ -461,8 +461,8 @@ end
     assert_equal 2, jobs.fetch('changes').fetch('timeout-minutes')
     assert_equal 7, jobs.fetch('production-packaging-guard').fetch('timeout-minutes')
     assert_equal 1, jobs.fetch('pr-gate').fetch('timeout-minutes')
-    %w[rust flutter].each do |name|
-      assert_equal '${{ inputs.full_validation == true && 30 || 7 }}', jobs.fetch(name).fetch('timeout-minutes')
+    { 'rust' => 7, 'flutter' => 12 }.each do |name, minutes|
+      assert_equal "${{ inputs.full_validation == true && 30 || #{minutes} }}", jobs.fetch(name).fetch('timeout-minutes')
       assert_includes jobs.fetch(name).fetch('needs'), 'changes'
       refute_includes jobs.fetch(name).fetch('needs'), 'production-packaging-guard'
     end

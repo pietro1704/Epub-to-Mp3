@@ -353,7 +353,8 @@ jobs:
     if: needs.changes.outputs.flutter == 'true'
     name: Flutter
     needs: [changes]
-    timeout-minutes: ${{ inputs.full_validation == true && 30 || 7 }}
+    # Without a cached toolchain the job took 347-405s of the old 7-minute bound and was cancelled mid-tests.
+    timeout-minutes: ${{ inputs.full_validation == true && 30 || 12 }}
     runs-on: ubuntu-24.04
     env:
       MISE_ENABLE_TOOLS: flutter
