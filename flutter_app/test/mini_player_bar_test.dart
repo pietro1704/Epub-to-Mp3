@@ -6,7 +6,9 @@ import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'support/fake_audio_player_service.dart';
 import 'package:flutter_app/services/cover_decoder.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/state/providers.dart';
+import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_app/views/mini_player_bar.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +80,43 @@ void main() {
       expect(find.text('Author A'), findsNothing);
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
       expect(find.byKey(const ValueKey('seek.forward.15')), findsOneWidget);
+    });
+
+    testWidgets('shows the OCR page progress while a scanned PDF is read', (t) async {
+      final book = BookEntity(
+        id: 'book1',
+        title: 'Playing Book',
+        author: 'Author A',
+        filePath: '/tmp/book.pdf',
+        displayFilename: 'book.pdf',
+        addedAt: DateTime(2025, 1, 1),
+      );
+      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final fake = FakeAudioPlayerService();
+      await fake.setQueue([
+        const ChapterProgress(index: 0, name: 'Opening Chapter'),
+      ]);
+      pdfOcrProgress.value = (page: 3, total: 12);
+      addTearDown(() => pdfOcrProgress.value = null);
+
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPrefsProvider.overrideWithValue(prefs),
+            currentlyPlayingBookIdProvider.overrideWith((ref) => 'book1'),
+            globalAudioPlayerProvider.overrideWithValue(fake),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: MiniPlayerBar()),
+          ),
+        ),
+      );
+      await t.pump();
+
+      expect(find.byKey(const ValueKey('ocr-progress')), findsOneWidget);
+      expect(find.text('Recognizing text: page 3 of 12'), findsOneWidget);
     });
 
     testWidgets('player ticks decode the book cover once', (t) async {
