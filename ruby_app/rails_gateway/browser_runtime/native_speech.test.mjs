@@ -86,3 +86,38 @@ test("the speech timeout excludes pauses and retires timed-out utterances", t =>
   assert.equal(engine.state.phase, "failed")
   assert.equal(synth.cancellations, 1)
 })
+
+// The same fallback order as the Apple apps (#1924). Safari identifies voices by Apple URI;
+// Chrome on macOS only gives the name, repeated as the URI.
+const safari = (name, uri, lang = "en-US") => ({ localService: true, name, lang, voiceURI: uri })
+const chrome = (name, lang = "en-US") => safari(name, name, lang)
+const chosen = (voices, language = "en") => {
+  synth.voices = voices
+  fixture.length = 0
+  engine.start(Symbol("pick"), "text", { language, voice: null })
+  return fixture[0]?.voice.name
+}
+
+test("the fallback voice is never Eloquence or a novelty voice", () => {
+  const samantha = safari("Samantha", "com.apple.voice.compact.en-US.Samantha")
+  assert.equal(chosen([ safari("Eddy", "com.apple.eloquence.en-US.Eddy"),
+    safari("Bells", "com.apple.speech.synthesis.voice.Bells"), samantha ]), "Samantha")
+  assert.equal(chosen([ chrome("Eddy (English (United States))"), chrome("Bad News"), chrome("Samantha") ]), "Samantha")
+  assert.equal(chosen([ safari("Eddy", "com.apple.eloquence.en-US.Eddy") ]), undefined)
+})
+
+test("the fallback voice is chosen by quality, then preferred region, not alphabetically", () => {
+  const compact = safari("Alex", "com.apple.voice.compact.en-US.Alex")
+  const enhanced = safari("Nathan", "com.apple.voice.enhanced.en-US.Nathan")
+  const premium = safari("Zoe", "com.apple.voice.premium.en-US.Zoe")
+  assert.equal(chosen([ compact, enhanced, premium ]), "Zoe")
+  assert.equal(chosen([ compact, enhanced ]), "Nathan")
+  assert.equal(chosen([ chrome("Alex"), chrome("Zoe (Premium)") ]), "Zoe (Premium)")
+  assert.equal(chosen([ safari("Daniel", "com.apple.voice.compact.en-GB.Daniel", "en-GB"),
+    safari("Samantha", "com.apple.voice.compact.en-US.Samantha") ]), "Samantha")
+})
+
+test("Luciana still leads Brazilian Portuguese", () => {
+  assert.equal(chosen([ safari("Felipe", "com.apple.voice.premium.pt-BR.Felipe", "pt-BR"),
+    safari("Luciana", "com.apple.voice.compact.pt-BR.Luciana", "pt-BR") ], "pt_BR"), "Luciana")
+})
