@@ -13,6 +13,14 @@ const COPIED_FILES = {
   "@diffusionstudio/piper-wasm/build": ["piper_phonemize.wasm", "piper_phonemize.data"],
 }
 
+// Tesseract for scanned PDF pages, published under ocr/. Only the LSTM cores: the pinned
+// tessdata_fast models carry no legacy data. Language models are not part of the tree.
+const OCR_FILES = {
+  "tesseract.js/dist": ["tesseract.esm.min.js", "worker.min.js"],
+  "tesseract.js-core": ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js",
+    "tesseract-core-relaxedsimd-lstm.wasm.js"],
+}
+
 // Emscripten emitted the phonemizer as a classic script that only assigns a
 // factory variable. A module worker cannot importScripts, so the published
 // file gains a default export and is otherwise byte-identical.
@@ -30,6 +38,11 @@ export async function prepareTtsRuntime(destination, packages = INSTALLED_PACKAG
   await mkdir(destination, { recursive: true })
   for (const [directory, names] of Object.entries(COPIED_FILES)) {
     for (const name of names) await copyFile(resolve(packages, directory, name), resolve(destination, name))
+  }
+  const ocr = resolve(destination, "ocr")
+  await mkdir(ocr, { recursive: true })
+  for (const [directory, names] of Object.entries(OCR_FILES)) {
+    for (const name of names) await copyFile(resolve(packages, directory, name), resolve(ocr, name))
   }
   const classicScript = await readFile(resolve(packages, PHONEMIZER.source), "utf8")
   if (!classicScript.includes(`var ${PHONEMIZER.factory} =`))
