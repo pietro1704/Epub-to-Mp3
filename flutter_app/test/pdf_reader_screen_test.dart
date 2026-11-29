@@ -1,4 +1,5 @@
 import 'support/fake_converter_core_json.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -55,7 +56,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
       await tester.pumpAndSettle();
 
-      expect(started?.chapterIndex, 4);
+      expect(started?.chapterIndex, 0);
       expect(started?.textOffset, p1.length + 1);
     },
   );
@@ -90,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('page:1'), findsOneWidget);
 
-    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    narration.add(ReaderListeningPosition(0, p1.length + 5));
     await tester.pumpAndSettle();
     expect(find.text('page:2'), findsOneWidget);
   });
@@ -130,7 +131,7 @@ void main() {
       expect(find.byKey(const ValueKey('pdf-listen-button')), findsNothing);
 
       parsed = true;
-      narration.add(ReaderListeningPosition(4, p1.length + 5));
+      narration.add(ReaderListeningPosition(0, p1.length + 5));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('pdf-listen-button')), findsOneWidget);
     },
@@ -207,13 +208,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(highlight.value, isNull);
 
-    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    narration.add(ReaderListeningPosition(0, p1.length + 5));
     await tester.pumpAndSettle();
     expect(highlight.value?.page, 1);
     expect(highlight.value?.start, 0);
     expect(highlight.value?.end, p2.length);
 
-    narration.add(ReaderListeningPosition(4, 3));
+    narration.add(ReaderListeningPosition(0, 3));
     await tester.pumpAndSettle();
     expect(highlight.value?.page, 0);
     expect(highlight.value?.end, p1.length);
@@ -247,7 +248,7 @@ void main() {
             loadNarration: () async => map,
             onListenFrom: (position) async => started.add(position),
             pausedAudio: () async => (
-              position: ReaderListeningPosition(4, audioOffset),
+              position: ReaderListeningPosition(0, audioOffset),
               time: '0:45',
             ),
             resumeAudio: () async => resumed.add(1),
@@ -337,13 +338,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    narration.add(ReaderListeningPosition(4, p1.length + 5));
+    narration.add(ReaderListeningPosition(0, p1.length + 5));
     await tester.pumpAndSettle();
     expect(find.text('page:2'), findsOneWidget);
 
     turn(1); // the person goes back to page 1 while page 2 is narrated
     await tester.pumpAndSettle();
-    narration.add(ReaderListeningPosition(4, p1.length + 9));
+    narration.add(ReaderListeningPosition(0, p1.length + 9));
     await tester.pumpAndSettle();
     expect(find.text('page:1'), findsOneWidget);
   });

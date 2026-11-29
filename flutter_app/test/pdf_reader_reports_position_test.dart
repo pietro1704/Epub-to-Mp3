@@ -1,4 +1,5 @@
 import 'support/fake_converter_core_json.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
@@ -44,12 +45,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(reported.last?.chapterIndex, 4);
+    expect(reported.last?.chapterIndex, 0);
     expect(reported.last?.textOffset, p1.length + 1);
 
     turn!(1);
     await tester.pumpAndSettle();
-    expect(reported.last?.chapterIndex, 4);
+    expect(reported.last?.chapterIndex, 0);
     expect(reported.last?.textOffset, 0);
   });
 }
