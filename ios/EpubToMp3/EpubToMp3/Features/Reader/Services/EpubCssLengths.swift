@@ -36,13 +36,17 @@ enum EpubCssLengths {
     /// Rewrites the `style` attribute values inside the tags of an HTML
     /// fragment. Text content is never changed.
     static func importerHTML(_ html: String) -> String {
+        rewritingStyleAttributes(html, importerCSS)
+    }
+
+    static func rewritingStyleAttributes(_ html: String, _ transform: (String) -> String) -> String {
         replace(tagPattern, in: html) { tag, source in
             let markup = source.substring(with: tag.range)
             return replace(styleAttributePattern, in: markup) { style, attribute in
                 let quoted = style.range(at: 3).location != NSNotFound
                 let value = attribute.substring(with: style.range(at: quoted ? 3 : 4))
                 let quote = quoted ? attribute.substring(with: style.range(at: 2)) : ""
-                return attribute.substring(with: style.range(at: 1)) + quote + importerCSS(value) + quote
+                return attribute.substring(with: style.range(at: 1)) + quote + transform(value) + quote
             }
         }
     }
