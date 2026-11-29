@@ -831,6 +831,35 @@ fn pdf_image_page_is_read_by_the_client_ocr_hook_and_skipped_without_it() {
     assert_eq!(without.skipped_pages, 1);
 }
 
+struct EveryPageOcr(std::cell::RefCell<Vec<u32>>);
+impl converter_core::ingestion::pdf_text::PageOcr for EveryPageOcr {
+    fn recognize(&self, page_number: u32) -> Option<String> {
+        self.0.borrow_mut().push(page_number);
+        Some("TEXTO DO OCR QUE NAO DEVE SUBSTITUIR NADA NESTA PAGINA.".into())
+    }
+}
+
+/// PDF-TEXT-LISTEN-FROM-HERE-16E: a page with a text layer is never sent to the OCR and its
+/// own text is never replaced; only the image-only page asks.
+#[test]
+fn pdf_text_page_is_never_ocr_read_nor_replaced() {
+    let source = texts_with_image_page(5, "/Fm0 Do");
+    let path = std::path::Path::new("book.pdf");
+    let ocr = EveryPageOcr(Default::default());
+    let book = converter_core::ingestion::pdf_text::PdfTextIngestion::from_bytes_with_ocr(
+        path,
+        &source,
+        &|| false,
+        Some(&ocr),
+    )
+    .unwrap();
+    assert_eq!(*ocr.0.borrow(), vec![6]);
+    let all: String = book.chapters.iter().map(|c| c.text.as_str()).collect();
+    assert!(all.contains("Primeira pagina"), "{all}");
+    assert!(all.contains("Quinta pagina"), "{all}");
+    assert_eq!(all.matches("TEXTO DO OCR").count(), 1, "{all}");
+}
+
 /// PDF-AUTO-TOC-AND-TITLES: a decorative line is never a chapter title.
 #[test]
 fn pdf_without_outline_never_titles_a_chapter_with_a_decorative_line() {
