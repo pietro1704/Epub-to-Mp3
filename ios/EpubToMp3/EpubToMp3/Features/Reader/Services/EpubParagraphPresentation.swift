@@ -26,6 +26,7 @@ enum EpubParagraphPresentation {
 
         var paragraphRanges: [NSRange] = []
         var cursor = 0
+        let css = styleRules(in: css)
         let rendered = attr.string as NSString
         while cursor < rendered.length {
             let range = rendered.paragraphRange(for: NSRange(location: cursor, length: 0))
@@ -63,6 +64,16 @@ enum EpubParagraphPresentation {
             }
             attr.addAttribute(.paragraphStyle, value: style, range: range)
         }
+    }
+
+    /// Leaves only rules the rule pattern can read: comments, `@charset`-like statements and print blocks would
+    /// otherwise become part of the next selector or apply to the screen. Other `@media` blocks are unwrapped.
+    private static func styleRules(in css: String) -> String {
+        [#"(?s)/\*.*?\*/"#,
+         #"(?i)@(?:charset|import|namespace)\b(?:"[^"]*"|'[^']*'|[^;{}"'])*;"#,
+         #"(?i)@media\s+(?:only\s+)?print\b[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}"#,
+         #"(?i)@media\b[^{]*\{"#]
+            .reduce(css) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
     }
 
     private static func classNames(in attributes: String) -> [String] {
