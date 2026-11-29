@@ -67,13 +67,6 @@ enum StorageUsageScanner {
         try await AudioStorageMaintenance().clearAllDownloads()
     }
 
-    static func clearLegacyTemporaryAudio() {
-        let ttsRoot = FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("epub2mp3-tts", isDirectory: true)
-        try? FileManager.default.removeItem(at: ttsRoot)
-    }
-
     private static func directorySize(_ root: URL) -> Int64 {
         guard let enumerator = FileManager.default.enumerator(
             at: root,

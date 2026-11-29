@@ -322,24 +322,6 @@ final class ReaderViewComposition {
         scrollingTextHeightConstraint = contentSurface.scrollingTextHeightConstraint
     }
 
-    static func makeNavigationItem(
-        target: AnyObject,
-        symbol: String,
-        identifier: String,
-        label: String,
-        action: Selector
-    ) -> UIBarButtonItem {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: symbol),
-            style: .plain,
-            target: target,
-            action: action
-        )
-        item.accessibilityIdentifier = identifier
-        item.accessibilityLabel = label
-        return item
-    }
-
     private func configureTestProbeIfNeeded() {
         guard ProcessInfo.processInfo.arguments.contains("-uiTestFlickerProbe") else { return }
         testProbeStack.axis = .horizontal

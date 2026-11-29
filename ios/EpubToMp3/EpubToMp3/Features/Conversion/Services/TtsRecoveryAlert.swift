@@ -85,24 +85,6 @@ enum TtsRecoveryAlert {
         #endif
     }
 
-    private static func inform(_ message: String, isCurrent: () -> Bool) async {
-        guard isCurrent() else { return }
-        #if os(iOS)
-        guard let controller = presenter(), controller.presentedViewController == nil else { return }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let alert = UIAlertController(title: L10n.string("tts.recovery.title"), message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default) { _ in continuation.resume() })
-            controller.present(alert, animated: true)
-        }
-        #elseif os(macOS)
-        let alert = NSAlert()
-        alert.messageText = L10n.string("tts.recovery.title")
-        alert.informativeText = message
-        alert.addButton(withTitle: L10n.string("common.ok"))
-        alert.runModal()
-        #endif
-    }
-
     #if os(iOS)
     private static func presenter() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
