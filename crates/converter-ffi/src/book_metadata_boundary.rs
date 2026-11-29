@@ -6,12 +6,16 @@ use base64::Engine as _;
 const MAX_SHELF_COVER_BYTES: usize = 2 * 1024 * 1024;
 
 pub(super) fn library_metadata_json(path: &Path) -> Result<String, String> {
+    metadata_json(path, MAX_SHELF_COVER_BYTES)
+}
+
+fn metadata_json(path: &Path, max_cover_bytes: usize) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|error| format!("cannot open book: {error}"))?;
     let metadata = converter_core::epub::read_library_metadata(std::io::BufReader::new(file))
         .map_err(|error| error.to_string())?;
     let cover = metadata
         .cover
-        .filter(|bytes| bytes.len() <= MAX_SHELF_COVER_BYTES);
+        .filter(|bytes| bytes.len() <= max_cover_bytes);
     Ok(json!({
         "title": metadata.title,
         "author": metadata.author,
@@ -42,6 +46,32 @@ pub unsafe extern "C" fn converter_book_library_metadata_json_v1(
             match library_metadata_json(Path::new(&path)).and_then(|json| {
                 CString::new(json).map_err(|error| format!("metadata contains NUL: {error}"))
             }) {
+                Ok(value) => value.into_raw(),
+                Err(error) => fail(error),
+            }
+        },
+    )
+}
+
+/// Like `converter_book_library_metadata_json_v1`, but keeps any cover that the EPUB read
+/// limits allow, for clients that make their own thumbnail.
+///
+/// # Safety
+/// A non-null `path` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_book_library_metadata_json_v2(
+    path: *const c_char,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_book_library_metadata_json_v2",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            match c_string(path, "path")
+                .and_then(|path| metadata_json(Path::new(&path), usize::MAX))
+                .and_then(|json| {
+                    CString::new(json).map_err(|error| format!("metadata contains NUL: {error}"))
+                }) {
                 Ok(value) => value.into_raw(),
                 Err(error) => fail(error),
             }

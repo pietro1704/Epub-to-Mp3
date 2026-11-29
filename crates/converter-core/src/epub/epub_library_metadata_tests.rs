@@ -115,3 +115,16 @@ fn empty_metadata_elements_are_absent_and_invalid_archives_fail() {
     assert_eq!(metadata.author, None);
     assert!(read_library_metadata(Cursor::new(b"not a zip".to_vec())).is_err());
 }
+
+#[test]
+fn title_and_author_keep_the_characters_written_as_xml_references() {
+    let metadata = read(book(
+        &package(
+            "<dc:title>Tom &amp; Jerry: O&#39;Hara</dc:title><dc:creator>Jos&#xE9; &lt;Z&gt;</dc:creator>",
+            "",
+        ),
+        &[],
+    ));
+    assert_eq!(metadata.title.as_deref(), Some("Tom & Jerry: O'Hara"));
+    assert_eq!(metadata.author.as_deref(), Some("José <Z>"));
+}
