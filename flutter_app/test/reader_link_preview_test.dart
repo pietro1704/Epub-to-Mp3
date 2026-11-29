@@ -17,8 +17,8 @@ EbookFulltext _book() => EbookFulltext.fromJson({
     {
       'index': 0,
       'name': 'One',
-      'text': 'Go to note. Gone.',
-      'html': '<p>Go to <a href="ch2.xhtml">note</a>. <a href="nowhere.xhtml">Gone</a>.</p>',
+      'text': 'Go to note. Gone. Lost. Found.',
+      'html': '<p>Go to <a href="ch2.xhtml">note</a>. <a href="nowhere.xhtml">Gone</a>. <a href="ch2.xhtml#nope">Lost</a>. <a href="ch2.xhtml#real">Found</a>.</p>',
       'sourcePath': 'OEBPS/ch1.xhtml',
     },
     {
@@ -26,6 +26,7 @@ EbookFulltext _book() => EbookFulltext.fromJson({
       'name': 'Two',
       'text': 'The target chapter text appears in the preview.',
       'sourcePath': 'OEBPS/ch2.xhtml',
+      'anchors': {'real': 4},
     },
   ],
 });
@@ -88,5 +89,27 @@ void main() {
     await _tapWord(t, 'Gone');
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-link-preview-go')), findsNothing);
+  });
+
+  testWidgets(
+    'a link to an id the target chapter does not have shows a notice',
+    (t) async {
+      await _pump(t);
+      await _tapWord(t, 'Lost');
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('reader-link-preview-go')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('a link to a known id still opens the preview', (t) async {
+    await _pump(t);
+    await _tapWord(t, 'Found');
+    expect(
+      find.byKey(const ValueKey('reader-link-preview-go')),
+      findsOneWidget,
+    );
   });
 }
