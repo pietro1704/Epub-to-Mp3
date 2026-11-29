@@ -85,12 +85,21 @@ void smallCapsTests() {
       find.textContaining('SMALL CAPS', findRichText: true),
       findsOneWidget,
     );
-    final plain = tester
-        .getSize(find.textContaining('plain', findRichText: true))
-        .height;
-    final caps = tester
-        .getSize(find.textContaining('SMALL CAPS', findRichText: true))
-        .height;
-    expect(caps, lessThan(plain));
+    final sizes = <double>{};
+    tester
+        .widget<RichText>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == 'SMALL CAPS',
+          ),
+        )
+        .text
+        .visitChildren((span) {
+          if (span is TextSpan) {
+            final size = span.style?.fontSize;
+            if (size != null && span.text != null) sizes.add(size);
+          }
+          return true;
+        });
+    expect(sizes.length, greaterThan(1), reason: 'lowercase runs are smaller');
   });
 }
