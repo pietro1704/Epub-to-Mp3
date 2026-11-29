@@ -101,7 +101,7 @@ final class PlaybackObservation {
     /// Canonical chapter title for every playback surface: mini player,
     /// expanded player, Now Playing, lock screen and widget.
     var effectiveChapterTitle: String {
-        navigation.effectiveTitle(snapshot: snapshot, playbackChapters: chapterSession.chapters,
+        snapshot?.preparationDetail ?? navigation.effectiveTitle(snapshot: snapshot, playbackChapters: chapterSession.chapters,
             currentChapterIndex: currentChapterIndex, isSegmentMode: isSegmentMode)
     }
     var currentChapterValue: JobSnapshot.Chapter? {

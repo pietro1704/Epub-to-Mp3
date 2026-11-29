@@ -79,6 +79,8 @@ struct JobSnapshot: Codable, Equatable, Identifiable {
     var chapterIndexBase: Int? = nil
     /// Job completion covers its selected range; book completeness covers the source.
     var sourceChaptersTotal: Int? = nil
+    /// What a pending job is doing before it has audio. Any later job update clears it.
+    var preparationDetail: String? = nil
 
     static func listeningPending(
         jobID: String,

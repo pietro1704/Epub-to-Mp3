@@ -137,7 +137,7 @@ final class MacFullPlayerViewController: NSViewController {
         coverView.image = book?.displayCoverPNG.flatMap(NSImage.init(data:))
             ?? NSImage(systemSymbolName: "book.closed", accessibilityDescription: nil)
         statusLabel.stringValue = state.isConverting
-            ? L10n.string("player.preparingAudio")
+            ? state.job?.preparationDetail ?? L10n.string("player.preparingAudio")
             : (state.job == nil ? L10n.string("player.nothingPlaying") : state.chapterTitle)
         if let voice = state.job?.activeVoiceDisplayName { statusLabel.stringValue += "\n" + voice }
         playButton.image = NSImage(systemSymbolName: state.isPlaying ? "pause.fill" : "play.fill", accessibilityDescription: nil)

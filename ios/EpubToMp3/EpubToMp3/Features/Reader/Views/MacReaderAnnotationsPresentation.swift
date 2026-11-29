@@ -309,9 +309,10 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
         searchTask?.cancel()
         guard pdfView === pdf, let document = pdf.document else { return }
         searchTask = Task { [weak self, weak pdf] in
-            let result = await ReaderPDFSearch.firstMatch(query: query, in: document)
+            let hit = await ReaderPDFSearch.firstHit(query: query, in: document)
             guard let self, let pdf, !Task.isCancelled, pdfView === pdf, pdf.document === document else { return }
-            guard let result else { return showNoSearchResults() }
+            guard let hit else { return showNoSearchResults() }
+            guard let result = hit.selection else { return pdf.go(to: hit.page) }
             pdf.go(to: result)
             result.color = .systemYellow
             if let showPDFSearchResult { showPDFSearchResult(result) }

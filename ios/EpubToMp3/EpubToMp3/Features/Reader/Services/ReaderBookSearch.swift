@@ -41,6 +41,26 @@ final class ReaderPDFSearch {
 
     private init(document: PDFDocument) { self.document = document }
 
+    /// Where a query first appears. A page found only through OCR has no selection to highlight.
+    struct Hit {
+        let page: PDFPage
+        let selection: PDFSelection?
+    }
+
+    /// The earliest page with the query, in the PDF's own text or in the text OCR read from its image pages.
+    static func firstHit(query: String, in document: PDFDocument) async -> Hit? {
+        let selection = await firstMatch(query: query, in: document)
+        guard !Task.isCancelled else { return nil }
+        let native = selection?.pages.first.map { Hit(page: $0, selection: selection) }
+        let recognized = document.documentURL.map(PdfOcrPreparer.storedText) ?? [:]
+        let number = recognized.keys.sorted().first {
+            ReaderBookSearch.firstRange(query: query, in: recognized[$0] ?? "") != nil
+        }
+        guard let number, let page = document.page(at: number - 1),
+              native.map({ number - 1 < document.index(for: $0.page) }) ?? true else { return native }
+        return Hit(page: page, selection: nil)
+    }
+
     static func firstMatch(query: String, in document: PDFDocument) async -> PDFSelection? {
         let search = ReaderPDFSearch(document: document)
         return await withTaskCancellationHandler {

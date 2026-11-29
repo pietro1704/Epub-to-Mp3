@@ -13,10 +13,29 @@ extension RustConversionCoordinator {
         var voice: String? = nil
         var fallbackUsed: Bool? = nil
         var renderProgress: RenderProgressPresentation? = nil
+        /// Set while the platform OCR reads image pages, before the Rust conversion starts.
+        var recognizing: RecognizingPage? = nil
         let message: String
+
+        struct RecognizingPage: Decodable, Sendable {
+            let page: Int
+            let total: Int
+
+            var label: String { L10n.string("convert.recognizingPage", page, total) }
+        }
+
+        static func recognizing(jobID: String, page: Int, total: Int) -> Self {
+            .init(jobId: jobID, state: "running", chapterIndex: nil, chaptersTotal: 0, chaptersCompleted: 0,
+                  percent: 0, engine: nil, recognizing: .init(page: page, total: total), message: "")
+        }
 
         func updating(_ snapshot: JobSnapshot) -> JobSnapshot {
             guard jobId == snapshot.jobId else { return snapshot }
+            if let recognizing {
+                var waiting = snapshot
+                waiting.preparationDetail = recognizing.label
+                return waiting
+            }
             let resolvedEngine = engine ?? snapshot.engine
             // A provider change without voice metadata must not retain the old provider's voice.
             let resolvedVoice = modelId ?? voice ?? (resolvedEngine == snapshot.engine ? snapshot.voice : nil)
