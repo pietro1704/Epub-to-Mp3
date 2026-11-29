@@ -51,7 +51,7 @@ export async function startOcrWorker(worker, { corePath, language, data }) {
     throw error
   }
   return {
-    recognize: async (image) => (await send("recognize", { image, options: {}, output: { text: true } })).text,
+    recognize: (image) => send("recognize", { image, options: {}, output: { text: true, blocks: true } }),
     terminate: () => worker.terminate(),
   }
 }
@@ -77,7 +77,9 @@ async function openReader(model, file, pdfWorkerSrc) {
         await page.render({ canvas, viewport }).promise
         const image = await new Promise((resolve, reject) => canvas.toBlob(
           (blob) => blob ? resolve(blob) : reject(new Error("The page could not be drawn for OCR.")), "image/png"))
-        return engine.recognize(new Uint8Array(await image.arrayBuffer()))
+        const result = await engine.recognize(new Uint8Array(await image.arrayBuffer()))
+        const text = result.text.trim()
+        return { text, words: wordPositions(text, result.blocks, canvas) }
       },
       close: async () => { engine.terminate(); await task.destroy() },
     }
@@ -85,6 +87,25 @@ async function openReader(model, file, pdfWorkerSrc) {
     await task.destroy()
     throw error
   }
+}
+
+const round = (value) => Math.round(value * 1e6) / 1e6
+
+/**
+ * Where each word of the trimmed page text sits: its UTF-16 range and its box as
+ * fractions of the page, measured from the bottom-left (Rust's `OcrWord`).
+ */
+export function wordPositions(text, blocks, { width, height }) {
+  const words = (blocks ?? []).flatMap((block) => block.paragraphs)
+    .flatMap((paragraph) => paragraph.lines).flatMap((line) => line.words)
+  let from = 0
+  return words.flatMap(({ text: word, bbox }) => {
+    const start = text.indexOf(word, from)
+    if (!word || start < 0) return []
+    from = start + word.length
+    return [ { start, length: word.length, x: round(bbox.x0 / width), y: round((height - bbox.y1) / height),
+      width: round((bbox.x1 - bbox.x0) / width), height: round((bbox.y1 - bbox.y0) / height) } ]
+  })
 }
 
 /** What ReaderSession needs to read a scanned PDF. */

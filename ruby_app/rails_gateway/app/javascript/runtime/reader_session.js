@@ -52,6 +52,7 @@ export class ReaderSession {
     this.pdf.reset()
     // Kept on the queued book, so reopening it does not read its pages again.
     this.recognised = new Map(Object.entries(book.ocrPages ?? {}).map(([ page, text ]) => [ Number(page), text ]))
+    this.words = new Map(Object.entries(book.ocrWords ?? {}).map(([ page, words ]) => [ Number(page), words ]))
     this.scanned = []
     Object.assign(this.state, {
       pdfOcr: null,
@@ -144,8 +145,12 @@ export class ReaderSession {
         if (this.recognised.has(page)) continue
         step({ phase: "reading", page: position + 1 })
         if (!current()) return
-        const text = (await reader.read(page)).trim()
+        const result = await reader.read(page)
         if (!current()) return
+        const { text: raw, words = [] } = typeof result === "string" ? { text: result } : result
+        const text = raw.trim()
+        this.words.set(page, words)
+        book.ocrWords = { ...book.ocrWords, [page]: words }
         this.recognised.set(page, text)
         book.ocrPages = { ...book.ocrPages, [page]: text }
         this.setPdfPageText(page, [])
@@ -160,6 +165,9 @@ export class ReaderSession {
       await reader?.close()
     }
   }
+
+  /** Word boxes of a recognised page, for highlighting what has no text layer. */
+  ocrWords(page) { return this.words?.get(page) }
 
   async applyRecognised(book, revision) {
     const pages = Object.fromEntries([ ...this.recognised ].filter(([ , text ]) => text))

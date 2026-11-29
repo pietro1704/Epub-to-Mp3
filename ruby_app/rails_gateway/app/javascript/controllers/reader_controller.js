@@ -129,8 +129,9 @@ export default class extends Controller {
   }
 
   followPdf(state) {
-    paintPdfPassage(this.pdfTarget, state.pdfMatch)
-    paintPdfPassage(this.pdfTarget, state.pdfSearch?.match, "found")
+    const words = (page) => readerSession.ocrWords(page)
+    paintPdfPassage(this.pdfTarget, state.pdfMatch, "narration", words)
+    paintPdfPassage(this.pdfTarget, state.pdfSearch?.match, "found", words)
     const reveal = state.pdfReveal
     // A page not drawn yet is revealed on the render that follows its drawing.
     if (!reveal || reveal.id === this.revealedPdf) return
