@@ -91,6 +91,46 @@ final class MacReaderLinkTests: XCTestCase {
         }
     }
 
+    /// PARITY-MAC-LINK-PREVIEW: as on the iPhone, an internal link previews its destination;
+    /// only "Go to position" navigates.
+    @MainActor
+    func testInternalLinkPreviewsTheDestinationAndClosingStaysPut() throws {
+        let harness = try linkHarness()
+        let window = hostingWindow(harness)
+        harness.showChapter(0)
+        let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#target"))
+
+        XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"))
+
+        XCTAssertEqual(harness.document.selectedChapter, 0, "the preview must not navigate")
+        let sheet = try XCTUnwrap(window.attachedSheet)
+        XCTAssertTrue(texts(in: sheet.contentView).contains { $0.contains("The marked destination paragraph.") })
+        try press(L10n.string("common.close"), in: window)
+        XCTAssertNil(window.attachedSheet)
+        XCTAssertEqual(harness.document.selectedChapter, 0)
+    }
+
+    @MainActor
+    private func hostingWindow(_ harness: NativeReaderTestHarness) -> NSWindow {
+        let frame = harness.controller.view.frame
+        let window = NSWindow(contentRect: frame.isEmpty ? NSRect(x: 0, y: 0, width: 800, height: 600) : frame,
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = harness.controller.view
+        addTeardownBlock { @MainActor in window.contentView = nil; window.close() }
+        return window
+    }
+
+    @MainActor
+    private func press(_ title: String, in window: NSWindow) throws {
+        func buttons(_ view: NSView) -> [NSButton] { [view].compactMap { $0 as? NSButton } + view.subviews.flatMap(buttons) }
+        let content = try XCTUnwrap(window.attachedSheet?.contentView, "no sheet to press \(title) in")
+        try XCTUnwrap(buttons(content).first { $0.title == title }).performClick(nil)
+        let deadline = Date().addingTimeInterval(2)
+        while window.attachedSheet != nil, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    }
+
     @MainActor
     private func assertAnchorIsVisibleAfterFollowingTheLink(layout: ReaderLayout) throws {
         let harness = try linkHarness()
@@ -100,7 +140,9 @@ final class MacReaderLinkTests: XCTestCase {
         harness.controller.view.layoutSubtreeIfNeeded()
         let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#target"))
 
+        let window = hostingWindow(harness)
         XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"))
+        try press(L10n.string("reader.link.goToPosition"), in: window)
         harness.controller.view.layoutSubtreeIfNeeded()
 
         XCTAssertEqual(harness.document.selectedChapter, 1)
@@ -135,7 +177,8 @@ final class MacReaderLinkTests: XCTestCase {
     @MainActor
     private func texts(in view: NSView?) -> [String] {
         guard let view else { return [] }
-        let own = (view as? NSTextField).map { [$0.stringValue] } ?? []
+        let own = (view as? NSTextField).map { [$0.stringValue] }
+            ?? (view as? NSTextView).map { [$0.string] } ?? []
         return own + view.subviews.flatMap { texts(in: $0) }
     }
 }
