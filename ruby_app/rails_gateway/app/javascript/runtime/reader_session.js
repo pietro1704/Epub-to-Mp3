@@ -86,7 +86,8 @@ export class ReaderSession {
     if (!document || revision !== this.revision) return
     this.document = document
     Object.assign(this.state, { chapters: document.chapters, chapterIndex: document.chapters[0]?.index ?? null })
-    this.refreshPdf()
+    // Playback may have started while the chapters were being extracted.
+    this.refreshPdf({ audio: this.following() })
   }
 
   setPdfPageText(page, items) {
