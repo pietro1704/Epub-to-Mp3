@@ -95,9 +95,9 @@ enum EpubHtmlRenderer {
         let bodyTag = EpubFontAliases.rewriteInlineStyles("<body\(source.bodyAttributes)>", families: aliases)
         let doc = """
         <!DOCTYPE html>
-        \(EpubCssLengths.importerHTML(htmlTag))<head><meta charset="utf-8">
+        \(Self.importerMarkup(htmlTag))<head><meta charset="utf-8">
         <style>\(EpubFontPresentation.smallCapsImporterCSS(EpubCssLengths.importerCSS(cleanedCSS)))</style>
-        </head>\(EpubCssLengths.importerHTML(bodyTag))\(EpubCssLengths.importerHTML(EpubParagraphPresentation.markBlocks(in: placeholderBody)))</body></html>
+        </head>\(Self.importerMarkup(bodyTag))\(Self.importerMarkup(EpubParagraphPresentation.markBlocks(in: placeholderBody)))</body></html>
         """
 
         guard let data = doc.data(using: .utf8) else { return nil }
@@ -130,6 +130,11 @@ enum EpubHtmlRenderer {
         EpubFontPresentation.applyOverrides(to: mutated, textSettings: textSettings, bodyFontSize: bodyFontSize)
         EpubFontPresentation.applySmallCaps(to: mutated)
         return AttributedString(mutated)
+    }
+
+    /// The `style` attributes get the same importer rewrites as the stylesheet.
+    private static func importerMarkup(_ html: String) -> String {
+        EpubCssLengths.rewritingStyleAttributes(EpubCssLengths.importerHTML(html), EpubFontPresentation.smallCapsImporterCSS)
     }
 
     /// Conservative fallback for EPUB fragments that Foundation's HTML
