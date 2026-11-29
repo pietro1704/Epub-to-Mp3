@@ -34,7 +34,8 @@ final class TextPDFPlaybackUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
-            "-uiTestTextPDFSeed", Self.fixturePDF().base64EncodedString(),
+            // Without this the fixture lands in the real library of the device that runs it.
+            "-uiTestIsolatedSettings", "-uiTestTextPDFSeed", Self.fixturePDF().base64EncodedString(),
             "-uiTestResetActiveReader", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-uiTestReaderLayout", "paginated", "-uiTestReaderShowPageNumbers",
             "-reader.recentTool.v1", "listen"
