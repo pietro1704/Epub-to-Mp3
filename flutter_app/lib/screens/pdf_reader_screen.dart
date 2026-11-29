@@ -135,6 +135,7 @@ class PdfReaderScreen extends StatefulWidget {
     required this.prefs,
     this.viewerBuilder,
     this.loadDocument,
+    this.repairOcrWordBoxes,
     this.loadContents,
     this.loadNarration,
     this.onListenFrom,
@@ -163,6 +164,9 @@ class PdfReaderScreen extends StatefulWidget {
   final SharedPreferences prefs;
   final PdfViewerBuilder? viewerBuilder;
   final PdfDocumentLoader? loadDocument;
+
+  /// Restores word coordinates for older scans without replacing their OCR text.
+  final Future<int> Function(String path)? repairOcrWordBoxes;
 
   /// The automatic contents list; the Contents action shows only when it has rows.
   final PdfContentsLoader? loadContents;
@@ -242,6 +246,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     } else {
       _loading = true;
       unawaited(_load());
+      unawaited(_refreshOcrWordBoxes());
     }
     unawaited(_loadContents());
     unawaited(_loadNarration());
@@ -387,6 +392,14 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     ),
   );
   final Map<int, List<PdfRect>> _characters = {};
+
+  Future<void> _refreshOcrWordBoxes() async {
+    final repaired = await widget.repairOcrWordBoxes?.call(widget.filePath);
+    if (!mounted || repaired == null || repaired == 0) return;
+    // A search or narration may already have requested boxes during repair.
+    _characters.removeWhere((_, rectangles) => rectangles.isEmpty);
+    if (_controller.isReady) _controller.invalidate();
+  }
 
   void _paintHighlight(Canvas canvas, Rect pageRect, PdfPage page) {
     _paintRange(canvas, pageRect, page, _shown, const Color(0x66FFC107));

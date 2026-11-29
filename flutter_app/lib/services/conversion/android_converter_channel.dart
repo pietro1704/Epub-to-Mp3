@@ -45,6 +45,16 @@ class AndroidEmbeddedConverter
   final Map<String, GrowingChapterAudioSource> _liveStreams = {};
   final Set<String> _cancelledStreams = {};
   final AndroidSpeechFallback _speechFallback = AndroidSpeechFallback();
+  late final _pdfOcr = PdfOcrPreparer.android(_channel);
+  final _pdfWordBoxRepairs = <String, Future<int>>{};
+
+  /// Backfills coordinates for stored OCR without parsing the book again.
+  Future<int> repairPdfWordBoxes(String path) => _pdfWordBoxRepairs.putIfAbsent(
+    path,
+    () => _pdfOcr.reboxMissing(path).whenComplete(() {
+      _pdfWordBoxRepairs.remove(path);
+    }),
+  );
 
   @override
   Future<void> cancelConversion({String? inputPath, String? outputPath}) async {
@@ -269,13 +279,12 @@ class AndroidEmbeddedConverter
     try {
       await ensureRuntimeLoaded();
       try {
-        final ocr = PdfOcrPreparer.android(_channel);
-        await ocr.prepare(
+        await _pdfOcr.prepare(
           inputPath,
           onProgress: (page, total) =>
               pdfOcrProgress.value = (page: page, total: total),
         );
-        unawaited(ocr.reboxMissing(inputPath));
+        unawaited(repairPdfWordBoxes(inputPath));
       } finally {
         pdfOcrProgress.value = null;
       }
