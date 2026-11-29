@@ -136,6 +136,42 @@ void main() {
     },
   );
 
+  testWidgets('Listen returns when the first narration load failed', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
+    final map = PdfReadingAudioMap(
+      [FulltextChapter(index: 4, text: p1, sourcePath: 'page-1')],
+      [p1],
+    );
+    var calls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfReaderScreen(
+          bookId: 'book-a',
+          title: 'A PDF',
+          filePath: '/tmp/initial.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadNarration: () async {
+            calls++;
+            if (calls == 1) throw StateError('document busy');
+            return map;
+          },
+          onListenFrom: (_) async {},
+          viewerBuilder: (context, path, initialPage, onPageChanged) =>
+              const Text('viewer'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('pdf-listen-button')), findsOneWidget);
+  });
+
   testWidgets('the narrated sentence is highlighted on its page', (
     tester,
   ) async {
