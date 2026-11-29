@@ -63,11 +63,14 @@ export class ModelIntegrity {
    * @param {boolean} removeCorrupt
    */
   async verify(expected, label, directory, removeCorrupt) {
-    const artifacts = directory ?? await this.openDirectory()
+    /** @type {ArtifactDirectory | undefined} */
+    let artifacts = directory
     for (const artifact of expected) {
       /** @type {File} */
       let file
       try {
+        // The folder itself is missing until the first model is installed.
+        artifacts ??= await this.openDirectory()
         file = await (await artifacts.getFileHandle(artifact.name)).getFile()
       } catch {
         throw new Error(`${label} is incomplete. Install the model before converting.`)
@@ -79,7 +82,7 @@ export class ModelIntegrity {
       if (file.size !== artifact.bytes || hash !== artifact.sha256) {
         this.verified.clear()
         for (const corrupted of removeCorrupt ? expected : []) {
-          try { await artifacts.removeEntry(corrupted.name) } catch { /* Preserve unrelated models. */ }
+          try { await artifacts?.removeEntry(corrupted.name) } catch { /* Preserve unrelated models. */ }
         }
         throw new Error(`${label} checksum validation failed. ${removeCorrupt
           ? "Corrupt model files were removed; reinstall the model."
