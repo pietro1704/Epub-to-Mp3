@@ -91,6 +91,11 @@ impl TtsModelDescriptor {
         platform: ModelPlatform,
         android_api: Option<u32>,
     ) -> bool {
+        self.targets(language, platform, android_api) && self.has_phoneme_data(platform)
+    }
+
+    /// `supports` without the shipped phoneme data requirement.
+    fn targets(&self, language: &str, platform: ModelPlatform, android_api: Option<u32>) -> bool {
         let language = language
             .split('-')
             .next()
@@ -98,7 +103,6 @@ impl TtsModelDescriptor {
             .to_ascii_lowercase();
         self.languages.iter().any(|value| *value == language)
             && self.platforms.contains(&platform)
-            && self.has_phoneme_data(platform)
             && (platform != ModelPlatform::Android
                 || self.minimum_android_api.is_none()
                 || android_api.unwrap_or(0) >= self.minimum_android_api.unwrap())
@@ -389,8 +393,11 @@ pub fn catalog_languages(
             && (model.engine != "piper" || validate_piper_quality(model.id).is_ok())
     }) {
         for language in model.languages {
-            if model.supports(language, platform, android_api) {
-                *counts.entry((*language).to_owned()).or_default() += 1;
+            if model.targets(language, platform, android_api) {
+                // A language whose voices are all hidden stays listed with no
+                // models, so its system voice remains selectable.
+                *counts.entry((*language).to_owned()).or_default() +=
+                    usize::from(model.has_phoneme_data(platform));
             }
         }
     }
