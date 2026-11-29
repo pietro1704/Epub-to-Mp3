@@ -108,6 +108,18 @@ fn inspect_pdf_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
     book_json(&book)
 }
 
+fn pdf_image_pages_json(_bytes: &[u8], _file_name: &str) -> Result<String, String> {
+    Ok("[]".to_string())
+}
+
+fn inspect_pdf_with_ocr_json(
+    bytes: &[u8],
+    file_name: &str,
+    _ocr_json: &str,
+) -> Result<String, String> {
+    inspect_pdf_json(bytes, file_name)
+}
+
 fn inspect_epub_json(bytes: &[u8]) -> Result<String, String> {
     let book = parse_epub(BufReader::new(Cursor::new(bytes))).map_err(|error| error.to_string())?;
     book_json(&book)
@@ -160,6 +172,10 @@ mod tests {
             stream("Nobody answered the second bell."),
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
         ];
+        pdf_of(&objects)
+    }
+
+    fn pdf_of(objects: &[String]) -> Vec<u8> {
         let mut pdf = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (number, object) in objects.iter().enumerate() {
@@ -194,6 +210,50 @@ mod tests {
         assert!(text.contains("harbor was quiet"), "{text}");
         assert!(text.contains("second bell"), "{text}");
         assert_eq!(value["skippedPages"], 0);
+    }
+
+    /// A scan: two pages that only paint a shape, as a picture of text would, with no text layer.
+    fn synthetic_scan() -> Vec<u8> {
+        let drawing = "q 612 0 0 792 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 ID x EI Q";
+        let stream = format!(
+            "<< /Length {} >>\nstream\n{drawing}\nendstream",
+            drawing.len()
+        );
+        let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R >>";
+        pdf_of(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".to_string(),
+            page.to_string(),
+            page.to_string(),
+            stream,
+        ])
+    }
+
+    #[test]
+    fn lists_the_scanned_pages_a_browser_ocr_must_read() {
+        let pages = pdf_image_pages_json(&synthetic_scan(), "scan.pdf").expect("pages");
+        assert_eq!(pages, "[1,2]");
+        let text = pdf_image_pages_json(&synthetic_pdf(), "text.pdf").expect("pages");
+        assert_eq!(text, "[]");
+    }
+
+    #[test]
+    fn narrates_a_scan_from_the_recognised_page_text() {
+        let ocr = r#"{"pages":{"1":"The lighthouse keeper counted seven grey boats.","2":"Nobody answered the second bell."}}"#;
+        let json =
+            inspect_pdf_with_ocr_json(&synthetic_scan(), "scan.pdf", ocr).expect("recognised");
+        let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+        assert_eq!(value["chapters"][0]["sourcePath"], "page-1", "{value}");
+        let text: String = value["chapters"]
+            .as_array()
+            .expect("chapters")
+            .iter()
+            .filter_map(|chapter| chapter["text"].as_str())
+            .collect();
+        assert!(text.contains("seven grey boats"), "{text}");
+        assert!(text.contains("second bell"), "{text}");
+        assert_eq!(value["skippedPages"], 0);
+        assert!(inspect_pdf_with_ocr_json(&synthetic_scan(), "scan.pdf", "not json").is_err());
     }
 
     #[test]
