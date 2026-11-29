@@ -85,6 +85,10 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_equal "_blank", shadow_value("querySelector('a[href=\"https://example.org/\"]').target")
     assert_includes shadow_value("querySelector('a[href=\"https://example.org/\"]').rel"), "noreferrer"
     page.execute_script("document.querySelector('[data-reader-target=host]').shadowRoot.querySelector('a[data-reader-chapter]').click()")
+    within("[data-reader-target=linkPreview]") do
+      assert_text "Arrival"
+      click_button "Go to position"
+    end
     assert_selector "[data-reader-target=chapterName]", text: "Second chapter"
     assert_includes reader_text, "Arrival 😀."
     assert_empty page.evaluate_script("window.policyViolations")
