@@ -33,18 +33,37 @@ class PdfOcrPreparer {
       final pages = (jsonDecode(raw ?? '{}') as Map)['pages'] as List? ?? [];
       return pages.cast<num>().map((page) => page.toInt()).toList();
     },
-    recognize: (path, page) => channel.invokeMethod<String>('pdfOcrPage', {
-      'path': path,
-      'page': page,
-    }),
+    recognize: (path, page) async {
+      final raw = await channel.invokeMapMethod<String, String>(
+        'pdfOcrPageWords',
+        {'path': path, 'page': page},
+      );
+      if (raw == null) return null;
+      _pendingWords['$path#$page'] = raw['words'] ?? '[]';
+      return raw['text'];
+    },
     store: (path, page, text) async {
       await channel.invokeMethod<String>('pdfOcrPageSet', {
         'path': path,
         'page': '$page',
         'text': text,
       });
+      final words = _pendingWords.remove('$path#$page');
+      if (words != null && words != '[]') {
+        try {
+          await channel.invokeMethod<String>('pdfOcrPageWordsSet', {
+            'path': path,
+            'page': '$page',
+            'words': words,
+          });
+        } on Object {
+          // The text is stored; only the narration highlight is lost.
+        }
+      }
     },
   );
+
+  static final Map<String, String> _pendingWords = {};
 
   final PdfOcrListPages listPages;
   final PdfOcrRecognize recognize;
