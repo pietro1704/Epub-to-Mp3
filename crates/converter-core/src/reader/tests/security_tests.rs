@@ -183,3 +183,18 @@ fn root_css_selectors_target_only_generated_root_wrappers() {
     assert_eq!(joined(&chapter).matches("reader-root-body").count(), 1);
     assert_eq!(joined(&chapter).matches("reader-root-html").count(), 1);
 }
+
+#[test]
+fn inline_styles_outrank_publisher_class_selectors() {
+    let mut input =
+        request(r#"<div class="chapter"><p class="flush" style="text-indent: 0">line</p></div>"#);
+    input.css = Some("p.flush { text-indent: 2em } .chapter p.flush { text-indent: 3em }".into());
+    let css = render_chapter(input).unwrap().css;
+    // A sanitized inline style is a class rule. A style attribute beats every selector,
+    // and publisher priority flags are stripped, so each inline declaration carries one.
+    assert!(
+        css.contains(".reader-inline-0 { text-indent: 0 !important }"),
+        "{css}"
+    );
+    assert!(css.contains("text-indent: 2em }"), "{css}");
+}

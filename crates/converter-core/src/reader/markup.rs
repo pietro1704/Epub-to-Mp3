@@ -213,7 +213,9 @@ pub(super) fn clean(
                         value.push_str(&class);
                     })
                     .or_insert(class.clone());
-                stylesheet.push_str(&format!(".{class} {{ {declarations} }}\n"));
+                // A style attribute outranks every selector; as a class rule it needs the flag.
+                let declarations = declarations.replace("; ", " !important; ");
+                stylesheet.push_str(&format!(".{class} {{ {declarations} !important }}\n"));
                 bounded(
                     stylesheet.len(),
                     super::MAX_CSS_BYTES,
