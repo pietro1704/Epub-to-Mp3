@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 #if canImport(UIKit)
 import UIKit
@@ -150,6 +151,66 @@ enum EpubFontPresentation {
     }
 
     // MARK: Font mutation
+
+    /// The HTML importer drops `font-variant` but keeps `text-shadow`, with the publisher's selectors and
+    /// inheritance. Small capitals travel through it as an invisible shadow with this offset.
+    private static let smallCapsMarker: CGFloat = 0.0625
+
+    static func smallCapsImporterCSS(_ css: String) -> String {
+        css.replacingOccurrences(
+            of: "(?i)font-variant(-caps)?\\s*:\\s*(all-)?small-caps(\\s*!important)?",
+            with: "text-shadow: \(smallCapsMarker)px 0 transparent",
+            options: .regularExpression)
+    }
+
+    /// Turns the marker into the font's small capitals. Runs after the font overrides, which replace fonts.
+    static func applySmallCaps(to attr: NSMutableAttributedString) {
+        attr.enumerateAttribute(.shadow, in: NSRange(location: 0, length: attr.length)) { value, range, _ in
+            // UIKit types the shadow color as `Any?`, AppKit as `NSColor?`.
+            let shadowColor: Any? = (value as? NSShadow)?.shadowColor
+            guard let shadow = value as? NSShadow,
+                  abs(shadow.shadowOffset.width - smallCapsMarker) < 0.001,
+                  (shadowColor as? PlatformColor)?.cgColor.alpha == 0,
+                  let font = attr.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont
+            else { return }
+            attr.removeAttribute(.shadow, range: range)
+            if let capitals = smallCapsFont(like: font) {
+                attr.addAttribute(.font, value: capitals, range: range)
+            }
+        }
+    }
+
+    /// The reader's serif faces have no small-caps glyphs and the system drops the feature silently, so these
+    /// runs use the system serif, which has them. The book text itself never changes: narration and saved
+    /// passages match it literally.
+    private static func smallCapsFont(like font: PlatformFont) -> PlatformFont? {
+        let system = PlatformFont.systemFont(ofSize: font.pointSize).fontDescriptor
+        guard var descriptor = system.withDesign(.serif) else { return nil }
+        let traits = font.fontDescriptor.symbolicTraits
+        #if canImport(UIKit)
+        let kept = traits.intersection([.traitBold, .traitItalic])
+        descriptor = descriptor.withSymbolicTraits(kept) ?? descriptor
+        #else
+        descriptor = descriptor.withSymbolicTraits(traits.intersection([.bold, .italic]))
+        #endif
+        // Lower case (37) to small capitals (1).
+        descriptor = descriptor.addingAttributes([.featureSettings: [[
+            smallCapsTypeKey: 37, smallCapsSelectorKey: 1,
+        ]]])
+        #if canImport(UIKit)
+        return PlatformFont(descriptor: descriptor, size: font.pointSize)
+        #else
+        return PlatformFont(descriptor: descriptor, size: font.pointSize)
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private static let smallCapsTypeKey = UIFontDescriptor.FeatureKey(rawValue: kCTFontFeatureTypeIdentifierKey as String)
+    private static let smallCapsSelectorKey = UIFontDescriptor.FeatureKey(rawValue: kCTFontFeatureSelectorIdentifierKey as String)
+    #else
+    private static let smallCapsTypeKey = NSFontDescriptor.FeatureKey(rawValue: kCTFontFeatureTypeIdentifierKey as String)
+    private static let smallCapsSelectorKey = NSFontDescriptor.FeatureKey(rawValue: kCTFontFeatureSelectorIdentifierKey as String)
+    #endif
 
     private static func mutateFont(
         _ base: PlatformFont,

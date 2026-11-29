@@ -52,4 +52,36 @@ final class EpubParagraphAtRuleTests: XCTestCase {
         XCTAssertEqual(indent(html: "<p class=\"flush\">Synthetic paragraph.</p>", css: css), 0)
         XCTAssertEqual(indent(html: "<p>Synthetic paragraph.</p>", css: css), 24)
     }
+
+    /// The HTML importer drops `font-variant`, so small capitals reached the reader as plain lowercase.
+    func testSmallCapsReachTheRenderedFont() throws {
+        let suite = "small-caps-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rendered = NSAttributedString(try XCTUnwrap(EpubHtmlRenderer.render(
+            html: "<p>Plain <span class=\"lead\">opening words</span></p><div class=\"lead\"><p>Inherited line.</p></div>",
+            css: ".lead { font-variant: small-caps; }",
+            textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults)))))
+        // Narration highlight and saved passages match the text literally: only the glyphs may change.
+        XCTAssertTrue(rendered.string.contains("Plain opening words"), rendered.string)
+        XCTAssertTrue(rendered.string.contains("Inherited line."), rendered.string)
+        func glyphsChange(_ words: String) throws -> Bool {
+            let range = (rendered.string as NSString).range(of: words)
+            XCTAssertNotEqual(range.location, NSNotFound, words)
+            let drawn = rendered.attributedSubstring(from: range)
+            let font = try XCTUnwrap(drawn.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont)
+            XCTAssertNil(drawn.attribute(.shadow, at: 0, effectiveRange: nil))
+            // The same face and size without its features draws plain lowercase.
+            // The system serif has no public name, so it is rebuilt from its design.
+            let serif = PlatformFont.systemFont(ofSize: font.pointSize).fontDescriptor.withDesign(.serif)
+            let named: PlatformFont? = PlatformFont(name: font.fontName, size: font.pointSize)
+            let rebuilt: PlatformFont? = serif.flatMap { PlatformFont(descriptor: $0, size: font.pointSize) }
+            let plain = try XCTUnwrap(named ?? rebuilt)
+            return abs(drawn.size().width
+                - NSAttributedString(string: drawn.string, attributes: [.font: plain]).size().width) > 0.5
+        }
+        XCTAssertFalse(try glyphsChange("Plain"))
+        XCTAssertTrue(try glyphsChange("opening words"))
+        XCTAssertTrue(try glyphsChange("Inherited line."))
+    }
 }

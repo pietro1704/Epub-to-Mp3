@@ -96,7 +96,7 @@ enum EpubHtmlRenderer {
         let doc = """
         <!DOCTYPE html>
         \(EpubCssLengths.importerHTML(htmlTag))<head><meta charset="utf-8">
-        <style>\(EpubCssLengths.importerCSS(cleanedCSS))</style>
+        <style>\(EpubFontPresentation.smallCapsImporterCSS(EpubCssLengths.importerCSS(cleanedCSS)))</style>
         </head>\(EpubCssLengths.importerHTML(bodyTag))\(EpubCssLengths.importerHTML(EpubParagraphPresentation.markBlocks(in: placeholderBody)))</body></html>
         """
 
@@ -128,6 +128,7 @@ enum EpubHtmlRenderer {
             bodyFontSize: bodyFontSize
         )
         EpubFontPresentation.applyOverrides(to: mutated, textSettings: textSettings, bodyFontSize: bodyFontSize)
+        EpubFontPresentation.applySmallCaps(to: mutated)
         return AttributedString(mutated)
     }
 
