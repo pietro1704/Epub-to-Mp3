@@ -49,7 +49,10 @@ if [[ "${PLATFORM_NAME:-}" == macosx ]]; then
     exit 1
   fi
   source="$staging/$linked_name"
-  /usr/bin/codesign --force --sign - "$source" 2>/dev/null
+  if ! sign_log="$(codesign --force --sign - "$source" 2>&1)"; then
+    echo "error: cannot sign the stripped ONNX Runtime: $sign_log" >&2
+    exit 1
+  fi
 fi
 # The verified macOS source already has the canonical install name. Preserve an
 # identical, valid ad-hoc copy instead of rewriting and signing it on every build.

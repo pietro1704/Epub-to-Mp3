@@ -42,7 +42,8 @@ class OnnxIncrementalPackagingTest < Minitest::Test
     File.write(File.join(bin, 'codesign'), <<~SH)
       #!/bin/bash
       for argument in "$@"; do
-        if [[ "$argument" == --sign ]]; then
+        if [[ "$argument" == --sign && "${!#}" == */Fixture.app/* ]]; then
+          # Only packaged-library signing counts; the private stripped copy is always signed.
           printf 'sign\n' >> "$ONNX_TEST_TRACE"
           [[ "${ONNX_TEST_REJECT_SIGNING:-0}" == 1 ]] && exit 42
         fi
