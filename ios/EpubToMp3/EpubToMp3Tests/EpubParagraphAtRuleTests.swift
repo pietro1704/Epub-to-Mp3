@@ -54,6 +54,28 @@ final class EpubParagraphAtRuleTests: XCTestCase {
     }
 
     /// The HTML importer drops `font-variant`, so small capitals reached the reader as plain lowercase.
+    func testSmallCapsInAStyleAttributeReachTheRenderedFont() throws {
+        let suite = "inline-small-caps-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rendered = NSAttributedString(try XCTUnwrap(EpubHtmlRenderer.render(
+            html: "<p>Plain <span style=\"font-variant: small-caps\">short form</span> and <span style='font-variant-caps: small-caps'>long form</span>.</p>"
+                + "<p>The text font-variant: small-caps stays.</p>",
+            css: nil,
+            textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults)))))
+        XCTAssertTrue(rendered.string.contains("Plain short form and long form."), rendered.string)
+        XCTAssertTrue(rendered.string.contains("The text font-variant: small-caps stays."), rendered.string)
+        func font(_ words: String) throws -> PlatformFont {
+            let range = (rendered.string as NSString).range(of: words)
+            XCTAssertNotEqual(range.location, NSNotFound, words)
+            XCTAssertNil(rendered.attribute(.shadow, at: range.location, effectiveRange: nil), words)
+            return try XCTUnwrap(rendered.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont)
+        }
+        let plain = try font("Plain")
+        XCTAssertNotEqual(try font("short form"), plain)
+        XCTAssertNotEqual(try font("long form"), plain)
+    }
+
     func testSmallCapsReachTheRenderedFont() throws {
         let suite = "small-caps-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
