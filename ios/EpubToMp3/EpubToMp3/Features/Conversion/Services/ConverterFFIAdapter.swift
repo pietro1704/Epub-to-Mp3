@@ -20,6 +20,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var pdfImagePagesJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var speechAlignment: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
@@ -98,6 +99,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         chapterNamesUpdate = symbol("converter_chapter_names_update_json_v1", as: (@convention(c) (UnsafePointer<CChar>?,
             UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         filenameCoverJSON = symbol("converter_filename_cover_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        speechAlignment = symbol("converter_speech_alignment_json_v1", as: (@convention(c) (UnsafePointer<UInt8>?, Int)
             -> UnsafeMutablePointer<CChar>?).self)
         exportMP3JSON = symbol("converter_export_mp3_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
@@ -393,6 +396,16 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return Dictionary(uniqueKeysWithValues: overrides.names.compactMap { key, value in
             Int(key).map { ($0, value) }
         })
+    }
+
+    /// The validated word timing of a whole ID3 tag as a JSON array, or nil when there is none.
+    func speechAlignmentJSON(tag: Data) -> Data? {
+        guard let read = speechAlignment else { return nil }
+        guard let result = tag.withUnsafeBytes({ read($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }) else {
+            return nil
+        }
+        defer { freeString(result) }
+        return Data(String(cString: result).utf8)
     }
 
     func filenameCover(for fileName: String) throws -> FilenameCover {

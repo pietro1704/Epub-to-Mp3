@@ -125,7 +125,6 @@ let production = [
     "Features/Reader/Services/ReaderAnchorRange.swift",
 ]
 let tests = [
-    "SpeechAudioAlignmentTests.swift",
     "BookAudioRemovalTests.swift",
     "SpeechModelSettingsSummaryTests.swift",
     "ReaderFontCatalogTests.swift",

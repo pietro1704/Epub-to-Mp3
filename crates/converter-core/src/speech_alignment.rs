@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::{Read, Seek, SeekFrom};
 
+mod reader;
+pub use reader::speech_alignment_json;
+
 const OWNER: &[u8] = b"epubtomp3.speech-alignment\0";
 const MAX_JSON: usize = 4 * 1024 * 1024;
 

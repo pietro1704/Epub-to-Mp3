@@ -229,6 +229,8 @@ pub use job_control_boundary::*;
 mod pdf_reading_map_boundary;
 pub use pdf_reading_map_boundary::*;
 mod book_metadata_boundary;
+mod speech_alignment_boundary;
+pub use speech_alignment_boundary::*;
 mod chapter_names_boundary;
 mod export_boundary;
 pub use chapter_names_boundary::*;
