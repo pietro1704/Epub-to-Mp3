@@ -1101,4 +1101,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get readerLinkUnavailable =>
       'This link has no destination in the book.';
+
+  @override
+  String get readerLinkGoToPosition => 'Go to position';
 }

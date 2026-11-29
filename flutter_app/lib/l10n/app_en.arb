@@ -374,5 +374,6 @@
   "manualExportDone": "{count, plural, =1{1 file exported.} other{{count} files exported.}}",
   "@manualExportDone": { "placeholders": { "count": { "type": "int" } } },
   "manualExportFailed": "Could not export the audio.",
-  "readerLinkUnavailable": "This link has no destination in the book."
+  "readerLinkUnavailable": "This link has no destination in the book.",
+  "readerLinkGoToPosition": "Go to position"
 }
