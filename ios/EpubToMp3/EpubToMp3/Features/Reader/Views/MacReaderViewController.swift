@@ -273,6 +273,9 @@ final class MacReaderViewController: NSViewController {
             persistProgress: { [weak self] in self?.persistReadingProgress() },
             showChapter: { [weak self] in self?.showChapter($0) })
         presentation.showPDFSearchResult = { [weak self] in self?.narrationFollowing.showPDFSearchResult($0) }
+        presentation.showPDFRecognizedResult = { [weak self] in
+            self?.narrationFollowing.showPDFSearchResult($0, on: $1)
+        }
         return presentation
     }()
     private func handleReaderLink(_ url: URL, linkText: String) -> Bool { annotations.handleReaderLink(url, linkText: linkText) }

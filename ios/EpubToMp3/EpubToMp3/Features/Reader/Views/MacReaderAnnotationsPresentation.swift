@@ -12,6 +12,7 @@ final class MacReaderAnnotationsPresentation: NSObject {
     private(set) var searchTask: Task<Void, Never>?
     /// The narration highlight keeps a PDF search result painted; set by the reader that owns it.
     var showPDFSearchResult: ((PDFSelection) -> Void)?
+    var showPDFRecognizedResult: ((NSRange, PDFPage) -> Void)?
     private var pdfView: MacReaderPDFView? { composition.contentScrollView.documentView as? MacReaderPDFView }
     private var textView: MacReaderTextView { composition.textView }
     private var view: NSView { composition.view }
@@ -312,7 +313,11 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
             let hit = await ReaderPDFSearch.firstHit(query: query, in: document)
             guard let self, let pdf, !Task.isCancelled, pdfView === pdf, pdf.document === document else { return }
             guard let hit else { return showNoSearchResults() }
-            guard let result = hit.selection else { return pdf.go(to: hit.page) }
+            guard let result = hit.selection else {
+                pdf.go(to: hit.page)
+                if let range = hit.recognized { showPDFRecognizedResult?(range, hit.page) }
+                return
+            }
             pdf.go(to: result)
             result.color = .systemYellow
             if let showPDFSearchResult { showPDFSearchResult(result) }

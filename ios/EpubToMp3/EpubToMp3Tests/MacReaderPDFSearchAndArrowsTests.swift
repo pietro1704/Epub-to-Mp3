@@ -47,6 +47,23 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
         XCTAssertNil(pdf.window?.attachedSheet, "no 'no results' alert for a word OCR read")
     }
 
+    /// A match on an image page is highlighted like one in the text layer.
+    func testSearchResultOnAnOCRPageIsHighlighted() async throws {
+        let word: [String: Any] = ["start": 2, "length": 5, "x": 0.1, "y": 0.5, "width": 0.2, "height": 0.1]
+        let (harness, pdf) = try await openPDF(
+            ocr: ["3": "A zebra crossed the scanned page."], boxes: ["3": [word]], imagePage: 3)
+        answerSearchPrompt(with: "zebra") {}
+
+        harness.annotations.promptSearch()
+        func marks() -> [PDFAnnotation] {
+            pdf.document?.page(at: 2)?.annotations.filter { $0.userName == "narration-highlight" } ?? []
+        }
+        for _ in 0..<40 where marks().isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
+
+        XCTAssertEqual(pageIndex(of: pdf), 2)
+        XCTAssertEqual(marks().count, 1, "only the matched word is highlighted")
+    }
+
     private func answerSearchPrompt(with query: String, answered: @escaping @MainActor () -> Void) {
         let answer = Timer(timeInterval: 0.2, repeats: false) { _ in
             MainActor.assumeIsolated {
@@ -81,14 +98,21 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
     }
 
     private func openPDF(words: [String] = ["lighthouse", "crossing", "harbor"],
-                         ocr: [String: String] = [:]) async throws -> (NativeReaderTestHarness, PDFView) {
+                         ocr: [String: String] = [:], boxes: [String: Any] = [:],
+                         imagePage: Int? = nil) async throws -> (NativeReaderTestHarness, PDFView) {
         let source = try PdfFixture.createMultiPage(pages: words.map {
             (heading: "Page about the \($0)", body: "The boat keeps following the coast on this synthetic page.")
         })
         addTeardownBlock { try? FileManager.default.removeItem(at: source) }
+        if let imagePage {
+            let document = try XCTUnwrap(PDFDocument(url: source))
+            document.removePage(at: imagePage - 1)
+            document.insert(PDFPage(), at: imagePage - 1)
+            XCTAssertTrue(document.write(to: source))
+        }
         if !ocr.isEmpty {
             let sidecar = URL(fileURLWithPath: source.path + ".ocr.json")
-            try JSONSerialization.data(withJSONObject: ["pages": ocr]).write(to: sidecar)
+            try JSONSerialization.data(withJSONObject: ["pages": ocr, "words": boxes]).write(to: sidecar)
             addTeardownBlock { try? FileManager.default.removeItem(at: sidecar) }
         }
         let harness = try NativeReaderTestHarness(chapters: [])

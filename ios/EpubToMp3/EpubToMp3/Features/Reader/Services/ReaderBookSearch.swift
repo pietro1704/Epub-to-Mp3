@@ -45,6 +45,8 @@ final class ReaderPDFSearch {
     struct Hit {
         let page: PDFPage
         let selection: PDFSelection?
+        /// For an OCR match, its UTF-16 range in the stored page text.
+        var recognized: NSRange?
     }
 
     /// The earliest page with the query, in the PDF's own text or in the text OCR read from its image pages.
@@ -53,12 +55,12 @@ final class ReaderPDFSearch {
         guard !Task.isCancelled else { return nil }
         let native = selection?.pages.first.map { Hit(page: $0, selection: selection) }
         let recognized = document.documentURL.map(PdfOcrPreparer.storedText) ?? [:]
-        let number = recognized.keys.sorted().first {
-            ReaderBookSearch.firstRange(query: query, in: recognized[$0] ?? "") != nil
-        }
-        guard let number, let page = document.page(at: number - 1),
+        let found = recognized.keys.sorted().lazy.compactMap { number in
+            ReaderBookSearch.firstRange(query: query, in: recognized[number] ?? "").map { (number, $0) }
+        }.first
+        guard let (number, range) = found, let page = document.page(at: number - 1),
               native.map({ number - 1 < document.index(for: $0.page) }) ?? true else { return native }
-        return Hit(page: page, selection: nil)
+        return Hit(page: page, selection: nil, recognized: range)
     }
 
     static func firstMatch(query: String, in document: PDFDocument) async -> PDFSelection? {

@@ -104,6 +104,37 @@ extension PdfOcrPreparer {
     }
 }
 
+extension PdfOcrPreparer {
+    /// An earlier build stored only the text of a scanned page. Reads the page again and keeps
+    /// the word positions on that text, which stays as it is: the narration offsets point into it.
+    static func addVisionPositions(to url: URL, page: Int,
+                                   adapter: ConverterFFIAdapter = ConverterFFIAdapter()) async -> Bool {
+        await Task.detached(priority: .utility) {
+            guard let stored = storedText(url)[page] else { return false }
+            let bookLanguage = (try? adapter.bookLanguage(at: url))?.resolvedLanguage(userCorrection: nil)
+            guard let read = try? autoreleasepool(invoking: {
+                try VisionPageReader.read(url, page: page, bookLanguage: bookLanguage)
+            }) else { return false }
+            let words = aligned(read.words, of: read.text, to: stored)
+            return !words.isEmpty && (try? adapter.setPdfOcrWords(words, page: page, at: url)) != nil
+        }.value
+    }
+
+    /// Moves each word's range from the new reading to its next occurrence in the stored text.
+    private static func aligned(_ words: [Word], of text: String, to stored: String) -> [Word] {
+        let (source, target) = (text as NSString, stored as NSString)
+        var cursor = 0
+        return words.compactMap { word in
+            let value = source.substring(with: NSRange(location: word.start, length: word.length))
+            let found = target.range(of: value, range: NSRange(location: cursor, length: target.length - cursor))
+            guard found.location != NSNotFound else { return nil }
+            cursor = NSMaxRange(found)
+            return Word(start: found.location, length: found.length,
+                        x: word.x, y: word.y, width: word.width, height: word.height)
+        }
+    }
+}
+
 /// Carries one page's word positions from recognition to storage.
 private final class RecognizedPositions: @unchecked Sendable {
     private let lock = NSLock()

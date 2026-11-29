@@ -41,6 +41,14 @@ final class PDFNarrationHighlight {
     private var heldScan: ScanMark?
     private var shownScan: (mark: ScanMark, annotations: [PDFAnnotation])?
     private var scannedWords: (url: URL, pages: [Int: [PdfOcrPreparer.Word]])?
+    private var searchScan: (page: PDFPage, range: NSRange)?
+    private var checkedScans: Set<ScanPage> = []
+    private var readingPositions = false
+
+    private struct ScanPage: Hashable {
+        let url: URL
+        let number: Int
+    }
 
     init(player: AudioPlayer, settings: AppSettings?, surface: Surface) {
         self.player = player
@@ -79,6 +87,7 @@ final class PDFNarrationHighlight {
         held = nil
         heldScan = nil
         scannedWords = nil
+        searchScan = nil
         latestAudio = nil
         timingIdentity = nil
     }
@@ -86,13 +95,46 @@ final class PDFNarrationHighlight {
     /// A search result stays painted until narration paints over it.
     func showSearchResult(_ selection: PDFSelection) {
         searchSelection = selection
+        searchScan = nil
         held = nil
         heldScan = nil
         showScan(nil)
         show(selection)
     }
 
+    /// The same for a match that OCR read on an image page.
+    func showSearchResult(_ range: NSRange, on page: PDFPage) {
+        searchSelection = nil
+        searchScan = (page, range)
+        held = nil
+        heldScan = nil
+        paint()
+    }
+
+    /// A scanned page stored without word positions is read again, one at a time, in the background.
+    private func addMissingPositions(to page: PDFPage) {
+        guard !readingPositions, let document = page.document, let url = document.documentURL else { return }
+        let key = ScanPage(url: url, number: document.index(for: page) + 1)
+        guard !checkedScans.contains(key) else { return }
+        checkedScans.insert(key)
+        #if canImport(Vision)
+        guard (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              PdfOcrPreparer.storedText(url)[key.number] != nil,
+              PdfOcrPreparer.storedWords(url)[key.number] == nil else { return }
+        readingPositions = true
+        Task { [weak self] in
+            let added = await PdfOcrPreparer.addVisionPositions(to: url, page: key.number)
+            guard let self else { return }
+            readingPositions = false
+            guard added else { return }
+            scannedWords = nil
+            if !observers.isEmpty { paint() }
+        }
+        #endif
+    }
+
     func paint() {
+        if let page = surface.pdfView()?.currentPage { addMissingPositions(to: page) }
         if player.isSeeking || settings?.readerAudioTrackingEnabled != true { held = nil; heldScan = nil }
         guard let bookID = surface.bookID(), player.isPlaying, !player.isSeeking, player.isPlaybackForReaderBook(bookID),
               settings?.readerAudioTrackingEnabled == true, let map = surface.audioMap(),
@@ -141,14 +183,17 @@ final class PDFNarrationHighlight {
             selection.color = Self.color(alpha: alpha)
             held = selection
             heldScan = nil
+            searchScan = nil
             showScan(nil)
             show(selection)
         } else if let mark = scanMark(match.range, on: page, number: match.page + 1, alpha: alpha) {
+            searchScan = nil
             held = nil
             heldScan = mark
             show(nil)
             showScan(mark)
         } else {
+            if isScan { addMissingPositions(to: page) }
             paintPausedPassage()
         }
     }
@@ -184,7 +229,11 @@ final class PDFNarrationHighlight {
             selection.pages.first?.document === surface.pdfView()?.document ? selection : nil
         }
         let scan = heldScan.flatMap { $0.page.document === surface.pdfView()?.document ? $0 : nil }
-        showScan(paused ? scan : nil)
+        let found = searchScan.flatMap { hit -> ScanMark? in
+            guard let document = hit.page.document, document === surface.pdfView()?.document else { return nil }
+            return scanMark(hit.range, on: hit.page, number: document.index(for: hit.page) + 1, alpha: 0.65)
+        }
+        showScan((paused ? scan : nil) ?? found)
         show((paused ? current : nil) ?? searchSelection)
     }
 
