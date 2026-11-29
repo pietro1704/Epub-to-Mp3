@@ -32,4 +32,24 @@ final class EpubParagraphAtRuleTests: XCTestCase {
     func testImportantLengthIsRead() {
         XCTAssertEqual(indent(css: "p { text-indent: 24pt !important }"), 24)
     }
+
+    private func indent(html: String, css: String) -> CGFloat {
+        let text = NSMutableAttributedString(string: "Synthetic paragraph.\n")
+        EpubParagraphPresentation.applyStructuralParagraphStyles(
+            to: text, html: html, css: css, bodyFontSize: 16)
+        let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        return style?.firstLineHeadIndent ?? 0
+    }
+
+    func testElementWithClassSelectorMatchesOnlyThatElement() {
+        let css = "p.indented { text-indent: 24pt }"
+        XCTAssertEqual(indent(html: "<p class=\"indented\">Synthetic paragraph.</p>", css: css), 24)
+        XCTAssertEqual(indent(html: "<li class=\"indented\">Synthetic paragraph.</li>", css: css), 0)
+    }
+
+    func testClassRuleBeatsLaterElementRule() {
+        let css = ".flush { text-indent: 0 }\np { text-indent: 24pt }"
+        XCTAssertEqual(indent(html: "<p class=\"flush\">Synthetic paragraph.</p>", css: css), 0)
+        XCTAssertEqual(indent(html: "<p>Synthetic paragraph.</p>", css: css), 24)
+    }
 }
