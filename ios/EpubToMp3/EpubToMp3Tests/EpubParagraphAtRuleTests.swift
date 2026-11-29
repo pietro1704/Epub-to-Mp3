@@ -42,18 +42,22 @@ final class EpubParagraphAtRuleTests: XCTestCase {
             html: "<p>Plain <span class=\"lead\">opening words</span></p><div class=\"lead\"><p>Inherited line.</p></div>",
             css: ".lead { font-variant: small-caps; }",
             textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults)))))
-        // The reader's fonts have no small-caps glyphs, so lowercase letters become smaller capitals.
-        let text = rendered.string as NSString
-        func size(at location: Int) throws -> CGFloat {
-            try XCTUnwrap(rendered.attribute(.font, at: location, effectiveRange: nil) as? PlatformFont).pointSize
+        // Narration highlight and saved passages match the text literally: only the glyphs may change.
+        XCTAssertTrue(rendered.string.contains("Plain opening words"), rendered.string)
+        XCTAssertTrue(rendered.string.contains("Inherited line."), rendered.string)
+        func glyphsChange(_ words: String) throws -> Bool {
+            let range = (rendered.string as NSString).range(of: words)
+            XCTAssertNotEqual(range.location, NSNotFound, words)
+            let drawn = rendered.attributedSubstring(from: range)
+            let font = try XCTUnwrap(drawn.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont)
+            XCTAssertNil(drawn.attribute(.shadow, at: 0, effectiveRange: nil))
+            // The same face and size without its features draws plain lowercase.
+            let plain = try XCTUnwrap(PlatformFont(name: font.fontName, size: font.pointSize))
+            return abs(drawn.size().width
+                - NSAttributedString(string: drawn.string, attributes: [.font: plain]).size().width) > 0.5
         }
-        XCTAssertTrue(rendered.string.contains("Plain OPENING WORDS"), rendered.string)
-        XCTAssertTrue(rendered.string.contains("INHERITED LINE."), rendered.string)
-        let body = try size(at: text.range(of: "Plain").location)
-        XCTAssertLessThan(try size(at: text.range(of: "OPENING").location), body)
-        let inherited = text.range(of: "INHERITED").location
-        XCTAssertEqual(try size(at: inherited), body, accuracy: 0.1)
-        XCTAssertLessThan(try size(at: inherited + 1), body)
-        XCTAssertNil(rendered.attribute(.shadow, at: inherited, effectiveRange: nil))
+        XCTAssertFalse(try glyphsChange("Plain"))
+        XCTAssertTrue(try glyphsChange("opening words"))
+        XCTAssertTrue(try glyphsChange("Inherited line."))
     }
 }
