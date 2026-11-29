@@ -4,7 +4,10 @@ use super::{bounded, Result, MAX_CSS_BYTES};
 
 pub(super) fn stylesheet(source: &str) -> Result<String> {
     bounded(source.len(), MAX_CSS_BYTES, "CSS bytes")?;
-    let source = without_at_rules(&without_comments(source));
+    // Linked sheets are concatenated, so a byte order mark can sit anywhere and
+    // would otherwise be read as part of the following rule.
+    let source = source.replace('\u{feff}', "");
+    let source = without_at_rules(&without_comments(&source));
     let mut output = String::new();
     let mut count = 0;
     for block in source.split('}') {
