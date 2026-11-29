@@ -1,4 +1,3 @@
-
 import '../models/reader_listening_position.dart';
 import '../services/reader/pdf_reading_audio_map.dart';
 
@@ -103,20 +102,25 @@ List<PdfRect> pdfOcrCharacterRects(
   }
 }
 
-/// Pages (zero based) whose OCR text, kept in the sidecar next to the PDF, holds [query].
-/// A scanned page has no text layer, so its words are only there; the page has no selection to
-/// highlight.
-List<int> pdfOcrSearchPages(String pdfPath, String query) {
+/// Matches (zero based page, character range) of [query] in the OCR text kept in the sidecar next
+/// to the PDF. A scanned page has no text layer, so its words are only there; the range lets the
+/// word boxes of the sidecar highlight the match.
+List<PdfHighlight> pdfOcrSearchHits(String pdfPath, String query) {
   final needle = foldForSearch(query);
   if (needle.isEmpty) return const [];
   try {
     final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
-    final pages = <int>[
-      for (final entry in (map['pages'] as Map).entries)
-        if (foldForSearch('${entry.value}').contains(needle))
-          int.parse('${entry.key}') - 1,
-    ]..sort();
-    return pages;
+    final hits = <PdfHighlight>[];
+    for (final entry in (map['pages'] as Map).entries) {
+      final page = int.parse('${entry.key}') - 1;
+      final text = foldForSearch('${entry.value}');
+      var at = text.indexOf(needle);
+      while (at >= 0) {
+        hits.add(PdfHighlight(page, at, at + needle.length));
+        at = text.indexOf(needle, at + needle.length);
+      }
+    }
+    return hits;
   } on Object {
     return const [];
   }
@@ -298,9 +302,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       }
     }
     final seen = {for (final hit in hits) hit.page};
-    for (final page in pdfOcrSearchPages(widget.filePath, query)) {
-      if (seen.add(page)) hits.add(PdfHighlight(page, 0, 0));
-    }
+    hits.addAll(
+      pdfOcrSearchHits(
+        widget.filePath,
+        query,
+      ).where((hit) => !seen.contains(hit.page)),
+    );
     hits.sort((a, b) => a.page != b.page ? a.page - b.page : a.start - b.start);
     return hits;
   }
