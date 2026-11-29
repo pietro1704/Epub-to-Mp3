@@ -59,10 +59,11 @@ fn metadata_exposes_the_book_toc_additively() {
     );
 
     // The anchor sits on the chapter's own text axis, so a client jumps to it by scalar offset;
-    // chapters whose file no TOC fragment points into keep the previous JSON shape.
+    // every element id of the chapter is an anchor, not only the contents fragments; a chapter
+    // without ids keeps the previous JSON shape.
     let chapters = metadata["chapters"].as_array().unwrap();
     assert_eq!(chapters[2]["anchors"], serde_json::json!({ "start": 23 }));
-    assert!(chapters[1].get("anchors").is_none());
+    assert_eq!(chapters[1]["anchors"], serde_json::json!({ "start": 20 }));
 
     let without_nav = session_metadata_value(&fixture_chapters(1));
     assert!(
