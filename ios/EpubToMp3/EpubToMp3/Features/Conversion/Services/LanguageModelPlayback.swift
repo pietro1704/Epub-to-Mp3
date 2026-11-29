@@ -75,6 +75,10 @@ enum LanguageModelPlayback {
         request.systemVoices = dependencies.systemVoiceLanguages()
         // A resolver failure falls back to today's behavior rather than blocking playback.
         guard let resolution = try? dependencies.resolve(request) else { return unresolved }
+        if resolution.status != .selected {
+            dependencies.record("No Piper voice for \(language): \(resolution.status.rawValue) "
+                                + "(\(resolution.reasons.joined(separator: ", ")))")
+        }
         switch resolution.status {
         case .missingModel:
             return .missing(language: language)
