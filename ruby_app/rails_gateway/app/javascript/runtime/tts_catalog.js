@@ -85,3 +85,30 @@ export async function installedManualBrowserSelections(catalog, isInstalled) {
   }))
   return installed.filter(Boolean)
 }
+
+/**
+ * Selections by the base language of their catalog model, keeping the given order
+ * inside and between groups. Choices without a catalog model (system, none) have a null language.
+ */
+export function groupByLanguage(selections, models) {
+  const groups = new Map()
+  for (const selection of selections) {
+    const model = models.find(model => model.id === selection?.model_id)
+    const language = model?.languages?.[0]?.split(/[-_]/)[0].toLowerCase() ?? null
+    if (!groups.has(language)) groups.set(language, [])
+    groups.get(language).push(selection)
+  }
+  return Array.from(groups, ([ language, selections ]) => ({ language, selections }))
+}
+
+/** Option nodes for a select: one optgroup per language, other choices left at the top level. */
+export function languageOptions(selections, models, option, locale = document.documentElement.lang || "en") {
+  const names = new Intl.DisplayNames([ locale ], { type: "language" })
+  return groupByLanguage(selections, models).flatMap(({ language, selections }) => {
+    if (language === null) return selections.map(option)
+    const group = document.createElement("optgroup")
+    group.label = names.of(language)
+    group.append(...selections.map(option))
+    return [ group ]
+  })
+}
