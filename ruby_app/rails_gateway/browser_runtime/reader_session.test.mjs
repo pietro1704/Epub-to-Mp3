@@ -85,10 +85,27 @@ test("a link to an anchor asks the view to bring that element into view", async 
   const session = make()
   await session.open(book())
   await session.followLink("2.1", "last")
+  await session.goToLink()
   assert.equal(session.state.chapterIndex, "2.1")
   assert.equal(session.state.pageIndex, 1)
   assert.equal(session.state.anchorTarget?.id, "last")
   assert.equal(session.state.linkUnavailable, false)
+})
+
+test("a book link previews its destination and only Go to position navigates", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followLink("2.1", "last")
+  assert.equal(session.state.chapterIndex, "1")
+  assert.deepEqual([session.state.linkPreview?.title, session.state.linkPreview?.text], ["Second", "Second"])
+  session.dismissLinkPreview()
+  await session.goToLink()
+  assert.equal(session.state.linkPreview, null)
+  assert.equal(session.state.chapterIndex, "1")
+  await session.followLink("2.1")
+  assert.equal(session.state.linkPreview?.text, "First")
+  session.setPage(1)
+  assert.equal(session.state.linkPreview, null)
 })
 
 test("literal chapter identity and returned anchor mappings control internal links", async () => {

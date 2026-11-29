@@ -12,7 +12,7 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "linkNotice", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
+    "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String }
 
@@ -83,6 +83,14 @@ export default class extends Controller {
     event.preventDefault()
     readerSession.followLink(anchor.dataset.readerChapter, anchor.dataset.readerFragment ?? "")
   }
+  goToLink() {
+    readerSession.goToLink()
+    this.articleTarget.focus({ preventScroll: true })
+  }
+  dismissLinkPreview() {
+    readerSession.dismissLinkPreview()
+    this.articleTarget.focus({ preventScroll: true })
+  }
   dismissLinkNotice() {
     readerSession.dismissLinkNotice()
     this.articleTarget.focus({ preventScroll: true })
@@ -133,6 +141,9 @@ export default class extends Controller {
     this.errorDetailTarget.textContent = state.error
     this.emptyTarget.hidden = state.phase !== "empty"
     this.linkNoticeTarget.hidden = !state.linkUnavailable
+    this.linkPreviewTarget.hidden = !state.linkPreview
+    this.linkPreviewTitleTarget.textContent = state.linkPreview?.title ?? ""
+    this.linkPreviewTextTarget.textContent = state.linkPreview?.text ?? ""
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
     if (state.pdf) this.followPdf(state)
