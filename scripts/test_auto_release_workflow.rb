@@ -45,6 +45,8 @@ class AutoReleaseWorkflowTest < Minitest::Test
     assert_equal "${{ steps.validated.outputs.sha }}", step("Checkout").fetch("with").fetch("ref")
     revalidated = step("Revalidate immediately before creating a release tag")
     assert_includes revalidated.fetch("run"), "--latest"
+    assert_equal "${{ inputs.source_sha != '' }}", revalidated.fetch("env").fetch("ALLOW_VALIDATED_ANCESTOR"),
+                 "the final check must accept the same validated ancestor as the first one"
   end
 
   def test_publishes_a_github_release_with_notes_and_no_artifacts
