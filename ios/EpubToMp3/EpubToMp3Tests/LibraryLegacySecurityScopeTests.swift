@@ -100,9 +100,9 @@ final class LibraryLegacySecurityScopeTests: XCTestCase {
         }
 
         XCTAssertEqual(fixture.scope.events, [.start(fixture.source), .copy(fixture.source), .stop(fixture.source)])
-        XCTAssertEqual(fixture.library.books, [fixture.book, fixture.otherBook])
+        XCTAssertEqual(Fixture.stored(fixture.library.books), [fixture.book, fixture.otherBook])
         XCTAssertEqual(fixture.defaults.data(forKey: "library"), fixture.initialIndex)
-        XCTAssertEqual(fixture.reloadedLibrary().books, [fixture.book, fixture.otherBook])
+        XCTAssertEqual(Fixture.stored(fixture.reloadedLibrary().books), [fixture.book, fixture.otherBook])
         XCTAssertEqual(try Data(contentsOf: existing), previous)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: existing.deletingLastPathComponent().path),
                        [existing.lastPathComponent])
@@ -144,7 +144,7 @@ final class LibraryLegacySecurityScopeTests: XCTestCase {
         }
 
         XCTAssertTrue(fixture.scope.events.isEmpty)
-        XCTAssertEqual(fixture.library.books, [fixture.book, fixture.otherBook])
+        XCTAssertEqual(Fixture.stored(fixture.library.books), [fixture.book, fixture.otherBook])
         XCTAssertEqual(fixture.defaults.data(forKey: "library"), fixture.initialIndex)
         try fixture.assertSourcesAndUnrelatedBookUnchanged()
     }
@@ -161,7 +161,7 @@ final class LibraryLegacySecurityScopeTests: XCTestCase {
         XCTAssertThrowsError(try fixture.open())
 
         XCTAssertTrue(fixture.scope.events.isEmpty)
-        XCTAssertEqual(fixture.library.books, [invalid, fixture.otherBook])
+        XCTAssertEqual(Fixture.stored(fixture.library.books), [invalid, fixture.otherBook])
         XCTAssertEqual(fixture.defaults.data(forKey: "library"), previousIndex)
         try fixture.assertSourcesAndUnrelatedBookUnchanged()
     }
@@ -210,6 +210,16 @@ final class LibraryLegacySecurityScopeTests: XCTestCase {
                                    importDirectory: libraryDirectory)
         }
 
+        /// The library draws a cover in memory for books without one; it is not part of what these
+        /// tests protect (the saved entry and its files).
+        static func stored(_ books: [BookEntity]) -> [BookEntity] {
+            books.map {
+                var book = $0
+                book.generatedCoverPNG = nil
+                return book
+            }
+        }
+
         func open(id: String? = nil) throws -> URL {
             try library.openBookFile(id: id ?? book.id, startSecurityScope: scope.start, stopSecurityScope: scope.stop)
         }
@@ -221,7 +231,7 @@ final class LibraryLegacySecurityScopeTests: XCTestCase {
         func assertSourcesAndUnrelatedBookUnchanged(file: StaticString = #filePath, line: UInt = #line) throws {
             XCTAssertEqual(try Data(contentsOf: source), sourceBytes, file: file, line: line)
             XCTAssertEqual(try Data(contentsOf: otherSource), otherBytes, file: file, line: line)
-            XCTAssertEqual(library.books.first { $0.id == otherBook.id }, otherBook, file: file, line: line)
+            XCTAssertEqual(Self.stored(library.books).first { $0.id == otherBook.id }, otherBook, file: file, line: line)
         }
 
         func cleanUp() {
