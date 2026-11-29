@@ -35,6 +35,23 @@ pub(super) fn pdf_ocr_page_set_json(path: &str, page: &str, text: &str) -> Resul
     serde_json::to_string(&pages).map_err(|error| error.to_string())
 }
 
+pub(super) fn pdf_ocr_page_words_set_json(
+    path: &str,
+    page: &str,
+    words: &str,
+) -> Result<String, String> {
+    let page = page
+        .trim()
+        .parse::<u32>()
+        .map_err(|error| error.to_string())?;
+    let words = serde_json::from_str(words).map_err(|error| error.to_string())?;
+    let book = Path::new(path);
+    let mut pages = converter_core::ocr_pages::OcrPages::load(book).map_err(|e| e.to_string())?;
+    pages.set_words(page, words);
+    pages.save(book).map_err(|error| error.to_string())?;
+    serde_json::to_string(&pages).map_err(|error| error.to_string())
+}
+
 fn json_result(result: Result<String, String>) -> *mut c_char {
     match result.and_then(|json| {
         CString::new(json).map_err(|error| format!("result contains NUL: {error}"))
@@ -161,6 +178,32 @@ pub unsafe extern "C" fn converter_pdf_ocr_page_set_json_v1(
             };
             let result = pdf_ocr_page_set_json(&path, &page, &text);
             json_result(result)
+        },
+    )
+}
+
+/// Stores where the words of an already stored OCR page sit, so narration can be painted over
+/// the picture. `words` is a JSON array of `{start, length, x, y, width, height}` (see
+/// `OcrWord`). Returns the sidecar JSON. Free the result with `converter_string_free`.
+#[no_mangle]
+pub unsafe extern "C" fn converter_pdf_ocr_page_words_set_json_v1(
+    path: *const c_char,
+    page: *const c_char,
+    words: *const c_char,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_pdf_ocr_page_words_set_json_v1",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            let arguments = c_string(path, "path")
+                .and_then(|path| Ok((path, c_string(page, "page")?, c_string(words, "words")?)));
+            match arguments {
+                Ok((path, page, words)) => {
+                    json_result(pdf_ocr_page_words_set_json(&path, &page, &words))
+                }
+                Err(error) => fail(error),
+            }
         },
     )
 }
