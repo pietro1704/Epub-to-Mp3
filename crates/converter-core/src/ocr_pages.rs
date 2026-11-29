@@ -51,6 +51,7 @@ impl OcrPages {
     }
 
     /// A missing sidecar means no recognised pages; a corrupt one is an error.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load(book: &Path) -> Result<Self, crate::cache::CacheError> {
         match crate::cache::read_json(Self::sidecar_path(book)) {
             Err(crate::cache::CacheError::Io(error))
@@ -62,6 +63,7 @@ impl OcrPages {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn save(&self, book: &Path) -> Result<(), crate::cache::CacheError> {
         let sidecar = Self::sidecar_path(book);
         if self.pages.is_empty() {

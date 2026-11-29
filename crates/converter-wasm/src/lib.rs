@@ -4,6 +4,7 @@ use std::path::Path;
 
 use converter_core::epub::{parse_epub, Book};
 use converter_core::ingestion::pdf_text::PdfTextIngestion;
+use converter_core::ocr_pages::OcrPages;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod reader;
@@ -102,22 +103,45 @@ pub fn inspect_pdf(bytes: &[u8], file_name: &str) -> Result<String, JsValue> {
     inspect_pdf_json(bytes, file_name).map_err(|error| JsValue::from_str(&error))
 }
 
+/// The 1-based numbers of the pages with content but no text layer, which the browser's
+/// OCR has to read, as a JSON array.
+#[wasm_bindgen]
+pub fn pdf_image_pages(bytes: &[u8], file_name: &str) -> Result<String, JsValue> {
+    pdf_image_pages_json(bytes, file_name).map_err(|error| JsValue::from_str(&error))
+}
+
+/// [`inspect_pdf`] with the text recognised for those pages, as `{"pages":{"1":"..."}}`.
+#[wasm_bindgen]
+pub fn inspect_pdf_with_ocr(
+    bytes: &[u8],
+    file_name: &str,
+    ocr_json: &str,
+) -> Result<String, JsValue> {
+    inspect_pdf_with_ocr_json(bytes, file_name, ocr_json).map_err(|error| JsValue::from_str(&error))
+}
+
 fn inspect_pdf_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
     let book = PdfTextIngestion::from_bytes(Path::new(file_name), bytes)
         .map_err(|error| error.to_string())?;
     book_json(&book)
 }
 
-fn pdf_image_pages_json(_bytes: &[u8], _file_name: &str) -> Result<String, String> {
-    Ok("[]".to_string())
+fn pdf_image_pages_json(bytes: &[u8], file_name: &str) -> Result<String, String> {
+    let pages = PdfTextIngestion::image_pages(Path::new(file_name), bytes)
+        .map_err(|error| error.to_string())?;
+    serde_json::to_string(&pages).map_err(|error| error.to_string())
 }
 
 fn inspect_pdf_with_ocr_json(
     bytes: &[u8],
     file_name: &str,
-    _ocr_json: &str,
+    ocr_json: &str,
 ) -> Result<String, String> {
-    inspect_pdf_json(bytes, file_name)
+    let ocr: OcrPages = serde_json::from_str(ocr_json).map_err(|error| error.to_string())?;
+    let book =
+        PdfTextIngestion::from_bytes_with_ocr(Path::new(file_name), bytes, &|| false, Some(&ocr))
+            .map_err(|error| error.to_string())?;
+    book_json(&book)
 }
 
 fn inspect_epub_json(bytes: &[u8]) -> Result<String, String> {
