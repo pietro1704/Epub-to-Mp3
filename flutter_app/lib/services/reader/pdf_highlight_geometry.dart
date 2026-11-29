@@ -42,4 +42,18 @@ List<PdfRect> ocrCharacterRects(
   int textLength,
   double pageWidth,
   double pageHeight,
-) => const [];
+) {
+  final chars = List<PdfRect>.filled(textLength, const PdfRect(0, 0, 0, 0));
+  for (final w in words) {
+    final box = PdfRect(
+      w.x * pageWidth,
+      (w.y + w.height) * pageHeight,
+      (w.x + w.width) * pageWidth,
+      w.y * pageHeight,
+    );
+    for (var i = w.start; i < w.start + w.length && i < textLength; i++) {
+      if (i >= 0) chars[i] = box;
+    }
+  }
+  return chars;
+}

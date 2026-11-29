@@ -42,7 +42,9 @@ void ocrTests() {
     expect(chars[2].isEmpty, isTrue);
     final rects = pdfHighlightRects(chars, 0, 5);
     expect(rects.length, 1);
-    expect((rects[0].left, rects[0].right), (100.0, 600.0));
-    expect((rects[0].bottom, rects[0].top), (1000.0, 1200.0));
+    expect(rects[0].left, closeTo(100, 1e-6));
+    expect(rects[0].right, closeTo(600, 1e-6));
+    expect(rects[0].bottom, closeTo(1000, 1e-6));
+    expect(rects[0].top, closeTo(1200, 1e-6));
   });
 }

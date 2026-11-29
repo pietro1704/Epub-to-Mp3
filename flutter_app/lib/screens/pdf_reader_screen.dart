@@ -73,6 +73,35 @@ List<int> pdfSearchOffsets(String text, String query) {
   ];
 }
 
+/// OCR character rectangles of one-based [page] from the sidecar next to [pdfPath], or empty.
+List<PdfRect> pdfOcrCharacterRects(
+  String pdfPath,
+  int page,
+  double pageWidth,
+  double pageHeight,
+) {
+  try {
+    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    final text = (map['pages'] as Map)['$page'] as String?;
+    final raw = (map['words'] as Map?)?['$page'] as List?;
+    if (text == null || raw == null) return const [];
+    final words = [
+      for (final w in raw.cast<Map>())
+        OcrWordBox(
+          (w['start'] as num).toInt(),
+          (w['length'] as num).toInt(),
+          (w['x'] as num).toDouble(),
+          (w['y'] as num).toDouble(),
+          (w['width'] as num).toDouble(),
+          (w['height'] as num).toDouble(),
+        ),
+    ];
+    return ocrCharacterRects(words, text.length, pageWidth, pageHeight);
+  } on Object {
+    return const [];
+  }
+}
+
 /// Pages (zero based) whose OCR text, kept in the sidecar next to the PDF, holds [query].
 /// A scanned page has no text layer, so its words are only there; the page has no selection to
 /// highlight.
@@ -381,8 +410,19 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Future<void> _loadCharacters(PdfPage page) async {
     _characters[page.pageNumber] = const [];
     final text = await page.loadText();
-    if (!mounted || text == null) return;
-    _characters[page.pageNumber] = text.charRects;
+    if (!mounted) return;
+    var rects = text?.charRects ?? const <PdfRect>[];
+    if (rects.isEmpty) {
+      // A scanned page has no text layer: place the narration with the OCR word boxes.
+      rects = pdfOcrCharacterRects(
+        widget.filePath,
+        page.pageNumber,
+        page.width,
+        page.height,
+      );
+    }
+    if (rects.isEmpty) return;
+    _characters[page.pageNumber] = rects;
     _controller.invalidate();
   }
 
