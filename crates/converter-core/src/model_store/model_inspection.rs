@@ -4,10 +4,12 @@ use super::{ModelManifest, ModelStore, ModelStoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::File,
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
+    sync::{LazyLock, Mutex, PoisonError},
+    time::{Duration, SystemTime},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -50,7 +52,7 @@ struct ReceiptArtifact {
 }
 
 impl ModelStore {
-    /// Rehashes every declared artifact and validates its installation receipt.
+    /// Verifies every declared artifact (unchanged files keep their hash) and validates its installation receipt.
     ///
     /// Inspection performs filesystem reads only. It never contacts artifact URLs,
     /// changes the active selection, or exposes inspected filesystem paths.
@@ -228,7 +230,7 @@ fn inspect_artifacts<'a>(
             ScopedFile::Invalid => return ArtifactInspection::Corrupted,
             ScopedFile::File(file) => file,
         };
-        let (actual_sha256, bytes) = match hash_file(file) {
+        let (actual_sha256, bytes) = match hash_unchanged_once(&root.join(name), file) {
             Ok(value) => value,
             Err(_) => return ArtifactInspection::Corrupted,
         };
@@ -268,6 +270,65 @@ fn open_scoped_file(root: &Path, relative: &Path) -> ScopedFile {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => ScopedFile::Missing,
         Err(_) => ScopedFile::Invalid,
     }
+}
+
+/// What a rewrite cannot keep: on Unix the change time moves on any write and cannot be set back.
+#[derive(PartialEq, Eq, Hash)]
+struct FileStamp {
+    path: PathBuf,
+    length: u64,
+    modified: SystemTime,
+    #[cfg(unix)]
+    changed: (u64, u64, i64, i64),
+}
+
+/// A younger file is hashed again, so a rewrite within the clock's resolution is never missed.
+const SETTLED_AFTER: Duration = Duration::from_secs(1);
+
+fn file_stamp(path: &Path, file: &File) -> std::io::Result<FileStamp> {
+    let metadata = file.metadata()?;
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    Ok(FileStamp {
+        path: path.to_path_buf(),
+        length: metadata.len(),
+        modified: metadata.modified()?,
+        #[cfg(unix)]
+        changed: (
+            metadata.dev(),
+            metadata.ino(),
+            metadata.ctime(),
+            metadata.ctime_nsec(),
+        ),
+    })
+}
+
+/// One catalogue listing per language inspects the same weights; hash each file once per process
+/// while it stays unchanged.
+fn hash_unchanged_once(path: &Path, file: File) -> std::io::Result<(String, u64)> {
+    static HASHES: LazyLock<Mutex<HashMap<FileStamp, (String, u64)>>> =
+        LazyLock::new(Mutex::default);
+    let stamp = file_stamp(path, &file)?;
+    let remembered = HASHES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&stamp)
+        .cloned();
+    if let Some(hash) = remembered {
+        return Ok(hash);
+    }
+    let settled = stamp
+        .modified
+        .elapsed()
+        .is_ok_and(|age| age >= SETTLED_AFTER);
+    let hash = hash_file(file.try_clone()?)?;
+    if settled && file_stamp(path, &file)? == stamp {
+        HASHES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(stamp, hash.clone());
+    }
+    Ok(hash)
 }
 
 #[cfg(test)]
