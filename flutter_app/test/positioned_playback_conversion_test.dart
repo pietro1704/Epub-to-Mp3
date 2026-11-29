@@ -49,4 +49,25 @@ void main() {
       } finally { await changes.close(); await root.delete(recursive: true); }
     });
   }
+
+  test('listening from an unreadable (scanned) chapter starts at the next readable one', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final root = await Directory.systemTemp.createTemp('positioned-scanned-');
+    final changes = StreamController<int>.broadcast();
+    final converter = PositionedProbe();
+    final service = RustPlaybackConversionService(converter: converter,
+      coordinator: ConversionJobCoordinator(LocalConversionJobStore(prefs)));
+    final converted = <int>[];
+    final result = service.convert(bookId: 'book', jobId: 'scanned', inputPath: '/book.pdf',
+      outputDirectory: root.path,
+      chapters: [FulltextChapter(index: 0, text: ''), FulltextChapter(index: 1, text: 'Readable words.')],
+      initialChapterIndex: 0, playbackChapterChanges: changes.stream, isActive: () => true,
+      onChapterCompleted: (chapter, _, _) async { converted.add(chapter.index); });
+    try {
+      await result;
+      expect(converted, [1]);
+      expect(converter.requestedOffset, 0);
+    } finally { await changes.close(); await root.delete(recursive: true); }
+  });
 }
