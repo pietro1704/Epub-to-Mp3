@@ -43,6 +43,34 @@ class PdfPageStore {
   }
 }
 
+const _accentFrom = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
+const _accentTo = 'aaaaaaceeeeiiiinooooouuuuyy';
+
+/// Lowercases and strips Latin accents one char for one char, so offsets stay valid.
+String foldForSearch(String text) {
+  final out = StringBuffer();
+  for (final c in text.toLowerCase().split('')) {
+    final i = _accentFrom.indexOf(c);
+    out.write(i < 0 ? c : _accentTo[i]);
+  }
+  return out.toString();
+}
+
+/// Start offsets of every case- and accent-insensitive match of [query] in [text].
+List<int> pdfSearchOffsets(String text, String query) {
+  final hay = foldForSearch(text);
+  final needle = foldForSearch(query);
+  if (needle.isEmpty) return const [];
+  return [
+    for (
+      var at = hay.indexOf(needle);
+      at >= 0;
+      at = hay.indexOf(needle, at + needle.length)
+    )
+      at,
+  ];
+}
+
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     super.key,
@@ -205,17 +233,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final custom = widget.searchText;
     if (custom != null) return custom(query);
     if (!_controller.isReady) return const [];
-    final needle = query.toLowerCase();
     final hits = <PdfHighlight>[];
     for (final page in _controller.document.pages) {
-      final text = (await page.loadText())?.fullText.toLowerCase();
+      final text = (await page.loadText())?.fullText;
       if (text == null) continue;
-      for (
-        var at = text.indexOf(needle);
-        at >= 0;
-        at = text.indexOf(needle, at + needle.length)
-      ) {
-        hits.add(PdfHighlight(page.pageNumber - 1, at, at + needle.length));
+      for (final at in pdfSearchOffsets(text, query)) {
+        hits.add(PdfHighlight(page.pageNumber - 1, at, at + query.length));
       }
     }
     return hits;

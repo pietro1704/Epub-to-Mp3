@@ -70,11 +70,34 @@ void main() {
     ),
     ('@media', '@media print { p { color: red; } }\np { font-style: italic; }'),
     ('!important', 'p { font-style: italic !important; }'),
+    ('a leading BOM', '\uFEFFp { font-style: italic; }'),
+    (
+      'a BOM before @charset',
+      '\uFEFF@charset "utf-8";\np { font-style: italic; }',
+    ),
+    ('@import', '@import url("other.css");\np { font-style: italic; }'),
+    ('a leading comment', '/* publisher */\np { font-style: italic; }'),
   ]) {
     testWidgets('a publisher rule survives $name', (tester) async {
       await tester.pumpWidget(await _content('<p>text</p>', css: css));
       final html = tester.widget<Html>(find.byType(Html));
       expect(html.style['p']?.fontStyle, FontStyle.italic);
+    });
+  }
+
+  for (final (name, css) in [
+    ('@charset', '@charset "utf-8";'),
+    ('@import', '@import url("other.css");'),
+    ('a comment', '/* x */'),
+    ('@media print', '@media print { p { color: red; } }'),
+    ('a BOM', '\uFEFF'),
+  ]) {
+    testWidgets('margins survive $name', (tester) async {
+      await tester.pumpWidget(
+        await _content('<p>text</p>', css: '$css\np { margin-top: 10px; }'),
+      );
+      final p = tester.widget<Html>(find.byType(Html)).style['p'];
+      expect(p?.margin?.top?.value, 10, reason: 'margin lost');
     });
   }
 
