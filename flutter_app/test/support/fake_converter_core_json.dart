@@ -1,0 +1,73 @@
+import 'dart:typed_data';
+
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+
+/// Stands in for the converter library in widget tests that only need a page placed on the
+/// narration: pages are found literally, in order, comparing letters and digits only. The real
+/// matching is converter-core's, covered by its own tests and the library-backed Dart tests.
+class FakeConverterCoreJson implements ConverterCoreJson {
+  static void install() => ConverterCoreJson.shared = FakeConverterCoreJson();
+
+  @override
+  List<Map<String, dynamic>>? speechAlignment(Uint8List tag) => null;
+
+  @override
+  Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
+    final chapters = (request['chapters'] as List).cast<Map>();
+    final texts = (request['pageTexts'] as List).cast<String>();
+    final keep = RegExp(r'[\p{L}\p{N}]', unicode: true);
+    // Letters and digits with their UTF-16 offset in the source and their scalar index.
+    List<(String, int, int)> fold(String text) {
+      final result = <(String, int, int)>[];
+      var offset = 0, scalar = 0;
+      for (final rune in text.runes) {
+        final shown = String.fromCharCode(rune);
+        if (keep.hasMatch(shown)) result.add((shown.toLowerCase(), offset, scalar));
+        offset += shown.length;
+        scalar++;
+      }
+      return result;
+    }
+
+    int? start(Map chapter) {
+      final path = chapter['sourcePath'] as String;
+      final number = path.startsWith('page-') ? int.tryParse(path.substring(5)) : null;
+      return number == null || number < 1 ? null : number - 1;
+    }
+
+    final pages = <Map<String, dynamic>>[];
+    for (var index = 0; index < chapters.length; index++) {
+      final first = start(chapters[index]);
+      if (first == null || first >= texts.length) continue;
+      var end = texts.length;
+      if (index + 1 < chapters.length) end = start(chapters[index + 1]) ?? end;
+      final text = chapters[index]['text'] as String;
+      final canonical = fold(text);
+      final joined = canonical.map((unit) => unit.$1).join();
+      var cursor = 0;
+      for (var page = first; page < end && page < texts.length; page++) {
+        final shown = fold(texts[page]);
+        if (shown.isEmpty) continue;
+        final at = joined.indexOf(shown.map((unit) => unit.$1).join(), cursor);
+        if (at < 0) continue;
+        pages.add({
+          'page': page,
+          'chapterIndex': index,
+          'chapterLength': text.runes.length,
+          'runs': [
+            for (var i = 0; i < shown.length; i++)
+              [shown[i].$2, canonical[at + i].$2, canonical[at + i].$3, 1],
+          ],
+        });
+        cursor = at + shown.length;
+      }
+    }
+    return {
+      'pages': pages,
+      'textlessPages': [
+        for (var page = 0; page < texts.length; page++)
+          if (fold(texts[page]).isEmpty) page,
+      ],
+    };
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show TextRange;
 
+import '../../services/conversion/converter_core_json.dart';
 import '../reader/reader_document_geometry.dart';
 
 /// The measured mapping already carried by converter-core's MP3 artifacts.
@@ -12,7 +13,6 @@ class MeasuredSpeechAlignment {
   List<_MeasuredWord> _timeline = const [];
   final List<Map<String, dynamic>> passages;
   static const maxTagBytes = 8 * 1024 * 1024;
-  static const owner = 'epubtomp3.speech-alignment';
 
   static Future<MeasuredSpeechAlignment> read(Uri uri) async {
     if (uri.scheme != 'file') return MeasuredSpeechAlignment([]);
@@ -47,55 +47,11 @@ class MeasuredSpeechAlignment {
     return result;
   }
 
-  static MeasuredSpeechAlignment parse(Uint8List bytes) {
-    final empty = MeasuredSpeechAlignment([]);
-    if (bytes.length < 10 ||
-        ascii.decode(bytes.sublist(0, 3), allowInvalid: true) != 'ID3' ||
-        ![3, 4].contains(bytes[3])) {
-      return empty;
-    }
-    final length = _size(bytes, 6, syncsafe: true);
-    if (length < 0 ||
-        length > maxTagBytes ||
-        bytes.length < length + 10 ||
-        bytes[5] != 0) {
-      return empty;
-    }
-    var offset = 10;
-    while (offset + 10 <= length + 10) {
-      final name = ascii.decode(
-        bytes.sublist(offset, offset + 4),
-        allowInvalid: true,
+  /// The passages converter-core validates in a whole ID3 tag; none when it has no valid timing.
+  static MeasuredSpeechAlignment parse(Uint8List bytes) =>
+      MeasuredSpeechAlignment(
+        ConverterCoreJson.shared.speechAlignment(bytes) ?? [],
       );
-      final frameLength = _size(bytes, offset + 4, syncsafe: bytes[3] == 4);
-      final flags = bytes[offset + 8] | bytes[offset + 9];
-      offset += 10;
-      if (frameLength <= 0 || offset + frameLength > length + 10) return empty;
-      if (name == 'PRIV' && flags == 0) {
-        final frame = bytes.sublist(offset, offset + frameLength);
-        final separator = frame.indexOf(0);
-        if (separator >= 0 &&
-            ascii.decode(frame.sublist(0, separator), allowInvalid: true) ==
-                owner) {
-          if (frame.length - separator - 1 > 4 * 1024 * 1024) return empty;
-          try {
-            final value = jsonDecode(utf8.decode(frame.sublist(separator + 1)));
-            if (value is! List || value.length > 20000) return empty;
-            return MeasuredSpeechAlignment(
-              value
-                  .whereType<Map>()
-                  .map((passage) => Map<String, dynamic>.from(passage))
-                  .toList(),
-            );
-          } on FormatException {
-            return empty;
-          }
-        }
-      }
-      offset += frameLength;
-    }
-    return empty;
-  }
 
   TextRange? rangeAt(double seconds, String chapter) {
     if (!seconds.isFinite || seconds < 0 || passages.isEmpty) return null;

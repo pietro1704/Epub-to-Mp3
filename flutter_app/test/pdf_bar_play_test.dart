@@ -1,3 +1,4 @@
+import 'support/fake_converter_core_json.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // IOS-PDF-BAR-PLAY-RESTARTS: with the audio on the visible page, the bar's
 // Play pauses it when playing and resumes it when paused; it never restarts.
 void main() {
+  setUpAll(FakeConverterCoreJson.install);
   const p1 = 'Primeira pagina com bastante texto para narrar aqui.';
   const p2 = 'Segunda pagina continua a historia com novas frases.';
 
