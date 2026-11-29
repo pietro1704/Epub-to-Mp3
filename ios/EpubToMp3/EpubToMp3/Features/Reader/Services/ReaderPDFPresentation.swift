@@ -377,7 +377,7 @@ final class ReaderPDFPresentation {
         alert.addTextField()
         alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default) { [weak self, weak alert] _ in
             guard let self, let query = alert?.textFields?.first?.text, !query.isEmpty,
-                  let result = view.document?.findString(query, withOptions: .caseInsensitive).first else { return }
+                  let result = view.document?.findString(query, withOptions: [.caseInsensitive, .diacriticInsensitive]).first else { return }
             view.go(to: result)
             result.color = .systemYellow
             if let highlight { highlight.showSearchResult(result) }

@@ -20,7 +20,16 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
     }
 
     func testSearchButtonFindsTextOnALaterPDFPage() async throws {
-        let (harness, pdf) = try await openPDF()
+        try await assertSearch("harbor", finds: "harbor")
+    }
+
+    /// As in the EPUB search (`ReaderBookSearch`), accents do not have to be typed.
+    func testPDFSearchIgnoresAccents() async throws {
+        try await assertSearch("farol", finds: "faról")
+    }
+
+    private func assertSearch(_ query: String, finds word: String) async throws {
+        let (harness, pdf) = try await openPDF(words: ["lighthouse", "crossing", word])
         var prompted = false
         // `promptSearch` runs a modal alert; answer it from inside the modal run loop.
         let answer = Timer(timeInterval: 0.2, repeats: false) { _ in
@@ -32,7 +41,7 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
                       let confirm = views.compactMap({ $0 as? NSButton })
                         .first(where: { $0.title == L10n.string("common.ok") }) else { return NSApp.abortModal() }
                 prompted = true
-                field.stringValue = "harbor"
+                field.stringValue = query
                 confirm.performClick(nil)
             }
         }
@@ -44,11 +53,11 @@ final class MacReaderPDFSearchAndArrowsTests: XCTestCase {
 
         XCTAssertTrue(prompted, "the search button must ask for a query on a PDF")
         XCTAssertEqual(pageIndex(of: pdf), 2, "the reader must show the page with the first match")
-        XCTAssertEqual(pdf.highlightedSelections?.first?.string?.lowercased(), "harbor")
+        XCTAssertEqual(pdf.highlightedSelections?.first?.string?.lowercased(), word)
     }
 
-    private func openPDF() async throws -> (NativeReaderTestHarness, PDFView) {
-        let source = try PdfFixture.createMultiPage(pages: ["lighthouse", "crossing", "harbor"].map {
+    private func openPDF(words: [String] = ["lighthouse", "crossing", "harbor"]) async throws -> (NativeReaderTestHarness, PDFView) {
+        let source = try PdfFixture.createMultiPage(pages: words.map {
             (heading: "Page about the \($0)", body: "The boat keeps following the coast on this synthetic page.")
         })
         addTeardownBlock { try? FileManager.default.removeItem(at: source) }
