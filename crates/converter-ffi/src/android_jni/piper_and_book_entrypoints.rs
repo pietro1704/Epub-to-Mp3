@@ -287,6 +287,36 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
     )
 }
 
+/// Stores the word positions a client OCR recognised for one PDF page (`words` is a JSON array
+/// of `{start,length,x,y,width,height}`); a blank array clears them.
+#[no_mangle]
+pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_nativePdfOcrPageWordsSet(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    path: JString<'_>,
+    page: JString<'_>,
+    words: JString<'_>,
+) -> jstring {
+    super::panic_boundary::jni_guard(
+        env.get_raw(),
+        "Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_nativePdfOcrPageWordsSet",
+        std::ptr::null_mut(),
+        || {
+            let result = read_string(&mut env, path).and_then(|path| {
+                let page = read_string(&mut env, page)?;
+                let words = read_string(&mut env, words)?;
+                super::chapter_names_boundary::pdf_ocr_page_words_set_json(&path, &page, &words)
+            });
+            match result {
+                Ok(value) => env
+                    .new_string(value)
+                    .map_or(std::ptr::null_mut(), |value| value.into_raw()),
+                Err(error) => fail(error),
+            }
+        },
+    )
+}
+
 /// Renders one voice sample (installed Piper, or Edge with the online consent captured in the
 /// options). The request id names an independent cancellation control: call
 /// `nativePrepareConversion(id)` first and `nativeCancelConversion(id)` to stop the sample.

@@ -208,6 +208,42 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         }
                     }
                 }
+                "pdfOcrPageWords" -> {
+                    val path = call.argument<String>("path")
+                    val page = call.argument<Int>("page")
+                    if (path.isNullOrBlank() || page == null) {
+                        result.error("BAD_ARGS", "path and page are required", null)
+                    } else {
+                        runQuery(result) {
+                            try {
+                                val (text, words) = PdfPageOcr.recognizeWithWords(path, page)
+                                runOnUiThread { result.success(mapOf("text" to text, "words" to words)) }
+                            } catch (error: Throwable) {
+                                runOnUiThread { result.error("OCR_FAILED", error.message, null) }
+                            }
+                        }
+                    }
+                }
+                "pdfOcrPageWordsSet" -> {
+                    val path = call.argument<String>("path")
+                    val page = call.argument<String>("page")
+                    val words = call.argument<String>("words")
+                    if (path.isNullOrBlank() || page.isNullOrBlank() || words == null || !MainActivity.converterLibraryAvailable()) {
+                        result.error("BAD_ARGS", "path, page and words are required", null)
+                    } else {
+                        runQuery(result) {
+                            try {
+                                val native = nativePdfOcrPageWordsSet(path, page, words)
+                                runOnUiThread {
+                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                    else result.success(native)
+                                }
+                            } catch (error: Throwable) {
+                                runOnUiThread { result.error(EMBEDDED_UNAVAILABLE, error.message, null) }
+                            }
+                        }
+                    }
+                }
                 "pdfOcrPage" -> {
                     val path = call.argument<String>("path")
                     val page = call.argument<Int>("page")
