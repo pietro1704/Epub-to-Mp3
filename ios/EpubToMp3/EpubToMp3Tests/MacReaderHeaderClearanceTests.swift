@@ -55,6 +55,12 @@ final class MacReaderHeaderClearanceTests: XCTestCase {
         await fulfillment(of: [ready], timeout: 5)
         window.layoutIfNeeded()
 
+        // One chapter is counted in the singular.
+        let oneChapter = L10n.string("library.facts.chapters.one", 1)
+        XCTAssertNotNil(descendant(of: controller.view) { view -> NSTextField? in
+            (view as? NSTextField)?.stringValue == oneChapter ? view as? NSTextField : nil
+        }, "the header must read \(oneChapter)")
+
         let textView = try XCTUnwrap(descendant(of: controller.view) { $0 as? MacReaderTextView })
         let header = try XCTUnwrap(descendant(of: controller.view) { view -> NSVisualEffectView? in
             guard let effect = view as? NSVisualEffectView, effect.material == .headerView else { return nil }
