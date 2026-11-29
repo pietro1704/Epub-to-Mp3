@@ -220,6 +220,10 @@ fn catalog_json_for(
                     model.metadata.presentation.quality == crate::model_catalog::QualityTier::Low
                 );
             }
+            // The web lists the same voices as the iPhone, which ships these phoneme data.
+            descriptor["hidden"] = serde_json::json!(
+                !model.has_phoneme_data(crate::model_catalog::ModelPlatform::Ios)
+            );
             descriptor["runtime"] = serde_json::json!(runtime_for(model.engine));
             descriptor["revision"] =
                 serde_json::json!(crate::model_catalog::model_revision(model).unwrap_or_default());

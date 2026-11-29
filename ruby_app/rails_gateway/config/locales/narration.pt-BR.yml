@@ -2,3 +2,16 @@ pt-BR:
   narration:
     legend: Narração
     storageBlocked: O armazenamento de modelos do navegador está indisponível. Permita o armazenamento do site ou abra o Space diretamente em outra aba.
+    models:
+      title: "Modelos"
+      allLanguages: "Todos os idiomas"
+      local: "Local · Neste dispositivo"
+      online: "Edge · Online"
+      systemVoice: "Voz do sistema"
+      isDefault: "Padrão"
+      ready: "Pronta: usar neste idioma"
+      downloadable: "Baixar"
+      listeningOnly: "Somente audição"
+      unavailable: "Indisponível neste navegador"
+      installing: "Baixando…"
+      installed: "Instalado"

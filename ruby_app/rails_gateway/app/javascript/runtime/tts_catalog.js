@@ -72,11 +72,11 @@ export function browserArtifacts(model) {
 
 export function browserDownloadSelections(catalog, includeLow = false) {
   const models = catalog.models.filter(model => includeLow || !model.manual_only)
-  return browserSelections({ ...catalog, models })
+  return listedBrowserSelections({ ...catalog, models })
 }
 
 export async function installedManualBrowserSelections(catalog, isInstalled) {
-  const models = catalog.models.filter(model => model.manual_only)
+  const models = catalog.models.filter(model => model.manual_only || model.hidden)
   const selections = browserSelections({ ...catalog, models })
   const installed = await Promise.all(selections.map(async selection => {
     const model = models.find(model => model.id === selection.model_id)
@@ -111,4 +111,9 @@ export function languageOptions(selections, models, option, locale = document.do
     group.append(...selections.map(option))
     return [ group ]
   })
+}
+
+/** Voices offered before any installation: hidden ones are left out. */
+export function listedBrowserSelections(catalog) {
+  return browserSelections({ ...catalog, models: catalog.models.filter(model => !model.hidden) })
 }

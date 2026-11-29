@@ -1,6 +1,17 @@
 require "application_system_test_case"
 
 class NarrationPolicyTest < ApplicationSystemTestCase
+  test "the Models section lists voices by language and hides the unkept ones" do
+    skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
+    visit root_path
+    assert_runtime_ready
+    find("summary", text: /\AModels\z/).click
+    find("summary", text: "All languages").click
+    assert_selector ".models section[data-language=en] h5", text: "Local · On this device"
+    assert_selector ".models section[data-language=en] button", text: "Download"
+    assert_no_selector ".models button", text: "ru_RU"
+  end
+
   test "a catalog override captures only this conversion while defaults survive reloading" do
     skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
     visit root_path

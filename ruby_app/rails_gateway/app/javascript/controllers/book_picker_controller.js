@@ -105,9 +105,10 @@ export default class extends Controller {
    */
   start(books, workspace) {
     const language = this.languageTarget.value
-    const preferences = this.hasNarrationPolicyOutlet ? this.narrationPolicyOutlet.capture() : undefined
     const items = books.map((book) => ({
-      preferences, document: book.document, fileName: book.file.name, bookId: book.id,
+      preferences: this.hasNarrationPolicyOutlet
+        ? this.narrationPolicyOutlet.capture(language === "auto" ? book.document?.language : language) : undefined,
+      document: book.document, fileName: book.file.name, bookId: book.id,
       chapters: this.chaptersTarget.value.trim() || undefined, language: language === "auto" ? undefined : language,
     }))
     let started

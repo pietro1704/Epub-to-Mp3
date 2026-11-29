@@ -1,6 +1,6 @@
 <fieldset id="narration-policy" data-controller="narration-policy"
           data-narration-policy-strings-value="<%= t("form.ttsPreferences").to_json %>"
-          data-action="change->narration-policy#change reset@document->narration-policy#onFormReset model-install:installed->narration-policy#refreshInstalledManual">
+          data-action="change->narration-policy#change reset@document->narration-policy#onFormReset model-install:installed->narration-policy#refreshInstalledManual models:installed->narration-policy#refreshInstalledManual models:chosen->narration-policy#onLanguageDefault">
   <legend><%= t("narration.legend") %></legend>
   <p><%= t("form.ttsPreferences.capability") %></p>
   <label><%= t("form.ttsPreferences.primary") %> <select disabled data-narration-policy-target="primary"></select></label>
@@ -10,6 +10,7 @@
     <label><%= t("form.ttsPreferences.manualVoice") %> <select data-narration-policy-target="manual"></select></label>
     <label><input type="checkbox" data-narration-policy-target="reserve"><%= t("form.ttsPreferences.reserve") %></label>
   </div>
+  <%= render "setup/models" %>
   <details data-controller="model-install"
            data-model-install-strings-value="<%= t("form.ttsPreferences").slice(:installing, :installed).merge(storageBlocked: t("narration.storageBlocked")).to_json %>"
            data-action="reset@document->model-install#onFormReset">

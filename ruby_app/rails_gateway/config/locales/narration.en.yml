@@ -2,3 +2,16 @@ en:
   narration:
     legend: Narration
     storageBlocked: Browser model storage is unavailable. Allow site storage or open the Space directly in its own tab.
+    models:
+      title: "Models"
+      allLanguages: "All languages"
+      local: "Local · On this device"
+      online: "Edge · Online"
+      systemVoice: "System voice"
+      isDefault: "Default"
+      ready: "Ready: use for this language"
+      downloadable: "Download"
+      listeningOnly: "Listening only"
+      unavailable: "Unavailable in this browser"
+      installing: "Downloading…"
+      installed: "Installed"

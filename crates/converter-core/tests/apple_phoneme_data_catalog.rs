@@ -66,3 +66,20 @@ fn apple_platforms_keep_listing_a_language_whose_piper_voices_are_hidden() {
         assert_eq!(russian.model_count, 0);
     }
 }
+
+#[test]
+fn the_web_catalog_marks_piper_voices_outside_the_kept_languages_as_hidden() {
+    for json in [
+        converter_core::tts_session::catalog_json(),
+        converter_core::tts_session::manual_catalog_json(),
+    ] {
+        let catalog: serde_json::Value = serde_json::from_str(&json).expect("catalog");
+        let hidden = |id: &str| {
+            let models = catalog["models"].as_array().expect("models");
+            let model = models.iter().find(|model| model["id"] == id).expect(id);
+            model["hidden"].clone()
+        };
+        assert_eq!(hidden("ru_RU-denis-medium"), true);
+        assert_eq!(hidden("pt_BR-faber-medium"), false);
+    }
+}

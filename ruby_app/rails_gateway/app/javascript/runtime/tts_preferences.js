@@ -90,3 +90,19 @@ export function effectiveTtsPreferences(saved, override, useSecondary = false) {
     allow_online_fallback: (secondary !== null || override.engine === "edge") && saved.allow_online_fallback,
   } : saved)
 }
+
+export const languageKey = tag => String(tag).split(/[-_]/)[0].toLowerCase()
+
+/** @returns {TtsPreferences} the preferences with `selection` as the default voice of `language` */
+export function withLanguageChoice(preferences, language, selection) {
+  return { ...preferences, policy_version: 2, languages: { ...preferences.languages, [languageKey(language)]: selection } }
+}
+
+/** The preferences for one book: its language default, if any, replaces the primary voice. */
+export function preferencesForLanguage(preferences, language) {
+  const { languages, ...base } = preferences
+  const primary = language ? languages?.[languageKey(language)] : undefined
+  if (!primary) return base
+  const same = base.secondary?.engine === primary.engine && (base.secondary.model_id ?? null) === (primary.model_id ?? null)
+  return { ...base, primary, secondary: same ? null : base.secondary }
+}
