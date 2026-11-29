@@ -72,7 +72,11 @@ final class EpubParagraphAtRuleTests: XCTestCase {
             let font = try XCTUnwrap(drawn.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont)
             XCTAssertNil(drawn.attribute(.shadow, at: 0, effectiveRange: nil))
             // The same face and size without its features draws plain lowercase.
-            let plain = try XCTUnwrap(PlatformFont(name: font.fontName, size: font.pointSize))
+            // The system serif has no public name, so it is rebuilt from its design.
+            let serif = PlatformFont.systemFont(ofSize: font.pointSize).fontDescriptor.withDesign(.serif)
+            let named: PlatformFont? = PlatformFont(name: font.fontName, size: font.pointSize)
+            let rebuilt: PlatformFont? = serif.flatMap { PlatformFont(descriptor: $0, size: font.pointSize) }
+            let plain = try XCTUnwrap(named ?? rebuilt)
             return abs(drawn.size().width
                 - NSAttributedString(string: drawn.string, attributes: [.font: plain]).size().width) > 0.5
         }

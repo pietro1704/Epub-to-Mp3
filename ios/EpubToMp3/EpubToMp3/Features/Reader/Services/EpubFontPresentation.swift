@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 #if canImport(UIKit)
 import UIKit
@@ -173,32 +174,43 @@ enum EpubFontPresentation {
                   let font = attr.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont
             else { return }
             attr.removeAttribute(.shadow, range: range)
-            synthesizeSmallCaps(in: attr, range: range, font: font)
+            if let capitals = smallCapsFont(like: font) {
+                attr.addAttribute(.font, value: capitals, range: range)
+            }
         }
     }
 
-    /// The reader's fonts have no small-caps glyphs and the system drops the feature silently, so lowercase
-    /// letters become smaller capitals, as browsers do. A letter whose capital has another length stays.
-    private static func synthesizeSmallCaps(in attr: NSMutableAttributedString, range: NSRange, font: PlatformFont) {
-        let text = attr.string as NSString
+    /// The reader's serif faces have no small-caps glyphs and the system drops the feature silently, so these
+    /// runs use the system serif, which has them. The book text itself never changes: narration and saved
+    /// passages match it literally.
+    private static func smallCapsFont(like font: PlatformFont) -> PlatformFont? {
+        let system = PlatformFont.systemFont(ofSize: font.pointSize).fontDescriptor
+        guard var descriptor = system.withDesign(.serif) else { return nil }
+        let traits = font.fontDescriptor.symbolicTraits
         #if canImport(UIKit)
-        let small: PlatformFont? = PlatformFont(descriptor: font.fontDescriptor, size: font.pointSize * 0.8)
+        let kept = traits.intersection([.traitBold, .traitItalic])
+        descriptor = descriptor.withSymbolicTraits(kept) ?? descriptor
         #else
-        let small = PlatformFont(descriptor: font.fontDescriptor, size: font.pointSize * 0.8)
+        descriptor = descriptor.withSymbolicTraits(traits.intersection([.bold, .italic]))
         #endif
-        guard let small else { return }
-        var location = range.location
-        while location < NSMaxRange(range) {
-            let character = text.rangeOfComposedCharacterSequence(at: location)
-            let letter = text.substring(with: character)
-            let capital = letter.uppercased()
-            if capital != letter, capital.utf16.count == character.length {
-                attr.replaceCharacters(in: character, with: capital)
-                attr.addAttribute(.font, value: small, range: character)
-            }
-            location = NSMaxRange(character)
-        }
+        // Lower case (37) to small capitals (1).
+        descriptor = descriptor.addingAttributes([.featureSettings: [[
+            smallCapsTypeKey: 37, smallCapsSelectorKey: 1,
+        ]]])
+        #if canImport(UIKit)
+        return PlatformFont(descriptor: descriptor, size: font.pointSize)
+        #else
+        return PlatformFont(descriptor: descriptor, size: font.pointSize)
+        #endif
     }
+
+    #if canImport(UIKit)
+    private static let smallCapsTypeKey = UIFontDescriptor.FeatureKey(rawValue: kCTFontFeatureTypeIdentifierKey as String)
+    private static let smallCapsSelectorKey = UIFontDescriptor.FeatureKey(rawValue: kCTFontFeatureSelectorIdentifierKey as String)
+    #else
+    private static let smallCapsTypeKey = NSFontDescriptor.FeatureKey(rawValue: kCTFontFeatureTypeIdentifierKey as String)
+    private static let smallCapsSelectorKey = NSFontDescriptor.FeatureKey(rawValue: kCTFontFeatureSelectorIdentifierKey as String)
+    #endif
 
     private static func mutateFont(
         _ base: PlatformFont,
