@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../models/ebook_fulltext.dart';
@@ -69,6 +70,7 @@ class PdfReadingAudioMap {
           break;
         }
       }
+      final runes = chapters[position].text.runes.toList();
       var cursor = 0;
       final pending = <int>[];
       void placePending(int upTo) {
@@ -76,9 +78,11 @@ class PdfReadingAudioMap {
         // A gap with no narration is a blank page: it stays unmapped and listening passes over it.
         if (pending.isNotEmpty && gap >= _minimumGap) {
           for (var i = 0; i < pending.length; i++) {
-            _pages[pending[i]] = _Page(position, [0], [
-              cursor + gap * i ~/ pending.length,
-            ]);
+            _pages[pending[i]] = _Page(
+              position,
+              [0],
+              [cursor + gap * i ~/ pending.length],
+            );
           }
         }
         pending.clear();
@@ -88,22 +92,22 @@ class PdfReadingAudioMap {
         if (matched.contains(page)) {
           final mapped = _pages[page]!;
           placePending(mapped.scalarOffsets.first);
-          cursor = _nextLetter(chapters[position].text, mapped.scalarOffsets.last + 1);
+          cursor = _nextLetter(runes, mapped.scalarOffsets.last + 1);
         } else if (_textless.contains(page)) {
           pending.add(page);
         }
       }
-      placePending(lengths[position] ?? chapters[position].text.runes.length);
+      placePending(lengths[position] ?? runes.length);
     }
   }
 
   static final _keep = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   /// The first scalar at or after [from] that is a letter or a digit, or the text length.
-  static int _nextLetter(String text, int from) {
-    final runes = text.runes.toList();
+  static int _nextLetter(List<int> runes, int from) {
     var at = from;
-    while (at < runes.length && !_keep.hasMatch(String.fromCharCode(runes[at]))) {
+    while (at < runes.length &&
+        !_keep.hasMatch(String.fromCharCode(runes[at]))) {
       at++;
     }
     return at;
@@ -204,7 +208,10 @@ class PdfReadingAudioMap {
 Future<PdfReadingAudioMap> buildPdfReadingAudioMap(
   List<FulltextChapter> chapters,
   List<String> pageTexts,
-) async => PdfReadingAudioMap(chapters, pageTexts);
+) => compute(_buildMap, (chapters, pageTexts));
+
+PdfReadingAudioMap _buildMap((List<FulltextChapter>, List<String>) input) =>
+    PdfReadingAudioMap(input.$1, input.$2);
 
 /// Reads the text of every page of the PDF at [path] and places it on the narration of [chapters].
 Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
