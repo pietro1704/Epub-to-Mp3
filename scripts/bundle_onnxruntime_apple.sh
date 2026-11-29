@@ -38,6 +38,19 @@ fi
 [[ -f "$source" ]] || { echo "error: missing linked ONNX Runtime: $source" >&2; exit 1; }
 destination="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/$linked_name"
 signing_identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+if [[ "${PLATFORM_NAME:-}" == macosx ]]; then
+  # Local symbols are about a third of the prebuilt dylib. Strip and ad-hoc sign
+  # a private copy so the incremental comparison below sees the packaged bytes.
+  staging="$(mktemp -d)"
+  trap 'rm -rf "$staging"' EXIT
+  # strip always warns that it invalidates the signature; show it only on failure.
+  if ! strip_log="$(xcrun strip -x -o "$staging/$linked_name" "$source" 2>&1)"; then
+    echo "error: cannot strip ONNX Runtime: $strip_log" >&2
+    exit 1
+  fi
+  source="$staging/$linked_name"
+  /usr/bin/codesign --force --sign - "$source" 2>/dev/null
+fi
 # The verified macOS source already has the canonical install name. Preserve an
 # identical, valid ad-hoc copy instead of rewriting and signing it on every build.
 # Certificate signing and Simulator packaging keep their existing full path.
