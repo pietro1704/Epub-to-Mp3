@@ -6,7 +6,8 @@ final class ModelsByLanguageTests: XCTestCase {
 
     private func entry(
         provider: String = "piper", id: String, name: String, quality: SpeechModelSnapshot.Quality = .medium,
-        installed: Bool, compatible: Bool = true, installable: Bool = true, bytes: UInt64? = 10, tags: [String] = ["pt"]
+        installed: Bool, compatible: Bool = true, installable: Bool = true, bytes: UInt64? = 10, tags: [String] = ["pt"],
+        reasons: [String] = []
     ) -> SpeechModelSnapshot.Entry {
         .init(identity: .init(provider: provider, runtime: provider, modelID: id, modelRevision: "fixture"),
               presentation: .init(modelName: name, familyName: "Family", quality: quality, voiceChoices: []),
@@ -14,7 +15,7 @@ final class ModelsByLanguageTests: XCTestCase {
               distribution: .init(installable: installable, downloadBytes: bytes, installedBytes: nil),
               licence: .init(id: nil, category: "unknown", evidenceURL: nil, termsFingerprint: nil,
                              requiresAcceptance: false, validation: "unknown"),
-              compatibility: .init(compatible: compatible, reasons: []),
+              compatibility: .init(compatible: compatible, reasons: reasons),
               installation: .init(state: installed ? .installed : .missing, verifiedRevision: nil, installedBytes: nil),
               readiness: .init(state: installed ? .ready : .notInspected, activeRuntimeRevision: nil, failure: nil),
               selection: .init(selectable: installed && compatible, reasons: []))
@@ -63,6 +64,19 @@ final class ModelsByLanguageTests: XCTestCase {
         XCTAssertEqual(pt.local.map(\.title), ["Faber", "Cadu", "Jeff"])
         XCTAssertEqual(pt.online.map(\.title), ["Edge"])
         XCTAssertFalse(pt.rows.contains { $0.title == "LJ Speech" }, "Another language's model must not appear in Portuguese.")
+    }
+
+    func testVoicesWithoutPhonemeDataAreHiddenUnlessInstalled() throws {
+        let pt = try snapshot([
+            entry(id: "pt_BR-missing", name: "Missing", installed: false, compatible: false,
+                  reasons: ["missing_phoneme_data"]),
+            entry(id: "pt_BR-kept", name: "Kept", installed: true, compatible: false,
+                  reasons: ["missing_phoneme_data"]),
+        ], language: "pt")
+        let sections = ModelsByLanguageViewState.make(
+            languages: [.init(tag: "pt", snapshot: pt)],
+            choices: [:], allowOnlineFallback: false, systemVoiceLanguages: []).sections
+        XCTAssertEqual(sections.flatMap(\.local).map(\.title), ["Kept"])
     }
 
     func testLanguagesWithAReadyLocalModelComeFirst() throws {
