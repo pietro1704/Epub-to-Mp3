@@ -1,9 +1,93 @@
 # Changelog
 
+## [0.17.0] — 2026-11-29
+
+### Bug Fixes
+
+- Search a PDF with next and previous and turn its pages (#1871) ([de96f86](https://github.com/pietro1704/Epub-to-Mp3/commit/de96f86f0713a4cba43ffdce4784f2f035b510f6))
+- Show SVG covers; guard CSS at-rules and tall pictures (web #1868 audit) (#1874) ([5bf2c6c](https://github.com/pietro1704/Epub-to-Mp3/commit/5bf2c6cbff3a71bccf6b0e4b6c5207d2091a43af))
+- Highlight and follow a new listening started from a PDF (#1873) ([a114731](https://github.com/pietro1704/Epub-to-Mp3/commit/a1147315c76ee46e8672cc7ab5ff14b78f389b63))
+- PDF reader reports its position so Play on a new job starts there (#1872) ([d77c591](https://github.com/pietro1704/Epub-to-Mp3/commit/d77c591d0630fe271ed57e7db0b652e3bc061311))
+- Show SVG covers, keep publisher CSS rules and fit tall pictures (#1868) ([c070699](https://github.com/pietro1704/Epub-to-Mp3/commit/c070699d10213fa401172fe846419b80bdea408b))
+- A PDF follows the narration when its text is parsed after it opened (#1867) ([0ad1f08](https://github.com/pietro1704/Epub-to-Mp3/commit/0ad1f0826637a542fb325baa5913613c941ca301))
+- An SVG EPUB cover falls back to the placeholder (#1866) ([9ae528f](https://github.com/pietro1704/Epub-to-Mp3/commit/9ae528f1e03688ea38aa390fb12b8bd2ead9bca0))
+- Follow EPUB links to their anchor and say when there is no destination (#1862) ([f7c58e5](https://github.com/pietro1704/Epub-to-Mp3/commit/f7c58e53d8786528b1945e13954351849ad3c147))
+- A title page with a blank line above the picture is one page (#1861) ([5b08cbc](https://github.com/pietro1704/Epub-to-Mp3/commit/5b08cbca717489363e25b9bc676b2d4c44be5b7f))
+- A fitted picture does not leave a blank page before itself (#1860) ([83f09cb](https://github.com/pietro1704/Epub-to-Mp3/commit/83f09cbb03a9a6cca2973055826a9d57f8c900ef))
+- Name the synthetic front matter in the book language (#1859) ([624a680](https://github.com/pietro1704/Epub-to-Mp3/commit/624a680b9cc9fcaf7eb2c1185194fd5feeded440))
+- An internal link lands on its anchor and a dead link says so (#1858) ([a3ebf96](https://github.com/pietro1704/Epub-to-Mp3/commit/a3ebf963c3676d1c5d31ab89945e5206e3f2c99a))
+- Resolve dot-relative contents links from the contents document (#1853) ([21da31a](https://github.com/pietro1704/Epub-to-Mp3/commit/21da31a14bb5eb445ab12ca29302457d41c8284a))
+- Keep a picture page to one page and centered (#1852) ([4f168eb](https://github.com/pietro1704/Epub-to-Mp3/commit/4f168eba5fcaec127439d795480689be194021a2))
+- An image-only page is one page, not two (#1854) ([6ddfdd2](https://github.com/pietro1704/Epub-to-Mp3/commit/6ddfdd2fe319bf1ebd3f77163d3848f3580ea452))
+- PDF reopened from the player shows Listen (#1849) ([dccd206](https://github.com/pietro1704/Epub-to-Mp3/commit/dccd20696d36b46a5a9a6630a241ad1b81dc2918))
+- Use titled chapter markers in the automatic contents (#1850) ([94cf9f6](https://github.com/pietro1704/Epub-to-Mp3/commit/94cf9f620a30a6b8e52972e95c151085bb61e692))
+- Keep the picture page's contents row when skipped files are listed (#1848) ([612b141](https://github.com/pietro1704/Epub-to-Mp3/commit/612b1414cda30899fcf62b53bc0800c51f862d2b))
+- Search and arrow keys act on PDF pages (#1846) ([10266b7](https://github.com/pietro1704/Epub-to-Mp3/commit/10266b79a7f313aff2cacc58a9a4898f30fda897))
+- Play after choosing another chapter no longer resumes the old audio (#1845) ([31dfd97](https://github.com/pietro1704/Epub-to-Mp3/commit/31dfd970d9cb0f48555725e58bb329216a9cce08))
+- Validation Debug build without sandbox, gui always isolated (#1843) ([d5d14c5](https://github.com/pietro1704/Epub-to-Mp3/commit/d5d14c51c253cbdd0e0cd462a17e02909430b3f4))
+- Highlight a PDF line holding both ends of a paragraph (PDF-SPLIT-LINE-HIGHLIGHT parity) (#1840) ([3ac1b39](https://github.com/pietro1704/Epub-to-Mp3/commit/3ac1b39cc4a53ec8df3ba1665224089edb787221))
+- Highlight the narrated passage on PDF pages (#1839) ([05a6684](https://github.com/pietro1704/Epub-to-Mp3/commit/05a6684b4225cab119b08f6ce5f25341634497ae))
+- Reader Play no longer opens the full player over the reader (#1838) ([1840179](https://github.com/pietro1704/Epub-to-Mp3/commit/184017908385be2f8f6ca53ad4dd5f8de7cc2ccb))
+
+### Changes
+
+- Merge pull request #1855 from pietro1704/test/mac-pdf-remote-jump
+
+test(mac): remote chapter change and skip resume PDF following (REMOTE-JUMP-LOSES-FOLLOW) ([24fdbe3](https://github.com/pietro1704/Epub-to-Mp3/commit/24fdbe3844f426c4c5961815acca92d821cb48bf))
+
+### Chores
+
+- Bump version to 0.17.0 ([325f562](https://github.com/pietro1704/Epub-to-Mp3/commit/325f562c5402b1877eff9c635ce4dcbe3b82cb8d))
+
+### Features
+
+- PDF search with next and previous arrows (#1870) ([788627f](https://github.com/pietro1704/Epub-to-Mp3/commit/788627f177b0f5b3c8f3d76f21205f2806e62218))
+- Listen from a PDF page with highlight, follow and play choice (#1865) ([048026e](https://github.com/pietro1704/Epub-to-Mp3/commit/048026e0199c1b5144528bb9fd5f01815b6bb33d))
+- Record why playback stalled while it says it is playing (#1863) ([7cfdf3f](https://github.com/pietro1704/Epub-to-Mp3/commit/7cfdf3f407db2b87c62c53e4ae42636b7d767792))
+- Internal EPUB links go to their chapter and anchor (#1864) ([b51a5cc](https://github.com/pietro1704/Epub-to-Mp3/commit/b51a5ccd5a554951b9d9c82f13fee5e34331f9f3))
+- Accept PDF books in the picker (slice 1) (#1851) ([b3f4446](https://github.com/pietro1704/Epub-to-Mp3/commit/b3f44463c2feebf30413c71cc57fbe4b50e3c6e5))
+- Paint the narrated sentence on the PDF page (#1847) ([59f109d](https://github.com/pietro1704/Epub-to-Mp3/commit/59f109db3cb8118615e68517b2e2f621a3b8a068))
+- Highlight the narrated sentence in the PDF reader (#1844) ([50af105](https://github.com/pietro1704/Epub-to-Mp3/commit/50af10584653c7bce8704ba6da213d4687f91f3e))
+- Reader play choice when the highlight is off the visible page (#1841) ([f771a94](https://github.com/pietro1704/Epub-to-Mp3/commit/f771a943314e02c37f71a0845dccd1cf0cd38285))
+
+### Tests
+
+- Streaming window tests fail fast instead of hanging (#1869) ([9eaff75](https://github.com/pietro1704/Epub-to-Mp3/commit/9eaff75408f8f27a5256cf5893912ced44b7fb7b))
+- A PDF opens in the reader as pages with a text layer (#1856) ([ab1a186](https://github.com/pietro1704/Epub-to-Mp3/commit/ab1a186627f9bbcf2c7b302defb9cd89ab1f064e))
+- Remote chapter change and skip resume PDF following (REMOTE-JUMP-LOSES-FOLLOW) ([f29363b](https://github.com/pietro1704/Epub-to-Mp3/commit/f29363bbd19f2220e858ab888e50dbeedbb6cc72))
+- The session metadata lists untitled opening files the navigation skips (#1842) ([e8c832c](https://github.com/pietro1704/Epub-to-Mp3/commit/e8c832cb5db007a9fef3be136c317d9224d9202b))
+- Reader listen-from-page starts the player mid-chapter (WEB-READER-LISTEN 2/n) (#1834) ([854aa09](https://github.com/pietro1704/Epub-to-Mp3/commit/854aa09e290b2eafaf4f8b3b99b73abb31563a25))
+
 ## [0.16.0] — 2026-11-28
 
 ### Bug Fixes
 
+- Highlight a PDF line that holds both ends of a paragraph (PDF-SPLIT-LINE-HIGHLIGHT) (#1836) ([29dae74](https://github.com/pietro1704/Epub-to-Mp3/commit/29dae74d923549a584fa0f560e864090c003c5d3))
+- Play on a file Rust merges starts on that file (READER-MERGED-FILE-PLAY-JUMPS) (#1835) ([f995b94](https://github.com/pietro1704/Epub-to-Mp3/commit/f995b9422632480b5e9aa227d192e7f9d7682043))
+- Keep the PDF page the user turned to instead of pulling back (#1829) ([3bc171b](https://github.com/pietro1704/Epub-to-Mp3/commit/3bc171b366cc127bff188ec4056913c223800d5f))
+- Never show a cut line at the bottom of a reader page (#1826) ([bf3eb87](https://github.com/pietro1704/Epub-to-Mp3/commit/bf3eb878df2543d780cdf3cef47192efa9613e74))
+- Show EPUB covers wrapped in SVG (#1825) ([eb4f33b](https://github.com/pietro1704/Epub-to-Mp3/commit/eb4f33b4adef3ce33255d7c07f875d3cb22fafc1))
+- Generated heading contents get anchors in the web/Apple reader (#1824) ([b375112](https://github.com/pietro1704/Epub-to-Mp3/commit/b375112b36a0f66bc9140eea77e309ddbfad5b0e))
+- Keep publisher formatting from linked EPUB stylesheets (#1819) ([df628c7](https://github.com/pietro1704/Epub-to-Mp3/commit/df628c7fa419b324738c923a9c77dd33dfd39029))
+- A probe child holding stderr no longer kills its reader thread (#1815) ([8a601be](https://github.com/pietro1704/Epub-to-Mp3/commit/8a601be027ac7a8200fbf307d3fa17d3fd29d9e9))
+- OCR-read PDF pages start listening on themselves (PDF playback 6/n) (#1811) ([d086cd2](https://github.com/pietro1704/Epub-to-Mp3/commit/d086cd243d82328ad02f6293faf633f33e4ac29d))
+- Ask where to play only when the narration is off the visible page (#1807) ([1d2a29c](https://github.com/pietro1704/Epub-to-Mp3/commit/1d2a29cac197665fb128f15bf6733f3c426c8885))
+- Start listening at the text that was touched or is on screen (#1801) ([f307ad6](https://github.com/pietro1704/Epub-to-Mp3/commit/f307ad6b5430820eb452df64e63bdd884adb70aa))
+- Keep the PDF page the user turned to instead of pulling back (#1802) ([ca0ed39](https://github.com/pietro1704/Epub-to-Mp3/commit/ca0ed3934be5a3a5c7a6f357960c95d0cc55d371))
+- Ask where to play only when the audio is off the visible page (#1800) ([f08ebff](https://github.com/pietro1704/Epub-to-Mp3/commit/f08ebffc15b8f826d88c4fa66c0f68a51ef3201d))
+- Start listening at an OCR-read PDF page instead of skipping it (#1798) ([3ead60d](https://github.com/pietro1704/Epub-to-Mp3/commit/3ead60d935f3bda30122567eba01748cbb29988f))
+- Hide the scroll bar in the paginated reader on desktop (#1799) ([d719632](https://github.com/pietro1704/Epub-to-Mp3/commit/d7196322c0244ed00683df3b337fc615087f9987))
+- Hide the reader scroll bar in paginated layout (#1797) ([ad3e421](https://github.com/pietro1704/Epub-to-Mp3/commit/ad3e42165523dd6d6d10477814bc4609c0a9c58e))
+- Skip real-book UI tests that reset progress on physical devices (#1795) ([4a11af3](https://github.com/pietro1704/Epub-to-Mp3/commit/4a11af3f9407485c10e24dfc47ed67822b28fe0b))
+- Isolate UI test fixture launches from real progress, library and Documents (#1794) ([baea3e0](https://github.com/pietro1704/Epub-to-Mp3/commit/baea3e099112e3bf1df220629e298af3b58400d6))
+- Keep reader follow after resuming playback from the library (#1792) ([aa81de6](https://github.com/pietro1704/Epub-to-Mp3/commit/aa81de640fb734578ffaff7eece396065f44e12a))
+- Keep the Kotlin stdlib for the minified instrumented OCR run (#1793) ([0c8b2ec](https://github.com/pietro1704/Epub-to-Mp3/commit/0c8b2ec783fac4a319db2b0e3c34df72d9289e07))
+- Map PDF pages whose running lines Rust leaves out (#1790) ([fcb14fb](https://github.com/pietro1704/Epub-to-Mp3/commit/fcb14fb2dea7c7c1b794f9fcede077b99cffe5ad))
+- Rebuild the plugin registrant before the minified release OCR build (#1787) ([80675ea](https://github.com/pietro1704/Epub-to-Mp3/commit/80675ea48e5836ff06e364fb7c845eed13a62c3d))
+- List PDF chapters in the reader contents (#1789) ([dd8b399](https://github.com/pietro1704/Epub-to-Mp3/commit/dd8b399a5eac0bbed58c9f6c426da5d12c53f30e))
+- Escape closes the reader popover before the book (#1786) ([5e05718](https://github.com/pietro1704/Epub-to-Mp3/commit/5e057182264c5abb07844f86dfca7c96615ba717))
+- Keep the window height when a book with a large cover opens (#1783) ([0724762](https://github.com/pietro1704/Epub-to-Mp3/commit/07247629ba8dc89815594f305c566b5dc8913da2))
+- Keep ML Kit OCR working in the R8 release build (#1781) ([f1bd273](https://github.com/pietro1704/Epub-to-Mp3/commit/f1bd27315aca71444e4e975a5eb2ffa06a43aa82))
 - Resume an interrupted conversion of the same book and options (#1780) ([01c2aa0](https://github.com/pietro1704/Epub-to-Mp3/commit/01c2aa0bcba23bca8fee6db3e13ae78a18b3059c))
 - Keep the page viewport when the reader chrome hides (#1779) ([5f2fc05](https://github.com/pietro1704/Epub-to-Mp3/commit/5f2fc05d722c33cd026c2cf5da68662cd0a897b3))
 - Apply the chosen font size to HTML EPUB text (#1778) ([5d6cae2](https://github.com/pietro1704/Epub-to-Mp3/commit/5d6cae25df6edd153bb5203fb8912095203dfba8))
@@ -11,6 +95,7 @@
 
 ### Changes
 
+- Build contents from chapter headings (#1803) (#1812) ([e518d5d](https://github.com/pietro1704/Epub-to-Mp3/commit/e518d5d47da5e0ad73843b3077fe91f2fcc861e8))
 - Merge pull request #1775 from pietro1704/feat/apple-pdf-vision-ocr
 
 feat(apple): read image-only PDF pages with Vision before conversion ([a1b32db](https://github.com/pietro1704/Epub-to-Mp3/commit/a1b32db7a5d57aeb46ecac84968a1a0acd80f522))
@@ -20,10 +105,28 @@ feat(apple): add a converted book to the library and export its audio (M4A/MP3) 
 
 ### Chores
 
-- Bump version to 0.16.0 ([47b763d](https://github.com/pietro1704/Epub-to-Mp3/commit/47b763d626431ebd54b1a0e7f2edca592959d4b4))
+- V0.16.0 (#1785) ([fca3a71](https://github.com/pietro1704/Epub-to-Mp3/commit/fca3a7106074acd0444cd76352b7f10ad91b8a45))
+
+### Documentation
+
+- No cap on PRs waiting on CI; start the next card at PR open (#1796) ([f83adfd](https://github.com/pietro1704/Epub-to-Mp3/commit/f83adfd8c0b09be1879c84016d84989e64b00fa6))
 
 ### Features
 
+- List the untitled chapter files in the iOS and macOS contents (EPUB-TOC-FROM-HEADINGS) (#1832) ([94e54b2](https://github.com/pietro1704/Epub-to-Mp3/commit/94e54b2249e783770b7051af0394838234233701))
+- List untitled chapter files the navigation skips (EPUB-TOC-FROM-HEADINGS) (#1830) ([d5ff942](https://github.com/pietro1704/Epub-to-Mp3/commit/d5ff9423a8a845c9081db665fe8f8552406c4ca1))
+- List a one-document EPUB's headings in the iOS and macOS contents (#1827) ([b34df94](https://github.com/pietro1704/Epub-to-Mp3/commit/b34df94cbbe92baf05c9305a77d51c0dce32d435))
+- Build contents from headings as anchors of the single chapter (#1813) ([6c027e3](https://github.com/pietro1704/Epub-to-Mp3/commit/6c027e33629cb9dedb0fd599528c98b5b58819fc))
+- Embed SVG <image> pictures of EPUB chapters (#1821) ([0c9f50a](https://github.com/pietro1704/Epub-to-Mp3/commit/0c9f50a661d2a55517ce53f23caa2cf58cebfab5))
+- PDF page placement by matching lines (PDF playback 7/n) (#1816) ([2d9ed5d](https://github.com/pietro1704/Epub-to-Mp3/commit/2d9ed5d869f156b3dc7cf6082b12ea5ef1a1ae6d))
+- PDF play asks where to continue only when the audio is off the page (#1809) ([0e9756b](https://github.com/pietro1704/Epub-to-Mp3/commit/0e9756b8bb7ff2ff521e7fd1b979945cdf7fe1f2))
+- The PDF reader follows the narrated page (#1808) ([4ed3a89](https://github.com/pietro1704/Epub-to-Mp3/commit/4ed3a89ef6c2ce64ad279d926d786e411e60e340))
+- Build contents from chapter headings when the navigation does not divide the text (#1803) ([0ab4c9f](https://github.com/pietro1704/Epub-to-Mp3/commit/0ab4c9f62fa6ae2b6742fa06f70a247678b7662e))
+- Listen from the PDF page on screen (#1806) ([9c66908](https://github.com/pietro1704/Epub-to-Mp3/commit/9c66908f2d26538795a9546128bafbadcb1768ce))
+- Map PDF pages onto the Rust narration axis (PDF playback 1/n) (#1805) ([5367618](https://github.com/pietro1704/Epub-to-Mp3/commit/536761806d5948fae030682bbb138edfc6196194))
+- Load the library shelf with one batch call and thumbnail covers (#1788) ([3f16976](https://github.com/pietro1704/Epub-to-Mp3/commit/3f16976b98d4796e56cd23a9311192d2b1b6ae90))
+- Automatic contents list in the PDF reader (parity with #1722) (#1784) ([2f4281c](https://github.com/pietro1704/Epub-to-Mp3/commit/2f4281c82ef6b4955bcc1308863a3a7f6f77fa75))
+- Batch library metadata with cover thumbnails (#1782) ([34bcc8e](https://github.com/pietro1704/Epub-to-Mp3/commit/34bcc8e8b0e913b285a81914b62fa6d0873a4762))
 - Read image-only PDF pages with Vision before conversion ([24d0b99](https://github.com/pietro1704/Epub-to-Mp3/commit/24d0b9968ab639380d8bb2149bd9e4a4fc3efab0))
 - Voice sample button per voice (#1772) ([4e8c24c](https://github.com/pietro1704/Epub-to-Mp3/commit/4e8c24cb5a67a366242a5826a1f8d555a5ed9a7e))
 - Voice sample JNI renderer (#1771) ([d4952de](https://github.com/pietro1704/Epub-to-Mp3/commit/d4952de9c3f01a35c6a813eb82539017ae5b8f48))
@@ -35,6 +138,16 @@ feat(apple): add a converted book to the library and export its audio (M4A/MP3) 
 
 ### Tests
 
+- Media-control chapter change and skip resume reader following (REMOTE-JUMP-LOSES-FOLLOW) (#1837) ([06598e9](https://github.com/pietro1704/Epub-to-Mp3/commit/06598e98ff31496b404d85270f0898d27428c28b))
+- Reader listen button takes the player to the chapter (WEB-READER-LISTEN 1/n) (#1831) ([be6d4d0](https://github.com/pietro1704/Epub-to-Mp3/commit/be6d4d0da01e55a59b65e824120b927e96d113e1))
+- Guard the page bottom when a line ends on the reading limit (#1828) ([74f05fb](https://github.com/pietro1704/Epub-to-Mp3/commit/74f05fbe130632d75623adef2d163ffcbdd0c701))
+- Guard listening on a one-document EPUB split at headings (#1822) ([384483f](https://github.com/pietro1704/Epub-to-Mp3/commit/384483f93c7e9b7911d2e5fac2b593af041f80b6))
+- Dialogue pages with paragraph spacing never cut the last line (#1823) ([e8cf34a](https://github.com/pietro1704/Epub-to-Mp3/commit/e8cf34aae5e3c6179a897f2e1acc401088a338e0))
+- A PDF page the person turned to is not pulled back to the audio (#1810) ([f4071bc](https://github.com/pietro1704/Epub-to-Mp3/commit/f4071bc6fc817d8830c0fda31c1883b912498be7))
+- Give each parallel worker its own Capybara server port (#1817) ([3d95773](https://github.com/pietro1704/Epub-to-Mp3/commit/3d9577320fb3a7122e24d2d869cd295c061d7beb))
+- Contents from headings open one chapter at their anchors (#1814) ([7c2e9a9](https://github.com/pietro1704/Epub-to-Mp3/commit/7c2e9a9827ff75187aad51c8ae0bb359eb834f24))
+- The play choice appears in the same chapter when the audio is on another page (#1804) ([3e6492b](https://github.com/pietro1704/Epub-to-Mp3/commit/3e6492b384fc2a1f46be55eb0207af0e0e165dfc))
+- Isolate the reader capture test from real reading progress (#1791) ([c88b748](https://github.com/pietro1704/Epub-to-Mp3/commit/c88b7483186c496cc4fb7045ce0ff43874ffae23))
 - GUI validation no longer expects a Simulator refusal (#1777) ([dff2c8b](https://github.com/pietro1704/Epub-to-Mp3/commit/dff2c8bf1940eddb37b5b36956795e772a208a33))
 
 ## [0.15.0] — 2026-11-28
