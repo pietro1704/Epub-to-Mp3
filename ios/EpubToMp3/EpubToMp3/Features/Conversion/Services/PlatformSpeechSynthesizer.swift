@@ -11,22 +11,36 @@ enum InstalledSpeechVoicePolicy {
         let isCompact: Bool
     }
 
+    private static func isRobotic(_ identifier: String) -> Bool {
+        identifier.hasPrefix("com.apple.eloquence.") || identifier.hasPrefix("com.apple.speech.synthesis.voice.")
+    }
+
+    /// Premium, enhanced, standard, compact.
+    private static func qualityRank(_ voice: Voice) -> Int {
+        if voice.identifier.contains(".premium.") { return 0 }
+        if voice.identifier.contains(".enhanced.") || !voice.isCompact { return 1 }
+        // `isCompact` is the system's "default" quality, which also covers non-compact downloads.
+        return voice.identifier.contains("compact") ? 3 : 2
+    }
+
     static func select(language: String, voices: [Voice]) -> String? {
         let locale = language.replacingOccurrences(of: "_", with: "-").lowercased()
         let regionSpecified = locale.contains("-")
         let preferredLocale = ["pt": "pt-br", "en": "en-us", "es": "es-es"][locale]
         let compatible = voices.filter {
+            // Eloquence (Eddy, Flo, Reed...) and the novelty voices are never a fallback.
+            guard !isRobotic($0.identifier) else { return false }
             let voiceLocale = $0.language.replacingOccurrences(of: "_", with: "-").lowercased()
             return regionSpecified ? voiceLocale == locale
                 : voiceLocale.split(separator: "-").first.map(String.init) == locale
         }
-        func rank(_ voice: Voice) -> Int {
+        // Lower wins: Luciana for pt-BR, then quality, then the preferred region. The identifier
+        // only separates voices that are equal in all of those.
+        func rank(_ voice: Voice) -> (Int, Int, Int) {
             let voiceLocale = voice.language.replacingOccurrences(of: "_", with: "-").lowercased()
-            if (locale == "pt" || locale == "pt-br"), voiceLocale == "pt-br",
-               voice.name.caseInsensitiveCompare("Luciana") == .orderedSame {
-                return 0
-            }
-            return (voiceLocale == preferredLocale ? 1 : 3) + (voice.isCompact ? 0 : 1)
+            let isLuciana = (locale == "pt" || locale == "pt-br") && voiceLocale == "pt-br"
+                && voice.name.caseInsensitiveCompare("Luciana") == .orderedSame
+            return (isLuciana ? 0 : 1, qualityRank(voice), voiceLocale == preferredLocale ? 0 : 1)
         }
         return compatible.sorted {
             let lhs = rank($0), rhs = rank($1)

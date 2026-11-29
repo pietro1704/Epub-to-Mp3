@@ -67,6 +67,28 @@ final class LanguageModelPlaybackTests: XCTestCase {
         XCTAssertEqual(missing, .missing(language: "en"))
     }
 
+    func testTheReasonForNotUsingPiperIsRecorded() async throws {
+        let (settings, defaults, name) = try makeSettings()
+        defer { defaults.removePersistentDomain(forName: name) }
+        var records: [String] = []
+        var used = dependencies(language: "en", status: .systemFallback, selection: .systemDefault)
+        used.resolve = { request in
+            LanguageModelResolution(bookLanguage: request.bookLanguage, status: .systemFallback, selection: .systemDefault,
+                                    source: nil, reasons: ["automatic:no_installed_model"], missing: nil)
+        }
+        used.record = { records.append($0) }
+        _ = await LanguageModelPlayback.outcome(for: book, settings: settings, hasExplicitSelection: false,
+                                                dependencies: used)
+        XCTAssertEqual(records, ["No Piper voice for en: system_fallback (automatic:no_installed_model)"])
+        // A Piper selection needs no explanation.
+        records = []
+        var piper = dependencies(language: "pt-BR", selection: faber)
+        piper.record = { records.append($0) }
+        _ = await LanguageModelPlayback.outcome(for: book, settings: settings, hasExplicitSelection: false,
+                                                dependencies: piper)
+        XCTAssertEqual(records, [])
+    }
+
     func testAChoiceForAnotherLanguageDoesNotChangeThisBook() async throws {
         let (settings, defaults, name) = try makeSettings()
         defer { defaults.removePersistentDomain(forName: name) }

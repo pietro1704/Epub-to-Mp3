@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// Applies the user's per-language model choice when a listening request starts.
 ///
@@ -15,6 +16,8 @@ import Foundation
 /// - the language is analyzed off the main thread and cached per book.
 @MainActor
 enum LanguageModelPlayback {
+    nonisolated static let log = Logger(subsystem: "epub2mp3", category: "Conversion")
+
     enum Outcome: Equatable {
         /// Use the saved preferences exactly as today.
         case useSettings
@@ -35,6 +38,8 @@ enum LanguageModelPlayback {
         var bookAnalysis: (BookEntity) async -> BookLanguageAnalysis? = { _ in nil }
         /// The language the user set for the whole book (BookLanguageCorrections); wins over every analysis.
         var userLanguage: (BookEntity) -> String? = { _ in nil }
+        /// Why a book is not read by a Piper model: one line with the language and Rust's reasons, no book data.
+        var record: (String) -> Void = { LanguageModelPlayback.log.notice("\($0, privacy: .public)") }
 
         @MainActor
         static func live(library: LibraryStore) -> Self {
@@ -70,6 +75,10 @@ enum LanguageModelPlayback {
         request.systemVoices = dependencies.systemVoiceLanguages()
         // A resolver failure falls back to today's behavior rather than blocking playback.
         guard let resolution = try? dependencies.resolve(request) else { return unresolved }
+        if resolution.status != .selected {
+            dependencies.record("No Piper voice for \(language): \(resolution.status.rawValue) "
+                                + "(\(resolution.reasons.joined(separator: ", ")))")
+        }
         switch resolution.status {
         case .missingModel:
             return .missing(language: language)

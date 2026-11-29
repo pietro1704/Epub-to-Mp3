@@ -44,6 +44,34 @@ final class PlatformSpeechSynthesizerTests: XCTestCase {
         XCTAssertEqual(receipt.progress(Data("invalid".utf8)), Data("invalid".utf8))
     }
 
+    func testSystemVoiceIsNeverEloquenceOrNoveltyAndIsRankedByQuality() {
+        func voice(_ identifier: String, _ name: String, _ language: String = "en-US",
+                   compact: Bool = true) -> InstalledSpeechVoicePolicy.Voice {
+            .init(identifier: identifier, name: name, language: language, isCompact: compact)
+        }
+        let eddy = voice("com.apple.eloquence.en-US.Eddy", "Eddy")
+        let novelty = voice("com.apple.speech.synthesis.voice.Albert", "Albert")
+        let samantha = voice("com.apple.voice.compact.en-US.Samantha", "Samantha")
+        let enhanced = voice("com.apple.voice.enhanced.en-US.Tom", "Tom", compact: false)
+        let premium = voice("com.apple.voice.premium.en-US.Zoe", "Zoe", compact: false)
+        func pick(_ voices: [InstalledSpeechVoicePolicy.Voice], _ language: String = "en-US") -> String? {
+            InstalledSpeechVoicePolicy.select(language: language, voices: voices)
+        }
+        XCTAssertEqual(pick([eddy, novelty, samantha]), samantha.identifier)
+        XCTAssertEqual(pick([samantha, enhanced, eddy]), enhanced.identifier)
+        XCTAssertEqual(pick([enhanced, premium, samantha]), premium.identifier)
+        XCTAssertNil(pick([eddy, novelty]), "A robotic voice is never a fallback")
+        // Quality also beats the preferred region of a language with no region.
+        let daniel = voice("com.apple.voice.premium.en-GB.Daniel", "Daniel", "en-GB", compact: false)
+        XCTAssertEqual(pick([samantha, daniel], "en"), daniel.identifier)
+        // pt-BR keeps Luciana, in her best installed quality.
+        let luciana = voice("com.apple.voice.compact.pt-BR.Luciana", "Luciana", "pt-BR")
+        let betterLuciana = voice("com.apple.voice.enhanced.pt-BR.Luciana", "Luciana", "pt-BR", compact: false)
+        let eddyPortuguese = voice("com.apple.eloquence.pt-BR.Eddy", "Eddy", "pt-BR")
+        XCTAssertEqual(pick([eddyPortuguese, luciana, betterLuciana], "pt-BR"), betterLuciana.identifier)
+        XCTAssertNil(pick([eddyPortuguese], "pt-BR"))
+    }
+
     func testCancelledSynthesisNeverRecordsAnInstalledVoice() async throws {
         let receipt = PlatformSpeechVoiceReceipt()
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
