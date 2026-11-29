@@ -7,6 +7,7 @@ enum ManualConversionPresentation {
         case .preparing:
             return L10n.string("convert.preparing")
         case .converting:
+            if let recognizing = session.progress?.recognizing { return recognizing.label }
             guard let percent = session.progress?.percent, percent.isFinite else {
                 return L10n.string("convert.converting")
             }

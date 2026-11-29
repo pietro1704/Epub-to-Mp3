@@ -22,8 +22,11 @@ struct PdfOcrPreparer: Sendable {
             guard let pages = try? listPages(url) else { return 0 }
             let stored = Self.storedText(url)
             var read = 0
-            for page in pages where stored[page] == nil {
+            let unread = pages.filter { stored[$0] == nil }
+            for (index, page) in unread.enumerated() {
                 try Task.checkCancellation()
+                guard !isCancelled() else { throw CancellationError() }
+                await onPage(index + 1, unread.count)
                 guard !isCancelled() else { throw CancellationError() }
                 if readPage(page, of: url) { read += 1 }
             }

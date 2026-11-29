@@ -89,7 +89,10 @@ final class RustConversionCoordinator {
         #if canImport(Vision)
         // Before the first Rust open: image-only pages are narrated from this text.
         try await PdfOcrPreparer.vision(adapter: adapter)
-            .prepare(bookURL) { playbackControl?.isCancellationRequested == true }
+            .prepare(bookURL, isCancelled: { playbackControl?.isCancellationRequested == true },
+                     onPage: { page, total in
+                         await onProgress?(.recognizing(jobID: jobID, page: page, total: total))
+                     })
         #endif
         let requestedChapterPositions = try requestedChapterRange(
             in: bookURL,
