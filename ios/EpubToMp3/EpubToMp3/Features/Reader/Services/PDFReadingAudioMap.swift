@@ -152,6 +152,13 @@ extension PDFReadingAudioMap {
         }
     }
 
+    /// Every page read by one of `workers` readers, in page order. A reader is only used by its
+    /// own worker.
+    static func readPages(count: Int, workers: Int, makeReader: () -> (Int) -> String) -> [String] {
+        let read = makeReader()
+        return (0..<count).map(read)
+    }
+
     /// Reads the narration text and the page texts of a PDF, the two inputs of the map.
     static func readInputs(metadata: () -> Data?, pageTexts: () -> [String]) -> (metadata: Data?, pageTexts: [String]) {
         let results = ReadResults()
