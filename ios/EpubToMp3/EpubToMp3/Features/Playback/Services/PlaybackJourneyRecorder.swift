@@ -38,13 +38,12 @@ final class PlaybackJourneyRecorder {
         hasRecordedQueuedAudio = true
     }
 
-    func recordAudibleAudioIfNeeded(audible: Bool, attach: (UUID) -> Void) {
+    func recordAudibleAudioIfNeeded(audible: Bool) {
         guard let journeyID = playbackID,
               audible
         else {
             return
         }
-        attach(journeyID)
         _ = store.record(.audioAudible, for: journeyID)
         store.finish(journeyID)
         playbackID = nil
@@ -64,9 +63,8 @@ final class PlaybackJourneyRecorder {
         seekID = journeyID
     }
 
-    func completeSeekJourney(attach: (UUID) -> Void) {
+    func completeSeekJourney() {
         guard let journeyID = seekID else { return }
-        attach(journeyID)
         _ = store.record(.seekTargetReached, for: journeyID)
         store.finish(journeyID)
         seekID = nil

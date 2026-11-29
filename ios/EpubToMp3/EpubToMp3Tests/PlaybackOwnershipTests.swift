@@ -75,15 +75,13 @@ final class PlaybackOwnershipTests: XCTestCase {
     func testBufferedProducerDoesNotMoveAudibleSegmentCursorOrDuration() {
         let session = PlaybackSegmentSession()
         let first = SegmentBacklog.Identity(chapterIndex: 2, segmentIndex: 0)
-        session.register(URL(fileURLWithPath: "/first.mp3"), identity: first, sentenceID: "first",
-                         publication: nil, receipt: nil)
+        session.register(URL(fileURLWithPath: "/first.mp3"), identity: first, sentenceID: "first")
         XCTAssertNil(session.activeIdentity)
         XCTAssertTrue(session.activate(first))
         session.estimate(30, chapter: 2)
         session.setBase(5)
         let later = SegmentBacklog.Identity(chapterIndex: 8, segmentIndex: 0)
-        session.register(URL(fileURLWithPath: "/later.mp3"), identity: later, sentenceID: "later",
-                         publication: nil, receipt: nil)
+        session.register(URL(fileURLWithPath: "/later.mp3"), identity: later, sentenceID: "later")
         session.estimate(900, chapter: 8)
         XCTAssertEqual(session.activeIdentity, first)
         XCTAssertEqual(session.chapterIndex, 2)
@@ -152,11 +150,9 @@ final class PlaybackOwnershipTests: XCTestCase {
         recorder.beginPlaybackJourneyIfNeeded()
         recorder.recordQueuedAudioIfNeeded()
         recorder.recordQueuedAudioIfNeeded()
-        recorder.recordAudibleAudioIfNeeded(audible: false, attach: { _ in XCTFail("Buffered is not audible") })
+        recorder.recordAudibleAudioIfNeeded(audible: false)
         XCTAssertEqual(recorder.playbackID, id)
-        var attached: UUID?
-        recorder.recordAudibleAudioIfNeeded(audible: true, attach: { attached = $0 })
-        XCTAssertEqual(attached, id)
+        recorder.recordAudibleAudioIfNeeded(audible: true)
         XCTAssertNil(recorder.playbackID)
         let journey = try XCTUnwrap(store.snapshot().first { $0.id == id })
         XCTAssertEqual(journey.records.filter { $0.transition == .audioQueued }.count, 1)
@@ -212,7 +208,7 @@ final class PlaybackOwnershipTests: XCTestCase {
         recorder.cancelSeek()
         recorder.restoreSeek(preserved)
         XCTAssertEqual(recorder.seekID, first)
-        recorder.completeSeekJourney { XCTAssertEqual($0, first) }
+        recorder.completeSeekJourney()
         XCTAssertNil(recorder.seekID)
         let journey = try XCTUnwrap(store.snapshot().first { $0.id == first })
         XCTAssertFalse(journey.records.contains { $0.transition == .cancelled })
@@ -241,7 +237,7 @@ final class PlaybackOwnershipTests: XCTestCase {
             return XCTFail("A later single empty is a new warmup streak")
         }
         let original = URL(fileURLWithPath: "/original.mp3")
-        session.register(original, identity: identity, sentenceID: "original", publication: nil, receipt: nil)
+        session.register(original, identity: identity, sentenceID: "original")
         guard case .ignored = session.prepare(data: Data([9]), identity: identity, hasPlayer: true) else {
             return XCTFail("A retried producer must not overwrite a retained AVFoundation asset")
         }

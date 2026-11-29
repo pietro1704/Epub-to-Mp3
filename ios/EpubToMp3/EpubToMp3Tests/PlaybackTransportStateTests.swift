@@ -100,7 +100,7 @@ final class PlaybackTransportStateTests: XCTestCase {
         }
         XCTAssertNotEqual(reopened.content.generation, retiredGeneration)
         let accepted = await player.enqueueRemoteSegmentAsync(data: LegacyAudioImportFixture.audio,
-            jobID: original.jobId, generation: retiredGeneration, chapterIndex: 0, segmentIndex: 0, publication: nil)
+            jobID: original.jobId, generation: retiredGeneration, chapterIndex: 0, segmentIndex: 0)
         XCTAssertFalse(accepted)
         XCTAssertFalse(player.hasLoadedAudioQueue)
         XCTAssertEqual(player.transportState.content.job?.jobId, original.jobId)

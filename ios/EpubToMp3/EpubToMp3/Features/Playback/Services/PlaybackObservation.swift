@@ -117,21 +117,7 @@ final class PlaybackObservation {
 
     func recordAudibleAudioIfNeeded(renderedSeconds: TimeInterval) {
         journeys.recordAudibleAudioIfNeeded(
-            audible: PlaybackJourneyRecorder.hasAudibleOutput(timeControlStatus: player?.timeControlStatus, renderedSeconds: renderedSeconds),
-            attach: { self.attachCurrentStreamPublication(to: $0) })
-    }
-
-    func attachCurrentStreamPublication(to journeyID: UUID) {
-        guard isSegmentMode,
-              let asset = player?.currentItem?.asset as? AVURLAsset,
-              let identity = PlaybackSegmentSession.segmentIdentityForSegmentItem(asset.url),
-              segments.files[identity] == asset.url else { return }
-        if let publication = segments.publications[identity] {
-            _ = LatencyObservationStore.shared.attachStreamPublication(publication, for: journeyID)
-        }
-        if let receipt = segments.requestReceipts[identity], receipt.journeyID == journeyID {
-            _ = LatencyObservationStore.shared.attachStreamRequest(receipt, for: journeyID)
-        }
+            audible: PlaybackJourneyRecorder.hasAudibleOutput(timeControlStatus: player?.timeControlStatus, renderedSeconds: renderedSeconds))
     }
 
     // MARK: Observers

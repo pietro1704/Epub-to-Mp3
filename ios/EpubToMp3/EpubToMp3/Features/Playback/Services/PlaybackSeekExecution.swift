@@ -16,7 +16,6 @@ final class PlaybackSeekExecution {
         let resume: () -> Void
         let publish: () -> Void
         let chapterChanged: () -> Void
-        let attachPublication: (UUID) -> Void
         let resolveURL: (String?, String, Int) -> URL?
         let chapterURLs: () -> [URL?]?
     }
@@ -82,7 +81,7 @@ final class PlaybackSeekExecution {
         journeys.beginSeekJourney()
     }
     private func complete() {
-        journeys.completeSeekJourney(attach: actions.attachPublication)
+        journeys.completeSeekJourney()
     }
 
     /// "From the current page" branch of the divergence dialog. Loads

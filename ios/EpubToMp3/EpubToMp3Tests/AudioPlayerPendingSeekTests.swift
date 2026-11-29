@@ -20,7 +20,6 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
         includeReadyThirdChapter: Bool = false,
         embeddedJob: Bool = false,
         snapshotIndexBase: Int = 0,
-        streamPublications: [Int: LatencyObservation.StreamPublication] = [:],
         afterResume: @MainActor () -> Void = {},
         _ body: (AudioPlayer, (Bool) -> JobSnapshot) async throws -> Void
     ) async throws {
@@ -100,12 +99,10 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
             // Place the following chapter beyond the small active queue,
             // requiring file-backed backlog navigation.
             for segment in 0..<streamSegmentCount {
-                player.enqueueSegment(data: data, chapterIndex: 0, segmentIndex: segment,
-                                      publication: streamPublications[0])
+                player.enqueueSegment(data: data, chapterIndex: 0, segmentIndex: segment)
             }
             if streamTargetReady {
-                player.enqueueSegment(data: try Data(contentsOf: targetURL), chapterIndex: 1, segmentIndex: 0,
-                                      publication: streamPublications[1])
+                player.enqueueSegment(data: try Data(contentsOf: targetURL), chapterIndex: 1, segmentIndex: 0)
             }
             if providesStreamEstimates {
                 player.setSegmentChapterEstimate(Double(streamSegmentCount) * 15, forChapterIndex: 0)
@@ -211,20 +208,6 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
 
 
 
-
-
-
-
-
-
-
-    func publication() throws -> LatencyObservation.StreamPublication {
-        let producer = try JSONDecoder().decode(LatencyObservation.ProducerObservation.self, from: Data(
-            """
-            {"version":1,"attemptId":"\(UUID().uuidString)","segmentReadyElapsedNanoseconds":40,"artifactPublishedElapsedNanoseconds":55}
-            """.utf8))
-        return try XCTUnwrap(.init(publicationID: UUID().uuidString, producer: producer))
-    }
 
 
 

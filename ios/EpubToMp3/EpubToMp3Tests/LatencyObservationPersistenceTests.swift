@@ -3,88 +3,19 @@ import XCTest
 @testable import EpubToMp3
 
 final class LatencyObservationPersistenceTests: XCTestCase {
-    func testHTTPReceiptSurvivesExportAndRelaunchWithoutReopeningConsentOrJourney() async throws {
+    func testArchiveWrittenWithRetiredStreamFieldsStillLoads() async throws {
         let url = try location()
-        let original = LatencyObservationStore(clock: { 100 }, persistence: .init(fileURL: url))
-        let id = original.beginSeek()
-        let receipt = try XCTUnwrap(LatencyObservation.StreamRequestReceipt(
-            journeyID: id, requestID: UUID(), publicationID: "0"))
-        XCTAssertTrue(original.attachStreamRequest(receipt, for: id))
-        original.cancel(id)
-        await original.flushPersistence()
-        let restored = LatencyObservationStore(clock: { 1 }, persistence: .init(fileURL: url))
-        let exportedURL = try await restored.writeDiagnosticExport(to: url.appendingPathExtension("export"))
-        let exported = try JSONDecoder().decode([LatencyObservation.Journey].self,
-                                                from: Data(contentsOf: exportedURL))
-        XCTAssertEqual(exported, original.snapshot())
-        XCTAssertEqual(exported.first?.streamRequest, receipt)
-        XCTAssertEqual(exported.first?.records.map(\.transition), [.seekRequested, .cancelled])
-        XCTAssertFalse(restored.attachStreamRequest(receipt, for: id))
-    }
-
-    func testArchiveRejectsWrongJourneyAndBookOpenHTTPReceipts() async throws {
-        for mode in ["wrongJourney", "bookOpen", "wrongPublication"] {
-            let url = try location()
-            let source = LatencyObservationStore()
-            let id = mode == "bookOpen" ? source.beginBookOpen(documentKind: .epub) : source.beginSeek()
-            var invalid = try XCTUnwrap(source.snapshot().first)
-            invalid.streamRequest = try XCTUnwrap(LatencyObservation.StreamRequestReceipt(
-                journeyID: mode == "wrongJourney" ? UUID() : id, requestID: UUID(), publicationID: "0"))
-            if mode == "wrongPublication" {
-                let producer = try JSONDecoder().decode(LatencyObservation.ProducerObservation.self, from: Data(
-                    #"{"version":1,"attemptId":"FE0D56D1-3661-49DB-89D4-324A355FB35A","segmentReadyElapsedNanoseconds":0,"artifactPublishedElapsedNanoseconds":1}"#.utf8))
-                invalid.streamPublication = try XCTUnwrap(.init(publicationID: "1", producer: producer))
-            }
-            let persistence = LatencyObservationPersistence(fileURL: url)
-            persistence.schedule([invalid], revision: 1)
-            await persistence.flush()
-            let restored = LatencyObservationStore(persistence: .init(fileURL: url))
-            await restored.flushPersistence()
-            XCTAssertTrue(restored.snapshot().isEmpty, mode)
-        }
-    }
-
-    func testBookOpenArchiveCannotCarryStreamPublication() async throws {
-        let url = try location()
-        let producer = try JSONDecoder().decode(LatencyObservation.ProducerObservation.self, from: Data(
-            #"{"version":1,"attemptId":"FE0D56D1-3661-49DB-89D4-324A355FB35A","segmentReadyElapsedNanoseconds":0,"artifactPublishedElapsedNanoseconds":1}"#.utf8))
-        let source = LatencyObservationStore()
-        _ = source.beginBookOpen(documentKind: .epub)
-        var invalid = try XCTUnwrap(source.snapshot().first)
-        invalid.streamPublication = try XCTUnwrap(LatencyObservation.StreamPublication(
-            publicationID: "0", producer: producer))
-        let persistence = LatencyObservationPersistence(fileURL: url)
-        persistence.schedule([invalid], revision: 1)
-        await persistence.flush()
+        let id = UUID()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("""
+        {"version":1,"journeys":[{"id":"\(id.uuidString)","kind":"seek",
+        "context":{"documentKind":"epub","cacheClass":"unknown"},
+        "records":[{"transition":"seek_requested","elapsedNanoseconds":0}],
+        "streamPublication":{"publicationId":"0"},"streamRequest":{"publicationId":"0"}}]}
+        """.utf8).write(to: url)
         let restored = LatencyObservationStore(persistence: .init(fileURL: url))
         await restored.flushPersistence()
-        XCTAssertTrue(restored.snapshot().isEmpty)
-        let live = restored.beginSeek()
-        await restored.flushPersistence()
-        XCTAssertEqual(restored.snapshot().map(\.id), [live])
-    }
-
-    func testStreamPublicationSurvivesRelaunchWithoutResumingProducerOrClientClock() async throws {
-        let url = try location()
-        let producer = try JSONDecoder().decode(LatencyObservation.ProducerObservation.self, from: Data(
-            #"{"version":1,"attemptId":"FE0D56D1-3661-49DB-89D4-324A355FB35A","segmentReadyElapsedNanoseconds":9000,"artifactPublishedElapsedNanoseconds":9500}"#.utf8))
-        let publication = try XCTUnwrap(LatencyObservation.StreamPublication(
-            publicationID: UUID().uuidString, producer: producer))
-        var now: UInt64 = 100
-        let original = LatencyObservationStore(clock: { now }, persistence: .init(fileURL: url))
-        let id = original.beginSeek()
-        now = 120
-        XCTAssertTrue(original.attachStreamPublication(publication, for: id))
-        XCTAssertTrue(original.record(.seekTargetReached, for: id))
-        original.finish(id)
-        await original.flushPersistence()
-        let restored = LatencyObservationStore(clock: { 1 }, persistence: .init(fileURL: url))
-        let export = try await restored.writeDiagnosticExport(to: url.appendingPathExtension("export"))
-        let journeys = try JSONDecoder().decode([LatencyObservation.Journey].self, from: Data(contentsOf: export))
-        XCTAssertEqual(journeys, original.snapshot())
-        XCTAssertEqual(journeys.first?.streamPublication, publication)
-        XCTAssertEqual(journeys.first?.records.map(\.elapsedNanoseconds), [0, 20])
-        XCTAssertFalse(restored.attachStreamPublication(publication, for: id))
+        XCTAssertEqual(restored.snapshot().map(\.id), [id])
     }
 
     func testImmediateExportAfterReopeningIncludesStoredHistory() async throws {
