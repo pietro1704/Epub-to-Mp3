@@ -141,6 +141,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.onListenFrom,
     this.onListeningPosition,
     this.followNarration,
+    this.narrationPairRequest,
     this.pausedAudio,
     this.resumeAudio,
     this.playingAudio,
@@ -180,6 +181,9 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// Where the narration is; the reader turns to its page when the narrated page changes.
   final Stream<ReaderListeningPosition>? followNarration;
+
+  /// Reads the latest request with each position, even if the seek reports before a rebuild.
+  final int Function()? narrationPairRequest;
 
   /// The book's paused audio, if any; with [resumeAudio] it drives the play choice.
   final Future<PdfPausedAudio?> Function()? pausedAudio;
@@ -231,6 +235,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   PdfReadingAudioMap? _narration;
   StreamSubscription<ReaderListeningPosition>? _followSub;
   int? _narratedPage;
+  int? _lastNarrationPairRequest;
 
   @override
   void initState() {
@@ -250,6 +255,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     }
     unawaited(_loadContents());
     unawaited(_loadNarration());
+    _lastNarrationPairRequest = widget.narrationPairRequest?.call();
     _followSub = widget.followNarration?.listen(_narrationMoved);
   }
 
@@ -275,11 +281,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final sentence = _sentence(map, at, position.textOffset);
     _shown = sentence;
     widget.highlight?.value = sentence;
-    if (sentence != null && sentence.page + 1 == _page) {
+    if (sentence != null && sentence.page + 1 == _page && _controller.isReady) {
       _controller.invalidate();
     }
-    // Only a change of the narrated page moves the reader, so a page the person turned to stays.
-    if (page == null || page == _narratedPage) return;
+    if (page == null) return;
+    final pairRequest = widget.narrationPairRequest?.call();
+    final rePair = pairRequest != null && pairRequest != _lastNarrationPairRequest;
+    _lastNarrationPairRequest = pairRequest;
+    // A manual turn stays in place while audio remains on the same page, until an explicit jump.
+    if (!rePair && page == _narratedPage) return;
     _narratedPage = page;
     if (page + 1 == _page) return;
     _pageChanged(page + 1);

@@ -126,6 +126,7 @@ class _BookReaderBody extends ConsumerWidget {
           bookId,
           () => ref.read(localFulltextCacheProvider).read(bookId),
         ),
+        narrationPairRequest: () => ref.read(readerPairRequestProvider),
       );
     }
 
