@@ -430,6 +430,7 @@ final class ReaderPDFPresentation {
                 else { view.highlightedSelections = [result] }
             } else {
                 view.go(to: hit.page)
+                if let range = hit.recognized { highlight?.showSearchResult(range, on: hit.page) }
             }
             publishPosition()
         }

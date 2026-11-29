@@ -61,6 +61,7 @@ final class MacReaderNarrationFollowing {
     var isSuspended: Bool { follower.isSuspended }
 
     func showPDFSearchResult(_ selection: PDFSelection) { pdfHighlight.showSearchResult(selection) }
+    func showPDFSearchResult(_ range: NSRange, on page: PDFPage) { pdfHighlight.showSearchResult(range, on: page) }
 
     /// "Go to reading": shows the spoken passage even while paused. A reader that was just opened waits for its
     /// saved position to be restored first, so the restore does not move it away again.

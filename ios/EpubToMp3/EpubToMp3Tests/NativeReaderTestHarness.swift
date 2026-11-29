@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 @testable import EpubToMp3
 #if os(macOS)
@@ -36,11 +37,19 @@ final class NativeReaderTestHarness {
         onKeyDown: { _ in false }, onPageTap: { _ in },
         onBuildSelectionMenu: { [weak self] in self?.annotations.buildSelectionMenuItems(range: $0) ?? [] }
     )
-    lazy var annotations: MacReaderAnnotationsPresentation = MacReaderAnnotationsPresentation(
-        document: document, composition: composition, bookmarkStore: bookmarks,
-        persistProgress: { [weak self] in self?.persisted += 1 },
-        showChapter: { [weak self] in self?.showChapter($0) }
-    )
+    private lazy var pdfHighlight = PDFNarrationHighlight(player: player, settings: settings, surface: .init(
+        bookID: { [weak self] in self?.document.currentBookId },
+        pdfView: { [weak self] in self?.composition.contentScrollView.documentView as? PDFView },
+        audioMap: { nil }))
+    lazy var annotations: MacReaderAnnotationsPresentation = {
+        let presentation = MacReaderAnnotationsPresentation(
+            document: document, composition: composition, bookmarkStore: bookmarks,
+            persistProgress: { [weak self] in self?.persisted += 1 },
+            showChapter: { [weak self] in self?.showChapter($0) })
+        // As `MacReaderViewController` wires an OCR match.
+        presentation.showPDFRecognizedResult = { [weak self] in self?.pdfHighlight.showSearchResult($0, on: $1) }
+        return presentation
+    }()
     lazy var text: MacReaderTextPresentation = MacReaderTextPresentation(
         document: document, composition: composition, settings: settings, location: player.location, renderer: renderer,
         initialPositionScheduler: { $0() }, stageObserver: nil,
