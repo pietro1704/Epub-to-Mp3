@@ -65,7 +65,11 @@ class PdfReaderScreen extends StatefulWidget {
     this.searchText,
     this.goToPage,
     this.onBack,
+    this.pageCount,
   });
+
+  /// Page total override for tests; the real count comes from the open document.
+  final int? pageCount;
 
   /// Leaves the reader; a restored PDF is the root route, so it owns Back and Escape.
   final VoidCallback? onBack;
@@ -631,7 +635,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     Text('Page $_page'),
                     IconButton(
                       tooltip: 'Next page',
-                      onPressed: () => _goToPage(_page + 1),
+                      onPressed: _page < (_total ?? 1 << 30)
+                          ? () => _goToPage(_page + 1)
+                          : null,
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
@@ -655,8 +661,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     );
   }
 
+  int? get _total =>
+      widget.pageCount ??
+      (_controller.isReady ? _controller.document.pages.length : null);
+
   Future<void> _goToPage(int page) async {
-    if (page < 1) return;
+    if (page < 1 || page > (_total ?? 1 << 30)) return;
     final custom = widget.goToPage;
     if (custom != null) return custom(page);
     if (!_controller.isReady) return;
