@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.19.0] — 2026-11-29
+
+### Bug Fixes
+
+- Keep every body id as a chapter anchor so link jumps stop on the anchor page (#1916) ([a9290b5](https://github.com/pietro1704/Epub-to-Mp3/commit/a9290b56f04b1641fb32791d204e02ff3453b5fe))
+- Follow a link anchor whose text repeats in the chapter (#1915) ([f1862b0](https://github.com/pietro1704/Epub-to-Mp3/commit/f1862b0898c0e64d9c2e159b0c885d469cf8db3d))
+
+### Chores
+
+- Bump version to 0.19.0 ([a973d97](https://github.com/pietro1704/Epub-to-Mp3/commit/a973d97e02a48ab2d230f0873b9f396544032ff4))
+
+### Features
+
+- Models section like the iPhone (#1913) ([3a3f2d7](https://github.com/pietro1704/Epub-to-Mp3/commit/3a3f2d7f6479c40e2ce4d49517cda0a14f44ded6))
+
+### Refactoring
+
+- Read speech alignment and PDF page placement through converter-core (#1914) ([43b5101](https://github.com/pietro1704/Epub-to-Mp3/commit/43b510176aa07181251b57e5ec2a0d8ea5a40fd2))
+
+### Tests
+
+- Update stale grid, sidebar and search tests (#1918) ([68bda7b](https://github.com/pietro1704/Epub-to-Mp3/commit/68bda7be709c9b8ff9922991b80b3e1e169645d9))
+- Ignore the in-memory generated cover in legacy migration tests (#1917) ([c81f2a0](https://github.com/pietro1704/Epub-to-Mp3/commit/c81f2a025ef7c4b6c4fd75e8237f471f3a08ee85))
+
 ## [0.18.0] — 2026-11-29
 
 ### Bug Fixes
@@ -11,7 +35,7 @@
 
 ### Chores
 
-- Bump version to 0.18.0 ([22c4cf4](https://github.com/pietro1704/Epub-to-Mp3/commit/22c4cf41565248f93dc86d89fb6d8e0932b184de))
+- V0.18.0 (#1911) ([6745dbc](https://github.com/pietro1704/Epub-to-Mp3/commit/6745dbcf8b1052d7ac4cda180ca959dbeef6f223))
 
 ### Features
 
