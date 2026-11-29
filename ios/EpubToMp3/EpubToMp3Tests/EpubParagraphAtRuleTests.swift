@@ -32,4 +32,33 @@ final class EpubParagraphAtRuleTests: XCTestCase {
     func testImportantLengthIsRead() {
         XCTAssertEqual(indent(css: "p { text-indent: 24pt !important }"), 24)
     }
+
+    /// The HTML importer drops `font-variant`, so small capitals reached the reader as plain lowercase.
+    func testSmallCapsReachTheRenderedFont() throws {
+        let suite = "small-caps-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rendered = NSAttributedString(try XCTUnwrap(EpubHtmlRenderer.render(
+            html: "<p>Plain <span class=\"lead\">opening words</span></p><div class=\"lead\"><p>Inherited line.</p></div>",
+            css: ".lead { font-variant: small-caps; }",
+            textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults)))))
+        func hasSmallCaps(_ words: String) throws -> Bool {
+            let location = (rendered.string as NSString).range(of: words).location
+            XCTAssertNotEqual(location, NSNotFound, words)
+            let font = rendered.attribute(.font, at: location, effectiveRange: nil)
+            return String(describing: try XCTUnwrap(font as? PlatformFont).fontDescriptor.fontAttributes)
+                .contains("CTFeature")
+        }
+        // The feature must change the drawn glyphs, not just sit on the font.
+        let words = (rendered.string as NSString).range(of: "opening words")
+        let drawn = rendered.attributedSubstring(from: words)
+        let font = try XCTUnwrap(drawn.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont)
+        let plainFont = PlatformFont(name: font.fontName, size: font.pointSize)
+        let plain = NSAttributedString(string: drawn.string, attributes: [.font: try XCTUnwrap(plainFont)])
+        XCTAssertGreaterThan(abs(drawn.size().width - plain.size().width), 0.5)
+        XCTAssertNil(drawn.attribute(.shadow, at: 0, effectiveRange: nil))
+        XCTAssertFalse(try hasSmallCaps("Plain"))
+        XCTAssertTrue(try hasSmallCaps("opening words"))
+        XCTAssertTrue(try hasSmallCaps("Inherited line."))
+    }
 }
