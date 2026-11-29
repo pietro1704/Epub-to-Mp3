@@ -121,6 +121,40 @@ final class PdfOcrPreparerTests: XCTestCase {
         XCTAssertEqual(marks(), [], "After a jump the old marks are removed")
     }
 
+    /// An earlier build stored only the text. Showing the page reads it again for the word
+    /// positions, and the narrated text must not change.
+    @MainActor
+    func testPageStoredWithoutPositionsGetsThemWhenShown() async throws {
+        let url = try temporaryDirectory().appendingPathComponent("scan.pdf")
+        try ScannedPdfFixture.write([.image("The lighthouse keeper counted seven grey boats.")], to: url)
+        try await PdfOcrPreparer.vision().prepare(url)
+        let text = PdfOcrPreparer.storedText(url)
+        let sidecar = URL(fileURLWithPath: url.path + ".ocr.json")
+        try JSONSerialization.data(withJSONObject: ["pages": ["1": try XCTUnwrap(text[1])]]).write(to: sidecar)
+        XCTAssertTrue(PdfOcrPreparer.storedWords(url).isEmpty)
+        let suite = "pdf-scan-upgrade-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        view.document = try XCTUnwrap(PDFDocument(url: url))
+        let highlight = PDFNarrationHighlight(player: player, settings: AppSettings(defaults: defaults),
+            surface: .init(bookID: { "scan-pdf" }, pdfView: { view }, audioMap: { nil }))
+
+        highlight.observe()
+        defer { highlight.stop() }
+        for _ in 0..<150 where PdfOcrPreparer.storedWords(url)[1] == nil {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+
+        let words = try XCTUnwrap(PdfOcrPreparer.storedWords(url)[1], "the shown page must gain positions")
+        XCTAssertEqual(PdfOcrPreparer.storedText(url), text)
+        let stored = try XCTUnwrap(text[1]) as NSString
+        XCTAssertTrue(words.contains {
+            stored.substring(with: NSRange(location: $0.start, length: $0.length)) == "lighthouse"
+        }, "\(words)")
+    }
+
     func testOtherFormatsAreNotRead() async throws {
         let preparer = PdfOcrPreparer(
             listPages: { _ in XCTFail("An EPUB has no image pages to list"); return [] },
