@@ -187,6 +187,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOURCE_REF: ${{ steps.validated.outputs.sha }}
+          ALLOW_VALIDATED_ANCESTOR: ${{ inputs.source_sha != '' }}
         run: node "$RUNNER_TEMP/validated_merge.mjs" --repo "$GITHUB_REPOSITORY" --ref "$SOURCE_REF" --latest
 
       - name: Create release tag and GitHub release
