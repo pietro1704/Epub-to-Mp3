@@ -171,10 +171,21 @@ private lazy var toolBar = ReaderToolBar(defaults: sessionDefaults) { [weak self
     case .search: self.promptSearch()
     case .footnotes: self.showFootnotes()
     case .voiceModels: self.onVoiceModelsRequested?()
-    case .listen:
+    case .listen: self.listenFromToolBar()
+    }
+}
+
+private func listenFromToolBar() {
+    // Over this book's own audio the bar Play is the transport Play:
+    // pause, resume or the start choice, never a silent new listening.
+    if player.hasLoadedAudioQueue,
+       player.location.readingBookID.map(player.isPlaybackForReaderBook) == true {
+        ReaderPlaybackTapHandler.handle(player: player, presenting: self)
+    } else if let pdf = composition.contentSurface.pdfPresentation {
         // A PDF starts at the visible page and fails closed when it has no narration text.
-        if let pdf = self.composition.contentSurface.pdfPresentation { pdf.playFromCurrentPosition() }
-        else { self.onListenRequested?() }
+        pdf.playFromCurrentPosition()
+    } else {
+        onListenRequested?()
     }
 }
 
