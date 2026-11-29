@@ -29,8 +29,9 @@ void main() {
           fullHeight: 1100,
         );
         image?.dispose();
-        if (clock.elapsedMilliseconds > slowest)
+        if (clock.elapsedMilliseconds > slowest) {
           slowest = clock.elapsedMilliseconds;
+        }
       }
       clock.reset();
       for (final page in doc.pages) {
