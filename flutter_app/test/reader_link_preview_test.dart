@@ -84,6 +84,18 @@ void main() {
     expect(find.byKey(const ValueKey('reader-link-preview-go')), findsNothing);
   });
 
+  testWidgets('the broken-link notice is drawn by the reader itself', (t) async {
+    await _pump(t);
+    await _tapWord(t, 'Gone');
+    expect(
+      find.descendant(
+        of: find.byType(InstantReaderView),
+        matching: find.byType(SnackBar),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a link with no destination shows a notice', (t) async {
     await _pump(t);
     await _tapWord(t, 'Gone');
