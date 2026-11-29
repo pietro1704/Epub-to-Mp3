@@ -7,17 +7,60 @@ import AppKit
 
 @MainActor
 enum EpubParagraphPresentation {
+    private static let blockPattern = "(?is)<(p|h[1-6]|blockquote|li)\\b([^>]*)>"
+    private static let markerStart = "\u{E000}"
+    private static let markerEnd = "\u{E001}"
+
+    /// Tags each block that has text of its own with an invisible marker. The importer gives no paragraph to a
+    /// wrapper (`<blockquote><p>`) or an empty block, and gives one to a text `<div>`, so the position of a block
+    /// in the markup does not say which rendered paragraph is its own.
+    static func markBlocks(in html: String) -> String {
+        guard let blocks = try? NSRegularExpression(pattern: blockPattern) else { return html }
+        let marked = NSMutableString(string: html)
+        let matches = blocks.matches(in: html, range: NSRange(location: 0, length: (html as NSString).length))
+        for (number, match) in matches.enumerated().reversed()
+        where hasOwnContent(after: match, in: html as NSString) {
+            marked.insert("\(markerStart)\(number)\(markerEnd)", at: NSMaxRange(match.range))
+        }
+        return marked as String
+    }
+
+    private static func hasOwnContent(after match: NSTextCheckingResult, in html: NSString) -> Bool {
+        guard !html.substring(with: match.range).hasSuffix("/>") else { return false }
+        let start = NSMaxRange(match.range)
+        let next = html.substring(with: NSRange(location: start, length: min(html.length - start, 400)))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return next.range(of: "(?i)^(</|<(p|h[1-6]|blockquote|li|div|ul|ol|table)\\b)",
+                          options: .regularExpression) == nil
+    }
+
+    /// Reads and removes the markers: block number to the paragraph that holds it.
+    private static func takeMarkers(from attr: NSMutableAttributedString) -> [Int: NSRange] {
+        let pattern = "\(markerStart)([0-9]+)\(markerEnd)"
+        var numbers: [(number: Int, location: Int)] = []
+        while case let found = (attr.string as NSString).range(of: pattern, options: .regularExpression),
+              found.location != NSNotFound {
+            let digits = (attr.string as NSString).substring(with: found).dropFirst().dropLast()
+            if let number = Int(digits) { numbers.append((number, found.location)) }
+            attr.deleteCharacters(in: found)
+        }
+        let text = attr.string as NSString
+        return numbers.reduce(into: [:]) { result, marker in
+            guard marker.location < text.length else { return }
+            result[marker.number] = text.paragraphRange(for: NSRange(location: marker.location, length: 0))
+        }
+    }
+
     static func applyStructuralParagraphStyles(
         to attr: NSMutableAttributedString,
         html: String,
         css: String,
         bodyFontSize: CGFloat
     ) {
+        let markedRanges = takeMarkers(from: attr)
         guard attr.length > 0 else { return }
         let source = html as NSString
-        let blockRegex = try? NSRegularExpression(
-            pattern: "(?is)<(p|h[1-6]|blockquote|li)\\b([^>]*)>"
-        )
+        let blockRegex = try? NSRegularExpression(pattern: blockPattern)
         let blockMatches = blockRegex?.matches(
             in: html,
             range: NSRange(location: 0, length: source.length)
@@ -35,7 +78,9 @@ enum EpubParagraphPresentation {
             cursor = next > cursor ? next : cursor + 1
         }
 
-        for (index, match) in blockMatches.enumerated() where index < paragraphRanges.count {
+        // A wrapper has no paragraph of its own: its top margin goes to its first child.
+        var wrapperTopMargin: String?
+        for (index, match) in blockMatches.enumerated() {
             let tag = source.substring(with: match.range(at: 1)).lowercased()
             let attributes = source.substring(with: match.range(at: 2))
             let classes = classNames(in: attributes)
@@ -45,12 +90,21 @@ enum EpubParagraphPresentation {
                 css: css
             )
             let inline = cssDeclarations(from: inlineStyle(in: attributes))
-            let merged = declarations.merging(inline) { _, inlineValue in inlineValue }
+            var merged = declarations.merging(inline) { _, inlineValue in inlineValue }
+            // Unmarked text (no importer pass) pairs blocks and paragraphs by position.
+            let target = markedRanges.isEmpty
+                ? (index < paragraphRanges.count ? paragraphRanges[index] : nil)
+                : markedRanges[index]
+            guard let range = target else {
+                wrapperTopMargin = merged["margin-top"] ?? wrapperTopMargin
+                continue
+            }
+            if merged["margin-top"] == nil { merged["margin-top"] = wrapperTopMargin }
+            wrapperTopMargin = nil
             guard merged["text-indent"] != nil || merged["margin-top"] != nil || merged["margin-bottom"] != nil else {
                 continue
             }
 
-            let range = paragraphRanges[index]
             let style = (attr.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
                 ?? NSMutableParagraphStyle()
             if let value = merged["text-indent"] {
