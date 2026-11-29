@@ -229,6 +229,8 @@ final class MacLibraryCollectionLayoutTests: XCTestCase, NSCollectionViewDataSou
         let collectionView = NSCollectionView(frame: scrollView.contentView.bounds)
         collectionView.autoresizingMask = [.width]
         let layout = MacLibraryCollectionLayout()
+        // The automatic mode adds columns on wide windows; this test is about a picked count.
+        layout.requestedColumns = 2
         collectionView.collectionViewLayout = layout
         collectionView.dataSource = self
         scrollView.documentView = collectionView
@@ -272,7 +274,7 @@ final class MacLibraryCollectionLayoutTests: XCTestCase, NSCollectionViewDataSou
                                             layout.minimumInteritemSpacing - 0.01)
                 XCTAssertLessThanOrEqual(right.maxX,
                                          viewportWidth - layout.sectionInset.right + 0.01)
-                XCTAssertEqual(left.height, left.width * 1.5 + 110, accuracy: 0.01)
+                XCTAssertEqual(left.height, left.width * 1.5 + 190, accuracy: 0.01)
                 if row > 0 {
                     XCTAssertEqual(left.minY - frames[(row - 1) * 2].maxY,
                                    layout.minimumLineSpacing, accuracy: 0.01)
