@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel } from "runtime/model_installation"
-import { browserSelections, installedManualBrowserSelections } from "runtime/tts_catalog"
+import { browserSelections, installedManualBrowserSelections, languageOptions } from "runtime/tts_catalog"
 import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
@@ -19,6 +19,7 @@ export default class extends Controller {
     try {
       const catalog = await loadTtsCatalog()
       if (this.lifecycle !== lifecycle) return
+      this.catalogModels = catalog.models
       this.models = browserSelections(catalog)
       await this.refreshInstalledManual()
       if (this.lifecycle !== lifecycle) return
@@ -36,6 +37,7 @@ export default class extends Controller {
     let installed = []
     try {
       const catalog = await loadTtsCatalog(true)
+      this.manualModels = catalog.models
       installed = await installedManualBrowserSelections(catalog, installedModel)
     } catch { /* Installed manual voices are optional. */ }
     if (!this.lifecycle || this.manualRefresh !== refresh) return
@@ -104,11 +106,15 @@ export default class extends Controller {
       if (options.has(id)) continue
       const label = id === "none" ? this.stringsValue.none : id === "system" ? this.stringsValue.system :
         id === "edge" ? id + " — " + this.stringsValue.unavailable : id === faber.model_id ? "Faber medium" : id
-      const option = new Option(label, id)
-      option.disabled = id === "edge"
-      options.set(id, option)
+      options.set(id, { selection, id, label })
     }
-    select.replaceChildren(...options.values())
+    const models = [ ...(this.catalogModels ?? []), ...(this.manualModels ?? []) ]
+    const entries = Array.from(options.values())
+    select.replaceChildren(...languageOptions(entries.map(({ selection, id }) => ({ ...selection, id })), models, ({ id }) => {
+      const option = new Option(options.get(id).label, id)
+      option.disabled = id === "edge"
+      return option
+    }))
     select.value = key(selected)
     select.disabled = false
   }

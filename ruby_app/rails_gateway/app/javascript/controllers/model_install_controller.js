@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel, installModel } from "runtime/model_installation"
-import { browserDownloadSelections } from "runtime/tts_catalog"
+import { browserDownloadSelections, languageOptions } from "runtime/tts_catalog"
 
 export default class extends Controller {
   static targets = [ "button", "status", "model", "includeLow" ]
@@ -30,12 +30,12 @@ export default class extends Controller {
       const selected = this.modelTarget.value
       const choices = browserDownloadSelections(catalog, includeLow)
       this.models = catalog.models
-      const options = choices.map(({ model_id }) => new Option(
+      const options = languageOptions(choices, catalog.models, ({ model_id }) => new Option(
         model_id === "pt_BR-faber-medium" ? "Faber medium" : model_id, model_id
       ))
       this.modelTarget.replaceChildren(...options)
       if (choices.some(choice => choice.model_id === selected)) this.modelTarget.value = selected
-      this.modelTarget.disabled = !options.length
+      this.modelTarget.disabled = !choices.length
       this.refreshing = null
       this.check()
     } catch (error) {
