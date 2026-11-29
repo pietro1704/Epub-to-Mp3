@@ -212,21 +212,41 @@ struct PDFReadingAudioMap: Sendable {
         }
     }
 
+    /// Letters and digits only, folded, with where each kept UTF-16 unit came from. This runs over
+    /// every page and chapter while a book opens, so ASCII skips Foundation and the rest is folded once.
     private static func normalized(_ text: String) -> (text: NSString, offsets: [Int], scalarOffsets: [Int]) {
-        var result = "", offsets: [Int] = [], scalarOffsets: [Int] = [], offset = 0, scalarOffset = 0
+        var result: [unichar] = [], offsets: [Int] = [], scalarOffsets: [Int] = [], offset = 0, scalarOffset = 0
+        var known: [Unicode.Scalar: [unichar]] = [:]
+        func keep(_ unit: unichar) {
+            result.append(unit)
+            offsets.append(offset)
+            scalarOffsets.append(scalarOffset)
+        }
         for scalar in text.unicodeScalars {
-            let folded = String(scalar).folding(options: [.diacriticInsensitive, .widthInsensitive, .caseInsensitive],
-                                                locale: Locale(identifier: "en_US_POSIX"))
-            for value in folded.unicodeScalars where CharacterSet.alphanumerics.contains(value) {
-                let fragment = String(value)
-                result += fragment
-                offsets.append(contentsOf: repeatElement(offset, count: fragment.utf16.count))
-                scalarOffsets.append(contentsOf: repeatElement(scalarOffset, count: fragment.utf16.count))
+            if scalar.isASCII {
+                switch UInt8(scalar.value) {
+                case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"):
+                    keep(unichar(scalar.value))
+                case UInt8(ascii: "A")...UInt8(ascii: "Z"):
+                    keep(unichar(scalar.value + 32))
+                default: break
+                }
+            } else {
+                let units = known[scalar] ?? folded(scalar)
+                known[scalar] = units
+                units.forEach(keep)
             }
-            offset += String(scalar).utf16.count
+            offset += UTF16.width(scalar)
             scalarOffset += 1
         }
-        return (result as NSString, offsets, scalarOffsets)
+        return (NSString(characters: result, length: result.count), offsets, scalarOffsets)
+    }
+
+    private static func folded(_ scalar: Unicode.Scalar) -> [unichar] {
+        String(scalar).folding(options: [.diacriticInsensitive, .widthInsensitive, .caseInsensitive],
+                               locale: Locale(identifier: "en_US_POSIX"))
+            .unicodeScalars.filter(CharacterSet.alphanumerics.contains)
+            .flatMap { Array(String($0).utf16) }
     }
 }
 
