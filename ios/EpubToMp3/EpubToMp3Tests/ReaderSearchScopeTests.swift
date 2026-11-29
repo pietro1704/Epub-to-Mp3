@@ -14,6 +14,8 @@ final class ReaderSearchScopeTests: XCTestCase {
         harness.annotations.performSearch(query: "LATER UNIQUE")
         #if os(iOS)
         await harness.annotations.waitForSearchCompletion()
+        #else
+        await harness.annotations.searchTask?.value
         #endif
         XCTAssertEqual(harness.document.selectedChapter, 2)
         XCTAssertTrue(harness.displayed.string.contains("Later unique"))
@@ -21,6 +23,8 @@ final class ReaderSearchScopeTests: XCTestCase {
         harness.annotations.performSearch(query: "Earlier unique")
         #if os(iOS)
         await harness.annotations.waitForSearchCompletion()
+        #else
+        await harness.annotations.searchTask?.value
         #endif
         XCTAssertEqual(harness.document.selectedChapter, 0)
         XCTAssertTrue(harness.displayed.string.contains("Earlier unique"))
@@ -34,6 +38,8 @@ final class ReaderSearchScopeTests: XCTestCase {
         harness.annotations.performSearch(query: "missing")
         #if os(iOS)
         await harness.annotations.waitForSearchCompletion()
+        #else
+        await harness.annotations.searchTask?.value
         #endif
         XCTAssertTrue(harness.renderedIndices.isEmpty)
         XCTAssertEqual(harness.persisted, 0)

@@ -122,8 +122,9 @@ extension MacAppKitRootControllerTests {
         func buttons(in view: NSView) -> [NSButton] {
             ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap(buttons(in:))
         }
-        let rows = buttons(in: sidebar).filter { (0...2).contains($0.tag) }
-        XCTAssertEqual(rows.count, 3)
+        let titles = MacSidebarPresentation.Destination.tabs.map(\.title)
+        let rows = buttons(in: sidebar).filter { titles.contains($0.title) }
+        XCTAssertEqual(rows.count, titles.count)
         for row in rows {
             XCTAssertLessThanOrEqual(
                 row.frame.width,
