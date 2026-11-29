@@ -151,6 +151,55 @@ enum EpubFontPresentation {
 
     // MARK: Font mutation
 
+    /// The HTML importer drops `font-variant` but keeps `text-shadow`, with the publisher's selectors and
+    /// inheritance. Small capitals travel through it as an invisible shadow with this offset.
+    private static let smallCapsMarker: CGFloat = 0.0625
+
+    static func smallCapsImporterCSS(_ css: String) -> String {
+        css.replacingOccurrences(
+            of: "(?i)font-variant(-caps)?\\s*:\\s*(all-)?small-caps(\\s*!important)?",
+            with: "text-shadow: \(smallCapsMarker)px 0 transparent",
+            options: .regularExpression)
+    }
+
+    /// Turns the marker into the font's small capitals. Runs after the font overrides, which replace fonts.
+    static func applySmallCaps(to attr: NSMutableAttributedString) {
+        attr.enumerateAttribute(.shadow, in: NSRange(location: 0, length: attr.length)) { value, range, _ in
+            // UIKit types the shadow color as `Any?`, AppKit as `NSColor?`.
+            let shadowColor: Any? = (value as? NSShadow)?.shadowColor
+            guard let shadow = value as? NSShadow,
+                  abs(shadow.shadowOffset.width - smallCapsMarker) < 0.001,
+                  (shadowColor as? PlatformColor)?.cgColor.alpha == 0,
+                  let font = attr.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont
+            else { return }
+            attr.removeAttribute(.shadow, range: range)
+            synthesizeSmallCaps(in: attr, range: range, font: font)
+        }
+    }
+
+    /// The reader's fonts have no small-caps glyphs and the system drops the feature silently, so lowercase
+    /// letters become smaller capitals, as browsers do. A letter whose capital has another length stays.
+    private static func synthesizeSmallCaps(in attr: NSMutableAttributedString, range: NSRange, font: PlatformFont) {
+        let text = attr.string as NSString
+        #if canImport(UIKit)
+        let small: PlatformFont? = PlatformFont(descriptor: font.fontDescriptor, size: font.pointSize * 0.8)
+        #else
+        let small = PlatformFont(descriptor: font.fontDescriptor, size: font.pointSize * 0.8)
+        #endif
+        guard let small else { return }
+        var location = range.location
+        while location < NSMaxRange(range) {
+            let character = text.rangeOfComposedCharacterSequence(at: location)
+            let letter = text.substring(with: character)
+            let capital = letter.uppercased()
+            if capital != letter, capital.utf16.count == character.length {
+                attr.replaceCharacters(in: character, with: capital)
+                attr.addAttribute(.font, value: small, range: character)
+            }
+            location = NSMaxRange(character)
+        }
+    }
+
     private static func mutateFont(
         _ base: PlatformFont,
         family: PlatformFont?,
