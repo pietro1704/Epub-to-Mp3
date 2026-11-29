@@ -79,6 +79,37 @@ pub fn mp3_needs_finalization(path: &Path) -> Result<bool, AudioError> {
     Ok(!counts.is_some_and(|counts| counts.declares_extent(end - start)))
 }
 
+/// Drop a leading Info/Xing frame: a streamed chunk is part of a longer stream, so its own
+/// duration header would declare only that chunk and end playback early on ExoPlayer.
+pub fn strip_duration_header(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    use std::borrow::Cow;
+    let start = if bytes.starts_with(b"ID3") && bytes.len() >= 10 {
+        let size = bytes[6..10]
+            .iter()
+            .fold(0usize, |total, byte| total << 7 | usize::from(byte & 0x7f));
+        10 + size
+    } else {
+        0
+    };
+    let Some(head) = bytes.get(start..start + 4) else {
+        return Cow::Borrowed(bytes);
+    };
+    let Ok(header) = rusty_mp3::header::FrameHeader::parse(head.try_into().unwrap()) else {
+        return Cow::Borrowed(bytes);
+    };
+    let length = header.frame_size();
+    let tag = start + 4 + header.side_info_len();
+    let marker = |at: usize| bytes.get(at..at + 4);
+    let metadata = matches!(marker(tag), Some(b"Info" | b"Xing"))
+        || header.crc_protected && matches!(marker(tag + 2), Some(b"Info" | b"Xing"));
+    if metadata && bytes.len() >= start + length {
+        // Outer tags (such as the speech alignment) stay; only the Info frame goes.
+        Cow::Owned([&bytes[..start], &bytes[start + length..]].concat())
+    } else {
+        Cow::Borrowed(bytes)
+    }
+}
+
 /// Preserve audio frame payloads and outer tags, replacing per-segment duration
 /// headers with a single aggregate Xing header. Publication is atomic; invalid
 /// input never replaces the retained file. No external encoder is required.
@@ -278,6 +309,25 @@ fn join_mp3_segments_in(
 mod tests {
     use super::*;
     const AUDIO: &[u8] = include_bytes!("../../../../tests/fixtures/audio/mono-24000-48k-info.mp3");
+
+    /// A streamed chunk is one piece of a longer stream. Its own Info/Xing frame declares only
+    /// that piece's frame count, which makes Android's ExoPlayer end playback after the first
+    /// chunk (the A8 "stuck in state=2" defect).
+    #[test]
+    fn a_streamed_chunk_carries_no_duration_header_of_its_own() {
+        let first = rusty_mp3::header::FrameHeader::parse(AUDIO[..4].try_into().unwrap()).unwrap();
+        let stripped = strip_duration_header(AUDIO);
+        assert_eq!(&*stripped, &AUDIO[first.frame_size()..]);
+        // Already header-free audio and non-MPEG bytes pass through unchanged.
+        assert_eq!(strip_duration_header(&stripped), stripped);
+        // An outer ID3 tag is kept: only the Info frame after it goes.
+        let tagged = [b"ID3\x03\0\0\0\0\0\x04".as_slice(), b"tag!", AUDIO].concat();
+        assert_eq!(
+            &*strip_duration_header(&tagged),
+            &[&tagged[..14], &AUDIO[first.frame_size()..]].concat()
+        );
+        assert_eq!(&*strip_duration_header(b"RIFF....WAVE"), b"RIFF....WAVE");
+    }
 
     #[test]
     fn aggregate_headers_cover_every_audio_frame_without_reencoding() {
