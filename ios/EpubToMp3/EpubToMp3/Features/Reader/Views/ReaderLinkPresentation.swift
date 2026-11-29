@@ -54,7 +54,8 @@ final class ReaderLinkPresentation {
                 composition.view.layoutIfNeeded()
                 if target.fragment == nil {
                     composition.scrollView.setContentOffset(.zero, animated: false)
-                } else if let range = ReaderAnchorRange.uniqueRange(preview: body.string,
+                } else if let range = ReaderAnchorRange.anchoredRange(preview: body.string,
+                    marked: markedText(of: target, in: chapter), marker: EpubAnchorFragment.marker,
                     in: composition.textView.attributedText?.string ?? ""), composition.textViewport.reveal(range) {
                     // The viewport owns canonical paginated navigation.
                 } else {
@@ -79,6 +80,12 @@ final class ReaderLinkPresentation {
             present(UINavigationController(rootViewController: sheet))
         } else { unavailable() }
         return false
+    }
+
+    private func markedText(of target: ReaderLinkResolver.InternalTarget, in chapter: EbookFulltext.Chapter) -> String? {
+        guard let fragment = target.fragment, let html = chapter.html else { return nil }
+        return EpubAnchorFragment.markedDocument(identifier: fragment, in: html)
+            .flatMap { render($0, chapter: chapter)?.string }
     }
 
     private func render(_ html: String?, chapter: EbookFulltext.Chapter) -> NSAttributedString? {

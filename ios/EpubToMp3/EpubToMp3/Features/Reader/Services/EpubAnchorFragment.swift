@@ -3,7 +3,21 @@ import Foundation
 /// Selects an EPUB element without treating nested closing tags as its boundary.
 /// Malformed or ambiguous documents fail closed; no external entities are read.
 enum EpubAnchorFragment {
+    /// Private-use characters: they survive rendering and never occur in book text.
+    static let marker = "\u{E000}\u{E001}"
+
     static func html(identifier: String, in html: String) -> String? {
+        selection(identifier: identifier, in: html)?.target.html
+    }
+
+    /// The whole document with `marker` at the start of the element that `html(identifier:in:)` selects.
+    static func markedDocument(identifier: String, in html: String) -> String? {
+        guard let selection = selection(identifier: identifier, in: html) else { return nil }
+        selection.target.contents.insert(.text(marker), at: 0)
+        return selection.root.contents.map(\.html).joined()
+    }
+
+    private static func selection(identifier: String, in html: String) -> (root: Node, target: Node)? {
         guard !identifier.isEmpty, html.utf8.count <= 2 * 1024 * 1024 else { return nil }
         var source = html.replacingOccurrences(of: #"(?is)<\?xml.*?\?>|<!DOCTYPE[^>]*>"#,
             with: "", options: .regularExpression)
@@ -21,17 +35,17 @@ enum EpubAnchorFragment {
         guard matches.count == 1, let target = matches.first else { return nil }
         if target.name == "a", let parent = target.parent,
            !["reader-root", "html", "body"].contains(parent.name),
-           !parent.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return parent.html }
-        if !target.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return target.html }
+           !parent.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return capture.root.map { ($0, parent) } }
+        if !target.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return capture.root.map { ($0, target) } }
         // Empty named anchors locate their surrounding block or next readable sibling.
         guard let parent = target.parent else { return nil }
         if !["reader-root", "html", "body"].contains(parent.name), !parent.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return parent.html
+            return capture.root.map { ($0, parent) }
         }
         guard let index = parent.children.firstIndex(where: { $0 === target }) else { return nil }
         return parent.children.dropFirst(index + 1).first {
             !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }?.html
+        }.flatMap { node in capture.root.map { ($0, node) } }
     }
 
     private final class Node {
@@ -39,13 +53,21 @@ enum EpubAnchorFragment {
         let attributes: [String: String]
         weak var parent: Node?
         var contents: [Content] = []
-        enum Content { case text(String), element(Node) }
+        enum Content {
+            case text(String), element(Node)
+            var html: String {
+                switch self {
+                case .text(let value): return Node.escape(value)
+                case .element(let node): return node.html
+                }
+            }
+        }
         init(name: String, attributes: [String: String]) { self.name = name; self.attributes = attributes }
         var children: [Node] { contents.compactMap { if case .element(let node) = $0 { return node }; return nil } }
         var text: String { contents.map { switch $0 { case .text(let value): return value; case .element(let node): return node.text } }.joined() }
         var html: String {
             let attributes = attributes.sorted { $0.key < $1.key }.map { " \($0.key)=\"\(Self.escape($0.value))\"" }.joined()
-            let body = contents.map { switch $0 { case .text(let value): return Self.escape(value); case .element(let node): return node.html } }.joined()
+            let body = contents.map(\.html).joined()
             return "<\(name)\(attributes)>\(body)</\(name)>"
         }
         func matches(_ identifier: String) -> [Node] {
@@ -53,7 +75,7 @@ enum EpubAnchorFragment {
                 || (name == "a" && attributes["name"] == identifier)
             return (own ? [self] : []) + children.flatMap { $0.matches(identifier) }
         }
-        private static func escape(_ value: String) -> String {
+        static func escape(_ value: String) -> String {
             value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
         }
