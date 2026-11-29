@@ -272,8 +272,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (_narration == null && !_loadingNarration) unawaited(_loadNarration());
     final map = _narration;
     if (map == null) return;
-    final at = map.chapters.indexWhere((c) => c.index == position.chapterIndex);
-    if (at < 0) return;
+    // A listening position names its chapter by place in the list; the parser's own numbers differ.
+    final at = position.chapterIndex;
+    if (at < 0 || at >= map.chapters.length) return;
     final page = map.pageAt(
       chapterPosition: at,
       scalarOffset: position.textOffset,
@@ -286,7 +287,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     }
     if (page == null) return;
     final pairRequest = widget.narrationPairRequest?.call();
-    final rePair = pairRequest != null && pairRequest != _lastNarrationPairRequest;
+    final rePair =
+        pairRequest != null && pairRequest != _lastNarrationPairRequest;
     _lastNarrationPairRequest = pairRequest;
     // A manual turn stays in place while audio remains on the same page, until an explicit jump.
     if (!rePair && page == _narratedPage) return;
@@ -517,10 +519,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final isPlaying = playingNow != null;
     if (!mounted) return;
     if (paused != null) {
-      final at = map.chapters.indexWhere(
-        (c) => c.index == paused.position.chapterIndex,
-      );
-      final audioPage = at < 0
+      final at = paused.position.chapterIndex;
+      final audioPage = at < 0 || at >= map.chapters.length
           ? null
           : map.pageAt(
               chapterPosition: at,
@@ -541,10 +541,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       }
     }
     await widget.onListenFrom?.call(
-      ReaderListeningPosition(
-        map.chapters[here.chapterPosition].index,
-        here.scalarOffset,
-      ),
+      ReaderListeningPosition(here.chapterPosition, here.scalarOffset),
     );
   }
 
@@ -657,10 +654,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final here = map?.playbackAnchor(_page - 1);
     if (map == null || here == null) return;
     widget.onListeningPosition?.call(
-      ReaderListeningPosition(
-        map.chapters[here.chapterPosition].index,
-        here.scalarOffset,
-      ),
+      ReaderListeningPosition(here.chapterPosition, here.scalarOffset),
     );
   }
 

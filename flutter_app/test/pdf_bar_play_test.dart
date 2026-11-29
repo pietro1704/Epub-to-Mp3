@@ -1,4 +1,5 @@
 import 'support/fake_converter_core_json.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -28,7 +29,7 @@ void main() {
     final started = <ReaderListeningPosition>[];
     final calls = <String>[];
     PdfPausedAudio audio() =>
-        (position: ReaderListeningPosition(4, 4), time: '0:10');
+        (position: ReaderListeningPosition(0, 4), time: '0:10');
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
