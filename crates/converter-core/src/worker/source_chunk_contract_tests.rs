@@ -272,7 +272,19 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
         4,
         "The second playback reuses both cached segments"
     );
-    assert_eq!(original, chunks[..2].concat());
+    // Each streamed chunk is its segment without the Info frame that would end playback early
+    // on Android; the final artifact gets one aggregate header instead.
+    assert!(chunks
+        .iter()
+        .all(|chunk| !chunk.windows(4).any(|w| w == b"Info" || w == b"Xing")));
+    let id3 = 10
+        + original[6..10]
+            .iter()
+            .fold(0usize, |n, b| n << 7 | usize::from(b & 0x7f));
+    let info = rusty_mp3::header::FrameHeader::parse(original[id3..id3 + 4].try_into().unwrap())
+        .unwrap()
+        .frame_size();
+    assert_eq!(original.len(), chunks[..2].concat().len() + 2 * info);
     assert_eq!(chunks[..2], chunks[2..]);
     // Same speech for both segments: they differ only by the pause after each. The title
     // gets the heading pause and the body, which ends the chapter, the chapter-end pause.
