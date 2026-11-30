@@ -212,7 +212,17 @@ class AudioPlayerService extends AudioPlayerInterface
       }
       _chapterQueueURLs = urls;
       if (ended && firstNew < children.length) {
-        await _player.seek(Duration.zero, index: firstNew);
+        // Android answers a seek only once the target is ready, and a chapter still being
+        // synthesized gets ready only after this queue update returns: do not wait.
+        unawaited(
+          _player.seek(Duration.zero, index: firstNew).catchError((
+            Object error,
+          ) {
+            debugPrint(
+              'AudioPlayer: could not continue to the next chapter: $error',
+            );
+          }),
+        );
         unawaited(_player.play());
       }
       return;

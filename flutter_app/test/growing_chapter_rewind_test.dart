@@ -177,6 +177,7 @@ void main() {
         ])
         .timeout(const Duration(seconds: 2));
 
+    await settle();
     expect(native.currentIndex, 1);
   });
 }
