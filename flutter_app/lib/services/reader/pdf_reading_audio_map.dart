@@ -43,7 +43,7 @@ class _Page {
 /// repeated paragraph cannot resolve to an earlier occurrence; an unmatched page fails closed.
 /// Mirrors the Apple `PDFReadingAudioMap`.
 class PdfReadingAudioMap {
-  PdfReadingAudioMap(this.chapters, List<String> pageTexts) {
+  PdfReadingAudioMap(this.chapters, List<String> pageTexts, {this.skippedPages = 0}) {
     final placed = ConverterCoreJson.shared.pdfReadingMap({
       'chapters': [
         for (final chapter in chapters)
@@ -131,6 +131,7 @@ class PdfReadingAudioMap {
   static const _minimumGap = 8;
 
   final List<FulltextChapter> chapters;
+  final int skippedPages;
   final Map<int, _Page> _pages = {};
   final Set<int> _textless = {};
 
