@@ -67,7 +67,8 @@ final class SafeAreaCaptureUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
         attach(app, "02-chrome-hidden")
-        XCTAssertFalse(close.exists, "chrome hidden: the host navigation bar must be removed")
+        XCTAssertFalse(close.exists, "chrome hidden: the host navigation bar must be removed; probe: "
+            + app.staticTexts["reader.paginationProbe"].firstMatch.label)
 
         // Turn a page to persist reading progress. This triggers the host's
         // UserDefaults-driven render path that previously resurrected the
