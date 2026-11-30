@@ -77,9 +77,10 @@ class _BookReaderBody extends ConsumerWidget {
         }
         final source = player.chapters[queue].index;
         if (source < 0 || source >= book.chapters.length) return null;
-        final position = estimatedSentenceStart(
+        final position = queuedAudioSentenceStart(
           chapter: book.chapters[source],
           position: source,
+          audio: player.chapters[queue],
           seconds: player.positionSeconds,
           durationSeconds: player.durationSeconds,
         );

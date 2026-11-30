@@ -92,7 +92,9 @@ extension _InstantReaderTools on _InstantReaderViewState {
         () {
           final descriptor = _toolDescriptor(tool, chapter);
           return IconButton(
-            key: ValueKey(everyTool ? 'reader-tool-${tool.name}' : 'reader-recent-tool'),
+            key: ValueKey(
+              everyTool ? 'reader-tool-${tool.name}' : 'reader-recent-tool',
+            ),
             icon: Icon(descriptor.icon, color: color),
             tooltip: descriptor.label,
             onPressed: descriptor.run,
@@ -166,9 +168,10 @@ extension _InstantReaderTools on _InstantReaderViewState {
           measured: measured,
           liveSentenceId: shown ? _liveSentenceId : null,
         ) ??
-        estimatedSentenceStart(
+        queuedAudioSentenceStart(
           chapter: chapter,
           position: sourceIndex,
+          audio: player.chapters[queueIndex],
           seconds: seconds,
           durationSeconds: player.durationSeconds,
         );

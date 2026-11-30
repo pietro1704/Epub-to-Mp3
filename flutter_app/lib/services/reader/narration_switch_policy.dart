@@ -1,6 +1,7 @@
 import 'dart:ui' show TextRange;
 
 import '../../models/ebook_fulltext.dart';
+import '../../models/job_snapshot.dart';
 import '../../models/reader_listening_position.dart';
 
 /// Where a new listening job starts after the narration model changes, or
@@ -81,6 +82,7 @@ ReaderListeningPosition? estimatedSentenceStart({
   required int position,
   required double seconds,
   required double durationSeconds,
+  int textOffset = 0,
 }) {
   if (!seconds.isFinite ||
       !durationSeconds.isFinite ||
@@ -91,7 +93,10 @@ ReaderListeningPosition? estimatedSentenceStart({
   final spans = chapter.splitSentences();
   if (spans.isEmpty) return null;
   final total = spans.last.endChar;
-  final target = (total * (seconds / durationSeconds).clamp(0.0, 0.999)).floor();
+  final from = textOffset.clamp(0, total);
+  final target =
+      from +
+      ((total - from) * (seconds / durationSeconds).clamp(0.0, 0.999)).floor();
   var chosen = spans.first;
   for (final span in spans) {
     if (span.startChar > target) break;
@@ -155,11 +160,40 @@ int _displayScalarForSource(String source, int sourceOffset) {
   final raw = source.runes.toList();
   var display = 0;
   for (var index = 0; index < raw.length && index < sourceOffset; index++) {
-    if (raw[index] == 0x0D && index + 1 < raw.length && raw[index + 1] == 0x0A) {
+    if (raw[index] == 0x0D &&
+        index + 1 < raw.length &&
+        raw[index + 1] == 0x0A) {
       continue;
     }
     display++;
     if (raw[index] == 0xFFFE) display++;
   }
   return display;
+}
+
+/// [estimatedSentenceStart] for the queued chapter [audio]. Its audio narrates the
+/// text from [ChapterProgress.textOffset] on. While it is still being synthesized
+/// the player measures nothing, or only the part produced so far, so the length
+/// comes from the text left to narrate.
+ReaderListeningPosition? queuedAudioSentenceStart({
+  required FulltextChapter chapter,
+  required int position,
+  required ChapterProgress audio,
+  required double seconds,
+  required double durationSeconds,
+}) {
+  final textOffset = audio.textOffset ?? 0;
+  var duration = durationSeconds;
+  if (audio.status == 'running' || duration <= 0) {
+    final chars = (audio.chars ?? chapter.text.runes.length) - textOffset;
+    final estimate = chars / kSpeechScalarsPerSecond;
+    if (estimate > duration) duration = estimate;
+  }
+  return estimatedSentenceStart(
+    chapter: chapter,
+    position: position,
+    seconds: seconds,
+    durationSeconds: duration,
+    textOffset: textOffset,
+  );
 }
