@@ -20,7 +20,7 @@ void main() {
         },
     ];
     await File('${dir.path}/book1.json').writeAsString(
-      jsonEncode({'jobId': 'j', 'chapters': chapters, 'readerContentVersion': 2}),
+      jsonEncode({'jobId': 'j', 'chapters': chapters, 'readerContentVersion': 3}),
     );
 
     final clock = Stopwatch()..start();

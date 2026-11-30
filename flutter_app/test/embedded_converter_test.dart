@@ -230,6 +230,7 @@ void main() {
               'outputPath': '/tmp/chapter-4',
               'chapterStart': 4,
               'chapterEnd': 4,
+              'perFile': true,
             });
             return jsonEncode({
               'audioPath': '/tmp/chapter-4/audio.mp3',

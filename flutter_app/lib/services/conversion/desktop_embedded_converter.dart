@@ -47,7 +47,8 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
         ManualTtsModelCatalog,
         BackgroundPacingCapable,
         PositionedChapterConverter,
-        NarrationPlanCapable {
+        NarrationPlanCapable,
+        FoldedLayoutParser {
   DesktopEmbeddedConverter({ffi.DynamicLibrary? library, String? libraryPath})
     : _libraryPath = libraryPath ?? _resolveLibraryPath(),
       _workerLibraryAvailable = library == null || libraryPath != null,
@@ -55,7 +56,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
           library ??
           ffi.DynamicLibrary.open(libraryPath ?? _resolveLibraryPath()) {
     _open = _library.lookupFunction<_OpenNative, _OpenDart>(
-      'converter_session_open',
+      'converter_session_open_per_file_v1',
     );
     _metadata = _library.lookupFunction<_MetadataNative, _MetadataDart>(
       'converter_session_metadata_json',
@@ -374,11 +375,17 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
 
   T _withSession<T>(
     String path,
-    T Function(ffi.Pointer<_NativeSession>) action,
-  ) {
+    T Function(ffi.Pointer<_NativeSession>) action, {
+    bool folded = false,
+  }) {
+    final open = folded
+        ? _library.lookupFunction<_OpenNative, _OpenDart>(
+            'converter_session_open',
+          )
+        : _open;
     final pathPtr = path.toNativeUtf8();
     try {
-      final session = _open(pathPtr);
+      final session = open(pathPtr);
       if (session == ffi.nullptr) {
         throw EmbeddedConversionFailure('RUST_OPEN_FAILED', _error());
       }
@@ -422,7 +429,16 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     );
   }
 
-  EbookFulltext _parseSync(String inputPath, String jobId) {
+  @override
+  Future<EbookFulltext> parseFolded({required String inputPath}) {
+    _requireWorkerLibrary();
+    final libraryPath = _libraryPath;
+    return _enqueueWorker(
+      () => runDesktopParseWorker(libraryPath, inputPath, '', folded: true),
+    );
+  }
+
+  EbookFulltext _parseSync(String inputPath, String jobId, bool folded) {
     return _withSession(inputPath, (session) {
       final raw = _readString(_metadata(session));
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -430,7 +446,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
       return EbookFulltext.fromJson(
         EpubReaderResources.enrichSync(decoded, inputPath),
       );
-    });
+    }, folded: folded);
   }
 
   @override

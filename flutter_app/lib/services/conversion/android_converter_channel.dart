@@ -31,7 +31,8 @@ class AndroidEmbeddedConverter
         EmbeddedConverter,
         StreamingChapterConverter,
         PositionedChapterConverter,
-        CancellableEmbeddedConverter {
+        CancellableEmbeddedConverter,
+        FoldedLayoutParser {
   AndroidEmbeddedConverter({
     MethodChannel? channel,
     Stream<dynamic>? chunkEvents,
@@ -179,6 +180,7 @@ class AndroidEmbeddedConverter
       }
       checkActive();
       final raw = await _channel.invokeMethod<String>('convert', {
+        'perFile': true,
         'inputPath': inputPath,
         'outputPath': outputPath,
         'optionsJson': ?optionsJson,
@@ -275,6 +277,16 @@ class AndroidEmbeddedConverter
   Future<EbookFulltext> parse({
     required String inputPath,
     String jobId = '',
+  }) => _parse(inputPath, jobId, perFile: true);
+
+  @override
+  Future<EbookFulltext> parseFolded({required String inputPath}) =>
+      _parse(inputPath, '', perFile: false);
+
+  Future<EbookFulltext> _parse(
+    String inputPath,
+    String jobId, {
+    required bool perFile,
   }) async {
     try {
       await ensureRuntimeLoaded();
@@ -291,6 +303,7 @@ class AndroidEmbeddedConverter
       final raw = await _channel.invokeMethod<String>('parse', {
         'inputPath': inputPath,
         'jobId': jobId,
+        'perFile': perFile,
       });
       if (raw == null || raw.isEmpty) {
         throw PlatformException(
@@ -335,6 +348,7 @@ class AndroidEmbeddedConverter
         'AndroidEmbeddedConverter: invoking native convert input=$inputPath output=$outputPath',
       );
       final result = await _channel.invokeMethod<String>('convert', {
+        'perFile': true,
         'inputPath': inputPath,
         'outputPath': outputPath,
         'optionsJson': ?optionsJson,
@@ -391,6 +405,7 @@ class AndroidEmbeddedConverter
     try {
       await ensureRuntimeLoaded();
       final raw = await _channel.invokeMethod<String>('convert', {
+        'perFile': true,
         'inputPath': inputPath,
         'outputPath': outputPath,
         'optionsJson': ?optionsJson,

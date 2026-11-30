@@ -21,9 +21,9 @@ import '../../models/ebook_fulltext.dart';
 import 'rebuildable_cache_policy.dart';
 
 class LocalFulltextCache {
-  /// Bumped when the payload gains fields (2: chapter footnotes), so older
-  /// entries are rebuilt instead of hiding the new data.
-  static const _contentVersion = 2;
+  /// Bumped when the payload changes (2: chapter footnotes; 3: one chapter per
+  /// EPUB file), so older entries are rebuilt.
+  static const _contentVersion = 3;
 
   LocalFulltextCache({
     Future<Directory> Function()? directoryProvider,

@@ -63,6 +63,7 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
             .read(embeddedConverterProvider)
             .parse(inputPath: path, jobId: loadingForBookId);
         if (!mounted || !_loadGuard.isCurrent(gen)) return;
+        await _switchLayout(loadingForBookId, path, fulltext);
         await cache.save(fulltext, loadingForBookId);
         if (!mounted || !_loadGuard.isCurrent(gen)) return;
         setState(() {
@@ -105,6 +106,7 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
           .read(embeddedConverterProvider)
           .parse(inputPath: filePath, jobId: loadingForBookId);
       if (!mounted || !_loadGuard.isCurrent(gen)) return;
+      await _switchLayout(loadingForBookId, filePath, fulltext);
       await cache.save(fulltext, loadingForBookId);
       if (!mounted || !_loadGuard.isCurrent(gen)) return;
       setState(() {
@@ -122,6 +124,19 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
       _cancelReaderJourney();
     }
   }
+
+  Future<void> _switchLayout(
+    String bookId,
+    String path,
+    EbookFulltext fulltext,
+  ) => switchChapterLayout(
+    bookId: bookId,
+    inputPath: path,
+    converter: ref.read(embeddedConverterProvider),
+    prefs: ref.read(sharedPrefsProvider),
+    bookmarks: ref.read(bookmarkStoreProvider),
+    perFile: fulltext,
+  );
 
   void _completeReaderJourney() {
     final id = _readerJourneyId;
