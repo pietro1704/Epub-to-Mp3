@@ -1786,6 +1786,12 @@ abstract class AppLocalizations {
   /// **'{percent}% · ch. {current} of {total}'**
   String libraryMetaProgress(int percent, int current, int total);
 
+  /// No description provided for @libraryMetaPageProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% · p. {current} of {total}'**
+  String libraryMetaPageProgress(int percent, int current, int total);
+
   /// No description provided for @libraryMetaAudioNone.
   ///
   /// In en, this message translates to:

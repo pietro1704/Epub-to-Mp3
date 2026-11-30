@@ -323,6 +323,7 @@
   "readerRemoveHighlight": "Eliminar resaltado",
   "readerPassageLanguage": "Idioma del pasaje",
   "libraryMetaProgress": "{percent}% · cap. {current} de {total}",
+  "libraryMetaPageProgress": "{percent}% · pág. {current} de {total}",
   "libraryMetaAudioNone": "Sin convertir",
   "libraryMetaAudioPartial": "Audio {done} de {total}",
   "libraryMetaAudioComplete": "Audio completo",

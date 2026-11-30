@@ -18,6 +18,7 @@ import '../l10n/app_localizations.dart';
 import '../models/book_entity.dart';
 import '../services/conversion/epub_metadata_reader.dart';
 import '../services/conversion/library_shelf_reader.dart';
+import '../services/conversion/local_conversion_record.dart';
 import '../services/linux_book_import.dart';
 import '../services/storage/library_store.dart';
 import '../state/providers.dart';
@@ -29,6 +30,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'library_columns.dart';
 import 'book_language_sheet.dart';
 import '../features/library/library_book_facts.dart';
+import '../features/library/library_measurements.dart';
+import '../models/language_names.dart';
+import 'pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 
 part 'library_book_tile.dart';
 part 'library_filter_controls.dart';
@@ -43,11 +47,38 @@ final libraryBookFactsProvider =
           .watch(localConversionJobStoreProvider)
           .loadHistory();
       final job = history.jobs.where((j) => j.bookId == book.id).firstOrNull;
+      final resume = ref.watch(resumeStoreProvider).loadBookPosition(book.id);
+      final corrected = ref
+          .watch(bookLanguageCorrectionsProvider)
+          .decision(book.id)
+          .bookLanguage;
+      final language = ref
+          .watch(bookLanguageCacheProvider)
+          .knownPrimaryLanguage(book.id, corrected: corrected);
+      final isPdf = isPdfFilePath(book.filePath);
+      final pdfPage = isPdf
+          ? PdfPageStore(ref.watch(sharedPrefsProvider)).savedPage(book.id)
+          : null;
+      final measurements = ref.watch(libraryMeasurementsProvider);
+      final pageCount = isPdf
+          ? await measurements.pageCount(book.filePath)
+          : null;
+      final finished = [
+        for (final chapter in job?.chapters ?? const <LocalConversionChapter>[])
+          if (chapter.status == 'completed') chapter.outputPath,
+      ];
+      final audioSeconds = finished.contains(null)
+          ? null
+          : await measurements.audioSeconds(finished.cast<String>());
       return LibraryBookFacts.of(
         book,
         fulltext: fulltext,
         job: job,
-        resume: ref.watch(resumeStoreProvider).loadBookPosition(book.id),
+        resume: resume,
+        pageCount: pageCount,
+        pdfPage: pdfPage,
+        languageCode: language,
+        audioSeconds: audioSeconds,
       );
     });
 

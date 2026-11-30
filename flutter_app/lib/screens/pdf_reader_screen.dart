@@ -44,6 +44,9 @@ class PdfPageStore {
 
   int loadPage(String bookId) => _prefs.getInt('$_prefix$bookId') ?? 1;
 
+  /// The page the reader last showed; null for a PDF that was never opened.
+  int? savedPage(String bookId) => _prefs.getInt('$_prefix$bookId');
+
   Future<void> savePage(String bookId, int page) async {
     await _prefs.setInt('$_prefix$bookId', page.clamp(1, 1 << 30));
   }

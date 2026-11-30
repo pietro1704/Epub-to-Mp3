@@ -107,4 +107,39 @@ void main() {
     );
     expect(find.textContaining('Not converted'), findsOneWidget);
   });
+
+  testWidgets('a PDF card shows its pages, saved page and language', (
+    tester,
+  ) async {
+    final facts = LibraryBookFacts.of(
+      _book('/x/livro.pdf'),
+      fulltext: _text(3),
+      resume: (chapter: 0, seconds: 0),
+      pageCount: 120,
+      pdfPage: 30,
+      languageCode: 'pt',
+    );
+    await tester.pumpWidget(_tile(facts, const Locale('pt')));
+    expect(find.text('PDF · 120 páginas · Português'), findsOneWidget);
+    expect(find.text('25% · pág. 30 de 120'), findsOneWidget);
+  });
+
+  testWidgets('a PDF without a page count never calls its chapters pages', (
+    tester,
+  ) async {
+    final facts = LibraryBookFacts.of(_book('/x/livro.pdf'), fulltext: _text(3));
+    await tester.pumpWidget(_tile(facts, const Locale('pt')));
+    expect(find.text('PDF'), findsOneWidget);
+    expect(find.textContaining('3 páginas'), findsNothing);
+  });
+
+  testWidgets('converted audio shows how long it is', (tester) async {
+    final facts = LibraryBookFacts.of(
+      _book('/x/livro.epub'),
+      job: _job(3, 3),
+      audioSeconds: 3900,
+    );
+    await tester.pumpWidget(_tile(facts, const Locale('pt')));
+    expect(find.text('Áudio completo · 1 h 5 min'), findsOneWidget);
+  });
 }

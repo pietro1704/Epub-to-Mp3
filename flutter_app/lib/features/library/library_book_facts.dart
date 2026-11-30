@@ -17,14 +17,30 @@ class LibraryBookFacts {
     this.audioTotal = 0,
     this.date,
     this.dateIsLastRead = false,
+    this.pageCount,
+    this.pdfPage,
+    this.languageCode,
+    this.audioSeconds,
   });
 
   /// `PDF` or `EPUB`.
   final String format;
   final bool isPdf;
 
-  /// Chapters of an EPUB; for a PDF without an outline each chapter is one page.
+  /// Chapters of the parsed text; for a PDF these are not its pages.
   final int? chapterCount;
+
+  /// Pages of a PDF file; null when it could not be read.
+  final int? pageCount;
+
+  /// 1-based PDF page the reader last showed.
+  final int? pdfPage;
+
+  /// Main language of the book, from Rust's analysis or the user's correction.
+  final String? languageCode;
+
+  /// Length of the finished audio; null unless every finished chapter was measured.
+  final double? audioSeconds;
 
   /// 1-based chapter the reader last stopped in.
   final int? resumeChapter;
@@ -34,12 +50,22 @@ class LibraryBookFacts {
   final DateTime? date;
   final bool dateIsLastRead;
 
-  /// Share of chapters finished before the current one, 0-100.
+  /// How many pages (PDF) or chapters the book has, when known.
+  int? get unitCount => isPdf ? pageCount : chapterCount;
+
+  /// 1-based page (PDF) or chapter the reader is at.
+  int? get position => isPdf ? pdfPage : resumeChapter;
+
+  /// Share of the book read, 0-100: pages up to the saved one for a PDF, otherwise
+  /// chapters finished before the current one.
   int? get progressPercent {
-    final total = chapterCount;
-    final current = resumeChapter;
-    if (total == null || total <= 0 || current == null) return null;
-    return (((current - 1) * 100) / total).round().clamp(0, 100);
+    final total = unitCount;
+    final current = position;
+    if (total == null || total <= 0 || current == null || current > total) {
+      return null;
+    }
+    final read = isPdf ? current : current - 1;
+    return ((read * 100) / total).round().clamp(0, 100);
   }
 
   static LibraryBookFacts of(
@@ -47,6 +73,10 @@ class LibraryBookFacts {
     EbookFulltext? fulltext,
     LocalConversionJob? job,
     ({int chapter, double seconds})? resume,
+    int? pageCount,
+    int? pdfPage,
+    String? languageCode,
+    double? audioSeconds,
   }) {
     final isPdf = book.filePath.toLowerCase().endsWith('.pdf');
     final chapters = job?.chapters ?? const <LocalConversionChapter>[];
@@ -65,6 +95,10 @@ class LibraryBookFacts {
       audioState: state,
       audioDone: done,
       audioTotal: chapters.length,
+      pageCount: pageCount,
+      pdfPage: pdfPage,
+      languageCode: languageCode,
+      audioSeconds: audioSeconds,
       date: lastRead ?? book.addedAt,
       dateIsLastRead: lastRead != null,
     );

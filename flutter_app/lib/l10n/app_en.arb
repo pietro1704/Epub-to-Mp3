@@ -331,6 +331,8 @@
   "readerPassageLanguage": "Passage language",
   "libraryMetaProgress": "{percent}% · ch. {current} of {total}",
   "@libraryMetaProgress": {"placeholders": {"percent": {"type": "int"}, "current": {"type": "int"}, "total": {"type": "int"}}},
+  "libraryMetaPageProgress": "{percent}% · p. {current} of {total}",
+  "@libraryMetaPageProgress": {"placeholders": {"percent": {"type": "int"}, "current": {"type": "int"}, "total": {"type": "int"}}},
   "libraryMetaAudioNone": "Not converted",
   "libraryMetaAudioPartial": "Audio {done} of {total}",
   "@libraryMetaAudioPartial": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},

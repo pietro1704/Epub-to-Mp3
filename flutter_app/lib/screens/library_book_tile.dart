@@ -294,19 +294,28 @@ class _FactsLines extends StatelessWidget {
   const _FactsLines({required this.facts});
   final LibraryBookFacts facts;
 
+  /// "12 min" or "1 h 5 min", written the same way in every supported language.
+  static String _duration(double seconds) {
+    final minutes = (seconds / 60).round().clamp(1, 1 << 30);
+    return minutes >= 60
+        ? '${minutes ~/ 60} h ${minutes % 60} min'
+        : '$minutes min';
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final style = Theme.of(context).textTheme.labelSmall
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    final count = facts.chapterCount;
+    final count = facts.unitCount;
+    final language = facts.languageCode;
     final size = count == null
         ? null
         : facts.isPdf
         ? t.libraryMetaPages(count)
         : t.libraryMetaChapters(count);
     final percent = facts.progressPercent;
-    final audio = switch (facts.audioState) {
+    final audioState = switch (facts.audioState) {
       LibraryAudioState.notConverted => t.libraryMetaAudioNone,
       LibraryAudioState.partial => t.libraryMetaAudioPartial(
         facts.audioDone,
@@ -314,13 +323,27 @@ class _FactsLines extends StatelessWidget {
       ),
       LibraryAudioState.complete => t.libraryMetaAudioComplete,
     };
+    final seconds = facts.audioSeconds;
+    final audio = [
+      audioState,
+      if (facts.audioState != LibraryAudioState.notConverted &&
+          seconds != null &&
+          seconds >= 1)
+        _duration(seconds),
+    ].join(' · ');
     final date = facts.date == null
         ? null
         : MaterialLocalizations.of(context).formatCompactDate(facts.date!);
     final lines = <String>[
-      [facts.format, ?size].join(' · '),
+      [
+        facts.format,
+        ?size,
+        if (language != null) languageEndonym(language.split('-').first),
+      ].join(' · '),
       if (percent != null && count != null)
-        t.libraryMetaProgress(percent, facts.resumeChapter!, count),
+        facts.isPdf
+            ? t.libraryMetaPageProgress(percent, facts.position!, count)
+            : t.libraryMetaProgress(percent, facts.position!, count),
       audio,
       if (date != null)
         facts.dateIsLastRead
