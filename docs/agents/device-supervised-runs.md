@@ -29,6 +29,7 @@ Map each new device failure to a row here so later runs apply the fix instead of
 | Swift 6 actor-isolation errors surface during the device build | Isolation mismatch not caught before the device step | Fix with a Mac or CI build first; the device run is not the compiler check |
 | Widget case cannot find the app icon or a widget gallery control | The app's widgets live in the Today View; walking the Home Screen is unnecessary | Run `testHomeWidgetsAreOnTheTodayView` (supervised case below) |
 | "Activation point invalid and no suggested hit points" on a SpringBoard element | `isHittable` on an element on another page records a failure on iOS 26 | Decide by the element's frame |
+| Every UI test fails at launch with `Bad CPU type in executable`, after xcodebuild warns `Using the first of multiple matching destinations` | The device offers `arm64e` and `arm64` destinations; `id=` alone picked `arm64e`, the products are `arm64` | Pass `-destination platform=iOS,arch=arm64,id=<device>` |
 
 ## Waiting for the phone
 `scripts/device-workflow.sh` never needs a human to say the phone is ready. Both waits are bounded by
