@@ -587,11 +587,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow configured secondary for this conversion';
 
   @override
-  String activeVoice(String name) {
-    return 'Active voice: $name';
-  }
-
-  @override
   String manualChapterProgress(int completed, int total) {
     return 'Chapters: $completed of $total';
   }
@@ -599,6 +594,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String manualCurrentChapter(int number) {
     return 'Converting chapter $number';
+  }
+
+  @override
+  String activeVoice(String name) {
+    return 'Active voice: $name';
   }
 
   @override
