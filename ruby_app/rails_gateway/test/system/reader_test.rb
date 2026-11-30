@@ -297,6 +297,17 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_equal [ [ "1", "Page 1", "page-1" ], [ "2", "Page 2", "page-2" ] ], chapters
   end
 
+  test "a PDF with a textless page says how many pages the narration skips" do
+    notice = "We skipped 1 PDF page without selectable text (cover, image, or blank page). We narrate the rest of the book."
+    visit root_path
+    assert_runtime_ready
+    attach_file "Book file (EPUB)", two_page_pdf(blank_page: true)
+    assert_selector ".book-queue__item[data-status=ready]", text: notice
+    click_button "Open reader"
+    assert_pdf_ready
+    assert_selector ".reader [role=status]", text: notice
+  end
+
   test "an attached PDF survives another test generating its own fixture" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf
@@ -539,16 +550,17 @@ class ReaderSystemTest < ApplicationSystemTestCase
   end
 
   # Chromium can read an attached file later, so each fixture needs its own path.
-  def two_page_pdf(box: "0 0 300 200")
+  def two_page_pdf(box: "0 0 300 200", blank_page: false)
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
-      "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+      "<< /Type /Pages /Kids [3 0 R 5 0 R#{" 8 0 R" if blank_page}] /Count #{blank_page ? 3 : 2} >>",
       "<< /Type /Page /Parent 2 0 R /MediaBox [#{box}] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
       pdf_text_stream("Primeira pagina do livro."),
       "<< /Type /Page /Parent 2 0 R /MediaBox [#{box}] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
       pdf_text_stream("Segunda pagina do livro."),
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
     ]
+    objects << "<< /Type /Page /Parent 2 0 R /MediaBox [#{box}] >>" if blank_page
     body = +"%PDF-1.4\n"
     offsets = objects.each_with_index.map do |object, index|
       body.bytesize.tap { body << "#{index + 1} 0 obj\n#{object}\nendobj\n" }

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
@@ -6,7 +7,7 @@ export default class extends Controller {
   static outlets = [ "narration-policy" ]
   static values = {
     uploading: String, ready: String, failed: String, idle: String, busy: String, missing: String,
-    oversized: String, unsupported: String, sampleFailed: String,
+    oversized: String, unsupported: String, sampleFailed: String, skippedOne: String, skippedOther: String,
   }
 
   connect() {
@@ -158,6 +159,9 @@ export default class extends Controller {
       text("author", book.document?.bookAuthor ?? "")
       text("size", `${(book.file.size / 1024 / 1024).toFixed(2)} MB`)
       text("status", book.status === "ready" ? this.readyValue : book.status === "error" ? this.failedValue : this.uploadingValue)
+      const skipped = skippedPagesNotice(book.document?.skippedPages, this.skippedOneValue, this.skippedOtherValue)
+      text("skipped", skipped)
+      row.querySelector("[data-field=skipped]").hidden = !skipped
       text("error", book.error ?? "")
       row.querySelector("[data-field=error]").hidden = !book.error
       row.querySelector("[data-action='book-picker#up']").disabled = index === 0

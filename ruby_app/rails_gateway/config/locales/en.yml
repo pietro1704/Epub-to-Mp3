@@ -61,6 +61,9 @@ en:
     addFolderButton: "Add entire folder"
     autoUploadPending: "Inspecting book…"
     autoUploadReady: "Metadata detected. Ready."
+    pdfPagesSkipped:
+      one: "We skipped 1 PDF page without selectable text (cover, image, or blank page). We narrate the rest of the book."
+      other: "We skipped {count} PDF pages without selectable text (cover, images, or blank pages). We narrate the rest of the book."
     inspectionFailed: "Unable to inspect this book."
     errorNoFile: "Choose an EPUB file before converting."
     errorFileTooLarge: "File exceeds the 100 MB limit."

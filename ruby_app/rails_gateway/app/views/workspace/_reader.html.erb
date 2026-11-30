@@ -6,6 +6,8 @@
          data-reader-manual-value="<%= t('status.readerFollowAudioOff') %>"
          data-reader-stylesheet-value="<%= asset_path('reader_content.css') %>"
          data-reader-pdf-worker-value="<%= asset_path('vendor/pdfjs/pdf.worker.min.js') %>"
+         data-reader-skipped-one-value="<%= t('form.pdfPagesSkipped.one') %>"
+         data-reader-skipped-other-value="<%= t('form.pdfPagesSkipped.other') %>"
          data-reader-ocr-offer-value="<%= t('status.readerOcrOffer') %>"
          data-reader-ocr-download-value="<%= t('status.readerOcrDownload') %>"
          data-reader-ocr-recognize-value="<%= t('status.readerOcrRecognize') %>"
@@ -59,6 +61,7 @@
         </div>
         <p role="status" data-reader-target="listenPreparing" hidden><%= t('status.readerListenPreparing') %></p>
         <p role="status" data-reader-target="listenBusy" hidden><%= t('status.readerListenBusy') %></p>
+        <p role="status" data-reader-target="skippedPages" hidden></p>
         <p role="status" data-reader-target="pdfUnavailable" hidden><%= t('status.readerPdfAudioUnavailable') %></p>
       </div>
       <div class="reader__layout">

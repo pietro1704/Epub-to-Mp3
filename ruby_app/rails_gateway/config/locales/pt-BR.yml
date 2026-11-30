@@ -61,6 +61,9 @@ pt-BR:
     addFolderButton: "Adicionar pasta inteira"
     autoUploadPending: "Inspecionando livro…"
     autoUploadReady: "Metadados detectados. Pronto."
+    pdfPagesSkipped:
+      one: "Pulamos 1 página do PDF sem texto selecionável (capa, imagem ou página em branco). Narramos o restante do livro."
+      other: "Pulamos {count} páginas do PDF sem texto selecionável (capa, imagens ou páginas em branco). Narramos o restante do livro."
     inspectionFailed: "Não foi possível inspecionar este livro."
     errorNoFile: "Escolha um arquivo EPUB antes de converter."
     errorFileTooLarge: "O arquivo excede o limite de 100 MB."
