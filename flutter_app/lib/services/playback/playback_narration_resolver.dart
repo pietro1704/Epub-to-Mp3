@@ -81,6 +81,13 @@ class BookLanguageCache {
     return result;
   }
 
+  /// [knownPrimaryLanguages] for one book; a correction counts even before any analysis.
+  String? knownPrimaryLanguage(String bookId, {String? corrected}) =>
+      primaryBookLanguage(
+        _stored(bookId)?.analysis ?? const BookLanguageAnalysis(languages: []),
+        corrected: corrected,
+      );
+
   String _stamp(String path) {
     final stat = File(path).statSync();
     return '${stat.size}-${stat.modified.millisecondsSinceEpoch}';

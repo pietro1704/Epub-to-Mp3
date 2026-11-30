@@ -965,6 +965,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String libraryMetaPageProgress(int percent, int current, int total) {
+    return '$percent% · pág. $current de $total';
+  }
+
+  @override
   String get libraryMetaAudioNone => 'Sin convertir';
 
   @override
