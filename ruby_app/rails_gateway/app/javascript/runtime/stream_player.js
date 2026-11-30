@@ -194,7 +194,10 @@ export class StreamPlayer {
     this.chunks = manifest?.chunks ?? []
     if (this.pageText && this.segment === 0) {
       // Start on the first segment that begins on the page being read.
-      const onPage = this.chunks.find(entry => entry.text && this.pageText.includes(entry.text.trim().slice(0, 20)))
+      // Compared without spaces: markup joins list items and cells, and keeps &nbsp;.
+      const bare = (/** @type {string} */ value) => value.replace(/\s+/g, "")
+      const shown = bare(this.pageText)
+      const onPage = this.chunks.find(entry => entry.text?.trim() && shown.includes(bare(entry.text).slice(0, 20)))
       if (onPage) { this.segment = onPage.index; this.bookmark() }
     }
     this.pageText = ""
