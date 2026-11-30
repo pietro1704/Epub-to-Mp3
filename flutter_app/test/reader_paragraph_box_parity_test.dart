@@ -88,4 +88,47 @@ void main() {
       );
     }
   });
+
+  // The Apple fixtures. Each pair is the left and right inset in logical pixels (Apple points) added to
+  // `First.` and `Second.`.
+  testWidgets('the Apple paragraph box fixtures', (tester) async {
+    const html = '<div class="poem"><p>First.</p></div><p>Second.</p>';
+    Future<List<(double, double)>> boxes(String css) async {
+      await _show(tester, html, css);
+      return [
+        for (final text in ['First.', 'Second.'])
+          () {
+            final finder = find.textContaining(text, findRichText: true).last;
+            final left = tester.getTopLeft(finder).dx;
+            final box = tester.renderObject<RenderBox>(finder);
+            return (left, left + box.size.width);
+          }(),
+      ];
+    }
+
+    final plain = await boxes('');
+    for (final (css, expected) in [
+      ('p{margin-right:24pt}', [(0, 24), (0, 24)]),
+      ('p{margin:0 24pt 0 0}', [(0, 24), (0, 24)]),
+      ('p{margin:0 24pt}', [(24, 24), (24, 24)]),
+      ('.poem{margin-right:12pt} p{margin-right:24pt}', [(0, 36), (0, 24)]),
+      ('p{padding-left:24pt}', [(24, 0), (24, 0)]),
+      ('.poem{padding-left:24pt} p{margin-left:8pt}', [(32, 0), (8, 0)]),
+      ('.poem{padding:0 0 0 24pt}', [(24, 0), (0, 0)]),
+    ]) {
+      final shown = await boxes(css);
+      final insets = [
+        for (var i = 0; i < 2; i++) ...[
+          (shown[i].$1 - plain[i].$1),
+          (plain[i].$2 - shown[i].$2),
+        ],
+      ];
+      final wanted = [
+        for (final (left, right) in expected) ...[left, right],
+      ];
+      for (var i = 0; i < 4; i++) {
+        expect(insets[i], closeTo(wanted[i], 0.5), reason: '$css $insets');
+      }
+    }
+  });
 }
