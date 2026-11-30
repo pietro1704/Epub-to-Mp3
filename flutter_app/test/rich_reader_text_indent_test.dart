@@ -97,7 +97,7 @@ List<(int?, int?)> _positions(WidgetTester tester) {
           (s) => identical(s.render, paragraph),
         );
         return (
-          geometry.sourceOffsetAt(mapped.origin.dy + 1),
+          geometry.sourceOffsetAt(mapped.bounds.top + 1),
           geometry.sourceOffsetForContentOffset(segment.start),
         );
       }(),
