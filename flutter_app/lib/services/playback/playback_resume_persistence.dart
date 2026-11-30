@@ -16,6 +16,16 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
   }) : _store = ResumeStore(preferences) {
     WidgetsBinding.instance.addObserver(this);
     _positionSubscription = _player.position.listen((_) {
+      // A chapter that is still growing ticks every 16 ms, and Android rewrites
+      // the whole preferences file per write: one write per tick starves every
+      // other save in the app. Pause and backgrounding still save at once.
+      if (_sinceTickSave.isRunning && _sinceTickSave.elapsed < _tickInterval) {
+        return;
+      }
+      if (!_player.isPlaying) return;
+      _sinceTickSave
+        ..reset()
+        ..start();
       unawaited(save());
     });
     _playingSubscription = _player.playing.listen((playing) {
@@ -29,6 +39,8 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   Future<void>? _pendingSave;
+  static const _tickInterval = Duration(seconds: 1);
+  final _sinceTickSave = Stopwatch();
 
   Future<void> save({bool force = false}) {
     if (!force && !_player.isPlaying) return Future<void>.value();

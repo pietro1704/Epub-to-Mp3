@@ -49,7 +49,8 @@ void main() {
     }
   }
 
-  int writesOf(String key) => platform.writes.where((k) => k.endsWith(key)).length;
+  int writesOf(String key) =>
+      platform.writes.where((k) => k.endsWith(key)).length;
 
   test('position ticks do not queue one resume write each', () async {
     final persistence = PlaybackResumePersistence(

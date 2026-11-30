@@ -106,8 +106,34 @@ class WidgetPlaybackSnapshotStore {
   final SharedPreferences _prefs;
   final DateTime Function() _now;
 
-  Future<void> save(WidgetPlaybackSnapshot snapshot, {DateTime? savedAt}) =>
-      _prefs.setString(key, jsonEncode(snapshot.toJson(savedAt: savedAt)));
+  WidgetPlaybackSnapshot? _written;
+  DateTime? _writtenAt;
+
+  /// Position alone is written at most once a second: the player publishes it
+  /// every 16 ms, and Android rewrites the whole preferences file per write.
+  Future<void> save(
+    WidgetPlaybackSnapshot snapshot, {
+    DateTime? savedAt,
+  }) async {
+    final now = _now();
+    final last = _written;
+    final at = _writtenAt;
+    if (savedAt == null &&
+        last != null &&
+        at != null &&
+        last.bookId == snapshot.bookId &&
+        last.title == snapshot.title &&
+        last.chapter == snapshot.chapter &&
+        last.duration == snapshot.duration &&
+        last.isPlaying == snapshot.isPlaying &&
+        !now.isBefore(at) &&
+        now.difference(at) < const Duration(seconds: 1)) {
+      return;
+    }
+    _written = snapshot;
+    _writtenAt = now;
+    await _prefs.setString(key, jsonEncode(snapshot.toJson(savedAt: savedAt)));
+  }
 
   Future<WidgetPlaybackSnapshot> load({
     Duration maxAge = const Duration(days: 30),
