@@ -15,6 +15,9 @@ class MockJustAudioPlatform extends JustAudioPlatform
   /// every seek waits for it.
   Completer<void>? seekGate;
 
+  /// The addresses of every progressive item handed to the platform player: what it would fetch.
+  final loadedUris = <Uri>[];
+
   /// The current item plays to its end.
   void finishItem() {
     for (final player in _players.values) {
@@ -80,6 +83,14 @@ class _MockPlayer extends AudioPlayerPlatform {
     );
   }
 
+  void _recordUris(AudioSourceMessage message) {
+    if (message is ConcatenatingAudioSourceMessage) {
+      message.children.forEach(_recordUris);
+    } else if (message is UriAudioSourceMessage) {
+      _platform.loadedUris.add(Uri.parse(message.uri));
+    }
+  }
+
   void finishItem() {
     _position = MockJustAudioPlatform.itemDuration;
     _state = ProcessingStateMessage.completed;
@@ -88,6 +99,7 @@ class _MockPlayer extends AudioPlayerPlatform {
 
   @override
   Future<LoadResponse> load(LoadRequest request) async {
+    _recordUris(request.audioSourceMessage);
     _index = request.initialIndex ?? 0;
     _position = request.initialPosition ?? Duration.zero;
     _state = ProcessingStateMessage.ready;
@@ -170,7 +182,10 @@ class _MockPlayer extends AudioPlayerPlatform {
   @override
   Future<ConcatenatingInsertAllResponse> concatenatingInsertAll(
     ConcatenatingInsertAllRequest request,
-  ) async => ConcatenatingInsertAllResponse();
+  ) async {
+    request.children.forEach(_recordUris);
+    return ConcatenatingInsertAllResponse();
+  }
 
   @override
   Future<ConcatenatingMoveResponse> concatenatingMove(
