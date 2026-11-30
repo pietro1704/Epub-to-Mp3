@@ -245,7 +245,7 @@ class PdfReaderScreen extends StatefulWidget {
   final Future<PdfPausedAudio?> Function()? playingAudio;
   final Future<void> Function()? pauseAudio;
 
-  /// Receives the narrated sentence as page text offsets (zero-based page, end exclusive), or null.
+  /// Receives the narration highlight as page text offsets (zero-based page, end exclusive).
   final ValueNotifier<PdfHighlight?>? highlight;
 
   /// Finds [query] in the document, in reading order; defaults to the page text of the open PDF.
@@ -269,12 +269,13 @@ double initialPdfZoom({
   required double coverZoom,
 }) => landscape ? coverZoom : fitZoom;
 
-/// The narrated sentence: its zero-based [page] and the page text characters [start]..[end).
+/// A highlight on the zero-based [page] at page text characters [start]..[end).
 class PdfHighlight {
-  const PdfHighlight(this.page, this.start, this.end);
+  const PdfHighlight(this.page, this.start, this.end, {this.measured = false});
   final int page;
   final int start;
   final int end;
+  final bool measured;
 }
 
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
@@ -335,10 +336,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       chapterPosition: at,
       scalarOffset: position.textOffset,
     );
-    final sentence = _sentence(map, at, position.textOffset);
-    _shown = sentence;
-    widget.highlight?.value = sentence;
-    if (sentence != null && sentence.page + 1 == _page && _controller.isReady) {
+    final word = position is PdfNarrationPosition
+        ? map.displayWord(position)
+        : null;
+    final highlight = word != null
+        ? PdfHighlight(word.page, word.start, word.end, measured: true)
+        : _sentence(map, at, position.textOffset);
+    final previous = _shown;
+    _shown = highlight;
+    widget.highlight?.value = highlight;
+    if (_controller.isReady &&
+        (highlight?.page == _page - 1 || previous?.page == _page - 1)) {
       _controller.invalidate();
     }
     if (page == null) return;
@@ -551,7 +559,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (!_characters.containsKey(page.pageNumber)) {
       unawaited(_loadCharacters(page));
     }
-    _paintRange(canvas, pageRect, page, _shown, const Color(0x66FFC107));
+    final color = _shown?.measured == true
+        ? const Color(0xAAFFC107)
+        : const Color(0x66FFC107);
+    _paintRange(canvas, pageRect, page, _shown, color);
     _paintRange(canvas, pageRect, page, _found, const Color(0x6642A5F5));
   }
 

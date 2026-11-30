@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show TextRange;
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../features/playback/measured_speech_alignment.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../models/reader_listening_position.dart';
 import '../conversion/converter_core_json.dart';
@@ -15,6 +18,14 @@ class PdfNarrationAnchor {
   const PdfNarrationAnchor(this.chapterPosition, this.scalarOffset);
   final int chapterPosition;
   final int scalarOffset;
+}
+
+/// The estimated sentence position plus a measured word in the same chapter.
+class PdfNarrationPosition extends ReaderListeningPosition {
+  const PdfNarrationPosition(super.chapterIndex, super.textOffset, this.word);
+
+  /// UTF-16 offsets in the normalized chapter text.
+  final TextRange word;
 }
 
 class _Page {
@@ -202,6 +213,23 @@ class PdfReadingAudioMap {
     }
     return null;
   }
+
+  /// Places a measured word from the speech alignment on the rendered PDF.
+  ({int page, int start, int end})? displayWord(PdfNarrationPosition position) {
+    final chapter = chapters[position.chapterIndex].text;
+    final word = position.word;
+    if (!word.isValid || !word.isNormalized || word.end > chapter.length) {
+      return null;
+    }
+    final start = chapter.substring(0, word.start).runes.length;
+    final placed = displayRange(
+      chapterPosition: position.chapterIndex,
+      start: start,
+      end: start + chapter.substring(word.start, word.end).runes.length,
+    );
+    // A textless page's synthetic anchor locates the page, not its words.
+    return placed == null || _textless.contains(placed.page) ? null : placed;
+  }
 }
 
 /// Places [pageTexts] on the narration of [chapters] for the reader.
@@ -245,14 +273,53 @@ Stream<ReaderListeningPosition> pdfNarrationPositions(
 Stream<ReaderListeningPosition> pdfFollowPositions(
   AudioPlayerInterface player,
   String bookId,
-  Future<EbookFulltext?> Function() readBook,
-) async* {
+  Future<EbookFulltext?> Function() readBook, {
+  Future<MeasuredSpeechAlignment> Function(Uri) readAlignment =
+      MeasuredSpeechAlignment.read,
+}) async* {
   List<FulltextChapter>? chapters;
+  (Uri, int)? alignmentItem;
+  var alignmentGeneration = 0;
+  MeasuredSpeechAlignment? alignment;
   await for (final _ in player.position) {
     chapters ??= (await readBook())?.chapters;
     if (chapters == null) continue;
     final position = _narrationPosition(player, bookId, chapters);
-    if (position != null) yield position;
+    final audio = position == null ? null : player.currentAudioUri;
+    final item = position != null && audio != null && audio.scheme == 'file'
+        ? (audio, position.chapterIndex)
+        : null;
+    if (alignmentItem != item) {
+      alignmentItem = item;
+      alignment = null;
+      final generation = ++alignmentGeneration;
+      if (item != null) {
+        // Keep following estimates while reading the tag. Only retain a read
+        // for the same item, even if playback leaves and later returns to it.
+        unawaited(
+          readAlignment(item.$1).then(
+            (loaded) {
+              if (alignmentGeneration == generation) alignment = loaded;
+            },
+            onError: (Object _) {
+              // Missing or unreadable metadata keeps sentence estimates.
+            },
+          ),
+        );
+      }
+    }
+    if (position == null) continue;
+    final word = alignment?.rangeAt(
+      player.positionSeconds,
+      chapters[position.chapterIndex].text,
+    );
+    yield word == null
+        ? position
+        : PdfNarrationPosition(
+            position.chapterIndex,
+            position.textOffset,
+            word,
+          );
   }
 }
 
