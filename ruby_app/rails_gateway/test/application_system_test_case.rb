@@ -8,6 +8,14 @@ Capybara.register_driver(:headless_chromium) do |app|
   Capybara::Cuprite::Driver.new(app, headless: true, window_size: [ 1280, 900 ], process_timeout: 30, timeout: 20,
     browser_options: browser_options)
 end
+# Headless Chromium hides scrollbars by default; layout that depends on the width a
+# window's scrollbar takes needs them back.
+Capybara.register_driver(:headless_chromium_with_scrollbars) do |app|
+  flags = Ferrum::Browser::Options::Chrome::DEFAULT_OPTIONS.except("hide-scrollbars")
+  flags = flags.merge("no-sandbox" => nil) if ENV["CI"]
+  Capybara::Cuprite::Driver.new(app, headless: true, window_size: [ 1280, 900 ], process_timeout: 30, timeout: 20,
+    ignore_default_browser_options: true, browser_options: flags)
+end
 Capybara.default_max_wait_time = 10
 # Controls are found by their accessible name, including aria-label.
 Capybara.enable_aria_label = true

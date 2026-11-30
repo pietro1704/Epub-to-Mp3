@@ -263,6 +263,22 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
 
+  # Runs on both runtimes, so the fixture's answer stays what the Rust one returns.
+  test "a PDF is listed with one chapter per page" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_pdf_ready
+    assert_selector ".reader__chapters button", count: 2
+    chapters = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/workspace_store").then(({readerSession}) =>
+        done(readerSession.state.chapters.map(({ index, name, sourcePath }) => [index, name, sourcePath])))
+    JS
+    assert_equal [ [ "1", "Page 1", "page-1" ], [ "2", "Page 2", "page-2" ] ], chapters
+  end
+
   test "a PDF is listened to from the page on screen, with highlight, follow and play choice" do
     visit root_path
     assert_runtime_ready
@@ -418,6 +434,28 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_in_delta 199.116 / 612, width, 0.005
     # One line of 18 pt text: no taller than its font's line box.
     assert_operator height * page_width, :<=, 18.0 / 612 * page_width * 1.25
+  end
+
+  test "every PDF page gets the same width, with no sideways scrolling" do
+    Capybara.using_driver(:headless_chromium_with_scrollbars) do
+      prefer_language("en-US")
+      visit root_path
+      attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
+      assert_selector ".book-queue__item[data-status=ready]"
+      click_button "Open reader"
+      assert_pdf_ready
+      widths, client, scroll, bar = page.evaluate_script(<<~JS)
+        (() => {
+          const pdf = document.querySelector("[data-reader-target=pdf]")
+          return [Array.from(pdf.querySelectorAll(".reader__pdf-page"), (page) => page.getBoundingClientRect().width),
+            pdf.clientWidth, pdf.scrollWidth, pdf.offsetWidth - pdf.clientWidth]
+        })()
+      JS
+      detail = "page widths #{widths}, visible #{client}, content #{scroll}, scrollbar #{bar}"
+      assert_operator bar, :>, 0, detail
+      assert_in_delta widths.first, widths.last, 0.5, detail
+      assert_operator scroll, :<=, client, detail
+    end
   end
 
   test "a PDF page fits the reader width" do

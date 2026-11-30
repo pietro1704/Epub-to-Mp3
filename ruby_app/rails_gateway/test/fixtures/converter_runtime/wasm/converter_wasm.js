@@ -33,6 +33,19 @@ export function inspect_epub(bytes) {
   return JSON.stringify({ bookTitle: "Test Multi Feature Book", bookAuthor: "Equipe de Testes", chapters: [] })
 }
 
+// The golden answer for the Rails tests' synthetic two-page PDF, in the shape the
+// Rust export returns; this is not a PDF parser. Any other file is rejected, and
+// the app then lists it without chapters.
+export function inspect_pdf(bytes) {
+  requireInitialised()
+  const source = new TextDecoder().decode(bytes)
+  const texts = ["Primeira pagina do livro.", "Segunda pagina do livro."]
+  if (!texts.every(text => source.includes(`(${text}) Tj`))) throw new Error("Invalid PDF")
+  const chapters = texts.map((text, page) => ({ index: String(page + 1), name: `Page ${page + 1}`,
+    sourcePath: `page-${page + 1}`, textChars: text.length, text, level: 0 }))
+  return JSON.stringify({ bookTitle: "two_pages", bookAuthor: "", language: null, chapters, skippedPages: [] })
+}
+
 // These reader fixtures are pre-authored golden responses, not a JS reader
 // implementation. Unknown source chapters fail instead of using a JS parser,
 // sanitizer, paginator or matcher. Real WASM acceptance remains separate.
