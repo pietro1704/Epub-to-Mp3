@@ -2,7 +2,10 @@
 use super::IngestionError;
 use crate::epub::{Book, Chapter};
 use crate::toc::TocItem;
-use pdf_extract::{decode_text_string, Document, Object, PlainTextOutput};
+use pdf_extract::{
+    content::{Content, Operation},
+    decode_text_string, Document, Object, PlainTextOutput,
+};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -134,6 +137,7 @@ impl PdfTextIngestion {
                 .map_err(|_| invalid("This PDF requires a password before its text can be read"))?;
         }
         repair_cmap_names(&mut doc);
+        expand_quote_operators(&mut doc);
         let pages = doc.get_pages();
         if pages.is_empty() || pages.len() > 20_000 {
             return Err(invalid(
@@ -326,6 +330,52 @@ fn repair_cmap_names(doc: &mut Document) {
                 .filter(|line| !malformed(line))
                 .collect();
             stream.set_plain_content(kept.join(&b'\n'));
+        }
+    }
+}
+
+// `pdf_extract` ignores `'` and `"`, silently dropping their text. Spell each one with the
+// operators it stands for (ISO 32000-1, 9.4.3).
+fn expand_quote_operators(doc: &mut Document) {
+    let pages: Vec<_> = doc.get_pages().into_values().collect();
+    for page in pages {
+        let Ok(bytes) = doc.get_page_content(page) else {
+            continue;
+        };
+        let Ok(mut content) = Content::decode(&bytes) else {
+            continue;
+        };
+        if !content
+            .operations
+            .iter()
+            .any(|operation| matches!(operation.operator.as_str(), "'" | "\""))
+        {
+            continue;
+        }
+        let mut operations = Vec::with_capacity(content.operations.len());
+        for operation in content.operations {
+            let mut operands = operation.operands.clone();
+            match (operation.operator.as_str(), operands.len()) {
+                ("'", 1) => {}
+                ("\"", 3) => {
+                    let text = operands.split_off(2);
+                    let character = operands.split_off(1);
+                    operations.push(Operation::new("Tw", operands));
+                    operations.push(Operation::new("Tc", character));
+                    operands = text;
+                }
+                _ => {
+                    operations.push(operation);
+                    continue;
+                }
+            }
+            operations.push(Operation::new("T*", Vec::new()));
+            operations.push(Operation::new("Tj", operands));
+        }
+        content.operations = operations;
+        // A page that cannot be rewritten keeps its original content.
+        if let Ok(encoded) = content.encode() {
+            let _ = doc.change_page_content(page, encoded);
         }
     }
 }
