@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kDoubleTapTimeout, kLongPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollDirection;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollDirection, SelectedContent;
 import 'package:flutter/rendering.dart' show SelectionStatus;
 import 'package:flutter/services.dart';
 
@@ -837,5 +837,15 @@ class _ReaderHighlightPainter extends CustomPainter {
   bool shouldRepaint(covariant _ReaderHighlightPainter oldDelegate) => true;
 }
 
-/// Builds the text that a selection of the chapter copies.
-class ReaderCopySelectionDelegate extends StaticSelectionContainerDelegate {}
+/// Builds the text that a selection of the chapter copies, without the runs that only
+/// draw the publisher's indent. Selection offsets still count them.
+class ReaderCopySelectionDelegate extends StaticSelectionContainerDelegate {
+  @override
+  SelectedContent? getSelectedContent() {
+    final content = super.getSelectedContent();
+    if (content == null) return null;
+    return SelectedContent(
+      plainText: content.plainText.replaceAll(readerIndentSpace, ''),
+    );
+  }
+}
