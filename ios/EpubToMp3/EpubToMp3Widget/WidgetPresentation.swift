@@ -14,13 +14,13 @@ func formatWidgetTime(_ seconds: Double) -> String {
 
 #if canImport(UIKit)
 import UIKit
-typealias PlatformImage = UIImage
+typealias WidgetPlatformImage = UIImage
 extension Image {
     init(platformImage img: UIImage) { self.init(uiImage: img) }
 }
 #elseif canImport(AppKit)
 import AppKit
-typealias PlatformImage = NSImage
+typealias WidgetPlatformImage = NSImage
 extension Image {
     init(platformImage img: NSImage) { self.init(nsImage: img) }
 }
@@ -45,7 +45,7 @@ enum WidgetDeepLinks {
 
 @ViewBuilder
 func coverImage(from data: Data?, size: CGFloat = 28) -> some View {
-    if let data, let img = PlatformImage(data: data) {
+    if let data, let img = WidgetPlatformImage(data: data) {
         Image(platformImage: img)
             .resizable()
             .scaledToFit()
