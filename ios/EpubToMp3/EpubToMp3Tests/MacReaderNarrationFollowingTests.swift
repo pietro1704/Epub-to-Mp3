@@ -32,6 +32,42 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         player.playbackPlayingChanged(true)
     }
 
+    /// A whole-file queue reports the snapshot's own chapter number, which is 1-based in legacy manifests.
+    func testHighlightFollowsAOneBasedAudiobookOnItsOwnChapterOnly() throws {
+        let player = AudioPlayer()
+        try narrate(player, bookID: "legacy-base-highlight", chapter: 2, textOffset: 0)
+        let reported = try XCTUnwrap(PlaybackResumeStore.sourceChapterIndex(snapshot: player.snapshot,
+            playbackChapters: player.snapshot?.chapterProgress ?? [], queueOffset: 0,
+            segmentMode: false, segmentChapterIndex: -1))
+        let suite = "legacy-base-highlight-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        settings.readerAudioTrackingEnabled = true
+
+        func highlighted(readingChapter number: Int) -> NSRange? {
+            let chapter = NativeReaderTestHarness.chapter("A synthetic sentence to narrate.",
+                                                          index: number, name: "Chapter")
+            var painted: NSRange?
+            let highlight = ReaderAudioHighlightPresentation(player: player, settings: settings, surface: .init(
+                bookID: { "legacy-base-highlight" }, chapter: { chapter }, renderedText: { chapter.text },
+                paint: { sentence, _ in painted = sentence }))
+            highlight.observe()
+            defer { highlight.stop() }
+            let item = NSObject()
+            player.playbackClock.audioOutput.clear()
+            for seconds in [1.0, 2.0] {
+                player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: seconds,
+                    isOutputting: true, position: .init(chapterIndex: reported, seconds: seconds, duration: 10,
+                        sentenceID: nil, itemSeconds: seconds, itemDuration: 10))
+            }
+            return painted
+        }
+
+        XCTAssertNotNil(highlighted(readingChapter: 2), "The narrated chapter must be highlighted")
+        XCTAssertNil(highlighted(readingChapter: 3), "The next chapter is not being narrated")
+    }
+
     private static func silentWAV(seconds: Int) -> Data {
         let rate: UInt32 = 8_000, length = rate * UInt32(seconds) * 2
         var data = Data()
