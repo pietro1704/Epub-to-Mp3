@@ -15,8 +15,7 @@ enum EpubFallbackResources {
             guard let hrefRange = Range(match.range(at: 2), in: html) else { return nil }
             let href = String(html[hrefRange])
             guard !href.lowercased().hasPrefix("data:") else { return nil }
-            let cleanHref = href.split(separator: "#", maxSplits: 1).first.map(String.init) ?? href
-            let path = EpubArchivePath.normalize(chapterDirectory.isEmpty ? cleanHref : "\(chapterDirectory)/\(cleanHref)")
+            let path = memberPath(href, chapterDirectory: chapterDirectory)
             guard let data = ZipReader.extract(member: path, from: archiveURL),
                   !data.isEmpty, data.count <= 12 * 1024 * 1024 else { return nil }
             let mediaType = mimeType(for: path)
@@ -70,9 +69,7 @@ enum EpubFallbackResources {
         guard !hrefs.isEmpty else { return nil }
         let chapterDirectory = (chapterPath as NSString).deletingLastPathComponent
         return hrefs.map { href in
-            let clean = String(href.prefix { $0 != "#" && $0 != "?" })
-            let decoded = clean.removingPercentEncoding ?? clean
-            let path = EpubArchivePath.normalize(chapterDirectory.isEmpty ? decoded : "\(chapterDirectory)/\(decoded)")
+            let path = memberPath(href, chapterDirectory: chapterDirectory)
             if let css = loaded[path] { return css }
             // Every chapter carries its own copy, so one oversized sheet is not imported.
             let data = ZipReader.extract(member: path, from: archiveURL).flatMap { $0.count <= 512 * 1024 ? $0 : nil }
@@ -111,9 +108,7 @@ enum EpubFallbackResources {
             if targetPath.isEmpty {
                 path = chapterPath
             } else {
-                path = EpubArchivePath.normalize(
-                    chapterDirectory.isEmpty ? targetPath : "\(chapterDirectory)/\(targetPath)"
-                )
+                path = memberPath(targetPath, chapterDirectory: chapterDirectory)
             }
             guard let data = ZipReader.extract(member: path, from: archiveURL),
                   !data.isEmpty, data.count <= 2 * 1024 * 1024,
@@ -129,6 +124,13 @@ enum EpubFallbackResources {
             notes.append(.init(number: number.isEmpty ? nil : number, text: text))
         }
         return notes
+    }
+
+    /// The ZIP member a chapter's relative URL names: no query or fragment, percent-decoded.
+    private static func memberPath(_ href: String, chapterDirectory: String) -> String {
+        let clean = String(href.prefix { $0 != "#" && $0 != "?" })
+        let decoded = clean.removingPercentEncoding ?? clean
+        return EpubArchivePath.normalize(chapterDirectory.isEmpty ? decoded : "\(chapterDirectory)/\(decoded)")
     }
 
     private static func elementBody(withID identifier: String, in html: String) -> String? {
