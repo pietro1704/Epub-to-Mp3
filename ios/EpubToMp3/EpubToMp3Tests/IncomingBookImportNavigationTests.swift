@@ -334,6 +334,8 @@ final class IncomingBookImportNavigationTests: XCTestCase {
                                    importDirectory: root.appendingPathComponent("library"),
                                    indexEncoder: { try probe.encode($0) })
             app = EpubToMp3App(library: library, sessionDefaults: defaults)
+            // A modal alert would block the test host; tests that check the report replace this.
+            app.presentIncomingImportError = { _ in }
             ReaderSessionState.setCurrentlyReading(bookID: initialSelection, defaults: defaults)
         }
 
