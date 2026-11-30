@@ -1000,5 +1000,8 @@ fn pdf_reads_text_shown_with_the_quote_operators() {
         .join("\n");
     assert!(text.contains("The keeper watched the waves."), "{text}");
     assert!(text.contains("A girl measured the island map."), "{text}");
-    assert!(text.contains("The boatman remembered the harbour."), "{text}");
+    assert!(
+        text.contains("The boatman remembered the harbour."),
+        "{text}"
+    );
 }
