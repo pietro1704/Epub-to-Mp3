@@ -24,11 +24,22 @@ port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
     const mp3 = converter.encode_pcm_f32_mp3(audio.samples, audio.sampleRate)
     if (!(mp3 instanceof Uint8Array)) throw new Error("The embedded converter returned invalid MP3")
     const encoded = mp3.slice().buffer
+    const marks = sentenceMarks(audio.marksRequest)
     port.postMessage({
-      version: 2, requestId: data.requestId, modelId: data.modelId, format: "mp3", audio: encoded,
+      version: 2, requestId: data.requestId, modelId: data.modelId, format: "mp3", audio: encoded, marks,
       receipt: { runtime: "piper-web", modelRevision: audio.modelRevision, voice: audio.voice },
     }, [ encoded ])
   } catch (error) {
     port.postMessage({ version: 2, requestId: data.requestId, error: String(error) })
+  }
+}
+
+/** Marks never cost the audio: without them the whole segment is highlighted. */
+function sentenceMarks(/** @type {string | undefined} */ request) {
+  try {
+    const marks = request ? JSON.parse(/** @type {any} */ (converter).piper_sentence_marks_json_v1(request)) : []
+    return marks.length ? marks : undefined
+  } catch {
+    return undefined
   }
 }

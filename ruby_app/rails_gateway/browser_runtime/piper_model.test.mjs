@@ -46,3 +46,16 @@ test("model revision is the SHA-256 of model and configuration joined by a colon
   const revision = await modelRevision(new TextEncoder().encode("model").buffer, new TextEncoder().encode("{}").buffer)
   assert.equal(revision, "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a")
 })
+
+test("the duration output is added to a copy, and only when the voice has the node", async () => {
+  const { withDurationOutput } = await import("./workers/piper_model.js")
+  const node = "/Ceil_output_0"
+  const model = new TextEncoder().encode(`head${node}tail`)
+  const original = Array.from(model)
+  const patched = withDurationOutput(model.buffer)
+  const name = Array.from(new TextEncoder().encode(node))
+  // ModelProto.graph (7) { output (12) { name, tensor type float } }, as in piper-rs marks.rs.
+  assert.deepEqual(Array.from(patched), [ ...original, 0x3a, 24, 0x62, 22, 0x0a, 14, ...name, 0x12, 4, 0x0a, 2, 0x08, 0x01 ])
+  assert.deepEqual(Array.from(model), original)
+  assert.equal(withDurationOutput(new TextEncoder().encode("no duration node").buffer), null)
+})

@@ -283,6 +283,11 @@ fn normalize_with_compaction(
     }
 }
 
+/// Where a moment of the PCM given to [`encode_pcm_f32`] is heard in its MP3.
+pub fn encoded_mark_seconds(pcm_seconds: f64) -> f64 {
+    crate::pcm::encoded_stream_seconds(pcm_seconds, 24_000)
+}
+
 pub fn encode_pcm_f32(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>, TtsFailure> {
     if samples.len() > MAX_SEGMENT_BYTES / 2 || samples.iter().any(|sample| !sample.is_finite()) {
         return Err(TtsFailure::new(

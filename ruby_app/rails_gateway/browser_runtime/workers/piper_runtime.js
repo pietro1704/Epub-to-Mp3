@@ -4,7 +4,7 @@
 // (ADR R-02); it never fetches weights: models come only from OPFS piper/.
 import { env, InferenceSession, Tensor } from "../tts/ort.wasm.min.mjs"
 import createPiperPhonemize from "../tts/piper_phonemize.js"
-import { assertInstalledModelId, assertSegmentLength, modelRevision, speakerFor, validatedConfig, validatedPhonemeIds } from "./piper_model.js"
+import { assertInstalledModelId, assertSegmentLength, modelRevision, speakerFor, validatedConfig, validatedPhonemeIds, withDurationOutput } from "./piper_model.js"
 
 const TTS_BASE = new URL("../tts/", import.meta.url).href
 
@@ -40,23 +40,28 @@ export class PiperRuntime {
     const config = validatedConfig(JSON.parse(new TextDecoder().decode(installed.config)))
     env.wasm.numThreads = 1
     env.wasm.wasmPaths = TTS_BASE
-    const session = await InferenceSession.create(new Uint8Array(installed.model), { executionProviders: [ "wasm" ] })
+    const load = (/** @type {Uint8Array} */ bytes) => InferenceSession.create(bytes, { executionProviders: [ "wasm" ] })
+    const patched = withDurationOutput(installed.model)
+    // Sentence marks are optional: a voice that refuses the extra output loads as installed.
+    const session = (patched && await load(patched).catch(() => null)) || await load(new Uint8Array(installed.model))
     return new PiperRuntime(session, config, revision)
   }
 
   /**
    * @param {string} text
    * @param {string} [requestedVoice]
-   * @returns {Promise<{samples: Float32Array, sampleRate: number, modelRevision: string, voice: string}>}
+   * @returns {Promise<{samples: Float32Array, sampleRate: number, modelRevision: string, voice: string, marksRequest?: string}>}
    */
   async synthesize(text, requestedVoice) {
     assertSegmentLength(text)
     /** @type {unknown} */
     let phonemeIds
+    /** @type {unknown} */
+    let phonemes
     /** @type {string | undefined} */
     let phonemeError
     const module = await createPiperPhonemize({
-      print: (/** @type {string} */ message) => { phonemeIds = JSON.parse(message).phoneme_ids },
+      print: (/** @type {string} */ message) => ({ phoneme_ids: phonemeIds, phonemes } = JSON.parse(message)),
       printErr: (/** @type {string} */ message) => { phonemeError = message },
       locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
     })
@@ -72,9 +77,16 @@ export class PiperRuntime {
     }
     if (this.session.inputNames.includes("sid")) feeds.sid = new Tensor("int64", BigInt64Array.from([ BigInt(speaker) ]), [ 1 ])
     else if (requestedVoice !== undefined) throw new Error("This model does not accept a speaker selection")
-    const output = (await this.session.run(feeds)).output?.data
+    const results = await this.session.run(feeds)
+    const output = results.output?.data
+    const durations = results["/Ceil_output_0"]?.data
     if (!(output instanceof Float32Array)) throw new Error("Piper returned an unsupported audio tensor")
-    return { samples: output, sampleRate: this.config.audio.sample_rate, modelRevision: this.modelRevision, voice }
+    const sampleRate = this.config.audio.sample_rate
+    // Rust matches these against the text (piper_sentence_marks_json_v1).
+    const marksRequest = durations instanceof Float32Array
+      ? JSON.stringify({ text, phonemes, phonemeIds: ids, phonemeIdMap: this.config.phoneme_id_map, durations: Array.from(durations), samples: output.length, sampleRate })
+      : undefined
+    return { samples: output, sampleRate, modelRevision: this.modelRevision, voice, marksRequest }
   }
 
   dispose() { return this.session.release() }

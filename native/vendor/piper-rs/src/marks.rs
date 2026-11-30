@@ -90,16 +90,28 @@ pub(crate) fn sentence_marks(
         .chars()
         .filter(|c| ids.get(c).is_some_and(|value| !value.is_empty()))
         .collect();
+    if durations.len() != 2 * symbols.len() + 2 {
+        return Vec::new();
+    }
+    let positions: Vec<usize> = (0..symbols.len()).map(|index| 1 + 2 * index).collect();
+    marks_at(text, &symbols, &positions, durations, samples, sample_rate)
+}
+
+/// [`sentence_marks`] for any id layout: `positions[i]` is the input id of `symbols[i]`.
+pub(crate) fn marks_at(
+    text: &str,
+    symbols: &[char],
+    positions: &[usize],
+    durations: &[f32],
+    samples: usize,
+    sample_rate: u32,
+) -> Vec<(usize, f64)> {
     let frames: usize = durations.iter().map(|frames| *frames as usize).sum();
-    if durations.len() != 2 * symbols.len() + 2
-        || frames == 0
-        || samples % frames != 0
-        || sample_rate == 0
-    {
+    if frames == 0 || samples % frames != 0 || sample_rate == 0 {
         return Vec::new();
     }
     let hop = samples / frames;
-    let (from, to) = (text_starts(text), phoneme_starts(&symbols));
+    let (from, to) = (text_starts(text), phoneme_starts(symbols));
     let same = from.len() == to.len() && from.iter().zip(&to).all(|(a, b)| a.1 == b.1);
     let mut next = 0;
     let mut marks = Vec::new();
@@ -117,7 +129,7 @@ pub(crate) fn sentence_marks(
         };
         if let Some(at) = found {
             next = at + 1;
-            let before: usize = durations[..1 + 2 * to[at].0]
+            let before: usize = durations[..positions[to[at].0]]
                 .iter()
                 .map(|frames| *frames as usize)
                 .sum();

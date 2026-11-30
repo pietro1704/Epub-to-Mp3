@@ -31,7 +31,7 @@ pub(super) fn build(document: Document, request: &ChapterRequest) -> Result<Read
     let mut text = String::new();
     markup::text(&blocks, &mut text);
     let search = matches::search(&text, &request.search_text)?;
-    let audio = matches::audio(&text, &request.audio_text);
+    let audio = matches::audio(&text, &request.audio_text, request.audio_sentence);
     let groups = group_blocks(blocks, budget);
     let mut pages = Vec::new();
     let mut anchors = Vec::new();

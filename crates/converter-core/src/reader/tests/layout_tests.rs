@@ -198,3 +198,23 @@ fn structural_separators_prevent_artificial_matches_without_extra_markup() {
     assert!(!output.contains('\n'));
     assert_eq!(render("<p>pre<em>fix</em></p>").text, "prefix");
 }
+
+#[test]
+fn an_audio_sentence_narrows_the_segment_match_without_jumping_to_a_repeat() {
+    let mut input: ChapterRequest = serde_json::from_value(serde_json::json!({
+        "version": 1, "html": "<p>Sim. 😀 Outra. Sim.</p>",
+        // Scalar offsets inside the audio text as sent, leading space included.
+        "audioText": " 😀 Outra. Sim.", "audioSentence": [10, 14]
+    }))
+    .unwrap();
+    let chapter = render_chapter(input).unwrap();
+    let audio = chapter.audio_match.unwrap();
+    assert_eq!((audio.start, audio.end), (15, 19));
+    // A range outside the segment keeps the whole segment.
+    input = serde_json::from_value(serde_json::json!({
+        "version": 1, "html": "<p>Um. Dois.</p>", "audioText": "Um. Dois.", "audioSentence": [4, 40]
+    }))
+    .unwrap();
+    let audio = render_chapter(input).unwrap().audio_match.unwrap();
+    assert_eq!((audio.start, audio.end), (0, 9));
+}

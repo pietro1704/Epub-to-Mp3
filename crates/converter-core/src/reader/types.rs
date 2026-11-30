@@ -44,6 +44,9 @@ pub struct ChapterRequest {
     pub search_text: String,
     #[serde(default)]
     pub audio_text: String,
+    /// `[start, end)` in scalars of `audio_text`: the sentence being heard inside it.
+    #[serde(default)]
+    pub audio_sentence: Option<[usize; 2]>,
 }
 
 #[derive(Debug, Deserialize)]

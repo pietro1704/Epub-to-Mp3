@@ -259,12 +259,23 @@ export class StreamPlayer {
   announce() {
     const chunk = this.chunks.find(entry => entry.index === this.segment)
     this.error = this.message = null
-    this.publish({ jobId: this.jobId, chapterIndex: this.chapter, segmentIndex: this.segment, segmentText: chunk?.text ?? "" })
+    const sentence = this.sentence = this.sentenceAt(chunk)
+    this.publish({ jobId: this.jobId, chapterIndex: this.chapter, segmentIndex: this.segment, segmentText: chunk?.text ?? "", ...(sentence ? { sentence } : {}) })
     this.render()
+  }
+
+  // The sentence being heard, as code points of the segment text; none without marks.
+  sentenceAt(chunk) {
+    if (!chunk?.marks?.length) return undefined
+    const next = chunk.marks.findIndex(mark => mark.audioStart > this.audio.currentTime)
+    const index = next === -1 ? chunk.marks.length : next
+    return [ chunk.marks[index - 1]?.sourceOffset ?? 0, chunk.marks[index]?.sourceOffset ?? Array.from(chunk.text ?? "").length ]
   }
 
   timeUpdate() {
     if (!this.hasCurrentAudio() || this.audio.currentTime <= 0) return
+    const heard = this.sentenceAt(this.chunks.find(entry => entry.index === this.segment))
+    if (heard && heard[0] !== this.sentence?.[0]) this.announce()
     if (this.latency.record(this.playJourney, "audio_audible")) {
       this.latency.finish(this.playJourney)
       this.playJourney = null

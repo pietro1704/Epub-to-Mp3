@@ -38,15 +38,37 @@ pub(super) fn search(text: &str, query: &str) -> Result<Vec<TextRange>> {
     Ok(ranges)
 }
 
-pub(super) fn audio(text: &str, query: &str) -> Option<TextRange> {
-    let query = query.trim();
+pub(super) fn audio(text: &str, sent: &str, sentence: Option<[usize; 2]>) -> Option<TextRange> {
+    let query = sent.trim();
     if query.is_empty() {
         return None;
     }
     let byte = text.find(query)?;
     let start = text[..byte].encode_utf16().count();
+    // The segment locates the place; the sentence only narrows it, so a repeated one cannot move it.
+    let part = sentence
+        .and_then(|range| narrowed(sent, query, range))
+        .unwrap_or(query);
+    let skipped = part.as_ptr() as usize - query.as_ptr() as usize;
+    let start = start + query[..skipped].encode_utf16().count();
     Some(TextRange {
         start,
-        end: start + query.encode_utf16().count(),
+        end: start + part.encode_utf16().count(),
     })
+}
+
+/// The trimmed `[start, end)` scalars of `sent`, as a slice of its trimmed `query`.
+fn narrowed<'a>(sent: &str, query: &'a str, [start, end]: [usize; 2]) -> Option<&'a str> {
+    if start >= end || end > sent.chars().count() {
+        return None;
+    }
+    let lead = sent.chars().take_while(|c| c.is_whitespace()).count();
+    let byte = |scalar: usize| {
+        query
+            .char_indices()
+            .nth(scalar.saturating_sub(lead))
+            .map_or(query.len(), |(byte, _)| byte)
+    };
+    let part = query[byte(start)..byte(end)].trim();
+    (!part.is_empty()).then_some(part)
 }

@@ -7,8 +7,10 @@ use converter_core::ingestion::pdf_text::PdfTextIngestion;
 use converter_core::ocr_pages::OcrPages;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
+mod piper_marks;
 mod reader;
 mod session;
+pub use piper_marks::piper_sentence_marks_json_v1;
 pub use reader::{reader_chapter_json_v1, reader_inspect_epub_json_v1};
 pub use session::ConversionSession;
 

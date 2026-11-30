@@ -55,6 +55,33 @@ export function validatedPhonemeIds(ids, phonemeError) {
   return ids
 }
 
+/** The VITS node holding frames per input id. Voices exported without it get no sentence marks. */
+const DURATION_NODE = "/Ceil_output_0"
+
+/**
+ * A copy of the model that also outputs the duration node, or null without that node (naming a
+ * missing one fails to load). Same patch as piper-rs marks.rs: protobuf merges a second `graph`.
+ * The installed bytes, and so the model revision, stay as they are.
+ * @param {ArrayBuffer} model
+ * @returns {Uint8Array | null}
+ */
+export function withDurationOutput(model) {
+  const bytes = new Uint8Array(model)
+  const name = Array.from(new TextEncoder().encode(DURATION_NODE))
+  let found = false
+  for (let at = bytes.indexOf(name[0]); at !== -1 && !found; at = bytes.indexOf(name[0], at + 1))
+    found = name.every((value, index) => bytes[at + index] === value)
+  if (!found) return null
+  const field = (/** @type {number} */ tag, /** @type {number[]} */ body) => [ tag, body.length, ...body ]
+  // ValueInfoProto { name, type { tensor_type { elem_type: float } } }
+  const value = [ ...field(0x0a, name), ...field(0x12, field(0x0a, [ 0x08, 0x01 ])) ]
+  const suffix = field(0x3a, field(0x62, value))
+  const patched = new Uint8Array(bytes.length + suffix.length)
+  patched.set(bytes)
+  patched.set(suffix, bytes.length)
+  return patched
+}
+
 /** SHA-256 hex of each artifact joined by ":", the revision React records. @param {ArrayBuffer[]} artifacts */
 export async function modelRevision(...artifacts) {
   const hashes = []
