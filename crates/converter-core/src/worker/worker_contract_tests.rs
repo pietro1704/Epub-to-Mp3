@@ -175,3 +175,5 @@ fn progress_during_synthesis_reports_the_chapters_already_completed() {
     });
     assert_eq!(*seen.lock().unwrap(), vec![1]);
 }
+#[path = "sentence_mark_tests.rs"]
+mod sentence_mark_tests;
