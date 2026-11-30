@@ -235,3 +235,23 @@ mod tests {
         assert!(!plan.permits(1));
     }
 }
+
+#[cfg(test)]
+mod anchor_tests {
+    use super::*;
+
+    /// The app measures the offset on its own extraction of the book, so the
+    /// selected words decide where narration starts.
+    #[test]
+    fn a_text_anchor_corrects_an_offset_measured_on_another_extraction() {
+        let text = "Intro line.\nFirst lantern glowed.\nA lantern\u{2019}s   light waited.";
+        let position: ListeningPosition = serde_json::from_str(
+            r#"{"version":2,"chapter_index":0,"text_offset":20,"anchor":"lantern's light waited"}"#,
+        )
+        .expect("a listening position may carry the selected text");
+        let plan = ListeningPlan::new(position).unwrap();
+        let (remaining, offset) = plan.remaining_text(0, text).unwrap();
+        assert_eq!(remaining, "lantern\u{2019}s   light waited.");
+        assert_eq!(offset, text.chars().count() - remaining.chars().count());
+    }
+}
