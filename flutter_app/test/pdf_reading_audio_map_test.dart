@@ -2,6 +2,7 @@
 // narration axis of the shared Rust chapters, so listening can start at a page.
 
 import 'dart:async';
+import 'dart:ui' show TextRange;
 
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -124,7 +125,20 @@ void main() {
           const ocr = 'Ultima pagina escaneada do capitulo lida por OCR aqui.';
           final chapter = _chapter(0, '$_p1 $ocr', 1);
           final map = PdfReadingAudioMap([chapter], [_p1, '']);
-          expect(map.playbackAnchor(1)?.scalarOffset, _p1.length + 1);
+          final start = _p1.length + 1;
+          expect(map.playbackAnchor(1)?.scalarOffset, start);
+          expect(
+            map.displayWord(
+              PdfNarrationPosition(
+                0,
+                start,
+                TextRange(start: start, end: start + 6),
+              ),
+            ),
+            isNull,
+            reason:
+                'The OCR anchor locates the page but carries no word glyphs',
+          );
         },
       );
 
