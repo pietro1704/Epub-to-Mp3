@@ -1,5 +1,6 @@
 // A publisher's `text-indent` shows on its own paragraphs (same synthetic fixture
 // as the Apple reader), and the narration highlight stays on the right word.
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -116,14 +117,22 @@ Future<String?> _copyAll(WidgetTester tester) async {
       return null;
     },
   );
-  final region = tester.state<SelectableRegionState>(
-    find.byType(SelectableRegion),
+  // A mouse drag over the whole chapter, then the copy shortcut.
+  final drag = await tester.startGesture(
+    tester.getTopLeft(find.byType(SelectionArea)) + const Offset(21, 1),
+    kind: PointerDeviceKind.mouse,
   );
-  region.selectAll(SelectionChangedCause.toolbar);
+  await tester.pump();
+  final last = _paragraph(tester, _lines.last);
+  await drag.moveTo(
+    last.localToGlobal(last.size.bottomRight(const Offset(-1, -1))),
+  );
+  await tester.pump();
+  await drag.up();
   await tester.pumpAndSettle();
-  region.contextMenuButtonItems
-      .singleWhere((item) => item.type == ContextMenuButtonType.copy)
-      .onPressed!();
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   await tester.pumpAndSettle();
   return copied;
 }
@@ -218,6 +227,7 @@ void main() {
     await _pump(tester, _html, _css);
 
     expect(plain, contains('First body line.'));
+    expect(plain, contains(_lines.last));
     expect(await _copyAll(tester), plain);
   });
 }
