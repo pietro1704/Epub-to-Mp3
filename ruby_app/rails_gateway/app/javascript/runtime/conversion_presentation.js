@@ -44,8 +44,11 @@ export function etaText(strings, state, now) {
 /** @param {WorkspaceState} state */
 export function progressPercent(state) {
   const snapshot = state.snapshot
-  if (typeof snapshot?.progressPercent === "number") return Math.max(0, Math.min(100, snapshot.progressPercent))
-  if (snapshot?.chaptersTotal > 0) return Math.max(0, Math.min(100, (100 * (snapshot.chaptersCompleted ?? 0)) / snapshot.chaptersTotal))
+  // Only the final result establishes completion, as on the iPhone.
+  const limit = snapshot?.state === "running" ? 99 : 100
+  const clamp = (percent) => Math.max(0, Math.min(limit, percent))
+  if (typeof snapshot?.progressPercent === "number") return clamp(snapshot.progressPercent)
+  if (snapshot?.chaptersTotal > 0) return clamp((100 * (snapshot.chaptersCompleted ?? 0)) / snapshot.chaptersTotal)
   return 0
 }
 
