@@ -16,7 +16,9 @@ part 'live_chapter_server.dart';
 class GrowingChapterAudioSource extends StreamAudioSource {
   GrowingChapterAudioSource(this.requestId);
   final String requestId;
-  final List<(String, int)> _chunks = [];
+
+  /// Path, streamed length and the leading bytes left out of the stream.
+  final List<(String, int, int)> _chunks = [];
   Completer<void> _changed = Completer<void>();
   final Completer<void> _finished = Completer<void>();
   bool _closed = false;
@@ -51,17 +53,19 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     final length = await File(path).length();
     if (_closed) return;
     if (length == 0) throw StateError('Empty MP3 chunk');
-    final metadata = await _readMetadata(path);
+    final bytes = await File(path).readAsBytes();
+    // A decoder takes a tag between frames as a broken frame; mpv then fails.
+    final skip = index == 0 ? 0 : leadingTagLength(bytes) ?? 0;
+    final metadata = _readMetadata(bytes);
     if (_closed || index != _chunks.length) return;
     _metadata.add(metadata);
-    _chunks.add((path, length));
-    _length += length;
+    _chunks.add((path, length - skip, skip));
+    _length += length - skip;
     _signal();
   }
 
   /// Without its metadata a chunk still plays; only the text estimate is lost.
-  static Future<StreamedChunkMetadata?> _readMetadata(String path) async {
-    final bytes = await File(path).readAsBytes();
+  static StreamedChunkMetadata? _readMetadata(Uint8List bytes) {
     try {
       return StreamedChunkMetadata.parse(
         bytes,
@@ -148,7 +152,7 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     final sink = file.openWrite();
     try {
       for (final chunk in chunks) {
-        await sink.addStream(File(chunk.$1).openRead());
+        await sink.addStream(File(chunk.$1).openRead(chunk.$3));
       }
     } finally {
       await sink.close();
@@ -205,7 +209,7 @@ class GrowingChapterAudioSource extends StreamAudioSource {
               : chunk.$2;
           await for (final bytes in File(
             chunk.$1,
-          ).openRead(localStart, localEnd)) {
+          ).openRead(chunk.$3 + localStart, chunk.$3 + localEnd)) {
             if (_failure != null) throw _failure!;
             position += bytes.length;
             yield bytes;

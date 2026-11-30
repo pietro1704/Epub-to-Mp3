@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
 
@@ -42,6 +43,36 @@ void main() {
       expect(range.rangeRequestsSupported, true);
       expect(range.contentLength, 2);
       expect(await range.stream.expand((bytes) => bytes).toList(), [2, 3]);
+      await root.delete(recursive: true);
+    },
+  );
+
+  test(
+    'drops the tag of every chunk after the first from the stream and snapshot',
+    () async {
+      final root = await Directory.systemTemp.createTemp('growing-tags-');
+      List<int> chunk(int audio) => [
+        0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 2, 7, 7, // two byte ID3v2 tag
+        audio, audio,
+      ];
+      final source = GrowingChapterAudioSource('request');
+      for (var index = 0; index < 3; index++) {
+        final file = File('${root.path}/$index.mp3')
+          ..writeAsBytesSync(chunk(index + 1));
+        await source.append(index, file.path);
+      }
+      source.complete();
+      final expected = [...chunk(1), 2, 2, 3, 3];
+      final response = await source.request();
+      expect(response.contentLength, expected.length);
+      expect(await response.stream.expand((bytes) => bytes).toList(), expected);
+      final range = await source.request(13, 17);
+      expect(
+        await range.stream.expand((bytes) => bytes).toList(),
+        expected.sublist(13, 17),
+      );
+      final snapshot = await source.snapshot(root);
+      expect(await snapshot.readAsBytes(), expected);
       await root.delete(recursive: true);
     },
   );
