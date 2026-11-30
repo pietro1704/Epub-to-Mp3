@@ -33,6 +33,9 @@ class _Page {
   final int chapterPosition;
   final List<int> displayOffsets;
   final List<int> scalarOffsets;
+
+  late final int firstScalar = scalarOffsets.reduce(math.min);
+  late final int lastScalar = scalarOffsets.reduce(math.max);
 }
 
 /// Places the pages of a PDF on the narration axis of the shared Rust chapters (a chapter's
@@ -131,6 +134,16 @@ class PdfReadingAudioMap {
   final Map<int, _Page> _pages = {};
   final Set<int> _textless = {};
 
+  // Following asks for these on every audio position, so they are computed once.
+  late final List<int> _pageNumbers = _pages.keys.toList()..sort();
+  final Map<int, List<int>> _chapterScalars = {};
+
+  /// The Unicode scalars of the chapter at [chapterPosition].
+  List<int> scalarsOf(int chapterPosition) => _chapterScalars.putIfAbsent(
+    chapterPosition,
+    () => chapters[chapterPosition].text.runes.toList(growable: false),
+  );
+
   static int? _startPage(FulltextChapter chapter) {
     final path = chapter.sourcePath;
     if (path == null || !path.startsWith('page-')) return null;
@@ -174,11 +187,14 @@ class PdfReadingAudioMap {
   /// The page holding narration offset [scalarOffset] of the chapter at [chapterPosition].
   int? pageAt({required int chapterPosition, required int scalarOffset}) {
     int? last;
-    final pages = _pages.keys.toList()..sort();
-    for (final page in pages) {
+    for (final page in _pageNumbers) {
       final mapped = _pages[page]!;
       if (mapped.chapterPosition != chapterPosition) continue;
-      if (mapped.scalarOffsets.any((offset) => offset >= scalarOffset)) {
+      if (mapped.scalarOffsets.isEmpty) {
+        last = page;
+        continue;
+      }
+      if (mapped.lastScalar >= scalarOffset) {
         return page;
       }
       last = page;
@@ -195,10 +211,14 @@ class PdfReadingAudioMap {
     required int end,
   }) {
     if (end <= start) return null;
-    final pages = _pages.keys.toList()..sort();
-    for (final page in pages) {
+    for (final page in _pageNumbers) {
       final mapped = _pages[page]!;
-      if (mapped.chapterPosition != chapterPosition) continue;
+      if (mapped.chapterPosition != chapterPosition ||
+          mapped.scalarOffsets.isEmpty ||
+          mapped.lastScalar < start ||
+          mapped.firstScalar >= end) {
+        continue;
+      }
       final inside = [
         for (var i = 0; i < mapped.scalarOffsets.length; i++)
           if (mapped.scalarOffsets[i] >= start && mapped.scalarOffsets[i] < end)

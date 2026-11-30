@@ -612,7 +612,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   /// The sentence holding narration scalar [offset] of chapter [at], as characters of its page.
   PdfHighlight? _sentence(PdfReadingAudioMap map, int at, int offset) {
-    final text = map.chapters[at].text.runes.toList();
+    final text = map.scalarsOf(at);
     if (offset < 0 || offset >= text.length) return null;
     bool ends(int rune) => rune == 0x2E || rune == 0x21 || rune == 0x3F;
     var start = offset;
