@@ -9,6 +9,8 @@ import XCTest
 /// which the outer UITextView frame cannot reveal on its own.
 @MainActor
 final class SafeAreaCaptureUITests: XCTestCase {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
     override func setUpWithError() throws { continueAfterFailure = false }
 
     func testReaderRespectsSafeAreaWithChromeHidden() throws {
@@ -31,6 +33,7 @@ final class SafeAreaCaptureUITests: XCTestCase {
         guard firstBook.waitForExistence(timeout: 20) else {
             throw XCTSkip("No book in library.")
         }
+        guardForeground(app)
         firstBook.tap()
         guard app.buttons["reader.more"].firstMatch.waitForExistence(timeout: 20) else {
             throw XCTSkip("Reader did not open.")
@@ -60,6 +63,7 @@ final class SafeAreaCaptureUITests: XCTestCase {
             "chrome shown: no glyph may render behind the host navigation bar")
 
         // Hide chrome.
+        guardForeground(app)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
         attach(app, "02-chrome-hidden")
@@ -70,6 +74,7 @@ final class SafeAreaCaptureUITests: XCTestCase {
         // navigation bar above the immersive reader.
         let nextPage = app.buttons["reader.pageTurn.right"].firstMatch
         XCTAssertTrue(nextPage.waitForExistence(timeout: 5))
+        guardForeground(app)
         nextPage.tap()
         sleep(1)
 
@@ -86,8 +91,19 @@ final class SafeAreaCaptureUITests: XCTestCase {
             "chrome transition must recalculate the paginated viewport")
     }
 
+    /// Best effort: XCUITest cannot promise to expose every system overlay.
+    private func guardForeground(_ app: XCUIApplication) {
+        XCTAssertEqual(app.state, .runningForeground, "The app is not in the foreground; stopping")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "A system alert is present; stopping")
+        let foreign = NSPredicate(format: "identifier CONTAINS[c] 'notification' OR identifier CONTAINS[c] 'banner' "
+            + "OR identifier CONTAINS[c] 'pictureinpicture' OR label CONTAINS[c] 'picture in picture'")
+        XCTAssertFalse(springboard.descendants(matching: .any).matching(foreign).firstMatch.exists,
+                       "A notification or floating window is present; stopping")
+    }
+
     private func attach(_ app: XCUIApplication, _ name: String) {
         // App-only capture: the device screen may hold other content.
+        guardForeground(app)
         let a = XCTAttachment(screenshot: app.screenshot())
         a.name = name
         a.lifetime = .keepAlways
