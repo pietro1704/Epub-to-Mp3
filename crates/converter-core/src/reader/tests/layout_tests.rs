@@ -226,7 +226,10 @@ fn spoken_segments_that_cross_blocks_are_highlighted() {
     let spoken = source
         .replace("</h1><p>", " ")
         .replace("</p><p>", " ")
-        .replace("<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><h1>", "")
+        .replace(
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><h1>",
+            "",
+        )
         .replace("</p></body></html>", "");
     let mut at = 0;
     // The four segments of the headed browser proof that got no highlight.
