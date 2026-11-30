@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
@@ -353,7 +354,11 @@ class AudioPlayerService extends AudioPlayerInterface
     final generation = ++_seekGeneration;
     final targetIndex = index ?? _player.currentIndex;
     if (position > Duration.zero && targetIndex != null) {
-      await _waitForChapterSeek(targetIndex);
+      final rewind =
+          targetIndex == _player.currentIndex && position < _player.position;
+      if (!rewind || !await _useProducedAudio(targetIndex)) {
+        await _waitForChapterSeek(targetIndex);
+      }
     }
     if (generation != _seekGeneration) return;
     final previous = _seekJourneyId;
@@ -387,6 +392,114 @@ class AudioPlayerService extends AudioPlayerInterface
     if (playerIndex < 0 || playerIndex >= _player.sequence.length) return false;
     final source = _player.sequence[playerIndex];
     return source is GrowingChapterAudioSource && source.hasFailed;
+  }
+
+  /// Seekable stand-ins for growing chapters, each with the live source it was copied from.
+  final Map<AudioSource, ({GrowingChapterAudioSource live, int chunks})>
+  _producedAudio = {};
+  Directory? _producedDirectory;
+
+  /// Whether [playerIndex] already holds a seekable copy that reaches [target].
+  @override
+  bool _isInsideProducedAudio(int playerIndex, Duration target) {
+    if (playerIndex != _player.currentIndex ||
+        playerIndex >= _player.sequence.length ||
+        !_producedAudio.containsKey(_player.sequence[playerIndex])) {
+      return false;
+    }
+    final duration = _player.duration;
+    return duration != null && target < duration;
+  }
+
+  /// A live stream cannot be sought: a rewind plays the audio produced so far from a seekable
+  /// copy instead. False when [playerIndex] is not a chapter that is still growing.
+  @override
+  Future<bool> _useProducedAudio(int playerIndex) async {
+    if (playerIndex < 0 || playerIndex >= _player.sequence.length) return false;
+    final source = _player.sequence[playerIndex];
+    if (_producedAudio.containsKey(source)) return true;
+    if (source is! GrowingChapterAudioSource ||
+        source.isComplete ||
+        source.chunkCount == 0) {
+      return false;
+    }
+    final copy = await _produced(source);
+    if (!await _replaceSource(source, copy, _player.position)) return false;
+    unawaited(
+      _followProducedAudio(copy).catchError((Object error) {
+        debugPrint('AudioPlayer: produced audio follow failed: $error');
+      }),
+    );
+    return true;
+  }
+
+  Future<AudioSource> _produced(GrowingChapterAudioSource live) async {
+    final directory = _producedDirectory ??= await Directory.systemTemp
+        .createTemp('epub2mp3-produced-');
+    final chunks = live.chunkCount;
+    final file = await live.snapshot(await directory.createTemp('chapter-'));
+    final copy = AudioSource.uri(Uri.file(file.path));
+    _producedAudio[copy] = (live: live, chunks: chunks);
+    return copy;
+  }
+
+  Future<bool> _replaceSource(
+    AudioSource from,
+    AudioSource to,
+    Duration position,
+  ) async {
+    var replaced = false;
+    await _updateChapterQueue(() async {
+      final sources = List<AudioSource>.of(_player.audioSources);
+      final index = sources.indexOf(from);
+      if (index < 0) return;
+      sources[index] = to;
+      final current = _player.currentIndex;
+      await _player.setAudioSources(
+        sources,
+        initialIndex: current,
+        initialPosition: current == index ? position : _player.position,
+      );
+      replaced = true;
+    });
+    return replaced;
+  }
+
+  /// Hands the copy over to the finished file. If playback reaches the end of the copy first,
+  /// it continues from there in a longer one once more audio exists.
+  Future<void> _followProducedAudio(AudioSource copy) async {
+    while (_player.sequence.contains(copy)) {
+      final entry = _producedAudio[copy];
+      if (entry == null) return;
+      final live = entry.live;
+      if (live.hasFailed) return;
+      final path = live.completedPath;
+      if (path != null) {
+        await _replaceSource(
+          copy,
+          AudioSource.uri(Uri.file(path)),
+          _player.position,
+        );
+        return;
+      }
+      if (live.isComplete) return;
+      final ranOut = _player.processingState == ProcessingState.completed;
+      if (ranOut && live.chunkCount > entry.chunks) {
+        final end = _player.duration ?? _player.position;
+        final longer = await _produced(live);
+        if (!await _replaceSource(copy, longer, end)) return;
+        copy = longer;
+        continue;
+      }
+      await Future.any<Object?>([
+        live.changed,
+        if (!ranOut)
+          _player.processingStateStream.firstWhere(
+            (state) => state == ProcessingState.completed,
+            orElse: () => ProcessingState.idle,
+          ),
+      ]);
+    }
   }
 
   @override
@@ -518,6 +631,11 @@ class AudioPlayerService extends AudioPlayerInterface
     for (final entry in _growingChapters.values) {
       entry.source.fail(StateError('Audio player disposed'));
     }
+    final produced = _producedDirectory;
+    if (produced != null && produced.existsSync()) {
+      produced.deleteSync(recursive: true);
+    }
+    _producedAudio.clear();
     _growingChapters.clear();
     _sleepTimer?.cancel();
     _indexSub?.cancel();

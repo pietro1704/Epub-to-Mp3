@@ -15,13 +15,15 @@ import 'support/mock_just_audio_platform.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late MockJustAudioPlatform platform;
   late Directory directory;
   late AudioPlayer native;
   late AudioPlayerService player;
   late GrowingChapterAudioSource source;
   final restarts = <Duration>[];
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 800));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 800));
 
   Future<String> chunk(int index) async {
     final file = File('${directory.path}/chunk-$index.mp3');
@@ -30,7 +32,8 @@ void main() {
   }
 
   setUp(() async {
-    JustAudioPlatform.instance = MockJustAudioPlatform();
+    platform = MockJustAudioPlatform();
+    JustAudioPlatform.instance = platform;
     directory = await Directory.systemTemp.createTemp('rewind-test');
     native = AudioPlayer(
       handleInterruptions: false,
@@ -70,11 +73,10 @@ void main() {
     expect(restarts, isEmpty);
     expect(native.position.inMilliseconds, closeTo(10000, 1000));
     final playing = native.sequence.single as UriAudioSource;
-    expect(
-      await File.fromUri(playing.uri).readAsBytes(),
-      [...List.filled(8, 1), ...List.filled(8, 2)],
-      reason: 'the seekable audio holds exactly what was produced',
-    );
+    expect(await File.fromUri(playing.uri).readAsBytes(), [
+      ...List.filled(8, 1),
+      ...List.filled(8, 2),
+    ], reason: 'the seekable audio holds exactly what was produced');
   });
 
   test('a seek bar rewind does not wait for the synthesis to finish', () async {
@@ -84,6 +86,22 @@ void main() {
 
     expect(native.position, const Duration(seconds: 4));
   });
+
+  test(
+    'playback that reaches the end of the copy goes on with newer audio',
+    () async {
+      player.skipBackward(seconds: 15);
+      await settle();
+      await source.append(2, await chunk(2));
+
+      platform.finishItem();
+      await settle();
+
+      final playing = native.sequence.single as UriAudioSource;
+      expect((await File.fromUri(playing.uri).readAsBytes()).length, 24);
+      expect(native.position, MockJustAudioPlatform.itemDuration);
+    },
+  );
 
   test('the finished chapter replaces the produced audio in place', () async {
     player.skipBackward(seconds: 15);

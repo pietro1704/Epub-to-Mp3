@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:just_audio/just_audio.dart';
 
 /// One MP3 stream whose immutable, ordered files are published by Rust.
@@ -53,6 +54,25 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     final previous = _changed;
     _changed = Completer<void>();
     previous.complete();
+  }
+
+  /// Completes at the next published chunk, or when synthesis ends.
+  Future<void> get changed => _closed ? _finished.future : _changed.future;
+
+  /// A finite copy of the audio published so far. It starts where the stream starts, so its
+  /// positions are the stream's own, and being a plain file it can be sought.
+  Future<File> snapshot(Directory directory) async {
+    final chunks = List.of(_chunks);
+    final file = File('${directory.path}/produced-${chunks.length}.mp3');
+    final sink = file.openWrite();
+    try {
+      for (final chunk in chunks) {
+        await sink.addStream(File(chunk.$1).openRead());
+      }
+    } finally {
+      await sink.close();
+    }
+    return file;
   }
 
   Future<void> waitForSeek() async {
