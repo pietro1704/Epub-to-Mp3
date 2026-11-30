@@ -90,7 +90,7 @@ enum EpubParagraphPresentation {
                 .prefix { !["body", "html"].contains($0.tag) }.reversed())
             let declarations = cssDeclarations(for: element, css: css)
             let inline = cssDeclarations(from: inlineStyle(in: attributes))
-            var merged = declarations.merging(inline) { _, inlineValue in inlineValue }
+            var merged = withoutPriority(cascade(declarations, inline))
             // Unmarked text (no importer pass) pairs blocks and paragraphs by position.
             let target = markedRanges.isEmpty
                 ? (index < paragraphRanges.count ? paragraphRanges[index] : nil)
@@ -161,13 +161,16 @@ enum EpubParagraphPresentation {
         let tag: String
         let id: String
         let classes: [String]
+        let attributes: [String: String]
         let inline: String
         let parent: Element?
         let previous: Element?
+        var isLastChild = true
 
         init(tag: String, id: String = "", classes: [String], inline: String,
-             parent: Element? = nil, previous: Element? = nil) {
+             attributes: [String: String] = [:], parent: Element? = nil, previous: Element? = nil) {
             (self.tag, self.id, self.classes, self.inline) = (tag, id, classes, inline)
+            self.attributes = attributes
             (self.parent, self.previous) = (parent, previous)
         }
     }
@@ -192,8 +195,9 @@ enum EpubParagraphPresentation {
             if tag == "p", open.count > 1, open[open.count - 1].tag == "p" { open.removeLast() }
             let parent = open[open.count - 1]
             let element = Element(tag: tag, id: identifier(in: attributes), classes: classNames(in: attributes),
-                                  inline: inlineStyle(in: attributes),
+                                  inline: inlineStyle(in: attributes), attributes: attributeValues(in: attributes),
                                   parent: parent, previous: lastChild[ObjectIdentifier(parent)])
+            element.previous?.isLastChild = false
             lastChild[ObjectIdentifier(parent)] = element
             result[match.range.location] = element
             if !attributes.hasSuffix("/"), !["br", "hr", "img", "input", "meta", "link", "wbr"].contains(tag) {
@@ -206,9 +210,35 @@ enum EpubParagraphPresentation {
     /// The declarations of the open containers: the importer applies none of their box edges.
     private static func wrapperDeclarations(_ containers: [Element], css: String) -> [[String: String]] {
         containers.map { container in
-            cssDeclarations(for: container, css: css)
-                .merging(cssDeclarations(from: container.inline)) { _, inline in inline }
+            withoutPriority(cascade(cssDeclarations(for: container, css: css),
+                                    cssDeclarations(from: container.inline)))
         }
+    }
+
+    private static let importantSuffix = #"\s*!\s*important$"#
+
+    private static func isImportant(_ value: String?) -> Bool {
+        value?.range(of: importantSuffix, options: .regularExpression) != nil
+    }
+
+    /// Later declarations win, except over an `!important` one when they are not important themselves.
+    private static func cascade(_ earlier: [String: String], _ later: [String: String]) -> [String: String] {
+        later.reduce(into: earlier) { result, declaration in
+            let (property, value) = declaration
+            let shorthand = ["margin", "padding"].first { property.hasPrefix("\($0)-") }
+            if !isImportant(value), isImportant(result[property]) || isImportant(shorthand.flatMap { result[$0] }) { return }
+            // The sides are read before the shorthand, so an important shorthand drops the weaker sides.
+            if isImportant(value), ["margin", "padding"].contains(property) {
+                for key in Array(result.keys) where key.hasPrefix("\(property)-") && !isImportant(result[key]) {
+                    if later[key] == nil { result[key] = nil }
+                }
+            }
+            result[property] = value
+        }
+    }
+
+    private static func withoutPriority(_ declarations: [String: String]) -> [String: String] {
+        declarations.mapValues { $0.replacingOccurrences(of: importantSuffix, with: "", options: .regularExpression) }
     }
 
     /// Leaves only rules the rule pattern can read: comments, `@charset`-like statements and print blocks would
@@ -237,6 +267,17 @@ enum EpubParagraphPresentation {
         return attributes[attributes.index(after: quote)..<found.upperBound].lowercased()
     }
 
+    private static func attributeValues(in attributes: String) -> [String: String] {
+        let pattern = #"([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?"#
+        let text = attributes as NSString
+        let found = try? NSRegularExpression(pattern: pattern)
+            .matches(in: attributes, range: NSRange(location: 0, length: text.length))
+        return (found ?? []).reduce(into: [:]) { result, match in
+            let value = (2...4).map { match.range(at: $0) }.first { $0.location != NSNotFound }
+            result[text.substring(with: match.range(at: 1)).lowercased()] = value.map { text.substring(with: $0).lowercased() } ?? ""
+        }
+    }
+
     private static func inlineStyle(in attributes: String) -> String {
         guard let match = try? NSRegularExpression(pattern: "(?i)style\\s*=\\s*[\\\"']([^\\\"']+)")
             .firstMatch(in: attributes, range: NSRange(location: 0, length: (attributes as NSString).length)),
@@ -262,7 +303,7 @@ enum EpubParagraphPresentation {
         }
         return matched.enumerated()
             .sorted { ($0.element.specificity, $0.offset) < ($1.element.specificity, $1.offset) }
-            .reduce(into: [:]) { result, rule in result.merge(rule.element.declarations) { _, new in new } }
+            .reduce(into: [:]) { result, rule in result = cascade(result, rule.element.declarations) }
     }
 
     private static func selectorSpecificity(_ selector: String, tag: String, classes: [String]) -> Int? {
@@ -277,18 +318,33 @@ enum EpubParagraphPresentation {
 
     /// The compounds and combinators of a selector, with a space standing for the descendant combinator.
     private static func compounds(of selector: String) -> [String] {
+        // Brackets and parentheses may hold spaces and combinator characters.
+        let token = #"\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|\((?:[^()\[]|\[[^\]]*\])*\)|[>+~]|\s+|[^\s>+~\[(]+|."#
         var parts: [String] = []
-        for word in selector.replacingOccurrences(of: "([>+~])", with: " $1 ", options: .regularExpression)
-            .split(whereSeparator: \.isWhitespace).map(String.init) {
-            let isCombinator = [">", "+", "~"].contains(word)
-            if !isCombinator, let last = parts.last, ![">", "+", "~", " "].contains(last) { parts.append(" ") }
-            parts.append(word)
+        var joins = false
+        let text = selector as NSString
+        let words = (try? NSRegularExpression(pattern: token))?
+            .matches(in: selector, range: NSRange(location: 0, length: text.length))
+            .map { text.substring(with: $0.range) } ?? []
+        for word in words {
+            if word.allSatisfy(\.isWhitespace) {
+                joins = false
+            } else if [">", "+", "~"].contains(word) {
+                parts.append(word)
+                joins = false
+            } else if joins {
+                parts[parts.count - 1] += word
+            } else {
+                if let last = parts.last, ![">", "+", "~", " "].contains(last) { parts.append(" ") }
+                parts.append(word)
+                joins = true
+            }
         }
         return parts
     }
 
-    /// `blockquote p`, `.poem > p`, `h2 + p`, `p:first-child`, `#dedication p`: matched from the last compound backwards, trying
-    /// every ancestor or sibling a combinator allows. Any other selector syntax does not match.
+    /// `blockquote p`, `.poem > p`, `h2 + p`, `p:first-child`, `#dedication p`, `[epub|type] p`: matched from the
+    /// last compound backwards, trying every ancestor or sibling a combinator allows. Any other selector syntax does not match.
     private static func combinedSpecificity(_ parts: ArraySlice<String>, element: Element) -> Int? {
         guard let last = parts.last, let own = compoundSpecificity(last, element: element) else { return nil }
         let rest = parts.dropLast()
@@ -307,31 +363,68 @@ enum EpubParagraphPresentation {
     }
 
     private static func compoundSpecificity(_ compound: String, element: Element) -> Int? {
-        var pieces = compound.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        var name = pieces.removeFirst()
+        let simple = #"\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|:[-\w]+(?:\((?:[^()\[]|\[[^\]]*\])*\))?|#[-\w]+"#
+        var name = compound
         var total = 0
-        if let id = name.range(of: "#[-\\w]+", options: .regularExpression) {
-            guard name[id].dropFirst() == element.id[...] else { return nil }
-            name.removeSubrange(id)
-            total = 100
-        }
-        for pseudo in pieces {
-            switch pseudo {
-            case "first-child" where element.previous == nil: total += 10
-            case "first-of-type" where element.previous.map({ first in
-                !sequence(first: first, next: \.previous).contains { $0.tag == element.tag }
-            }) ?? true: total += 10
-            default: return nil
-            }
+        while let found = name.range(of: simple, options: .regularExpression) {
+            guard let specificity = simpleSpecificity(String(name[found]), element: element) else { return nil }
+            total += specificity
+            name.removeSubrange(found)
         }
         if name.isEmpty { return total > 0 ? total : nil }
         return selectorSpecificity(name, tag: element.tag, classes: element.classes).map { total + $0 }
     }
 
+    /// One id, attribute or pseudo-class.
+    private static func simpleSpecificity(_ part: String, element: Element) -> Int? {
+        switch part.first {
+        case "#": return part.dropFirst() == element.id[...] ? 100 : nil
+        case "[": return attributeMatches(part, element: element) ? 10 : nil
+        default: break
+        }
+        switch part {
+        case ":first-child": return element.previous == nil ? 10 : nil
+        case ":last-child": return element.isLastChild ? 10 : nil
+        case ":first-of-type":
+            let earlier = element.previous.map { Array(sequence(first: $0, next: \.previous)) } ?? []
+            return earlier.contains { $0.tag == element.tag } ? nil : 10
+        default: break
+        }
+        guard part.hasPrefix(":not("), part.hasSuffix(")") else { return nil }
+        let argument = part.dropFirst(5).dropLast().trimmingCharacters(in: .whitespaces)
+        // Only an argument this matcher fully reads can be negated; anything else would match by mistake.
+        let readable = #"^(?:[a-z][-a-z0-9]*|(?:[a-z][-a-z0-9]*)?\.[-\w]+|#[-\w]+|\[[^\]]*\]|:(?:first-child|last-child|first-of-type))$"#
+        guard argument.range(of: readable, options: .regularExpression) != nil,
+              compoundSpecificity(argument, element: element) == nil else { return nil }
+        return argument.hasPrefix("#") ? 100 : (argument.first?.isLetter == true && !argument.contains(".") ? 1 : 10)
+    }
+
+    /// `[name]` and the `=`, `~=`, `|=`, `^=`, `$=` and `*=` comparisons; `epub|type` names `epub:type`.
+    private static func attributeMatches(_ part: String, element: Element) -> Bool {
+        let pattern = #"^\[\s*(?:([-\w]+)\|)?([-\w:]+)\s*(?:([~|^$*]?)=\s*(?:"([^"]*)"|'([^']*)'|([-\w]+))\s*)?\]$"#
+        let text = part as NSString
+        guard let match = try? NSRegularExpression(pattern: pattern)
+            .firstMatch(in: part, range: NSRange(location: 0, length: text.length)) else { return false }
+        let group = { (index: Int) -> String? in
+            match.range(at: index).location == NSNotFound ? nil : text.substring(with: match.range(at: index))
+        }
+        let name = [group(1), group(2)].compactMap { $0 }.joined(separator: ":")
+        guard let actual = element.attributes[name] else { return false }
+        guard let comparison = group(3), let expected = group(4) ?? group(5) ?? group(6) else { return true }
+        switch comparison {
+        case "~": return actual.split(whereSeparator: \.isWhitespace).contains(Substring(expected))
+        case "|": return actual == expected || actual.hasPrefix("\(expected)-")
+        case "^": return !expected.isEmpty && actual.hasPrefix(expected)
+        case "$": return !expected.isEmpty && actual.hasSuffix(expected)
+        case "*": return !expected.isEmpty && actual.contains(expected)
+        default: return actual == expected
+        }
+    }
+
     private static func cssDeclarations(from text: String) -> [String: String] {
         text.split(separator: ";").reduce(into: [:]) { result, item in
             let pair = item.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            if pair.count == 2 { result[pair[0]] = pair[1] }
+            if pair.count == 2 { result = cascade(result, [pair[0]: pair[1]]) }
         }
     }
 

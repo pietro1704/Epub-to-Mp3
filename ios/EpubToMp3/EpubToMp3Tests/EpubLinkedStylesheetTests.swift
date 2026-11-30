@@ -168,6 +168,53 @@ final class EpubLinkedStylesheetTests: XCTestCase {
         }
     }
 
+    /// `:last-child`, simple `:not()`, attribute selectors and `!important`.
+    func testRareSelectorsAndImportantReachTheParagraphLayout() {
+        func insets(_ css: String) -> [[CGFloat]] {
+            let text = NSMutableAttributedString(string: "First.\nSecond.\n")
+            EpubParagraphPresentation.applyStructuralParagraphStyles(
+                to: text, html: "<div data-role=\"front matter\" lang=\"en-US\"><p epub:type=\"bridgehead z\" class=\"a\">First.</p><p>Second.</p></div>",
+                css: "p { text-indent: 24pt }\n" + css, bodyFontSize: 16)
+            return [0, 7].map {
+                let style = text.attribute(.paragraphStyle, at: $0, effectiveRange: nil) as? NSParagraphStyle
+                return [style?.firstLineHeadIndent ?? 0, style?.headIndent ?? 0]
+            }
+        }
+        let both: [[CGFloat]] = [[0, 0], [0, 0]]
+        let first: [[CGFloat]] = [[0, 0], [24, 0]]
+        let second: [[CGFloat]] = [[24, 0], [0, 0]]
+        let neither: [[CGFloat]] = [[24, 0], [24, 0]]
+        for (selector, expected) in [
+            ("p:last-child", second), ("div:last-child p", both), ("p:not(.a)", second),
+            ("p:not(:first-child)", second), ("p:not([epub|type])", second), ("p[epub|type]", first),
+            ("p[epub|type~=\"z\"]", first), ("[data-role=\"front matter\"] p", both),
+            ("div[lang|=en] > p:first-child", first), ("[data-role^=front] > p", both),
+            ("div[data-role$='matter'] p", both), ("div[data-role*=\"nt ma\"] p", both),
+            ("p[data-x]", neither), ("p[epub|type=z]", neither), ("p:not(p)", neither),
+            ("p:not(div p)", neither), ("p:not(:hover)", neither), ("div:first-child p:not(p.a):last-child", second),
+        ] {
+            XCTAssertEqual(insets("\(selector) { text-indent: 0 }"), expected, selector)
+        }
+        for (css, expected) in [
+            ("p { text-indent: 0 !important }\ndiv p.a { text-indent: 9pt }", both),
+            ("div p { text-indent: 9pt ! important; }\n.a { text-indent: 0 }", [[9, 0], [9, 0]]),
+            ("p { text-indent: 3pt !important }\n.a { text-indent: 0 !important }", [[0, 0], [3, 0]]),
+            ("div > p { margin: 0 12pt !important }\n.a { margin-left: 30pt }", [[36, 12], [36, 12]]),
+        ] as [(String, [[CGFloat]])] {
+            XCTAssertEqual(insets(css), expected, css)
+        }
+    }
+
+    /// An inline style loses only to an `!important` rule.
+    func testImportantRuleOutranksAnInlineStyle() {
+        let text = NSMutableAttributedString(string: "First.\n")
+        EpubParagraphPresentation.applyStructuralParagraphStyles(
+            to: text, html: "<p style=\"text-indent: 30pt; margin-left: 6pt\">First.</p>",
+            css: "p { text-indent: 9pt !important; margin-left: 12pt }", bodyFontSize: 16)
+        let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual([style?.firstLineHeadIndent ?? 0, style?.headIndent ?? 0], [15, 6])
+    }
+
     /// Books opened before the stylesheet was read must be prepared again.
     func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
         let id = "stale-css-\(UUID().uuidString)"
