@@ -4,6 +4,7 @@ import '../services/reader/pdf_reading_audio_map.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -129,19 +130,25 @@ List<PdfHighlight> pdfOcrSearchHits(String pdfPath, String query) {
   }
 }
 
-/// Index of the character whose box holds ([x], [y]) in PDF page coordinates, or null.
+/// Index of the character at or just beside ([x], [y]) in PDF page coordinates, or null.
 int? pdfCharacterAt(List<PdfRect> characters, double x, double y) {
+  // pdfium boxes hug the glyphs, so a finger gets some slack, in PDF points.
+  const reach = 6.0;
+  int? nearest;
+  var distance = reach * reach;
   for (var i = 0; i < characters.length; i++) {
     final c = characters[i];
-    if (c.isNotEmpty &&
-        x >= c.left &&
-        x <= c.right &&
-        y >= c.bottom &&
-        y <= c.top) {
-      return i;
+    if (c.isEmpty) continue;
+    final dx = max(0.0, max(c.left - x, x - c.right));
+    final dy = max(0.0, max(c.bottom - y, y - c.top));
+    final away = dx * dx + dy * dy;
+    if (away == 0) return i;
+    if (away <= distance) {
+      nearest = i;
+      distance = away;
     }
   }
-  return null;
+  return nearest;
 }
 
 /// Where the word around the UTF-16 offset [character] of [text] starts.
