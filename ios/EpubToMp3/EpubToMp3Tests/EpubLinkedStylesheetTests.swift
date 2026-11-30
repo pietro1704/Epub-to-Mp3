@@ -144,6 +144,30 @@ final class EpubLinkedStylesheetTests: XCTestCase {
                        [0, 24])
     }
 
+    /// `#dedication p`: converters mark front matter boxes with ids.
+    func testIdSelectorsReachTheParagraphLayout() {
+        func insets(_ css: String) -> [[CGFloat]] {
+            let text = NSMutableAttributedString(string: "First.\nSecond.\n")
+            EpubParagraphPresentation.applyStructuralParagraphStyles(
+                to: text, html: "<div data-id=\"other\" id=\"Dedication\"><p id=\"lead\" class=\"a\">First.</p></div><p>Second.</p>",
+                css: "p { text-indent: 24pt }\n" + css, bodyFontSize: 16)
+            return [0, 7].map {
+                let style = text.attribute(.paragraphStyle, at: $0, effectiveRange: nil) as? NSParagraphStyle
+                return [style?.firstLineHeadIndent ?? 0, style?.headIndent ?? 0]
+            }
+        }
+        for css in ["#Dedication p { text-indent: 0 }", "div#Dedication > p { text-indent: 0 }",
+                    "#lead { text-indent: 0 }", "p#lead.a { text-indent: 0 }"] {
+            XCTAssertEqual(insets(css), [[0, 0], [24, 0]], css)
+        }
+        // An id outranks classes and elements written after it.
+        XCTAssertEqual(insets("#lead { text-indent: 0 }\ndiv p.a { text-indent: 9pt }"), [[0, 0], [24, 0]])
+        XCTAssertEqual(insets("#Dedication { margin-left: 12pt }"), [[36, 12], [24, 0]])
+        for css in ["#other p { text-indent: 0 }", "li#lead { text-indent: 0 }", "#lead.b { text-indent: 0 }"] {
+            XCTAssertEqual(insets(css), [[24, 0], [24, 0]], css)
+        }
+    }
+
     /// Books opened before the stylesheet was read must be prepared again.
     func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
         let id = "stale-css-\(UUID().uuidString)"
