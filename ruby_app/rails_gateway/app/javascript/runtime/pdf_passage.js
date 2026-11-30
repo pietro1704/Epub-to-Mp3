@@ -151,7 +151,7 @@ export function firstPage(chapter) {
  * The code point of `text` where the narration of `items` begins, or null. The longest
  * matching run is used, so a short phrase that also appears earlier does not win.
  */
-export function narrationOffset(items, text) {
+export function narrationOffset(items, text, before = []) {
   const chapter = fold(text)
   const wanted = fold(items.join(" ")).value.slice(0, 200)
   let found = -1
@@ -162,7 +162,19 @@ export function narrationOffset(items, text) {
     if (at < 0) high = middle - 1
     else { found = at; low = middle + 1 }
   }
-  return found < 0 ? null : converterOffset(text, chapter.offsets[found])
+  if (found < 0) return null
+  return converterOffset(text, chapter.offsets[closestInContext(chapter.value, wanted.slice(0, high), fold(before.join(" ")).value)])
+}
+
+/** The occurrence of `run` whose preceding text agrees longest with `shown`; the first on a tie. */
+function closestInContext(text, run, shown) {
+  let best = -1, score = -1
+  for (let at = text.indexOf(run); at >= 0; at = text.indexOf(run, at + 1)) {
+    let same = 0
+    while (same < at && same < shown.length && text[at - 1 - same] === shown[shown.length - 1 - same]) same++
+    if (same > score) { best = at; score = same }
+  }
+  return best
 }
 
 // The converter reads the chapter as converter_core::text::normalise_whitespace leaves it:
