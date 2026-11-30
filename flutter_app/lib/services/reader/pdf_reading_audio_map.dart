@@ -268,26 +268,39 @@ PdfReadingAudioMap _buildMap(
   (List<FulltextChapter>, List<String>, int) input,
 ) => PdfReadingAudioMap(input.$1, input.$2, skippedPages: input.$3);
 
-/// Reads the text of every page of the PDF at [path] and places it on the narration of [chapters].
-Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
-  String path,
-  List<FulltextChapter> chapters, {
-  int skippedPages = 0,
-}) async {
+/// Reads the text of every page of the PDF at [path].
+Future<List<String>> readPdfPageTexts(String path) async {
   final document = await PdfDocument.openFile(path);
   try {
     final texts = <String>[];
     for (final page in document.pages) {
       texts.add((await page.loadText())?.fullText ?? '');
     }
-    return await buildPdfReadingAudioMap(
-      chapters,
-      texts,
-      skippedPages: skippedPages,
-    );
+    return texts;
   } finally {
     await document.dispose();
   }
+}
+
+/// Places the page texts on the narration of the parsed book; null while the
+/// book has not been parsed.
+Future<PdfReadingAudioMap?> loadPdfReadingAudioMap({
+  required Future<EbookFulltext?> Function() readBook,
+  required Future<List<String>> Function() readPageTexts,
+  Future<PdfReadingAudioMap> Function(
+    List<FulltextChapter> chapters,
+    List<String> pageTexts, {
+    int skippedPages,
+  })
+  build = buildPdfReadingAudioMap,
+}) async {
+  final book = await readBook();
+  if (book == null) return null;
+  return build(
+    book.chapters,
+    await readPageTexts(),
+    skippedPages: book.skippedPages,
+  );
 }
 
 /// Where this book's audio is, as source positions the PDF reader can place on a page.
