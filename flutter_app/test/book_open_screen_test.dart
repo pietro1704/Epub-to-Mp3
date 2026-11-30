@@ -59,7 +59,12 @@ class _PagedPdfConverter extends _DesktopFakeConverter {
     'bookTitle': 'Paged book',
     'chapters': [
       for (final (index, text) in _pageTexts.indexed)
-        {'index': index, 'name': 'Page ${index + 1}', 'text': text},
+        {
+            'index': index,
+            'name': 'Page ${index + 1}',
+            'text': text,
+            'sourcePath': 'page-${index + 1}',
+          },
     ],
   });
 
