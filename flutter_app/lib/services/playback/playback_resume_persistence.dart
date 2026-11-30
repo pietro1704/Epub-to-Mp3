@@ -44,7 +44,9 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
 
   Future<void> save({bool force = false}) {
     if (!force && !_player.isPlaying) return Future<void>.value();
-    final id = _bookId();
+    // The queue's owner, not the book on screen: opening another book changes
+    // the latter while this queue is still loaded.
+    final id = _player.currentBookId ?? _bookId();
     final chapter = _player.currentIndexValue;
     if (id == null || chapter == null || chapter < 0) {
       return Future<void>.value();
