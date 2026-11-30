@@ -102,11 +102,22 @@ enum EpubParagraphPresentation {
             }
             if merged["margin-top"] == nil { merged["margin-top"] = wrapperTopMargin }
             wrapperTopMargin = nil
-            let ownLeft = leftMargin(merged)
-            let left = (wrapperLeftMargins(containers, css: css) + [ownLeft ?? "0"])
-                .reduce(0) { $0 + cssLength($1, bodyFontSize: bodyFontSize) }
+            let ownLeft = boxSide(.left, of: "margin", in: merged)
+            let boxes = zip(containers.map(\.element.tag), wrapperDeclarations(containers, css: css)) + [(tag, merged)]
+            let inset = { (side: BoxSide) -> CGFloat in
+                boxes.reduce(0) { total, box in
+                    // List padding holds the markers, which the importer already indents.
+                    let padding = side == .left && !["ul", "ol", "li"].contains(box.0)
+                        ? boxSide(side, of: "padding", in: box.1) : nil
+                    return [boxSide(side, of: "margin", in: box.1), padding].compactMap { $0 }
+                        .reduce(total) { $0 + cssLength($1, bodyFontSize: bodyFontSize) }
+                }
+            }
+            let left = inset(.left)
+            let right = inset(.right)
             let movesLeftEdge = left != 0 || ownLeft != nil
-            guard movesLeftEdge || merged["text-indent"] != nil || merged["margin-top"] != nil
+            let movesRightEdge = right != 0 || boxSide(.right, of: "margin", in: merged) != nil
+            guard movesLeftEdge || movesRightEdge || merged["text-indent"] != nil || merged["margin-top"] != nil
                     || merged["margin-bottom"] != nil else {
                 continue
             }
@@ -122,6 +133,8 @@ enum EpubParagraphPresentation {
             } else if let indent {
                 style.firstLineHeadIndent = indent
             }
+            // A negative tail indent is measured from the trailing edge.
+            if movesRightEdge { style.tailIndent = -right }
             if let value = merged["margin-top"] {
                 style.paragraphSpacingBefore = cssLength(value, bodyFontSize: bodyFontSize)
             }
@@ -132,11 +145,17 @@ enum EpubParagraphPresentation {
         }
     }
 
-    private static func leftMargin(_ declarations: [String: String]) -> String? {
-        if let value = declarations["margin-left"] { return value }
-        guard let sides = declarations["margin"]?.split(whereSeparator: \.isWhitespace), !sides.isEmpty else { return nil }
-        // top right bottom left, with the CSS defaults for the omitted sides.
-        return String(sides[sides.count == 4 ? 3 : min(sides.count - 1, 1)])
+    /// The raw value is the position in the `top right bottom left` shorthand.
+    private enum BoxSide: Int {
+        case right = 1, left = 3
+        var name: String { self == .left ? "left" : "right" }
+    }
+
+    private static func boxSide(_ side: BoxSide, of property: String, in declarations: [String: String]) -> String? {
+        if let value = declarations["\(property)-\(side.name)"] { return value }
+        guard let sides = declarations[property]?.split(whereSeparator: \.isWhitespace), !sides.isEmpty else { return nil }
+        // The omitted sides take the CSS defaults.
+        return String(sides[side.rawValue < sides.count ? side.rawValue : min(sides.count - 1, 1)])
     }
 
     private struct Element {
@@ -159,13 +178,12 @@ enum EpubParagraphPresentation {
         return open
     }
 
-    /// Left margins of the open containers: the importer applies none of them.
-    private static func wrapperLeftMargins(_ containers: [(element: Element, inline: String)], css: String) -> [String] {
+    /// The declarations of the open containers: the importer applies none of their box edges.
+    private static func wrapperDeclarations(_ containers: [(element: Element, inline: String)], css: String) -> [[String: String]] {
         containers.enumerated().map { depth, container in
-            let declarations = cssDeclarations(for: container.element,
-                                               ancestors: containers.prefix(depth).map(\.element), css: css)
+            cssDeclarations(for: container.element,
+                            ancestors: containers.prefix(depth).map(\.element), css: css)
                 .merging(cssDeclarations(from: container.inline)) { _, inline in inline }
-            return leftMargin(declarations) ?? "0"
         }
     }
 
