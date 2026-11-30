@@ -81,7 +81,7 @@ final class EpubLinkedStylesheetTests: XCTestCase {
         }
         XCTAssertEqual(indents("p { text-indent: 24pt }\nbody div p { text-indent: 8pt }"), [8, 24])
         XCTAssertEqual(indents("section p { text-indent: 24pt }"), [0, 0])
-        XCTAssertEqual(indents("div + p { text-indent: 24pt }"), [0, 0])
+        XCTAssertEqual(indents("div + p { text-indent: 24pt }"), [0, 24])
         XCTAssertEqual(indents("div > p { text-indent: 24pt }",
                                html: "<div><section><p>First.</p></section></div><p>Second.</p>"), [0, 0])
     }
@@ -116,6 +116,32 @@ final class EpubLinkedStylesheetTests: XCTestCase {
         EpubParagraphPresentation.applyStructuralParagraphStyles(
             to: text, html: "<ul><li>Item.</li></ul>", css: "ul, li { padding-left: 4pt }", bodyFontSize: 16)
         XCTAssertEqual((text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent, 36)
+    }
+
+    /// Book typography indents every paragraph except the one after a heading or the first in its box.
+    func testSiblingAndFirstChildSelectorsReachTheParagraphLayout() {
+        func indents(_ rule: String, html: String = "<h2>Title</h2>\n<p>First.</p>\n<p>Second.</p>") -> [CGFloat] {
+            let text = NSMutableAttributedString(string: "Title\nFirst.\nSecond.\n")
+            EpubParagraphPresentation.applyStructuralParagraphStyles(
+                to: text, html: html, css: "p { text-indent: 24pt }\n\(rule) { text-indent: 0 }", bodyFontSize: 16)
+            return [6, 13].map {
+                (text.attribute(.paragraphStyle, at: $0, effectiveRange: nil) as? NSParagraphStyle)?.firstLineHeadIndent ?? 0
+            }
+        }
+        XCTAssertEqual(indents("h2 + p"), [0, 24])
+        XCTAssertEqual(indents("h2+p"), [0, 24])
+        XCTAssertEqual(indents("p:first-of-type"), [0, 24])
+        XCTAssertEqual(indents("h2 ~ p"), [0, 0])
+        XCTAssertEqual(indents("p + p"), [24, 0])
+        let boxed = "<h2>Title</h2><div><p>First.</p><p>Second.</p></div>"
+        XCTAssertEqual(indents("p:first-child", html: boxed), [0, 24])
+        XCTAssertEqual(indents("h2 + div p", html: boxed), [0, 0])
+        // An element between them breaks adjacency.
+        XCTAssertEqual(indents("h2 + p", html: "<h2>Title</h2><hr/><p>First.</p><p>Second.</p>"), [24, 24])
+        // The nearest `div` is not a child of `section`; the outer one is.
+        XCTAssertEqual(indents("section > div p",
+                               html: "<h2>Title</h2><section><div><div><p>First.</p></div></div></section><p>Second.</p>"),
+                       [0, 24])
     }
 
     /// Books opened before the stylesheet was read must be prepared again.
