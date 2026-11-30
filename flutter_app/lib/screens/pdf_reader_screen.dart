@@ -27,6 +27,9 @@ typedef PdfNarrationLoader = Future<PdfReadingAudioMap?> Function();
 /// Audio of this book that is paused somewhere: where, and its elapsed time as text.
 typedef PdfPausedAudio = ({ReaderListeningPosition position, String time});
 
+/// A touch on page text: the zero based page, its text and the UTF-16 offset touched.
+typedef PdfTextTouch = ({int page, String text, int character, bool longPress});
+
 typedef PdfDocumentLoader = Future<void> Function();
 typedef PdfContentsLoader = Future<List<PdfContentsRow>> Function();
 
@@ -128,6 +131,7 @@ List<PdfHighlight> pdfOcrSearchHits(String pdfPath, String query) {
 
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
+    this.textTouches,
     super.key,
     required this.bookId,
     required this.title,
@@ -202,6 +206,9 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// Turns to a one-based page; defaults to the viewer controller.
   final Future<void> Function(int page)? goToPage;
+
+  /// Touches from outside the native viewer (tests, which replace it).
+  final Stream<PdfTextTouch>? textTouches;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
