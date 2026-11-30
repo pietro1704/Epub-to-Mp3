@@ -653,7 +653,24 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Future<void> _listenFromPage() async {
     final map = _narration;
     final here = map?.playbackAnchor(_page - 1);
-    if (map == null || here == null) return;
+    if (map == null) return;
+    if (here == null) {
+      final t = AppLocalizations.of(context)!;
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(t.readerPlayFromHere),
+          content: Text(t.pdfAudioUnavailable),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(MaterialLocalizations.of(dialog).okButtonLabel),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final playingNow = await widget.playingAudio?.call();
     final paused = playingNow ?? await widget.pausedAudio?.call();
     final isPlaying = playingNow != null;
