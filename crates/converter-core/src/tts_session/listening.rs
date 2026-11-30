@@ -51,8 +51,15 @@ impl ListeningPlan {
         if self.position == position {
             return Ok(false);
         }
+        // Playback reaching the prefetched chapter continues the work in flight;
+        // keeping the generation stops it from being discarded and redone.
+        let continues = self.prefetch
+            && position.text_offset == 0
+            && position.chapter_index == self.position.chapter_index.saturating_add(1);
         self.position = position;
-        self.generation = self.generation.wrapping_add(1);
+        if !continues {
+            self.generation = self.generation.wrapping_add(1);
+        }
         self.prefetch = false;
         Ok(true)
     }
