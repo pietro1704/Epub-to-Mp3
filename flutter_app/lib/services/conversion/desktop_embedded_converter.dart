@@ -90,6 +90,24 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
   late final PdfOcrPreparer? _pdfOcr = Platform.isLinux || Platform.isWindows
       ? _desktopPdfOcr(_libraryPath)
       : null;
+  final _pdfWordBoxRepairs = <String, Future<int>>{};
+
+  /// Restores the word boxes of pages read before they were stored.
+  Future<int> repairPdfWordBoxes(String path) => _pdfWordBoxRepairs.putIfAbsent(
+    path,
+    () async {
+      try {
+        final ocr = _pdfOcr;
+        if (ocr == null || !await (ocr.available?.call() ?? Future.value(true))) {
+          return 0;
+        }
+        return await ocr.reboxMissing(path);
+      } finally {
+        unawaited(_pdfWordBoxRepairs.remove(path));
+      }
+    },
+  );
+
   final bool _workerLibraryAvailable;
   final Map<String, int> _controls = {};
   final Map<String, GrowingChapterAudioSource> _streams = {};
@@ -580,7 +598,7 @@ PdfOcrPreparer _desktopPdfOcr(String libraryPath) {
   final windows = Platform.isWindows;
   final linux = LinuxPageOcr();
   final win = WindowsPageOcr();
-  return PdfOcrPreparer(
+  return PdfOcrPreparer.withWords(
     available: windows ? win.isAvailable : linux.isAvailable,
     listPages: (path) async {
       final raw = await desktopPdfImagePagesJson(
@@ -590,8 +608,14 @@ PdfOcrPreparer _desktopPdfOcr(String libraryPath) {
       final pages = (jsonDecode(raw ?? '{}') as Map)['pages'] as List? ?? [];
       return pages.cast<num>().map((page) => page.toInt()).toList();
     },
-    recognize: windows ? win.recognize : linux.recognize,
-    store: (path, page, text) =>
+    read: windows ? win.recognizeWords : linux.recognizeWords,
+    storeText: (path, page, text) =>
         desktopPdfOcrPageSet(path, page, text, libraryPath: libraryPath),
+    storeWords: (path, page, words) => desktopPdfOcrPageWordsSet(
+      path,
+      page,
+      words,
+      libraryPath: libraryPath,
+    ),
   );
 }

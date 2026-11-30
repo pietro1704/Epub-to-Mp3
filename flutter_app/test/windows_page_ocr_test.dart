@@ -14,7 +14,7 @@ void main() {
         run: (exe, args) async {
           calls.add([exe, ...args]);
           script = File(args[args.indexOf('-File') + 1]).readAsStringSync();
-          return ProcessResult(0, 0, ' Texto lido \r\n', '');
+          return ProcessResult(0, 0, '{"text":" Texto lido "}\r\n', '');
         },
       );
       expect(await ocr.recognize(r'C:\books\scan.pdf', 3), 'Texto lido');

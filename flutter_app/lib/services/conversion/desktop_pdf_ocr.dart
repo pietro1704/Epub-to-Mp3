@@ -39,13 +39,39 @@ Future<String?> desktopPdfOcrPageSet(
   int page,
   String? text, {
   String? libraryPath,
-}) {
+}) => _desktopPdfOcrWrite(
+  'converter_pdf_ocr_page_set_json_v1',
+  path,
+  page,
+  text,
+  libraryPath,
+);
+
+/// Stores the word boxes of one OCR page next to its text.
+Future<String?> desktopPdfOcrPageWordsSet(
+  String path,
+  int page,
+  String words, {
+  String? libraryPath,
+}) => _desktopPdfOcrWrite(
+  'converter_pdf_ocr_page_words_set_json_v1',
+  path,
+  page,
+  words,
+  libraryPath,
+);
+
+Future<String?> _desktopPdfOcrWrite(
+  String symbol,
+  String path,
+  int page,
+  String? text,
+  String? libraryPath,
+) {
   final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
   return Isolate.run(() {
     final lib = ffi.DynamicLibrary.open(library);
-    final set = lib.lookupFunction<_PdfOcrSetNative, _PdfOcrSetNative>(
-      'converter_pdf_ocr_page_set_json_v1',
-    );
+    final set = lib.lookupFunction<_PdfOcrSetNative, _PdfOcrSetNative>(symbol);
     final free = lib.lookupFunction<_StringNative, _StringDart>(
       'converter_string_free',
     );

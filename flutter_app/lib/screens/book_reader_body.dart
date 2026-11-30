@@ -104,9 +104,11 @@ class _BookReaderBody extends ConsumerWidget {
         title: bookTitle,
         filePath: shown.path,
         prefs: ref.watch(sharedPrefsProvider),
-        repairOcrWordBoxes: converter is AndroidEmbeddedConverter
-            ? converter.repairPdfWordBoxes
-            : null,
+        repairOcrWordBoxes: switch (converter) {
+          AndroidEmbeddedConverter() => converter.repairPdfWordBoxes,
+          DesktopEmbeddedConverter() => converter.repairPdfWordBoxes,
+          _ => null,
+        },
         // A PDF is not parsed on open (the OCR pass is costly): the list shows once the book
         // has been parsed for listening and cached.
         loadContents: () async {
