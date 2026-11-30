@@ -116,7 +116,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         return try? readerChapterMap.corePosition(for: chapter)
     }
 
-    func startFromPage(ratio: Double) {
+    func startFromPage(ratio: Double, anchor: String? = nil) {
         guard ratio.isFinite, (0...1).contains(ratio) else { return }
         startListening(at: .ratio(ratio))
     }

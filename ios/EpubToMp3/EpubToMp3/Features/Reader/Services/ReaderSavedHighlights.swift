@@ -47,6 +47,9 @@ enum ReaderSavedHighlights {
         return result
     }
 
+    /// Displayed text starting at the selection; the core uses it to start at that exact point.
+    static func playbackAnchor(selection: NSRange, rendered: String) -> String? { nil }
+
     static func playbackRatio(selection: NSRange, rendered: String, source: String) -> Double? {
         // Playback must never ignore a valid selection: when the strict mapping fails because the displayed
         // text differs from the source, start at the closest source occurrence of the text that follows.
