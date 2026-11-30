@@ -53,7 +53,7 @@ pub mod platform_tts;
 pub mod pronunciation;
 pub mod reader;
 mod speech_alignment;
-pub use speech_alignment::speech_alignment_json;
+pub use speech_alignment::{chunk_anchor_json, speech_alignment_json};
 pub mod speech_model_library;
 mod speech_silence;
 pub mod structure;

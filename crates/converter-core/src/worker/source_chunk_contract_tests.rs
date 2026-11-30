@@ -284,7 +284,17 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
     let info = rusty_mp3::header::FrameHeader::parse(original[id3..id3 + 4].try_into().unwrap())
         .unwrap()
         .frame_size();
-    assert_eq!(original.len(), chunks[..2].concat().len() + 2 * info);
+    // The streamed copy also carries its chunk anchor: one frame header, owner and JSON.
+    let anchors: usize = chunks[..2]
+        .iter()
+        .map(|chunk| {
+            10 + b"epubtomp3.chunk-anchor\0".len() + crate::chunk_anchor_json(chunk).unwrap().len()
+        })
+        .sum();
+    assert_eq!(
+        original.len() + anchors,
+        chunks[..2].concat().len() + 2 * info
+    );
     assert_eq!(chunks[..2], chunks[2..]);
     // Same speech for both segments: they differ only by the pause after each. The title
     // gets the heading pause and the body, which ends the chapter, the chapter-end pause.
@@ -298,6 +308,57 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
         ((first - body) - (title_pause - end_pause)).abs() < 0.08,
         "title={first}, body={body}, title pause={title_pause}, chapter end pause={end_pause}"
     );
+}
+
+#[test]
+fn each_streamed_chunk_says_where_it_starts_and_the_chapter_file_does_not() {
+    let root = tempfile::tempdir().unwrap();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let chunks = Arc::new(Mutex::new(Vec::new()));
+    let captured = chunks.clone();
+    let worker =
+        chunk_worker(root.path(), calls).with_streaming_chunks(Arc::new(move |_, _, bytes| {
+            captured.lock().unwrap().push(bytes.to_vec());
+            true
+        }));
+    *worker.source_identity.lock().unwrap() = Some("anchored-book".into());
+    // Equal words twice: the second render comes from the cache but starts elsewhere.
+    let text = "Echo. Echo. Tail.";
+    let output = root.path().join("anchored.mp3");
+    worker
+        .synthesize_preferences_at_generation(
+            &preference_test_request(),
+            &chunk_preferences(),
+            text,
+            &output,
+            0,
+            Some("pt-BR"),
+            &std::sync::atomic::AtomicBool::new(false),
+            &Mutex::new(Vec::new()),
+            1,
+            None,
+            &[5, 11, 17],
+            &[5, 11],
+            None,
+        )
+        .unwrap();
+    let anchors: Vec<_> = chunks
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|chunk| crate::chunk_anchor_json(chunk))
+        .collect();
+    let anchor = |offset| {
+        Some(format!(
+            r#"{{"version":1,"sourceOffset":{offset},"sourceLength":5}}"#
+        ))
+    };
+    assert_eq!(anchors, [anchor(0), anchor(6), anchor(12)]);
+    let owner = b"epubtomp3.chunk-anchor";
+    assert!(!fs::read(&output)
+        .unwrap()
+        .windows(owner.len())
+        .any(|window| window == owner));
 }
 
 #[test]

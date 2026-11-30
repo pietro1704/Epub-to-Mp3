@@ -38,6 +38,7 @@ final class ReaderAudioHighlightPresentation {
     private var resolvedSentences: [String: NSRange] = [:]
     private var measuredPassage: SpeechAudioAlignment.Passage?
     private var measuredWordRanges: [Int: NSRange] = [:]
+    private var anchoredChunk: (anchor: SpeechAudioAlignment.ChunkAnchor, range: NSRange?)?
 
     init(player: AudioPlayer, settings: AppSettings, surface: Surface) {
         self.player = player
@@ -153,6 +154,7 @@ final class ReaderAudioHighlightPresentation {
             resolvedSentences = Self.sentenceRanges(spans: sync.spans, in: renderedText as NSString)
             measuredPassage = nil
             measuredWordRanges.removeAll()
+            anchoredChunk = nil
         }
         if let measured = position.alignment?.spokenWord(at: position.itemSeconds) {
             if measuredPassage != measured.passage {
@@ -163,6 +165,22 @@ final class ReaderAudioHighlightPresentation {
             if let word = measuredWordRanges[measured.word.location] {
                 let sentence = resolvedSentences.values.first { NSIntersectionRange($0, word).length > 0 }
                 narrate(sentence: sentence, word: word)
+                return
+            }
+        }
+        // A streamed chunk without measured words: restart at its anchor and advance at the
+        // speed of its own audio, instead of the whole chapter's estimated duration.
+        if let anchor = position.alignment?.chunk {
+            if anchoredChunk?.anchor != anchor {
+                anchoredChunk = (anchor, ReaderSpokenTextResolver.chunkRange(anchor,
+                    chapterText: chapter.text, renderedText: renderedText))
+            }
+            if let chunk = anchoredChunk?.range,
+               let location = ReaderSpokenTextResolver.location(in: chunk,
+                   itemSeconds: position.itemSeconds, itemDuration: position.itemDuration),
+               let sentence = resolvedSentences.values.filter({ $0.location <= location && NSMaxRange($0) > chunk.location })
+                   .max(by: { $0.location < $1.location }) {
+                narrate(sentence: sentence, word: nil)
                 return
             }
         }

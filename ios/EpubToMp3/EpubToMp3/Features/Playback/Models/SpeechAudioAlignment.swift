@@ -1,7 +1,7 @@
 import Foundation
 
-/// Measured word boundaries embedded by Rust in the exact MP3 being played.
-/// Missing/invalid metadata never becomes a proportional word estimate.
+/// Measured word boundaries, or a streamed chunk's text anchor, embedded by Rust in the
+/// exact MP3 being played. Missing/invalid metadata never becomes a proportional word estimate.
 struct SpeechAudioAlignment: Equatable, Sendable {
     struct Word: Codable, Equatable, Sendable {
         let location: Int
@@ -21,15 +21,25 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             words.last { seconds >= audioStart + $0.start && seconds < audioStart + $0.end }
         }
     }
+    /// Where a streamed chunk starts in the chapter text, in Unicode scalars.
+    struct ChunkAnchor: Codable, Equatable, Sendable {
+        let version: Int
+        let sourceOffset: Int
+        let sourceLength: Int
+    }
     let passages: [Passage]
+    var chunk: ChunkAnchor? = nil
     private static let maximumTagBytes = 4 * 1024 * 1024 + 1024
     private static let reader = ConverterFFIAdapter()
 
     /// Rust parses and validates the tag it wrote.
     init?(tag: Data) {
-        guard tag.count <= Self.maximumTagBytes, let json = Self.reader.speechAlignmentJSON(tag: tag),
-              let decoded = try? JSONDecoder().decode([Passage].self, from: json) else { return nil }
-        passages = decoded
+        guard tag.count <= Self.maximumTagBytes else { return nil }
+        passages = Self.reader.speechAlignmentJSON(tag: tag)
+            .flatMap { try? JSONDecoder().decode([Passage].self, from: $0) } ?? []
+        chunk = Self.reader.chunkAnchorJSON(tag: tag)
+            .flatMap { try? JSONDecoder().decode(ChunkAnchor.self, from: $0) }
+        guard !passages.isEmpty || chunk != nil else { return nil }
     }
 
     static func read(from url: URL) -> Self? {
