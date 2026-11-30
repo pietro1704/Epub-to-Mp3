@@ -6,6 +6,24 @@ import 'package:pdfrx/pdfrx.dart';
 
 // The viewer loads pages progressively: loadText() is null until a page arrives.
 void main() {
+  // pdfium boxes hug the glyphs: a finger rarely lands inside one.
+  const lines = [
+    PdfRect(50, 106, 56, 100),
+    PdfRect(58, 106, 64, 100),
+    PdfRect(50, 93, 56, 87),
+  ];
+
+  test('a touch just outside the glyphs takes the nearest one', () {
+    expect(pdfCharacterAt(lines, 53, 108.5), 0);
+    expect(pdfCharacterAt(lines, 57.4, 103), 1);
+    expect(pdfCharacterAt(lines, 53, 95), 2);
+  });
+
+  test('a touch away from any text takes no character', () {
+    expect(pdfCharacterAt(lines, 53, 130), isNull);
+    expect(pdfCharacterAt(lines, 120, 103), isNull);
+  });
+
   test(
     'text of a page still loading arrives once the page is loaded',
     () async {
