@@ -136,6 +136,31 @@ void main() {
     },
   );
 
+  test('saves the chapter number, not its place in a partial queue', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final player = FakeAudioPlayerService();
+    await player.setQueue(const [
+      ChapterProgress(index: 4, name: 'Five', status: 'completed'),
+      ChapterProgress(index: 5, name: 'Six', status: 'completed'),
+    ]);
+    await player.seek(const Duration(seconds: 8), index: 1);
+    final persistence = PlaybackResumePersistence(
+      player: player,
+      preferences: preferences,
+      bookId: () => 'book',
+    );
+    addTearDown(player.dispose);
+    addTearDown(persistence.dispose);
+
+    await persistence.save(force: true);
+
+    expect(ResumeStore(preferences).loadBookPosition('book'), (
+      chapter: 5,
+      seconds: 8.0,
+    ));
+  });
+
   test('persists the active playback chapter and position', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
