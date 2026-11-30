@@ -565,8 +565,8 @@ class ReaderHtmlChapterContent extends StatelessWidget {
         : Style.fromCss(bookCss, null);
     return Html(
       data: bookCss == null
-          ? svgPicturesAsImages(pageHtml)
-          : '<style>$bookCss</style>${svgPicturesAsImages(pageHtml)}',
+          ? svgPicturesAsImages(tablesAsBlocks(pageHtml))
+          : '<style>$bookCss</style>${svgPicturesAsImages(tablesAsBlocks(pageHtml))}',
       onLinkTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
         TagExtension.inline(
@@ -614,6 +614,16 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     );
   }
 }
+
+/// flutter_html draws no tables, yet their text is narrated. Each caption, row and cell
+/// becomes a block, in narration order, so it is read and "Play from here" reaches it.
+String tablesAsBlocks(String html) => html.replaceAllMapped(
+  RegExp(
+    r'<(/?)(?:table|caption|thead|tbody|tfoot|tr|td|th)(?=[\s/>])',
+    caseSensitive: false,
+  ),
+  (tag) => '<${tag[1]}div',
+);
 
 class ReaderSpanChapterContent extends StatelessWidget {
   const ReaderSpanChapterContent({

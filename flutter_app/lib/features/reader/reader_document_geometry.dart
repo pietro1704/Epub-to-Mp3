@@ -21,6 +21,10 @@ class ReaderDocumentGeometry {
   /// the document's selectable content (the axis of a selection range).
   final List<ReaderContentSegment> segments;
 
+  static final _listMarker = RegExp(
+    r'^(?:(?:\d+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)\.|[•◦▪▫■□‣])$',
+  );
+
   static ReaderDocumentGeometry measure(RenderBox content, String source) {
     final fragments = <Rect>[];
     final paragraphs = <MappedReaderParagraph>[];
@@ -76,7 +80,12 @@ class ReaderDocumentGeometry {
 
         protect(object.text);
         final rendered = NormalizedReaderText(text);
-        final match = rendered.text.isEmpty || text.contains('\uFFFC')
+        // A list marker is drawn, not narrated: matching one against a number in the
+        // text would carry the cursor past the paragraphs in between.
+        final match =
+            rendered.text.isEmpty ||
+                text.contains('\uFFFC') ||
+                _listMarker.hasMatch(rendered.text)
             ? -1
             : normalized.text.indexOf(rendered.text, cursor);
         if (match >= 0) {
