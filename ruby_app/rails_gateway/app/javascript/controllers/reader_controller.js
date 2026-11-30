@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
-import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage } from "runtime/pdf_view"
+import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt } from "runtime/pdf_view"
 
 // Turbo can replace the nonce meta tag while the initial HTTP document's CSP
 // remains in force. This module shares that document's JS realm and lifetime.
@@ -13,7 +13,7 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
-    "ocr", "ocrStatus", "ocrStart",
+    "ocr", "ocrStatus", "ocrStart", "word",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
@@ -53,6 +53,19 @@ export default class extends Controller {
     const target = readerSession.pdfListenTarget()
     if (!target) { this.pdfUnavailableTarget.hidden = false; return }
     const detail = { bookId: readerSession.state.bookId, ...target }
+    document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
+  }
+  // A click or tap on page text offers to play from that word.
+  pdfTouched(event) {
+    const touched = pdfTextAt(event.clientX, event.clientY)
+    this.wordDetail = touched && readerSession.pdfWordTarget(touched.page, touched.item, touched.offset)
+    this.wordBook = readerSession.state.bookId
+    this.wordTarget.hidden = !this.wordDetail
+  }
+  playWord() {
+    this.wordTarget.hidden = true
+    if (!this.wordDetail || this.wordBook !== readerSession.state.bookId) return
+    const detail = { bookId: this.wordBook, ...this.wordDetail }
     document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
   }
   pdfScrolled() {

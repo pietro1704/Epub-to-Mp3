@@ -112,6 +112,7 @@ en:
     readerOcrDone: "Scanned pages recognized: {total}."
     readerOcrError: "Text recognition stopped: {detail}"
     readerPlayFromPage: "Play from this page"
+    readerPlayFromHere: "Play from here"
     readerContinueAudio: "Continue audio"
     readerListenFromChapter: "Listen from this chapter"
     readerFollowAudioOn: "Following narration"

@@ -46,8 +46,10 @@ export class StreamPlayer {
   }
 
   // Starts at, or moves to, the first segment of a chapter.
-  listenAt(chapter, pageText = "") {
-    this.pageText = pageText
+  listenAt(chapter, pageText = "", textOffset) {
+    // With an offset the converter starts the audio at that word, so its first segment is the one.
+    this.pageText = textOffset === undefined ? pageText : ""
+    this.pendingOffset = textOffset
     // Announce the requested start at once: the reader follows it before the audio is audible.
     const requested = pageText.trim().split(/(?<=[.!?])\s+/)[0]?.slice(0, 200) ?? ""
     if (requested) this.publish({ jobId: this.jobId, chapterIndex: chapter, segmentIndex: 0, segmentText: requested })
@@ -60,6 +62,8 @@ export class StreamPlayer {
     const chapter = this.pendingListen
     if (chapter === undefined || !this.chapters.some(entry => entry.index === chapter)) return
     this.pendingListen = undefined
+    this.textOffset = this.pendingOffset
+    this.pendingOffset = undefined
     if (!this.started) {
       this.started = true
       this.playJourney = this.latency.begin("progressive_playback", "play_requested")
@@ -149,6 +153,8 @@ export class StreamPlayer {
 
   async select(chapter, segment, steer, advancing = false, resume = null) {
     this.resetSegment()
+    const textOffset = this.textOffset
+    this.textOffset = undefined
     this.resume = resume
     const generation = this.generation
     this.chapter = chapter
@@ -157,8 +163,8 @@ export class StreamPlayer {
     if (!advancing) this.bookmark()
     this.render()
     try {
-      if (steer && [ "queued", "running" ].includes(this.snapshot?.state)) {
-        await this.client.listenFrom(this.jobId, chapter)
+      if (textOffset !== undefined || (steer && [ "queued", "running" ].includes(this.snapshot?.state))) {
+        await this.client.listenFrom(this.jobId, chapter, ...(textOffset === undefined ? [] : [ textOffset ]))
         if (generation !== this.generation) return
       }
       await this.poll(generation, advancing)

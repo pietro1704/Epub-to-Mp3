@@ -23,7 +23,7 @@ export default class extends Controller {
       const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
       const found = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex) ?? -1
       // Documents without explicit chapter indexes use the reader's own index as the position.
-      this.player?.listenAt(found >= 0 ? found : Number(detail.chapterIndex) || 0, detail.pageText)
+      this.player?.listenAt(found >= 0 ? found : Number(detail.chapterIndex) || 0, detail.pageText, detail.textOffset)
     }
     document.addEventListener("reader:listen", this.listenRequest)
     this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot }) => {

@@ -133,3 +133,14 @@ export function revealPdfPage(container, number, kind = "narration") {
   container.scrollTop += top - (target ? container.clientHeight / 3 : 0)
   return true
 }
+
+/** The page, text item and UTF-16 offset of the character at a viewport point, or null. */
+export function pdfTextAt(x, y) {
+  const caret = document.caretPositionFromPoint?.(x, y)
+  const range = caret ? null : document.caretRangeFromPoint?.(x, y)
+  const node = caret?.offsetNode ?? range?.startContainer
+  const span = node?.nodeType === Node.TEXT_NODE ? node.parentElement : null
+  const wrapper = span?.closest(".reader__pdf-page")
+  const item = wrapper?.textDivs?.indexOf(span) ?? -1
+  return item < 0 ? null : { page: Number(wrapper.dataset.page), item, offset: caret?.offset ?? range.startOffset }
+}
