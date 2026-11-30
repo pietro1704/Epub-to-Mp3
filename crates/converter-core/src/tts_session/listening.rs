@@ -9,6 +9,10 @@ pub struct ListeningPosition {
     pub chapter_index: usize,
     /// Unicode scalar offset in the normalized source chapter, never an audio byte offset.
     pub text_offset: usize,
+    /// Source text that starts at the requested position. Clients that measure `text_offset` on their own
+    /// extraction of the book send it so the occurrence closest to that offset wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -109,7 +113,11 @@ impl ListeningPlan {
         text: &'a str,
     ) -> Result<(&'a str, usize), TtsFailure> {
         let offset = if chapter == self.position.chapter_index {
-            self.position.text_offset
+            self.position
+                .anchor
+                .as_deref()
+                .and_then(|anchor| anchored_offset(text, anchor, self.position.text_offset))
+                .unwrap_or(self.position.text_offset)
         } else {
             0
         };
@@ -134,6 +142,27 @@ impl ListeningPlan {
     }
 }
 
+/// Scalar offset of the occurrence of `anchor` closest to `near`. Only letters and digits are compared:
+/// whitespace and punctuation differ between extractions of the same book.
+fn anchored_offset(text: &str, anchor: &str, near: usize) -> Option<usize> {
+    let wanted: String = anchor.chars().filter(|c| c.is_alphanumeric()).collect();
+    if wanted.is_empty() {
+        return None;
+    }
+    let mut letters = String::new();
+    let mut offsets = std::collections::BTreeMap::new();
+    for (offset, c) in text.chars().enumerate() {
+        if c.is_alphanumeric() {
+            offsets.insert(letters.len(), offset);
+            letters.push(c);
+        }
+    }
+    letters
+        .match_indices(&wanted)
+        .filter_map(|(byte, _)| offsets.get(&byte).copied())
+        .min_by_key(|offset| offset.abs_diff(near))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +171,7 @@ mod tests {
             version: 2,
             chapter_index,
             text_offset,
+            anchor: None,
         }
     }
     #[test]
@@ -233,5 +263,25 @@ mod tests {
                 .is_err());
         }
         assert!(!plan.permits(1));
+    }
+}
+
+#[cfg(test)]
+mod anchor_tests {
+    use super::*;
+
+    /// The app measures the offset on its own extraction of the book, so the
+    /// selected words decide where narration starts.
+    #[test]
+    fn a_text_anchor_corrects_an_offset_measured_on_another_extraction() {
+        let text = "Intro line.\nFirst lantern glowed.\nA lantern\u{2019}s   light waited.";
+        let position: ListeningPosition = serde_json::from_str(
+            r#"{"version":2,"chapter_index":0,"text_offset":20,"anchor":"lantern's light waited"}"#,
+        )
+        .expect("a listening position may carry the selected text");
+        let plan = ListeningPlan::new(position).unwrap();
+        let (remaining, offset) = plan.remaining_text(0, text).unwrap();
+        assert_eq!(remaining, "lantern\u{2019}s   light waited.");
+        assert_eq!(offset, text.chars().count() - remaining.chars().count());
     }
 }

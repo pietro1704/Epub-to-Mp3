@@ -163,6 +163,7 @@ impl ConversionControl {
                     version: 2,
                     chapter_index: current_chapter,
                     text_offset: 0,
+                    anchor: None,
                 });
                 if plan.generation != previous
                     && queue.selected.contains(&current_chapter)
@@ -249,6 +250,7 @@ impl ConversionControl {
                 version: 2,
                 chapter_index: source_index,
                 text_offset: 0,
+                anchor: None,
             });
             true
         } else {
@@ -363,6 +365,7 @@ impl ConversionControl {
             version: crate::tts_session::CONTRACT_VERSION,
             chapter_index,
             text_offset,
+            anchor: None,
         })
     }
 
@@ -652,6 +655,7 @@ mod tests {
             version: 2,
             chapter_index: chapter,
             text_offset: 0,
+            anchor: None,
         };
         let control = ConversionControl::new();
         control.set_listening_position(position(0)).unwrap();

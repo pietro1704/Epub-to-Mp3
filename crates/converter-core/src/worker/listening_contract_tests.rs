@@ -31,6 +31,7 @@ fn listening_seek_during_provider_preparation_never_synthesizes_or_streams_old_t
                     version: 2,
                     chapter_index: 0,
                     text_offset: self.offset,
+                    anchor: None,
                 })
                 .unwrap();
             Ok(Box::new(Session {
@@ -72,6 +73,7 @@ fn listening_seek_during_provider_preparation_never_synthesizes_or_streams_old_t
             version: 2,
             chapter_index: 0,
             text_offset: 0,
+            anchor: None,
         })
         .unwrap();
     let texts = Arc::new(Mutex::new(Vec::new()));
@@ -141,6 +143,7 @@ fn listening_publication_lease_preserves_previous_artifacts_on_seek_and_cancel()
             version: 2,
             chapter_index: 0,
             text_offset: 0,
+            anchor: None,
         })
         .unwrap();
     let stale = super::super::chapter_audio_receipt::ensure_chapter_audio_with_control(
@@ -157,6 +160,7 @@ fn listening_publication_lease_preserves_previous_artifacts_on_seek_and_cancel()
                     version: 2,
                     chapter_index: 0,
                     text_offset: 1,
+                    anchor: None,
                 })
                 .unwrap();
             Ok(())
@@ -223,6 +227,7 @@ fn listening_generates_and_persists_only_the_requested_unicode_remainder() {
             version: 2,
             chapter_index: 0,
             text_offset: offset,
+            anchor: None,
         })
         .unwrap();
     let spoken = Arc::new(Mutex::new(Vec::new()));
@@ -269,6 +274,7 @@ fn listening_control_holds_next_chapter_until_time_budget_and_rejects_unknown_ta
             version: 2,
             chapter_index: 0,
             text_offset: 0,
+            anchor: None,
         })
         .unwrap();
     control.attach(&[0, 1, 2]).unwrap();
@@ -291,6 +297,7 @@ fn listening_control_holds_next_chapter_until_time_budget_and_rejects_unknown_ta
             version: 2,
             chapter_index: 0,
             text_offset: 2,
+            anchor: None,
         })
         .unwrap();
     assert!(!control.generation_is_current(Some(generation)));
@@ -299,7 +306,8 @@ fn listening_control_holds_next_chapter_until_time_budget_and_rejects_unknown_ta
         .set_listening_position(ListeningPosition {
             version: 2,
             chapter_index: 8,
-            text_offset: 0
+            text_offset: 0,
+            anchor: None
         })
         .is_err());
     control.cancel();
@@ -336,6 +344,7 @@ fn legacy_selection_is_captured_before_versioned_listening_synthesis() {
             version: 2,
             chapter_index: 0,
             text_offset: 9,
+            anchor: None,
         })
         .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
@@ -389,6 +398,7 @@ fn migrated_manual_selection_retries_current_listening_range_without_stale_audio
                     version: 2,
                     chapter_index: 0,
                     text_offset: 9,
+                    anchor: None,
                 })
                 .unwrap();
             fs::write(output, test_system_wav()).map_err(|error| error.to_string())
