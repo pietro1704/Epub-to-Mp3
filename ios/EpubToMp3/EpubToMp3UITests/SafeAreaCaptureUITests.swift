@@ -63,12 +63,14 @@ final class SafeAreaCaptureUITests: XCTestCase {
             "chrome shown: no glyph may render behind the host navigation bar")
 
         // Hide chrome.
+        // Kept for the failure message: before and after tell a dropped tap from a page turn.
+        let beforeTap = probe.label
         guardForeground(app)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
         attach(app, "02-chrome-hidden")
         XCTAssertFalse(close.exists, "chrome hidden: the host navigation bar must be removed; probe: "
-            + app.staticTexts["reader.paginationProbe"].firstMatch.label)
+            + app.staticTexts["reader.paginationProbe"].firstMatch.label + "; before the tap: " + beforeTap)
 
         // Turn a page to persist reading progress. This triggers the host's
         // UserDefaults-driven render path that previously resurrected the
