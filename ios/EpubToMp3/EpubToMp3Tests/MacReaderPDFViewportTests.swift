@@ -35,6 +35,30 @@ final class MacReaderPDFViewportTests: XCTestCase {
         XCTAssertEqual(played.count, 1)
     }
 
+    /// MAC-PDF-PAGINATED: the "Paginated" reader setting pages PDFs on the Mac too, as on iOS.
+    func testPDFFollowsTheReaderLayoutAndKeepsItsPage() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.settings.readerLayout = .paginated
+        let source = try PdfFixture.createMultiPage(pages: (1...4).map { page in
+            (heading: "Page \(page)", body: "Readable passage \(page).")
+        })
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.text.observeAppearance()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        XCTAssertEqual(pdf.displayMode, .singlePage, "Paginated shows one page at a time")
+        let third = try XCTUnwrap(pdf.document?.page(at: 2))
+        pdf.go(to: third)
+        for (layout, mode) in [(ReaderLayout.scrolling, PDFDisplayMode.singlePageContinuous), (.paginated, .singlePage)] {
+            harness.settings.readerLayout = layout
+            for _ in 0..<200 where pdf.displayMode != mode { try await Task.sleep(nanoseconds: 5_000_000) }
+            XCTAssertEqual(pdf.displayMode, mode, "an open PDF follows a layout change")
+            XCTAssertTrue(pdf.currentPage === third, "changing the layout keeps the page")
+        }
+    }
+
     func testPDFHasVisiblePagesAndTracksReaderViewport() async throws {
         let harness = try NativeReaderTestHarness(chapters: [])
         harness.installTeardown(in: self)
