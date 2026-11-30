@@ -2,10 +2,14 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_converter_core_json.dart';
+
 // Following narration asks the map for the page and the sentence on the UI isolate for every
 // audio position. The cost is compared with one copy of the chapter on the same machine, so the
 // guard does not depend on its speed.
 void main() {
+  setUpAll(FakeConverterCoreJson.install);
+
   test('following a 1,000-page PDF stays cheap', () {
     final pages = [
       for (var p = 0; p < 1000; p++)
