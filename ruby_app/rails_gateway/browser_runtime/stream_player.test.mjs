@@ -102,3 +102,33 @@ test("listening to another chapter while paused starts it instead of resuming th
   assert.equal(plays, 2)
   player.stop()
 })
+
+const sentences = "Um. Dois é aqui. Três."
+const spoken = async (extras) => {
+  const published = []
+  const { player, audio } = fixture(async () => ({ chunks: [ { index: 0, url: "blob:marked", durationSeconds: 3, text: sentences, ...extras } ] }))
+  player.publish = (value) => published.push(value)
+  player.start()
+  await settled()
+  player.playing()
+  for (const time of [ 0.5, 1.1, 1.2, 2.5, 0.2 ]) {
+    audio.currentTime = time
+    player.timeUpdate()
+  }
+  player.stop()
+  return published.filter(Boolean)
+}
+
+test("narration marks publish the sentence being heard inside its segment", async () => {
+  const published = await spoken({ marks: [ { sourceOffset: 4, audioStart: 1 }, { sourceOffset: 17, audioStart: 2 } ] })
+  assert.deepEqual(published.map((value) => value.segmentText), Array(published.length).fill(sentences))
+  // One publication per change, including a seek back.
+  assert.deepEqual(published.map((value) => value.sentence), [ [ 0, 4 ], [ 4, 17 ], [ 17, 22 ], [ 0, 4 ] ])
+})
+
+test("without narration marks the whole segment stays published once", async () => {
+  const published = await spoken({})
+  assert.equal(published.length, 1)
+  assert.equal(published[0].segmentText, sentences)
+  assert.equal(published[0].sentence, undefined)
+})

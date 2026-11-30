@@ -414,3 +414,22 @@ test("a rejected submit shows an alert and does not open the progress tab", asyn
   assert.equal(workspace.state.tab, "setup")
   assert.equal(workspace.state.canViewProgress, false)
 })
+
+test("sentence marks stay with their segment through storage and restore", async () => {
+  const marks = [ { sourceOffset: 3, audioStart: 0.5 } ]
+  const store = new MemoryJobStore()
+  const { client } = fixture({
+    store,
+    synthesize: async () => ({ format: { encoding: "mp3" }, audio: new Uint8Array([ 1, 2 ]), identity: {}, marks }),
+    create: async (chapters) => {
+      const session = sessionFor(chapters, { next: 0, accepted: 0, positions: [] })
+      return { ...session, accept_audio_v2: session.accept_audio }
+    },
+  })
+  const { jobId } = await client.submit({ document: book(1), preferences: strict() })
+  await poll(client, jobId)
+  assert.deepEqual((await client.getChapterManifest(jobId, 0)).chunks[0].marks, marks)
+  const restored = new JobRepository(store, async () => true)
+  await restored.ensureRestored()
+  assert.deepEqual(restored.get(jobId).chunks.get(0).chunks[0].marks, marks)
+})

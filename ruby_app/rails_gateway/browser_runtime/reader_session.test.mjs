@@ -321,3 +321,11 @@ test("narration highlights the whole audible segment, with no estimate inside it
   await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText })
   assert.equal(requests.at(-1).audioText, segmentText)
 })
+
+test("narration with a known sentence asks the layout to narrow the segment to it", async () => {
+  const requests = []
+  const session = make({ render: async (request) => { requests.push(request); return layout } })
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "One. Two.", sentence: [ 5, 9 ] })
+  assert.deepEqual(requests.at(-1).audioSentence, [ 5, 9 ])
+})
