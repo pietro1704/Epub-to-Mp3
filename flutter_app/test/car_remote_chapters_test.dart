@@ -161,7 +161,10 @@ void main() {
 
     await handler.skipToPrevious();
     await _eventually(
-      () => currentSource() == 2 && player.raw.sequence[player.currentIndexValue!] == restarted,
+      () => currentSource() == 2 && switch (player.raw.sequence[player.currentIndexValue!]) {
+        LiveChapterAudioSource(:final live) => live == restarted,
+        _ => false,
+      },
       'previous did not reach a live chapter 2 (current: ${currentSource()}, prepared: $prepared)',
     );
     expect(prepared, [(2, false)]);

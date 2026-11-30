@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+
+part 'live_chapter_server.dart';
 
 /// One MP3 stream whose immutable, ordered files are published by Rust.
 // just_audio exposes incremental encoded audio through this documented API.
@@ -18,6 +22,13 @@ class GrowingChapterAudioSource extends StreamAudioSource {
   String? _completedPath;
 
   bool get isComplete => _closed;
+
+  Future<LiveChapterAudioSource>? _playerSource;
+
+  /// The one queue item that plays this chapter while it grows.
+  Future<LiveChapterAudioSource> playerSource() =>
+      _playerSource ??= _LiveChapterServer.publish(this)
+          .then((uri) => LiveChapterAudioSource._(uri, this));
 
   /// Called when the player asks for a stream it already opened from the first byte again. A live
   /// stream cannot be resumed, so the player starts it over and loses its position.

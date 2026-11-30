@@ -142,7 +142,10 @@ void main() {
     await source.request();
     await settle();
 
-    expect(native.sequence.single, same(source));
+    expect(
+      (native.sequence.single as LiveChapterAudioSource).live,
+      same(source),
+    );
   });
 
   // A8 (2026-11-29): the appended chapter was not ready, so the seek into it did not answer.
