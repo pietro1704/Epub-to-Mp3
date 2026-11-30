@@ -224,3 +224,35 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     }
   }
 }
+
+/// Hands the stream to its consumer without holding back later chunks: a player
+/// may get ready only after more audio, or the end of the stream, arrived.
+class FirstAudioDelivery {
+  Future<void> _done = Future.value();
+  bool started = false;
+  Object? error;
+  StackTrace? _stackTrace;
+
+  void start(
+    Future<void> Function() consume,
+    FutureOr<void> Function(Object error) onError,
+  ) {
+    started = true;
+    _done = Future.sync(consume).catchError((Object cause, StackTrace trace) {
+      error = cause;
+      _stackTrace = trace;
+      return onError(cause);
+    });
+  }
+
+  /// Waits for the consumer and rethrows what it failed with.
+  Future<void> join() async {
+    await _done;
+    throwIfFailed();
+  }
+
+  void throwIfFailed() {
+    final cause = error;
+    if (cause != null) Error.throwWithStackTrace(cause, _stackTrace!);
+  }
+}
