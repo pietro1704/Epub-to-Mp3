@@ -2,15 +2,15 @@
 /// same book must be those chapters joined by single spaces: saved offsets are mapped on that.
 #[test]
 fn per_file_sessions_convert_the_chapters_they_list() {
-    const BODY: &str = "A paragraph with enough words to be narrated out loud.";
+    const BODY: &str = "Texto corrido do capitulo com frases suficientes para narrar.";
     let page = |lead: &str| format!("<html><body><p>{lead} {BODY}</p></body></html>");
     let entries = vec![
         ("META-INF/container.xml".to_owned(), r#"<container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>"#.to_owned()),
-        ("OPS/package.opf".to_owned(), r#"<package><metadata><title>T</title><language>en</language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="part_split_000.xhtml" media-type="application/xhtml+xml"/><item id="b" href="part_split_001.xhtml" media-type="application/xhtml+xml"/><item id="c" href="part_split_002.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>"#.to_owned()),
+        ("OPS/package.opf".to_owned(), r#"<package><metadata><title>T</title><language>pt-BR</language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="part_split_000.xhtml" media-type="application/xhtml+xml"/><item id="b" href="part_split_001.xhtml" media-type="application/xhtml+xml"/><item id="c" href="part_split_002.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>"#.to_owned()),
         ("OPS/toc.ncx".to_owned(), r#"<ncx><navMap><navPoint id="p"><navLabel><text>Only entry</text></navLabel><content src="part_split_000.xhtml"/></navPoint></navMap></ncx>"#.to_owned()),
-        ("OPS/part_split_000.xhtml".to_owned(), page("One.")),
-        ("OPS/part_split_001.xhtml".to_owned(), page("Two.")),
-        ("OPS/part_split_002.xhtml".to_owned(), page("Three.")),
+        ("OPS/part_split_000.xhtml".to_owned(), page("Um.")),
+        ("OPS/part_split_001.xhtml".to_owned(), page("Dois.")),
+        ("OPS/part_split_002.xhtml".to_owned(), page("Tres.")),
     ];
     let book = tempfile::Builder::new().suffix(".epub").tempfile().unwrap();
     std::fs::write(
@@ -48,7 +48,7 @@ fn per_file_sessions_convert_the_chapters_they_list() {
                 .cast(),
         ));
         let control = FixtureJobControl::new();
-        let options = CString::new(r#"{"engine":"system"}"#).unwrap();
+        let options = CString::new(r#"{"engine":"system","language":"pt-BR"}"#).unwrap();
         let response = converter_session_convert_streaming_job_options_json_v1(
             session,
             output.as_ptr(),
@@ -71,7 +71,8 @@ fn per_file_sessions_convert_the_chapters_they_list() {
             serde_json::from_slice(CStr::from_ptr(response).to_bytes()).unwrap();
         converter_string_free(response);
         converter_session_free(session);
-        let chapters = manifest["chapters"].as_array().unwrap();
+        let chapters = manifest["manifest"]["chapters"].as_array().unwrap();
         assert_eq!(chapters.len(), 1, "{manifest}");
+        assert_eq!(chapters[0]["sourceIndex"], 2, "{manifest}");
     }
 }
