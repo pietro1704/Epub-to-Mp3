@@ -154,6 +154,9 @@ int pdfWordStart(String text, int character) {
   return start;
 }
 
+/// Text layer of [page].
+Future<PdfPageRawText?> pdfPageRawText(PdfPage page) => page.loadText();
+
 /// OCR text of one-based [page] from the sidecar next to [pdfPath], or empty.
 String pdfOcrPageText(String pdfPath, int page) {
   try {
