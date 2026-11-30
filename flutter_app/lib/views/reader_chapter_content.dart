@@ -156,6 +156,110 @@ String svgPicturesAsImages(String html) => html.replaceAllMapped(
   ).allMatches(svg[0]!).map((m) => '<img src="${m[2] ?? m[3]}"/>').join(),
 );
 
+const _indentTag = 'reader-indent';
+
+/// The character of the indent run: a space that books practically never hold,
+/// so copied text can drop it without touching the book's own spaces.
+const readerIndentSpace = '\u205F';
+
+/// flutter_html has no `text-indent`, so each indented paragraph starts with an empty
+/// [_indentTag] drawn as a blank run of that width. It is whitespace to the narration
+/// map, which skips leading whitespace, so source offsets do not move. A widget spacer
+/// would not do: a paragraph holding one is left out of the map.
+String withTextIndent(String html, String? css, double fontSize) {
+  if (!html.contains('text-indent') &&
+      !(css?.contains('text-indent') ?? false)) {
+    return html;
+  }
+  final fragment = html_parser.parseFragment(html);
+  final declaration = RegExp(
+    r'(?:^|;)\s*text-indent\s*:\s*([^;!]+)',
+    caseSensitive: false,
+  );
+  final declared = <dom.Element, (int, String)>{};
+  void declare(dom.Element element, int weight, String value) {
+    // Later rules of the same weight win, as in a browser.
+    if (weight >= (declared[element]?.$1 ?? 0)) {
+      declared[element] = (weight, value.trim().toLowerCase());
+    }
+  }
+
+  final sheet = (css ?? '').replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
+  for (final rule in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(sheet)) {
+    final value = declaration.allMatches(rule[2]!).lastOrNull?.group(1);
+    if (value == null) continue;
+    for (final raw in rule[1]!.split(',')) {
+      final selector = raw.trim();
+      if (selector.isEmpty || selector.startsWith('@')) continue;
+      final weight =
+          '#'.allMatches(selector).length * 100 +
+          '.'.allMatches(selector).length * 10 +
+          RegExp(r'(^|[\s>+~])[a-zA-Z]').allMatches(selector).length;
+      try {
+        for (final element in fragment.querySelectorAll(selector)) {
+          declare(element, weight, value);
+        }
+      } catch (_) {
+        // A selector the parser does not support stays unstyled.
+      }
+    }
+  }
+  for (final element in fragment.querySelectorAll('[style]')) {
+    final value = declaration
+        .allMatches(element.attributes['style']!)
+        .lastOrNull
+        ?.group(1);
+    if (value != null) declare(element, 1000, value);
+  }
+
+  const blocks = {
+    'address', 'article', 'aside', 'blockquote', 'body', 'dd', 'div', 'dl',
+    'dt', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'header', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'tbody',
+    'td', 'th', 'tr', 'ul',
+  };
+  var changed = false;
+  void visit(dom.Element element, String? inherited) {
+    final value = declared[element]?.$2 ?? inherited;
+    final children = element.children.toList();
+    final holdsBlocks = children.any((c) => blocks.contains(c.localName));
+    // `text-indent` is inherited: it applies where the paragraph's own text is.
+    if (value != null &&
+        !holdsBlocks &&
+        blocks.contains(element.localName) &&
+        element.text.trim().isNotEmpty) {
+      final width = _indentPixels(value, fontSize);
+      if (width > 0) {
+        element.nodes.insert(
+          0,
+          dom.Element.tag(_indentTag)..attributes['width'] = '$width',
+        );
+        changed = true;
+      }
+    }
+    for (final child in children) {
+      visit(child, value);
+    }
+  }
+
+  for (final element in fragment.children.toList()) {
+    visit(element, null);
+  }
+  return changed ? fragment.outerHtml : html;
+}
+
+/// A positive CSS length in logical pixels; percentages and hanging indents give 0.
+double _indentPixels(String value, double fontSize) {
+  final match = RegExp(r'^([0-9]*\.?[0-9]+)(px|pt|em|rem)$').firstMatch(value);
+  if (match == null) return 0;
+  final scale = switch (match[2]) {
+    'pt' => 4 / 3,
+    'em' || 'rem' => fontSize,
+    _ => 1.0,
+  };
+  return double.parse(match[1]!) * scale;
+}
+
 class ReaderHtmlChapterContent extends StatelessWidget {
   const ReaderHtmlChapterContent({
     super.key,
@@ -209,7 +313,11 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     final rawCss = css == null
         ? null
         : withoutPercentHeights(css!.replaceFirst('\uFEFF', ''));
-    final smallCapsHtml = withSmallCaps(html, rawCss);
+    final smallCapsHtml = withTextIndent(
+      withSmallCaps(html, rawCss),
+      rawCss,
+      bodyFontSize,
+    );
     final (pageHtml, bookCss) = rawCss == null
         ? (smallCapsHtml, null)
         : inlineStylesAsRules(smallCapsHtml, rawCss);
@@ -222,6 +330,17 @@ class ReaderHtmlChapterContent extends StatelessWidget {
           : '<style>$bookCss</style>${svgPicturesAsImages(pageHtml)}',
       onLinkTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
+        TagExtension.inline(
+          tagsToExtend: {_indentTag},
+          // A space of almost no size: the letter spacing is the indent.
+          builder: (context) => TextSpan(
+            text: readerIndentSpace,
+            style: TextStyle(
+              fontSize: 0.01,
+              letterSpacing: double.parse(context.attributes['width']!),
+            ),
+          ),
+        ),
         // flutter_html converts `em` only for elements with children, so the empty `hr` kept
         // its em margins and CssBoxWidget scaled them again on every layout (a page-high gap).
         TagExtension(
