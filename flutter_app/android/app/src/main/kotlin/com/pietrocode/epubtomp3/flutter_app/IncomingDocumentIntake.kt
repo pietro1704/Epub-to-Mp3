@@ -50,6 +50,8 @@ internal class IncomingDocumentIntake(
     private var deepLinkEvents: EventChannel.EventSink? = null
     private var pendingDocumentPickerResult: MethodChannel.Result? = null
     private val pendingDeepLinks = mutableListOf<String>()
+    // A cold start rejects the document before Dart listens.
+    private val pendingRejections = mutableListOf<String>()
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode != DOCUMENT_PICKER_REQUEST) return
@@ -75,6 +77,8 @@ internal class IncomingDocumentIntake(
         ).also { eventChannels.add(it) }.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                 documentEvents = events
+                pendingRejections.forEach { reportRejection(it) }
+                pendingRejections.clear()
             }
 
             override fun onCancel(arguments: Any?) {
@@ -155,7 +159,7 @@ internal class IncomingDocumentIntake(
             val document = copyIntoPrivateStorage(uri, incoming.type)
             mainHandler.post {
                 if (document == null) {
-                    documentEvents?.error("DOCUMENT_IMPORT_FAILED", "Could not validate or copy the incoming document", uri.toString())
+                    if (documentEvents == null) pendingRejections.add(uri.toString()) else reportRejection(uri.toString())
                     return@post
                 }
                 val path = document.first
@@ -172,6 +176,10 @@ internal class IncomingDocumentIntake(
                 documentEvents?.success(mapOf("path" to path, "displayName" to displayName))
             }
         }
+    }
+
+    private fun reportRejection(source: String) {
+        documentEvents?.error("DOCUMENT_IMPORT_FAILED", "Could not validate or copy the incoming document", source)
     }
 
     private fun forwardDeepLink(uri: Uri) {

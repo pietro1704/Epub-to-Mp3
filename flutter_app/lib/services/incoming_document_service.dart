@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 
+import 'storage/library_store.dart' show LibraryStoreException;
+
 /// A document copied by the Android host into app-private storage.
 class IncomingDocument {
   const IncomingDocument({required this.path, required this.displayName});
@@ -78,7 +80,7 @@ class IncomingDocumentService {
   Future<void> start() async {
     if (_started) return;
     _started = true;
-    _subscription = _eventStream.listen(_enqueue, onError: (_) {});
+    _subscription = _eventStream.listen(_enqueue, onError: _report);
     try {
       for (final document in await _pendingLoader()) {
         _enqueue(document);
@@ -98,9 +100,18 @@ class IncomingDocumentService {
       try {
         await importCallback(document);
         await _acknowledge(document);
-      } catch (_) {
+      } catch (error) {
         _known.remove(key);
+        _report(error);
       }
+    });
+  }
+
+  void _report(Object error) {
+    onImportError?.call(switch (error) {
+      LibraryStoreException(:final message) => message,
+      PlatformException(:final message, :final code) => message ?? code,
+      _ => error.toString(),
     });
   }
 
