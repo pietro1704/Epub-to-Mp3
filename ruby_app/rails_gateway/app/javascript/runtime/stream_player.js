@@ -123,7 +123,8 @@ export class StreamPlayer {
   }
 
   async rewindBy(seconds) {
-    if (!this.hasCurrentAudio()) return
+    // currentSrc lags behind a source just assigned; url is current at once.
+    if (!this.started || !this.url) return
     let offset = this.audio.currentTime - seconds
     if (offset >= 0) { this.audio.currentTime = offset; return }
     const { generation, jobId } = this
@@ -211,7 +212,7 @@ export class StreamPlayer {
       this.resume = null
       if (resume) this.audio.currentTime = resume.offset
       this.render()
-      if (resume?.paused) return
+      if (resume?.paused) return this.announce()
       try {
         await this.audio.play()
       } catch (error) {
@@ -252,7 +253,10 @@ export class StreamPlayer {
   }
 
   playing() {
-    if (!this.hasCurrentAudio()) return
+    if (this.hasCurrentAudio()) this.announce()
+  }
+
+  announce() {
     const chunk = this.chunks.find(entry => entry.index === this.segment)
     this.error = this.message = null
     this.publish({ jobId: this.jobId, chapterIndex: this.chapter, segmentIndex: this.segment, segmentText: chunk?.text ?? "" })

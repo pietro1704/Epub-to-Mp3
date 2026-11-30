@@ -145,5 +145,15 @@ export function narrationOffset(items, text) {
     if (at < 0) high = middle - 1
     else { found = at; low = middle + 1 }
   }
-  return found < 0 ? null : Array.from(text.slice(0, chapter.offsets[found])).length
+  return found < 0 ? null : converterOffset(text, chapter.offsets[found])
+}
+
+// The converter reads the chapter as converter_core::text::normalise_whitespace leaves it:
+// ASCII whitespace runs become one space and the ends are trimmed.
+const SPACES = /[ \t\n\r\f\v]+/g
+
+/** The converter's code point offset for the word at UTF-16 offset `at` of `text`. */
+function converterOffset(text, at) {
+  const before = text.slice(0, at).replace(SPACES, " ").replace(/^ /, "")
+  return Array.from(before).length
 }
