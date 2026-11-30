@@ -23,6 +23,7 @@ include!("ffi_tests/pdf_ocr_pages_contract_tests.rs");
 include!("ffi_tests/export_contract_tests.rs");
 include!("ffi_tests/chapter_footnotes_contract_tests.rs");
 include!("ffi_tests/opening_toc_contract_tests.rs");
+include!("ffi_tests/per_file_conversion_contract_tests.rs");
 include!("ffi_tests/toc_contract_tests.rs");
 include!("ffi_tests/error_code_contract_tests.rs");
 
