@@ -164,7 +164,16 @@ pub(super) fn inline(source: &str) -> String {
             _ => true,
         };
         if permitted {
-            output.push(format!("{property}: {value}"));
+            match (property == "font-size")
+                .then(|| absolute_font_size(&lower))
+                .flatten()
+            {
+                // The Aa control scales only the root; absolute sizes carry the same factor.
+                Some(size) => output.push(format!(
+                    "{property}: calc({size} * var(--reader-font-scale, 1.05))"
+                )),
+                None => output.push(format!("{property}: {value}")),
+            }
         }
     }
     output.join("; ")
@@ -261,6 +270,21 @@ fn safe_font_size(value: &str) -> bool {
         }
     }
     false
+}
+
+/// A validated size that ignores the parent's, or `None` when it is relative to it.
+fn absolute_font_size(value: &str) -> Option<&str> {
+    match value {
+        "small" => Some("0.8125rem"),
+        "medium" => Some("1rem"),
+        "large" => Some("1.125rem"),
+        "x-large" => Some("1.5rem"),
+        "xx-large" => Some("2rem"),
+        _ => ["px", "pt", "rem"]
+            .iter()
+            .any(|unit| value.ends_with(unit))
+            .then_some(value),
+    }
 }
 
 fn without_comments(source: &str) -> String {
