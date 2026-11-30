@@ -1,6 +1,7 @@
 //! Immutable content-addressed segments. This cache never owns chapter artifacts.
 use crate::{
     cache,
+    speech_alignment::SentenceMark,
     tts_session::{AudioFormat, ResolvedIdentity, MAX_SEGMENT_BYTES},
 };
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,8 @@ struct Receipt {
     key: String,
     sha256: String,
     bytes: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<SentenceMark>,
 }
 
 pub(super) fn key(
@@ -61,7 +64,7 @@ impl SegmentAudioCache {
             .then(|| self.root.join(key))
     }
 
-    pub fn load(&self, key: &str) -> Option<Vec<u8>> {
+    pub fn load(&self, key: &str) -> Option<(Vec<u8>, Vec<SentenceMark>)> {
         if !self.safe_root() {
             return None;
         }
@@ -71,7 +74,10 @@ impl SegmentAudioCache {
         }
         let audio = directory.join("audio.mp3");
         let receipt_file = directory.join("receipt.json");
-        for (path, limit) in [(&audio, MAX_SEGMENT_BYTES as u64), (&receipt_file, 2048)] {
+        for (path, limit) in [
+            (&audio, MAX_SEGMENT_BYTES as u64),
+            (&receipt_file, 64 * 1024),
+        ] {
             let metadata = fs::symlink_metadata(path).ok()?;
             if !metadata.file_type().is_file() || metadata.len() > limit {
                 return None;
@@ -86,12 +92,12 @@ impl SegmentAudioCache {
         {
             return None;
         }
-        Some(bytes)
+        Some((bytes, receipt.marks))
     }
 
     /// Best-effort cache failures never fail a conversion. Publication is called
     /// under the worker's generation lease, after validated synthesis completes.
-    pub fn store(&self, key: &str, bytes: &[u8]) -> io::Result<()> {
+    pub fn store(&self, key: &str, bytes: &[u8], marks: &[SentenceMark]) -> io::Result<()> {
         if bytes.is_empty()
             || bytes.len() > MAX_SEGMENT_BYTES
             || crate::pcm::validate_mp3(bytes).is_err()
@@ -124,6 +130,7 @@ impl SegmentAudioCache {
                 key: key.to_owned(),
                 sha256: cache::sha256_bytes(bytes),
                 bytes: bytes.len(),
+                marks: marks.to_vec(),
             },
         )
         .map_err(|error| io::Error::other(error.to_string()))?;
@@ -170,8 +177,11 @@ mod tests {
             .map(|index| (index as f32 * 0.1).sin() * 0.2)
             .collect();
         let bytes = crate::tts_session::encode_pcm_f32(&samples, 16000).unwrap();
-        cache.store(&key, &bytes).unwrap();
-        assert_eq!(SegmentAudioCache::new(root.path()).load(&key), Some(bytes));
+        cache.store(&key, &bytes, &[]).unwrap();
+        assert_eq!(
+            SegmentAudioCache::new(root.path()).load(&key),
+            Some((bytes, Vec::new()))
+        );
         fs::write(
             cache.directory(&key).unwrap().join("audio.mp3"),
             b"corrupted",
@@ -179,6 +189,6 @@ mod tests {
         .unwrap();
         assert!(cache.load(&key).is_none());
         assert!(cache.load("../foreign").is_none());
-        assert!(cache.store(&key, b"not audio").is_err());
+        assert!(cache.store(&key, b"not audio", &[]).is_err());
     }
 }

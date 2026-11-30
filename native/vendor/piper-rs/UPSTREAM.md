@@ -26,6 +26,10 @@ The patched `espeak-rs` dependency restores clause punctuation before this
 crate joins phoneme sentences; see [phonemization](../../../docs/piper-phonemization.md).
 All used Session,
 Tensor construction and extraction APIs have matching rc.11 signatures.
+`create_marked` also returns where later sentences start (`src/marks.rs`). The
+VITS duration node `/Ceil_output_0` is listed as an extra graph output on an
+in-memory copy of the model; the voice file and its hash are never changed, and a
+voice without the node, or one ONNX Runtime refuses with it, loads unmodified.
 Removed example manifest entries whose sample files are not vendored.
 
 Native build and synthesis tests must establish runtime compatibility; source

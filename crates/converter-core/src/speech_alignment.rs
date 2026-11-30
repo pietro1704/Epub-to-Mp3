@@ -5,9 +5,11 @@ use std::io::{Read, Seek, SeekFrom};
 
 mod chunk_anchor;
 mod reader;
+mod sentence_marks;
 pub(crate) use chunk_anchor::anchor_chunk;
 pub use chunk_anchor::chunk_anchor_json;
 pub use reader::speech_alignment_json;
+pub(crate) use sentence_marks::{rebase as rebase_marks, SentenceMark};
 
 const OWNER: &[u8] = b"epubtomp3.speech-alignment\0";
 const MAX_JSON: usize = 4 * 1024 * 1024;
@@ -93,14 +95,7 @@ impl Passage {
     /// Apply exactly the same digital-zero edits as the encoder, in sample coordinates.
     pub fn compact(&mut self, pcm: &[u8], rate: u32, level: crate::tts_preferences::SilenceTrim) {
         let edits = crate::speech_silence::removed_ranges(pcm, rate, level);
-        let map = |seconds: f64| {
-            let frame = seconds * f64::from(rate);
-            let removed: f64 = edits
-                .iter()
-                .map(|(start, end)| (frame - *start as f64).clamp(0.0, (*end - *start) as f64))
-                .sum();
-            (frame - removed) / f64::from(rate)
-        };
+        let map = |seconds| crate::speech_silence::compacted_seconds(seconds, rate, &edits);
         for word in &mut self.words {
             word.start = map(word.start);
             word.end = map(word.end);

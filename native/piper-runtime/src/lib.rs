@@ -234,13 +234,13 @@ fn synthesize_cancellable_inner(
         let piper = runtime
             .as_mut()
             .ok_or_else(|| "Piper inference runtime is not initialized".to_owned())?;
-        let (samples, sample_rate) = piper
-            .create_cancellable(text, false, None, None, None, None, cancelled)
+        let (samples, sample_rate, marks) = piper
+            .create_marked(text, false, None, None, None, None, cancelled)
             .map_err(|error| error.to_string())?;
         if cancelled() {
             return Err("Piper synthesis cancelled".into());
         }
-        return write_wav(output, &samples, sample_rate);
+        return write_wav(output, &samples, sample_rate, &marks);
     }
     #[cfg(not(feature = "piper-inference"))]
     {
@@ -266,7 +266,12 @@ pub extern "C" fn piper_runtime_shutdown() {
 }
 
 #[cfg(feature = "piper-inference")]
-fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), String> {
+fn write_wav(
+    path: &Path,
+    samples: &[f32],
+    sample_rate: u32,
+    marks: &[(usize, f64)],
+) -> Result<(), String> {
     if samples.is_empty() || sample_rate == 0 {
         return Err("Piper returned empty audio".to_owned());
     }
@@ -291,7 +296,30 @@ fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), Strin
     for sample in pcm {
         bytes.extend_from_slice(&sample.to_le_bytes());
     }
+    append_sentence_marks(&mut bytes, marks);
     fs::write(path, bytes).map_err(|error| format!("Cannot write Piper WAV: {error}"))
+}
+
+/// A private `pmrk` RIFF chunk, which WAV readers skip: the text offset and time where each
+/// later sentence starts.
+#[cfg(feature = "piper-inference")]
+fn append_sentence_marks(bytes: &mut Vec<u8>, marks: &[(usize, f64)]) {
+    if marks.is_empty() {
+        return;
+    }
+    let entries: Vec<_> = marks
+        .iter()
+        .map(|(offset, start)| serde_json::json!({"textOffset": offset, "audioStart": start}))
+        .collect();
+    let json = serde_json::Value::from(entries).to_string().into_bytes();
+    bytes.extend_from_slice(b"pmrk");
+    bytes.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&json);
+    if json.len() % 2 != 0 {
+        bytes.push(0);
+    }
+    let riff = (bytes.len() - 8) as u32;
+    bytes[4..8].copy_from_slice(&riff.to_le_bytes());
 }
 
 #[cfg(test)]
@@ -366,6 +394,8 @@ mod tests {
         assert!(wav.len() > 44);
         assert_eq!(&wav[0..4], b"RIFF");
         assert_eq!(&wav[8..12], b"WAVE");
+        assert_predicts_sentence_marks(&model, &output);
+        assert_loads_voice_without_duration_node(&config);
         let cancelled_output = output.with_extension("cancelled.wav");
         let checks = std::sync::atomic::AtomicUsize::new(0);
         let result = super::synthesize_cancellable(
@@ -387,6 +417,74 @@ mod tests {
         std::fs::remove_file(cancelled_output).unwrap();
         super::piper_runtime_shutdown();
         let _ = std::fs::remove_file(output);
+    }
+
+    /// The second sentence gets a `pmrk` entry and the installed voice file is only read.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn assert_predicts_sentence_marks(model: &std::path::Path, output: &std::path::Path) {
+        let before = std::fs::read(model).unwrap();
+        super::synthesize_cancellable("Um dia claro. Outro dia calmo.", output, &|| false).unwrap();
+        let wav = std::fs::read(output).unwrap();
+        let at = wav
+            .windows(4)
+            .rposition(|bytes| bytes == b"pmrk")
+            .expect("The WAV must say where the second sentence starts");
+        let length = u32::from_le_bytes(wav[at + 4..at + 8].try_into().unwrap()) as usize;
+        let marks: serde_json::Value =
+            serde_json::from_slice(&wav[at + 8..at + 8 + length]).unwrap();
+        assert_eq!(marks[0]["textOffset"], 14, "{marks}");
+        let start = marks[0]["audioStart"].as_f64().unwrap();
+        let seconds = (at - 44) as f64 / 2.0 / 22_050.0;
+        assert!(start > 0.3 && start < seconds - 0.3, "{start} of {seconds}");
+        assert_eq!(
+            u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize + 8,
+            wav.len()
+        );
+        assert!(
+            std::fs::read(model).unwrap() == before,
+            "The voice changed on disk"
+        );
+    }
+
+    /// A one-node Identity graph has no `/Ceil_output_0`: it must load as it always did.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn assert_loads_voice_without_duration_node(config: &std::path::Path) {
+        fn field(tag: u8, body: &[u8]) -> Vec<u8> {
+            assert!(body.len() < 128);
+            [&[tag, body.len() as u8], body].concat()
+        }
+        let value = |name: &[u8]| {
+            let shape = field(0x12, &field(0x0a, &[0x08, 0x01]));
+            let tensor = [&[0x08, 0x01][..], &shape].concat();
+            [field(0x0a, name), field(0x12, &field(0x0a, &tensor))].concat()
+        };
+        let node = [
+            field(0x0a, b"x"),
+            field(0x12, b"y"),
+            field(0x22, b"Identity"),
+        ]
+        .concat();
+        let graph = [
+            field(0x0a, &node),
+            field(0x12, b"g"),
+            field(0x5a, &value(b"x")),
+            field(0x62, &value(b"y")),
+        ]
+        .concat();
+        let model = [
+            vec![0x08, 0x08],
+            field(0x42, &[0x10, 0x0d]),
+            field(0x3a, &graph),
+        ]
+        .concat();
+        let directory = std::env::temp_dir().join(format!("piper-plain-{}", unique_suffix()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("plain.onnx");
+        std::fs::write(&path, &model).unwrap();
+        let loaded = piper_rs::Piper::new(&path, config);
+        assert!(loaded.is_ok(), "{:?}", loaded.err());
+        assert!(std::fs::read(&path).unwrap() == model);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     fn unique_suffix() -> u128 {

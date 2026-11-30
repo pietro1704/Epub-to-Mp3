@@ -1,5 +1,36 @@
 //! PCM WAV to MP3 encoding, with normalized segments shared by native and WASM clients.
 
+use crate::speech_alignment::SentenceMark;
+
+/// Samples by which decoded rusty_mp3 audio lags its input: filterbank (481) plus the
+/// one-granule MDCT lap (576). Streamed chunks carry no gapless header to remove it.
+const CODEC_DELAY_SAMPLES: f64 = 1057.0;
+
+/// Seconds a player spends on these frames of a streamed chunk (Info/Xing frames excluded).
+pub(crate) fn audio_frames_seconds(bytes: &[u8]) -> f64 {
+    let mut offset = 0;
+    let mut seconds = 0.0;
+    while let Some(head) = bytes.get(offset..offset + 10) {
+        if &head[..3] == b"ID3" {
+            let size = head[6..10]
+                .iter()
+                .fold(0usize, |n, b| n * 128 + usize::from(*b));
+            offset += 10 + size;
+            continue;
+        }
+        let Ok(header) = rusty_mp3::header::FrameHeader::parse(head[..4].try_into().unwrap())
+        else {
+            break;
+        };
+        let tag = offset + 4 + usize::from(header.crc_protected) * 2 + header.side_info_len();
+        if !matches!(bytes.get(tag..tag + 4), Some(b"Info" | b"Xing")) {
+            seconds += header.version.samples_per_frame() as f64 / f64::from(header.sample_rate);
+        }
+        offset += header.frame_size();
+    }
+    seconds
+}
+
 fn encoder_error(message: impl Into<String>) -> String {
     message.into()
 }
@@ -68,26 +99,34 @@ pub(crate) fn collect_rusty_mp3_output(
 /// Parse RIFF chunks rather than assuming every writer emits a 44-byte header.
 pub fn encode_wav_mp3(data: &[u8]) -> Result<Vec<u8>, String> {
     // Edge emits 24 kHz MP3. Keep concatenated fallback artifacts at that rate.
-    encode_wav_mp3_at_rate(data, Some(24_000), None)
+    encode_wav_mp3_at_rate(data, Some(24_000), None).map(|(bytes, _)| bytes)
 }
 
 pub(crate) fn encode_speech_wav_mp3(
     data: &[u8],
     level: crate::tts_preferences::SilenceTrim,
 ) -> Result<Vec<u8>, String> {
+    encode_speech_wav_marked_mp3(data, level).map(|(bytes, _)| bytes)
+}
+
+/// Also returns the WAV's `pmrk` sentence marks, moved onto the encoded stream's timeline.
+pub(crate) fn encode_speech_wav_marked_mp3(
+    data: &[u8],
+    level: crate::tts_preferences::SilenceTrim,
+) -> Result<(Vec<u8>, Vec<SentenceMark>), String> {
     encode_wav_mp3_at_rate(data, Some(24_000), Some(level))
 }
 
 /// Preserve the legacy single-provider source rate and the encoder's rate validation.
 pub(crate) fn encode_wav_mp3_at_source_rate(data: &[u8]) -> Result<Vec<u8>, String> {
-    encode_wav_mp3_at_rate(data, None, None)
+    encode_wav_mp3_at_rate(data, None, None).map(|(bytes, _)| bytes)
 }
 
 fn encode_wav_mp3_at_rate(
     data: &[u8],
     target_rate: Option<u32>,
     compact: Option<crate::tts_preferences::SilenceTrim>,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, Vec<SentenceMark>), String> {
     if data.len() < 12 || &data[..4] != b"RIFF" || &data[8..12] != b"WAVE" {
         return Err("Invalid WAV header".into());
     }
@@ -100,6 +139,7 @@ fn encode_wav_mp3_at_rate(
     let mut format = None;
     let mut pcm = None;
     let mut alignment_json = None;
+    let mut marks_json = None;
     let mut position = 12usize;
     while position + 8 <= riff_end {
         let length =
@@ -122,6 +162,7 @@ fn encode_wav_mp3_at_rate(
                 format = Some((channels, rate));
             }
             b"data" => pcm = Some(&data[start..end]),
+            b"pmrk" => marks_json = Some(&data[start..end]),
             b"spch" => alignment_json = Some(&data[start..end]),
             _ => {}
         }
@@ -140,10 +181,19 @@ fn encode_wav_mp3_at_rate(
     if target_rate.is_some() && sample_count > rate as usize * 120 {
         return Err("System speech PCM exceeds the segment duration limit".into());
     }
+    // Like word markers, invalid sentence marks are discarded, never fatal.
+    let mut marks: Vec<SentenceMark> = marks_json
+        .and_then(|json| serde_json::from_slice(json).ok())
+        .unwrap_or_default();
     let compacted;
     let pcm = if let Some(level) = compact {
         if let Some(alignment) = &mut alignment {
             alignment.compact(pcm, rate, level);
+        }
+        let removed = crate::speech_silence::removed_ranges(pcm, rate, level);
+        for mark in &mut marks {
+            mark.audio_start =
+                crate::speech_silence::compacted_seconds(mark.audio_start, rate, &removed);
         }
         compacted = crate::speech_silence::compact(pcm, rate, level)?;
         compacted.as_slice()
@@ -191,12 +241,15 @@ fn encode_wav_mp3_at_rate(
     encoder.finish();
     let encoded = collect_rusty_mp3_output(&mut encoder)?;
     validate_mp3(&encoded)?;
+    for mark in &mut marks {
+        mark.audio_start += CODEC_DELAY_SAMPLES / f64::from(target_rate);
+    }
     if let Some(alignment) = alignment.filter(|value| !value.words.is_empty()) {
         let mut tagged = crate::speech_alignment::tag(&[alignment])?;
         tagged.extend(encoded);
-        Ok(tagged)
+        Ok((tagged, marks))
     } else {
-        Ok(encoded)
+        Ok((encoded, marks))
     }
 }
 

@@ -212,11 +212,15 @@ impl ConversionWorker {
                 book_identity: book_identity.as_deref(),
                 segment_cache: &segment_cache,
             };
+            // Marks of the last rendered attempt, with the text their offsets count in.
+            let sentence_marks = std::cell::RefCell::new((String::new(), Vec::new()));
             let mut synthesize = |selection: &crate::tts_preferences::TtsSelection,
                                   source_segment: &SourceTextSegment|
              -> Result<Vec<u8>, TtsFailure> {
                 cache_hit.set(false);
-                let (bytes, cached) = renderer.render(&mut sessions, selection, source_segment)?;
+                let (bytes, cached, marks) =
+                    renderer.render(&mut sessions, selection, source_segment)?;
+                *sentence_marks.borrow_mut() = (source_segment.speech().to_owned(), marks);
                 cache_hit.set(cached);
                 Ok(bytes)
             };
@@ -317,7 +321,10 @@ impl ConversionWorker {
             }
             let streamed = match anchor.filter(|_| self.streaming_chunk.is_some()) {
                 Some(offset) => {
-                    crate::speech_alignment::anchor_chunk(&bytes, offset, spoken_length)
+                    let (rendered, marks) = &*sentence_marks.borrow();
+                    let marks =
+                        crate::speech_alignment::rebase_marks(marks, rendered, spoken, offset);
+                    crate::speech_alignment::anchor_chunk(&bytes, offset, spoken_length, &marks)
                 }
                 None => std::borrow::Cow::Borrowed(bytes.as_slice()),
             };
