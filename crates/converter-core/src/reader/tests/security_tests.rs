@@ -198,3 +198,24 @@ fn inline_styles_outrank_publisher_class_selectors() {
     );
     assert!(css.contains("text-indent: 2em }"), "{css}");
 }
+
+/// The Aa control only scales the reader root. A size the book fixes in absolute
+/// units must carry the same factor, or choosing a size changes nothing.
+#[test]
+fn absolute_publisher_font_sizes_follow_the_reader_size() {
+    let mut input = request(r#"<p style="font-size: 12px">inline</p><p class="body">sheet</p>"#);
+    input.css = Some(
+        ".body { font-size: 12pt } .rem { font-size: 1.2REM !important } \
+         .named { font-size: large } .em { font-size: 1.2em } .percent { font-size: 90% }"
+            .into(),
+    );
+    let css = render_chapter(input).unwrap().css;
+    let scaled = |size: &str| format!("font-size: calc({size} * var(--reader-font-scale, 1.05))");
+    for size in ["12px", "12pt", "1.2rem", "1.125rem"] {
+        assert!(css.contains(&scaled(size)), "{size}: {css}");
+    }
+    assert!(css.contains(&format!("{} !important }}", scaled("12px"))), "{css}");
+    // Relative sizes already follow the root, so scaling them would apply it twice.
+    assert!(css.contains("font-size: 1.2em }"), "{css}");
+    assert!(css.contains("font-size: 90% }"), "{css}");
+}
