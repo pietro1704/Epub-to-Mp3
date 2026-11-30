@@ -214,7 +214,10 @@ fn absolute_publisher_font_sizes_follow_the_reader_size() {
     for size in ["12px", "12pt", "1.2rem", "1.125rem"] {
         assert!(css.contains(&scaled(size)), "{size}: {css}");
     }
-    assert!(css.contains(&format!("{} !important }}", scaled("12px"))), "{css}");
+    assert!(
+        css.contains(&format!("{} !important }}", scaled("12px"))),
+        "{css}"
+    );
     // Relative sizes already follow the root, so scaling them would apply it twice.
     assert!(css.contains("font-size: 1.2em }"), "{css}");
     assert!(css.contains("font-size: 90% }"), "{css}");
