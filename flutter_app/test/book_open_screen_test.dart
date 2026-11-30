@@ -8,6 +8,9 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/views/instant_reader_view.dart';
+import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
@@ -130,6 +133,35 @@ class _DesktopFakeConverter extends UnavailableEmbeddedConverter {
       chapterIndex: chapterIndex,
       path: audio.path,
       title: 'Chapter 0',
+    );
+  }
+}
+
+class _PositionedFakeConverter extends _DesktopFakeConverter
+    implements PositionedChapterConverter {
+  final List<int> offsets = [];
+
+  @override
+  Future<ConvertedChapterAudio> convertPositionedChapter({
+    required String inputPath,
+    required String outputPath,
+    required int chapterIndex,
+    required int textOffset,
+    String? optionsJson,
+    Future<void> Function(GrowingChapterAudioSource)? onFirstAudio,
+  }) async {
+    offsets.add(textOffset);
+    final audio = await convertChapter(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      chapterIndex: chapterIndex,
+      optionsJson: optionsJson,
+    );
+    return ConvertedChapterAudio(
+      chapterIndex: chapterIndex,
+      path: audio.path,
+      title: audio.title,
+      textOffset: textOffset,
     );
   }
 }
@@ -393,6 +425,76 @@ void main() {
         }
       },
     );
+  }
+
+  for (final playing in [false, true]) {
+    testWidgets('"Play from here" starts at the point with audio '
+        '${playing ? 'playing' : 'paused'}', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      late Directory directory;
+      await t.runAsync(() async {
+        directory = await Directory.systemTemp.createTemp('play-from-here-');
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => directory.path);
+      final book = BookEntity(
+        id: 'desktop',
+        title: 'Desktop book',
+        filePath: '/tmp/desktop.epub',
+        displayFilename: 'desktop.epub',
+        addedAt: DateTime(2025),
+      );
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+      });
+      final converter = _PositionedFakeConverter();
+      final player = FakeAudioPlayerService();
+      try {
+        await t.pumpWidget(
+          _wrap(
+            prefs,
+            'desktop',
+            cache: _FakeFulltextCache(),
+            player: player,
+            converter: converter,
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> until(bool Function() done) => t.runAsync(() async {
+          for (var i = 0; i < 100 && !done(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        });
+        final container = ProviderScope.containerOf(
+          t.element(find.byType(BookOpenScreen)),
+        );
+        await t.runAsync(() async {
+          unawaited(container.read(playbackRequestProvider)!());
+        });
+        await until(() => player.isPlaying);
+        await t.pumpAndSettle();
+        if (!playing) await t.runAsync(player.pause);
+        final reader = t.widget<InstantReaderView>(
+          find.byType(InstantReaderView),
+        );
+        await t.runAsync(() async {
+          unawaited(reader.onListenFrom!(const ReaderListeningPosition(0, 9)));
+        });
+        await until(() => converter.offsets.contains(9) && player.isPlaying);
+        expect(converter.offsets.last, 9);
+        expect(player.isPlaying, true);
+      } finally {
+        await t.pumpWidget(const SizedBox.shrink());
+        await player.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+        await t.runAsync(() async {
+          await directory.delete(recursive: true);
+        });
+      }
+    });
   }
 
   group('BookOpenScreen', () {
