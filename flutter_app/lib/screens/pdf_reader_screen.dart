@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -17,6 +18,7 @@ import '../services/latency_observation.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/reader/pdf_highlight_geometry.dart';
 import '../views/reader_toc_rows.dart';
+import 'pdf_paged_layout.dart';
 
 typedef PdfViewerBuilder = Widget Function(
   BuildContext context,
@@ -885,13 +887,80 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
   }
 
+  /// One page at a time. A phone in landscape scrolls at page width instead, as the
+  /// iPhone does; desktop windows are landscape and page, as the Mac does.
+  bool get _paged {
+    if (widget.layout != ReaderLayout.paginated) return false;
+    final phone =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    return !phone || MediaQuery.orientationOf(context) == Orientation.portrait;
+  }
+
+  /// A fling turns the page unless the page is zoomed wider than the view.
+  void _swiped(ScaleEndDetails details) {
+    final step = pdfSwipeStep(details.velocity.pixelsPerSecond);
+    if (step == 0) return;
+    if (widget.viewerBuilder == null && _controller.isReady) {
+      final page = _controller.layout.pageLayouts[_page - 1];
+      final visible = _controller.visibleRect;
+      final atEdge = step > 0
+          ? visible.right >= page.right - 1
+          : visible.left <= page.left + 1;
+      if (!atEdge) return;
+    }
+    _turn(step);
+  }
+
+  void _turn(int step) {
+    final page = _page + step;
+    if (page < 1 || page > (_total ?? 1 << 30)) return;
+    _pageChanged(page);
+    unawaited(_goToPage(page));
+  }
+
+  @override
+  void didUpdateWidget(PdfReaderScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.layout == widget.layout) return;
+    // The new layout moves every page; return to the one being read.
+    final page = _page;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_goToPage(page));
+    });
+  }
+
   @override
   PdfViewerParams get viewerParams {
+    final paged = _paged;
     return PdfViewerParams(
+      layoutPages: paged ? pdfPagedLayout : null,
+      normalizeMatrix: paged
+          ? (matrix, view, layout, controller) =>
+                pdfClampToPage(matrix, view, layout)
+          : null,
+      onInteractionEnd: paged ? _swiped : null,
+      onKey: paged
+          ? (params, key, isRealKeyPress) {
+              if (key == LogicalKeyboardKey.arrowLeft ||
+                  key == LogicalKeyboardKey.arrowUp) {
+                _turn(-1);
+                return true;
+              }
+              if (key == LogicalKeyboardKey.arrowRight ||
+                  key == LogicalKeyboardKey.arrowDown) {
+                _turn(1);
+                return true;
+              }
+              return null;
+            }
+          : null,
       // ignore: deprecated_member_use
       calculateInitialZoom: (document, controller, fitZoom, coverZoom) =>
           initialPdfZoom(
+            // A paged view shows the whole page.
             landscape:
+                !paged &&
                 MediaQuery.orientationOf(context) == Orientation.landscape,
             fitZoom: fitZoom,
             coverZoom: coverZoom,
