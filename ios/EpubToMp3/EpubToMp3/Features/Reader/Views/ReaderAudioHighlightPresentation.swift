@@ -143,7 +143,8 @@ final class ReaderAudioHighlightPresentation {
               let bookID = surface.bookID(), player.isPlaybackForReaderBook(bookID),
               let renderedText = surface.renderedText(),
               let chapter = surface.chapter(),
-              chapter.zeroBasedEpubIndex == position.chapterIndex else { clear(); return }
+              chapter.zeroBasedEpubIndex == position.chapterIndex - ReaderPlaybackLocation.reportedIndexBase(
+                job: player.snapshot, usesSegmentQueue: player.usesSegmentQueue) else { clear(); return }
         if chapter != loadedChapter || position.duration != loadedDuration {
             sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
             resolvedText = nil
