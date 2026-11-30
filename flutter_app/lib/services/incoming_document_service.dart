@@ -44,6 +44,7 @@ class IncomingDocumentService {
     IncomingDocumentLoader? pendingLoader,
     Stream<IncomingDocument>? eventStream,
     IncomingDocumentAcknowledger? acknowledgeCallback,
+    this.onImportError,
   }) : _pendingLoader = pendingLoader ?? _loadPendingFromPlatform,
        _eventStream = eventStream ?? _platformEvents,
        _acknowledge = acknowledgeCallback ?? _acknowledgeOnPlatform;
@@ -55,6 +56,9 @@ class IncomingDocumentService {
   static const _events = EventChannel('epub_to_mp3/incoming_documents/events');
 
   final IncomingDocumentImport importCallback;
+
+  /// Receives why a document opened from another app was rejected.
+  final void Function(String message)? onImportError;
   final IncomingDocumentLoader _pendingLoader;
   final Stream<IncomingDocument> _eventStream;
   final IncomingDocumentAcknowledger _acknowledge;
