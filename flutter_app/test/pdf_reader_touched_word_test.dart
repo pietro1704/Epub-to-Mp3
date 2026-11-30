@@ -104,7 +104,8 @@ void main() {
     tester,
   ) async {
     await pump(tester, skippedPages: 2);
-    final notice = lookupAppLocalizations(const Locale('en')).pdfPagesSkipped(2);
+    final notice = lookupAppLocalizations(const Locale('en'))
+        .pdfPagesSkipped(2);
     expect(find.text(notice), findsNothing);
 
     touches.add((page: 1, text: _p2, character: 0, longPress: true));

@@ -117,7 +117,11 @@ class _BookReaderBody extends ConsumerWidget {
           final book = await ref.read(localFulltextCacheProvider).read(bookId);
           return book == null
               ? null
-              : await loadPdfReadingAudioMap(shown.path, book.chapters);
+              : await loadPdfReadingAudioMap(
+                  shown.path,
+                  book.chapters,
+                  skippedPages: book.skippedPages,
+                );
         },
         onListenFrom: onListenFrom,
         onListeningPosition: onListeningPosition,

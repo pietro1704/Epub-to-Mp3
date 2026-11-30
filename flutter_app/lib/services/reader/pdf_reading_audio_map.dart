@@ -43,7 +43,11 @@ class _Page {
 /// repeated paragraph cannot resolve to an earlier occurrence; an unmatched page fails closed.
 /// Mirrors the Apple `PDFReadingAudioMap`.
 class PdfReadingAudioMap {
-  PdfReadingAudioMap(this.chapters, List<String> pageTexts, {this.skippedPages = 0}) {
+  PdfReadingAudioMap(
+    this.chapters,
+    List<String> pageTexts, {
+    this.skippedPages = 0,
+  }) {
     final placed = ConverterCoreJson.shared.pdfReadingMap({
       'chapters': [
         for (final chapter in chapters)
@@ -256,24 +260,31 @@ class PdfReadingAudioMap {
 /// Places [pageTexts] on the narration of [chapters] for the reader.
 Future<PdfReadingAudioMap> buildPdfReadingAudioMap(
   List<FulltextChapter> chapters,
-  List<String> pageTexts,
-) => compute(_buildMap, (chapters, pageTexts));
+  List<String> pageTexts, {
+  int skippedPages = 0,
+}) => compute(_buildMap, (chapters, pageTexts, skippedPages));
 
-PdfReadingAudioMap _buildMap((List<FulltextChapter>, List<String>) input) =>
-    PdfReadingAudioMap(input.$1, input.$2);
+PdfReadingAudioMap _buildMap(
+  (List<FulltextChapter>, List<String>, int) input,
+) => PdfReadingAudioMap(input.$1, input.$2, skippedPages: input.$3);
 
 /// Reads the text of every page of the PDF at [path] and places it on the narration of [chapters].
 Future<PdfReadingAudioMap?> loadPdfReadingAudioMap(
   String path,
-  List<FulltextChapter> chapters,
-) async {
+  List<FulltextChapter> chapters, {
+  int skippedPages = 0,
+}) async {
   final document = await PdfDocument.openFile(path);
   try {
     final texts = <String>[];
     for (final page in document.pages) {
       texts.add((await page.loadText())?.fullText ?? '');
     }
-    return await buildPdfReadingAudioMap(chapters, texts);
+    return await buildPdfReadingAudioMap(
+      chapters,
+      texts,
+      skippedPages: skippedPages,
+    );
   } finally {
     await document.dispose();
   }
