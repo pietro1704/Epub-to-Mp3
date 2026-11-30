@@ -24,7 +24,11 @@ void main() {
   late StreamController<PdfTextTouch> touches;
   ReaderListeningPosition? started;
 
-  Future<void> pump(WidgetTester tester, {String firstPage = _p1}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    String firstPage = _p1,
+    int skippedPages = 0,
+  }) async {
     touches = StreamController<PdfTextTouch>.broadcast();
     addTearDown(touches.close);
     started = null;
@@ -36,6 +40,7 @@ void main() {
         FulltextChapter(index: 2, text: _p2, sourcePath: 'page-2'),
       ],
       [firstPage, _p2],
+      skippedPages: skippedPages,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -93,6 +98,29 @@ void main() {
 
     expect(started, isNull);
     expect(find.text('Play from here'), findsNothing);
+  });
+
+  testWidgets('a PDF announces skipped pages once when starting to listen', (
+    tester,
+  ) async {
+    await pump(tester, skippedPages: 2);
+    final notice = lookupAppLocalizations(const Locale('en'))
+        .pdfPagesSkipped(2);
+    expect(find.text(notice), findsNothing);
+
+    touches.add((page: 1, text: _p2, character: 0, longPress: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play from here'));
+    await tester.pumpAndSettle();
+    expect(started?.chapterIndex, 1);
+    expect(find.text(notice), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.pumpAndSettle();
+    expect(started?.chapterIndex, 0);
+    expect(find.text(notice), findsNothing);
   });
 
   // The iPhone says why it cannot play; the page button must not do nothing.

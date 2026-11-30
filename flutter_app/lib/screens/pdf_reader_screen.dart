@@ -549,8 +549,30 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       ),
     );
     if (play != true || anchor == null || !mounted) return;
-    await widget.onListenFrom?.call(
+    await _listenAt(
       ReaderListeningPosition(anchor.chapterPosition, anchor.scalarOffset),
+    );
+  }
+
+  bool _skippedAnnounced = false;
+
+  /// Starts listening and, once per reader, says how many pages the narration leaves out.
+  Future<void> _listenAt(ReaderListeningPosition position) async {
+    final skipped = _narration?.skippedPages ?? 0;
+    await widget.onListenFrom?.call(position);
+    if (!mounted || _skippedAnnounced || skipped == 0) return;
+    _skippedAnnounced = true;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        content: Text(AppLocalizations.of(context)!.pdfPagesSkipped(skipped)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(MaterialLocalizations.of(dialog).okButtonLabel),
+          ),
+        ],
+      ),
     );
   }
 
@@ -708,7 +730,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         }
       }
     }
-    await widget.onListenFrom?.call(
+    await _listenAt(
       ReaderListeningPosition(here.chapterPosition, here.scalarOffset),
     );
   }
