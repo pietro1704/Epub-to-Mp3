@@ -8,7 +8,11 @@ class ManualConversionProgress extends StatelessWidget {
     required this.historyError,
     required this.error,
     required this.onRetry,
+    this.log,
   });
+
+  /// The running job's `conversion.log`.
+  final String? log;
 
   final bool submitting;
   final String? jobId;

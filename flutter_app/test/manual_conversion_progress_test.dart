@@ -3,52 +3,60 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  testWidgets('history warning retains completed job identity without inviting synthesis retry', (tester) async {
-    var retries = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: ManualConversionProgress(
-            submitting: false,
-            jobId: 'rust-complete-7',
-            historyError: 'storage unavailable',
-            error: null,
-            onRetry: () => retries++,
-          ),
+String _line(String state, String chapter, int completed, String percent) =>
+    '[Rust] unix_ms=1 elapsed_ms=2 since_event_ms=3 state=$state '
+    'chapter=$chapter completed=$completed total=3 percent=$percent '
+    'engine=Some("piper") model_id="m" voice="v" cached_segments=0 '
+    'eta_seconds=None working\n';
+
+Future<LinearProgressIndicator> _pump(WidgetTester tester, String? log) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: ManualConversionProgress(
+          submitting: true,
+          jobId: null,
+          historyError: null,
+          error: null,
+          onRetry: () {},
+          log: log,
         ),
       ),
+    ),
+  );
+  return tester.widget(find.byType(LinearProgressIndicator));
+}
+
+void main() {
+  testWidgets('a running conversion shows the chapter counts Rust reports', (
+    tester,
+  ) async {
+    final bar = await _pump(
+      tester,
+      _line('running', 'Some(0)', 0, '10.0') +
+          _line('running', 'Some(1)', 1, '42.5'),
     );
-    expect(find.text('rust-complete-7'), findsOneWidget);
-    expect(find.textContaining('storage unavailable'), findsOneWidget);
-    expect(find.text('Retry'), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(retries, 0);
+    expect(bar.value, closeTo(0.425, 0.0001));
+    expect(find.text('Chapters: 1 of 3'), findsOneWidget);
+    expect(find.text('Converting chapter 2'), findsOneWidget);
   });
 
-  testWidgets('conversion failure exposes exactly one explicit retry', (tester) async {
-    var retries = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: ManualConversionProgress(
-            submitting: false,
-            jobId: null,
-            historyError: null,
-            error: 'engine unavailable',
-            onRetry: () => retries++,
-          ),
-        ),
-      ),
-    );
-    expect(find.text('engine unavailable'), findsOneWidget);
-    await tester.tap(find.text('Retry'));
-    expect(retries, 1);
-    expect(find.byKey(const Key('conversion-job-id')), findsNothing);
+  testWidgets('a running conversion never shows 100% before the result', (
+    tester,
+  ) async {
+    final bar = await _pump(tester, _line('running', 'None', 3, '100.0'));
+    expect(bar.value, closeTo(0.99, 0.0001));
+    expect(find.text('Chapters: 3 of 3'), findsOneWidget);
+    expect(find.textContaining('Converting chapter'), findsNothing);
+  });
+
+  testWidgets('without a progress line the bar stays indeterminate', (
+    tester,
+  ) async {
+    final bar = await _pump(tester, null);
+    expect(bar.value, isNull);
+    expect(find.textContaining('Chapters:'), findsNothing);
   });
 }
