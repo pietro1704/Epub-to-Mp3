@@ -224,6 +224,11 @@ final class MacReaderBookLoad {
 
     private func publish(_ payload: EbookFulltext, fromDisk: Bool, attempt: ReaderOpenSession.Attempt) async throws {
         let bookID = attempt.book.id
+        // A corrupt book parses to nothing: say so, and never cache that result.
+        guard !payload.chapters.isEmpty else {
+            throw NSError(domain: "MacReaderBookLoad", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: L10n.string("reader.noReadableContent")])
+        }
         // A disk payload is already durable.
         if !fromDisk {
             let writer = preparedFulltextWriter

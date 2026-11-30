@@ -96,6 +96,51 @@ final class MacReaderDiskCacheTests: XCTestCase {
         XCTAssertNotNil(renderer.cached(bookID: id, chapterIndex: 0, chapter: chapter, textSettings: ReaderTextSettings(settings: settings)))
     }
 
+    func testCorruptEPUBEndsInAVisibleErrorWithRetry() async throws {
+        let suite = "MacCorruptEPUB-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let source = root.appendingPathComponent("\(suite).epub")
+        try Data("synthetic bytes that are not a ZIP archive".utf8).write(to: source)
+        let previousBook = UserDefaults.standard.object(forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library",
+                                   importDirectory: root.appendingPathComponent("imported", isDirectory: true))
+        let book = try await library.importBookAsync(from: source)
+        defer {
+            LocalFulltextCache.evict(bookId: book.id)
+            ReaderProgressStore.evict(bookId: book.id)
+            defaults.removePersistentDomain(forName: suite)
+            UserDefaults.standard.set(previousBook, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let location = ReaderLocation(defaults: defaults)
+        location.setReadingBook(book.id)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: location)
+        let controller = MacReaderViewController(library: library, settings: AppSettings(defaults: defaults),
+            player: player, bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "fixture"), onClose: {})
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); window.contentViewController = nil; window.close(); player.stop() }
+        window.contentViewController = controller
+        window.makeKeyAndOrderFront(nil)
+        controller.view.layoutSubtreeIfNeeded()
+
+        func find(_ view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.accessibilityIdentifier() == "reader.loadingStatus" { return field }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        let status = try XCTUnwrap(find(controller.view))
+        let expected = L10n.string("reader.noReadableContent")
+        for _ in 0..<500 where status.stringValue != expected {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(status.stringValue, expected)
+        XCTAssertFalse(status.isHiddenOrHasHiddenAncestor, "the warning must stay on screen")
+    }
+
     private actor PendingCatalog {
         let started = XCTestExpectation(description: "The original catalog is suspended")
         private var continuation: CheckedContinuation<EbookFulltext?, Never>?
