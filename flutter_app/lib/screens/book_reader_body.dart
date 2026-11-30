@@ -117,7 +117,10 @@ class _BookReaderBody extends ConsumerWidget {
         },
         loadNarration: () => loadPdfReadingAudioMap(
           readBook: () => ref.read(localFulltextCacheProvider).read(bookId),
-          readPageTexts: () => readPdfPageTexts(shown.path),
+          readPageTexts: () async => withOcrPageTexts(
+            shown.path,
+            await readPdfPageTexts(shown.path),
+          ),
         ),
         onListenFrom: onListenFrom,
         onListeningPosition: onListeningPosition,
