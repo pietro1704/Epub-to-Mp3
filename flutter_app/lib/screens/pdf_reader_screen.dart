@@ -176,6 +176,10 @@ String pdfOcrPageText(String pdfPath, int page) {
   }
 }
 
+/// What each page says for the narration map.
+List<String> withOcrPageTexts(String pdfPath, List<String> textLayers) =>
+    textLayers;
+
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     this.textTouches,
