@@ -1318,6 +1318,12 @@ abstract class AppLocalizations {
   /// **'Play from here'**
   String get readerPlayFromHere;
 
+  /// No description provided for @pdfAudioUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio is unavailable for this text.'**
+  String get pdfAudioUnavailable;
+
   /// No description provided for @errorPdfOcrRequired.
   ///
   /// In en, this message translates to:
