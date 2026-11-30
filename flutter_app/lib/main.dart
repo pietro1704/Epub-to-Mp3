@@ -133,6 +133,7 @@ class EpubToMp3App extends ConsumerStatefulWidget {
 
 class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
   late final IncomingDocumentService _incomingDocuments;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<AppDeepLink>? _deepLinkSubscription;
 
   @override
@@ -148,6 +149,10 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
         ref.read(currentlyReadingBookIdProvider.notifier).set(book.id);
         ref.read(appDestinationProvider.notifier).state = AppDestination.reader;
       },
+      // The same snack bar as a failed import from the in-app picker.
+      onImportError: (message) => _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(message)),
+      ),
     );
     _deepLinkSubscription = widget.deepLinks.links.listen(_routeDeepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -201,6 +206,7 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
     ref.watch(remoteButtonModeSyncProvider);
     ref.watch(remotePlayStartSyncProvider);
     return MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
       onGenerateTitle: (ctx) {
         // Untitled chapters are named in the app language (models carry no context).
         FallbackChapterName.use(AppLocalizations.of(ctx)!);
