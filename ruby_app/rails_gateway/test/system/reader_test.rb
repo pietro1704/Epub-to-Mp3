@@ -273,7 +273,13 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_pdf_ready
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
     assert_selector ".reader__chapters button"
-    page.execute_script("document.addEventListener('reader:listen', (event) => { window.listened = event.detail })")
+    # This test narrates with send_playback: keep the request from starting a real conversion.
+    page.execute_script(<<~JS)
+      document.addEventListener('reader:listen', (event) => {
+        window.listened = event.detail
+        event.stopImmediatePropagation()
+      }, { capture: true })
+    JS
 
     click_button "Listen from this page"
     assert_includes page.evaluate_script("window.listened.pageText"), "Primeira pagina do livro."

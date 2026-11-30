@@ -9,7 +9,7 @@ import { estimateEtaSeconds } from "runtime/conversion_eta"
 /**
  * @typedef {import("./conversion_client.js").ConversionClient} ConversionClient
  * @typedef {import("./conversion_client.js").SubmitRequest} SubmitRequest
- * @typedef {SubmitRequest & {fileName?: string, bookId?: string}} BatchItem
+ * @typedef {SubmitRequest & {fileName?: string, bookId?: string, keepTab?: boolean}} BatchItem
  * @typedef {{at: number, key: string, params?: Record<string, string | number>}} LogEntry
  * @typedef {"setup" | "progress" | "downloads"} Tab
  * @typedef {object} WorkspaceState
@@ -116,10 +116,10 @@ export class ConversionWorkspace {
     return true
   }
 
-  /** @param {string} jobId */
-  publishDownloads(jobId) {
+  /** @param {string} jobId @param {boolean} [keepTab] */
+  publishDownloads(jobId, keepTab) {
     this.sessionDownloads.add(jobId)
-    this.update({ viewedDownloadId: undefined, canViewDownloads: true, tab: "downloads" })
+    this.update({ viewedDownloadId: undefined, canViewDownloads: true, tab: keepTab ? this.state.tab : "downloads" })
   }
 
   /**
@@ -199,13 +199,13 @@ export class ConversionWorkspace {
     }
     this.record("job_started", { title: item.document.bookTitle ?? item.fileName ?? "" })
     this.update({
-      activeJobId: jobId, activeBookId: item.bookId, snapshot: undefined, viewedDownloadId: undefined, phase: "converting", canViewProgress: true, canViewDownloads: false, tab: "progress", error: undefined,
+      activeJobId: jobId, activeBookId: item.bookId, snapshot: undefined, viewedDownloadId: undefined, phase: "converting", canViewProgress: true, canViewDownloads: false, tab: item.keepTab ? this.state.tab : "progress", error: undefined,
       eta: undefined, cancelling: false,
     })
     const snapshot = await this.follow(jobId, true)
     if (snapshot.state === "cancelled" && this.removeWhenCancelled.delete(jobId)) await this.removeJob(jobId).catch(() => undefined)
     if (this.state.activeJobId === jobId) {
-      if (snapshot.state === "finished") this.publishDownloads(jobId)
+      if (snapshot.state === "finished") this.publishDownloads(jobId, item.keepTab)
       else if (snapshot.state === "cancelled" && !this.skipping) this.update({ tab: "setup" })
     }
     return snapshot.state

@@ -13,14 +13,23 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
-    "ocr", "ocrStatus", "ocrStart", "word",
+    "ocr", "ocrStatus", "ocrStart", "word", "listenBusy", "listenPreparing",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
     ocrReading: String, ocrDone: String, ocrError: String }
 
-  connect() { this.unsubscribe = readerSession.subscribe((state) => this.render(state)) }
-  disconnect() { this.unsubscribe?.(); if (this.dialogTarget.open) this.dialogTarget.close() }
+  connect() {
+    // Audible audio, or a rejected conversion (shown by the form), ends the announced wait.
+    this.heard = () => { this.listenPreparingTarget.hidden = true }
+    document.addEventListener("player:listen-settled", this.heard)
+    this.unsubscribe = readerSession.subscribe((state) => this.render(state))
+  }
+  disconnect() {
+    document.removeEventListener("player:listen-settled", this.heard)
+    this.unsubscribe?.()
+    if (this.dialogTarget.open) this.dialogTarget.close()
+  }
 
   selectChapter(event) { readerSession.selectChapter(event.currentTarget.dataset.chapterIndex) }
   previous() { this.turn(-1) }
@@ -32,9 +41,14 @@ export default class extends Controller {
   search() { readerSession.search(this.searchTarget.value) }
   previousMatch() { readerSession.moveMatch(-1) }
   nextMatch() { readerSession.moveMatch(1) }
+  requestListen(detail) {
+    document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
+    this.listenBusyTarget.hidden = !detail.blocked
+    this.listenPreparingTarget.hidden = !detail.preparing
+  }
   listen() {
     const { bookId, chapterIndex } = readerSession.state
-    document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex } }))
+    this.requestListen({ bookId, chapterIndex })
   }
   // The choice appears only while the highlighted audio is not on the page being read.
   listenPage() {
@@ -47,13 +61,13 @@ export default class extends Controller {
     if (readerSession.state.pdf) return this.playPdfPage()
     const { bookId, chapterIndex } = readerSession.state
     const pageText = this.hostTarget.shadowRoot?.textContent ?? ""
-    document.dispatchEvent(new CustomEvent("reader:listen", { detail: { bookId, chapterIndex, pageText } }))
+    this.requestListen({ bookId, chapterIndex, pageText })
   }
   playPdfPage() {
     const target = readerSession.pdfListenTarget()
     if (!target) { this.pdfUnavailableTarget.hidden = false; return }
     const detail = { bookId: readerSession.state.bookId, ...target }
-    document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
+    this.requestListen(detail)
   }
   // A click or tap on page text offers to play from that word.
   pdfTouched(event) {
@@ -66,7 +80,7 @@ export default class extends Controller {
     this.wordTarget.hidden = true
     if (!this.wordDetail || this.wordBook !== readerSession.state.bookId) return
     const detail = { bookId: this.wordBook, ...this.wordDetail }
-    document.dispatchEvent(new CustomEvent("reader:listen", { detail }))
+    this.requestListen(detail)
   }
   pdfScrolled() {
     const { pages, current } = visiblePdfPages(this.pdfTarget)
