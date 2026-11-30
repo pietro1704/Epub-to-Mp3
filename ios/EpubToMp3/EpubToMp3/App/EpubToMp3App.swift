@@ -24,6 +24,8 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 
     private let sessionDefaults: UserDefaults
     private var incomingBookRequestID = UUID()
+    /// Tells the user that a document opened from outside the app was rejected.
+    var presentIncomingImportError: (Error) -> Void = { _ in }
     private var libraryImportTask: Task<Void, Never>?
     private var playbackRecency: AnyCancellable?
 #if os(iOS)

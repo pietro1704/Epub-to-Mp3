@@ -79,6 +79,22 @@ final class IncomingBookImportNavigationTests: XCTestCase {
         try fixture.assertDurableImport(from: source)
     }
 
+    func testRejectedIncomingDocumentIsReportedToTheUser() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        var reported: [String] = []
+        fixture.app.presentIncomingImportError = { reported.append($0.localizedDescription) }
+        let invalid = fixture.root.appendingPathComponent("synthetic.invalid")
+        try Data("not a book".utf8).write(to: invalid)
+
+        let task = try XCTUnwrap(fixture.app.handleIncomingURL(invalid))
+        await task.value
+
+        XCTAssertEqual(reported, [L10n.string("library.unsupportedFormat", "synthetic.invalid")])
+        XCTAssertTrue(fixture.library.books.isEmpty)
+        XCTAssertEqual(fixture.selection, "initial-reader")
+    }
+
     func testSameBookDeepLinkSupersedesIncomingImport() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
