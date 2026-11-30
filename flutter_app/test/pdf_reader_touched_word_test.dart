@@ -24,7 +24,7 @@ void main() {
   late StreamController<PdfTextTouch> touches;
   ReaderListeningPosition? started;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {String firstPage = _p1}) async {
     touches = StreamController<PdfTextTouch>.broadcast();
     addTearDown(touches.close);
     started = null;
@@ -35,7 +35,7 @@ void main() {
         FulltextChapter(index: 1, text: _p1, sourcePath: 'page-1'),
         FulltextChapter(index: 2, text: _p2, sourcePath: 'page-2'),
       ],
-      [_p1, _p2],
+      [firstPage, _p2],
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -93,6 +93,20 @@ void main() {
 
     expect(started, isNull);
     expect(find.text('Play from here'), findsNothing);
+  });
+
+  // The iPhone says why it cannot play; the page button must not do nothing.
+  testWidgets('listening from a page the narration does not carry says why', (
+    tester,
+  ) async {
+    await pump(tester, firstPage: 'Texto alheio que a narracao nao conhece.');
+
+    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.pumpAndSettle();
+
+    expect(started, isNull);
+    final t = lookupAppLocalizations(const Locale('en'));
+    expect(find.text(t.pdfAudioUnavailable), findsOneWidget);
   });
 
   test('a touch finds the character box that holds it', () {
