@@ -132,3 +132,21 @@ test("without narration marks the whole segment stays published once", async () 
   assert.equal(published[0].segmentText, sentences)
   assert.equal(published[0].sentence, undefined)
 })
+
+// The page's textContent joins list items and cells without a space and keeps &nbsp;, while
+// narrated segments are separated by plain spaces.
+for (const [ name, pageText ] of [
+  [ "list items", "Second entryThird entry" ],
+  [ "table cells", "Cell alphaCell beta" ],
+  [ "a non-breaking space", "Fish & chips today." ],
+]) {
+  test("listening from a page with " + name + " starts on that page", async () => {
+    const spoken = { "list items": "Second entry Third entry", "table cells": "Cell alpha Cell beta", "a non-breaking space": "Fish & chips today." }[name]
+    const chunks = [ "An earlier page.", spoken ].map((text, index) => ({ index, url: "blob:segment-" + index, durationSeconds: 3, text }))
+    const { player, audio } = fixture(async () => ({ chunks }))
+    player.listenAt(4, pageText)
+    await settled()
+    assert.equal(audio.src, "blob:segment-1")
+    player.stop()
+  })
+}
