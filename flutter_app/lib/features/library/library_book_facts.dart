@@ -17,6 +17,10 @@ class LibraryBookFacts {
     this.audioTotal = 0,
     this.date,
     this.dateIsLastRead = false,
+    this.pageCount,
+    this.pdfPage,
+    this.languageCode,
+    this.audioSeconds,
   });
 
   /// `PDF` or `EPUB`.
@@ -25,6 +29,18 @@ class LibraryBookFacts {
 
   /// Chapters of an EPUB; for a PDF without an outline each chapter is one page.
   final int? chapterCount;
+
+  /// Pages of a PDF file; null when it could not be read.
+  final int? pageCount;
+
+  /// 1-based PDF page the reader last showed.
+  final int? pdfPage;
+
+  /// Main language of the book, from Rust's analysis or the user's correction.
+  final String? languageCode;
+
+  /// Length of the finished audio; null unless every finished chapter was measured.
+  final double? audioSeconds;
 
   /// 1-based chapter the reader last stopped in.
   final int? resumeChapter;
@@ -47,6 +63,10 @@ class LibraryBookFacts {
     EbookFulltext? fulltext,
     LocalConversionJob? job,
     ({int chapter, double seconds})? resume,
+    int? pageCount,
+    int? pdfPage,
+    String? languageCode,
+    double? audioSeconds,
   }) {
     final isPdf = book.filePath.toLowerCase().endsWith('.pdf');
     final chapters = job?.chapters ?? const <LocalConversionChapter>[];
