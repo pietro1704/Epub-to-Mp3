@@ -340,5 +340,8 @@ ReaderListeningPosition? _narrationPosition(
     audio: player.chapters[queue],
     seconds: player.positionSeconds,
     durationSeconds: player.durationSeconds,
+    anchoredOffset: player.estimatedSourceOffsetAt(
+      Duration(microseconds: (player.positionSeconds * 1e6).round()),
+    ),
   );
 }

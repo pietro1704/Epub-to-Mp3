@@ -181,7 +181,11 @@ ReaderListeningPosition? queuedAudioSentenceStart({
   required ChapterProgress audio,
   required double seconds,
   required double durationSeconds,
+  int? anchoredOffset,
 }) {
+  if (anchoredOffset != null) {
+    return ReaderListeningPosition(position, anchoredOffset);
+  }
   final textOffset = audio.textOffset ?? 0;
   var duration = durationSeconds;
   if (audio.status == 'running' || duration <= 0) {

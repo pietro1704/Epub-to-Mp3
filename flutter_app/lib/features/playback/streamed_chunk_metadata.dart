@@ -16,11 +16,34 @@ class StreamedChunkMetadata {
     Uint8List bytes, {
     ChunkAnchor? Function(Uint8List tag)? readAnchor,
   }) {
-    final duration = _audioDuration(bytes, 0);
-    return duration == null
-        ? null
-        : StreamedChunkMetadata(durationSeconds: duration);
+    final audioStart = _leadingTagLength(bytes);
+    if (audioStart == null) return null;
+    final duration = _audioDuration(bytes, audioStart);
+    if (duration == null) return null;
+    return StreamedChunkMetadata(
+      durationSeconds: duration,
+      anchor: audioStart == 0
+          ? null
+          : readAnchor?.call(Uint8List.sublistView(bytes, 0, audioStart)),
+    );
   }
+}
+
+/// The length of the leading ID3v2 tag, 0 without one, null when truncated.
+int? _leadingTagLength(Uint8List bytes) {
+  if (bytes.length < 3 ||
+      bytes[0] != 0x49 ||
+      bytes[1] != 0x44 ||
+      bytes[2] != 0x33) {
+    return 0;
+  }
+  if (bytes.length < 10) return null;
+  var size = 0;
+  for (var index = 6; index < 10; index++) {
+    if (bytes[index] > 127) return null;
+    size = (size << 7) | bytes[index];
+  }
+  return 10 + size <= bytes.length ? 10 + size : null;
 }
 
 const _mpeg1Bitrates = [

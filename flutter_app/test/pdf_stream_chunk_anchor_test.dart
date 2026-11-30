@@ -8,6 +8,7 @@ import 'support/fake_audio_player_service.dart';
 class _AnchoredPlayer extends FakeAudioPlayerService {
   int? anchor;
 
+  @override
   int? estimatedSourceOffsetAt(Duration mediaPosition) => anchor;
 }
 

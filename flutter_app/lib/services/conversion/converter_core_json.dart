@@ -96,8 +96,9 @@ class ConverterCoreJson {
     if (value is! Map || value['version'] != 1) return null;
     final offset = value['sourceOffset'];
     final length = value['sourceLength'];
-    if (offset is! int || offset < 0 || length is! int || length <= 0)
+    if (offset is! int || offset < 0 || length is! int || length <= 0) {
       return null;
+    }
     return ChunkAnchor(sourceOffset: offset, sourceLength: length);
   }
 
@@ -118,8 +119,9 @@ class ConverterCoreJson {
     final text = jsonEncode(request).toNativeUtf8();
     try {
       final json = _take(_readingMap(text));
-      if (json == null)
+      if (json == null) {
         throw StateError('converter-core rejected the PDF reading map request');
+      }
       return Map<String, dynamic>.from(jsonDecode(json) as Map);
     } finally {
       malloc.free(text);

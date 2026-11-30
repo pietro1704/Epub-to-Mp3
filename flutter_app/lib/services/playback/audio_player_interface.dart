@@ -25,6 +25,10 @@ enum PlaybackPhase {
 abstract class AudioPlayerInterface {
   /// Identity of the exact audible media item, not a chapter-wide guess.
   Uri? get currentAudioUri => null;
+
+  /// The text position that the anchors of the audible streamed chunks give for
+  /// [mediaPosition]; null when the playing audio carries none.
+  int? estimatedSourceOffsetAt(Duration mediaPosition) => null;
   String? currentBookId;
   int seekForwardSeconds = 15;
   int seekBackwardSeconds = 15;

@@ -174,6 +174,9 @@ extension _InstantReaderTools on _InstantReaderViewState {
           audio: player.chapters[queueIndex],
           seconds: seconds,
           durationSeconds: player.durationSeconds,
+          anchoredOffset: player.estimatedSourceOffsetAt(
+            Duration(microseconds: (seconds * 1e6).round()),
+          ),
         );
   }
 
