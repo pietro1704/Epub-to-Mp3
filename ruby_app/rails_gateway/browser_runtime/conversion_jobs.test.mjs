@@ -294,6 +294,27 @@ test("listening from an unconverted chapter makes it the next one synthesised", 
   await assert.rejects(client.listenFrom(jobId, 0, 5), /Invalid listening text position/)
 })
 
+test("advancing into the chapter already being prepared keeps its synthesis", async () => {
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const { client, calls } = fixture({
+    create: async (chapters) => {
+      const session = sessionFor(chapters, calls)
+      // Rust reports false when the new position continues the prefetched work.
+      session.set_listening_position_json_v2 = () => false
+      return session
+    },
+    synthesize: async (text) => { calls.synthesized.push(text); if (text === "Bravo") await gate; return new Uint8Array([ 1 ]) },
+  })
+  const { jobId } = await client.submit({ document: { chapters: [ { name: "A", text: "Alpha" }, { name: "B", text: "Bravo" } ] } })
+  while (!calls.synthesized.includes("Bravo")) await new Promise((resolve) => setImmediate(resolve))
+  await client.listenFrom(jobId, 1)
+  release()
+  assert.equal((await poll(client, jobId)).state, "finished")
+  assert.equal(calls.cancelSynthesis, undefined)
+  assert.deepEqual(calls.synthesized, [ "Alpha", "Bravo" ])
+})
+
 function memoryStorage() {
   const values = new Map()
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: (key) => values.delete(key), values }

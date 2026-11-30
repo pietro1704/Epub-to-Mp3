@@ -253,7 +253,9 @@ impl ConversionSession {
         self.audio.clear();
     }
 
-    pub fn set_listening_position_json_v2(&mut self, position_json: &str) -> Result<(), JsValue> {
+    /// Returns `false` when the position continues the audio already being
+    /// prepared, so the caller must keep its in-flight work.
+    pub fn set_listening_position_json_v2(&mut self, position_json: &str) -> Result<bool, JsValue> {
         if self.cancelled {
             return Err(error("Conversion cancelled"));
         }
@@ -267,8 +269,22 @@ impl ConversionSession {
         let mut plan = self.listening.clone().unwrap_or(
             converter_core::tts_session::ListeningPlan::new(position.clone()).map_err(error)?,
         );
-        plan.move_to(position.clone()).map_err(error)?;
+        let changed = plan.move_to(position.clone()).map_err(error)?;
         plan.remaining_text(source.0, &source.1).map_err(error)?;
+        let next = self.segments.get(self.cursor).map(|(chapter, _)| *chapter);
+        let continues = match &self.listening {
+            // Not behind the cursor: otherwise an unfinished chapter would block it.
+            Some(previous) => {
+                changed
+                    && previous.generation == plan.generation
+                    && next.is_none_or(|chapter| chapter >= position.chapter_index)
+            }
+            None => position.text_offset == 0 && next == Some(position.chapter_index),
+        };
+        if continues {
+            self.listening = Some(plan);
+            return Ok(false);
+        }
         let mut segments = Vec::new();
         for (chapter, text) in &self.source_chapters {
             if *chapter < position.chapter_index {
@@ -294,7 +310,7 @@ impl ConversionSession {
         self.session_id = converter_core::tts_session::new_session_id();
         self.attempt =
             RecoveryAttempt::new(&self.policy, &self.preferences, false).map_err(error)?;
-        Ok(())
+        Ok(true)
     }
 
     pub fn playback_feedback_json_v2(&mut self, feedback_json: &str) -> Result<(), JsValue> {

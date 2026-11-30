@@ -51,8 +51,15 @@ impl ListeningPlan {
         if self.position == position {
             return Ok(false);
         }
+        // Playback reaching the prefetched chapter continues the work in flight;
+        // keeping the generation stops it from being discarded and redone.
+        let continues = self.prefetch
+            && position.text_offset == 0
+            && position.chapter_index == self.position.chapter_index.saturating_add(1);
         self.position = position;
-        self.generation = self.generation.wrapping_add(1);
+        if !continues {
+            self.generation = self.generation.wrapping_add(1);
+        }
         self.prefetch = false;
         Ok(true)
     }
@@ -136,6 +143,27 @@ mod tests {
             chapter_index,
             text_offset,
         }
+    }
+    #[test]
+    fn advancing_into_the_prefetched_chapter_keeps_its_generation() {
+        let mut plan = ListeningPlan::new(position(3, 0)).unwrap();
+        plan.feedback(&PlaybackFeedback {
+            generation: Some(0),
+            version: 2,
+            chapter_index: 3,
+            remaining_audio_seconds: 1.0,
+            playback_rate: 1.0,
+        })
+        .unwrap();
+        assert!(plan.permits(4));
+        // Playback reaching chapter 4 continues the work already in flight.
+        assert!(plan.move_to(position(4, 0)).unwrap());
+        assert_eq!(plan.generation, 0);
+        assert!(plan.permits(4));
+        assert!(!plan.permits(5));
+        // Without a prefetch, or into the middle of a chapter, it is a seek.
+        assert!(plan.move_to(position(5, 0)).unwrap());
+        assert_eq!(plan.generation, 1);
     }
     #[test]
     fn chapter_only_then_prefetch_follows_audio_time_rate_and_measured_generation() {

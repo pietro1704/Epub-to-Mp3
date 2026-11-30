@@ -158,12 +158,14 @@ impl ConversionControl {
         let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(plan) = &mut queue.listening {
             if plan.position.chapter_index != current_chapter {
+                let previous = plan.generation;
                 let _ = plan.move_to(crate::tts_session::ListeningPosition {
                     version: 2,
                     chapter_index: current_chapter,
                     text_offset: 0,
                 });
-                if queue.selected.contains(&current_chapter)
+                if plan.generation != previous
+                    && queue.selected.contains(&current_chapter)
                     && !queue.remaining.contains(&current_chapter)
                 {
                     queue.remaining.push_front(current_chapter);
@@ -379,6 +381,7 @@ impl ConversionControl {
         if queue.attached && !queue.selected.contains(&chapter) {
             return Err("Listening chapter is outside this job selection".into());
         }
+        let previous = queue.listening.as_ref().map(|plan| plan.generation);
         let changed = if let Some(plan) = &mut queue.listening {
             plan.move_to(position).map_err(|error| error.to_string())?
         } else {
@@ -388,10 +391,12 @@ impl ConversionControl {
             );
             true
         };
-        if changed && queue.attached && !queue.remaining.contains(&chapter) {
+        // A continuation keeps its generation: the chapter is queued, running or done.
+        let replaced = changed && previous != queue.listening.as_ref().map(|plan| plan.generation);
+        if replaced && queue.attached && !queue.remaining.contains(&chapter) {
             queue.remaining.push_front(chapter);
         }
-        if changed {
+        if replaced {
             // The listener moved: background work rests until this chapter delivers a segment.
             queue.hold = Some((chapter, ForegroundHold::new()));
         }

@@ -263,7 +263,11 @@ export class JobExecution {
     const position = { version: 2, chapter_index: chapter, text_offset: textOffset }
     if (job.session) {
       if (!job.session.set_listening_position_json_v2) throw new Error("The converter lacks version 2 listening control")
-      job.session.set_listening_position_json_v2(JSON.stringify(position))
+      if (job.session.set_listening_position_json_v2(JSON.stringify(position)) === false) {
+        job.listeningPosition = position
+        await this.repository.persist(job)
+        return
+      }
     }
     job.listeningPosition = position
     job.listeningEpoch = (job.listeningEpoch ?? 0) + 1
