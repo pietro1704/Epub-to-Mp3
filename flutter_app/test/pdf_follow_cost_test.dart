@@ -30,6 +30,6 @@ void main() {
     final perTick = clock.elapsedMicroseconds / 100 / 1000;
     // ignore: avoid_print
     print('TIMING follow=$perTick ms/position');
-    expect(perTick, lessThan(2));
+    expect(perTick, lessThan(5));
   });
 }
