@@ -16,7 +16,7 @@ class StreamedChunkMetadata {
     Uint8List bytes, {
     ChunkAnchor? Function(Uint8List tag)? readAnchor,
   }) {
-    final audioStart = _leadingTagLength(bytes);
+    final audioStart = leadingTagLength(bytes);
     if (audioStart == null) return null;
     final duration = _audioDuration(bytes, audioStart);
     if (duration == null) return null;
@@ -30,7 +30,7 @@ class StreamedChunkMetadata {
 }
 
 /// The length of the leading ID3v2 tag, 0 without one, null when truncated.
-int? _leadingTagLength(Uint8List bytes) {
+int? leadingTagLength(Uint8List bytes) {
   if (bytes.length < 3 ||
       bytes[0] != 0x49 ||
       bytes[1] != 0x44 ||
