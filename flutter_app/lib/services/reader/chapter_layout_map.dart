@@ -48,6 +48,11 @@ class ChapterLayoutMap {
         : null;
   }
 
+  /// The per-file chapters of a folded chapter; one when it was not split.
+  List<int> filesOf(int chapter) => chapter < 0 || chapter >= _parts.length
+      ? const []
+      : [for (final part in _parts[chapter]) part.chapter];
+
   ChapterPosition locate(int chapter, int offset) {
     if (chapter >= _parts.length) {
       final last = _parts.last.last;

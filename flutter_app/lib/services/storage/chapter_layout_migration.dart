@@ -7,7 +7,8 @@ import '../../models/ebook_fulltext.dart';
 import '../reader/chapter_layout_map.dart';
 
 /// Moves what a reader saved for one book to the one-chapter-per-file layout.
-/// Audio positions and conversions are not handled here: they depend on files.
+/// Nothing is deleted: audio of a split chapter stays on disk and its old record
+/// in the backup, and the new chapters wait until they are played or converted.
 class ChapterLayoutMigration {
   ChapterLayoutMigration(this._prefs);
 
@@ -40,6 +41,8 @@ class ChapterLayoutMigration {
     await _moveReadingPosition(bookId, saved, map);
     await _moveBookmarks(bookId, saved, map, folded, perFile);
     await _moveCorrections(bookId, saved, map);
+    await _moveListeningPosition(bookId, saved, map);
+    await _moveConversions(saved, map, perFile);
     await _prefs.setBool(doneKey(bookId), true);
     return true;
   }
@@ -53,6 +56,12 @@ class ChapterLayoutMigration {
         if (entry['bookId'] == bookId) entry,
     ],
     'corrections': _corrections()[bookId],
+    'listeningChapter': _prefs.getInt('resume:book:$bookId:chapter'),
+    'conversions': {
+      for (final key in _prefs.getKeys())
+        if (key.startsWith('local-conversion.v1:$bookId:'))
+          key: _prefs.getString(key),
+    },
   };
 
   List<Map<String, dynamic>> _list(String? raw) =>
@@ -181,26 +190,123 @@ class ChapterLayoutMigration {
     final all = _corrections();
     all[bookId] = {
       ...original,
-      'passages': [
-        for (final passage
-            in (original['passages'] as List? ?? const [])
-                .cast<Map<String, dynamic>>())
-          for (final range in map.locateRange(
-            passage['chapter_index'] as int,
-            passage['start'] as int,
-            passage['end'] as int,
-          ))
-            {
-              ...passage,
-              'chapter_index': range.chapter,
-              'start': range.start,
-              'end': range.end,
-            },
-      ],
+      'passages': _movedPassages(original['passages'], map),
     };
     await _prefs.setString(
       BookLanguageCorrections.preferenceKey,
       jsonEncode(all),
     );
+  }
+
+  List<Map<String, dynamic>> _movedPassages(
+    Object? passages,
+    ChapterLayoutMap map,
+  ) => [
+    for (final passage
+        in (passages as List? ?? const []).cast<Map<String, dynamic>>())
+      for (final range in map.locateRange(
+        passage['chapter_index'] as int,
+        passage['start'] as int,
+        passage['end'] as int,
+      ))
+        {
+          ...passage,
+          'chapter_index': range.chapter,
+          'start': range.start,
+          'end': range.end,
+        },
+  ];
+
+  /// Seconds only mean something in the same audio. A split chapter restarts
+  /// at the file that holds the saved text position, or at its first file.
+  Future<void> _moveListeningPosition(
+    String bookId,
+    Map<String, dynamic> saved,
+    ChapterLayoutMap map,
+  ) async {
+    final chapter = saved['listeningChapter'] as int?;
+    if (chapter == null) return;
+    final files = map.filesOf(chapter);
+    if (files.isEmpty) return;
+    var file = files.first;
+    if (files.length > 1) {
+      if (saved['readPos_sourceChapter'] == chapter) {
+        file = map
+            .locate(chapter, saved['readPos_offset'] as int? ?? 0)
+            .chapter;
+      }
+      await _prefs.setDouble('resume:book:$bookId:position', 0);
+    }
+    await _prefs.setInt('resume:book:$bookId:chapter', file);
+  }
+
+  Future<void> _moveConversions(
+    Map<String, dynamic> saved,
+    ChapterLayoutMap map,
+    List<FulltextChapter> perFile,
+  ) async {
+    final conversions = saved['conversions'] as Map<String, dynamic>;
+    for (final MapEntry(:key, :value) in conversions.entries) {
+      final Map<String, dynamic> job;
+      try {
+        job = jsonDecode(value as String) as Map<String, dynamic>;
+        await _prefs.setString(key, jsonEncode(_movedJob(job, map, perFile)));
+      } on FormatException {
+        // A damaged record stays as it is, as the job store expects.
+      }
+    }
+  }
+
+  Map<String, dynamic> _movedJob(
+    Map<String, dynamic> job,
+    ChapterLayoutMap map,
+    List<FulltextChapter> perFile,
+  ) {
+    final chapters = <Map<String, dynamic>>[];
+    var waiting = false;
+    for (final chapter
+        in (job['chapters'] as List).cast<Map<String, dynamic>>()) {
+      final files = map.filesOf(chapter['index'] as int);
+      if (files.length == 1) {
+        chapters.add({...chapter, 'index': files.single});
+        continue;
+      }
+      for (final file in files) {
+        // Conversion jobs never list a chapter without text.
+        if (perFile[file].text.trim().isEmpty) continue;
+        waiting = true;
+        chapters.add({
+          'index': file,
+          'name': perFile[file].name ?? '',
+          'status': 'pending',
+          'textOffset': 0,
+        });
+      }
+    }
+    final kept = {for (final chapter in chapters) chapter['outputPath']};
+    final current = job['currentChapterIndex'] as int?;
+    final options = job['conversionOptionsJson'] as String?;
+    return {
+      ...job,
+      'chapters': chapters,
+      if (waiting && job['status'] == 'completed') 'status': 'pending',
+      'completedOutputs': [
+        for (final path in job['completedOutputs'] as List? ?? const [])
+          if (kept.contains(path)) path,
+      ],
+      if (current != null)
+        'currentChapterIndex': map.filesOf(current).firstOrNull ?? current,
+      if (options != null) 'conversionOptionsJson': _movedOptions(options, map),
+    };
+  }
+
+  /// A job keeps its own copy of the language corrections.
+  String _movedOptions(String raw, ChapterLayoutMap map) {
+    final options = jsonDecode(raw) as Map<String, dynamic>;
+    if (options['language_overrides'] == null) return raw;
+    return jsonEncode({
+      ...options,
+      'language_overrides': _movedPassages(options['language_overrides'], map),
+    });
   }
 }
