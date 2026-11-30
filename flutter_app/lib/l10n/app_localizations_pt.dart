@@ -593,6 +593,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String manualChapterProgress(int completed, int total) {
+    return 'Capítulos: $completed de $total';
+  }
+
+  @override
+  String manualCurrentChapter(int number) {
+    return 'Convertendo o capítulo $number';
+  }
+
+  @override
   String activeVoiceSystem(String name) {
     return 'Voz ativa: $name (voz do sistema)';
   }

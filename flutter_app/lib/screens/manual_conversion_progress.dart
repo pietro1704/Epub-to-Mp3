@@ -23,10 +23,18 @@ class ManualConversionProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final progress = log == null ? null : runningProgressFromLog(log!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (submitting) const LinearProgressIndicator(),
+        if (submitting) LinearProgressIndicator(value: progress?.fraction),
+        if (submitting && progress != null) ...[
+          const SizedBox(height: 8),
+          Text(t.manualChapterProgress(progress.completed, progress.total)),
+          if (progress.chapterIndex != null &&
+              progress.completed < progress.total)
+            Text(t.manualCurrentChapter(progress.chapterIndex! + 1)),
+        ],
         if (jobId != null) ...[
           const SizedBox(height: 12),
           Text(jobId!, key: const Key('conversion-job-id')),

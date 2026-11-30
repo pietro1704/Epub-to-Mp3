@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../services/conversion/running_progress_log.dart';
 import '../services/storage/chapter_layout_switch.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/audio_share.dart' show availableAudioPaths;
@@ -540,6 +541,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             historyError: _historyError,
             error: _error,
             onRetry: _submit,
+            log: _runningLog,
           ),
           if (jobId != null &&
               !_submitting &&

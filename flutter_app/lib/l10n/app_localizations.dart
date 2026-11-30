@@ -1162,6 +1162,18 @@ abstract class AppLocalizations {
   /// **'Active voice: {name}'**
   String activeVoice(String name);
 
+  /// No description provided for @manualChapterProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters: {completed} of {total}'**
+  String manualChapterProgress(int completed, int total);
+
+  /// No description provided for @manualCurrentChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting chapter {number}'**
+  String manualCurrentChapter(int number);
+
   /// No description provided for @activeVoiceSystem.
   ///
   /// In en, this message translates to:
