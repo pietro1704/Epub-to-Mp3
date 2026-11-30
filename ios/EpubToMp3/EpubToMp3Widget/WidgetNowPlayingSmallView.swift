@@ -12,9 +12,10 @@ struct NowPlayingSmallView: View {
         GeometryReader { geo in
             ZStack(alignment: .bottomLeading) {
                 coverImage(from: entry.coverData)
-                    .frame(width: geo.size.width, height: geo.size.height)
+                    // Padding goes inside the frame: padding the full-size frame made the
+                    // tile 16 pt larger than the widget and cut the bottom and right edges.
                     .padding(8)
-                    .clipped()
+                    .frame(width: geo.size.width, height: geo.size.height)
 
                 LinearGradient(
                     colors: [.clear, .black.opacity(0.8)],
@@ -57,6 +58,8 @@ struct NowPlayingSmallView: View {
                         Text(L10n.string("widget.remainingTimes", formatWidgetTime(entry.chapterRemainingSeconds), formatWidgetTime(entry.bookRemainingSeconds)))
                             .font(.system(size: 9, design: .rounded))
                             .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                 }
                 .padding(10)

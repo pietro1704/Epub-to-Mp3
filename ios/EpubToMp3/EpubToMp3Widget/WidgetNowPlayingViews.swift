@@ -12,9 +12,8 @@ private struct NowPlayingMediumView: View {
         HStack(spacing: 0) {
             GeometryReader { geo in
                 coverImage(from: entry.coverData)
-                    .frame(width: geo.size.width, height: geo.size.height)
                     .padding(8)
-                    .clipped()
+                    .frame(width: geo.size.width, height: geo.size.height)
             }
             .frame(maxWidth: .infinity)
 
