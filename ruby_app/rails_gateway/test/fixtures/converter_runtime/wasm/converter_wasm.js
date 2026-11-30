@@ -43,7 +43,8 @@ export function inspect_pdf(bytes) {
   if (!texts.every(text => source.includes(`(${text}) Tj`))) throw new Error("Invalid PDF")
   const chapters = texts.map((text, page) => ({ index: String(page + 1), name: `Page ${page + 1}`,
     sourcePath: `page-${page + 1}`, textChars: text.length, text, level: 0 }))
-  return JSON.stringify({ bookTitle: "two_pages", bookAuthor: "", language: null, chapters, skippedPages: [] })
+  return JSON.stringify({ bookTitle: "two_pages", bookAuthor: "", language: null, chapters,
+    skippedPages: (source.match(/\/Type \/Page\b/g)?.length ?? texts.length) - texts.length })
 }
 
 // These reader fixtures are pre-authored golden responses, not a JS reader
