@@ -175,7 +175,10 @@ String withTextIndent(String html, String? css, double fontSize) {
       !(css?.contains('text-indent') ?? false)) {
     return html;
   }
-  final fragment = html_parser.parseFragment(html);
+  // A whole document, so selectors may start at `html` or `body`.
+  final document = html_parser.parse('');
+  final root = document.body!
+    ..nodes.addAll(html_parser.parseFragment(html).nodes.toList());
   final declaration = RegExp(
     r'(?:^|;)\s*text-indent\s*:\s*([^;!]+)',
     caseSensitive: false,
@@ -200,7 +203,7 @@ String withTextIndent(String html, String? css, double fontSize) {
           '.'.allMatches(selector).length * 10 +
           RegExp(r'(^|[\s>+~])[a-zA-Z]').allMatches(selector).length;
       try {
-        for (final element in fragment.querySelectorAll(selector)) {
+        for (final element in document.querySelectorAll(selector)) {
           declare(element, weight, value);
         }
       } catch (_) {
@@ -208,7 +211,7 @@ String withTextIndent(String html, String? css, double fontSize) {
       }
     }
   }
-  for (final element in fragment.querySelectorAll('[style]')) {
+  for (final element in root.querySelectorAll('[style]')) {
     final value = declaration
         .allMatches(element.attributes['style']!)
         .lastOrNull
@@ -246,10 +249,12 @@ String withTextIndent(String html, String? css, double fontSize) {
     }
   }
 
-  for (final element in fragment.children.toList()) {
-    visit(element, null);
+  final inherited =
+      declared[root]?.$2 ?? declared[document.documentElement]?.$2;
+  for (final element in root.children.toList()) {
+    visit(element, inherited);
   }
-  return changed ? fragment.outerHtml : html;
+  return changed ? root.innerHtml : html;
 }
 
 /// A positive CSS length in logical pixels; percentages and hanging indents give 0.
