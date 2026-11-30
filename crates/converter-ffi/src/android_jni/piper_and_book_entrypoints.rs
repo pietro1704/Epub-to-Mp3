@@ -55,6 +55,7 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
     mut env: JNIEnv<'_>,
     _class: JClass<'_>,
     path: JString<'_>,
+    per_file: jboolean,
 ) -> jstring {
     super::panic_boundary::jni_guard(
         env.get_raw(),
@@ -75,7 +76,7 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
                 Ok(path) => path,
                 Err(_) => return std::ptr::null_mut(),
             };
-            let handle = unsafe { converter_session_open(path.as_ptr()) };
+            let handle = unsafe { open_android_session(&path, per_file != 0) };
             eprintln!("converter-ffi: open returned");
             if handle.is_null() {
                 eprintln!("converter-ffi: open failed");

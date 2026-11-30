@@ -102,7 +102,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             Log.i(embeddedLogTag, "parse start input=$inputPath")
                             runQuery(result) {
                                 try {
-                                    val native = nativeParse(inputPath)
+                                    val native = nativeParse(inputPath, call.argument<Boolean>("perFile") == true)
                                     runOnUiThread {
                                         if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
                                         else result.success(native)
@@ -312,7 +312,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                                     // same worker thread immediately after nativeConvert;
                                     // reading it after Future.get would lose the real error.
                                     val nativeFuture = isolatedExecutor.submit<Pair<String?, String?>> {
-                                        val value = nativeConvertWithOptions(inputPath, outputPath, chapterStart, chapterEnd, conversionOptions(call.argument<String>("optionsJson")), call.argument<Boolean>("streaming") == true, call.argument<Int>("textOffset") ?: -1)
+                                        val value = nativeConvertWithOptions(inputPath, outputPath, chapterStart, chapterEnd, conversionOptions(call.argument<String>("optionsJson")), call.argument<Boolean>("streaming") == true, call.argument<Int>("textOffset") ?: -1, call.argument<Boolean>("perFile") == true)
                                         value to if (value == null) nativeLastError() else null
                                     }
                                     // A complete EPUB can legitimately take several minutes on

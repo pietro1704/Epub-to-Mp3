@@ -22,6 +22,7 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
                 false,
                 -1,
                 None,
+                false,
             )
         },
     )
@@ -38,6 +39,7 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
     options_json: JString<'_>,
     streaming: jboolean,
     text_offset: jint,
+    per_file: jboolean,
 ) -> jstring {
     super::panic_boundary::jni_guard(
         env.get_raw(),
@@ -64,9 +66,20 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
                 streaming != 0,
                 i64::from(text_offset),
                 Some(options),
+                per_file != 0,
             )
         },
     )
+}
+
+/// Opens the chapter layout the caller asks for: one chapter per EPUB file, or
+/// the folded layout older callers saved their positions against.
+unsafe fn open_android_session(path: &CStr, per_file: bool) -> *mut ConverterSession {
+    if per_file {
+        converter_session_open_per_file_v1(path.as_ptr())
+    } else {
+        converter_session_open(path.as_ptr())
+    }
 }
 
 fn convert_android(
@@ -79,6 +92,7 @@ fn convert_android(
     streaming: bool,
     text_offset: i64,
     options: Option<EmbeddedConversionOptionsV1>,
+    per_file: bool,
 ) -> jstring {
     eprintln!("converter-ffi: nativeConvert entered");
     #[cfg(feature = "piper-runtime")]
@@ -113,7 +127,7 @@ fn convert_android(
         Ok(path) => path,
         Err(_) => return std::ptr::null_mut(),
     };
-    let handle = unsafe { converter_session_open(path.as_ptr()) };
+    let handle = unsafe { open_android_session(&path, per_file) };
     eprintln!("converter-ffi: open returned");
     if handle.is_null() {
         eprintln!("converter-ffi: open failed");
