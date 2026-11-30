@@ -44,6 +44,29 @@ final class EpubLinkedStylesheetTests: XCTestCase {
         XCTAssertEqual(paragraph?.alignment, .right)
     }
 
+    /// The importer drops small capitals asked for through the `font` shorthand too.
+    func testSmallCapsInTheFontShorthandReachTheRenderedFont() throws {
+        let suite = "shorthand-small-caps-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let text = NSAttributedString(try XCTUnwrap(EpubHtmlRenderer.render(
+            html: "<p>Plain <span class=\"lead\">opening words</span> and <span style=\"font: italic small-caps 1em serif\">inline words</span>.</p>",
+            css: ".lead { font: small-caps 1em serif; }",
+            textSettings: ReaderTextSettings(settings: AppSettings(defaults: defaults)))))
+        XCTAssertTrue(text.string.contains("Plain opening words and inline words."), text.string)
+        func hasSmallCaps(_ words: String) -> Bool {
+            let range = (text.string as NSString).range(of: words)
+            XCTAssertNotEqual(range.location, NSNotFound, words)
+            XCTAssertNil(text.attribute(.shadow, at: range.location, effectiveRange: nil), words)
+            let font = text.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont
+            return font?.fontDescriptor.fontAttributes[.featureSettings] != nil
+        }
+        XCTAssertFalse(hasSmallCaps("Plain"))
+        XCTAssertTrue(hasSmallCaps("opening words"))
+        XCTAssertTrue(hasSmallCaps("inline words"))
+        XCTAssertTrue(traits(of: "inline words", in: text).italic)
+    }
+
     /// Books opened before the stylesheet was read must be prepared again.
     func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
         let id = "stale-css-\(UUID().uuidString)"
