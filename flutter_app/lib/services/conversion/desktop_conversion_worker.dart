@@ -30,7 +30,7 @@ String _convertOnWorker(DesktopConversionRequest request) {
   }
   final library = ffi.DynamicLibrary.open(request.libraryPath);
   final open = library.lookupFunction<_OpenNative, _OpenDart>(
-    'converter_session_open',
+    'converter_session_open_per_file_v1',
   );
   final close = library.lookupFunction<_FreeSessionNative, _FreeSessionDart>(
     'converter_session_free',
@@ -110,11 +110,12 @@ String _convertOnWorker(DesktopConversionRequest request) {
 Future<EbookFulltext> runDesktopParseWorker(
   String libraryPath,
   String inputPath,
-  String jobId,
-) => Isolate.run(
+  String jobId, {
+  bool folded = false,
+}) => Isolate.run(
   () => DesktopEmbeddedConverter(
     libraryPath: libraryPath,
-  )._parseSync(inputPath, jobId),
+  )._parseSync(inputPath, jobId, folded),
 );
 
 Future<String> runDesktopModelInstallWorker(

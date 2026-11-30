@@ -200,3 +200,9 @@ Stream<ModelInstallEvent> installWithoutProgress(
     );
   }
 }
+
+/// Parses a book with the layout older versions saved positions against, where
+/// unnamed continuation files were folded into the previous chapter.
+abstract interface class FoldedLayoutParser {
+  Future<EbookFulltext> parseFolded({required String inputPath});
+}

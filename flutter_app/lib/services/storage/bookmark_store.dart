@@ -134,6 +134,13 @@ class BookmarkStore extends ChangeNotifier {
 
   // ---------- Persistence ------------------------------------------------
 
+  /// Reads storage again after something else rewrote it, so the next change
+  /// does not put the old values back.
+  void reload() {
+    _load();
+    notifyListeners();
+  }
+
   void _load() {
     final raw = _prefs.getString(storageKey);
     if (raw == null) return;

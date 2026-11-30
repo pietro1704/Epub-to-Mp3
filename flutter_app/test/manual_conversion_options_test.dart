@@ -20,6 +20,7 @@ const _desktopFixture = r'''
 #include <sys/stat.h>
 typedef struct { char output[4096]; } Control;
 void* converter_session_open(const char* input) { return strdup(input); }
+void* converter_session_open_per_file_v1(const char* input) { return converter_session_open(input); }
 char* converter_session_metadata_json(void* session) { return strdup("{}"); }
 void converter_session_free(void* session) { free(session); }
 void converter_string_free(char* value) { free(value); }

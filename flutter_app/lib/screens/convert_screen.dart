@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../services/storage/chapter_layout_switch.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/audio_share.dart' show availableAudioPaths;
 import '../services/conversion/audio_export.dart';
@@ -332,6 +333,15 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
                   '${root.path}/audiobooks/${DateTime.now().millisecondsSinceEpoch}';
               _activeNativeOutputPath = output;
               final converter = ref.read(embeddedConverterProvider);
+              if (matchingBooks.isNotEmpty) {
+                await switchChapterLayout(
+                  bookId: bookId,
+                  inputPath: request.filePath,
+                  converter: converter,
+                  prefs: ref.read(sharedPrefsProvider),
+                  bookmarks: ref.read(bookmarkStoreProvider),
+                );
+              }
               if (converter is AndroidEmbeddedConverter) {
                 _activeAndroidConverter = converter;
               }

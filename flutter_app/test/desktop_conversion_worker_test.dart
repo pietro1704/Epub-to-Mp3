@@ -50,6 +50,7 @@ static int matches_job_directory(const char* output, const char* job) {
 typedef struct { atomic_int cancelled; atomic_int queued; int chunks_enabled; char* chunk_path; } FixtureControl;
 static atomic_int native_speech_registered;
 void* converter_session_open(const char* path) { atomic_store(&native_speech_registered, 0); return strdup(path); }
+void* converter_session_open_per_file_v1(const char* path) { return converter_session_open(path); }
 _Bool converter_session_set_desktop_platform_tts_v1(void* session) {
  if (strcmp((const char*)session, "/native-unavailable.epub") == 0) return 0;
  atomic_store(&native_speech_registered, 1);
