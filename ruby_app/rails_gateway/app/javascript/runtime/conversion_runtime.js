@@ -19,12 +19,12 @@ import { browserSelections } from "runtime/tts_catalog"
  * @property {string} runtime_revision
  * @property {Record<string, string>} artifacts
  * @property {boolean} reusable
- * @typedef {{format: {encoding: "mp3"}, audio: Uint8Array, identity: SynthesisIdentity}} Synthesis
+ * @typedef {{format: {encoding: "mp3"}, audio: Uint8Array, identity: SynthesisIdentity, marks?: import("./audio_identity.js").SentenceMark[]}} Synthesis
  * @typedef {object} Synthesizer
  * @property {(text: string, selection: TtsSelection) => Promise<Uint8Array | Synthesis>} synthesize
  * @property {() => void} [cancelSynthesis]
  * @typedef {object} PiperAudio
- * @property {(text: string, modelId?: string, modelRevision?: string, voice?: string) => Promise<{audio: Uint8Array, modelRevision: string, voice: string}>} synthesize
+ * @property {(text: string, modelId?: string, modelRevision?: string, voice?: string) => Promise<{audio: Uint8Array, modelRevision: string, voice: string, marks?: import("./audio_identity.js").SentenceMark[]}>} synthesize
  * @property {() => void} cancel
  */
 /**
@@ -108,6 +108,7 @@ export function createSynthesis({ prepare, prepared, piper, additionalAdapters =
       return {
         format: { encoding: "mp3" },
         audio: audio.audio,
+        marks: audio.marks,
         identity: {
           selection: { ...known.selection, voice: audio.voice, model_revision: audio.modelRevision },
           runtime_revision: known.runtimeRevision,

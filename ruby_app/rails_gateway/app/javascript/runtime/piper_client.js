@@ -12,6 +12,7 @@ export const PIPER_DEADLINE_MS = 120_000
  * @property {Uint8Array} audio MP3 bytes
  * @property {string} modelRevision
  * @property {string} voice
+ * @property {import("./audio_identity.js").SentenceMark[]} [marks]
  */
 /**
  * @typedef {object} PiperReply
@@ -21,6 +22,7 @@ export const PIPER_DEADLINE_MS = 120_000
  * @property {string} [format]
  * @property {ArrayBuffer} [audio]
  * @property {string} [error]
+ * @property {import("./audio_identity.js").SentenceMark[]} [marks]
  * @property {{modelRevision: string, voice: string}} [receipt]
  */
 
@@ -97,7 +99,7 @@ export class PiperClient {
     const declared = data.version === 2 && data.format === "mp3" && data.audio && data.modelId === request.modelId &&
       (!request.modelRevision || data.receipt?.modelRevision === request.modelRevision)
     if (declared && data.audio) {
-      request.resolve({ audio: new Uint8Array(data.audio), modelRevision: data.receipt?.modelRevision ?? "", voice: data.receipt?.voice ?? "0" })
+      request.resolve({ audio: new Uint8Array(data.audio), modelRevision: data.receipt?.modelRevision ?? "", voice: data.receipt?.voice ?? "0", ...(data.marks ? { marks: data.marks } : {}) })
       return
     }
     // A worker that answered outside the contract is not trusted again.

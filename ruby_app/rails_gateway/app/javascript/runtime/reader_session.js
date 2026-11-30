@@ -481,6 +481,7 @@ export class ReaderSession {
       version: 1, html: chapter.html, css: chapter.css, text: chapter.text,
       preferences: this.state.preferences, searchText: this.state.query,
       audioText: this.playback?.chapterIndex === chapter.index ? this.playback.segmentText ?? "" : "",
+      audioSentence: this.playback?.chapterIndex === chapter.index ? this.playback.sentence : undefined,
     }
   }
 

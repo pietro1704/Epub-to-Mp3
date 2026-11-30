@@ -13,11 +13,13 @@
  * @property {{encoding: string}} format
  * @property {{selection: object, runtime_revision: string, artifacts: object, reusable: boolean}} identity
  */
+/** @typedef {{sourceOffset: number, audioStart: number}} SentenceMark a later sentence start: code points in the segment text, seconds into its audio */
 /**
  * @typedef {object} AudioRange
  * @property {number} index
  * @property {string} [text]
  * @property {number} [durationSeconds]
+ * @property {SentenceMark[]} [marks]
  * @property {number} byteOffset
  * @property {number} byteLength
  */

@@ -166,12 +166,14 @@ export class JobExecution {
         const manifest = job.chunks.get(segment.chapter) ?? {
           jobId: job.snapshot.jobId, chapterIndex: segment.chapter, baseUrl: "", legacyWholeChapter: false, chunks: [],
         }
+        const marks = synthesis instanceof Uint8Array ? undefined : synthesis.marks
         manifest.chunks.push({
           durationSeconds: job.session.audio_duration_seconds_v2?.(mp3),
           index: manifest.chunks.length,
           file: `${segment.index}.mp3`,
           url: URL.createObjectURL(new Blob([ mp3.slice().buffer ], { type: "audio/mpeg" })),
           text: segment.text,
+          ...(marks ? { marks } : {}),
         })
         job.chunks.set(segment.chapter, manifest)
         const chapterRanges = ranges.get(segment.chapter) ?? []
@@ -179,6 +181,7 @@ export class JobExecution {
         chapterRanges.push({
           index: manifest.chunks.length - 1,
           text: segment.text,
+          ...(marks ? { marks } : {}),
           durationSeconds: manifest.chunks.at(-1)?.durationSeconds,
           byteOffset: previousRange ? previousRange.byteOffset + previousRange.byteLength : 0,
           byteLength: mp3.length,

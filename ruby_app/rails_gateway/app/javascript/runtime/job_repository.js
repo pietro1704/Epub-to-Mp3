@@ -16,6 +16,7 @@
  * @property {string} url
  * @property {string} [text]
  * @property {number} [durationSeconds]
+ * @property {import("./audio_identity.js").SentenceMark[]} [marks]
  */
 /**
  * @typedef {object} ChapterStreamManifest
@@ -147,6 +148,7 @@ export class JobRepository {
           index: range.index,
           file: `${range.index}.mp3`,
           text: range.text,
+          ...(range.marks ? { marks: range.marks } : {}),
           durationSeconds: range.durationSeconds,
           url: URL.createObjectURL(artifact.blob.slice(range.byteOffset, range.byteOffset + range.byteLength, "audio/mpeg")),
         }))

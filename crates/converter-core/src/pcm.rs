@@ -6,6 +6,10 @@ use crate::speech_alignment::SentenceMark;
 /// one-granule MDCT lap (576). Streamed chunks carry no gapless header to remove it.
 const CODEC_DELAY_SAMPLES: f64 = 1057.0;
 
+pub(crate) fn encoded_stream_seconds(pcm_seconds: f64, sample_rate: u32) -> f64 {
+    pcm_seconds + CODEC_DELAY_SAMPLES / f64::from(sample_rate)
+}
+
 /// Seconds a player spends on these frames of a streamed chunk (Info/Xing frames excluded).
 pub(crate) fn audio_frames_seconds(bytes: &[u8]) -> f64 {
     let mut offset = 0;
@@ -242,7 +246,7 @@ fn encode_wav_mp3_at_rate(
     let encoded = collect_rusty_mp3_output(&mut encoder)?;
     validate_mp3(&encoded)?;
     for mark in &mut marks {
-        mark.audio_start += CODEC_DELAY_SAMPLES / f64::from(target_rate);
+        mark.audio_start = encoded_stream_seconds(mark.audio_start, target_rate);
     }
     if let Some(alignment) = alignment.filter(|value| !value.words.is_empty()) {
         let mut tagged = crate::speech_alignment::tag(&[alignment])?;

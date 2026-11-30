@@ -1,11 +1,76 @@
 //! Sentence marks for the browser's Piper voice, with the native engine's rules.
+use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
+
+/// The native engine's own source, so both clients match sentences the same way.
+#[allow(dead_code)]
+#[path = "../../../native/vendor/piper-rs/src/marks.rs"]
+mod rules;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Request {
+    text: String,
+    phonemes: Vec<String>,
+    phoneme_ids: Vec<i64>,
+    phoneme_id_map: HashMap<String, Vec<i64>>,
+    durations: Vec<f32>,
+    samples: usize,
+    sample_rate: u32,
+}
+
+fn marks(request: &Request) -> Option<Vec<(usize, f64)>> {
+    if request.durations.len() != request.phoneme_ids.len() {
+        return None;
+    }
+    let (mut symbols, mut positions) = (Vec::new(), Vec::new());
+    let mut next = 0;
+    for phoneme in &request.phonemes {
+        let Some(&id) = request
+            .phoneme_id_map
+            .get(phoneme)
+            .and_then(|ids| ids.first())
+        else {
+            continue;
+        };
+        // Separators (BOS, PAD, EOS) never appear as phonemes, so the next hit is this symbol.
+        let at = next
+            + request
+                .phoneme_ids
+                .get(next..)?
+                .iter()
+                .position(|&v| v == id)?;
+        symbols.push(phoneme.chars().next()?);
+        positions.push(at);
+        next = at + 1;
+    }
+    Some(rules::marks_at(
+        &request.text,
+        &symbols,
+        &positions,
+        &request.durations,
+        request.samples,
+        request.sample_rate,
+    ))
+}
 
 /// Marks as `[{"sourceOffset":n,"audioStart":s}]`: scalar offsets in `text`, seconds in the
 /// encoded MP3. Anything that cannot be matched safely gives `[]`.
 #[wasm_bindgen]
-pub fn piper_sentence_marks_json_v1(_request: &str) -> String {
-    "[]".into()
+pub fn piper_sentence_marks_json_v1(request: &str) -> String {
+    let marks: Vec<_> = serde_json::from_str(request)
+        .ok()
+        .and_then(|request| marks(&request))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(offset, seconds)| {
+            serde_json::json!({
+                "sourceOffset": offset,
+                "audioStart": converter_core::tts_session::encoded_mark_seconds(seconds),
+            })
+        })
+        .collect();
+    serde_json::Value::Array(marks).to_string()
 }
 
 #[cfg(test)]
