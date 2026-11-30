@@ -310,3 +310,14 @@ test("reader-open follows the latest rendering of the same book", async () => {
   assert.equal(session.state.pageIndex, 1)
   assert.deepEqual(transitions(latency), [ ready ])
 })
+
+// The browser Piper runtime reads no phoneme durations, so its audio has no sentence marks and the
+// highlight stays on its anchor: the whole text of the audible segment.
+test("narration highlights the whole audible segment, with no estimate inside it", async () => {
+  const requests = []
+  const session = make({ render: async (request) => { requests.push(request); return layout } })
+  await session.open(book())
+  const segmentText = "The first sentence. The second sentence. The third one."
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText })
+  assert.equal(requests.at(-1).audioText, segmentText)
+})
