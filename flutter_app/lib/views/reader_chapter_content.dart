@@ -160,6 +160,78 @@ String svgPicturesAsImages(String html) => html.replaceAllMapped(
   ).allMatches(svg[0]!).map((m) => '<img src="${m[2] ?? m[3]}"/>').join(),
 );
 
+/// The elements matched by [selector], from its last compound backwards, trying every ancestor
+/// or sibling a combinator allows: the parser's own matcher does not go back to try another one.
+/// It still matches each compound; `:first-child` and `:first-of-type` are checked here.
+Iterable<dom.Element> _selectElements(dom.Document document, String selector) {
+  final compounds = <String>[];
+  final combinators = <String>[];
+  var combinator = ' ';
+  for (final token in RegExp(
+    r'\s*([>+~])\s*|\s+|((?:\[[^\]]*\]|[^\s>+~\[])+)',
+  ).allMatches(selector)) {
+    final compound = token[2];
+    if (compound == null) {
+      combinator = token[1] ?? combinator;
+      continue;
+    }
+    if (compounds.isNotEmpty) combinators.add(combinator);
+    compounds.add(compound);
+    combinator = ' ';
+  }
+  if (compounds.isEmpty) return const [];
+  final matchers = compounds.map((c) => _compoundMatcher(document, c)).toList();
+
+  Iterable<dom.Element> related(dom.Element element, String combinator) sync* {
+    final parent = element.parent;
+    if (combinator == '>' || combinator == ' ') {
+      for (var up = parent; up != null; up = up.parent) {
+        yield up;
+        if (combinator == '>') return;
+      }
+    } else if (parent != null) {
+      final siblings = parent.children;
+      for (var i = siblings.indexOf(element) - 1; i >= 0; i--) {
+        yield siblings[i];
+        if (combinator == '+') return;
+      }
+    }
+  }
+
+  bool matches(int index, dom.Element element) =>
+      matchers[index](element) &&
+      (index == 0 ||
+          related(
+            element,
+            combinators[index - 1],
+          ).any((other) => matches(index - 1, other)));
+
+  return document
+      .querySelectorAll('*')
+      .where((element) => matches(compounds.length - 1, element));
+}
+
+bool Function(dom.Element) _compoundMatcher(
+  dom.Document document,
+  String compound,
+) {
+  final pieces = compound.split(RegExp(r':(?![^\[]*\])'));
+  final name = pieces.removeAt(0);
+  final named = name.isEmpty ? null : document.querySelectorAll(name).toSet();
+  return (element) =>
+      (named?.contains(element) ?? true) &&
+      pieces.every((pseudo) {
+        final siblings = element.parent?.children ?? [element];
+        return switch (pseudo.toLowerCase()) {
+          'first-child' => siblings.first == element,
+          'first-of-type' =>
+            siblings.firstWhere((s) => s.localName == element.localName) ==
+                element,
+          _ => false,
+        };
+      });
+}
+
 const _indentTag = 'reader-indent';
 
 /// The character of the indent run: a space that books practically never hold,
@@ -200,10 +272,10 @@ String withTextIndent(String html, String? css, double fontSize) {
       if (selector.isEmpty || selector.startsWith('@')) continue;
       final weight =
           '#'.allMatches(selector).length * 100 +
-          '.'.allMatches(selector).length * 10 +
+          RegExp(r'[.:]').allMatches(selector).length * 10 +
           RegExp(r'(^|[\s>+~])[a-zA-Z]').allMatches(selector).length;
       try {
-        for (final element in document.querySelectorAll(selector)) {
+        for (final element in _selectElements(document, selector)) {
           declare(element, weight, value);
         }
       } catch (_) {
@@ -220,10 +292,38 @@ String withTextIndent(String html, String? css, double fontSize) {
   }
 
   const blocks = {
-    'address', 'article', 'aside', 'blockquote', 'body', 'dd', 'div', 'dl',
-    'dt', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'header', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'tbody',
-    'td', 'th', 'tr', 'ul',
+    'address',
+    'article',
+    'aside',
+    'blockquote',
+    'body',
+    'dd',
+    'div',
+    'dl',
+    'dt',
+    'figcaption',
+    'figure',
+    'footer',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'header',
+    'li',
+    'main',
+    'nav',
+    'ol',
+    'p',
+    'pre',
+    'section',
+    'table',
+    'tbody',
+    'td',
+    'th',
+    'tr',
+    'ul',
   };
   var changed = false;
   void visit(dom.Element element, String? inherited) {
