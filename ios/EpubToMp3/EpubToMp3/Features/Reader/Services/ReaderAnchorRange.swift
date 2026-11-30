@@ -38,6 +38,34 @@ enum ReaderAnchorRange {
         return uniqueRange(preview: (rendered as NSString).substring(with: selection), in: sourceText)
     }
 
+    /// Best-effort position for playback only (never for navigation or editing). The longest text starting at
+    /// the selection that exists in the source wins, at the occurrence closest to the same relative position;
+    /// with no match at all, the relative position itself.
+    static func nearestSourceRange(rendered: String, selection: NSRange, in sourceText: String) -> NSRange? {
+        let length = rendered.utf16.count
+        guard selection.location >= 0, selection.location < length, selection.length > 0,
+              selection.length <= length - selection.location, let picked = Range(selection, in: rendered) else { return nil }
+        let renderedText = normalized(rendered)
+        let source = normalized(sourceText)
+        guard !source.offsets.isEmpty,
+              let first = renderedText.offsets.firstIndex(where: { $0.upperBound > selection.location }) else { return nil }
+        let sourceString = source.text as NSString
+        let estimate = Int(Double(first) / Double(renderedText.offsets.count) * Double(sourceString.length))
+        let following = renderedText.text.utf16.dropFirst(first)
+        let selected = normalized(String(rendered[picked])).text.utf16.count
+        for size in [64, 32, 16, 8, selected] {
+            guard let window = String(following.prefix(max(size, selected)))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
+            let starts = occurrences(of: window, in: source.text)
+            guard let start = starts.min(by: { abs($0 - estimate) < abs($1 - estimate) }) else { continue }
+            let lower = source.offsets[start].lowerBound
+            return NSRange(location: lower, length: source.offsets[start + window.utf16.count - 1].upperBound - lower)
+        }
+        var fallback = min(estimate, source.offsets.count - 1)
+        while fallback > 0, source.offsets[fallback - 1] == source.offsets[fallback] { fallback -= 1 }
+        return NSRange(location: source.offsets[fallback].lowerBound, length: source.offsets[fallback].count)
+    }
+
     /// The occurrence of `preview` that the anchor points at. `marked` is the rendered chapter with
     /// `marker` before the anchored element: its position picks among repeated texts. Without a
     /// matching marked text, only unique text is accepted.

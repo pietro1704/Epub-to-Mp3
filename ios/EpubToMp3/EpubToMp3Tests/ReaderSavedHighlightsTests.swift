@@ -57,8 +57,9 @@ final class ReaderSavedHighlightsTests: XCTestCase {
         let expected = Double("😀 First   repeated text.\n\nSecond  ".unicodeScalars.count) / Double(source.unicodeScalars.count)
         XCTAssertEqual(try XCTUnwrap(ReaderSavedHighlights.playbackRatio(selection: selection,
             rendered: rendered, source: source)), expected, accuracy: 0.0000001)
-        XCTAssertNil(ReaderSavedHighlights.playbackRatio(selection: NSRange(location: 0, length: 6),
-            rendered: "repeat", source: "repeat repeat"))
+        // An ambiguous selection still plays, from the occurrence closest to the same relative position.
+        XCTAssertEqual(try XCTUnwrap(ReaderSavedHighlights.playbackRatio(selection: NSRange(location: 0, length: 6),
+            rendered: "repeat", source: "repeat repeat")), 0, accuracy: 0.0000001)
     }
 
     /// IOS-PLAY-FROM-HERE-IGNORED: the displayed chapter and the extracted source differ in real books

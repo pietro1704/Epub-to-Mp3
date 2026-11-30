@@ -48,7 +48,10 @@ enum ReaderSavedHighlights {
     }
 
     static func playbackRatio(selection: NSRange, rendered: String, source: String) -> Double? {
-        guard let mapped = ReaderAnchorRange.sourceRange(rendered: rendered, selection: selection, in: source),
+        // Playback must never ignore a valid selection: when the strict mapping fails because the displayed
+        // text differs from the source, start at the closest source occurrence of the text that follows.
+        guard let mapped = ReaderAnchorRange.sourceRange(rendered: rendered, selection: selection, in: source)
+                ?? ReaderAnchorRange.nearestSourceRange(rendered: rendered, selection: selection, in: source),
               let range = Range(mapped, in: source), !source.isEmpty else { return nil }
         // The playback bridge floors ratio * source length. Bias one ULP upward
         // so floating-point division cannot select the preceding source scalar.
