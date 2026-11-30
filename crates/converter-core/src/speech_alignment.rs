@@ -3,7 +3,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::{Read, Seek, SeekFrom};
 
+mod chunk_anchor;
 mod reader;
+pub(crate) use chunk_anchor::anchor_chunk;
+pub use chunk_anchor::chunk_anchor_json;
 pub use reader::speech_alignment_json;
 
 const OWNER: &[u8] = b"epubtomp3.speech-alignment\0";

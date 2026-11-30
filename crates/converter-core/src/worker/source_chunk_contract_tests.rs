@@ -301,6 +301,57 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
 }
 
 #[test]
+fn each_streamed_chunk_says_where_it_starts_and_the_chapter_file_does_not() {
+    let root = tempfile::tempdir().unwrap();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let chunks = Arc::new(Mutex::new(Vec::new()));
+    let captured = chunks.clone();
+    let worker =
+        chunk_worker(root.path(), calls).with_streaming_chunks(Arc::new(move |_, _, bytes| {
+            captured.lock().unwrap().push(bytes.to_vec());
+            true
+        }));
+    *worker.source_identity.lock().unwrap() = Some("anchored-book".into());
+    // Equal words twice: the second render comes from the cache but starts elsewhere.
+    let text = "Echo. Echo. Tail.";
+    let output = root.path().join("anchored.mp3");
+    worker
+        .synthesize_preferences_at_generation(
+            &preference_test_request(),
+            &chunk_preferences(),
+            text,
+            &output,
+            0,
+            Some("pt-BR"),
+            &std::sync::atomic::AtomicBool::new(false),
+            &Mutex::new(Vec::new()),
+            1,
+            None,
+            &[5, 11, 17],
+            &[5, 11],
+            None,
+        )
+        .unwrap();
+    let anchors: Vec<_> = chunks
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|chunk| crate::chunk_anchor_json(chunk))
+        .collect();
+    let anchor = |offset| {
+        Some(format!(
+            r#"{{"version":1,"sourceOffset":{offset},"sourceLength":5}}"#
+        ))
+    };
+    assert_eq!(anchors, [anchor(0), anchor(6), anchor(12)]);
+    let owner = b"epubtomp3.chunk-anchor";
+    assert!(!fs::read(&output)
+        .unwrap()
+        .windows(owner.len())
+        .any(|window| window == owner));
+}
+
+#[test]
 fn cached_equal_speech_is_bound_to_each_source_occurrence_after_reuse() {
     let root = tempfile::tempdir().unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
