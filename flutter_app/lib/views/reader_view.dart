@@ -561,14 +561,23 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
   }
 
   Future<void> _saveNote(TextRange range) async {
-    final controller = TextEditingController();
+    final book = widget.bookId;
+    if (book == null) return;
+    final chapter = widget.chapter.index;
+    final store = ref.read(bookmarkStoreProvider);
+    final existing = store.bookmarksForChapter(book, chapter).where(
+      (entry) => entry.isHighlight &&
+          entry.startChar < range.end &&
+          range.start < entry.endChar,
+    ).firstOrNull;
+    var noteText = '';
     final t = AppLocalizations.of(context)!;
     final note = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(t.readerAddNote),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => noteText = value,
           autofocus: true,
           maxLines: null,
           decoration: InputDecoration(hintText: t.addNoteHint),
@@ -576,16 +585,16 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog), child: Text(t.cancel)),
           TextButton(
-            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
+            onPressed: () => Navigator.pop(dialog, noteText.trim()),
             child: Text(t.save),
           ),
         ],
       ),
     );
-    controller.dispose();
-    if (note == null || note.isEmpty) return;
-    final saved = _saveHighlight(range);
-    if (saved != null) ref.read(bookmarkStoreProvider).updateNote(saved.id, note);
+    if (!mounted || note == null || note.isEmpty) return;
+    if (widget.bookId != book || widget.chapter.index != chapter) return;
+    final saved = existing ?? _saveHighlight(range);
+    if (saved != null) store.updateNote(saved.id, note);
   }
 
   TextRange? _richHighlight() {
