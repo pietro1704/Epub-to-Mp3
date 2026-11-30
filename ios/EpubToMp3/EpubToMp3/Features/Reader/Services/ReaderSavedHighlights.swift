@@ -48,7 +48,13 @@ enum ReaderSavedHighlights {
     }
 
     /// Displayed text starting at the selection; the core uses it to start at that exact point.
-    static func playbackAnchor(selection: NSRange, rendered: String) -> String? { nil }
+    static func playbackAnchor(selection: NSRange, rendered: String) -> String? {
+        let text = rendered as NSString
+        guard selection.location >= 0, selection.location < text.length else { return nil }
+        let window = NSRange(location: selection.location, length: min(48, text.length - selection.location))
+        let anchor = text.substring(with: text.rangeOfComposedCharacterSequences(for: window))
+        return anchor.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     static func playbackRatio(selection: NSRange, rendered: String, source: String) -> Double? {
         // Playback must never ignore a valid selection: when the strict mapping fails because the displayed

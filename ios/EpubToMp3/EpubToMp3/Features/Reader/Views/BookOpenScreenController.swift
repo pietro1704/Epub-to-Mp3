@@ -41,9 +41,9 @@ final class BookOpenScreenController: UIViewController {
             scrollDelegate: interaction, gestureDelegate: interaction)
         textPresentation.applyReaderLayoutMode()
         annotations.installLegacySelectionActions()
-        annotations.onPlayFromHere = { [weak self] _, ratio in
+        annotations.onPlayFromHere = { [weak self] _, ratio, anchor in
             guard let self else { return }
-            self.onSelectionPlaybackRequested?(self.currentReaderChapterIndex, ratio)
+            self.onSelectionPlaybackRequested?(self.currentReaderChapterIndex, ratio, anchor)
         }
     }
 
@@ -111,7 +111,7 @@ final class BookOpenScreenController: UIViewController {
     var onLoadStateChanged: ((Bool) -> Void)?
     var onPlaybackChapterEstimates: (([Int: TimeInterval]) -> Void)?
     var onPDFPlaybackRequested: ((PDFReadingAudioMap.Anchor) -> Void)?
-    var onSelectionPlaybackRequested: ((Int, Double) -> Void)?
+    var onSelectionPlaybackRequested: ((Int, Double, String?) -> Void)?
 
     /// The host owns presentation state; it only needs this content fact
     /// while it synchronizes the initial loading cover into its final viewport.

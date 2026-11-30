@@ -217,7 +217,7 @@ final class ReaderListeningSession {
                presentsFullPlayer: Bool, chapterEstimates: [Int: TimeInterval] = [:],
                pendingSeek: PendingPlaybackSeek.ChapterRequest? = nil,
                voiceChange: ReaderVoiceChange? = nil, pdfAnchor: PDFReadingAudioMap.Anchor? = nil,
-               owner: AnyObject? = nil) {
+               textAnchor: String? = nil, owner: AnyObject? = nil) {
         cancel()
         guard let chapterStart = Int32(exactly: priority), chapterStart >= 0 else { return }
         // The playback control schedules only the active chapter and one ahead.
@@ -296,7 +296,7 @@ final class ReaderListeningSession {
                 if let offset = voiceChange?.sourceScalarOffset ?? pdfAnchor?.sourceScalarOffset {
                     playbackControl.startFromPage(sourceScalarOffset: offset)
                 } else if let pageRatio {
-                    playbackControl.startFromPage(ratio: pageRatio)
+                    playbackControl.startFromPage(ratio: pageRatio, anchor: textAnchor)
                 }
                 playbackControl.trackPlayback(player)
                 listeningPlaybackControl = playbackControl

@@ -62,7 +62,8 @@ final class MacReaderPlaybackSession {
     // The double optional distinguishes "use the current page" from an explicit nil page.
     func start(owner: AnyObject, optionsOverride: ConversionOptions? = nil,
                chapterOverride: Int? = nil, pageRatioOverride: Double?? = nil,
-               pdfAnchor: PDFReadingAudioMap.Anchor? = nil, voiceChange: ReaderVoiceChange? = nil) {
+               pdfAnchor: PDFReadingAudioMap.Anchor? = nil, voiceChange: ReaderVoiceChange? = nil,
+               textAnchor: String? = nil) {
         playerPresentation.dismissFullPlayer()
         let location = player.location
         guard let bookID = location.readingBookID,
@@ -76,7 +77,8 @@ final class MacReaderPlaybackSession {
         // before the asynchronous resolution; a newer request supersedes this one (languageResolution token).
         if optionsOverride == nil {
             resolveLanguageModelThenStart(book: book, owner: owner, chapterOverride: chapter,
-                pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange)
+                pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange,
+                textAnchor: textAnchor)
             return
         }
         let options = optionsOverride ?? NarrationConversionOptions.current(for: settings.ttsPreferences)
@@ -85,7 +87,8 @@ final class MacReaderPlaybackSession {
             guard let self, let owner, player.location.readingBookID == book.id else { return }
             let recovered = choice.map { options.recovering(with: $0.candidate, language: $0.language) } ?? options
             start(owner: owner, optionsOverride: recovered, chapterOverride: chapter,
-                  pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange)
+                  pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange,
+                  textAnchor: textAnchor)
         }
         let chapters = LocalFulltextCache.inMemoryPayload(bookId: bookID)?.chapters ?? []
         observePlayback()
@@ -93,14 +96,15 @@ final class MacReaderPlaybackSession {
                         conversionOptions: options, presentsFullPlayer: false,
                         chapterEstimates: chapters.isEmpty ? readerChapterEstimates(bookID)
                             : ChapterPlaybackTimeline.estimates(for: chapters),
-                        voiceChange: voiceChange, pdfAnchor: pdfAnchor, owner: owner)
+                        voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor,
+                        owner: owner)
     }
 
     private var languageResolution: UUID?
 
     private func resolveLanguageModelThenStart(book: BookEntity, owner: AnyObject, chapterOverride: Int?,
                                                pageRatioOverride: Double??, pdfAnchor: PDFReadingAudioMap.Anchor?,
-                                               voiceChange: ReaderVoiceChange?) {
+                                               voiceChange: ReaderVoiceChange?, textAnchor: String?) {
         let token = UUID()
         languageResolution = token
         resolvingBookID = book.id
@@ -127,7 +131,8 @@ final class MacReaderPlaybackSession {
                 resolvingBookID = nil
                 // Explicit options: the resolver is skipped on this second pass.
                 start(owner: owner, optionsOverride: options, chapterOverride: chapterOverride,
-                      pageRatioOverride: pageRatioOverride, pdfAnchor: pdfAnchor, voiceChange: voiceChange)
+                      pageRatioOverride: pageRatioOverride, pdfAnchor: pdfAnchor, voiceChange: voiceChange,
+                      textAnchor: textAnchor)
             }
             let saved = NarrationConversionOptions.current(for: settings.ttsPreferences)
             switch outcome {

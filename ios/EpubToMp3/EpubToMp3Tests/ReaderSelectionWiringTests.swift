@@ -115,8 +115,8 @@ final class ReaderSelectionWiringTests: XCTestCase {
         harness.installTeardown(in: self)
         harness.showChapter(0)
         let range = (harness.displayed.string as NSString).range(of: "selected passage")
-        var started: [(chapter: Int, ratio: Double)] = []
-        harness.annotations.onPlayFromHere = { started.append(($0, $1)) }
+        var started: [(chapter: Int, ratio: Double, anchor: String?)] = []
+        harness.annotations.onPlayFromHere = { started.append(($0, $1, $2)) }
 #if os(macOS)
         let textView = harness.composition.textView
         textView.setSelectedRange(range)
@@ -138,6 +138,7 @@ final class ReaderSelectionWiringTests: XCTestCase {
 #endif
         XCTAssertEqual(started.count, 1, "...and narration starts from the selected text")
         XCTAssertEqual(started.first?.chapter, 0)
+        XCTAssertEqual(started.first?.anchor, "selected passage after.")
         XCTAssertNotNil(started.first.map { $0.ratio }.flatMap { $0 > 0 ? $0 : nil }, "from the selection, not the chapter start")
     }
 }
