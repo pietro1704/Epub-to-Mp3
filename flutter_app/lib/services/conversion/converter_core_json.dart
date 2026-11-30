@@ -57,7 +57,36 @@ class ChunkAnchor {
     if (offset is! int || offset < 0 || length is! int || length <= 0) {
       return null;
     }
-    return ChunkAnchor(sourceOffset: offset, sourceLength: length);
+    return ChunkAnchor(
+      sourceOffset: offset,
+      sourceLength: length,
+      marks: _marks(value['marks'], offset, offset + length),
+    );
+  }
+
+  /// All of the list or nothing: it must ascend in both values, inside the chunk.
+  static List<ChunkMark> _marks(Object? value, int start, int end) {
+    if (value is! List) return const [];
+    final marks = <ChunkMark>[];
+    var offset = start;
+    var seconds = 0.0;
+    for (final mark in value) {
+      if (mark is! Map) return const [];
+      final nextOffset = mark['sourceOffset'];
+      final nextSeconds = mark['audioStart'];
+      if (nextOffset is! int ||
+          nextOffset <= offset ||
+          nextOffset >= end ||
+          nextSeconds is! num ||
+          !nextSeconds.isFinite ||
+          nextSeconds <= seconds) {
+        return const [];
+      }
+      offset = nextOffset;
+      seconds = nextSeconds.toDouble();
+      marks.add(ChunkMark(sourceOffset: offset, audioStart: seconds));
+    }
+    return marks;
   }
 }
 

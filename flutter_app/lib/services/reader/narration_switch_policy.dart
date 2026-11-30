@@ -74,6 +74,29 @@ ReaderListeningPosition? liveSentenceStart({
   }
 }
 
+/// The id of the last sentence of [chapter] starting at or before the source scalar [offset].
+String? sentenceIdAtSourceOffset(
+  FulltextChapter chapter,
+  List<SentenceSpan> spans,
+  int offset,
+) {
+  String? found;
+  try {
+    for (final span in spans) {
+      final start = ReaderListeningPosition.fromDisplayScalar(
+        0,
+        chapter.text,
+        span.startChar,
+      );
+      if (start.textOffset > offset) break;
+      found = span.id;
+    }
+  } on FormatException {
+    return null;
+  }
+  return found;
+}
+
 /// Last resort when the audio carries no alignment and no live sentence is
 /// known: the sentence that sits at the same fraction of the chapter text as
 /// [seconds] sits in the chapter audio. Returns null for unknown durations.

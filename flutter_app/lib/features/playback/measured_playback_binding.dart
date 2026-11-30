@@ -34,6 +34,12 @@ class MeasuredPlaybackBinding {
   final _changes = StreamController<TextRange?>.broadcast();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Stream<TextRange?> get changes => _changes.stream;
+  final _anchors = StreamController<int?>.broadcast();
+
+  /// The chapter scalar offset that streamed chunk anchors estimate while there is no measured
+  /// word: it names a sentence, never a word.
+  Stream<int?> get anchoredOffsets => _anchors.stream;
+  int? _lastAnchor;
   MeasuredSpeechAlignment _alignment = MeasuredSpeechAlignment([]);
   Uri? _item;
   int _generation = 0;
@@ -94,7 +100,21 @@ class MeasuredPlaybackBinding {
       _released = true;
     }
     final hidden = player.isLoading || (!player.isPlaying && (!_narrated || _released));
-    _emit(hidden ? null : _alignment.rangeAt(seconds, source));
+    final measured = hidden ? null : _alignment.rangeAt(seconds, source);
+    _emit(measured);
+    _emitAnchor(
+      hidden || uri == null || measured != null || !seconds.isFinite
+          ? null
+          : player.estimatedSourceOffsetAt(
+              Duration(microseconds: (seconds * 1e6).round()),
+            ),
+    );
+  }
+
+  void _emitAnchor(int? offset) {
+    if (_lastAnchor == offset || _disposed) return;
+    _lastAnchor = offset;
+    _anchors.add(offset);
   }
 
   void _emit(TextRange? range) {
@@ -110,5 +130,6 @@ class MeasuredPlaybackBinding {
       await subscription.cancel();
     }
     await _changes.close();
+    await _anchors.close();
   }
 }
