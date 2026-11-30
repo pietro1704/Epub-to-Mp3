@@ -22,8 +22,9 @@ class _LiveChapterServer {
   static Future<Uri> publish(GrowingChapterAudioSource live) async {
     final server = await (_server ??= _bind());
     final random = Random.secure();
+    // Android's just_audio transport identifies live chapters by this prefix.
     final path =
-        '/${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}.mp3';
+        '/epubtomp3-live/${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}.mp3';
     _chapters[path] = live;
     return Uri(
       scheme: 'http',

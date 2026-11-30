@@ -1,3 +1,5 @@
+apply(from = "just_audio_live_chapter.gradle.kts")
+
 allprojects {
     repositories {
         google()
