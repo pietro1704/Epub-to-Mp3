@@ -163,7 +163,7 @@ class AudioPlayerService extends AudioPlayerInterface
         final growing = _growingChapters[c.index];
         final identity = Uri.parse(c.downloadUrl!);
         if (growing != null && growing.matches(identity)) {
-          children.add(growing.source);
+          children.add(await growing.source.playerSource());
           urls.add(growing.identity);
           map.add(i);
           continue;
@@ -171,7 +171,7 @@ class AudioPlayerService extends AudioPlayerInterface
         final url = _resolveLocal(c.downloadUrl!);
         if (url == null) continue;
         if (growing != null && growing.matches(url)) {
-          children.add(growing.source);
+          children.add(await growing.source.playerSource());
           urls.add(growing.identity);
         } else {
           children.add(AudioSource.uri(url));
@@ -406,7 +406,7 @@ class AudioPlayerService extends AudioPlayerInterface
   bool _isQueuedStreamDead(int playerIndex) {
     if (playerIndex < 0 || playerIndex >= _player.sequence.length) return false;
     final source = _player.sequence[playerIndex];
-    return source is GrowingChapterAudioSource && source.hasFailed;
+    return source is LiveChapterAudioSource && source.live.hasFailed;
   }
 
   /// Seekable stand-ins for growing chapters, each with the live source it was copied from.
@@ -433,12 +433,12 @@ class AudioPlayerService extends AudioPlayerInterface
     if (playerIndex < 0 || playerIndex >= _player.sequence.length) return false;
     final source = _player.sequence[playerIndex];
     if (_producedAudio.containsKey(source)) return true;
-    if (source is! GrowingChapterAudioSource ||
-        source.isComplete ||
-        source.chunkCount == 0) {
+    if (source is! LiveChapterAudioSource ||
+        source.live.isComplete ||
+        source.live.chunkCount == 0) {
       return false;
     }
-    final copy = await _produced(source);
+    final copy = await _produced(source.live);
     if (!await _replaceSource(source, copy, _player.position)) return false;
     _startFollowing(copy);
     return true;
@@ -454,9 +454,9 @@ class AudioPlayerService extends AudioPlayerInterface
   /// the position it had, which is read before the restart moves it.
   Future<void> _keepPositionOnReload(GrowingChapterAudioSource live) async {
     final index = _player.currentIndex;
-    if (index == null ||
-        index >= _player.sequence.length ||
-        !identical(_player.sequence[index], live)) {
+    if (index == null || index >= _player.sequence.length) return;
+    final playing = _player.sequence[index];
+    if (playing is! LiveChapterAudioSource || !identical(playing.live, live)) {
       return;
     }
     final position = _player.position;
@@ -469,7 +469,7 @@ class AudioPlayerService extends AudioPlayerInterface
     final copy = path != null
         ? AudioSource.uri(Uri.file(path))
         : await _produced(live);
-    if (await _replaceSource(live, copy, position) && path == null) {
+    if (await _replaceSource(playing, copy, position) && path == null) {
       _startFollowing(copy);
     }
   }
@@ -547,11 +547,11 @@ class AudioPlayerService extends AudioPlayerInterface
   Future<void> _waitForChapterSeek(int playerIndex) async {
     if (playerIndex < 0 || playerIndex >= _player.sequence.length) return;
     final source = _player.sequence[playerIndex];
-    if (source is! GrowingChapterAudioSource) return;
+    if (source is! LiveChapterAudioSource) return;
 
     final generation = _seekGeneration;
-    await source.waitForSeek();
-    final path = source.completedPath;
+    await source.live.waitForSeek();
+    final path = source.live.completedPath;
     if (path == null) return;
 
     // A desktop decoder that opened the live response may keep its original
