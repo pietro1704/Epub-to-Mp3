@@ -294,13 +294,11 @@ Future<PdfReadingAudioMap?> loadPdfReadingAudioMap({
   })
   build = buildPdfReadingAudioMap,
 }) async {
+  // Both reads are slow on a long book, so they run together.
+  final pageTexts = readPageTexts()..ignore();
   final book = await readBook();
   if (book == null) return null;
-  return build(
-    book.chapters,
-    await readPageTexts(),
-    skippedPages: book.skippedPages,
-  );
+  return build(book.chapters, await pageTexts, skippedPages: book.skippedPages);
 }
 
 /// Where this book's audio is, as source positions the PDF reader can place on a page.
