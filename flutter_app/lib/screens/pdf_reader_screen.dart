@@ -179,6 +179,13 @@ String pdfOcrPageText(String pdfPath, int page) {
   }
 }
 
+/// What each page says for the narration map.
+/// Like Apple, a page without a text layer says its stored OCR text.
+List<String> withOcrPageTexts(String pdfPath, List<String> textLayers) => [
+  for (final (index, text) in textLayers.indexed)
+    text.trim().isEmpty ? pdfOcrPageText(pdfPath, index + 1) : text,
+];
+
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     this.textTouches,
@@ -668,6 +675,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       final map = await widget.loadNarration?.call();
       if (mounted && map != null) {
         setState(() => _narration = map);
+        // Pages drawn before the OCR ran have no boxes yet: look again.
+        _characters.removeWhere((_, rectangles) => rectangles.isEmpty);
+        if (_controller.isReady) _controller.invalidate();
         _reportPosition();
       }
     } catch (_) {
