@@ -10,6 +10,7 @@ import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_app/views/reader_chapter_content.dart';
 
 const _lines = [
   'Epigraph line.',
@@ -131,9 +132,19 @@ Future<String?> _copyAll(WidgetTester tester) async {
   }
   await drag.up();
   await tester.pumpAndSettle();
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  final selection = tester
+      .widget<SelectionListener>(find.byType(SelectionListener))
+      .selectionNotifier
+      .selection;
+  expect(
+    selection.status,
+    SelectionStatus.uncollapsed,
+    reason: 'drag from $from to $to selected ${selection.range}',
+  );
+  Actions.invoke(
+    tester.element(find.byType(ReaderHtmlChapterContent)),
+    CopySelectionTextIntent.copy,
+  );
   await tester.pumpAndSettle();
   return copied;
 }
