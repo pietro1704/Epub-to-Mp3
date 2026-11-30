@@ -114,4 +114,33 @@ void main() {
     expect((native.sequence.single as UriAudioSource).uri, Uri.file(finished));
     expect(native.position.inMilliseconds, closeTo(10000, 1000));
   });
+
+  // A8 log (2026-11-29): the platform player asked for the live stream again
+  // ("request start=null") and the position fell from 104170 ms to 1 ms.
+  test('a reload of the live stream keeps the listening position', () async {
+    await source.request();
+    await source.request();
+    await settle();
+
+    expect(native.sequence.single, isA<UriAudioSource>());
+    expect(native.position.inMilliseconds, closeTo(25000, 1000));
+    expect(restarts, isEmpty);
+  });
+
+  test('a reload after the synthesis ended keeps the position too', () async {
+    await source.request();
+    source.complete();
+    await source.request();
+    await settle();
+
+    expect(native.sequence.single, isA<UriAudioSource>());
+    expect(native.position.inMilliseconds, closeTo(25000, 1000));
+  });
+
+  test('the first request of a stream leaves it playing live', () async {
+    await source.request();
+    await settle();
+
+    expect(native.sequence.single, same(source));
+  });
 }
