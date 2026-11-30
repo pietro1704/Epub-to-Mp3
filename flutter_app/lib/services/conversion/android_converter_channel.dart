@@ -133,7 +133,7 @@ class AndroidEmbeddedConverter
     Future<void> events = Future.value();
     Object? eventError;
     var accepting = true;
-    var delivered = false;
+    final delivery = FirstAudioDelivery();
     final subscription = _chunkEvents.listen(
       (event) {
         if (!accepting ||
@@ -149,9 +149,11 @@ class AndroidEmbeddedConverter
                 event['chunkIndex'] as int,
                 event['path'] as String,
               );
-              if (!delivered && source.chunkCount > 0) {
-                delivered = true;
-                await onFirstAudio(source);
+              if (!delivery.started && source.chunkCount > 0) {
+                delivery.start(() => onFirstAudio(source), (error) {
+                  source.fail(error);
+                  return cancelConversion(outputPath: outputPath);
+                });
               }
             })
             .catchError((Object error) {
@@ -192,7 +194,7 @@ class AndroidEmbeddedConverter
       await events;
       checkActive();
       if (eventError != null) throw eventError!;
-      if (raw == null || !delivered) {
+      if (raw == null || !delivery.started) {
         throw EmbeddedConversionFailure(
           'EMPTY_CHAPTER_STREAM',
           'Rust returned no streaming chapter audio',
@@ -203,10 +205,14 @@ class AndroidEmbeddedConverter
         expectedChapterIndex: chapterIndex,
       );
       source.complete();
+      await delivery.join();
+      checkActive();
       return result;
     } catch (error) {
       source.fail(error);
       await cancelStreamingChapter(outputPath);
+      // A failed consumer cancels the conversion: report its error, not that.
+      delivery.throwIfFailed();
       rethrow;
     } finally {
       accepting = false;

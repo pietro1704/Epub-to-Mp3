@@ -522,7 +522,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     }
     final source = GrowingChapterAudioSource(outputPath);
     _streams[outputPath] = source;
-    var delivered = false;
+    final delivery = FirstAudioDelivery();
     try {
       final raw = await _runConversion(
         inputPath,
@@ -541,13 +541,15 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
             (event['chunkIndex'] as num).toInt(),
             event['path'] as String,
           );
-          if (!delivered && source.chunkCount > 0) {
-            delivered = true;
-            await onFirstAudio(source);
+          if (!delivery.started && source.chunkCount > 0) {
+            delivery.start(() => onFirstAudio(source), (error) {
+              source.fail(error);
+              return cancelConversion(outputPath: outputPath);
+            });
           }
         },
       );
-      if (!delivered) {
+      if (!delivery.started) {
         throw EmbeddedConversionFailure(
           'EMPTY_CHAPTER_STREAM',
           'Rust returned no playable audio chunks',
@@ -558,9 +560,11 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
         expectedChapterIndex: chapterIndex,
       );
       source.complete(completedPath: result.path);
+      await delivery.join();
       return result;
     } catch (error) {
       source.fail(error);
+      delivery.throwIfFailed();
       rethrow;
     } finally {
       _streams.remove(outputPath);

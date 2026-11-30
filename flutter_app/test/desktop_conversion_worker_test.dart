@@ -318,6 +318,27 @@ void main() {
   );
 
   test(
+    'native stream completes while the first-audio callback waits',
+    () async {
+      final converter = DesktopEmbeddedConverter(libraryPath: library);
+      var completed = false;
+      await converter.streamChapter(
+        inputPath: '/book.epub',
+        outputPath: '${directory.path}/waiting-stream',
+        chapterIndex: 0,
+        optionsJson: const TtsPreferences().optionsJson(),
+        onFirstAudio: (source) async {
+          for (var i = 0; i < 600 && !source.isComplete; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          completed = source.isComplete;
+        },
+      );
+      expect(completed, true, reason: 'the stream stopped behind onFirstAudio');
+    },
+  );
+
+  test(
     'duplicate stream cannot steal the active source or cancellation control',
     () async {
       final converter = DesktopEmbeddedConverter(libraryPath: library);
