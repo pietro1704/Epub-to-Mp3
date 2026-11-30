@@ -51,7 +51,8 @@ export class PdfListening {
     for (const chapter of candidates.reverse()) {
       const textOffset = narrationOffset(tail, chapter.text)
       if (textOffset === null) continue
-      const pageText = Array.from(chapter.text).slice(textOffset, textOffset + PAGE_TEXT_LIMIT).join("")
+      const spoken = chapter.text.replace(/[ \t\n\r\f\v]+/g, " ").replace(/^ /, "")
+      const pageText = Array.from(spoken).slice(textOffset, textOffset + PAGE_TEXT_LIMIT).join("")
       return { chapterIndex: chapter.index, textOffset, pageText }
     }
     return null
