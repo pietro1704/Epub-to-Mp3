@@ -189,6 +189,7 @@ let tests = [
     "EpubSourceDocumentTests.swift",
     "EpubFontAliasesTests.swift",
     "ReaderParagraphPreferencesTests.swift",
+    "ChunkAnchorHighlightTests.swift",
 ]
 let package = Package(
     name: "AppFoundation",

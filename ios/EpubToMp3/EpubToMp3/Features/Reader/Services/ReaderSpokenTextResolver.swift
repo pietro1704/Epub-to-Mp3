@@ -44,6 +44,11 @@ enum ReaderSpokenTextResolver {
         return ranges
     }
 
+    static func chunkRange(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
+                           renderedText: String) -> NSRange? { nil }
+
+    static func location(in range: NSRange, itemSeconds: Double, itemDuration: Double) -> Int? { nil }
+
     private static func expression(for text: String) -> NSRegularExpression? {
         let tokens = text.split(whereSeparator: { $0.isWhitespace })
         guard !tokens.isEmpty else { return nil }

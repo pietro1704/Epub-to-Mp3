@@ -21,7 +21,14 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             words.last { seconds >= audioStart + $0.start && seconds < audioStart + $0.end }
         }
     }
+    /// Where a streamed chunk starts in the chapter text, in Unicode scalars.
+    struct ChunkAnchor: Codable, Equatable, Sendable {
+        let version: Int
+        let sourceOffset: Int
+        let sourceLength: Int
+    }
     let passages: [Passage]
+    var chunk: ChunkAnchor? = nil
     private static let maximumTagBytes = 4 * 1024 * 1024 + 1024
     private static let reader = ConverterFFIAdapter()
 
