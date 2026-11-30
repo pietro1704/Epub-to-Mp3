@@ -251,6 +251,7 @@ export class ReaderSession {
     this.notify()
   }
 
+  pdfWordTarget(page, item, offset) { return this.pdf.wordTarget(this.state.chapters, page, item, offset) }
   pdfListenTarget() { return this.pdf.listenTarget(this.state.chapters) }
 
   following() { return this.state.preferences.followAudio && !this.state.followPaused }

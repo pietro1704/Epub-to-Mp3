@@ -48,6 +48,7 @@
         <span data-reader-target="follow"></span>
         <button type="button" data-action="reader#listenPage"><%= t('status.readerListenFromPage') %></button>
         <button type="button" data-action="reader#listen"><%= t('status.readerListenFromChapter') %></button>
+        <button type="button" data-reader-target="word" data-action="reader#playWord" hidden><%= t('status.readerPlayFromHere') %></button>
         <span data-reader-target="choice" hidden>
           <button type="button" data-action="reader#playHere"><%= t('status.readerPlayFromPage') %></button>
           <button type="button" data-action="reader#continueAudio"><%= t('status.readerContinueAudio') %></button>
@@ -83,7 +84,7 @@
             <button type="button" data-reader-target="next" data-action="reader#next"><%= t('status.readerNextPage') %></button>
           </div>
           <h4 data-reader-target="chapterName"></h4>
-          <div class="reader__pdf" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="pdf" data-action="scroll->reader#pdfScrolled" hidden></div>
+          <div class="reader__pdf" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="pdf" data-action="scroll->reader#pdfScrolled click->reader#pdfTouched" hidden></div>
           <article class="reader__article" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="article" hidden>
             <div data-reader-target="host"></div>
           </article>

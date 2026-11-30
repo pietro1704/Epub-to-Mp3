@@ -112,6 +112,7 @@ pt-BR:
     readerOcrDone: "Páginas escaneadas reconhecidas: {total}."
     readerOcrError: "O reconhecimento de texto parou: {detail}"
     readerPlayFromPage: "Tocar desta página"
+    readerPlayFromHere: "Tocar daqui"
     readerContinueAudio: "Continuar áudio"
     readerListenFromChapter: "Ouvir deste capítulo"
     readerFollowAudioOn: "Seguindo a narração"

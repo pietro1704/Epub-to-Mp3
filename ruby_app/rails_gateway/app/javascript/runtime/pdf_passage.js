@@ -129,3 +129,21 @@ export function firstPage(chapter) {
   const match = /^page-(\d+)$/.exec(chapter?.sourcePath ?? "")
   return match ? Number(match[1]) : null
 }
+
+/**
+ * The code point of `text` where the narration of `items` begins, or null. The longest
+ * matching run is used, so a short phrase that also appears earlier does not win.
+ */
+export function narrationOffset(items, text) {
+  const chapter = fold(text)
+  const wanted = fold(items.join(" ")).value.slice(0, 200)
+  let found = -1
+  let low = Math.min(wanted.length, 8), high = wanted.length
+  while (low && low <= high) {
+    const middle = (low + high) >> 1
+    const at = chapter.value.indexOf(wanted.slice(0, middle))
+    if (at < 0) high = middle - 1
+    else { found = at; low = middle + 1 }
+  }
+  return found < 0 ? null : Array.from(text.slice(0, chapter.offsets[found])).length
+}

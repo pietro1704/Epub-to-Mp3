@@ -1,4 +1,4 @@
-import { findInPages, firstPage, locatePassage, textFromPage } from "runtime/pdf_passage"
+import { findInPages, firstPage, locatePassage, narrationOffset, textFromPage } from "runtime/pdf_passage"
 
 export { firstPage }
 
@@ -36,6 +36,25 @@ export class PdfListening {
     const chapter = items && this.chapterAt(chapters, page)
     const pageText = chapter && textFromPage(items, chapter.text)
     return pageText ? { chapterIndex: chapter.index, pageText: pageText.slice(0, PAGE_TEXT_LIMIT) } : null
+  }
+
+  /** Where "play from here" starts: the beginning of the word at `offset` of a text item. */
+  wordTarget(chapters, page, item, offset) {
+    const items = this.pages.get(page)
+    if (items?.[item] === undefined) return null
+    let start = offset
+    while (start > 0 && /\S/.test(items[item][start - 1])) start--
+    // The next page completes a phrase touched near the end of this one.
+    const tail = [ items[item].slice(start), ...items.slice(item + 1), ...(this.pages.get(page + 1) ?? []) ]
+    // Two outline entries may share a page, so earlier ones are tried too.
+    const candidates = chapters.filter((chapter) => firstPage(chapter) !== null && firstPage(chapter) <= page)
+    for (const chapter of candidates.reverse()) {
+      const textOffset = narrationOffset(tail, chapter.text)
+      if (textOffset === null) continue
+      const pageText = Array.from(chapter.text).slice(textOffset, textOffset + PAGE_TEXT_LIMIT).join("")
+      return { chapterIndex: chapter.index, textOffset, pageText }
+    }
+    return null
   }
 
   locate(chapters, playback) {
