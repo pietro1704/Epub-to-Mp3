@@ -1156,12 +1156,6 @@ abstract class AppLocalizations {
   /// **'Allow configured secondary for this conversion'**
   String get ttsAllowJobSecondary;
 
-  /// No description provided for @activeVoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Active voice: {name}'**
-  String activeVoice(String name);
-
   /// No description provided for @manualChapterProgress.
   ///
   /// In en, this message translates to:
@@ -1173,6 +1167,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Converting chapter {number}'**
   String manualCurrentChapter(int number);
+
+  /// No description provided for @activeVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Active voice: {name}'**
+  String activeVoice(String name);
 
   /// No description provided for @activeVoiceSystem.
   ///
