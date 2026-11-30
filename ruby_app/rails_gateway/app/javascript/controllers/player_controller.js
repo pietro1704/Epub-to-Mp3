@@ -62,6 +62,7 @@ export default class extends Controller {
   stop() { this.player?.stop() }
   previous() { this.player?.jump(this.player.neighbor(-1)?.index) }
   next() { this.player?.jump(this.player.neighbor(1)?.index) }
+  rewind() { this.player?.rewind(15) }
   jump() { this.player?.jump(Number(this.chapterTarget.value)) }
   speed() { this.player?.setRate(Number(this.rateTarget.value)) }
   canPlay() { this.player?.canPlay() }
@@ -75,6 +76,11 @@ export default class extends Controller {
   clearMetadata() {
     if (this.metadata && navigator.mediaSession?.metadata === this.metadata) navigator.mediaSession.metadata = null
     this.metadataKey = this.metadata = null
+    this.handleRemoteRewind(null)
+  }
+
+  handleRemoteRewind(handler) {
+    try { navigator.mediaSession?.setActionHandler("seekbackward", handler) } catch { /* Unsupported action. */ }
   }
 
   render() {
@@ -122,6 +128,7 @@ export default class extends Controller {
         this.metadata = new MediaMetadata({ title: player.snapshot?.bookTitle || "Audiobook", artist: player.snapshot?.bookAuthor || "Converter",
           album: entries.find(entry => entry.index === player.chapter)?.name ?? "" })
         navigator.mediaSession.metadata = this.metadata
+        this.handleRemoteRewind(details => this.player?.rewind(details?.seekOffset || 15))
       }
     }
   }

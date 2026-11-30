@@ -11,6 +11,13 @@ class MockJustAudioPlatform extends JustAudioPlatform
   static const itemDuration = Duration(seconds: 30);
   final _players = <String, _MockPlayer>{};
 
+  /// The current item plays to its end.
+  void finishItem() {
+    for (final player in _players.values) {
+      player.finishItem();
+    }
+  }
+
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async =>
       _players[request.id] = _MockPlayer(request.id);
@@ -65,6 +72,12 @@ class _MockPlayer extends AudioPlayerPlatform {
         androidAudioSessionId: null,
       ),
     );
+  }
+
+  void finishItem() {
+    _position = MockJustAudioPlatform.itemDuration;
+    _state = ProcessingStateMessage.completed;
+    _emit();
   }
 
   @override
