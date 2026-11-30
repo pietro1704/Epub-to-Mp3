@@ -36,6 +36,7 @@ Color readerLinkColor(Color background) {
 }
 
 const inlineStyleClass = 'reader-inline-';
+const _importantClass = 'reader-important-';
 
 /// flutter_html ranks selector rules above a `style` attribute, so a publisher `p.flush` beat
 /// `style="text-indent: 0"`. Each inline style becomes a class rule that [bySpecificity] ranks
@@ -56,10 +57,17 @@ const inlineStyleClass = 'reader-inline-';
   return (fragment.outerHtml, '$css\n$rules');
 }
 
+(String, String) _bookRules(String html, String css) {
+  final (inlined, rules) = inlineStylesAsRules(html, css);
+  return importantBoxesAsRules(inlined, rules);
+}
+
 /// Orders selectors so a more specific rule is applied later and wins (element, then class,
 /// then element.class), keeping source order within the same specificity.
 Map<String, Style> bySpecificity(Map<String, Style> styles) {
-  int weight(String selector) => selector.startsWith('.$inlineStyleClass')
+  int weight(String selector) => selector.startsWith('.$_importantClass')
+      ? 2000
+      : selector.startsWith('.$inlineStyleClass')
       ? 1000
       : '.'.allMatches(selector).length * 10 +
             (RegExp(r'^[a-zA-Z]').hasMatch(selector) ? 1 : 0);
@@ -160,15 +168,116 @@ String svgPicturesAsImages(String html) => html.replaceAllMapped(
   ).allMatches(svg[0]!).map((m) => '<img src="${m[2] ?? m[3]}"/>').join(),
 );
 
+final _important = RegExp(r'\s*!\s*important\s*$', caseSensitive: false);
+
+/// The value each element takes for each property [read] returns from a declaration block,
+/// without `!important`: by importance, then the style attribute, then specificity, then order.
+Map<dom.Element, Map<String, String>> _cascade(
+  dom.Document document,
+  dom.Element root,
+  String? css,
+  Map<String, String> Function(String declarations) read,
+) {
+  final declared = <dom.Element, Map<String, (int, String)>>{};
+  void declare(dom.Element element, int weight, Map<String, String> values) {
+    final own = declared.putIfAbsent(element, () => {});
+    for (final MapEntry(:key, :value) in values.entries) {
+      final total = weight + (_important.hasMatch(value) ? 100000 : 0);
+      // Later rules of the same weight win, as in a browser.
+      if (total >= (own[key]?.$1 ?? 0)) {
+        own[key] = (total, value.replaceFirst(_important, '').trim());
+      }
+    }
+  }
+
+  final sheet = (css ?? '').replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
+  for (final rule in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(sheet)) {
+    final values = read(rule[2]!);
+    if (values.isEmpty) continue;
+    for (final raw in rule[1]!.split(',')) {
+      final selector = raw.trim();
+      if (selector.isEmpty || selector.startsWith('@')) continue;
+      try {
+        for (final element in _selectElements(document, selector)) {
+          declare(element, _specificity(selector), values);
+        }
+      } catch (_) {
+        // A selector the parser does not support stays unstyled.
+      }
+    }
+  }
+  for (final element in root.querySelectorAll('[style]')) {
+    declare(element, 10000, read(element.attributes['style']!));
+  }
+  return {
+    for (final MapEntry(:key, :value) in declared.entries)
+      key: {for (final e in value.entries) e.key: e.value.$2},
+  };
+}
+
+final _attributeSelector = RegExp(r'''\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]''');
+
+int _specificity(String selector) {
+  final attributes = _attributeSelector.allMatches(selector).length;
+  // `:not()` weighs only what it holds.
+  final rest = selector
+      .replaceAll(_attributeSelector, '')
+      .replaceAll(RegExp(r':not\('), ' ')
+      .replaceAll(')', ' ');
+  return '#'.allMatches(rest).length * 100 +
+      (attributes + RegExp(r'[.:]').allMatches(rest).length) * 10 +
+      RegExp(r'(^|[\s>+~])[a-zA-Z]').allMatches(rest).length;
+}
+
+/// flutter_html drops `!important`, so the box declarations carrying it become a class rule
+/// of each element they reach, which [bySpecificity] ranks above every other rule.
+(String, String) importantBoxesAsRules(String html, String css) {
+  if (!css.contains('!') && !html.contains('!')) return (html, css);
+  final document = html_parser.parse('');
+  final root = document.body!
+    ..nodes.addAll(html_parser.parseFragment(html).nodes.toList());
+  final declared = _cascade(document, root, css, (declarations) {
+    final values = <String, String>{};
+    for (final declaration in declarations.split(';')) {
+      final colon = declaration.indexOf(':');
+      if (colon < 0) continue;
+      final property = declaration.substring(0, colon).trim().toLowerCase();
+      final value = declaration.substring(colon + 1).trim();
+      if (RegExp(r'^(margin|padding)(-(top|right|bottom|left))?$')
+              .hasMatch(property) &&
+          _important.hasMatch(value)) {
+        values[property] = value;
+      }
+    }
+    return values;
+  });
+  final rules = StringBuffer();
+  var n = 0;
+  for (final MapEntry(key: element, value: values) in declared.entries) {
+    if (values.isEmpty) continue;
+    final name = '$_importantClass${n++}';
+    element.classes.add(name);
+    rules.writeln(
+      '.$name { ${values.entries.map((e) => '${e.key}: ${e.value}').join('; ')} }',
+    );
+  }
+  if (n == 0) return (html, css);
+  final plain = css.replaceAll(
+    RegExp(r'\s*!\s*important', caseSensitive: false),
+    '',
+  );
+  return (root.innerHtml, '$plain\n$rules');
+}
+
 /// The elements matched by [selector], from its last compound backwards, trying every ancestor
 /// or sibling a combinator allows: the parser's own matcher does not go back to try another one.
-/// It still matches each compound; `:first-child` and `:first-of-type` are checked here.
+/// It still matches tags, ids and classes; attributes and pseudo-classes are checked here.
 Iterable<dom.Element> _selectElements(dom.Document document, String selector) {
   final compounds = <String>[];
   final combinators = <String>[];
   var combinator = ' ';
   for (final token in RegExp(
-    r'\s*([>+~])\s*|\s+|((?:\[[^\]]*\]|[^\s>+~\[])+)',
+    r'''\s*([>+~])\s*|\s+|((?:\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|\((?:[^()\[]|\[[^\]]*\])*\)|[^\s>+~\[(])+)''',
   ).allMatches(selector)) {
     final compound = token[2];
     if (compound == null) {
@@ -180,7 +289,9 @@ Iterable<dom.Element> _selectElements(dom.Document document, String selector) {
     combinator = ' ';
   }
   if (compounds.isEmpty) return const [];
-  final matchers = compounds.map((c) => _compoundMatcher(document, c)).toList();
+  final found = compounds.map((c) => _compoundMatcher(document, c)).toList();
+  if (found.contains(null)) return const [];
+  final matchers = found.nonNulls.toList();
 
   Iterable<dom.Element> related(dom.Element element, String combinator) sync* {
     final parent = element.parent;
@@ -211,25 +322,74 @@ Iterable<dom.Element> _selectElements(dom.Document document, String selector) {
       .where((element) => matches(compounds.length - 1, element));
 }
 
-bool Function(dom.Element) _compoundMatcher(
+typedef _Matcher = bool Function(dom.Element);
+
+/// Null when the compound holds syntax that is not supported, so its selector matches nothing.
+_Matcher? _compoundMatcher(
   dom.Document document,
-  String compound,
-) {
-  final pieces = compound.split(RegExp(r':(?![^\[]*\])'));
-  final name = pieces.removeAt(0);
+  String compound, {
+  bool negated = false,
+}) {
+  final parts = RegExp(
+    '${_attributeSelector.pattern}|:[-\\w]+(?:\\([^)]*\\))?',
+  );
+  final name = compound.replaceAll(parts, '');
+  if (name.contains(RegExp(r'[\s>+~:()\[\]]'))) return null;
   final named = name.isEmpty ? null : document.querySelectorAll(name).toSet();
-  return (element) =>
-      (named?.contains(element) ?? true) &&
-      pieces.every((pseudo) {
-        final siblings = element.parent?.children ?? [element];
-        return switch (pseudo.toLowerCase()) {
-          'first-child' => siblings.first == element,
-          'first-of-type' =>
-            siblings.firstWhere((s) => s.localName == element.localName) ==
-                element,
-          _ => false,
-        };
-      });
+  final checks = <_Matcher>[if (named != null) named.contains];
+  for (final match in parts.allMatches(compound)) {
+    final part = match[0]!;
+    final _Matcher? check;
+    if (part.startsWith('[')) {
+      check = _attributeMatcher(part);
+    } else if (part.startsWith(':not(') && !negated) {
+      final inner = _compoundMatcher(
+        document,
+        part.substring(5, part.length - 1).trim(),
+        negated: true,
+      );
+      check = inner == null ? null : (element) => !inner(element);
+    } else {
+      check = switch (part.toLowerCase()) {
+        ':first-child' => (e) => e.parent?.children.first == e,
+        ':last-child' => (e) => e.parent?.children.last == e,
+        ':first-of-type' =>
+          (e) =>
+              e.parent?.children.firstWhere(
+                (s) => s.localName == e.localName,
+              ) ==
+              e,
+        _ => null,
+      };
+    }
+    if (check == null) return null;
+    checks.add(check);
+  }
+  return (element) => checks.every((check) => check(element));
+}
+
+/// `[name]` and `[name op value]`; `epub|type` names the `epub:type` attribute.
+_Matcher? _attributeMatcher(String selector) {
+  final match = RegExp(
+    r'''^\[\s*([-\w:]+(?:\|[-\w]+)?)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"'\]]+))\s*)?\]$''',
+  ).firstMatch(selector);
+  if (match == null) return null;
+  final name = match[1]!.replaceFirst('|', ':').toLowerCase();
+  final operator = match[2];
+  final wanted = match[3] ?? match[4] ?? match[5] ?? '';
+  return (element) {
+    final value = element.attributes[name];
+    if (value == null) return false;
+    return switch (operator) {
+      null => true,
+      '=' => value == wanted,
+      '~=' => value.split(RegExp(r'\s+')).contains(wanted),
+      '|=' => value == wanted || value.startsWith('$wanted-'),
+      '^=' => wanted.isNotEmpty && value.startsWith(wanted),
+      r'$=' => wanted.isNotEmpty && value.endsWith(wanted),
+      _ => wanted.isNotEmpty && value.contains(wanted),
+    };
+  };
 }
 
 const _indentTag = 'reader-indent';
@@ -251,45 +411,14 @@ String withTextIndent(String html, String? css, double fontSize) {
   final document = html_parser.parse('');
   final root = document.body!
     ..nodes.addAll(html_parser.parseFragment(html).nodes.toList());
-  final declaration = RegExp(
-    r'(?:^|;)\s*text-indent\s*:\s*([^;!]+)',
-    caseSensitive: false,
-  );
-  final declared = <dom.Element, (int, String)>{};
-  void declare(dom.Element element, int weight, String value) {
-    // Later rules of the same weight win, as in a browser.
-    if (weight >= (declared[element]?.$1 ?? 0)) {
-      declared[element] = (weight, value.trim().toLowerCase());
-    }
-  }
-
-  final sheet = (css ?? '').replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
-  for (final rule in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(sheet)) {
-    final value = declaration.allMatches(rule[2]!).lastOrNull?.group(1);
-    if (value == null) continue;
-    for (final raw in rule[1]!.split(',')) {
-      final selector = raw.trim();
-      if (selector.isEmpty || selector.startsWith('@')) continue;
-      final weight =
-          '#'.allMatches(selector).length * 100 +
-          RegExp(r'[.:]').allMatches(selector).length * 10 +
-          RegExp(r'(^|[\s>+~])[a-zA-Z]').allMatches(selector).length;
-      try {
-        for (final element in _selectElements(document, selector)) {
-          declare(element, weight, value);
-        }
-      } catch (_) {
-        // A selector the parser does not support stays unstyled.
-      }
-    }
-  }
-  for (final element in root.querySelectorAll('[style]')) {
-    final value = declaration
-        .allMatches(element.attributes['style']!)
-        .lastOrNull
-        ?.group(1);
-    if (value != null) declare(element, 1000, value);
-  }
+  final declared = _cascade(document, root, css, (declarations) {
+    final all = RegExp(
+      r'(?:^|;)\s*text-indent\s*:\s*([^;]+)',
+      caseSensitive: false,
+    ).allMatches(declarations).map((m) => m[1]!).toList();
+    final value = all.where(_important.hasMatch).lastOrNull ?? all.lastOrNull;
+    return value == null ? const {} : {'text-indent': value.toLowerCase()};
+  });
 
   const blocks = {
     'address',
@@ -327,7 +456,7 @@ String withTextIndent(String html, String? css, double fontSize) {
   };
   var changed = false;
   void visit(dom.Element element, String? inherited) {
-    final value = declared[element]?.$2 ?? inherited;
+    final value = declared[element]?['text-indent'] ?? inherited;
     final children = element.children.toList();
     final holdsBlocks = children.any((c) => blocks.contains(c.localName));
     // `text-indent` is inherited: it applies where the paragraph's own text is.
@@ -350,7 +479,8 @@ String withTextIndent(String html, String? css, double fontSize) {
   }
 
   final inherited =
-      declared[root]?.$2 ?? declared[document.documentElement]?.$2;
+      declared[root]?['text-indent'] ??
+      declared[document.documentElement]?['text-indent'];
   for (final element in root.children.toList()) {
     visit(element, inherited);
   }
@@ -429,7 +559,7 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     );
     final (pageHtml, bookCss) = rawCss == null
         ? (smallCapsHtml, null)
-        : inlineStylesAsRules(smallCapsHtml, rawCss);
+        : _bookRules(smallCapsHtml, rawCss);
     final sourceStyles = bookCss == null
         ? <String, Style>{}
         : Style.fromCss(bookCss, null);
