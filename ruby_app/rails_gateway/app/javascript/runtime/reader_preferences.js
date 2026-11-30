@@ -9,7 +9,7 @@ export function readerPreferences(value = {}) {
   const number = (key, min, max) => typeof value[key] === "number" && Number.isFinite(value[key])
     ? Math.max(min, Math.min(max, value[key])) : DEFAULT_READER_PREFS[key]
   return {
-    fontScale: number("fontScale", 0.9, 1.4),
+    fontScale: number("fontScale", 0.9, 3),
     lineHeight: number("lineHeight", 1.45, 2.1),
     widthRem: number("widthRem", 34, 68),
     theme: ["paper", "mist", "ink"].includes(value.theme) ? value.theme : "paper",
