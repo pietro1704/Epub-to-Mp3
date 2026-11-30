@@ -6,6 +6,17 @@ import PDFKit
 /// Translates PDFKit's visible or clicked text to the Rust narration axis.
 @MainActor
 final class MacReaderPDFView: PDFView {
+    /// "Paginated" shows one page at a time, as on iOS; the page being read stays.
+    func applyLayout(_ layout: ReaderLayout) {
+        let mode: PDFDisplayMode = layout == .paginated ? .singlePage : .singlePageContinuous
+        guard displayMode != mode else { return }
+        let page = currentPage
+        displayMode = mode
+        autoScales = true
+        layoutDocumentView()
+        if let page { go(to: page) }
+    }
+
     var audioMap: PDFReadingAudioMap?
     var onPlayFrom: ((PDFReadingAudioMap.Anchor) -> Void)?
 

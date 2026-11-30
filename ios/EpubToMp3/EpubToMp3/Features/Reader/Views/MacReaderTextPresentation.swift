@@ -144,7 +144,12 @@ final class MacReaderTextPresentation {
         settings.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self, self.chapter(at: self.selectedChapter) != nil else { return }
+                guard let self else { return }
+                if let pdf = self.contentScrollView.documentView as? MacReaderPDFView {
+                    pdf.applyLayout(self.settings.readerLayout)
+                    return
+                }
+                guard self.chapter(at: self.selectedChapter) != nil else { return }
                 if self.isRestoringInitialPosition {
                     self.pendingAppearanceRefresh = true
                     return
@@ -600,7 +605,7 @@ final class MacReaderTextPresentation {
         // PDFKit owns page scrolling; its outer surface fills the reader viewport.
         view.autoresizingMask = [.width, .height]
         view.autoScales = true
-        view.displayMode = .singlePageContinuous
+        view.applyLayout(settings.readerLayout)
         view.displayDirection = .vertical
         view.displaysPageBreaks = true
         view.pageShadowsEnabled = true
