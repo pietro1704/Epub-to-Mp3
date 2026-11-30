@@ -47,10 +47,16 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
     // The queue's owner, not the book on screen: opening another book changes
     // the latter while this queue is still loaded.
     final id = _player.currentBookId ?? _bookId();
-    final chapter = _player.currentIndexValue;
-    if (id == null || chapter == null || chapter < 0) {
+    final playerIndex = _player.currentIndexValue;
+    if (id == null || playerIndex == null || playerIndex < 0) {
       return Future<void>.value();
     }
+    // A queue can start mid-book or skip chapters: save the chapter's own number.
+    final queueIndex = _player.chapterIndexForPlayerIndex(playerIndex);
+    final queue = _player.chapters;
+    final chapter = queueIndex >= 0 && queueIndex < queue.length
+        ? queue[queueIndex].index
+        : queueIndex;
     final seconds = _player.positionSeconds;
     final previous = _pendingSave;
     final next = () async {
