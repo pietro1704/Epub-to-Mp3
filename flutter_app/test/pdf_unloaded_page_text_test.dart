@@ -6,19 +6,22 @@ import 'package:pdfrx/pdfrx.dart';
 
 // The viewer loads pages progressively: loadText() is null until a page arrives.
 void main() {
-  test('text of a page still loading arrives once the page is loaded', () async {
-    final document = _Document();
-    final unloaded = _Page(document, null);
-    document.pages = [unloaded];
+  test(
+    'text of a page still loading arrives once the page is loaded',
+    () async {
+      final document = _Document();
+      final unloaded = _Page(document, null);
+      document.pages = [unloaded];
 
-    final text = pdfPageRawText(unloaded);
-    await Future<void>.delayed(Duration.zero);
-    final loaded = _Page(document, PdfPageRawText('FAROL AZUL', const []));
-    document.pages = [loaded];
-    document.changed(loaded);
+      final text = pdfPageRawText(unloaded);
+      await Future<void>.delayed(Duration.zero);
+      final loaded = _Page(document, PdfPageRawText('FAROL AZUL', const []));
+      document.pages = [loaded];
+      document.changed(loaded);
 
-    expect((await text)?.fullText, 'FAROL AZUL');
-  });
+      expect((await text)?.fullText, 'FAROL AZUL');
+    },
+  );
 
   test('a document closed before the page loads yields no text', () async {
     final document = _Document();

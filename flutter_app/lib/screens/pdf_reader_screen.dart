@@ -154,8 +154,10 @@ int pdfWordStart(String text, int character) {
   return start;
 }
 
-/// Text layer of [page].
-Future<PdfPageRawText?> pdfPageRawText(PdfPage page) => page.loadText();
+/// Text layer of [page], waiting for it: the viewer loads pages progressively and
+/// loadText() is null until then. Null when the document closes first.
+Future<PdfPageRawText?> pdfPageRawText(PdfPage page) async =>
+    (await page.waitForLoaded())?.loadText();
 
 /// OCR text of one-based [page] from the sidecar next to [pdfPath], or empty.
 String pdfOcrPageText(String pdfPath, int page) {
@@ -358,7 +360,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final hits = <PdfHighlight>[];
     if (_controller.isReady) {
       for (final page in _controller.document.pages) {
-        final text = (await page.loadText())?.fullText;
+        final text = (await pdfPageRawText(page))?.fullText;
         if (text == null) continue;
         for (final at in pdfSearchOffsets(text, query)) {
           hits.add(PdfHighlight(page.pageNumber - 1, at, at + query.length));
@@ -570,7 +572,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   Future<void> _loadCharacters(PdfPage page) async {
     _characters[page.pageNumber] = const [];
-    final text = await page.loadText();
+    final text = await pdfPageRawText(page);
     if (!mounted) return;
     var rects = text?.charRects ?? const <PdfRect>[];
     var content = text?.fullText ?? '';
