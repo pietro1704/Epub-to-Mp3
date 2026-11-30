@@ -39,7 +39,9 @@ class ReaderDocumentGeometry {
           );
           contentCursor += text.length;
         }
-        final origin = object.localToGlobal(Offset.zero, ancestor: content);
+        // A scaled system font nests paragraphs under a scale transform, so the
+        // whole box has to be transformed, not only its origin.
+        final toContent = object.getTransformTo(content);
         var textOffset = 0;
         void protect(InlineSpan span) {
           if (span is TextSpan) {
@@ -55,7 +57,12 @@ class ReaderDocumentGeometry {
                       ),
                       boxHeightStyle: BoxHeightStyle.max,
                     )
-                    .map((box) => box.toRect().shift(origin)),
+                    .map(
+                      (box) => MatrixUtils.transformRect(
+                        toContent,
+                        box.toRect(),
+                      ),
+                    ),
               );
             }
             textOffset += length;
@@ -74,13 +81,22 @@ class ReaderDocumentGeometry {
             : normalized.text.indexOf(rendered.text, cursor);
         if (match >= 0) {
           paragraphs.add(
-            MappedReaderParagraph(object, origin, rendered, normalized, match),
+            MappedReaderParagraph(
+              object,
+              toContent,
+              rendered,
+              normalized,
+              match,
+            ),
           );
           cursor = match + rendered.text.length;
         }
       } else if (object is RenderImage && object.hasSize) {
         fragments.add(
-          object.localToGlobal(Offset.zero, ancestor: content) & object.size,
+          MatrixUtils.transformRect(
+            object.getTransformTo(content),
+            Offset.zero & object.size,
+          ),
         );
       }
       object.visitChildren(visit);
@@ -161,12 +177,12 @@ class ReaderDocumentGeometry {
   int? sourceOffsetAt(double top) {
     for (final paragraph in paragraphs) {
       if (!paragraph.render.attached || !paragraph.render.hasSize) continue;
-      if (paragraph.origin.dy + paragraph.render.size.height <= top) continue;
+      final bounds = paragraph.bounds;
+      if (bounds.bottom <= top) continue;
+      final height = paragraph.render.size.height;
+      final scale = bounds.height > 0 ? height / bounds.height : 1.0;
       return paragraph.sourceOffsetAt(
-        Offset(
-          0,
-          (top - paragraph.origin.dy).clamp(0, paragraph.render.size.height),
-        ),
+        Offset(0, ((top - bounds.top) * scale).clamp(0, height)),
       );
     }
     return null;
@@ -240,13 +256,16 @@ class NormalizedReaderText {
 class MappedReaderParagraph {
   MappedReaderParagraph(
     this.render,
-    this.origin,
+    this.toContent,
     this.rendered,
     this.source,
     this.start,
   );
   final RenderParagraph render;
-  final Offset origin;
+  /// From the paragraph's own coordinates to the document's.
+  final Matrix4 toContent;
+  Rect get bounds =>
+      MatrixUtils.transformRect(toContent, Offset.zero & render.size);
   final NormalizedReaderText rendered;
   final NormalizedReaderText source;
   final int start;
@@ -279,7 +298,7 @@ class MappedReaderParagraph {
         .getBoxesForSelection(
           TextSelection(baseOffset: localStart, extentOffset: localEnd),
         )
-        .map((box) => box.toRect().shift(origin))
+        .map((box) => MatrixUtils.transformRect(toContent, box.toRect()))
         .toList();
   }
 }
