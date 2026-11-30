@@ -67,6 +67,25 @@ final class EpubLinkedStylesheetTests: XCTestCase {
         XCTAssertTrue(traits(of: "inline words", in: text).italic)
     }
 
+    /// `blockquote p`, `.poem p`: the last part names no class, so the ancestors decide.
+    func testDescendantSelectorsReachTheParagraphLayout() {
+        func indents(_ css: String, html: String = "<div class=\"poem\"><p>First.</p></div><p>Second.</p>") -> [CGFloat] {
+            let text = NSMutableAttributedString(string: "First.\nSecond.\n")
+            EpubParagraphPresentation.applyStructuralParagraphStyles(to: text, html: html, css: css, bodyFontSize: 16)
+            return [0, 7].map {
+                (text.attribute(.paragraphStyle, at: $0, effectiveRange: nil) as? NSParagraphStyle)?.firstLineHeadIndent ?? 0
+            }
+        }
+        for css in ["div p { text-indent: 24pt }", ".poem p { text-indent: 24pt }", "div.poem > p { text-indent: 24pt }"] {
+            XCTAssertEqual(indents(css), [24, 0], css)
+        }
+        XCTAssertEqual(indents("p { text-indent: 24pt }\nbody div p { text-indent: 8pt }"), [8, 24])
+        XCTAssertEqual(indents("section p { text-indent: 24pt }"), [0, 0])
+        XCTAssertEqual(indents("div + p { text-indent: 24pt }"), [0, 0])
+        XCTAssertEqual(indents("div > p { text-indent: 24pt }",
+                               html: "<div><section><p>First.</p></section></div><p>Second.</p>"), [0, 0])
+    }
+
     /// Books opened before the stylesheet was read must be prepared again.
     func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
         let id = "stale-css-\(UUID().uuidString)"
