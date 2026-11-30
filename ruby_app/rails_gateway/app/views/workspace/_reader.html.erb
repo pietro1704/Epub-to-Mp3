@@ -57,6 +57,8 @@
           <p role="status" data-reader-target="ocrStatus"></p>
           <button type="button" data-reader-target="ocrStart" data-action="reader#recognize" hidden></button>
         </div>
+        <p role="status" data-reader-target="listenPreparing" hidden><%= t('status.readerListenPreparing') %></p>
+        <p role="status" data-reader-target="listenBusy" hidden><%= t('status.readerListenBusy') %></p>
         <p role="status" data-reader-target="pdfUnavailable" hidden><%= t('status.readerPdfAudioUnavailable') %></p>
       </div>
       <div class="reader__layout">

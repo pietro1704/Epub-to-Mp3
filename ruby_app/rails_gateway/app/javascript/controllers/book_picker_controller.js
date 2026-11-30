@@ -10,6 +10,8 @@ export default class extends Controller {
   }
 
   connect() {
+    this.convertRequest = ({ detail }) => { detail.started = this.convertBook(detail.bookId) }
+    document.addEventListener("reader:convert", this.convertRequest)
     this.unsubscribe = bookQueue.subscribe((books) => this.render(books))
     conversionWorkspace().then((workspace) => {
       if (!this.element.isConnected) return
@@ -18,6 +20,7 @@ export default class extends Controller {
     })
   }
   disconnect() {
+    document.removeEventListener("reader:convert", this.convertRequest)
     this.unsubscribe?.()
     this.unsubscribeWorkspace?.()
   }
@@ -99,17 +102,27 @@ export default class extends Controller {
     }
   }
 
+  /** Converts one book for a listener, whole, so that any requested chapter is included. */
+  convertBook(bookId) {
+    const book = bookQueue.snapshot().find(book => book.id === bookId)
+    if (!this.workspace || book?.status !== "ready" || !book.document?.chapters.length) return false
+    this.showError("")
+    this.start([ book ], this.workspace, { chapters: undefined, keepTab: true })
+    return true
+  }
+
   /**
    * Starts a batch, or queues the books after the running one (P-16, P-17).
    * The workspace reports a rejected start as state.error.
    */
-  start(books, workspace) {
+  start(books, workspace, overrides = {}) {
     const language = this.languageTarget.value
     const items = books.map((book) => ({
       preferences: this.hasNarrationPolicyOutlet
         ? this.narrationPolicyOutlet.capture(language === "auto" ? book.document?.language : language) : undefined,
       document: book.document, fileName: book.file.name, bookId: book.id,
       chapters: this.chaptersTarget.value.trim() || undefined, language: language === "auto" ? undefined : language,
+      ...overrides,
     }))
     let started
     if (workspace.state.phase === "converting") started = workspace.enqueue(items)

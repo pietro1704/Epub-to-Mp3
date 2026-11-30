@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { ListenStarter } from "runtime/listen_start"
 import { StreamPlayer } from "runtime/stream_player"
 import { latencyObservations } from "runtime/latency_observation"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
@@ -17,19 +18,34 @@ export default class extends Controller {
       client: workspace.client, audio: this.audioTarget, storage, latency: latencyObservations,
       publish: detail => this.publish(detail), render: () => this.render(),
     })
+    const starter = new ListenStarter({
+      workspace,
+      convert: bookId => {
+        const request = { bookId, started: false }
+        document.dispatchEvent(new CustomEvent("reader:convert", { detail: request }))
+        return request.started
+      },
+      listen: detail => this.listen(detail),
+    })
     this.listenRequest = ({ detail }) => {
-      // The conversion may not have been submitted yet: only reject a different active book.
-      if (this.bookId && detail.bookId !== this.bookId) return
-      const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
-      const found = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex) ?? -1
-      // Documents without explicit chapter indexes use the reader's own index as the position.
-      this.player?.listenAt(found >= 0 ? found : Number(detail.chapterIndex) || 0, detail.pageText, detail.textOffset)
+      const action = starter.request(detail)
+      detail.blocked = action === "busy"
+      detail.preparing = action === "convert"
     }
     document.addEventListener("reader:listen", this.listenRequest)
-    this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot }) => {
+    this.unsubscribe = workspace.subscribe(({ activeBookId, activeJobId, snapshot, error }) => {
       this.bookId = activeBookId
       this.player.update(activeJobId, snapshot)
+      starter.observe({ activeBookId, activeJobId })
+      if (error || snapshot?.state === "failed") document.dispatchEvent(new CustomEvent("player:listen-settled"))
     })
+  }
+
+  listen(detail) {
+    const source = bookQueue.snapshot().find(book => book.id === detail.bookId)
+    const found = source?.document?.chapters.findIndex(chapter => chapter.index === detail.chapterIndex) ?? -1
+    // Documents without explicit chapter indexes use the reader's own index as the position.
+    this.player?.listenAt(found >= 0 ? found : Number(detail.chapterIndex) || 0, detail.pageText, detail.textOffset)
   }
 
   disconnect() {
@@ -66,7 +82,10 @@ export default class extends Controller {
   jump() { this.player?.jump(Number(this.chapterTarget.value)) }
   speed() { this.player?.setRate(Number(this.rateTarget.value)) }
   canPlay() { this.player?.canPlay() }
-  playing() { this.player?.playing() }
+  playing() {
+    this.player?.playing()
+    document.dispatchEvent(new CustomEvent("player:listen-settled"))
+  }
   timeUpdate() { this.player?.timeUpdate() }
   ended() { this.player?.ended() }
   mediaError() {

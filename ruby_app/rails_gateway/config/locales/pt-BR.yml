@@ -103,6 +103,8 @@ pt-BR:
     searchNext: "Próxima ocorrência"
     readerFollowAudioLabel: "Seguir áudio"
     readerListenFromPage: "Ouvir desta página"
+    readerListenPreparing: "Convertendo este livro para ouvir daqui. O áudio começa quando este trecho estiver pronto."
+    readerListenBusy: "Outra conversão está usando a fila. Conclua ou cancele-a e peça para ouvir de novo."
     readerPdfAudioUnavailable: "Não foi possível vincular esta página ao texto da narração. Um PDF escaneado precisa de OCR verificado antes de gerar áudio."
     readerOcrOffer: "Páginas escaneadas sem texto: {total}. Elas podem ser reconhecidas neste navegador; nada é enviado."
     readerOcrDownload: "Baixar o idioma ({size} MB) e reconhecer"
