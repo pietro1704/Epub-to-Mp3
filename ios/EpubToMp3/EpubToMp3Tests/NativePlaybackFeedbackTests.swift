@@ -226,7 +226,7 @@ final class NativePlaybackFeedbackTests: XCTestCase {
         let item = NSObject()
         for seconds in [1.0, 2.0] {
             player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: seconds, isOutputting: true,
-                position: .init(chapterIndex: 0, seconds: seconds, duration: 10, sentenceID: nil,
+                position: .init(chapterIndex: 1, seconds: seconds, duration: 10, sentenceID: nil,
                     itemSeconds: seconds, itemDuration: 10))
         }
         let narrated = try XCTUnwrap(manager.activeSentenceRange)

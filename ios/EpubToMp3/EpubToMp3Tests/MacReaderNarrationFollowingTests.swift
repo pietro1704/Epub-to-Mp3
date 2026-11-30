@@ -129,10 +129,11 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
     private final class OutputItem {}
 
     /// Two advancing samples: the first only arms the cursor, the second confirms audible output.
-    private func output(_ player: AudioPlayer, item: OutputItem, at seconds: TimeInterval) {
+    /// `reported` is what the queue reports: for the whole-file queue of `narrate`, its 1-based chapter number.
+    private func output(_ player: AudioPlayer, item: OutputItem, at seconds: TimeInterval, reported: Int = 0) {
         for time in [seconds, seconds + 0.1] {
             player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: time, isOutputting: true,
-                position: .init(chapterIndex: 0, seconds: time, duration: 3_000, sentenceID: nil,
+                position: .init(chapterIndex: reported, seconds: time, duration: 3_000, sentenceID: nil,
                                 itemSeconds: time, itemDuration: 3_000))
         }
     }
@@ -154,7 +155,7 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         var time = 0.1
         let highlighted = await eventually {
             time += 0.2
-            output(player, item: item, at: time)
+            output(player, item: item, at: time, reported: 1)
             return isHighlighted(0)
         }
         XCTAssertTrue(highlighted, "The sentence being narrated must be highlighted")
@@ -163,18 +164,18 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         settings.readerAudioTrackingEnabled = false
         let cleared = await eventually {
             time += 0.2
-            output(player, item: item, at: time)
+            output(player, item: item, at: time, reported: 1)
             return !isHighlighted(0)
         }
         XCTAssertTrue(cleared, "Turning follow audio off must remove the highlight")
         try await Task.sleep(nanoseconds: 300_000_000)
-        output(player, item: item, at: time + 0.2)
+        output(player, item: item, at: time + 0.2, reported: 1)
         XCTAssertFalse(isHighlighted(0), "No highlight may come back while follow audio is off")
 
         settings.readerAudioTrackingEnabled = true
         let restored = await eventually {
             time += 0.2
-            output(player, item: item, at: time + 0.2)
+            output(player, item: item, at: time + 0.2, reported: 1)
             return isHighlighted(0)
         }
         XCTAssertTrue(restored)
@@ -199,7 +200,7 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         var time = 0.1
         let highlighted = await eventually {
             time += 0.2
-            output(player, item: item, at: time)
+            output(player, item: item, at: time, reported: 1)
             return isHighlighted()
         }
         XCTAssertTrue(highlighted)
