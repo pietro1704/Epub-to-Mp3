@@ -73,8 +73,8 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     }
   }
 
-  /// The chapter scalar offset estimated at [position] of this stream, advancing inside each
-  /// chunk at the speed of its own audio. Null when the chunks up to there do not say.
+  /// The chapter scalar offset estimated at [position] of this stream, advancing at an even
+  /// speed between the known points of each chunk: its ends and its sentence marks. Null when the chunks up to there do not say.
   int? sourceOffsetAt(Duration position) {
     var remaining = position.inMicroseconds / Duration.microsecondsPerSecond;
     if (remaining < 0) return null;
@@ -83,16 +83,38 @@ class GrowingChapterAudioSource extends StreamAudioSource {
       if (remaining < metadata.durationSeconds) {
         final anchor = metadata.anchor;
         if (anchor == null) return null;
-        final fraction = remaining / metadata.durationSeconds;
-        return anchor.sourceOffset +
-            (fraction * anchor.sourceLength).floor().clamp(
-              0,
-              anchor.sourceLength - 1,
-            );
+        return _offsetInChunk(anchor, remaining, metadata.durationSeconds);
       }
       remaining -= metadata.durationSeconds;
     }
     return null;
+  }
+
+  static int _offsetInChunk(
+    ChunkAnchor anchor,
+    double seconds,
+    double duration,
+  ) {
+    var fromOffset = anchor.sourceOffset;
+    var fromSeconds = 0.0;
+    var toOffset = anchor.sourceOffset + anchor.sourceLength;
+    var toSeconds = duration;
+    for (final mark in anchor.marks) {
+      if (mark.audioStart >= duration) break;
+      if (mark.audioStart > seconds) {
+        toOffset = mark.sourceOffset;
+        toSeconds = mark.audioStart;
+        break;
+      }
+      fromOffset = mark.sourceOffset;
+      fromSeconds = mark.audioStart;
+    }
+    final fraction = (seconds - fromSeconds) / (toSeconds - fromSeconds);
+    return fromOffset +
+        (fraction * (toOffset - fromOffset)).floor().clamp(
+          0,
+          toOffset - fromOffset - 1,
+        );
   }
 
   void complete({String? completedPath}) {

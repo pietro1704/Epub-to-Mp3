@@ -94,6 +94,8 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   StreamSubscription<TextRange?>? _measuredSubscription;
   TextRange? _measuredRange;
   Object? _measuredIdentity;
+  StreamSubscription<int?>? _anchorSubscription;
+  String? _anchoredSentenceId;
   FulltextChapter? _spansChapter;
   List<SentenceSpan> _spans = const [];
 
@@ -117,7 +119,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _measuredIdentity = identity;
     _measuredBinding?.dispose();
     _measuredSubscription?.cancel();
+    _anchorSubscription?.cancel();
     _measuredRange = null;
+    _anchoredSentenceId = null;
     final player = widget.player;
     if (player == null) return;
     final binding = MeasuredPlaybackBinding(
@@ -130,6 +134,13 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _measuredBinding = binding;
     _measuredSubscription = binding.changes.listen((range) {
       if (mounted) setState(() => _measuredRange = range);
+    });
+    _anchorSubscription = binding.anchoredOffsets.listen((offset) {
+      if (!mounted) return;
+      final id = offset == null
+          ? null
+          : sentenceIdAtSourceOffset(chapter, _sentenceSpans(chapter), offset);
+      if (id != _anchoredSentenceId) setState(() => _anchoredSentenceId = id);
     });
     binding.update(player.positionSeconds);
   }
@@ -208,6 +219,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   void dispose() {
     _measuredBinding?.dispose();
     _measuredSubscription?.cancel();
+    _anchorSubscription?.cancel();
     _positionSub?.cancel();
     _playingSub?.cancel();
     _sentenceSub?.cancel();
@@ -567,9 +579,13 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                   spans: spans,
                   // Live sentence id (driven by SyncEngine + position stream
                   // through slice 25) takes precedence over the static prop.
-                  currentSentenceId: ownsHighlight && !_sentenceReleased
-                      ? _liveSentenceId ?? widget.activeSentenceId
-                      : null,
+                  // A streamed chunk anchor beats the words-per-minute estimate; the
+                  // binding already limits it to this chapter and drops it on a seek.
+                  currentSentenceId:
+                      _anchoredSentenceId ??
+                      (ownsHighlight && !_sentenceReleased
+                          ? _liveSentenceId ?? widget.activeSentenceId
+                          : null),
                   onAdvanceChapter: advanceToNextChapter,
                   onPreviousChapter: returnToPreviousChapter,
                   onCenterTap: () => _setChromeVisible(!_chromeVisible),

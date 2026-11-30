@@ -26,12 +26,68 @@ String converterLibraryPath() {
   return '$executableDirectory/lib/libconverter_ffi.so';
 }
 
+/// Where a later sentence of a streamed chunk starts: a chapter scalar offset and the seconds
+/// into the chunk's own audio.
+class ChunkMark {
+  const ChunkMark({required this.sourceOffset, required this.audioStart});
+
+  final int sourceOffset;
+  final double audioStart;
+}
+
 /// What one streamed playback chunk speaks, in Unicode scalars of the chapter.
 class ChunkAnchor {
-  const ChunkAnchor({required this.sourceOffset, required this.sourceLength});
+  const ChunkAnchor({
+    required this.sourceOffset,
+    required this.sourceLength,
+    this.marks = const [],
+  });
 
   final int sourceOffset;
   final int sourceLength;
+
+  /// Ascending in both values; empty when the audio does not say.
+  final List<ChunkMark> marks;
+
+  /// The converter's anchor JSON; null when it is not a version 1 anchor.
+  static ChunkAnchor? fromJson(Object? value) {
+    if (value is! Map || value['version'] != 1) return null;
+    final offset = value['sourceOffset'];
+    final length = value['sourceLength'];
+    if (offset is! int || offset < 0 || length is! int || length <= 0) {
+      return null;
+    }
+    return ChunkAnchor(
+      sourceOffset: offset,
+      sourceLength: length,
+      marks: _marks(value['marks'], offset, offset + length),
+    );
+  }
+
+  /// All of the list or nothing: it must ascend in both values, inside the chunk.
+  static List<ChunkMark> _marks(Object? value, int start, int end) {
+    if (value is! List) return const [];
+    final marks = <ChunkMark>[];
+    var offset = start;
+    var seconds = 0.0;
+    for (final mark in value) {
+      if (mark is! Map) return const [];
+      final nextOffset = mark['sourceOffset'];
+      final nextSeconds = mark['audioStart'];
+      if (nextOffset is! int ||
+          nextOffset <= offset ||
+          nextOffset >= end ||
+          nextSeconds is! num ||
+          !nextSeconds.isFinite ||
+          nextSeconds <= seconds) {
+        return const [];
+      }
+      offset = nextOffset;
+      seconds = nextSeconds.toDouble();
+      marks.add(ChunkMark(sourceOffset: offset, audioStart: seconds));
+    }
+    return marks;
+  }
 }
 
 /// Shared converter-core readers for MP3 word timing, streamed chunk anchors,
@@ -92,14 +148,7 @@ class ConverterCoreJson {
   ChunkAnchor? chunkAnchor(Uint8List tag) {
     final reader = _chunkAnchor;
     if (reader == null) return null;
-    final value = _readId3Tag(tag, reader);
-    if (value is! Map || value['version'] != 1) return null;
-    final offset = value['sourceOffset'];
-    final length = value['sourceLength'];
-    if (offset is! int || offset < 0 || length is! int || length <= 0) {
-      return null;
-    }
-    return ChunkAnchor(sourceOffset: offset, sourceLength: length);
+    return ChunkAnchor.fromJson(_readId3Tag(tag, reader));
   }
 
   Object? _readId3Tag(Uint8List tag, _Id3TagDart reader) {
