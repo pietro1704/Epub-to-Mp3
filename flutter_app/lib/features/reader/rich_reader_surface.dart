@@ -232,7 +232,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     final start = range.startOffset < range.endOffset
         ? range.startOffset
         : range.endOffset;
-    return _geometry?.sourceOffsetForContentOffset(start);
+    return _geometry?.playbackOffsetForContentOffset(start, widget.chapter.text);
   }
 
   bool get _paginated => widget.settings.readerLayout == ReaderLayout.paginated;

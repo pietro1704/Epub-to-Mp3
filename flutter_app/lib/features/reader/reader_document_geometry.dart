@@ -62,10 +62,8 @@ class ReaderDocumentGeometry {
                       boxHeightStyle: BoxHeightStyle.max,
                     )
                     .map(
-                      (box) => MatrixUtils.transformRect(
-                        toContent,
-                        box.toRect(),
-                      ),
+                      (box) =>
+                          MatrixUtils.transformRect(toContent, box.toRect()),
                     ),
               );
             }
@@ -183,6 +181,40 @@ class ReaderDocumentGeometry {
     return null;
   }
 
+  /// Where "Play from here" starts for a selection at [contentOffset], in
+  /// source UTF-16. The shown text decides, as in converter-core's listening
+  /// anchor: a paragraph that cannot be mapped must not move or lose the start.
+  int? playbackOffsetForContentOffset(int contentOffset, String source) {
+    final mapped = sourceOffsetForContentOffset(contentOffset);
+    final shown = <String>[];
+    for (final segment in segments) {
+      if (contentOffset >= segment.start + segment.length) continue;
+      final text = segment.render.text.toPlainText(
+        includeSemanticsLabels: false,
+      );
+      if (_listMarker.hasMatch(text.trim())) continue;
+      shown.add(
+        text.substring((contentOffset - segment.start).clamp(0, text.length)),
+      );
+      if (shown.join(' ').runes.length >= _anchorLength) break;
+    }
+    if (shown.isEmpty) return mapped;
+    final near = mapped ?? source.length;
+    // The following blocks may differ from the source: the touched one alone
+    // is the second try.
+    for (final text in [shown.join(' '), shown.first]) {
+      final found = anchoredSourceOffset(
+        source,
+        String.fromCharCodes(text.runes.take(_anchorLength)),
+        near,
+      );
+      if (found != null) return found;
+    }
+    return mapped;
+  }
+
+  static const _anchorLength = 48;
+
   int? sourceOffsetAt(double top) {
     for (final paragraph in paragraphs) {
       if (!paragraph.render.attached || !paragraph.render.hasSize) continue;
@@ -225,6 +257,36 @@ class ReaderDocumentGeometry {
     }
     return (top, bottom);
   }
+}
+
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// UTF-16 offset of the occurrence of [anchor] in [source] closest to [near].
+/// Only letters and digits are compared, like converter-core: whitespace,
+/// punctuation and soft hyphens differ between the shown and the source text.
+int? anchoredSourceOffset(String source, String anchor, int near) {
+  final wanted = _letterOrDigit.allMatches(anchor).map((m) => m[0]).join();
+  if (wanted.isEmpty) return null;
+  final letters = StringBuffer();
+  final offsets = <int, int>{};
+  for (final match in _letterOrDigit.allMatches(source)) {
+    offsets[letters.length] = match.start;
+    letters.write(match[0]);
+  }
+  final haystack = letters.toString();
+  int? best;
+  for (
+    var at = haystack.indexOf(wanted);
+    at >= 0;
+    at = haystack.indexOf(wanted, at + 1)
+  ) {
+    final offset = offsets[at];
+    if (offset == null) continue;
+    if (best == null || (offset - near).abs() < (best - near).abs()) {
+      best = offset;
+    }
+  }
+  return best;
 }
 
 /// One rendered paragraph's slice of the document's selectable content.
@@ -271,6 +333,7 @@ class MappedReaderParagraph {
     this.start,
   );
   final RenderParagraph render;
+
   /// From the paragraph's own coordinates to the document's.
   final Matrix4 toContent;
   Rect get bounds =>
