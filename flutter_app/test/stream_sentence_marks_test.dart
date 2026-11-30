@@ -94,58 +94,68 @@ void main() {
     expect(live.sourceOffsetAt(const Duration(milliseconds: 276)), 60);
   });
 
-  testWidgets('the EPUB highlight follows the anchored sentence', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    const text =
-        'The first sentence opens the page. The second one follows it. '
-        'The third sentence closes the paragraph.';
-    final fulltext = EbookFulltext.fromJson({
-      'jobId': 'j',
-      'bookTitle': 'T',
-      'bookAuthor': 'A',
-      'chapters': [
-        {'index': 0, 'name': 'Chapter', 'text': text},
-      ],
-    });
-    final player = _AnchoredPlayer()
-      ..currentBookId = 'book'
-      ..duration = const Duration(seconds: 30)
-      ..anchor = text.indexOf('third');
-    addTearDown(player.dispose);
-    await player.setQueue(const [ChapterProgress(index: 0, status: 'running')]);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: InstantReaderView(
-            bookId: 'book',
-            fulltext: fulltext,
-            player: player,
+  for (final (name, text) in [
+    (
+      'the EPUB highlight follows the anchored sentence',
+      'The first sentence opens the page. The second one follows it. '
+          'The third sentence closes the paragraph.',
+    ),
+    (
+      'the EPUB highlight follows a chunk across a heading and paragraphs',
+      'Chapter 1.\nThe second one follows it.\n\n'
+          'The third sentence closes the chapter.',
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fulltext = EbookFulltext.fromJson({
+        'jobId': 'j',
+        'bookTitle': 'T',
+        'bookAuthor': 'A',
+        'chapters': [
+          {'index': 0, 'name': 'Chapter', 'text': text},
+        ],
+      });
+      final player = _AnchoredPlayer()
+        ..currentBookId = 'book'
+        ..duration = const Duration(seconds: 30)
+        ..anchor = text.indexOf('third');
+      addTearDown(player.dispose);
+      await player.setQueue(const [
+        ChapterProgress(index: 0, status: 'running'),
+      ]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: InstantReaderView(
+              bookId: 'book',
+              fulltext: fulltext,
+              player: player,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    await player.play();
-    await player.seek(const Duration(milliseconds: 100));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await player.play();
+      await player.seek(const Duration(milliseconds: 100));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    final sentences = fulltext.chapters.first.splitSentences();
-    String? shown() => tester
-        .widget<ReaderView>(find.byType(ReaderView).first)
-        .currentSentenceId;
-    expect(shown(), sentences[2].id);
+      final sentences = fulltext.chapters.first.splitSentences();
+      String? shown() => tester
+          .widget<ReaderView>(find.byType(ReaderView).first)
+          .currentSentenceId;
+      expect(shown(), sentences[2].id);
 
-    player.anchor = text.indexOf('second');
-    await player.seek(const Duration(milliseconds: 200));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(shown(), sentences[1].id);
-  });
+      player.anchor = text.indexOf('second');
+      await player.seek(const Duration(milliseconds: 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(shown(), sentences[1].id);
+    });
+  }
 }

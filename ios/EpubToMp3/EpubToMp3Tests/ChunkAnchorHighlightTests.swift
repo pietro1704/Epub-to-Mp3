@@ -63,6 +63,21 @@ final class ChunkAnchorHighlightTests: XCTestCase {
                                                        itemSeconds: 1, itemDuration: .nan))
     }
 
+    /// The narration joins blocks with a space; the page separates them with line breaks.
+    func testChunkAcrossAHeadingAndParagraphsCoversThemAll() throws {
+        #if APP_FOUNDATION_HOST_TESTS
+        try XCTSkipIf(ProcessInfo.processInfo.environment["EPUB2MP3_CONVERTER_FFI_DYLIB"] == nil,
+                      "Needs the Rust dylib")
+        #endif
+        let text = "Capítulo 1 Um dia calmo. Outra frase."
+        let rendered = "Capítulo 1\n\nUm dia calmo.\u{2029}Outra frase."
+        let alignment = try XCTUnwrap(SpeechAudioAlignment(tag: tag(sourceOffset: 0,
+            sourceLength: text.unicodeScalars.count)))
+        XCTAssertEqual(ReaderSpokenTextResolver.chunkRange(try XCTUnwrap(alignment.chunk), chapterText: text,
+                                                           renderedText: rendered),
+                       NSRange(location: 0, length: rendered.utf16.count))
+    }
+
     /// Sentence marks: sentences read at uneven speeds are reached when they are heard, and a
     /// missing mark only leaves its neighbours to the estimate.
     func testSentenceMarksPlaceEachMarkedSentenceWithin300Milliseconds() throws {
