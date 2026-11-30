@@ -23,9 +23,15 @@ struct SpeechAudioAlignment: Equatable, Sendable {
     }
     /// Where a streamed chunk starts in the chapter text, in Unicode scalars.
     struct ChunkAnchor: Codable, Equatable, Sendable {
+        /// Where a later sentence of the chunk starts, in chapter scalars and item seconds.
+        struct Mark: Codable, Equatable, Sendable {
+            let sourceOffset: Int
+            let audioStart: Double
+        }
         let version: Int
         let sourceOffset: Int
         let sourceLength: Int
+        var marks: [Mark]? = nil
     }
     let passages: [Passage]
     var chunk: ChunkAnchor? = nil

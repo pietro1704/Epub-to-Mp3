@@ -9,10 +9,11 @@ import XCTest
 /// chunk and advances at that chunk's own speed.
 final class ChunkAnchorHighlightTests: XCTestCase {
     /// A chunk tag as converter-core writes it.
-    private func tag(sourceOffset: Int, sourceLength: Int) -> Data {
+    private func tag(sourceOffset: Int, sourceLength: Int, marks: String? = nil) -> Data {
+        let extra = marks.map { #","marks":[\#($0)]"# } ?? ""
         let payload = Data("epubtomp3.chunk-anchor\0".utf8)
-            + Data(#"{"version":1,"sourceOffset":\#(sourceOffset),"sourceLength":\#(sourceLength)}"#.utf8)
-        var frame = Data("PRIV".utf8) + Data([0, 0, 0, UInt8(payload.count), 0, 0])
+            + Data(#"{"version":1,"sourceOffset":\#(sourceOffset),"sourceLength":\#(sourceLength)\#(extra)}"#.utf8)
+        var frame = Data("PRIV".utf8) + Data([0, 0, UInt8(payload.count >> 8), UInt8(payload.count & 255), 0, 0])
         frame.append(payload)
         let n = frame.count
         return Data([73, 68, 51, 3, 0, 0, UInt8((n >> 21) & 127), UInt8((n >> 14) & 127),
@@ -60,5 +61,49 @@ final class ChunkAnchorHighlightTests: XCTestCase {
         XCTAssertLessThan(worst, 0.3, "worst sentence-start error: \(worst) s")
         XCTAssertNil(ReaderSpokenTextResolver.location(in: NSRange(location: 0, length: 10),
                                                        itemSeconds: 1, itemDuration: .nan))
+    }
+
+    /// Sentence marks: sentences read at uneven speeds are reached when they are heard, and a
+    /// missing mark only leaves its neighbours to the estimate.
+    func testSentenceMarksPlaceEachMarkedSentenceWithin300Milliseconds() throws {
+        #if APP_FOUNDATION_HOST_TESTS
+        try XCTSkipIf(ProcessInfo.processInfo.environment["EPUB2MP3_CONVERTER_FFI_DYLIB"] == nil,
+                      "Needs the Rust dylib")
+        #endif
+        // An accented, astral-plane prefix keeps scalar and UTF-16 offsets apart.
+        let prefix = "Prólogo 𝄞 breve. "
+        let sentences = (0..<8).map { "Frase número \($0) segue calma pelo vale." }
+        let chunk = sentences.joined(separator: " ")
+        let text = prefix + chunk
+        let rendered = "Título\n\n" + text.replacingOccurrences(of: ". ", with: ".\n")
+        // Every other sentence takes three times as long.
+        var starts: [Double] = []
+        var clock = 0.0
+        for index in sentences.indices {
+            starts.append(clock)
+            clock += index.isMultiple(of: 2) ? 9 : 3
+        }
+        let offsets = sentences.map {
+            text.unicodeScalars.distance(from: text.startIndex,
+                                         to: text.range(of: $0)!.lowerBound)
+        }
+        let marked = [1, 2, 3, 5, 6, 7]
+        let marks = marked.map { #"{"sourceOffset":\#(offsets[$0]),"audioStart":\#(starts[$0])}"# }
+            .joined(separator: ",")
+        let alignment = try XCTUnwrap(SpeechAudioAlignment(tag: tag(sourceOffset: offsets[0],
+            sourceLength: chunk.unicodeScalars.count, marks: marks)))
+        let timeline = try XCTUnwrap(ReaderSpokenTextResolver.chunkTimeline(try XCTUnwrap(alignment.chunk),
+            chapterText: text, renderedText: rendered))
+        var worst = 0.0
+        for index in marked {
+            let sentence = (rendered as NSString).range(of: sentences[index])
+            let reached = try XCTUnwrap(stride(from: 0.0, through: clock, by: 0.01).first { seconds in
+                (timeline.location(itemSeconds: seconds, itemDuration: clock) ?? -1) >= sentence.location
+            })
+            worst = max(worst, abs(reached - starts[index]))
+        }
+        XCTAssertLessThan(worst, 0.3, "worst marked sentence-start error: \(worst) s")
+        XCTAssertEqual(timeline.location(itemSeconds: clock + 5, itemDuration: clock),
+                       NSMaxRange(timeline.range) - 1)
     }
 }

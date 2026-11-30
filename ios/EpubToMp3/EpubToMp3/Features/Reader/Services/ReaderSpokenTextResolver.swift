@@ -34,13 +34,69 @@ enum ReaderSpokenTextResolver {
     /// The rendered range of the text a streamed chunk speaks.
     static func chunkRange(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
                            renderedText: String) -> NSRange? {
+        chunkMatch(anchor, chapterText: chapterText, renderedText: renderedText)?.match.range
+    }
+
+    private static func chunkMatch(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
+                                   renderedText: String) -> (text: String, match: NSTextCheckingResult)? {
         let scalars = chapterText.unicodeScalars
         guard anchor.sourceOffset >= 0, anchor.sourceLength > 0, anchor.sourceOffset < scalars.count,
               anchor.sourceLength <= scalars.count - anchor.sourceOffset else { return nil }
         let start = scalars.index(scalars.startIndex, offsetBy: anchor.sourceOffset)
         let end = scalars.index(start, offsetBy: anchor.sourceLength)
-        return match(String(scalars[start..<end]), sourceOffset: anchor.sourceOffset,
-                     chapterText: chapterText, renderedText: renderedText)?.range
+        let text = String(scalars[start..<end])
+        return match(text, sourceOffset: anchor.sourceOffset,
+                     chapterText: chapterText, renderedText: renderedText).map { (text, $0) }
+    }
+
+    /// A streamed chunk on the rendered page.
+    struct ChunkTimeline {
+        let range: NSRange
+        /// Rendered sentence starts with known times, ascending in both.
+        let points: [(location: Int, seconds: Double)]
+
+        /// Even speed between neighbouring known points; the chunk's ends are always known.
+        func location(itemSeconds: Double, itemDuration: Double) -> Int? {
+            guard range.length > 0, itemSeconds.isFinite, itemDuration.isFinite, itemDuration > 0 else { return nil }
+            var from = (location: range.location, seconds: 0.0)
+            var to = (location: NSMaxRange(range), seconds: itemDuration)
+            for point in points where point.seconds < itemDuration {
+                if point.seconds <= itemSeconds { from = point } else { to = point; break }
+            }
+            let span = NSRange(location: from.location, length: to.location - from.location)
+            return ReaderSpokenTextResolver.location(in: span, itemSeconds: itemSeconds - from.seconds,
+                                                     itemDuration: to.seconds - from.seconds)
+        }
+    }
+
+    static func chunkTimeline(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
+                              renderedText: String) -> ChunkTimeline? {
+        guard let found = chunkMatch(anchor, chapterText: chapterText, renderedText: renderedText) else { return nil }
+        // The match has one capture per whitespace-separated token, spelled as in the source.
+        var tokens: [(start: Int, length: Int, rendered: Int)] = []
+        let scalars = found.text.unicodeScalars
+        var index = scalars.startIndex
+        var offset = 0
+        for token in found.text.split(whereSeparator: { $0.isWhitespace }) {
+            offset += scalars.distance(from: index, to: token.startIndex)
+            let length = token.unicodeScalars.count
+            tokens.append((offset, length, found.match.range(at: tokens.count + 1).location))
+            offset += length
+            index = token.endIndex
+        }
+        var points: [(location: Int, seconds: Double)] = []
+        for mark in anchor.marks ?? [] {
+            let relative = mark.sourceOffset - anchor.sourceOffset
+            guard let token = tokens.last(where: { $0.start <= relative }),
+                  relative < token.start + token.length else { continue }
+            let first = scalars.index(scalars.startIndex, offsetBy: token.start)
+            let marked = scalars.index(scalars.startIndex, offsetBy: relative)
+            let location = token.rendered + String(scalars[first..<marked]).utf16.count
+            guard mark.audioStart > (points.last?.seconds ?? 0),
+                  location > (points.last?.location ?? found.match.range.location) else { continue }
+            points.append((location, mark.audioStart))
+        }
+        return ChunkTimeline(range: found.match.range, points: points)
     }
 
     /// An estimate inside a chunk at the speed of its own audio; never a measured word.
