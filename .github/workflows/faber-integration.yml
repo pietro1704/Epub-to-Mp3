@@ -518,7 +518,13 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          export EPUB2MP3_CONVERTER_FFI_DYLIB="$PWD/target/release/libconverter_ffi.dylib"
+          # `swift test` has no rpath for ONNX Runtime: load a copy that names it by path.
+          ffi_copy="$(mktemp -d)/libconverter_ffi.dylib"
+          cp target/release/libconverter_ffi.dylib "$ffi_copy"
+          xcrun install_name_tool -change @rpath/libonnxruntime.dylib \
+            "$PWD/target/onnxruntime-macos-prebuilt/$EXPECTED_ARCH/lib/libonnxruntime.dylib" "$ffi_copy"
+          codesign --force --sign - "$ffi_copy"
+          export EPUB2MP3_CONVERTER_FFI_DYLIB="$ffi_copy"
           mise exec -- sh -c 'xcrun swift test --package-path ios/EpubToMp3 --scratch-path "$APPLE_DERIVED_DATA_PATH/Build/AppFoundation" --filter ChunkAnchorHighlightTests' 2>&1 | tee .reports/tts-preferences/chunk-anchor-test.log
           grep -E "Test Case '.*ChunkAnchorHighlightTests .*' passed" .reports/tts-preferences/chunk-anchor-test.log
       - name: Save Rust build cache on master
