@@ -123,6 +123,11 @@ class AudioPlayerService extends AudioPlayerInterface
       old.source.fail(StateError('Chapter stream replaced'));
     }
     _growingChapters[chapterIndex] = _GrowingChapterEntry(source);
+    source.onReload = () => unawaited(
+      _keepPositionOnReload(source).catchError((Object error) {
+        debugPrint('AudioPlayer: stream reload recovery failed: $error');
+      }),
+    );
   }
 
   @override
@@ -207,7 +212,17 @@ class AudioPlayerService extends AudioPlayerInterface
       }
       _chapterQueueURLs = urls;
       if (ended && firstNew < children.length) {
-        await _player.seek(Duration.zero, index: firstNew);
+        // Android answers a seek only once the target is ready, and a chapter still being
+        // synthesized gets ready only after this queue update returns: do not wait.
+        unawaited(
+          _player.seek(Duration.zero, index: firstNew).catchError((
+            Object error,
+          ) {
+            debugPrint(
+              'AudioPlayer: could not continue to the next chapter: $error',
+            );
+          }),
+        );
         unawaited(_player.play());
       }
       return;
@@ -425,12 +440,38 @@ class AudioPlayerService extends AudioPlayerInterface
     }
     final copy = await _produced(source);
     if (!await _replaceSource(source, copy, _player.position)) return false;
-    unawaited(
-      _followProducedAudio(copy).catchError((Object error) {
-        debugPrint('AudioPlayer: produced audio follow failed: $error');
-      }),
-    );
+    _startFollowing(copy);
     return true;
+  }
+
+  void _startFollowing(AudioSource copy) => unawaited(
+    _followProducedAudio(copy).catchError((Object error) {
+      debugPrint('AudioPlayer: produced audio follow failed: $error');
+    }),
+  );
+
+  /// The platform player is starting the playing stream over: continue from a seekable copy at
+  /// the position it had, which is read before the restart moves it.
+  Future<void> _keepPositionOnReload(GrowingChapterAudioSource live) async {
+    final index = _player.currentIndex;
+    if (index == null ||
+        index >= _player.sequence.length ||
+        !identical(_player.sequence[index], live)) {
+      return;
+    }
+    final position = _player.position;
+    if (position < const Duration(seconds: 1) ||
+        live.hasFailed ||
+        live.chunkCount == 0) {
+      return;
+    }
+    final path = live.completedPath;
+    final copy = path != null
+        ? AudioSource.uri(Uri.file(path))
+        : await _produced(live);
+    if (await _replaceSource(live, copy, position) && path == null) {
+      _startFollowing(copy);
+    }
   }
 
   Future<AudioSource> _produced(GrowingChapterAudioSource live) async {

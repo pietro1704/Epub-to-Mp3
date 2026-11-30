@@ -11,6 +11,10 @@ class MockJustAudioPlatform extends JustAudioPlatform
   static const itemDuration = Duration(seconds: 30);
   final _players = <String, _MockPlayer>{};
 
+  /// Android answers a seek only once the target item is ready to play. While this is set,
+  /// every seek waits for it.
+  Completer<void>? seekGate;
+
   /// The current item plays to its end.
   void finishItem() {
     for (final player in _players.values) {
@@ -20,7 +24,7 @@ class MockJustAudioPlatform extends JustAudioPlatform
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async =>
-      _players[request.id] = _MockPlayer(request.id);
+      _players[request.id] = _MockPlayer(request.id, this);
 
   @override
   Future<DisposePlayerResponse> disposePlayer(
@@ -43,7 +47,9 @@ class MockJustAudioPlatform extends JustAudioPlatform
 }
 
 class _MockPlayer extends AudioPlayerPlatform {
-  _MockPlayer(super.id);
+  _MockPlayer(super.id, this._platform);
+
+  final MockJustAudioPlatform _platform;
 
   final _events = StreamController<PlaybackEventMessage>.broadcast();
   ProcessingStateMessage _state = ProcessingStateMessage.idle;
@@ -107,6 +113,7 @@ class _MockPlayer extends AudioPlayerPlatform {
     _position = request.position ?? Duration.zero;
     _index = request.index ?? _index;
     _emit();
+    await _platform.seekGate?.future;
     return SeekResponse();
   }
 
