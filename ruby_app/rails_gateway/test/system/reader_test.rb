@@ -1,10 +1,15 @@
 require "application_system_test_case"
+require "tmpdir"
 
 class ReaderSystemTest < ApplicationSystemTestCase
   # The first PDF of a run also loads pdf.js and its worker, and tests run in random order.
   FIRST_PDF_WAIT = 15
 
   CONTRACT = JSON.parse(Rails.root.join("test/fixtures/reader_contract.json").read).freeze
+
+  teardown do
+    Array(@pdf_fixture_directories).each { |directory| FileUtils.remove_entry(directory) }
+  end
 
   test "a queued sample opens inline and moves into a modal without replacing its content" do
     visit root_path
@@ -520,7 +525,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     flunk "the PDF reader did not become ready: #{stopped.inspect}"
   end
 
-  # Synthetic two-page PDF, written per run because the repository ignores *.pdf.
+  # Chromium can read an attached file later, so each fixture needs its own path.
   def two_page_pdf(box: "0 0 300 200")
     objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
@@ -539,7 +544,9 @@ class ReaderSystemTest < ApplicationSystemTestCase
     body << "xref\n0 #{objects.size + 1}\n0000000000 65535 f \n"
     offsets.each { |offset| body << format("%010d 00000 n \n", offset) }
     body << "trailer\n<< /Size #{objects.size + 1} /Root 1 0 R >>\nstartxref\n#{xref}\n%%EOF\n"
-    Rails.root.join("tmp/two_pages.pdf").tap { |path| File.binwrite(path, body) }
+    directory = Dir.mktmpdir("reader-pdf-", Rails.root.join("tmp"))
+    (@pdf_fixture_directories ||= []) << directory
+    File.join(directory, "two_pages.pdf").tap { |path| File.binwrite(path, body) }
   end
 
   def pdf_text_stream(text)
