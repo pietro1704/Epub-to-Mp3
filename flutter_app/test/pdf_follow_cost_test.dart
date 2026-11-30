@@ -3,7 +3,8 @@ import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Following narration asks the map for the page and the sentence on the UI isolate for every
-// audio position. The bound is a generous guard (JIT), far above the indexed cost.
+// audio position. The cost is compared with one copy of the chapter on the same machine, so the
+// guard does not depend on its speed.
 void main() {
   test('following a 1,000-page PDF stays cheap', () {
     final pages = [
@@ -19,7 +20,12 @@ void main() {
     ], pages);
     final at = text.length - 2000;
 
-    final clock = Stopwatch()..start();
+    var clock = Stopwatch()..start();
+    for (var i = 0; i < 20; i++) {
+      expect(text.runes.toList(), isNotEmpty);
+    }
+    final copy = clock.elapsedMicroseconds / 20 / 1000;
+    clock = Stopwatch()..start();
     for (var tick = 0; tick < 100; tick++) {
       expect(map.pageAt(chapterPosition: 0, scalarOffset: at), 998);
       expect(
@@ -29,7 +35,7 @@ void main() {
     }
     final perTick = clock.elapsedMicroseconds / 100 / 1000;
     // ignore: avoid_print
-    print('TIMING follow=$perTick ms/position');
-    expect(perTick, lessThan(5));
+    print('TIMING follow=$perTick ms/position copy=$copy ms');
+    expect(perTick, lessThan(copy / 20));
   });
 }
