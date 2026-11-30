@@ -57,8 +57,39 @@ final class ReaderSavedHighlightsTests: XCTestCase {
         let expected = Double("😀 First   repeated text.\n\nSecond  ".unicodeScalars.count) / Double(source.unicodeScalars.count)
         XCTAssertEqual(try XCTUnwrap(ReaderSavedHighlights.playbackRatio(selection: selection,
             rendered: rendered, source: source)), expected, accuracy: 0.0000001)
-        XCTAssertNil(ReaderSavedHighlights.playbackRatio(selection: NSRange(location: 0, length: 6),
-            rendered: "repeat", source: "repeat repeat"))
+        // An ambiguous selection still plays, from the occurrence closest to the same relative position.
+        XCTAssertEqual(try XCTUnwrap(ReaderSavedHighlights.playbackRatio(selection: NSRange(location: 0, length: 6),
+            rendered: "repeat", source: "repeat repeat")), 0, accuracy: 0.0000001)
+    }
+
+    /// IOS-PLAY-FROM-HERE-IGNORED: the displayed chapter and the extracted source differ in real books
+    /// (character references, list bullets, table cells). Play from here must still find the selected word.
+    @MainActor
+    func testPlayFromHereFindsTheWordWhenTheDisplayedTextDiffersFromTheExtractedSource() throws {
+        let blocks = [
+            "numeric character reference": "<p>The gardener&#8217;s lantern glowed. A lantern waited.</p>",
+            "named character reference": "<p>Caf&eacute; lantern glowed. A lantern waited.</p>",
+            "list": "<ul><li>First lantern glowed.</li><li>A lantern waited.</li></ul>",
+            "table": "<table><tr><td>First lantern</td><td>A lantern waited.</td></tr></table>",
+        ]
+        let suite = "play-from-here-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = ReaderTextSettings(settings: AppSettings(defaults: defaults))
+        for (label, block) in blocks {
+            let html = "<html><body><p>An opening line.</p>\(block)<p>A closing line.</p></body></html>"
+            let source = EpubFallbackText.stripHTML(html).trimmingCharacters(in: .whitespacesAndNewlines)
+            let output = try XCTUnwrap(EpubHtmlRenderer.render(html: html, css: nil, textSettings: settings))
+            let rendered = NSAttributedString(output).string
+            // The second "lantern": the word alone is ambiguous.
+            let selection = (rendered as NSString).range(of: "lantern", options: .backwards)
+            let ratio = ReaderSavedHighlights.playbackRatio(selection: selection, rendered: rendered, source: source)
+            XCTAssertNotNil(ratio, "\(label): Play from here must never be ignored")
+            guard let ratio else { continue }
+            let offset = Int((ratio * Double(source.unicodeScalars.count)).rounded(.down))
+            let tail = String(String.UnicodeScalarView(source.unicodeScalars.dropFirst(offset)))
+            XCTAssertTrue(tail.hasPrefix("lantern waited"), "\(label): started at \(tail.prefix(30))")
+        }
     }
 
     private func mark(start: Int, end: Int, text: String) -> Bookmark {
