@@ -38,7 +38,7 @@ pub fn infer(
     noise_w: f32,
     speaker_id: i64,
     cancelled: &(dyn Fn() -> bool + Sync),
-) -> PiperResult<Vec<f32>> {
+) -> PiperResult<(Vec<f32>, Option<Vec<f32>>)> {
     let ids = phonemes_to_ids(config, phonemes);
     let input_len = ids.len();
     let input = Array2::<i64>::from_shape_vec((1, input_len), ids).unwrap();
@@ -100,5 +100,11 @@ pub fn infer(
         .try_extract_tensor::<f32>()
         .map_err(|e| PiperError::InferenceError(format!("Failed to extract output: {}", e)))?;
 
-    Ok(audio.to_vec())
+    // The second output exists only when the duration node was exposed at load.
+    let durations = (outputs.len() > 1)
+        .then(|| outputs[1].try_extract_tensor::<f32>().ok())
+        .flatten()
+        .map(|(_, frames)| frames.to_vec());
+
+    Ok((audio.to_vec(), durations))
 }

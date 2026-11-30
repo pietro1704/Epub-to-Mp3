@@ -41,6 +41,16 @@ Only streamed chunks carry it: cached segments, chapter files and exports do not
 has no anchor. Clients without measured words estimate inside the chunk, restarting at each one;
 without an anchor they keep the chapter estimate. An anchor never identifies a spoken word.
 
+Additive in version 1, the same frame may carry sentence marks:
+`"marks":[{"sourceOffset":55,"audioStart":2.31}]`. Each entry is where a sentence after the chunk's
+first one starts: the Unicode scalar offset in the chapter text, inside the chunk, and the seconds
+into this chunk's decoded stream (encoder delay, trimmed silence and joined passages included). Both
+values ascend strictly. The chunk start itself is implicit. The field is omitted when there is
+nothing to say, and the reader drops an invalid list while keeping the anchor. Marks are predicted
+from the voice's phoneme durations, so a sentence may be missing: clients estimate between the known
+points. Piper voices without the duration node, other engines and audio cached before this field have
+no marks. They are sentence starts, not word timings.
+
 ## Explicit options
 
 Existing conversion symbols retain their signatures and Edge defaults. Explicit

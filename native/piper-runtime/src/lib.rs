@@ -234,13 +234,13 @@ fn synthesize_cancellable_inner(
         let piper = runtime
             .as_mut()
             .ok_or_else(|| "Piper inference runtime is not initialized".to_owned())?;
-        let (samples, sample_rate) = piper
-            .create_cancellable(text, false, None, None, None, None, cancelled)
+        let (samples, sample_rate, marks) = piper
+            .create_marked(text, false, None, None, None, None, cancelled)
             .map_err(|error| error.to_string())?;
         if cancelled() {
             return Err("Piper synthesis cancelled".into());
         }
-        return write_wav(output, &samples, sample_rate);
+        return write_wav(output, &samples, sample_rate, &marks);
     }
     #[cfg(not(feature = "piper-inference"))]
     {
@@ -266,7 +266,12 @@ pub extern "C" fn piper_runtime_shutdown() {
 }
 
 #[cfg(feature = "piper-inference")]
-fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), String> {
+fn write_wav(
+    path: &Path,
+    samples: &[f32],
+    sample_rate: u32,
+    marks: &[(usize, f64)],
+) -> Result<(), String> {
     if samples.is_empty() || sample_rate == 0 {
         return Err("Piper returned empty audio".to_owned());
     }
@@ -291,7 +296,30 @@ fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), Strin
     for sample in pcm {
         bytes.extend_from_slice(&sample.to_le_bytes());
     }
+    append_sentence_marks(&mut bytes, marks);
     fs::write(path, bytes).map_err(|error| format!("Cannot write Piper WAV: {error}"))
+}
+
+/// A private `pmrk` RIFF chunk, which WAV readers skip: the text offset and time where each
+/// later sentence starts.
+#[cfg(feature = "piper-inference")]
+fn append_sentence_marks(bytes: &mut Vec<u8>, marks: &[(usize, f64)]) {
+    if marks.is_empty() {
+        return;
+    }
+    let entries: Vec<_> = marks
+        .iter()
+        .map(|(offset, start)| serde_json::json!({"textOffset": offset, "audioStart": start}))
+        .collect();
+    let json = serde_json::Value::from(entries).to_string().into_bytes();
+    bytes.extend_from_slice(b"pmrk");
+    bytes.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&json);
+    if json.len() % 2 != 0 {
+        bytes.push(0);
+    }
+    let riff = (bytes.len() - 8) as u32;
+    bytes[4..8].copy_from_slice(&riff.to_le_bytes());
 }
 
 #[cfg(test)]
