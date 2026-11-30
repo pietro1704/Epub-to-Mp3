@@ -89,7 +89,10 @@ final class PDFBatchDeviceUITests: XCTestCase {
         XCTAssertTrue(wait(timeout: 10) { !remaining.label.contains("--") && remaining.label != "0:00" },
                       "The chapter needs a duration, got \(remaining.label)")
         let first = elapsed.label
-        XCTAssertTrue(wait(timeout: 10) { elapsed.label != first }, "The chapter clock must advance")
+        let advanced = wait(timeout: 10) { elapsed.label != first }
+        let transport = app.buttons["fullPlayer.playPause"].firstMatch.label
+        XCTAssertTrue(advanced, "The chapter clock must advance: elapsed \(elapsed.label), "
+            + "remaining \(remaining.label), transport button \(transport)")
         capture("pdf-player-title-and-progress")
         tap(app.buttons["fullPlayer.close"].firstMatch)
 
@@ -172,7 +175,9 @@ final class PDFBatchDeviceUITests: XCTestCase {
             textPage(["* * * * * * * *", "Chapter One",
                       "A quiet lantern shines over the river.",
                       "The second sentence follows the first one.",
-                      "A third sentence closes this short page."]),
+                      "A third sentence closes this short page."]
+                // Keeps the narration running while the test samples the highlight and then reads the clock.
+                + (1...12).map { "Boat number \($0) drifts slowly past the old stone bridge." }),
             textPage(["The story continues on the next page.",
                       "Another sentence keeps the narration going."]),
             "<< /Title (\(bookTitle)) >>"
