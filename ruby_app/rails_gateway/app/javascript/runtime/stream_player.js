@@ -110,8 +110,46 @@ export class StreamPlayer {
     this.render()
   }
 
-  async select(chapter, segment, steer, advancing = false) {
+  // Replays audio that already exists: it never calls listenFrom, so synthesis keeps running.
+  // Requests are serialised, so quick presses add up.
+  rewind(seconds = 15) {
+    const step = () => this.rewindBy(seconds)
+    this.rewinding = (this.rewinding ?? Promise.resolve()).then(step, step)
+    return this.rewinding
+  }
+
+  async rewindBy(seconds) {
+    if (!this.hasCurrentAudio()) return
+    let offset = this.audio.currentTime - seconds
+    if (offset >= 0) { this.audio.currentTime = offset; return }
+    const { generation, jobId } = this
+    let { chapter, segment, chunks } = this
+    while (offset < 0) {
+      let owner = chapter, list = chunks
+      let previous = list.find(entry => entry.index === segment - 1)
+      if (segment === 0) {
+        const index = this.chapters.findIndex(entry => entry.index === chapter)
+        const before = this.chapters[index - 1]
+        if (!before) break
+        owner = before.index
+        try { list = (await this.client.getChapterManifest(jobId, owner))?.chunks ?? [] } catch { break }
+        if (generation !== this.generation) return
+        previous = list.at(-1)
+      }
+      if (!previous?.url || !Number.isFinite(previous.durationSeconds)) break
+      chapter = owner
+      chunks = list
+      segment = previous.index
+      offset += previous.durationSeconds
+    }
+    offset = Math.max(0, offset)
+    if (chapter === this.chapter && segment === this.segment) { this.audio.currentTime = offset; return }
+    await this.select(chapter, segment, false, false, { offset, paused: Boolean(this.audio.paused) })
+  }
+
+  async select(chapter, segment, steer, advancing = false, resume = null) {
     this.resetSegment()
+    this.resume = resume
     const generation = this.generation
     this.chapter = chapter
     this.segment = segment
@@ -163,7 +201,11 @@ export class StreamPlayer {
       this.audio.src = chunk.url
       this.audio.playbackRate = this.rate
       this.latency.record(this.playJourney, "audio_queued")
+      const resume = this.resume
+      this.resume = null
+      if (resume) this.audio.currentTime = resume.offset
       this.render()
+      if (resume?.paused) return
       try {
         await this.audio.play()
       } catch (error) {

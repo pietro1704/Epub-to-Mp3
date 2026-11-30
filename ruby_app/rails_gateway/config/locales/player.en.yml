@@ -6,6 +6,7 @@ en:
     next: Next chapter
     jump: Jump to
     speed: Speed
+    rewind: Back 15 s
     stop: Stop
     waiting: Waiting for the next segment…
     segment: Segment
