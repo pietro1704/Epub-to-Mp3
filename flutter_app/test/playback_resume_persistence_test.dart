@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
+
 import 'support/fake_audio_player_service.dart';
+
 import 'package:flutter_app/services/playback/playback_resume_persistence.dart';
 import 'package:flutter_app/services/storage/resume_store.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -101,6 +103,38 @@ void main() {
       seconds: 120.0,
     ));
   });
+
+  test(
+    'a newly opened book never takes the position of the queued book',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final player = FakeAudioPlayerService();
+      await player.setQueue(const [
+        ChapterProgress(index: 0, name: 'Page 1', status: 'completed'),
+        ChapterProgress(index: 1, name: 'Page 2', status: 'completed'),
+        ChapterProgress(index: 2, name: 'Page 3', status: 'completed'),
+      ]);
+      player.currentBookId = 'pdf';
+      await player.seek(const Duration(seconds: 3), index: 2);
+      final persistence = PlaybackResumePersistence(
+        player: player,
+        preferences: preferences,
+        bookId: () => 'epub',
+      );
+      addTearDown(player.dispose);
+      addTearDown(persistence.dispose);
+
+      persistence.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ResumeStore(preferences).loadBookPosition('epub'), isNull);
+      expect(ResumeStore(preferences).loadBookPosition('pdf'), (
+        chapter: 2,
+        seconds: 3.0,
+      ));
+    },
+  );
 
   test('persists the active playback chapter and position', () async {
     SharedPreferences.setMockInitialValues({});
