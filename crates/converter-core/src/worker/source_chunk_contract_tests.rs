@@ -284,7 +284,17 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
     let info = rusty_mp3::header::FrameHeader::parse(original[id3..id3 + 4].try_into().unwrap())
         .unwrap()
         .frame_size();
-    assert_eq!(original.len(), chunks[..2].concat().len() + 2 * info);
+    // The streamed copy also carries its chunk anchor: one frame header, owner and JSON.
+    let anchors: usize = chunks[..2]
+        .iter()
+        .map(|chunk| {
+            10 + b"epubtomp3.chunk-anchor\0".len() + crate::chunk_anchor_json(chunk).unwrap().len()
+        })
+        .sum();
+    assert_eq!(
+        original.len() + anchors,
+        chunks[..2].concat().len() + 2 * info
+    );
     assert_eq!(chunks[..2], chunks[2..]);
     // Same speech for both segments: they differ only by the pause after each. The title
     // gets the heading pause and the body, which ends the chapter, the chapter-end pause.

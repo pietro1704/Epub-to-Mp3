@@ -28,6 +28,19 @@ Build and verify physical-iOS artifacts through `converter-ffi:ios-device` and
 `converter-ffi:ios-device:verify`. Device runs use `docs/device-benchmark.md`;
 `apple:foundation:ffi:test` tests the real host Rust dylib with native XCTest.
 
+## Playback chunk anchor
+
+`converter_chunk_anchor_json_v1(const uint8_t *tag, size_t len)` takes the whole leading ID3 tag of a
+streamed playback chunk and returns an owned string (free with `converter_string_free`) or null, with
+no stored error, when there is no valid anchor:
+`{"version":1,"sourceOffset":42,"sourceLength":17}`. Both values count Unicode scalars of the chapter
+text: where the chunk starts and how much it speaks. The chunk's duration is its own audio duration;
+the audio callback and chunk events are unchanged. The anchor is a private `PRIV` frame (owner
+`epubtomp3.chunk-anchor`), separate from the word-timing frame, which decoders and players skip.
+Only streamed chunks carry it: cached segments, chapter files and exports do not. A narrated footnote
+has no anchor. Clients without measured words estimate inside the chunk, restarting at each one;
+without an anchor they keep the chapter estimate. An anchor never identifies a spoken word.
+
 ## Explicit options
 
 Existing conversion symbols retain their signatures and Edge defaults. Explicit
