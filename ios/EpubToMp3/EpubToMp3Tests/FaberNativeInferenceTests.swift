@@ -147,6 +147,10 @@ final class FaberNativeInferenceTests: XCTestCase {
         for key in keys { standard.removeObject(forKey: key) }
         widget?.set("", forKey: "currentlyPlayingBookId")
         let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let playerState = {
+            "playing=\(player.isPlaying) position=\(player.positionSeconds) chapter=\(player.currentChapterIndex) "
+                + "seeking=\(player.isSeeking) speechFallback=\(player.isUsingSpeechFallback)"
+        }
         defer {
             player.stop()
             for (key, value) in zip(keys, saved) { standard.set(value, forKey: key) }
@@ -178,14 +182,14 @@ final class FaberNativeInferenceTests: XCTestCase {
             window.rootViewController = nil
             previousWindow?.makeKeyAndVisible()
         }
-        try await waitForPlayback {
+        try await waitForPlayback("window-visible", state: playerState) {
             window.isKeyWindow && !window.isHidden && scene.activationState == .foregroundActive
                 && window.bounds.width > 0 && window.bounds.height > 0
         }
         #endif
 
         player.resume()
-        try await waitForPlayback { player.isPlaying && player.positionSeconds > 0.1 }
+        try await waitForPlayback("first-play", state: playerState) { player.isPlaying && player.positionSeconds > 0.1 }
         XCTAssertEqual(player.snapshot?.jobId, snapshot.jobId)
         XCTAssertFalse(player.isUsingSpeechFallback, "Generated Faber MP3s must use the real audio transport.")
         #if os(iOS)
@@ -214,7 +218,7 @@ final class FaberNativeInferenceTests: XCTestCase {
         #else
         player.nextChapter()
         #endif
-        try await waitForPlayback { player.currentChapterIndex == 1 && !player.isSeeking }
+        try await waitForPlayback("next-chapter", state: playerState) { player.currentChapterIndex == 1 && !player.isSeeking }
         let nextPreservedPause = !player.isPlaying
         XCTAssertFalse(player.isPlaying, "Next generated chapter must preserve explicit pause.")
         #if os(iOS)
@@ -222,12 +226,12 @@ final class FaberNativeInferenceTests: XCTestCase {
         #else
         player.previousChapter()
         #endif
-        try await waitForPlayback { player.currentChapterIndex == 0 && !player.isSeeking }
+        try await waitForPlayback("previous-chapter", state: playerState) { player.currentChapterIndex == 0 && !player.isSeeking }
         let previousPreservedPause = !player.isPlaying
         XCTAssertFalse(player.isPlaying, "Previous generated chapter must preserve explicit pause.")
         let beforeResume = player.positionSeconds
         player.resume()
-        try await waitForPlayback { player.isPlaying && player.positionSeconds > beforeResume + 0.1 }
+        try await waitForPlayback("resume", state: playerState) { player.isPlaying && player.positionSeconds > beforeResume + 0.1 }
         player.pause()
         let evidence = XCTAttachment(string: "jobID=\(snapshot.jobId); engine=\(snapshot.engine ?? ""); model=\(snapshot.voice ?? ""); pausedPosition=\(paused); resumedPosition=\(player.positionSeconds); chapters=\(snapshot.playableChapters.count); playing=\(player.isPlaying)")
         evidence.name = "faber-generated-audio-transport-evidence"
@@ -237,12 +241,16 @@ final class FaberNativeInferenceTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForPlayback(_ predicate: () -> Bool) async throws {
-        let deadline = ProcessInfo.processInfo.systemUptime + 15
-        while !predicate(), ProcessInfo.processInfo.systemUptime < deadline {
+    private func waitForPlayback(_ label: String, state: () -> String, until predicate: () -> Bool) async throws {
+        let start = ProcessInfo.processInfo.systemUptime
+        while !predicate(), ProcessInfo.processInfo.systemUptime < start + 15 {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        XCTAssertTrue(predicate(), "Generated-audio transport must settle within 15 seconds.")
+        let settled = predicate()
+        let seconds = String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start)
+        let report = "wait=\(label) seconds=\(seconds) settled=\(settled) \(state())"
+        print("FABER_PLAYER_WAIT \(report)")
+        XCTAssertTrue(settled, "Generated-audio transport must settle within 15 seconds: \(report)")
         if !predicate() {
             throw NSError(domain: "FaberNativeInferenceTests", code: 3,
                           userInfo: [NSLocalizedDescriptionKey: "Generated-audio playback did not settle."])
