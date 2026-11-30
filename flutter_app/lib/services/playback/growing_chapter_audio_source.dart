@@ -19,6 +19,11 @@ class GrowingChapterAudioSource extends StreamAudioSource {
 
   bool get isComplete => _closed;
 
+  /// Called when the player asks for a stream it already opened from the first byte again. A live
+  /// stream cannot be resumed, so the player starts it over and loses its position.
+  void Function()? onReload;
+  bool _served = false;
+
   /// Synthesis stopped before the chapter finished (cancelled or failed): it cannot be played.
   bool get hasFailed => _failure != null;
   Future<void> get finished => _finished.future;
@@ -86,6 +91,10 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     // just_audio's proxy requires known lengths for range responses.
     if (start != null && start > 0 || end != null) await waitForSeek();
     final offset = start ?? 0;
+    if (offset == 0 && end == null) {
+      if (_served) onReload?.call();
+      _served = true;
+    }
     if (offset < 0 || end != null && end < offset) {
       throw RangeError('Invalid audio range');
     }
