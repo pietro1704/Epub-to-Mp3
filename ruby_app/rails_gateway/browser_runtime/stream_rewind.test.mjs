@@ -15,8 +15,12 @@ async function playing({ currentTime, segment = 1, chapter = 1, paused = false }
     listenFrom: async (...args) => { steered.push(args) }, playbackFeedback: async () => {},
   }
   let plays = 0
+  // As in a browser, currentSrc follows src only after the current task.
+  let selected = "", assigned = ""
   const audio = {
-    currentTime: 0, duration: 10, src: "", paused: false, get currentSrc() { return this.src },
+    currentTime: 0, duration: 10, paused: false, get currentSrc() { return selected },
+    get src() { return assigned },
+    set src(value) { assigned = value; setImmediate(() => { selected = assigned; if (assigned) this.onselected?.() }) },
     hasAttribute() { return Boolean(this.src) }, removeAttribute() { this.src = "" }, load() {},
     pause() { this.paused = true }, async play() { this.paused = false; plays++ },
   }
@@ -25,6 +29,7 @@ async function playing({ currentTime, segment = 1, chapter = 1, paused = false }
   player.update("job", { state: "running", chapterProgress: [ 0, 1 ].map(index => ({ index, status: "completed", name: `Page ${index + 1}` })) })
   player.started = true
   await player.select(chapter, segment, false)
+  await settled()
   audio.currentTime = currentTime
   audio.paused = paused
   return { player, audio, steered, published, plays: () => plays }
@@ -84,6 +89,7 @@ test("the announced segment and the player's chapter label name the same chapter
 test("a paused rewind into another segment announces it, so the highlight follows the label", async () => {
   const { player, published } = await playing({ currentTime: 4, paused: true })
   await player.rewind(15)
+  await settled()
   await settled()
   assert.equal(published.at(-1)?.chapterIndex, player.chapter)
   assert.equal(published.at(-1)?.segmentText, "Chapter 0 part 2.")
