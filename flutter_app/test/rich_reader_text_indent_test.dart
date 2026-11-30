@@ -47,6 +47,8 @@ Future<void> _pump(WidgetTester tester, String html, String css) async {
             foreground: Colors.black,
             bodyStyle: const TextStyle(fontSize: 20, height: 1.6),
             headingStyle: const TextStyle(fontSize: 24),
+            // The text is selectable only when it can be played from.
+            onPlayFromHere: (_) {},
           ),
         ),
       ),
