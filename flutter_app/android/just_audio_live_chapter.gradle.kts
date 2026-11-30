@@ -46,8 +46,9 @@ abstract class PatchLiveChapterReadTimeout : DefaultTask() {
             |        if (source != null && "http".equals(source.getScheme())
             |                && "127.0.0.1".equals(source.getHost())
             |                && source.getPath() != null && source.getPath().startsWith("/epubtomp3-live/")) {
-            |            // An in-progress synthesis can spend over 8s between writes.
-            |            httpDataSourceFactory.setReadTimeoutMs(60_000);
+            |            // A slow chunk can take minutes between writes. A failed synthesis
+            |            // closes the response, so errors do not wait for this timeout.
+            |            httpDataSourceFactory.setReadTimeoutMs(600_000);
             |        }
             """.trimMargin(),
         )

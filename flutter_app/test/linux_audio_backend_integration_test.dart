@@ -84,16 +84,11 @@ Future<File> growingMp3Fixture(Directory directory) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'native decoder keeps reading across a 21.5 second chapter synthesis gap',
+    'native decoder keeps reading across a 65 second chapter synthesis gap',
     () async {
-      if (Platform.isWindows) {
-        initializeDesktopAudioBackend(TargetPlatform.windows);
-      } else {
-        // Exercise the Windows network timeout on the host decoder.
-        JustAudioMediaKit.ensureInitialized(
-          networkTimeout: const Duration(seconds: 60),
-        );
-      }
+      initializeDesktopAudioBackend(
+        Platform.isWindows ? TargetPlatform.windows : TargetPlatform.linux,
+      );
       final directory = await Directory.systemTemp.createTemp('epub-slow-');
       final player = AudioPlayerService();
       final source = _ObservedGrowingSource();
@@ -116,7 +111,7 @@ void main() {
       final playback = player.play();
       await source.firstRequest.future.timeout(const Duration(seconds: 10));
       final deliveryDelay = Future<void>.delayed(
-        const Duration(milliseconds: 21500),
+        const Duration(seconds: 65),
       );
       await eventually(() => player.isPlaying && player.positionSeconds > 0.2);
       await deliveryDelay;
@@ -134,7 +129,7 @@ void main() {
       await player.pause();
       await playback;
     },
-    timeout: const Timeout(Duration(seconds: 60)),
+    timeout: const Timeout(Duration(seconds: 150)),
     skip:
         !(Platform.isLinux || Platform.isWindows) ||
         !const bool.fromEnvironment('EPUB2MP3_NATIVE_DECODER'),
