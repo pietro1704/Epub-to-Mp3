@@ -126,10 +126,10 @@ class MainActivity : AudioServiceActivity() {
 
     internal fun conversionOptions(raw: String?): String = NativeTtsOptions.prepare(applicationContext, raw)
 
-    external fun nativeConvertWithOptions(inputPath: String, outputPath: String, chapterStart: Int, chapterEnd: Int, optionsJson: String, streaming: Boolean, textOffset: Int): String?
+    external fun nativeConvertWithOptions(inputPath: String, outputPath: String, chapterStart: Int, chapterEnd: Int, optionsJson: String, streaming: Boolean, textOffset: Int, perFile: Boolean): String?
     external fun nativePiperSynthesizeWithOptions(text: String, output: String, optionsJson: String): Boolean
     external fun nativeVoiceAudition(request: String, optionsJson: String, text: String, output: String): Boolean
-    external fun nativeParse(inputPath: String): String?
+    external fun nativeParse(inputPath: String, perFile: Boolean): String?
     external fun nativeLibraryMetadata(inputPath: String): String?
     external fun nativeLibraryShelf(request: String): String?
     external fun nativeChapterNames(path: String, index: String?, name: String?): String?

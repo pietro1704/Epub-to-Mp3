@@ -12,3 +12,9 @@ include!("android_jni/conversion_entrypoints.rs");
 include!("android_jni/model_catalog_entrypoints.rs");
 include!("android_jni/model_installation_entrypoints.rs");
 include!("android_jni/background_pacing_entrypoints.rs");
+
+#[cfg(test)]
+mod per_file_session_tests {
+    use super::*;
+    include!("ffi_tests/android_per_file_session_tests.rs");
+}
