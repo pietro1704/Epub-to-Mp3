@@ -1,18 +1,154 @@
 # Changelog
 
+## [0.20.0] — 2026-11-30
+
+### Bug Fixes
+
+- Isolate synthetic PDF uploads in parallel system tests (#2032) ([b1b57ab](https://github.com/pietro1704/Epub-to-Mp3/commit/b1b57abfe6f3c9108dc9b80c826ad309a8b8f2bd))
+- Fit every PDF page to the same width; PDF chapters on the fixture runtime (#2031) ([b84baf3](https://github.com/pietro1704/Epub-to-Mp3/commit/b84baf326b1b81a0187b8a8060f9f044a68a2d91))
+- The PDF highlight covers the printed text (#2030) ([df63c30](https://github.com/pietro1704/Epub-to-Mp3/commit/df63c3081274f0869d8c481c7dfab67fee360029))
+- Highlight spoken segments that cross blocks (#2029) ([ed1666f](https://github.com/pietro1704/Epub-to-Mp3/commit/ed1666faba37266fe8059b95b45df7aca3b1b18b))
+- Apply rare selectors and !important to paragraph layout (#2025) ([1457638](https://github.com/pietro1704/Epub-to-Mp3/commit/14576385353c3a96748ea05a67609558720d2d4d))
+- Match rare paragraph selectors and honour !important (#2024) ([2f3b567](https://github.com/pietro1704/Epub-to-Mp3/commit/2f3b5674667217d0c5c66c6f9a09972242e4cc70))
+- Apply id selectors to paragraph layout (#2022) ([5147b0f](https://github.com/pietro1704/Epub-to-Mp3/commit/5147b0f3bdfddfa7021be9bda3ea41bd7e8d2e50))
+- Match sibling and first-child paragraph selectors (#2021) ([751d34e](https://github.com/pietro1704/Epub-to-Mp3/commit/751d34e78a02e64542ffc7567ccc9fccab8fe8c3))
+- Apply sibling and first-child selectors to paragraph layout (#2019) ([430ce84](https://github.com/pietro1704/Epub-to-Mp3/commit/430ce84f3b2aec5e7db960ebea5ca2d8a9ec6a13))
+- Strip mid-stream ID3 tags from a live chapter (#2020) ([01e03f0](https://github.com/pietro1704/Epub-to-Mp3/commit/01e03f043456317d7fdf39567df4339fe2efe591))
+- Apply right margins and left padding to paragraph layout (#2018) ([fb5b3a2](https://github.com/pietro1704/Epub-to-Mp3/commit/fb5b3a299d48058219dcb374f5b52dccc4ea6cdf))
+- Apply descendant selectors to paragraph layout (#2015) ([fdc601c](https://github.com/pietro1704/Epub-to-Mp3/commit/fdc601cbd76a7c132e7b3739bf9ebf8e62ff59dc))
+- Indent through selectors rooted at body (#2016) ([e1d24aa](https://github.com/pietro1704/Epub-to-Mp3/commit/e1d24aa75bb242a742eb8003f9f37f7cba8e5bac))
+- Keep small capitals asked for through the font shorthand (#2014) ([7854317](https://github.com/pietro1704/Epub-to-Mp3/commit/78543175cd0ae279eff671fd9fe8fd1a9433b0a1))
+- Keep small capitals asked for through the font shorthand (#2012) ([473d83f](https://github.com/pietro1704/Epub-to-Mp3/commit/473d83f295a3cb2c32b7d050984f4339ead55d36))
+- Resume from the streamed chunk anchors (#2004) ([6afe901](https://github.com/pietro1704/Epub-to-Mp3/commit/6afe9015adef116456c319ba4aa7c198defa04c5))
+- Wait for synthesis gaps in live chapters (#2002) ([d0072f4](https://github.com/pietro1704/Epub-to-Mp3/commit/d0072f447e0b622b3636211f79e397a58663c64a))
+- Anchor the estimated highlight to each streamed chunk (#1999) ([f5a540e](https://github.com/pietro1704/Epub-to-Mp3/commit/f5a540eb15dbccf45dee76ee6b8b0b9e5e192677))
+- Retain the PDF sentence when a measured word cannot be placed (#2000) ([51af342](https://github.com/pietro1704/Epub-to-Mp3/commit/51af342f32f5653446fa4eff7bcd4afa131af062))
+- End the response of a live chapter (#1998) ([c660834](https://github.com/pietro1704/Epub-to-Mp3/commit/c660834923e4996ea818f201c4a8747ca9516c42))
+- Keep prefetched work when playback advances to the next chapter (#1997) ([edaac67](https://github.com/pietro1704/Epub-to-Mp3/commit/edaac676cb25dea40c2280f3015a3ced4d9f2e44))
+- Write the playback position at most once a second (#1996) ([a435d3b](https://github.com/pietro1704/Epub-to-Mp3/commit/a435d3ba22bee92b299e6a24f27dec6bd5f0c10d))
+- Render publisher text-indent in EPUB chapters (#1994) ([c8a8621](https://github.com/pietro1704/Epub-to-Mp3/commit/c8a8621cccbb212167e4f972295f25e7bd635e07))
+- A reload of the live stream keeps the listening position (#1995) ([6143bb9](https://github.com/pietro1704/Epub-to-Mp3/commit/6143bb907a3b0d984f3c8dacc8c7309dcf060db1))
+- Follow a chapter that is still being synthesized (#1993) ([09663fc](https://github.com/pietro1704/Epub-to-Mp3/commit/09663fc901ceab4e1967ab1f03ff1ef8681bfc9b))
+- Render font-variant-caps small caps (#1992) ([41bd20c](https://github.com/pietro1704/Epub-to-Mp3/commit/41bd20c9038b7c0852e7ef0aa27a52ab8518b859))
+- Say why a PDF page cannot be listened to (#1990) ([bd313e5](https://github.com/pietro1704/Epub-to-Mp3/commit/bd313e55b36243af263efab31e0109449e4d57c5))
+- Asking to listen with no conversion starts one (#1989) ([964473f](https://github.com/pietro1704/Epub-to-Mp3/commit/964473f485d997c7c42b127ab439b7b2ad65f1e7))
+- Touching a word in the PDF reader works on a device (#1988) ([cb610e9](https://github.com/pietro1704/Epub-to-Mp3/commit/cb610e95c59cf5bc648d5261d47452d310170c16))
+- PDF play-from-here starts at the touched word (#1987) ([c56bd6f](https://github.com/pietro1704/Epub-to-Mp3/commit/c56bd6f930f4d2b364f0e1e5e34859374def82be))
+- 15 s rewind that does not restart the conversion (#1985) ([5bfc636](https://github.com/pietro1704/Epub-to-Mp3/commit/5bfc63644438f85d9730f10f973c07e44ae41357))
+- Rewind stays inside the audio already produced (#1984) ([10e34e0](https://github.com/pietro1704/Epub-to-Mp3/commit/10e34e0abb356b76ca9032aef8147d1ccc1aa297))
+- PDF reader uses the chapter's place in the book (#1981) ([71d7b32](https://github.com/pietro1704/Epub-to-Mp3/commit/71d7b3248672b08551ffc8a8fc40519224c6e865))
+- Resume PDF follow after a remote seek (#1974) ([114843a](https://github.com/pietro1704/Epub-to-Mp3/commit/114843a95f4781ac5a7878d4be2c6acce645d508))
+- Restore legacy OCR highlights on PDF open (#1973) ([40d11f8](https://github.com/pietro1704/Epub-to-Mp3/commit/40d11f869fa6fe9d18aa78cbadb8bfb8e5be1667))
+- Reopen a heading at its contents anchor (#1971) ([c37a243](https://github.com/pietro1704/Epub-to-Mp3/commit/c37a243dbf7fa0ac99aaaa09c28c55d7bb706e2a))
+- Hash each unchanged model file once while listing voices (#1970) ([75147ff](https://github.com/pietro1704/Epub-to-Mp3/commit/75147ff4f4d9f0ace59dcb4b3a58b91acc5b460c))
+- Streamed MP3 chunks carry no Info header so Android keeps playing (A8 state=2) (#1967) ([69d1774](https://github.com/pietro1704/Epub-to-Mp3/commit/69d17746ac9df540cad12a36ef4d3ca0d2076787))
+- Broken-link notice shows on the reader's own scaffold (#1922) (#1969) ([0a90ffb](https://github.com/pietro1704/Epub-to-Mp3/commit/0a90ffb99095b64c4ee9187f6bbffd38a747faf5))
+- Inline font-variant small-caps shows smaller capitals (#1950 parity) (#1968) ([718f13c](https://github.com/pietro1704/Epub-to-Mp3/commit/718f13c0829a3a4761690681149fc0655d97b7cd))
+- Re-read stored OCR pages that have no word boxes (parity #1932) (#1966) ([82b504c](https://github.com/pietro1704/Epub-to-Mp3/commit/82b504ca635ca66faff7320d88a0d42b626ce680))
+- Converting with no voice installed says to install it (#1965) ([b424516](https://github.com/pietro1704/Epub-to-Mp3/commit/b424516e3fcbe486e604f3db408f71b0ec109435))
+- Listen from a scanned page that opens with a running header (#1964) ([9223047](https://github.com/pietro1704/Epub-to-Mp3/commit/922304732ace0515a303d8aa5bbf81b539767bb7))
+- PDF pages fit the reader width (#1963) ([32eed7d](https://github.com/pietro1704/Epub-to-Mp3/commit/32eed7d856a374621175f4f330e392fe77c5baf2))
+- PDF current chapter follows the page being read (#1962) ([af1a70b](https://github.com/pietro1704/Epub-to-Mp3/commit/af1a70b314c15ef57a184bf163985577cf1855a4))
+- Singular chapter count in the reader header (#1961) ([da51cfa](https://github.com/pietro1704/Epub-to-Mp3/commit/da51cfa20b1620b9457529fe2c6a7bac8414cc9d))
+
+### CI
+
+- Run the chunk anchor highlight test with the real FFI (#2001) ([a2b9a9f](https://github.com/pietro1704/Epub-to-Mp3/commit/a2b9a9f209f8e5b5c26cf96e536d15089a447132))
+
+### Chores
+
+- Bump version to 0.20.0 ([3e2254a](https://github.com/pietro1704/Epub-to-Mp3/commit/3e2254a7e2225f15fd5e430db158f7ccf2663370))
+
+### Documentation
+
+- Record that stacked PRs lose auto-merge (#2011) ([5dcf286](https://github.com/pietro1704/Epub-to-Mp3/commit/5dcf286e427f67d050e3465bc80f4c2f3d761103))
+
+### Features
+
+- Highlight the spoken sentence on PDF pages (#2009) ([7f82b33](https://github.com/pietro1704/Epub-to-Mp3/commit/7f82b33d63673cae18348ee3c1666355bcdfbd2f))
+- Highlight the spoken sentence from Piper marks (#2008) ([911c722](https://github.com/pietro1704/Epub-to-Mp3/commit/911c722682498c876f1db4efd48b08114efde057))
+- Place the chunk estimate on its sentence marks (#2005) ([2a50459](https://github.com/pietro1704/Epub-to-Mp3/commit/2a5045909430c74b933016bebb0e98238f593a24))
+- Sentence marks and anchored EPUB highlight while streaming (#2006) ([f945c9d](https://github.com/pietro1704/Epub-to-Mp3/commit/f945c9d3ab8a0ef6065b83dabca318d0441d4d85))
+- Sentence marks in the streamed chunk anchor (Piper durations) (#2003) ([0d7ab20](https://github.com/pietro1704/Epub-to-Mp3/commit/0d7ab201a88e86cb5a8b520d6b8aaeb94d2ec4bc))
+- Play from the touched word in the PDF reader (#1986) ([00a503b](https://github.com/pietro1704/Epub-to-Mp3/commit/00a503b93187395e382fa268c5d443dba1c35a50))
+- Play from the touched word in the PDF reader (#1982) ([57ca605](https://github.com/pietro1704/Epub-to-Mp3/commit/57ca605afa8e54bed692d19da4df0afe4f0b0a23))
+
+### Performance
+
+- Index the pages of the PDF narration map for following (#2026) ([2e1f31a](https://github.com/pietro1704/Epub-to-Mp3/commit/2e1f31afa409ab18a7a5d61141ab39129211dbeb))
+- Build the PDF narration map off the UI isolate (#1980) ([2a5d77b](https://github.com/pietro1704/Epub-to-Mp3/commit/2a5d77b92a7ffd1b1d5e47836812ceba175b1ccf))
+- Build the narration map of a long PDF in about a third of the time (#1975) ([ddca30b](https://github.com/pietro1704/Epub-to-Mp3/commit/ddca30b60bcce41cb9971de2f15dd6804a196642))
+- Fold each PDF page once when locating narrated text (#1976) ([0d2ed0d](https://github.com/pietro1704/Epub-to-Mp3/commit/0d2ed0d9e02b39613a7b39409289d8d38726b74a))
+- Read the narration text and page texts at the same time (#1972) ([7c52861](https://github.com/pietro1704/Epub-to-Mp3/commit/7c528618c61c2901797adbfd689c014a982f8393))
+
+### Tests
+
+- Stop SafeAreaCapture when the app is not in the foreground (#2028) ([7a9d29e](https://github.com/pietro1704/Epub-to-Mp3/commit/7a9d29ec0e5c90c17ed552bbb1d42a39da7728ab))
+- Report which Faber player wait stalled (#2027) ([e528666](https://github.com/pietro1704/Epub-to-Mp3/commit/e528666e745a91b3c65c6f1dbd00b9530fe1e15f))
+- Guard id selectors in paragraph layout (#2023) ([be2e244](https://github.com/pietro1704/Epub-to-Mp3/commit/be2e244e921f45da313174b88396e6f0d6112468))
+- Pin paragraph right margin and left padding (#2017) ([f32f195](https://github.com/pietro1704/Epub-to-Mp3/commit/f32f19516e3e642846265f0f436d53617e4d64f5))
+- Play live chunks with mid-stream ID3 tags on ExoPlayer (#2013) ([582971f](https://github.com/pietro1704/Epub-to-Mp3/commit/582971f65a5eb2185da7a9a05890893d8e88d9fd))
+- Pin the whole-segment narration highlight (#2007) ([99f394e](https://github.com/pietro1704/Epub-to-Mp3/commit/99f394ea350c0adc9a51207124edf83d9c6f521f))
+- Report reader state when the PDF follow scroll fails (#1991) ([1deb54c](https://github.com/pietro1704/Epub-to-Mp3/commit/1deb54c7cc6cb21a6186dc0709748daefb0ef5ae))
+- Pin the PDF player label to the played chapter (#1983) ([d8abd5c](https://github.com/pietro1704/Epub-to-Mp3/commit/d8abd5c03a284ca83dcb4306ece4fae74d4a8090))
+- Measure the narration map of a 1,000-page PDF on the device (#1979) ([aa34dd2](https://github.com/pietro1704/Epub-to-Mp3/commit/aa34dd269b8ec1a8aceb34132c18e1d6d8dbf8a4))
+- Device check for contents built from headings; isolate the text PDF playback test (#1978) ([a282006](https://github.com/pietro1704/Epub-to-Mp3/commit/a2820061dca01c82eefb438268e424c0c99868d1))
+- Wait for the PDF reader's ready signal and report where it stopped (#1977) ([13e1dde](https://github.com/pietro1704/Epub-to-Mp3/commit/13e1dde9a433e49cd468902a9866ea31576c012b))
+
 ## [0.19.0] — 2026-11-29
 
 ### Bug Fixes
 
+- Final revalidation accepts the validated ancestor (#1960) ([0afc299](https://github.com/pietro1704/Epub-to-Mp3/commit/0afc29998e4b1535e7f60d942689a62202ad9c39))
+- Listen from the reader on a fully scanned PDF read by OCR (#1959) ([f01e9f0](https://github.com/pietro1704/Epub-to-Mp3/commit/f01e9f086e74d46e8f4defff7c6b08d4ffdfe8ca))
+- Render small caps declared in a style attribute (#1958) ([e67b54f](https://github.com/pietro1704/Epub-to-Mp3/commit/e67b54f6e0f54de5f49a9251b0f5362eb8ccc83c))
+- Indent wrapped and first lines by the CSS left margin (#1951) ([53f6516](https://github.com/pietro1704/Epub-to-Mp3/commit/53f6516d7ea33ca2fabae58a9034254ee63d38e1))
+- Keep inline styles above publisher selectors on the web (#1952) ([0740466](https://github.com/pietro1704/Epub-to-Mp3/commit/0740466b8a3a7b543c452abb34c284a95a18b392))
+- Show small capitals in the reader (#1949) ([1a43eb3](https://github.com/pietro1704/Epub-to-Mp3/commit/1a43eb30e6f812ba31ec1b2bd043ab3614df47ec))
+- Keep font-variant-caps on the web (#1953) ([b6a26af](https://github.com/pietro1704/Epub-to-Mp3/commit/b6a26aff51727698531f87812d8fa17d4abff30a))
+- Highlight the OCR search match on a scanned page (#1955) ([ef75d43](https://github.com/pietro1704/Epub-to-Mp3/commit/ef75d433cfe670de627908071bda35b98b5f31bf))
+- Auto Release publishes the validated commit when master moved on (#1948) ([12a3178](https://github.com/pietro1704/Epub-to-Mp3/commit/12a3178c26dcce35ef90dac965266b83285d69b4))
+- Inline style beats p.class; margin-left guards (parity Apple #1951/#1952) (#1954) ([1e4ed3f](https://github.com/pietro1704/Epub-to-Mp3/commit/1e4ed3f7dc9ac8be1eac4525e795f84d2205e16e))
+- Show small capitals in the reader (parity Apple #1949) (#1950) ([5d80c38](https://github.com/pietro1704/Epub-to-Mp3/commit/5d80c3875f1860679d61093bcccbe1242c133cd6))
+- Apply element.class rules and class precedence in the reader (#1946) ([c711abd](https://github.com/pietro1704/Epub-to-Mp3/commit/c711abd0ab70d8a5280cf393f3f15ca8910d619f))
+- Class precedence in publisher CSS (parity Apple #1944/#1946) (#1947) ([5a8cbf9](https://github.com/pietro1704/Epub-to-Mp3/commit/5a8cbf98560332a12542b69c653fc8a9bfa8e1da))
+- Keep reader block styles on their own paragraph (#1944) ([1b792a8](https://github.com/pietro1704/Epub-to-Mp3/commit/1b792a8fca159ef35148ab1421140739ff04726d))
+- Listen icon stays when a PDF is reopened from the player (#1945) ([41d20e3](https://github.com/pietro1704/Epub-to-Mp3/commit/41d20e33c2879cbfea286ba42ffcb9ebeacbeded))
+- Play continues into the next chapter once it is synthesized (A8) (#1934) ([641a9ba](https://github.com/pietro1704/Epub-to-Mp3/commit/641a9ba931a514b2639dd2da969b4cb03799af8a))
+- Never fall back to an Eloquence browser voice (#1933) ([669de85](https://github.com/pietro1704/Epub-to-Mp3/commit/669de851007f67421d3f7c8902582ef5155f7433))
+- System fallback voice never low quality when better exists (#1927) ([fb9ef8e](https://github.com/pietro1704/Epub-to-Mp3/commit/fb9ef8e0f8b0fcb6b4fd6e4a46d8f3e7c9529a9c))
+- Never fall back to an Eloquence system voice (#1924) ([e4744a7](https://github.com/pietro1704/Epub-to-Mp3/commit/e4744a7dc48079e38dd622594e4bab543015aa9b))
+- A link to an id the chapter lacks shows the broken-link notice (#1922) ([c8b0d89](https://github.com/pietro1704/Epub-to-Mp3/commit/c8b0d897894d6f60d96c0c363fe91b70b634d064))
 - Keep every body id as a chapter anchor so link jumps stop on the anchor page (#1916) ([a9290b5](https://github.com/pietro1704/Epub-to-Mp3/commit/a9290b56f04b1641fb32791d204e02ff3453b5fe))
 - Follow a link anchor whose text repeats in the chapter (#1915) ([f1862b0](https://github.com/pietro1704/Epub-to-Mp3/commit/f1862b0898c0e64d9c2e159b0c885d469cf8db3d))
 
+### CI
+
+- Give the Flutter job 12 minutes (#1931) ([40df03f](https://github.com/pietro1704/Epub-to-Mp3/commit/40df03f0ad566cad448028bcc2fc1cbd5d8dc55a))
+- Run four previously unlisted Mac test classes (#1919) ([68f6f16](https://github.com/pietro1704/Epub-to-Mp3/commit/68f6f16642d50442f33791ce5481e183b5eee74f))
+
 ### Chores
 
-- Bump version to 0.19.0 ([a973d97](https://github.com/pietro1704/Epub-to-Mp3/commit/a973d97e02a48ab2d230f0873b9f396544032ff4))
+- V0.19.0 (#1920) ([467837e](https://github.com/pietro1704/Epub-to-Mp3/commit/467837ee5adeb552a122d43f9fca367e0ffe0c4f))
 
 ### Features
 
+- WEB-PDF-OCR (4/4) highlight narration and search on scanned pages (#1943) ([d18d150](https://github.com/pietro1704/Epub-to-Mp3/commit/d18d150d792c5caf0b74e5944e800e47e049251f))
+- Narration highlight over scanned PDF pages (parity with #1928) (#1941) ([9dab00b](https://github.com/pietro1704/Epub-to-Mp3/commit/9dab00b273c6e9cb2756f4032f1be670158a1265))
+- Store OCR word positions on Android (ML Kit, JNI, Dart) (#1940) ([e7921e7](https://github.com/pietro1704/Epub-to-Mp3/commit/e7921e70cfcdee447d6d180405d9c9d5cf681e8d))
+- OCR page progress while the PDF reader waits (parity with Apple) (#1942) ([1ab79a8](https://github.com/pietro1704/Epub-to-Mp3/commit/1ab79a8d0a9854fb5c751c9b5a541ce214f819a2))
+- WEB-PDF-OCR (3/4) recognize scanned pages in the reader (#1939) ([8ec39c3](https://github.com/pietro1704/Epub-to-Mp3/commit/8ec39c34a1da5eea69cf3ac21cee426711c1ed56))
+- WEB-PDF-OCR (1/4) scanned pages and recognised text in the WASM runtime (#1936) ([5bcf989](https://github.com/pietro1704/Epub-to-Mp3/commit/5bcf989f0551ca872719ef2b9f273f185c6e12ab))
+- WEB-PDF-OCR (2b/4) pinned Tesseract engine in the browser runtime (#1938) ([016b00f](https://github.com/pietro1704/Epub-to-Mp3/commit/016b00f0ad38e01a21d4ff51e79de7d90b0c7307))
+- WEB-PDF-OCR (2/4) pinned OCR language models, user-initiated install (#1937) ([7e80648](https://github.com/pietro1704/Epub-to-Mp3/commit/7e80648ee2c192ed3fa4d0393bb66402b108c952))
+- OCR page progress in the mini player (parity with Apple) (#1935) ([e2852bb](https://github.com/pietro1704/Epub-to-Mp3/commit/e2852bb6a594a4f953e99c4c22fa225347b9c9d6))
+- Highlight on previously recognized pages and on OCR search hits (#1932) ([4f0343f](https://github.com/pietro1704/Epub-to-Mp3/commit/4f0343f5b8e489c301dc240afd19c7d087927556))
+- Narration highlight over scanned pages (iOS and macOS) (#1928) ([f96690f](https://github.com/pietro1704/Epub-to-Mp3/commit/f96690fe17217b70fb2fcdd5dd5214a619866289))
+- Flutter shows per-page OCR progress (#1930) ([587d18f](https://github.com/pietro1704/Epub-to-Mp3/commit/587d18f240822e4e579c142d0e16b3015e4dc40f))
+- Flutter reader search finds OCR text (#1929) ([f425954](https://github.com/pietro1704/Epub-to-Mp3/commit/f4259542bb409949f086e730284e7e6050630672))
+- Show per-page OCR progress (iOS and macOS) (#1926) ([7cd6d24](https://github.com/pietro1704/Epub-to-Mp3/commit/7cd6d24953b913c29f0bfb62e3c37cc6902d5529))
+- Reader search finds OCR text (iOS and macOS) (#1925) ([8a9d1bf](https://github.com/pietro1704/Epub-to-Mp3/commit/8a9d1bfffeb083b63a9dcda062b4272d0a4357fd))
+- Open Models at the book language and remove downloaded voices (#1921) ([cf1a380](https://github.com/pietro1704/Epub-to-Mp3/commit/cf1a380de3415af654f9c19f97ae83c693023abe))
 - Models section like the iPhone (#1913) ([3a3f2d7](https://github.com/pietro1704/Epub-to-Mp3/commit/3a3f2d7f6479c40e2ce4d49517cda0a14f44ded6))
 
 ### Refactoring
@@ -21,6 +157,9 @@
 
 ### Tests
 
+- OCR word boxes reproduce pdfrx character rectangles (#1957) ([afb2ed4](https://github.com/pietro1704/Epub-to-Mp3/commit/afb2ed408ce77f97708bcc29dbb29fbd76160d40))
+- Stop the PDF reader system tests from failing at random (#1956) ([4738439](https://github.com/pietro1704/Epub-to-Mp3/commit/47384398c20cc949c42caaaf640e31f2f5d1c59d))
+- Timing harness for a 300-page PDF (#1923) ([41038c3](https://github.com/pietro1704/Epub-to-Mp3/commit/41038c3c66cda1cffc245405d6f05461bcbeb2f5))
 - Update stale grid, sidebar and search tests (#1918) ([68bda7b](https://github.com/pietro1704/Epub-to-Mp3/commit/68bda7be709c9b8ff9922991b80b3e1e169645d9))
 - Ignore the in-memory generated cover in legacy migration tests (#1917) ([c81f2a0](https://github.com/pietro1704/Epub-to-Mp3/commit/c81f2a025ef7c4b6c4fd75e8237f471f3a08ee85))
 
