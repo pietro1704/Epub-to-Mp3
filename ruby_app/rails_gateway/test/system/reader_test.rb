@@ -420,6 +420,28 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_operator height * page_width, :<=, 18.0 / 612 * page_width * 1.25
   end
 
+  test "every PDF page gets the same width, with no sideways scrolling" do
+    Capybara.using_driver(:headless_chromium_with_scrollbars) do
+      prefer_language("en-US")
+      visit root_path
+      attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
+      assert_selector ".book-queue__item[data-status=ready]"
+      click_button "Open reader"
+      assert_pdf_ready
+      widths, client, scroll, bar = page.evaluate_script(<<~JS)
+        (() => {
+          const pdf = document.querySelector("[data-reader-target=pdf]")
+          return [Array.from(pdf.querySelectorAll(".reader__pdf-page"), (page) => page.getBoundingClientRect().width),
+            pdf.clientWidth, pdf.scrollWidth, pdf.offsetWidth - pdf.clientWidth]
+        })()
+      JS
+      detail = "page widths #{widths}, visible #{client}, content #{scroll}, scrollbar #{bar}"
+      assert_operator bar, :>, 0, detail
+      assert_in_delta widths.first, widths.last, 0.5, detail
+      assert_operator scroll, :<=, client, detail
+    end
+  end
+
   test "a PDF page fits the reader width" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
