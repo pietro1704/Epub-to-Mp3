@@ -237,8 +237,7 @@ fn stale_playback_chunk_is_rejected_without_publishing_chapter_audio() {
         .set_listening_position(crate::tts_session::ListeningPosition {
             version: 2,
             chapter_index: 0,
-            text_offset: 1,
-        })
+            text_offset: 1, anchor: None })
         .unwrap();
     assert!(
         !playback_chunk_delivery::dispatch_playback_chunk_at_generation(

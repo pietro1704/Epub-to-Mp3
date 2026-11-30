@@ -193,12 +193,12 @@ fn a_listening_seek_to_another_chapter_preempts_the_chapter_in_progress() {
     let (texts, seek_call) = run_with_seek(
         |control| {
             control
-                .set_listening_position(crate::tts_session::ListeningPosition { version: 2, chapter_index: 0, text_offset: 0 })
+                .set_listening_position(crate::tts_session::ListeningPosition { version: 2, chapter_index: 0, text_offset: 0, anchor: None })
                 .unwrap();
         },
         |control| {
             control
-                .set_listening_position(crate::tts_session::ListeningPosition { version: 2, chapter_index: 2, text_offset: 0 })
+                .set_listening_position(crate::tts_session::ListeningPosition { version: 2, chapter_index: 2, text_offset: 0, anchor: None })
                 .unwrap();
         },
         true,
