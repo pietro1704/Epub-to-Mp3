@@ -24,6 +24,8 @@ final class SafeAreaCaptureUITests: XCTestCase {
         app.launchArguments += [
             "-uiTestResetReaderPosition", "-uiTestReaderLayout", "paginated",
             "-uiTestPaginationProbe",
+            // The default test overlay covers both halves of the page and would take the centre tap as a page turn.
+            "-uiTestNoPageTurnOverlay",
         ]
         app.launch()
 
