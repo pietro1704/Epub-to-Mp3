@@ -292,7 +292,7 @@ class ReaderSystemTest < ApplicationSystemTestCase
     # Each page of this PDF is a chapter, and the player names the one that narrates the passage.
     send_playback(chapter, "Segunda pagina do livro.")
     assert_selector ".reader__pdf-page[data-page='2'] .reader__pdf-text [data-narrated]"
-    assert_pdf_scroll { |top| top.positive? }
+    assert_pdf_scroll(-> { pdf_follow_state }) { |top| top.positive? }
     # scrollTop changes before its scroll event. Scrolling back in the same frame merges both
     # into one event, and the reader never learns that the narrated page was on screen.
     assert_selector "[data-reader-target=pageLabel]", text: /2\D+2/
@@ -301,7 +301,21 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector "[data-reader-target=follow]", text: "Manual reading"
     click_button "Listen from this page"
     click_button "Continue audio"
-    assert_pdf_scroll { |top| top.positive? }
+    assert_pdf_scroll(-> { pdf_follow_state }) { |top| top.positive? }
+  end
+
+  # Names why the narrated page was not scrolled to: no request, paused follow or no room to scroll.
+  def pdf_follow_state
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/workspace_store").then(({readerSession}) => {
+        const pdf = document.querySelector("[data-reader-target=pdf]")
+        const { pdfReveal, pdfMatch, followPaused, preferences } = readerSession.snapshot()
+        done(JSON.stringify({ pdfReveal, matchPages: pdfMatch?.map((part) => part.page) ?? null,
+          visible: readerSession.pdf.visible, followPaused, followAudio: preferences.followAudio,
+          scrollHeight: pdf.scrollHeight, clientHeight: pdf.clientHeight, state: pdf.dataset.pdfState }))
+      })
+    JS
   end
 
   def assert_pdf_scroll(message = nil)
