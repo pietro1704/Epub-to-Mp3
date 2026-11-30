@@ -279,6 +279,21 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_equal [ [ "1", "Page 1", "page-1" ], [ "2", "Page 2", "page-2" ] ], chapters
   end
 
+  test "an attached PDF survives another test generating its own fixture" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf
+    assert_selector ".book-queue__item[data-status=ready]"
+
+    # A second Rails worker can generate a fixture before the browser reads the first one.
+    other_pdf = two_page_pdf(box: "0 0 612 2400")
+    timestamp = File.mtime(other_pdf) - 5
+    File.utime(timestamp, timestamp, other_pdf)
+
+    click_button "Open reader"
+    assert_pdf_ready
+    assert_selector ".reader__pdf-page", count: 2
+  end
+
   test "a PDF is listened to from the page on screen, with highlight, follow and play choice" do
     visit root_path
     assert_runtime_ready
