@@ -80,3 +80,11 @@ test("the announced segment and the player's chapter label name the same chapter
   assert.equal(published.at(-1).chapterIndex, player.chapter)
   assert.equal(published.at(-1).segmentText, "Chapter 0 part 2.")
 })
+
+test("a paused rewind into another segment announces it, so the highlight follows the label", async () => {
+  const { player, published } = await playing({ currentTime: 4, paused: true })
+  await player.rewind(15)
+  await settled()
+  assert.equal(published.at(-1)?.chapterIndex, player.chapter)
+  assert.equal(published.at(-1)?.segmentText, "Chapter 0 part 2.")
+})
