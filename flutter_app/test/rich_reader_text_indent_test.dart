@@ -2,6 +2,7 @@
 // as the Apple reader), and the narration highlight stays on the right word.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_app/features/reader/reader_document_geometry.dart';
 import 'package:flutter_app/features/reader/rich_reader_surface.dart';
 import 'package:flutter_app/models/app_settings.dart';
@@ -57,6 +58,8 @@ Future<void> _pump(WidgetTester tester, String html, String css) async {
 RenderParagraph _paragraph(WidgetTester tester, String line) => tester
     .allRenderObjects
     .whereType<RenderParagraph>()
+    // Several elements may report the same render object.
+    .toSet()
     .singleWhere((p) => p.text.toPlainText().trim() == line);
 
 /// Where the first letter of [line] is drawn, from the left of the screen.
@@ -69,6 +72,58 @@ double _left(WidgetTester tester, String line) {
       )
       .first;
   return paragraph.localToGlobal(Offset(box.left, 0)).dx;
+}
+
+ReaderDocumentGeometry _measure(WidgetTester tester) =>
+    ReaderDocumentGeometry.measure(
+      tester.renderObject<RenderBox>(
+        find.byKey(const ValueKey('rich-reader-viewport')),
+      ),
+      _lines.join('\n'),
+    );
+
+/// What the reading position and a selection start read at each line's start.
+List<(int?, int?)> _positions(WidgetTester tester) {
+  final geometry = _measure(tester);
+  return [
+    for (final line in _lines)
+      () {
+        final paragraph = _paragraph(tester, line);
+        final mapped = geometry.paragraphs.singleWhere(
+          (p) => identical(p.render, paragraph),
+        );
+        final segment = geometry.segments.singleWhere(
+          (s) => identical(s.render, paragraph),
+        );
+        return (
+          geometry.sourceOffsetAt(mapped.origin.dy + 1),
+          geometry.sourceOffsetForContentOffset(segment.start),
+        );
+      }(),
+  ];
+}
+
+Future<String?> _copyAll(WidgetTester tester) async {
+  String? copied;
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    },
+  );
+  final region = tester.state<SelectableRegionState>(
+    find.byType(SelectableRegion),
+  );
+  region.selectAll(SelectionChangedCause.toolbar);
+  await tester.pumpAndSettle();
+  region.contextMenuButtonItems
+      .singleWhere((item) => item.type == ContextMenuButtonType.copy)
+      .onPressed!();
+  await tester.pumpAndSettle();
+  return copied;
 }
 
 void main() {
@@ -133,5 +188,34 @@ void main() {
       _left(tester, 'Third body line.') - _left(tester, 'Last body line.'),
       closeTo(40, 1),
     );
+  });
+
+  testWidgets('the saved reading position is the same with and without indent', (
+    tester,
+  ) async {
+    await _pump(tester, _html, '');
+    final plain = _positions(tester);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, _html, _css);
+
+    final source = _lines.join('\n');
+    final starts = [for (final line in _lines) source.indexOf(line)];
+    expect(_positions(tester), plain);
+    expect([for (final p in plain) p.$1], starts);
+    // Search and narration compare this text: the indent run is not part of it.
+    for (final paragraph in _measure(tester).paragraphs) {
+      expect(paragraph.rendered.text, isNot(contains('\u205F')));
+      expect(paragraph.source.text, isNot(contains('\u205F')));
+    }
+  });
+
+  testWidgets('copied text does not carry the indent', (tester) async {
+    await _pump(tester, _html, '');
+    final plain = await _copyAll(tester);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, _html, _css);
+
+    expect(plain, contains('First body line.'));
+    expect(await _copyAll(tester), plain);
   });
 }
