@@ -40,7 +40,9 @@ void main() {
       'book',
       () async => book,
     ).toList();
+    await pumpEventQueue();
     await player.seek(Duration(seconds: seconds));
+    await pumpEventQueue();
     await player.dispose();
     final seen = await positions;
     if (seen.isEmpty) return null;
