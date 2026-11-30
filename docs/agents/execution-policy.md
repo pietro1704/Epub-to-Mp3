@@ -409,6 +409,18 @@ already exists), review the resulting diff, rerun affected checks and open the
 PR ready. The updated head must pass its own required CI before merging. A hold
 or explicit acceptance requirement still applies to the change it covers.
 
+Observed on 2026-11-30 (#2008 with #2009 on top): `gh stack submit --auto
+--open` disabled the auto-merge already enabled on the bottom PR ("incompatible
+with stacked PRs"), and `gh pr merge --auto` on the upper layer failed with
+"Auto-merge is not supported for stacked pull requests". `gh stack unstack`
+removed the stack on GitHub and kept both PRs; auto-merge could then be restored
+on the bottom PR. While the upper PR's base is the lower branch, leave its
+auto-merge off: it would merge into that branch, not into `master`. After the
+lower PR merges, set the upper PR's base to `master`, transplant its commits with
+`git rebase --onto origin/master <merged-bottom-branch> <top-branch>`, then
+enable auto-merge. After any `gh stack submit`, check `autoMergeRequest` on every
+PR of the stack.
+
 Finish the authorized local checks and any requested real-app journey before
 commit; build/test evidence comes from the exact-head `PR gate`, plus the branch
 runs that CI-first evidence still requires. Commit/push and PR creation are authorized by default for verified
