@@ -159,13 +159,16 @@ enum EpubParagraphPresentation {
 
     private final class Element {
         let tag: String
+        let id: String
         let classes: [String]
         let inline: String
         let parent: Element?
         let previous: Element?
 
-        init(tag: String, classes: [String], inline: String, parent: Element? = nil, previous: Element? = nil) {
-            (self.tag, self.classes, self.inline, self.parent, self.previous) = (tag, classes, inline, parent, previous)
+        init(tag: String, id: String = "", classes: [String], inline: String,
+             parent: Element? = nil, previous: Element? = nil) {
+            (self.tag, self.id, self.classes, self.inline) = (tag, id, classes, inline)
+            (self.parent, self.previous) = (parent, previous)
         }
     }
 
@@ -188,7 +191,8 @@ enum EpubParagraphPresentation {
             // HTML closes an open paragraph when the next one starts.
             if tag == "p", open.count > 1, open[open.count - 1].tag == "p" { open.removeLast() }
             let parent = open[open.count - 1]
-            let element = Element(tag: tag, classes: classNames(in: attributes), inline: inlineStyle(in: attributes),
+            let element = Element(tag: tag, id: identifier(in: attributes), classes: classNames(in: attributes),
+                                  inline: inlineStyle(in: attributes),
                                   parent: parent, previous: lastChild[ObjectIdentifier(parent)])
             lastChild[ObjectIdentifier(parent)] = element
             result[match.range.location] = element
@@ -227,6 +231,12 @@ enum EpubParagraphPresentation {
             .filter { !$0.isEmpty }
     }
 
+    private static func identifier(in attributes: String) -> String {
+        guard let found = attributes.range(of: "(?i)(?<![-:\\w])id\\s*=\\s*[\"'][^\"']+", options: .regularExpression),
+              let quote = attributes[found].firstIndex(where: { $0 == "\"" || $0 == "'" }) else { return "" }
+        return attributes[attributes.index(after: quote)..<found.upperBound].lowercased()
+    }
+
     private static func inlineStyle(in attributes: String) -> String {
         guard let match = try? NSRegularExpression(pattern: "(?i)style\\s*=\\s*[\\\"']([^\\\"']+)")
             .firstMatch(in: attributes, range: NSRange(location: 0, length: (attributes as NSString).length)),
@@ -245,7 +255,7 @@ enum EpubParagraphPresentation {
                 // A final class matches by itself unless siblings decide: `body.x .y` names classes unseen here.
                 let loose = selector.contains("+") || selector.contains("~")
                     ? nil : selectorSpecificity(selector, tag: element.tag, classes: element.classes)
-                return loose ?? combinedSpecificity(compounds(of: selector)[...], element: element)
+                return [loose, combinedSpecificity(compounds(of: selector)[...], element: element)].compactMap { $0 }.max()
             }.max()
             guard let specificity else { continue }
             matched.append((specificity, cssDeclarations(from: ns.substring(with: rule.range(at: 2)))))
@@ -277,7 +287,7 @@ enum EpubParagraphPresentation {
         return parts
     }
 
-    /// `blockquote p`, `.poem > p`, `h2 + p`, `p:first-child`: matched from the last compound backwards, trying
+    /// `blockquote p`, `.poem > p`, `h2 + p`, `p:first-child`, `#dedication p`: matched from the last compound backwards, trying
     /// every ancestor or sibling a combinator allows. Any other selector syntax does not match.
     private static func combinedSpecificity(_ parts: ArraySlice<String>, element: Element) -> Int? {
         guard let last = parts.last, let own = compoundSpecificity(last, element: element) else { return nil }
@@ -298,8 +308,13 @@ enum EpubParagraphPresentation {
 
     private static func compoundSpecificity(_ compound: String, element: Element) -> Int? {
         var pieces = compound.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        let name = pieces.removeFirst()
+        var name = pieces.removeFirst()
         var total = 0
+        if let id = name.range(of: "#[-\\w]+", options: .regularExpression) {
+            guard name[id].dropFirst() == element.id[...] else { return nil }
+            name.removeSubrange(id)
+            total = 100
+        }
         for pseudo in pieces {
             switch pseudo {
             case "first-child" where element.previous == nil: total += 10
@@ -309,7 +324,7 @@ enum EpubParagraphPresentation {
             default: return nil
             }
         }
-        if name.isEmpty { return pieces.isEmpty ? nil : total }
+        if name.isEmpty { return total > 0 ? total : nil }
         return selectorSpecificity(name, tag: element.tag, classes: element.classes).map { total + $0 }
     }
 
