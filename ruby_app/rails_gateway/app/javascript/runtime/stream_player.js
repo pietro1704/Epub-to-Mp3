@@ -211,7 +211,7 @@ export class StreamPlayer {
       this.resume = null
       if (resume) this.audio.currentTime = resume.offset
       this.render()
-      if (resume?.paused) return
+      if (resume?.paused) return this.playing()
       try {
         await this.audio.play()
       } catch (error) {
