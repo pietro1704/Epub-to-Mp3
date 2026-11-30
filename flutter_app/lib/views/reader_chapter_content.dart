@@ -332,12 +332,13 @@ class ReaderHtmlChapterContent extends StatelessWidget {
       extensions: [
         TagExtension.inline(
           tagsToExtend: {_indentTag},
-          // A space of almost no size: the letter spacing is the indent.
+          // A space of almost no size: the letter spacing is the indent. The text
+          // engine draws a line-leading run 1.5 times its letter spacing wide.
           builder: (context) => TextSpan(
             text: readerIndentSpace,
             style: TextStyle(
               fontSize: 0.01,
-              letterSpacing: double.parse(context.attributes['width']!),
+              letterSpacing: double.parse(context.attributes['width']!) / 1.5,
             ),
           ),
         ),
