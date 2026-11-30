@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'ocr_word_positions.dart';
+
 typedef PdfOcrListPages = Future<List<int>> Function(String path);
 typedef PdfOcrRecognize = Future<String?> Function(String path, int page);
 typedef PdfOcrStore = Future<void> Function(String path, int page, String text);
@@ -29,7 +31,45 @@ class PdfOcrPreparer {
     this.rebox,
   });
 
-  factory PdfOcrPreparer.android(MethodChannel channel) => PdfOcrPreparer(
+  /// A platform OCR that also returns word positions: the text is stored first, then the
+  /// boxes that drive the narration highlight.
+  factory PdfOcrPreparer.withWords({
+    required PdfOcrListPages listPages,
+    required Future<OcrReading?> Function(String path, int page) read,
+    required PdfOcrStore storeText,
+    required PdfOcrStore storeWords,
+    Future<bool> Function()? available,
+  }) => PdfOcrPreparer(
+    available: available,
+    listPages: listPages,
+    recognize: (path, page) async {
+      final reading = await read(path, page);
+      if (reading == null) return null;
+      _pendingWords['$path#$page'] = reading.words;
+      return reading.text;
+    },
+    rebox: (path, page, text) async {
+      final reading = await read(path, page);
+      if (reading == null) return;
+      final words = alignWords(reading.words, reading.text, text);
+      if (words != '[]') await storeWords(path, page, words);
+    },
+    store: (path, page, text) async {
+      await storeText(path, page, text);
+      final words = _pendingWords.remove('$path#$page');
+      if (words != null && words != '[]') {
+        try {
+          await storeWords(path, page, words);
+        } on Object {
+          // The text is stored; only the narration highlight is lost.
+        }
+      }
+    },
+  );
+
+  factory PdfOcrPreparer.android(
+    MethodChannel channel,
+  ) => PdfOcrPreparer.withWords(
     listPages: (path) async {
       final raw = await channel.invokeMethod<String>('pdfImagePages', {
         'path': path,
@@ -37,48 +77,22 @@ class PdfOcrPreparer {
       final pages = (jsonDecode(raw ?? '{}') as Map)['pages'] as List? ?? [];
       return pages.cast<num>().map((page) => page.toInt()).toList();
     },
-    recognize: (path, page) async {
+    read: (path, page) async {
       final raw = await channel.invokeMapMethod<String, String>(
         'pdfOcrPageWords',
         {'path': path, 'page': page},
       );
-      if (raw == null) return null;
-      _pendingWords['$path#$page'] = raw['words'] ?? '[]';
-      return raw['text'];
+      final text = raw?['text'];
+      return text == null ? null : (text: text, words: raw!['words'] ?? '[]');
     },
-    rebox: (path, page, text) async {
-      final raw = await channel.invokeMapMethod<String, String>(
-        'pdfOcrPageWords',
-        {'path': path, 'page': page},
-      );
-      if (raw == null) return;
-      final words = alignWords(raw['words'] ?? '[]', raw['text'] ?? '', text);
-      if (words == '[]') return;
-      await channel.invokeMethod<String>('pdfOcrPageWordsSet', {
-        'path': path,
-        'page': '$page',
-        'words': words,
-      });
-    },
-    store: (path, page, text) async {
-      await channel.invokeMethod<String>('pdfOcrPageSet', {
-        'path': path,
-        'page': '$page',
-        'text': text,
-      });
-      final words = _pendingWords.remove('$path#$page');
-      if (words != null && words != '[]') {
-        try {
-          await channel.invokeMethod<String>('pdfOcrPageWordsSet', {
-            'path': path,
-            'page': '$page',
-            'words': words,
-          });
-        } on Object {
-          // The text is stored; only the narration highlight is lost.
-        }
-      }
-    },
+    storeText: (path, page, text) => channel.invokeMethod<String>(
+      'pdfOcrPageSet',
+      {'path': path, 'page': '$page', 'text': text},
+    ),
+    storeWords: (path, page, words) => channel.invokeMethod<String>(
+      'pdfOcrPageWordsSet',
+      {'path': path, 'page': '$page', 'words': words},
+    ),
   );
 
   static final Map<String, String> _pendingWords = {};

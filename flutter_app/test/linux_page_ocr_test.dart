@@ -24,7 +24,8 @@ void main() {
             File('${args.last}.png').writeAsBytesSync([1]);
             return ProcessResult(0, 0, '', '');
           }
-          return ProcessResult(0, 0, ' Texto lido \n', '');
+          File('${args[1]}.txt').writeAsStringSync(' Texto lido \n');
+          return ProcessResult(0, 0, '', '');
         },
       );
       expect(await ocr.recognize('/books/scan.pdf', 3), 'Texto lido');
@@ -34,7 +35,7 @@ void main() {
         containsAllInOrder(['-f', '3', '-l', '3', '-png', '-singlefile']),
       );
       final read = calls.lastWhere((c) => c.first == 'tesseract');
-      expect(read, containsAllInOrder(['stdout', '-l', 'por+eng']));
+      expect(read, containsAllInOrder(['-l', 'por+eng', 'txt', 'tsv']));
     },
   );
 

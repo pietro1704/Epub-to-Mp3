@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'linux_page_ocr.dart' show OcrCommandRun;
+import 'ocr_word_positions.dart';
 
 // Renders one PDF page with Windows.Data.Pdf and reads it with Windows.Media.Ocr, using the
 // OCR languages already installed for the user profile. Args: PDF path, 1-based page.
@@ -34,7 +36,11 @@ $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)
 $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
 $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Write-Output $result.Text
+$words = @($result.Lines | ForEach-Object { $_.Words } | ForEach-Object {
+  $r = $_.BoundingRect
+  @{ t = $_.Text; x = $r.X; y = $r.Y; w = $r.Width; h = $r.Height } })
+Write-Output (ConvertTo-Json -Compress -Depth 4 @{
+  text = $result.Text; width = $bitmap.PixelWidth; height = $bitmap.PixelHeight; words = $words })
 ''';
 
 /// Reads one PDF page with the Windows OCR engine; nothing is installed or downloaded.
@@ -43,7 +49,7 @@ class WindowsPageOcr {
 
   final OcrCommandRun _run;
 
-  Future<String?> _invoke(String path, int page) async {
+  Future<OcrReading?> recognizeWords(String path, int page) async {
     Directory? dir;
     try {
       dir = Directory.systemTemp.createTempSync('pdf-ocr');
@@ -59,8 +65,25 @@ class WindowsPageOcr {
         '$page',
       ]);
       if (result.exitCode != 0) return null;
-      final text = '${result.stdout}'.trim();
-      return text.isEmpty ? null : text;
+      final map = jsonDecode('${result.stdout}'.trim()) as Map;
+      final text = '${map['text'] ?? ''}'.trim();
+      if (text.isEmpty) return null;
+      final words = ocrWordsJson(
+        text,
+        [
+          for (final w in (map['words'] as List? ?? []).cast<Map>())
+            (
+              text: '${w['t']}',
+              left: w['x'] as num,
+              top: w['y'] as num,
+              width: w['w'] as num,
+              height: w['h'] as num,
+            ),
+        ],
+        map['width'] as num? ?? 0,
+        map['height'] as num? ?? 0,
+      );
+      return (text: text, words: words);
     } on Object {
       return null;
     } finally {
@@ -87,5 +110,6 @@ class WindowsPageOcr {
     }
   }
 
-  Future<String?> recognize(String path, int page) => _invoke(path, page);
+  Future<String?> recognize(String path, int page) async =>
+      (await recognizeWords(path, page))?.text;
 }
