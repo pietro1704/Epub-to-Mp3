@@ -85,8 +85,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                     if (jobId.isNullOrBlank()) result.error("BAD_ARGS", "jobId is required", null)
                     else runQuery(result) {
                         val value = nativeJobLog(jobId)
+                        val nativeError = if (value == null) nativeLastError() else null
                         runOnUiThread {
-                            if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                            if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                             else result.success(value)
                         }
                     }
@@ -103,8 +104,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             runQuery(result) {
                                 try {
                                     val native = nativeParse(inputPath, call.argument<Boolean>("perFile") == true)
+                                    val nativeError = if (native == null) nativeLastError() else null
                                     runOnUiThread {
-                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                         else result.success(native)
                                     }
                                 } catch (error: Throwable) {
@@ -125,8 +127,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             runQuery(result) {
                                 try {
                                     val native = nativeLibraryMetadata(inputPath)
+                                    val nativeError = if (native == null) nativeLastError() else null
                                     runOnUiThread {
-                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                         else result.success(native)
                                     }
                                 } catch (error: Throwable) {
@@ -147,8 +150,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             runQuery(result) {
                                 try {
                                     val native = nativeLibraryShelf(request)
+                                    val nativeError = if (native == null) nativeLastError() else null
                                     runOnUiThread {
-                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                         else result.success(native)
                                     }
                                 } catch (error: Throwable) {
@@ -173,8 +177,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             runQuery(result) {
                                 try {
                                     val native = if (isNames) nativeChapterNames(value, index, name) else nativeFilenameCover(value)
+                                    val nativeError = if (native == null) nativeLastError() else null
                                     runOnUiThread {
-                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                         else result.success(native)
                                     }
                                 } catch (error: Throwable) {
@@ -203,8 +208,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                                         // Reader repair and conversion can update the same sidecar.
                                         synchronized(pdfOcrSidecarLock) { nativePdfOcrPageSet(path, page!!, text) }
                                     }
+                                    val nativeError = if (native == null) nativeLastError() else null
                                     runOnUiThread {
-                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                        if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                         else result.success(native)
                                     }
                                 } catch (error: Throwable) {
@@ -242,8 +248,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                                 val native = synchronized(pdfOcrSidecarLock) {
                                     nativePdfOcrPageWordsSet(path, page, words)
                                 }
+                                val nativeError = if (native == null) nativeLastError() else null
                                 runOnUiThread {
-                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                     else result.success(native)
                                 }
                             } catch (error: Throwable) {
@@ -279,8 +286,9 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         runQuery(result) {
                             try {
                                 val native = nativeExportMp3(request)
+                                val nativeError = if (native == null) nativeLastError() else null
                                 runOnUiThread {
-                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                     else result.success(native)
                                 }
                             } catch (error: Throwable) {

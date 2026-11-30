@@ -27,8 +27,9 @@ internal class ConversionModelChannels(
                     } else {
                         runQuery(result) {
                             val value = nativeTtsCatalogV3()
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(org.json.JSONObject(value).put("android_api", android.os.Build.VERSION.SDK_INT).toString())
                             }
                         }
@@ -83,8 +84,9 @@ internal class ConversionModelChannels(
                         } else {
                             runNative(result) {
                                 val value = nativeTtsDefaultEngine(language, platform, androidApi)
+                                val nativeError = if (value == null) nativeLastError() else null
                                 runOnUiThread {
-                                    if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                    if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                     else result.success(value)
                                 }
                             }
@@ -101,8 +103,9 @@ internal class ConversionModelChannels(
                     } else {
                         runNative(result) {
                             val value = nativeTtsModelInstall(modelId, url, sha256, root)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -121,8 +124,9 @@ internal class ConversionModelChannels(
                             val value = nativeTtsInstalledReadyEngine(
                                 language, platform, androidApi, installedJson, readyJson
                             )
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -137,8 +141,9 @@ internal class ConversionModelChannels(
                     } else {
                         runNative(result) {
                             val value = nativeTtsModelInstallManifest(modelId, artifactsJson, root)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -153,9 +158,10 @@ internal class ConversionModelChannels(
                     } else {
                         runNative(result) {
                             val value = nativeTtsModelInstallCatalogManifest(modelId, root)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
                                 Log.i(embeddedLogTag, "ttsModelInstallCatalogManifest completed model=$modelId value=${value != null}")
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -187,8 +193,9 @@ internal class ConversionModelChannels(
                 "ttsCatalogLanguages" -> {
                     runQuery(result) {
                         val value = nativeTtsCatalogLanguages(Build.VERSION.SDK_INT)
+                        val nativeError = if (value == null) nativeLastError() else null
                         runOnUiThread {
-                            if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                            if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                             else result.success(value)
                         }
                     }
@@ -200,8 +207,9 @@ internal class ConversionModelChannels(
                     } else {
                         runQuery(result) {
                             val value = nativeTtsResolveLanguageModel(request)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -215,8 +223,9 @@ internal class ConversionModelChannels(
                         runQuery(result) {
                             // Pure and fast, but it runs on the converter executor like the other language calls.
                             val value = nativeBookNarrationPlan(request)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
@@ -230,8 +239,9 @@ internal class ConversionModelChannels(
                         // Blocking (parses the book): runs on the converter executor.
                         runQuery(result) {
                             val value = nativeBookLanguage(path)
+                            val nativeError = if (value == null) nativeLastError() else null
                             runOnUiThread {
-                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeLastError(), null)
+                                if (value == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
                                 else result.success(value)
                             }
                         }
