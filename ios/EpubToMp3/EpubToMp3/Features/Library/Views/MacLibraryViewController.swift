@@ -282,7 +282,7 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
             guard let self else { return }
             let outcomes = await self.importSelectedBooks(from: urls)
             if let error = outcomes.compactMap(\.error).first {
-                self.presentImportError(NSError(domain: "LibraryStore", code: 6,
+                Self.presentImportError(NSError(domain: "LibraryStore", code: 6,
                     userInfo: [NSLocalizedDescriptionKey: error]))
             }
         }
@@ -307,7 +307,7 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
 
     @objc private func revealSearch() { focusSearch() }
 
-    private func presentImportError(_ error: Error) {
+    static func presentImportError(_ error: Error) {
         AppErrorReporter.message(error, context: "Library import")
         let alert = NSAlert(error: error)
         alert.runModal()

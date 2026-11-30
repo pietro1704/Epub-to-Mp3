@@ -306,8 +306,7 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
             guard let self else { return }
             let outcomes = await self.importSelectedBooks(from: urls)
             if let error = outcomes.compactMap(\.error).first {
-                self.presentMessage(title: L10n.string("library.importError"),
-                                    message: AppErrorReporter.message(error, context: "Library import"))
+                self.present(Self.importErrorAlert(error), animated: true)
             }
         }
     }
@@ -364,10 +363,25 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         }
     }
 
-    private func presentMessage(title: String, message: String) {
+    /// Shared by the file picker and documents opened from other apps.
+    static func importErrorAlert(_ error: String) -> UIAlertController {
+        messageAlert(title: L10n.string("library.importError"),
+                     message: AppErrorReporter.message(error, context: "Library import"))
+    }
+
+    static func importErrorAlert(_ error: Error) -> UIAlertController {
+        messageAlert(title: L10n.string("library.importError"),
+                     message: AppErrorReporter.message(error, context: "Library import"))
+    }
+
+    private static func messageAlert(title: String, message: String) -> UIAlertController {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.string("library.ok"), style: .default))
-        present(alert, animated: true)
+        return alert
+    }
+
+    private func presentMessage(title: String, message: String) {
+        present(Self.messageAlert(title: title, message: message), animated: true)
     }
 
     private static func touchLastOpened(_ book: BookEntity) -> BookEntity {

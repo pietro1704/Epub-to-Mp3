@@ -24,6 +24,8 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 
     private let sessionDefaults: UserDefaults
     private var incomingBookRequestID = UUID()
+    /// Tells the user that a document opened from outside the app was rejected.
+    lazy var presentIncomingImportError: (Error) -> Void = { [weak self] in self?.showImportError($0) }
     private var libraryImportTask: Task<Void, Never>?
     private var playbackRecency: AnyCancellable?
 #if os(iOS)
@@ -354,8 +356,13 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
             let originalSelection = player.location.readingBookID
             return Task { [weak self] in
                 guard let self, !Task.isCancelled else { return }
-                guard let book = try? await library.importBookAsync(from: url),
-                      !Task.isCancelled, incomingBookRequestID == request,
+                let book: BookEntity
+                do { book = try await library.importBookAsync(from: url) }
+                catch {
+                    if !Task.isCancelled { presentIncomingImportError(error) }
+                    return
+                }
+                guard !Task.isCancelled, incomingBookRequestID == request,
                       player.location.readingBookID == originalSelection,
                       library.books.contains(where: { $0.id == book.id }) else { return }
                 // A superseded request still imports durably; only navigation
@@ -376,6 +383,16 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
             playerPresentation.showFullPlayer()
         }
         return nil
+    }
+
+    private func showImportError(_ error: Error) {
+#if os(macOS)
+        MacLibraryViewController.presentImportError(error)
+#else
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
+        top?.present(LibraryScreenController.importErrorAlert(error), animated: true)
+#endif
     }
 
     private func drainPendingIntent() {
