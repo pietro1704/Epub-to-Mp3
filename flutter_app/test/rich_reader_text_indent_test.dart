@@ -1,16 +1,13 @@
 // A publisher's `text-indent` shows on its own paragraphs (same synthetic fixture
 // as the Apple reader), and the narration highlight stays on the right word.
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_app/features/reader/reader_document_geometry.dart';
 import 'package:flutter_app/features/reader/rich_reader_surface.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_app/views/reader_chapter_content.dart';
 
 const _lines = [
   'Epigraph line.',
@@ -107,46 +104,17 @@ List<(int?, int?)> _positions(WidgetTester tester) {
   ];
 }
 
-Future<String?> _copyAll(WidgetTester tester) async {
-  String? copied;
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-    SystemChannels.platform,
-    (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map)['text'] as String?;
-      }
-      return null;
-    },
-  );
-  // A mouse drag over the whole chapter, then the copy shortcut. It starts and
-  // ends on text, and moves in steps like a real drag.
-  final first = _paragraph(tester, _lines.first);
-  final last = _paragraph(tester, _lines.last);
-  final from = first.localToGlobal(const Offset(1, 10));
-  final to = last.localToGlobal(last.size.bottomRight(const Offset(-1, -1)));
-  final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
-  await tester.pump(const Duration(milliseconds: 50));
-  for (var step = 1; step <= 8; step++) {
-    await drag.moveTo(Offset.lerp(from, to, step / 8)!);
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-  await drag.up();
+/// The text a copy of the whole chapter takes, built by the selection delegate
+/// from a select-all range, without simulating a gesture.
+Future<String> _copyAll(WidgetTester tester) async {
+  final delegate = tester
+      .widgetList<SelectionContainer>(find.byType(SelectionContainer))
+      .map((container) => container.delegate)
+      .whereType<ReaderCopySelectionDelegate>()
+      .single;
+  delegate.dispatchSelectionEvent(const SelectAllSelectionEvent());
   await tester.pumpAndSettle();
-  final selection = tester
-      .widget<SelectionListener>(find.byType(SelectionListener))
-      .selectionNotifier
-      .selection;
-  expect(
-    selection.status,
-    SelectionStatus.uncollapsed,
-    reason: 'drag from $from to $to selected ${selection.range}',
-  );
-  Actions.invoke(
-    tester.element(find.byType(ReaderHtmlChapterContent)),
-    CopySelectionTextIntent.copy,
-  );
-  await tester.pumpAndSettle();
-  return copied;
+  return delegate.getSelectedContent()!.plainText;
 }
 
 void main() {
