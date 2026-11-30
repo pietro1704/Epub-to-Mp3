@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show HitTestResult;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -322,6 +323,15 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     });
   }
 
+  bool _isLinkAt(PointerEvent event) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, event.position, event.viewId);
+    return result.path.any((entry) {
+      final target = entry.target;
+      return target is TextSpan && target.recognizer != null;
+    });
+  }
+
   /// A single tap on the page: the centre toggles the chrome, the sides turn the page.
   void _tapAt(Offset position, double width) {
     if (!_paginated) {
@@ -329,11 +339,9 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       return;
     }
     final x = position.dx / width;
-    // The edge overlays below turn the page themselves.
-    if (x < .18 || x > .82) return;
-    if (position.dx < width * .2) {
+    if (x < .2) {
       _turn(false);
-    } else if (position.dx > width * .8) {
+    } else if (x > .8) {
       _turn(true);
     } else {
       widget.onCenterTap?.call();
@@ -630,6 +638,8 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                         event.timeStamp - down.$2 >= kLongPressTimeout) {
                       return;
                     }
+                    // A link wins over the page-turn zones and the chrome toggle.
+                    if (_isLinkAt(event)) return;
                     if (event.kind == PointerDeviceKind.mouse) {
                       final position = event.localPosition;
                       _mouseTap = Timer(kDoubleTapTimeout, () => _tapAt(position, constraints.maxWidth));
@@ -699,28 +709,6 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                           ),
                         ),
                       ),
-                      if (_paginated) ...[
-                        Positioned(
-                          left: 0,
-                          top: 0,
-                          bottom: 0,
-                          width: constraints.maxWidth * .18,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _turn(false),
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          bottom: 0,
-                          width: constraints.maxWidth * .18,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _turn(true),
-                          ),
-                        ),
-                      ],
                       if (widget.savedHighlights.isNotEmpty && _geometry != null)
                         Positioned.fill(
                           child: IgnorePointer(
