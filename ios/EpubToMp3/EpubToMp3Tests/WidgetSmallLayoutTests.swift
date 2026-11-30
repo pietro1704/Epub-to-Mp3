@@ -7,6 +7,7 @@ import XCTest
 final class WidgetSmallLayoutTests: XCTestCase {
     @MainActor
     func testCoverAndTextsStayInsideTheSmallTile() throws {
+        try skipWhereImageRendererAborts()
         guard #available(iOS 16.0, macOS 13.0, *) else { throw XCTSkip("ImageRenderer needs iOS 16") }
         for side in [CGFloat(141), 155, 170] {
             let view = NowPlayingSmallView(entry: try sampleEntry())
@@ -24,6 +25,7 @@ final class WidgetSmallLayoutTests: XCTestCase {
 
     @MainActor
     func testCoverStaysInsideTheMediumTile() throws {
+        try skipWhereImageRendererAborts()
         guard #available(iOS 16.0, macOS 13.0, *) else { throw XCTSkip("ImageRenderer needs iOS 16") }
         for (width, height) in [(CGFloat(292), CGFloat(141)), (329, 155), (364, 170)] {
             let view = NowPlayingMediumView(entry: try sampleEntry()) { EmptyView() }
@@ -34,6 +36,18 @@ final class WidgetSmallLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(cover.minY, 7, "cover top at \(width)")
             XCTAssertLessThanOrEqual(cover.maxY, Int(height) - 7, "cover bottom at \(width)")
         }
+    }
+
+    /// On a virtualized Intel Mac (the hosted CI runner) `ImageRenderer` aborts the whole test
+    /// process in Metal ("Target device architecture is nil"). Real Intel Macs and arm64 render.
+    private func skipWhereImageRendererAborts() throws {
+        #if os(macOS) && arch(x86_64)
+        var virtualized: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.hv_vmm_present", &virtualized, &size, nil, 0) == 0, virtualized == 1 {
+            throw XCTSkip("ImageRenderer aborts in Metal on a virtualized Intel Mac")
+        }
+        #endif
     }
 
     private func sampleEntry() throws -> NowPlayingEntry {
