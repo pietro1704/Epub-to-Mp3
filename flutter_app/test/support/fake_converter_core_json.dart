@@ -12,6 +12,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   List<Map<String, dynamic>>? speechAlignment(Uint8List tag) => null;
 
   @override
+  ChunkAnchor? chunkAnchor(Uint8List tag) => null;
+
+  @override
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
     final chapters = (request['chapters'] as List).cast<Map>();
     final texts = (request['pageTexts'] as List).cast<String>();

@@ -5,6 +5,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../features/playback/streamed_chunk_metadata.dart';
+import '../conversion/converter_core_json.dart';
+
 part 'live_chapter_server.dart';
 
 /// One MP3 stream whose immutable, ordered files are published by Rust.
@@ -19,6 +22,7 @@ class GrowingChapterAudioSource extends StreamAudioSource {
   bool _closed = false;
   Object? _failure;
   int _length = 0;
+  final List<StreamedChunkMetadata?> _metadata = [];
   String? _completedPath;
 
   bool get isComplete => _closed;
@@ -47,9 +51,48 @@ class GrowingChapterAudioSource extends StreamAudioSource {
     final length = await File(path).length();
     if (_closed) return;
     if (length == 0) throw StateError('Empty MP3 chunk');
+    final metadata = await _readMetadata(path);
+    if (_closed || index != _chunks.length) return;
+    _metadata.add(metadata);
     _chunks.add((path, length));
     _length += length;
     _signal();
+  }
+
+  /// Without its metadata a chunk still plays; only the text estimate is lost.
+  static Future<StreamedChunkMetadata?> _readMetadata(String path) async {
+    final bytes = await File(path).readAsBytes();
+    try {
+      return StreamedChunkMetadata.parse(
+        bytes,
+        readAnchor: (tag) => ConverterCoreJson.shared.chunkAnchor(tag),
+      );
+    } catch (error) {
+      debugPrint('Chunk anchor unavailable: $error');
+      return null;
+    }
+  }
+
+  /// The chapter scalar offset estimated at [position] of this stream, advancing inside each
+  /// chunk at the speed of its own audio. Null when the chunks up to there do not say.
+  int? sourceOffsetAt(Duration position) {
+    var remaining = position.inMicroseconds / Duration.microsecondsPerSecond;
+    if (remaining < 0) return null;
+    for (final metadata in _metadata) {
+      if (metadata == null) return null;
+      if (remaining < metadata.durationSeconds) {
+        final anchor = metadata.anchor;
+        if (anchor == null) return null;
+        final fraction = remaining / metadata.durationSeconds;
+        return anchor.sourceOffset +
+            (fraction * anchor.sourceLength).floor().clamp(
+              0,
+              anchor.sourceLength - 1,
+            );
+      }
+      remaining -= metadata.durationSeconds;
+    }
+    return null;
   }
 
   void complete({String? completedPath}) {

@@ -5,10 +5,11 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-typedef _AlignmentNative =
-    ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr);
-typedef _AlignmentDart =
-    ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Uint8>, int);
+typedef _Id3TagNative = ffi.Pointer<Utf8> Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.UintPtr,
+);
+typedef _Id3TagDart = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Uint8>, int);
 typedef _JsonNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 typedef _FreeNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeDart = void Function(ffi.Pointer<Utf8>);
@@ -25,13 +26,26 @@ String converterLibraryPath() {
   return '$executableDirectory/lib/libconverter_ffi.so';
 }
 
-/// The JSON readers of converter-core that every client shares: the word timing embedded in an
-/// MP3 and the placement of PDF pages on the narration.
+/// What one streamed playback chunk speaks, in Unicode scalars of the chapter.
+class ChunkAnchor {
+  const ChunkAnchor({required this.sourceOffset, required this.sourceLength});
+
+  final int sourceOffset;
+  final int sourceLength;
+}
+
+/// Shared converter-core readers for MP3 word timing, streamed chunk anchors,
+/// and the placement of PDF pages on the narration.
 class ConverterCoreJson {
   ConverterCoreJson(ffi.DynamicLibrary library)
-    : _alignment = library.lookupFunction<_AlignmentNative, _AlignmentDart>(
+    : _alignment = library.lookupFunction<_Id3TagNative, _Id3TagDart>(
         'converter_speech_alignment_json_v1',
       ),
+      _chunkAnchor = library.providesSymbol('converter_chunk_anchor_json_v1')
+          ? library.lookupFunction<_Id3TagNative, _Id3TagDart>(
+              'converter_chunk_anchor_json_v1',
+            )
+          : null,
       _readingMap = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_pdf_reading_map_json_v1',
       ),
@@ -39,17 +53,17 @@ class ConverterCoreJson {
         'converter_string_free',
       );
 
-  final _AlignmentDart _alignment;
+  final _Id3TagDart _alignment;
+  final _Id3TagDart? _chunkAnchor;
   final _JsonNative _readingMap;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
 
   /// The library of this platform, opened on first use.
-  static ConverterCoreJson get shared =>
-      _shared ??= ConverterCoreJson(
-        ffi.DynamicLibrary.open(converterLibraryPath()),
-      );
+  static ConverterCoreJson get shared => _shared ??= ConverterCoreJson(
+    ffi.DynamicLibrary.open(converterLibraryPath()),
+  );
 
   /// Replaces [shared] (tests); null restores the platform library.
   static set shared(ConverterCoreJson? value) => _shared = value;
@@ -66,17 +80,35 @@ class ConverterCoreJson {
 
   /// The validated passages of the whole ID3 tag [tag], or null when it carries no valid timing.
   List<Map<String, dynamic>>? speechAlignment(Uint8List tag) {
-    final bytes = malloc<ffi.Uint8>(tag.isEmpty ? 1 : tag.length);
+    final value = _readId3Tag(tag, _alignment);
+    if (value is! List) return null;
+    return [
+      for (final passage in value)
+        if (passage is Map) Map<String, dynamic>.from(passage),
+    ];
+  }
+
+  /// The source anchor of a whole leading ID3 tag, if the converter can read it.
+  ChunkAnchor? chunkAnchor(Uint8List tag) {
+    final reader = _chunkAnchor;
+    if (reader == null) return null;
+    final value = _readId3Tag(tag, reader);
+    if (value is! Map || value['version'] != 1) return null;
+    final offset = value['sourceOffset'];
+    final length = value['sourceLength'];
+    if (offset is! int || offset < 0 || length is! int || length <= 0) {
+      return null;
+    }
+    return ChunkAnchor(sourceOffset: offset, sourceLength: length);
+  }
+
+  Object? _readId3Tag(Uint8List tag, _Id3TagDart reader) {
+    if (tag.isEmpty) return null;
+    final bytes = malloc<ffi.Uint8>(tag.length);
     try {
       bytes.asTypedList(tag.length).setAll(0, tag);
-      final json = _take(_alignment(bytes, tag.length));
-      if (json == null) return null;
-      final value = jsonDecode(json);
-      if (value is! List) return null;
-      return [
-        for (final passage in value)
-          if (passage is Map) Map<String, dynamic>.from(passage),
-      ];
+      final json = _take(reader(bytes, tag.length));
+      return json == null ? null : jsonDecode(json);
     } finally {
       malloc.free(bytes);
     }
@@ -87,7 +119,9 @@ class ConverterCoreJson {
     final text = jsonEncode(request).toNativeUtf8();
     try {
       final json = _take(_readingMap(text));
-      if (json == null) throw StateError('converter-core rejected the PDF reading map request');
+      if (json == null) {
+        throw StateError('converter-core rejected the PDF reading map request');
+      }
       return Map<String, dynamic>.from(jsonDecode(json) as Map);
     } finally {
       malloc.free(text);

@@ -69,6 +69,15 @@ class AudioPlayerService extends AudioPlayerInterface
     return path == null ? null : Uri.file(path);
   }
 
+  @override
+  int? estimatedSourceOffsetAt(Duration mediaPosition) {
+    final source = _player.sequenceState.currentSource;
+    final live = source is LiveChapterAudioSource
+        ? source.live
+        : _producedAudio[source]?.live;
+    return live?.sourceOffsetAt(mediaPosition);
+  }
+
   bool _isSegmentMode = false;
   int _segmentChapterIndex = -1;
   final List<String> _segmentSentenceIds = [];
