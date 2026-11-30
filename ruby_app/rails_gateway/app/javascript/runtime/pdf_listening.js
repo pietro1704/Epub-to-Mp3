@@ -64,7 +64,8 @@ export class PdfListening {
     if (from === null || !playback.segmentText) return null
     const next = firstPage(chapters[position + 1])
     // Two outline entries may share a page.
-    return locatePassage(this.pages, playback.segmentText, from, next === null ? Infinity : Math.max(next, from + 1))
+    const to = next === null ? Infinity : Math.max(next, from + 1)
+    return locatePassage(this.pages, playback.segmentText, from, to, playback.sentence)
   }
 
   find(query) { return findInPages(this.pages, query) }

@@ -5,6 +5,8 @@
 const KEPT = /[\p{L}\p{N}]/u
 // Shortest piece trusted on its own; anything shorter would match anywhere.
 const ANCHOR = 20
+// How far past its expected place a sentence is looked for when page furniture splits the passage.
+const SPLIT_SLACK = 500
 
 /** Letters and digits of `text`, folded, each with its UTF-16 offset in the source. */
 export function fold(text) {
@@ -26,8 +28,10 @@ export function fold(text) {
  * Where `passage` sits on the pages `from` to `to` (exclusive), as one
  * `{page, startItem, startOffset, endItem, endOffset}` per page touched; null when absent.
  * When a running header splits the passage, the longest matching start is returned.
+ * `sentence` (`[start, end)` in code points of `passage`) narrows the result to the spoken
+ * sentence; the passage is found first, so an earlier repeat of a short sentence cannot win.
  */
-export function locatePassage(pageItems, passage, from, to) {
+export function locatePassage(pageItems, passage, from, to, sentence) {
   const wanted = fold(passage).value
   if (!wanted) return null
   const { text, starts } = foldPages(pageItems, from, to)
@@ -42,7 +46,20 @@ export function locatePassage(pageItems, passage, from, to) {
       else { start = found; length = middle; low = middle + 1 }
     }
   }
-  return start < 0 ? null : partsOf(starts, start, length)
+  if (start < 0) return null
+  const [ at, size ] = (sentence && narrowed(text, passage, sentence, start, length)) || [ start, length ]
+  return partsOf(starts, at, size)
+}
+
+/** `[start, length]` of the sentence inside the passage matched at `start`, or null. */
+function narrowed(text, passage, [ first, end ], start, matched) {
+  const characters = Array.from(passage)
+  const before = fold(characters.slice(0, first).join("")).value.length
+  const wanted = fold(characters.slice(first, end).join("")).value
+  if (!wanted) return null
+  if (before + wanted.length <= matched) return [ start + before, wanted.length ]
+  const found = text.indexOf(wanted, start + Math.min(before, matched))
+  return found >= 0 && found <= start + before + SPLIT_SLACK ? [ found, wanted.length ] : null
 }
 
 /** Every place `query` appears, in page order, ignoring case, accents, spacing and punctuation. */
