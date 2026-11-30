@@ -6,6 +6,7 @@
 
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/cover_decoder.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -87,246 +88,250 @@ class MiniPlayerBar extends ConsumerWidget {
           color: cs.surfaceContainerHighest,
           border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
-            children: [
-              // Cover art 44x44 — decorative, excluded from semantics
-              ExcludeSemantics(
-                child: coverArt != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Image.memory(
-                          coverArt,
+        child: _SystemBarInset(
+          keepWhenHidden:
+              ref.watch(appDestinationProvider) == AppDestination.reader,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                // Cover art 44x44 — decorative, excluded from semantics
+                ExcludeSemantics(
+                  child: coverArt != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.memory(
+                            coverArt,
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : Container(
                           width: 44,
                           height: 44,
-                          fit: BoxFit.contain,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: cs.primaryContainer,
+                          ),
+                          child: Icon(
+                            Icons.headphones,
+                            color: cs.onPrimaryContainer,
+                            size: 22,
+                          ),
                         ),
-                      )
-                    : Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          color: cs.primaryContainer,
-                        ),
-                        child: Icon(
-                          Icons.headphones,
-                          color: cs.onPrimaryContainer,
-                          size: 22,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 10),
+                ),
+                const SizedBox(width: 10),
 
-              // The audible chapter is primary; the book is secondary.
-              Expanded(
-                child: StreamBuilder<int?>(
-                  stream: player.currentIndex,
-                  initialData: player.currentIndexValue,
-                  builder: (context, snapshot) {
-                    final playerIndex = differentBook ? null : snapshot.data;
-                    final chapterIndex = playerIndex == null
-                        ? null
-                        : player.chapterIndexForPlayerIndex(playerIndex);
-                    final chapter =
-                        chapterIndex != null &&
-                            chapterIndex >= 0 &&
-                            chapterIndex < player.chapters.length
-                        ? player.chapters[chapterIndex]
-                        : null;
-                    final chapterTitle =
-                        chapter?.displayTitle ?? book.resolvedTitle;
-                    if (backgroundHandler != null && !differentBook) {
-                      unawaited(
-                        backgroundHandler.setMetadata(
-                          background_audio.BackgroundAudioMetadata(
-                            bookId: book.id,
-                            bookTitle: book.resolvedTitle,
-                            author: book.author,
-                            chapterTitle: chapter?.displayTitle,
-                            chapterIndex: chapter?.index,
-                          ),
-                        ),
-                      );
-                    }
-                    return Semantics(
-                      label: '$chapterTitle, ${book.resolvedTitle}',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            chapterTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          ValueListenableBuilder<({int page, int total})?>(
-                            valueListenable: pdfOcrProgress,
-                            builder: (context, ocr, _) => Text(
-                              ocr != null && t != null
-                                  ? t.ocrRecognizingPage(ocr.page, ocr.total)
-                                  : book.resolvedTitle,
-                              key: ocr != null && t != null
-                                  ? const ValueKey('ocr-progress')
-                                  : null,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant),
+                // The audible chapter is primary; the book is secondary.
+                Expanded(
+                  child: StreamBuilder<int?>(
+                    stream: player.currentIndex,
+                    initialData: player.currentIndexValue,
+                    builder: (context, snapshot) {
+                      final playerIndex = differentBook ? null : snapshot.data;
+                      final chapterIndex = playerIndex == null
+                          ? null
+                          : player.chapterIndexForPlayerIndex(playerIndex);
+                      final chapter =
+                          chapterIndex != null &&
+                              chapterIndex >= 0 &&
+                              chapterIndex < player.chapters.length
+                          ? player.chapters[chapterIndex]
+                          : null;
+                      final chapterTitle =
+                          chapter?.displayTitle ?? book.resolvedTitle;
+                      if (backgroundHandler != null && !differentBook) {
+                        unawaited(
+                          backgroundHandler.setMetadata(
+                            background_audio.BackgroundAudioMetadata(
+                              bookId: book.id,
+                              bookTitle: book.resolvedTitle,
+                              author: book.author,
+                              chapterTitle: chapter?.displayTitle,
+                              chapterIndex: chapter?.index,
                             ),
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Skip -15s
-              IconButton(
-                icon: SeekIntervalIcon(
-                  key: ValueKey('seek.backward.15'),
-                  forward: false,
-                  seconds: player.seekBackwardSeconds,
-                ),
-                onPressed: () => player.skipBackward(),
-                tooltip:
-                    '${t?.seekBackwardInterval ?? 'Skip backward'} ${player.seekBackwardSeconds} s',
-              ),
-
-              // Play/pause or loading state. The coordinator snapshot is the
-              // only state used to render this control.
-              if (playback.isLoading)
-                IconButton(
-                  tooltip: t?.pause ?? 'Pause',
-                  onPressed: player.hasQueuedAudio
-                      ? () => player.pause()
-                      : null,
-                  icon: const Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      Icon(Icons.pause_rounded, size: 18),
-                    ],
-                  ),
-                )
-              else
-                Semantics(
-                  label: playback.isPlaying
-                      ? (t?.pause ?? 'Pause')
-                      : (t?.play ?? 'Play'),
-                  button: true,
-                  child: IconButton(
-                    icon: Icon(
-                      playback.isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 28,
-                    ),
-                    onPressed: () async {
-                      if (differentBook) {
-                        if (!await coordinator.selectBook(playingBookId)) {
-                          return;
-                        }
+                        );
                       }
-                      if (player.chapters.isEmpty) {
-                        coordinator.beginInitialAudioRequest();
-                        try {
-                          await ref.read(playbackRequestProvider)?.call();
-                        } finally {
-                          coordinator.finishInitialAudioRequest();
-                        }
-                        return;
-                      }
-                      player.togglePlayPause();
+                      return Semantics(
+                        label: '$chapterTitle, ${book.resolvedTitle}',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              chapterTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            ValueListenableBuilder<({int page, int total})?>(
+                              valueListenable: pdfOcrProgress,
+                              builder: (context, ocr, _) => Text(
+                                ocr != null && t != null
+                                    ? t.ocrRecognizingPage(ocr.page, ocr.total)
+                                    : book.resolvedTitle,
+                                key: ocr != null && t != null
+                                    ? const ValueKey('ocr-progress')
+                                    : null,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
                     },
                   ),
                 ),
 
-              // Skip +15s
-              IconButton(
-                icon: SeekIntervalIcon(
-                  key: ValueKey('seek.forward.15'),
-                  forward: true,
-                  seconds: player.seekForwardSeconds,
-                ),
-                onPressed: () => player.skipForward(),
-                tooltip:
-                    '${t?.seekForwardInterval ?? 'Skip forward'} ${player.seekForwardSeconds} s',
-              ),
-
-              // Speed picker — compact label
-              PopupMenuButton<double>(
-                onSelected: (v) => player.setSpeed(v),
-                tooltip: 'Playback speed',
-                padding: EdgeInsets.zero,
-                itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
-                    .map(
-                      (s) => PopupMenuItem(
-                        value: s,
-                        child: Text(
-                          '${s}x',
-                          style: TextStyle(
-                            fontWeight: player.speed == s
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-                child: Semantics(
-                  label: 'Speed ${player.speed}x',
-                  button: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      '${player.speed}x',
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
+                // Skip -15s
+                IconButton(
+                  icon: SeekIntervalIcon(
+                    key: ValueKey('seek.backward.15'),
+                    forward: false,
+                    seconds: player.seekBackwardSeconds,
                   ),
+                  onPressed: () => player.skipBackward(),
+                  tooltip:
+                      '${t?.seekBackwardInterval ?? 'Skip backward'} ${player.seekBackwardSeconds} s',
                 ),
-              ),
 
-              // Sleep timer — tap cycles presets
-              StreamBuilder<double>(
-                stream: player.sleepTimerStream,
-                builder: (context, snap) {
-                  final remaining = snap.data ?? player.sleepTimerRemaining;
-                  return Semantics(
-                    label: remaining > 0
-                        ? 'Sleep timer active'
-                        : 'Sleep timer off',
+                // Play/pause or loading state. The coordinator snapshot is the
+                // only state used to render this control.
+                if (playback.isLoading)
+                  IconButton(
+                    tooltip: t?.pause ?? 'Pause',
+                    onPressed: player.hasQueuedAudio
+                        ? () => player.pause()
+                        : null,
+                    icon: const Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        Icon(Icons.pause_rounded, size: 18),
+                      ],
+                    ),
+                  )
+                else
+                  Semantics(
+                    label: playback.isPlaying
+                        ? (t?.pause ?? 'Pause')
+                        : (t?.play ?? 'Play'),
                     button: true,
                     child: IconButton(
                       icon: Icon(
-                        remaining > 0
-                            ? Icons.nightlight
-                            : Icons.nightlight_outlined,
-                        size: 20,
+                        playback.isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 28,
                       ),
-                      onPressed: () {
-                        const presets = [0.0, 900.0, 1800.0, 2700.0, 3600.0];
-                        final current = player.sleepTimerRemaining;
-                        final next =
-                            presets.where((p) => p > current).firstOrNull ??
-                            0.0;
-                        player.setSleepTimer(seconds: next);
+                      onPressed: () async {
+                        if (differentBook) {
+                          if (!await coordinator.selectBook(playingBookId)) {
+                            return;
+                          }
+                        }
+                        if (player.chapters.isEmpty) {
+                          coordinator.beginInitialAudioRequest();
+                          try {
+                            await ref.read(playbackRequestProvider)?.call();
+                          } finally {
+                            coordinator.finishInitialAudioRequest();
+                          }
+                          return;
+                        }
+                        player.togglePlayPause();
                       },
-                      tooltip: 'Sleep timer',
                     ),
-                  );
-                },
-              ),
-            ],
+                  ),
+
+                // Skip +15s
+                IconButton(
+                  icon: SeekIntervalIcon(
+                    key: ValueKey('seek.forward.15'),
+                    forward: true,
+                    seconds: player.seekForwardSeconds,
+                  ),
+                  onPressed: () => player.skipForward(),
+                  tooltip:
+                      '${t?.seekForwardInterval ?? 'Skip forward'} ${player.seekForwardSeconds} s',
+                ),
+
+                // Speed picker — compact label
+                PopupMenuButton<double>(
+                  onSelected: (v) => player.setSpeed(v),
+                  tooltip: 'Playback speed',
+                  padding: EdgeInsets.zero,
+                  itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                      .map(
+                        (s) => PopupMenuItem(
+                          value: s,
+                          child: Text(
+                            '${s}x',
+                            style: TextStyle(
+                              fontWeight: player.speed == s
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  child: Semantics(
+                    label: 'Speed ${player.speed}x',
+                    button: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '${player.speed}x',
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Sleep timer — tap cycles presets
+                StreamBuilder<double>(
+                  stream: player.sleepTimerStream,
+                  builder: (context, snap) {
+                    final remaining = snap.data ?? player.sleepTimerRemaining;
+                    return Semantics(
+                      label: remaining > 0
+                          ? 'Sleep timer active'
+                          : 'Sleep timer off',
+                      button: true,
+                      child: IconButton(
+                        icon: Icon(
+                          remaining > 0
+                              ? Icons.nightlight
+                              : Icons.nightlight_outlined,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          const presets = [0.0, 900.0, 1800.0, 2700.0, 3600.0];
+                          final current = player.sleepTimerRemaining;
+                          final next =
+                              presets.where((p) => p > current).firstOrNull ??
+                              0.0;
+                          player.setSleepTimer(seconds: next);
+                        },
+                        tooltip: 'Sleep timer',
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -385,4 +390,37 @@ class MiniPlayerBar extends ConsumerWidget {
 
   static Uint8List? _decodeCover(String? base64Str) =>
       CoverDecoder.decode(base64Str);
+}
+
+/// Keeps the bar's content above the system navigation bar. In the reader the
+/// largest inset seen stays reserved, so the page does not move when the reader
+/// chrome hides the system bars.
+class _SystemBarInset extends StatefulWidget {
+  const _SystemBarInset({required this.keepWhenHidden, required this.child});
+
+  final bool keepWhenHidden;
+  final Widget child;
+
+  @override
+  State<_SystemBarInset> createState() => _SystemBarInsetState();
+}
+
+class _SystemBarInsetState extends State<_SystemBarInset> {
+  double _largest = 0;
+  Orientation? _orientation;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = MediaQuery.paddingOf(context).bottom;
+    final orientation = MediaQuery.orientationOf(context);
+    if (!widget.keepWhenHidden || orientation != _orientation) _largest = 0;
+    _orientation = orientation;
+    if (current > _largest) _largest = current;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: widget.keepWhenHidden ? _largest : current,
+      ),
+      child: widget.child,
+    );
+  }
 }
