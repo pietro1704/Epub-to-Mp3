@@ -102,6 +102,19 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_empty page.evaluate_script("window.policyViolations")
   end
 
+  test "the reader text grows to 3 rem for low vision and keeps that size" do
+    open_contract_book
+    page.execute_script(<<~JS)
+      const input = document.querySelector('[data-preference=fontScale]')
+      input.value = "3"
+      input.dispatchEvent(new Event("input", {bubbles: true}))
+    JS
+    assert_reader_ready
+    size = "getComputedStyle(document.querySelector('[data-reader-target=host]').shadowRoot.querySelector('.reader-root')).fontSize"
+    assert_equal "48px", page.evaluate_script(size)
+    assert_equal 3, page.evaluate_script("JSON.parse(localStorage.getItem('epub-to-mp3:reader-prefs')).fontScale")
+  end
+
   test "reader preferences persist across reload and locale changes keep the selected book and chapter" do
     open_contract_book
     within(".reader") do
