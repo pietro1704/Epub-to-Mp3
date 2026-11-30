@@ -95,6 +95,37 @@ module PrebuiltOnnxRuntime
     File.file?(path) && File.size(path) == artifact.fetch(:archive_size) && Digest::SHA256.file(path).hexdigest == artifact.fetch(:archive_sha256)
   end
 
+  DOWNLOAD_ATTEMPTS = 4
+  DOWNLOAD_BACKOFF_SECONDS = [5, 15, 30].freeze
+  # Failures of this machine, not of the server: missing curl (nil), usage (2),
+  # malformed URL (3), local write/read (23/26) and out of memory (27).
+  LOCAL_CURL_STATUSES = [nil, 2, 3, 23, 26, 27].freeze
+
+  def self.curl(partial)
+    system('curl', '--fail', '--location', '--silent', '--show-error', '--connect-timeout', '15', '--max-time', '120',
+           '--max-filesize', artifact.fetch(:archive_size).to_s, '--continue-at', '-', '--output', partial, source_url,
+           out: $stderr, err: $stderr)
+    $?&.exitstatus
+  end
+
+  # Bounded retries that resume the partial file. curl --retry skips errors such
+  # as a reset transfer (56) or an unlisted HTTP status like 618.
+  def self.download(partial, runner: method(:curl), sleeper: Kernel.method(:sleep), verifier: method(:verified_archive?))
+    DOWNLOAD_ATTEMPTS.times do |attempt|
+      # A complete partial file has nothing left to resume.
+      return true if File.file?(partial) && verifier.call(partial)
+
+      status = runner.call(partial)
+      return true if status&.zero?
+
+      warn "Native runtime download attempt #{attempt + 1}/#{DOWNLOAD_ATTEMPTS}: curl exited #{status.inspect}"
+      break if LOCAL_CURL_STATUSES.include?(status) || attempt == DOWNLOAD_ATTEMPTS - 1
+
+      sleeper.call(DOWNLOAD_BACKOFF_SECONDS.fetch(attempt, DOWNLOAD_BACKOFF_SECONDS.last))
+    end
+    false
+  end
+
   def self.install
     begin
       return validate
@@ -115,8 +146,7 @@ module PrebuiltOnnxRuntime
         FileUtils.cp(supplied, archive)
       else
         partial = "#{archive}.part"
-        success = system('curl', '--fail', '--location', '--silent', '--show-error', '--retry', '2', '--connect-timeout', '15', '--max-time', '120', '--max-filesize', artifact.fetch(:archive_size).to_s, '--continue-at', '-', '--output', partial, source_url, out: $stderr, err: $stderr)
-        raise "Runtime download failed; partial download preserved: #{partial}" unless success
+        raise "Runtime download failed; partial download preserved: #{partial}" unless download(partial)
         raise "Runtime archive failed checksum verification; preserved for inspection: #{partial}" unless verified_archive?(partial)
         File.rename(partial, archive)
       end
