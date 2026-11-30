@@ -43,6 +43,20 @@ enum ReaderSpokenTextResolver {
                      chapterText: chapterText, renderedText: renderedText)?.range
     }
 
+    /// A streamed chunk on the rendered page.
+    struct ChunkTimeline {
+        let range: NSRange
+
+        func location(itemSeconds: Double, itemDuration: Double) -> Int? {
+            ReaderSpokenTextResolver.location(in: range, itemSeconds: itemSeconds, itemDuration: itemDuration)
+        }
+    }
+
+    static func chunkTimeline(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
+                              renderedText: String) -> ChunkTimeline? {
+        chunkRange(anchor, chapterText: chapterText, renderedText: renderedText).map { ChunkTimeline(range: $0) }
+    }
+
     /// An estimate inside a chunk at the speed of its own audio; never a measured word.
     static func location(in range: NSRange, itemSeconds: Double, itemDuration: Double) -> Int? {
         guard range.length > 0, itemSeconds.isFinite, itemDuration.isFinite, itemDuration > 0 else { return nil }
