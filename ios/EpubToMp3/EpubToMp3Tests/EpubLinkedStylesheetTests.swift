@@ -86,6 +86,38 @@ final class EpubLinkedStylesheetTests: XCTestCase {
                                html: "<div><section><p>First.</p></section></div><p>Second.</p>"), [0, 0])
     }
 
+    /// Right margins and left padding, the block's own and its containers'.
+    func testRightMarginsAndLeftPaddingReachTheParagraphLayout() {
+        /// `[left, right]` insets of the two paragraphs; the right one is negative, from the trailing edge.
+        func edges(_ css: String) -> [[CGFloat]] {
+            let text = NSMutableAttributedString(string: "First.\nSecond.\n")
+            EpubParagraphPresentation.applyStructuralParagraphStyles(
+                to: text, html: "<div class=\"poem\"><p>First.</p></div><p>Second.</p>", css: css, bodyFontSize: 16)
+            return [0, 7].map {
+                let style = text.attribute(.paragraphStyle, at: $0, effectiveRange: nil) as? NSParagraphStyle
+                return [style?.headIndent ?? 0, style?.tailIndent ?? 0]
+            }
+        }
+        XCTAssertEqual(edges("p { margin-right: 24pt }"), [[0, -24], [0, -24]])
+        XCTAssertEqual(edges("p { margin: 0 24pt 0 0 }"), [[0, -24], [0, -24]])
+        XCTAssertEqual(edges("p { margin: 0 24pt }"), [[24, -24], [24, -24]])
+        XCTAssertEqual(edges(".poem { margin-right: 12pt }\np { margin-right: 24pt }"), [[0, -36], [0, -24]])
+        XCTAssertEqual(edges("p { padding-left: 24pt }"), [[24, 0], [24, 0]])
+        XCTAssertEqual(edges(".poem { padding-left: 24pt }\np { margin-left: 8pt }"), [[32, 0], [8, 0]])
+        XCTAssertEqual(edges(".poem { padding: 0 0 0 24pt }"), [[24, 0], [0, 0]])
+    }
+
+    /// The importer indents list items for their markers; publisher list padding must not replace that.
+    func testListPaddingKeepsTheImportedListIndent() {
+        let text = NSMutableAttributedString(string: "Item.\n")
+        let imported = NSMutableParagraphStyle()
+        imported.headIndent = 36
+        text.addAttribute(.paragraphStyle, value: imported, range: NSRange(location: 0, length: text.length))
+        EpubParagraphPresentation.applyStructuralParagraphStyles(
+            to: text, html: "<ul><li>Item.</li></ul>", css: "ul, li { padding-left: 4pt }", bodyFontSize: 16)
+        XCTAssertEqual((text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent, 36)
+    }
+
     /// Books opened before the stylesheet was read must be prepared again.
     func testPreparedTextWithoutItsLinkedStylesheetIsNotReused() throws {
         let id = "stale-css-\(UUID().uuidString)"
