@@ -90,6 +90,11 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   bool _sentenceReleased = false;
   double _heldSeconds = 0;
   StreamSubscription<bool>? _playingSub;
+  StreamSubscription<int?>? _indexSub;
+
+  /// The playing chapter the page already moved to: only a change moves it again,
+  /// so a chapter the user browsed to survives pause and resume.
+  int? _followedChapter;
   MeasuredPlaybackBinding? _measuredBinding;
   StreamSubscription<TextRange?>? _measuredSubscription;
   TextRange? _measuredRange;
@@ -190,6 +195,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _positionSub = player.position.listen((pos) {
       if (!mounted) return;
       final seconds = pos.inMilliseconds / 1000.0;
+      _followPlayingChapter();
       _sentenceSync?.updatePosition(seconds);
       if (player.isPlaying) {
         _heldSeconds = seconds;
@@ -199,10 +205,43 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     });
     _playingSub = player.playing.listen((playing) {
       if (!mounted || !playing) return;
+      _followPlayingChapter();
       _heldSeconds = player.positionSeconds;
       if (_sentenceReleased) setState(() => _sentenceReleased = false);
     });
+    // A new queue can start on another chapter without a position tick.
+    _indexSub = player.currentIndex.listen((_) => _followPlayingChapter());
     _attachSentenceStream(engine);
+  }
+
+  void _followPlayingChapter() {
+    final player = widget.player;
+    if (!mounted ||
+        player == null ||
+        !player.isPlaying ||
+        player.currentBookId != widget.bookId ||
+        !ref.read(settingsProvider).readerAutoScroll) {
+      return;
+    }
+    final index = player.currentIndexValue;
+    if (index == null) return;
+    final queue = player.chapterIndexForPlayerIndex(index);
+    if (queue < 0 || queue >= player.chapters.length) return;
+    // The audio queue names chapters by their place in the book.
+    final playing = player.chapters[queue].index;
+    if (playing == _followedChapter ||
+        playing < 0 ||
+        playing >= widget.fulltext.chapters.length) {
+      return;
+    }
+    _followedChapter = playing;
+    if (playing == _currentChapterIndex) return;
+    setState(() {
+      _currentChapterIndex = playing;
+      _requestedSourceOffset = null;
+      _visibleTextOffset = 0;
+    });
+    _savePosition();
   }
 
   void _attachSentenceStream(SyncEngine engine) {
@@ -222,6 +261,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _anchorSubscription?.cancel();
     _positionSub?.cancel();
     _playingSub?.cancel();
+    _indexSub?.cancel();
     _sentenceSub?.cancel();
     // Always restore the system chrome when leaving the reader so other
     // screens are not left in immersive mode.
