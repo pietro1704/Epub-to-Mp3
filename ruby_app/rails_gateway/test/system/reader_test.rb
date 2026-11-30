@@ -396,6 +396,30 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_no_selector ".reader__pdf-text [data-found]"
   end
 
+  test "the PDF text layer covers the printed line, so the highlight does too" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_pdf_ready
+    assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
+    # What a highlight paints: a range over the text, as fractions of the page.
+    left, width, height, page_width = page.evaluate_script(<<~JS)
+      (() => {
+        const wrapper = document.querySelector(".reader__pdf-page[data-page='2']")
+        const range = document.createRange()
+        range.selectNodeContents(wrapper.textDivs[0])
+        const text = range.getBoundingClientRect(), box = wrapper.getBoundingClientRect()
+        return [(text.left - box.left) / box.width, text.width / box.width, text.height / box.width, box.width]
+      })()
+    JS
+    # "Segunda pagina do livro." in 18 pt Helvetica is 199.1 pt wide on a 612 pt page, at x = 20.
+    assert_in_delta 20.0 / 612, left, 0.005
+    assert_in_delta 199.116 / 612, width, 0.005
+    # One line of 18 pt text: no taller than its font's line box.
+    assert_operator height * page_width, :<=, 18.0 / 612 * page_width * 1.25
+  end
+
   test "a PDF page fits the reader width" do
     visit root_path
     attach_file "Book file (EPUB)", two_page_pdf(box: "0 0 612 792")
