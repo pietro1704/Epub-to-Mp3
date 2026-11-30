@@ -157,10 +157,14 @@ enum EpubFontPresentation {
     private static let smallCapsMarker: CGFloat = 0.0625
 
     static func smallCapsImporterCSS(_ css: String) -> String {
-        css.replacingOccurrences(
+        let marker = "text-shadow: \(smallCapsMarker)px 0 transparent"
+        return css.replacingOccurrences(
             of: "(?i)font-variant(-caps)?\\s*:\\s*(all-)?small-caps(\\s*!important)?",
-            with: "text-shadow: \(smallCapsMarker)px 0 transparent",
-            options: .regularExpression)
+            with: marker, options: .regularExpression)
+            // In the `font` shorthand only the keyword goes; style, weight, size and family stay.
+            .replacingOccurrences(
+                of: "(?i)(?<![-\\w])font\\s*:\\s*((?:[a-z0-9]+\\s+)*?)small-caps(?=\\s)",
+                with: "\(marker); font: $1", options: .regularExpression)
     }
 
     /// Turns the marker into the font's small capitals. Runs after the font overrides, which replace fonts.
