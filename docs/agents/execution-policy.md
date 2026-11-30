@@ -402,12 +402,24 @@ and the `Merge eligible pull requests` workflow merge a layer whose base is not
 `master`, and `gh stack sync` after a bottom PR of a submitted stack merges. The
 standing automatic-merge authorization covers ready PRs that target `master`;
 any other target needs task-specific authorization. Update this paragraph after
-each of those is observed. If `gh stack` is unavailable, keep the dependent
-change local until its prerequisite merges, then branch from current `master`
-(transplant the child-only commits using the recorded base SHA when the work
-already exists), review the resulting diff, rerun affected checks and open the
-PR ready. The updated head must pass its own required CI before merging. A hold
-or explicit acceptance requirement still applies to the change it covers.
+each of those is observed. If `gh stack` is unavailable, keep the dependent change local until its
+prerequisite merges, then branch from current `master` (transplant the
+child-only commits using the recorded base SHA when the work already exists),
+review the resulting diff, rerun affected checks and open the PR ready. The
+updated head must pass its own required CI before merging. A hold or explicit
+acceptance requirement still applies to the change it covers.
+
+Observed on 2026-11-30 (#2008 with #2009 on top): `gh stack submit --auto
+--open` disabled the auto-merge already enabled on the bottom PR ("incompatible
+with stacked PRs"), and `gh pr merge --auto` on the upper layer failed with
+"Auto-merge is not supported for stacked pull requests". `gh stack unstack`
+removed the stack on GitHub and kept both PRs; auto-merge could then be restored
+on the bottom PR. While the upper PR's base is the lower branch, leave its
+auto-merge off: it would merge into that branch, not into `master`. After the
+lower PR merges, set the upper PR's base to `master`, transplant its commits with
+`git rebase --onto origin/master <merged-bottom-branch> <top-branch>`, then
+enable auto-merge. After any `gh stack submit`, check `autoMergeRequest` on every
+PR of the stack.
 
 Finish the authorized local checks and any requested real-app journey before
 commit; build/test evidence comes from the exact-head `PR gate`, plus the branch
