@@ -236,20 +236,7 @@ Stream<ReaderListeningPosition> pdfNarrationPositions(
   String bookId,
   List<FulltextChapter> chapters,
 ) => player.position
-    .map((_) {
-      final playerIndex = player.currentIndexValue;
-      if (playerIndex == null || player.currentBookId != bookId) return null;
-      final queue = player.chapterIndexForPlayerIndex(playerIndex);
-      if (queue < 0 || queue >= player.chapters.length) return null;
-      final source = player.chapters[queue].index;
-      if (source < 0 || source >= chapters.length) return null;
-      return estimatedSentenceStart(
-        chapter: chapters[source],
-        position: source,
-        seconds: player.positionSeconds,
-        durationSeconds: player.durationSeconds,
-      );
-    })
+    .map((_) => _narrationPosition(player, bookId, chapters))
     .where((position) => position != null)
     .cast<ReaderListeningPosition>();
 
@@ -280,9 +267,10 @@ ReaderListeningPosition? _narrationPosition(
   if (queue < 0 || queue >= player.chapters.length) return null;
   final source = player.chapters[queue].index;
   if (source < 0 || source >= chapters.length) return null;
-  return estimatedSentenceStart(
+  return queuedAudioSentenceStart(
     chapter: chapters[source],
     position: source,
+    audio: player.chapters[queue],
     seconds: player.positionSeconds,
     durationSeconds: player.durationSeconds,
   );
