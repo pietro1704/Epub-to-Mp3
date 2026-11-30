@@ -973,3 +973,32 @@ fn pdf_front_matter_is_named_in_the_book_language() {
         }
     }
 }
+
+// `'` and `"` move to the next line and show text; both are common text-showing operators.
+#[test]
+fn pdf_reads_text_shown_with_the_quote_operators() {
+    let source = fixture::pdf_with(false, &["x", "x", "x"], |objects| {
+        for (page, content) in [
+            (2, "BT /F1 12 Tf 50 700 Td 20 TL (The keeper watched the waves.) ' (A girl measured the island map.) ' ET"),
+            (4, "BT /F1 12 Tf 50 700 Td 20 TL 0 0 (The boatman remembered the harbour.) \" ET"),
+        ] {
+            objects[page + 1] = format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            );
+        }
+    });
+
+    let session = open_bytes(&source).expect("quote operators carry readable text");
+
+    let text: String = session
+        .metadata()
+        .chapters
+        .iter()
+        .map(|chapter| chapter.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("The keeper watched the waves."), "{text}");
+    assert!(text.contains("A girl measured the island map."), "{text}");
+    assert!(text.contains("The boatman remembered the harbour."), "{text}");
+}
