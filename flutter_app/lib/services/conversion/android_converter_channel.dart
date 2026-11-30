@@ -317,7 +317,7 @@ class AndroidEmbeddedConverter
           'Embedded converter returned invalid metadata',
         );
       }
-      if (jobId.isNotEmpty) decoded['jobId'] = jobId;
+      if (jobId.isNotEmpty || decoded['jobId'] == null) decoded['jobId'] = jobId;
       return EbookFulltext.fromJson(
         await EpubReaderResources.enrich(decoded, inputPath),
       );
