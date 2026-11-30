@@ -78,18 +78,17 @@ enum EpubParagraphPresentation {
             cursor = next > cursor ? next : cursor + 1
         }
 
+        let elements = elements(in: source)
         // A wrapper has no paragraph of its own: its top margin goes to its first child.
         var wrapperTopMargin: String?
         for (index, match) in blockMatches.enumerated() {
             let tag = source.substring(with: match.range(at: 1)).lowercased()
             let attributes = source.substring(with: match.range(at: 2))
             let classes = classNames(in: attributes)
-            let containers = openContainers(before: match.range.location, in: source)
-            let declarations = cssDeclarations(
-                for: Element(tag: tag, classes: classes),
-                ancestors: containers.map(\.element),
-                css: css
-            )
+            let element = elements[match.range.location] ?? Element(tag: tag, classes: classes, inline: "")
+            let containers = Array(sequence(first: element, next: \.parent).dropFirst()
+                .prefix { !["body", "html"].contains($0.tag) }.reversed())
+            let declarations = cssDeclarations(for: element, css: css)
             let inline = cssDeclarations(from: inlineStyle(in: attributes))
             var merged = declarations.merging(inline) { _, inlineValue in inlineValue }
             // Unmarked text (no importer pass) pairs blocks and paragraphs by position.
@@ -103,7 +102,7 @@ enum EpubParagraphPresentation {
             if merged["margin-top"] == nil { merged["margin-top"] = wrapperTopMargin }
             wrapperTopMargin = nil
             let ownLeft = boxSide(.left, of: "margin", in: merged)
-            let boxes = zip(containers.map(\.element.tag), wrapperDeclarations(containers, css: css)) + [(tag, merged)]
+            let boxes = zip(containers.map(\.tag), wrapperDeclarations(containers, css: css)) + [(tag, merged)]
             let inset = { (side: BoxSide) -> CGFloat in
                 boxes.reduce(0) { total, box in
                     // List padding holds the markers, which the importer already indents.
@@ -158,31 +157,52 @@ enum EpubParagraphPresentation {
         return String(sides[side.rawValue < sides.count ? side.rawValue : min(sides.count - 1, 1)])
     }
 
-    private struct Element {
+    private final class Element {
         let tag: String
         let classes: [String]
+        let inline: String
+        let parent: Element?
+        let previous: Element?
+
+        init(tag: String, classes: [String], inline: String, parent: Element? = nil, previous: Element? = nil) {
+            (self.tag, self.classes, self.inline, self.parent, self.previous) = (tag, classes, inline, parent, previous)
+        }
     }
 
-    private static func openContainers(before location: Int, in html: NSString) -> [(element: Element, inline: String)] {
-        let containers = try? NSRegularExpression(pattern: "(?is)<(/?)(blockquote|div|section|article|aside|header|footer|nav|main|figure|table|tbody|tr|td|ul|ol|li)\\b([^>]*)>")
-        var open: [(element: Element, inline: String)] = []
-        for match in containers?.matches(in: html as String, range: NSRange(location: 0, length: location)) ?? [] {
+    /// Every element of the markup by the location of its opening tag, linked to its parent and previous sibling.
+    private static func elements(in html: NSString) -> [Int: Element] {
+        let tags = try? NSRegularExpression(pattern: "(?s)<!--.*?-->|<(/?)([A-Za-z][A-Za-z0-9:_-]*)((?:\"[^\"]*\"|'[^']*'|[^'\">])*)>")
+        let root = Element(tag: "html", classes: [], inline: "")
+        // The importer's markup starts inside `body`, which holds every block.
+        var open = [Element(tag: "body", classes: [], inline: "", parent: root)]
+        var lastChild: [ObjectIdentifier: Element] = [:]
+        var result: [Int: Element] = [:]
+        for match in tags?.matches(in: html as String, range: NSRange(location: 0, length: html.length)) ?? [] {
+            guard match.range(at: 2).location != NSNotFound else { continue }
+            let tag = html.substring(with: match.range(at: 2)).lowercased()
             let attributes = html.substring(with: match.range(at: 3))
             if match.range(at: 1).length > 0 {
-                if !open.isEmpty { open.removeLast() }
-            } else if !attributes.hasSuffix("/") {
-                open.append((Element(tag: html.substring(with: match.range(at: 2)).lowercased(),
-                                     classes: classNames(in: attributes)), inlineStyle(in: attributes)))
+                if let index = open.lastIndex(where: { $0.tag == tag }), index > 0 { open.removeSubrange(index...) }
+                continue
+            }
+            // HTML closes an open paragraph when the next one starts.
+            if tag == "p", open.count > 1, open[open.count - 1].tag == "p" { open.removeLast() }
+            let parent = open[open.count - 1]
+            let element = Element(tag: tag, classes: classNames(in: attributes), inline: inlineStyle(in: attributes),
+                                  parent: parent, previous: lastChild[ObjectIdentifier(parent)])
+            lastChild[ObjectIdentifier(parent)] = element
+            result[match.range.location] = element
+            if !attributes.hasSuffix("/"), !["br", "hr", "img", "input", "meta", "link", "wbr"].contains(tag) {
+                open.append(element)
             }
         }
-        return open
+        return result
     }
 
     /// The declarations of the open containers: the importer applies none of their box edges.
-    private static func wrapperDeclarations(_ containers: [(element: Element, inline: String)], css: String) -> [[String: String]] {
-        containers.enumerated().map { depth, container in
-            cssDeclarations(for: container.element,
-                            ancestors: containers.prefix(depth).map(\.element), css: css)
+    private static func wrapperDeclarations(_ containers: [Element], css: String) -> [[String: String]] {
+        containers.map { container in
+            cssDeclarations(for: container, css: css)
                 .merging(cssDeclarations(from: container.inline)) { _, inline in inline }
         }
     }
@@ -214,16 +234,18 @@ enum EpubParagraphPresentation {
         return (attributes as NSString).substring(with: match.range(at: 1))
     }
 
-    private static func cssDeclarations(for element: Element, ancestors: [Element], css: String) -> [String: String] {
+    private static func cssDeclarations(for element: Element, css: String) -> [String: String] {
         let rules = try? NSRegularExpression(pattern: "(?s)([^{}]+)\\{([^{}]*)\\}")
         let ns = css as NSString
         // Rules apply by specificity, then by order: element, then class, then element.class.
         var matched: [(specificity: Int, declarations: [String: String])] = []
         for rule in rules?.matches(in: css, range: NSRange(location: 0, length: ns.length)) ?? [] {
             let selectors = ns.substring(with: rule.range(at: 1)).lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            let specificity = selectors.compactMap {
-                selectorSpecificity($0, tag: element.tag, classes: element.classes)
-                    ?? descendantSpecificity($0, element: element, ancestors: ancestors)
+            let specificity = selectors.compactMap { selector -> Int? in
+                // A final class matches by itself unless siblings decide: `body.x .y` names classes unseen here.
+                let loose = selector.contains("+") || selector.contains("~")
+                    ? nil : selectorSpecificity(selector, tag: element.tag, classes: element.classes)
+                return loose ?? combinedSpecificity(compounds(of: selector)[...], element: element)
             }.max()
             guard let specificity else { continue }
             matched.append((specificity, cssDeclarations(from: ns.substring(with: rule.range(at: 2)))))
@@ -243,36 +265,52 @@ enum EpubParagraphPresentation {
         return isClass ? 10 : nil
     }
 
-    /// `blockquote p`, `.poem > p`: compounds of a tag, a class or both, joined by descendant or child
-    /// combinators. Any other selector syntax does not match. The nearest matching ancestor wins, without backtracking.
-    private static func descendantSpecificity(_ selector: String, element: Element, ancestors: [Element]) -> Int? {
-        var parts = selector.replacingOccurrences(of: ">", with: " > ")
-            .split(whereSeparator: \.isWhitespace).map(String.init)
-        guard parts.count > 1, let last = parts.popLast(),
-              var total = selectorSpecificity(last, tag: element.tag, classes: element.classes) else { return nil }
-        // The importer's markup starts inside `body`, which holds every block.
-        let chain = [Element(tag: "html", classes: []), Element(tag: "body", classes: [])] + ancestors
-        var limit = chain.count
-        var childOnly = false
-        for part in parts.reversed() {
-            if part == ">" {
-                childOnly = true
-                continue
-            }
-            var found: Int?
-            for index in (0..<limit).reversed() {
-                if let value = selectorSpecificity(part, tag: chain[index].tag, classes: chain[index].classes) {
-                    total += value
-                    found = index
-                    break
-                }
-                if childOnly { break }
-            }
-            guard let found else { return nil }
-            limit = found
-            childOnly = false
+    /// The compounds and combinators of a selector, with a space standing for the descendant combinator.
+    private static func compounds(of selector: String) -> [String] {
+        var parts: [String] = []
+        for word in selector.replacingOccurrences(of: "([>+~])", with: " $1 ", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).map(String.init) {
+            let isCombinator = [">", "+", "~"].contains(word)
+            if !isCombinator, let last = parts.last, ![">", "+", "~", " "].contains(last) { parts.append(" ") }
+            parts.append(word)
         }
-        return total
+        return parts
+    }
+
+    /// `blockquote p`, `.poem > p`, `h2 + p`, `p:first-child`: matched from the last compound backwards, trying
+    /// every ancestor or sibling a combinator allows. Any other selector syntax does not match.
+    private static func combinedSpecificity(_ parts: ArraySlice<String>, element: Element) -> Int? {
+        guard let last = parts.last, let own = compoundSpecificity(last, element: element) else { return nil }
+        let rest = parts.dropLast()
+        guard let combinator = rest.last else { return own }
+        let candidates: [Element]
+        switch combinator {
+        case ">": candidates = element.parent.map { [$0] } ?? []
+        case "+": candidates = element.previous.map { [$0] } ?? []
+        case "~": candidates = element.previous.map { Array(sequence(first: $0, next: \.previous)) } ?? []
+        default: candidates = Array(sequence(first: element, next: \.parent).dropFirst())
+        }
+        for candidate in candidates {
+            if let other = combinedSpecificity(rest.dropLast(), element: candidate) { return own + other }
+        }
+        return nil
+    }
+
+    private static func compoundSpecificity(_ compound: String, element: Element) -> Int? {
+        var pieces = compound.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        let name = pieces.removeFirst()
+        var total = 0
+        for pseudo in pieces {
+            switch pseudo {
+            case "first-child" where element.previous == nil: total += 10
+            case "first-of-type" where element.previous.map({ first in
+                !sequence(first: first, next: \.previous).contains { $0.tag == element.tag }
+            }) ?? true: total += 10
+            default: return nil
+            }
+        }
+        if name.isEmpty { return pieces.isEmpty ? nil : total }
+        return selectorSpecificity(name, tag: element.tag, classes: element.classes).map { total + $0 }
     }
 
     private static func cssDeclarations(from text: String) -> [String: String] {
