@@ -117,17 +117,18 @@ Future<String?> _copyAll(WidgetTester tester) async {
       return null;
     },
   );
-  // A mouse drag over the whole chapter, then the copy shortcut.
-  final drag = await tester.startGesture(
-    tester.getTopLeft(find.byType(SelectionArea)) + const Offset(21, 1),
-    kind: PointerDeviceKind.mouse,
-  );
-  await tester.pump();
+  // A mouse drag over the whole chapter, then the copy shortcut. It starts and
+  // ends on text, and moves in steps like a real drag.
+  final first = _paragraph(tester, _lines.first);
   final last = _paragraph(tester, _lines.last);
-  await drag.moveTo(
-    last.localToGlobal(last.size.bottomRight(const Offset(-1, -1))),
-  );
-  await tester.pump();
+  final from = first.localToGlobal(const Offset(1, 10));
+  final to = last.localToGlobal(last.size.bottomRight(const Offset(-1, -1)));
+  final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+  await tester.pump(const Duration(milliseconds: 50));
+  for (var step = 1; step <= 8; step++) {
+    await drag.moveTo(Offset.lerp(from, to, step / 8)!);
+    await tester.pump(const Duration(milliseconds: 16));
+  }
   await drag.up();
   await tester.pumpAndSettle();
   await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
