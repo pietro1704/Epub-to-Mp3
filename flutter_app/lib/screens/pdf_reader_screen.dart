@@ -12,6 +12,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/app_settings.dart';
 import '../services/latency_observation.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/reader/pdf_highlight_geometry.dart';
@@ -194,6 +195,7 @@ class PdfReaderScreen extends StatefulWidget {
     required this.title,
     required this.filePath,
     required this.prefs,
+    this.layout = ReaderLayout.scrolling,
     this.viewerBuilder,
     this.loadDocument,
     this.repairOcrWordBoxes,
@@ -224,6 +226,9 @@ class PdfReaderScreen extends StatefulWidget {
   final String title;
   final String filePath;
   final SharedPreferences prefs;
+
+  /// The reader layout setting of this book.
+  final ReaderLayout layout;
   final PdfViewerBuilder? viewerBuilder;
   final PdfDocumentLoader? loadDocument;
 
@@ -279,6 +284,11 @@ double initialPdfZoom({
   required double coverZoom,
 }) => landscape ? coverZoom : fitZoom;
 
+/// The parameters the screen gives its native viewer, readable without opening one.
+abstract interface class PdfViewerParamsSource {
+  PdfViewerParams get viewerParams;
+}
+
 /// A highlight on the zero-based [page] at page text characters [start]..[end).
 class PdfHighlight {
   const PdfHighlight(this.page, this.start, this.end, {this.measured = false});
@@ -288,7 +298,8 @@ class PdfHighlight {
   final bool measured;
 }
 
-class _PdfReaderScreenState extends State<PdfReaderScreen> {
+class _PdfReaderScreenState extends State<PdfReaderScreen>
+    implements PdfViewerParamsSource {
   late final PdfPageStore _pages = PdfPageStore(widget.prefs);
   late final PdfViewerController _controller = PdfViewerController();
   late int _page = _pages.loadPage(widget.bookId);
@@ -870,21 +881,26 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       widget.filePath,
       controller: _controller,
       initialPageNumber: _page,
-      params: PdfViewerParams(
-        // ignore: deprecated_member_use
-        calculateInitialZoom: (document, controller, fitZoom, coverZoom) =>
-            initialPdfZoom(
-              landscape:
-                  MediaQuery.orientationOf(context) == Orientation.landscape,
-              fitZoom: fitZoom,
-              coverZoom: coverZoom,
-            ),
-        onPageChanged: (page) {
-          if (page != null) _pageChanged(page);
-        },
-        pagePaintCallbacks: [_paintHighlight],
-        onGeneralTap: _viewerTapped,
-      ),
+      params: viewerParams,
+    );
+  }
+
+  @override
+  PdfViewerParams get viewerParams {
+    return PdfViewerParams(
+      // ignore: deprecated_member_use
+      calculateInitialZoom: (document, controller, fitZoom, coverZoom) =>
+          initialPdfZoom(
+            landscape:
+                MediaQuery.orientationOf(context) == Orientation.landscape,
+            fitZoom: fitZoom,
+            coverZoom: coverZoom,
+          ),
+      onPageChanged: (page) {
+        if (page != null) _pageChanged(page);
+      },
+      pagePaintCallbacks: [_paintHighlight],
+      onGeneralTap: _viewerTapped,
     );
   }
 
