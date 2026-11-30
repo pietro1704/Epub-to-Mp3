@@ -263,6 +263,22 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector ".reader__pdf-text", text: "Segunda pagina do livro."
   end
 
+  # Runs on both runtimes, so the fixture's answer stays what the Rust one returns.
+  test "a PDF is listed with one chapter per page" do
+    visit root_path
+    attach_file "Book file (EPUB)", two_page_pdf
+    assert_selector ".book-queue__item[data-status=ready]"
+    click_button "Open reader"
+    assert_pdf_ready
+    assert_selector ".reader__chapters button", count: 2
+    chapters = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/workspace_store").then(({readerSession}) =>
+        done(readerSession.state.chapters.map(({ index, name, sourcePath }) => [index, name, sourcePath])))
+    JS
+    assert_equal [ [ "1", "Page 1", "page-1" ], [ "2", "Page 2", "page-2" ] ], chapters
+  end
+
   test "a PDF is listened to from the page on screen, with highlight, follow and play choice" do
     visit root_path
     assert_runtime_ready
