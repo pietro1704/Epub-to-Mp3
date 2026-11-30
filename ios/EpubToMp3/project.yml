@@ -392,6 +392,10 @@ targets:
       - path: EpubToMp3Tests/ConverterFFIAdapterTests.swift
       # Exercise the extension's actual provider materialization in native XCTest.
       - path: EpubToMp3ShareExtension/ShareViewController.swift
+      # Widget layout is rendered offscreen by WidgetSmallLayoutTests.
+      - path: EpubToMp3Widget/WidgetPresentation.swift
+      - path: EpubToMp3Widget/WidgetNowPlayingSmallView.swift
+      - path: EpubToMp3Widget/WidgetNowPlayingMediumView.swift
     dependencies:
       - target: EpubToMp3
     settings:

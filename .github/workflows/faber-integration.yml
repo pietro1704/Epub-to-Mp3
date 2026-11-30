@@ -589,6 +589,7 @@ jobs:
             -only-testing:EpubToMp3Tests/PdfEmbeddedConversionTests
             -only-testing:EpubToMp3Tests/PdfMetadataReaderTests
             -only-testing:EpubToMp3Tests/MacReaderPDFViewportTests
+            -only-testing:EpubToMp3Tests/WidgetSmallLayoutTests
             -only-testing:EpubToMp3Tests/MacReaderDiskCacheTests
             -only-testing:EpubToMp3Tests/ReaderSelectionWiringTests
             -only-testing:EpubToMp3Tests/MacConverterOCRMessageTests
