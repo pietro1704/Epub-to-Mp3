@@ -28,7 +28,12 @@
 .reader__pdf { display: grid; gap: 1rem; justify-items: center; overflow: auto; max-height: 80vh; padding: 1rem; }
 .reader__pdf-page { position: relative; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.3); }
 .reader__pdf-page canvas { display: block; }
-.reader__pdf-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; color: transparent; }
+/* pdf.js sizes and stretches each span through these variables; without them the page font applies. */
+.reader__pdf-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; color: transparent; text-size-adjust: none;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); }
+.reader__pdf-text span:not(.markedContent) { font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size))); }
+.reader__pdf-text .markedContent { display: contents; }
 .reader__pdf-text span, .reader__pdf-text br { position: absolute; white-space: pre; transform-origin: 0 0; cursor: text; }
 .reader__pdf-box { position: absolute; pointer-events: none; mix-blend-mode: multiply; }
 .reader__pdf-box[data-narrated] { background: rgb(255 204 0 / 0.45); }
