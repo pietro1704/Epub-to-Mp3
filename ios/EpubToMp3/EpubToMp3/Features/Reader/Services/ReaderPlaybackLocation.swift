@@ -18,8 +18,7 @@ struct ReaderPlaybackLocation {
         let queueChapter = state.chapter
         let base = state.job?.chapterIndexBase == 1 ? 1 : 0
         let reportedIndex = state.streamingChapterIndex ?? audio?.chapterIndex
-        // Segment playback reports a reader index; a whole-file queue reports a snapshot index.
-        let reportedBase = state.usesSegmentQueue ? 0 : base
+        let reportedBase = Self.reportedIndexBase(job: state.job, usesSegmentQueue: state.usesSegmentQueue)
         guard let index = spoken?.chapterIndex ?? reportedIndex.map({ $0 - reportedBase })
                 ?? queueChapter.map({ $0.index - base }),
               index >= 0 else { return nil }
@@ -29,6 +28,11 @@ struct ReaderPlaybackLocation {
         textOffset = state.usesSegmentQueue ? 0 : max(0, queueChapter?.textOffset ?? 0)
         self.audio = audio
         self.spoken = spoken
+    }
+
+    /// Segment playback reports a reader index; a whole-file queue reports a snapshot index.
+    static func reportedIndexBase(job: JobSnapshot?, usesSegmentQueue: Bool) -> Int {
+        !usesSegmentQueue && job?.chapterIndexBase == 1 ? 1 : 0
     }
 
     func characterOffset(chapterText: String, renderedText: String) -> Int {
