@@ -23,6 +23,44 @@ final class EpubLinkedStylesheetTests: XCTestCase {
                                                     assets: [(path: "Styles/book.css", data: Data(css.utf8))])
     }
 
+    /// Image references are URLs; the ZIP member they name is not percent-encoded.
+    func testPercentEncodedImageReferencesLoadTheArchiveMember() throws {
+        let html = """
+        <html xmlns="http://www.w3.org/1999/xhtml"><body><p>Synthetic text.</p>
+        <img src="../Images/first%20map.png"/>
+        <img src="../Images/Mapa%C3%A7%C3%A3o.png?size=large#top"/>
+        </body></html>
+        """
+        let pixel = Data([0x89, 0x50, 0x4E, 0x47])
+        let url = try EpubFixture.createWithNavigation(
+            documents: [(path: "Text/one.xhtml", html: html)],
+            assets: [(path: "Images/first map.png", data: pixel), (path: "Images/Mapação.png", data: pixel)])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let chapter = try XCTUnwrap(EpubFallbackParser.parse(url: url, bookId: "images").chapters.first)
+
+        // The href stays as written so the renderer can match it to the tag.
+        XCTAssertEqual(chapter.resources?.map(\.href),
+                       ["../Images/first%20map.png", "../Images/Mapa%C3%A7%C3%A3o.png?size=large#top"])
+        XCTAssertEqual(chapter.resources?.map(\.mediaType), ["image/png", "image/png"])
+    }
+
+    func testPercentEncodedFootnoteFileLoadsTheNote() throws {
+        let html = """
+        <html xmlns="http://www.w3.org/1999/xhtml"><body>
+        <p>Synthetic text.<a href="end%20notes.xhtml#note1">1</a></p></body></html>
+        """
+        let notes = "<html><body><p id=\"note1\">Synthetic note body.</p></body></html>"
+        let url = try EpubFixture.createWithNavigation(
+            documents: [(path: "Text/one.xhtml", html: html)],
+            assets: [(path: "Text/end notes.xhtml", data: Data(notes.utf8))])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let chapter = try XCTUnwrap(EpubFallbackParser.parse(url: url, bookId: "notes").chapters.first)
+
+        XCTAssertEqual(chapter.footnotes?.map(\.text), ["Synthetic note body."])
+    }
+
     func testClassStylesFromTheLinkedStylesheetReachTheReader() throws {
         let url = try book()
         defer { try? FileManager.default.removeItem(at: url) }
