@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kDoubleTapTimeout, kLongPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollDirection;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollDirection, SelectedContent;
 import 'package:flutter/rendering.dart' show SelectionStatus;
 import 'package:flutter/services.dart';
 
@@ -136,13 +136,18 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   (Offset, Duration)? _tapDown;
   Timer? _mouseTap;
 
+  final _copySelection = ReaderCopySelectionDelegate();
+
   /// The chapter text made selectable, with "Play from here" on a selection.
   Widget? _selectableDocument() {
     final document = _document;
     if (document == null || widget.onPlayFromHere == null) return document;
     return SelectionArea(
       contextMenuBuilder: _contextMenu,
-      child: SelectionListener(selectionNotifier: _selection, child: document),
+      child: SelectionListener(
+        selectionNotifier: _selection,
+        child: SelectionContainer(delegate: _copySelection, child: document),
+      ),
     );
   }
 
@@ -793,6 +798,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     _selection.dispose();
     _scroll.dispose();
     _focus.dispose();
+    _copySelection.dispose();
     super.dispose();
   }
 }
@@ -829,4 +835,17 @@ class _ReaderHighlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ReaderHighlightPainter oldDelegate) => true;
+}
+
+/// Builds the text that a selection of the chapter copies, without the runs that only
+/// draw the publisher's indent. Selection offsets still count them.
+class ReaderCopySelectionDelegate extends StaticSelectionContainerDelegate {
+  @override
+  SelectedContent? getSelectedContent() {
+    final content = super.getSelectedContent();
+    if (content == null) return null;
+    return SelectedContent(
+      plainText: content.plainText.replaceAll(readerIndentSpace, ''),
+    );
+  }
 }
