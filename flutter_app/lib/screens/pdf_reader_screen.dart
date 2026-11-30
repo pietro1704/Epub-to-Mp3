@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,11 @@ typedef PdfTextTouch = ({int page, String text, int character, bool longPress});
 
 typedef PdfDocumentLoader = Future<void> Function();
 typedef PdfContentsLoader = Future<List<PdfContentsRow>> Function();
+
+/// Reads the text of every page of a PDF file.
+final pdfPageTextsProvider = Provider<Future<List<String>> Function(String)>(
+  (_) => readPdfPageTexts,
+);
 
 bool isPdfFilePath(String path) => path.toLowerCase().endsWith('.pdf');
 

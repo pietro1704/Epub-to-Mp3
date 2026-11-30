@@ -7,11 +7,13 @@ import 'package:flutter/services.dart';
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
+import 'package:flutter_app/screens/pdf_reader_screen.dart';
 import 'package:flutter_app/services/playback/audio_player_service.dart';
 
 import 'support/fake_audio_player_service.dart';
@@ -44,6 +46,51 @@ class _FakeFulltextCache extends LocalFulltextCache {
     _store.remove(bookId);
   }
 }
+
+/// A parsed PDF with one chapter per page.
+class _PagedPdfConverter extends _DesktopFakeConverter {
+  final List<int> converted = [];
+
+  @override
+  Future<EbookFulltext> parse({
+    required String inputPath,
+    String jobId = '',
+  }) async => EbookFulltext.fromJson({
+    'jobId': jobId,
+    'bookTitle': 'Paged book',
+    'chapters': [
+      for (final (index, text) in _pageTexts.indexed)
+        {
+          'index': index,
+          'name': 'Page ${index + 1}',
+          'text': text,
+          'sourcePath': 'page-${index + 1}',
+        },
+    ],
+  });
+
+  @override
+  Future<ConvertedChapterAudio> convertChapter({
+    required String inputPath,
+    required String outputPath,
+    required int chapterIndex,
+    String? optionsJson,
+  }) {
+    converted.add(chapterIndex);
+    return super.convertChapter(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      chapterIndex: chapterIndex,
+      optionsJson: optionsJson,
+    );
+  }
+}
+
+const _pageTexts = [
+  'O farol acendeu quando a noite chegou ao porto.',
+  'A menina desenhou os barcos que voltavam da ilha.',
+  'O carteiro contou as ondas antes de ir embora.',
+];
 
 class _DesktopFakeConverter extends UnavailableEmbeddedConverter {
   int parses = 0;
@@ -96,6 +143,7 @@ Widget _wrap(
   SharedPreferences prefs,
   String bookId, {
   required LocalFulltextCache cache,
+  List<String>? pdfPageTexts,
   AudioPlayerInterface? player,
   EmbeddedConverter? converter,
 }) {
@@ -103,6 +151,8 @@ Widget _wrap(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
       localFulltextCacheProvider.overrideWithValue(cache),
+      if (pdfPageTexts != null)
+        pdfPageTextsProvider.overrideWithValue((_) async => pdfPageTexts),
       if (player != null) globalAudioPlayerProvider.overrideWithValue(player),
       if (converter != null)
         embeddedConverterProvider.overrideWithValue(converter),
@@ -206,6 +256,69 @@ void main() {
       await tester.runAsync(() async => directory.delete(recursive: true));
     }
   });
+
+  testWidgets(
+    'first Play on an unparsed PDF starts at the page on screen',
+    (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      late Directory directory;
+      await t.runAsync(() async {
+        directory = await Directory.systemTemp.createTemp('pdf-first-play-');
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => directory.path);
+      final book = BookEntity(
+        id: 'paged',
+        title: 'Paged book',
+        filePath: '/tmp/paged.pdf',
+        displayFilename: 'paged.pdf',
+        addedAt: DateTime(2025),
+      );
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+        'reader.pdf.page.paged': 2,
+      });
+      final converter = _PagedPdfConverter();
+      final player = FakeAudioPlayerService();
+      try {
+        await t.pumpWidget(
+          _wrap(
+            prefs,
+            'paged',
+            cache: _FakeFulltextCache(),
+            player: player,
+            converter: converter,
+            pdfPageTexts: _pageTexts,
+          ),
+        );
+        await t.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          t.element(find.byType(BookOpenScreen)),
+        );
+        // The job stays open while the player has chapters ahead: wait for the first
+        // conversion only.
+        await t.runAsync(() async {
+          unawaited(container.read(playbackRequestProvider)!());
+          for (var i = 0; i < 100 && converter.converted.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        });
+        expect(converter.converted.first, 1);
+      } finally {
+        await t.pumpWidget(const SizedBox.shrink());
+        await player.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+        await t.runAsync(() async {
+          await directory.delete(recursive: true);
+        });
+      }
+    },
+    // The page is placed by converter-core (EPUB2MP3_CONVERTER_FFI).
+    skip: !ConverterCoreJson.available,
+  );
 
   for (final (platform, extension) in [
     (TargetPlatform.linux, 'epub'),

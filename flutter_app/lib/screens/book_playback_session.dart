@@ -59,6 +59,9 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         setState(() => _isConverting = false);
         return;
       }
+      // The viewer had no narration map to report its page with before this parse.
+      _readerListeningPosition ??= await _pdfPagePosition();
+      if (!mounted || !_isCurrentConversion(generation)) return;
     }
     final ft = _fulltext;
     if (ft == null || ft.chapters.isEmpty) return;
@@ -106,6 +109,35 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
       ),
     );
     if (mounted) setState(() => _isConverting = false);
+  }
+
+  /// Where the page the PDF viewer shows starts in the narration; null when it
+  /// cannot be placed.
+  Future<ReaderListeningPosition?> _pdfPagePosition() async {
+    final page = PdfPageStore(
+      ref.read(sharedPrefsProvider),
+    ).savedPage(widget.bookId);
+    if (page == null) return null;
+    try {
+      final book = ref
+          .read(libraryStoreProvider)
+          .books
+          .firstWhere((book) => book.id == widget.bookId);
+      final map = await loadPdfReadingAudioMap(
+        readBook: () async => _fulltext,
+        readPageTexts: () async => withOcrPageTexts(
+          book.filePath,
+          await ref.read(pdfPageTextsProvider)(book.filePath),
+        ),
+      );
+      final here = map?.playbackAnchor(page - 1);
+      return here == null
+          ? null
+          : ReaderListeningPosition(here.chapterPosition, here.scalarOffset);
+    } on Object catch (error) {
+      debugPrint('BookOpenScreen: PDF page not placed: $error');
+      return null;
+    }
   }
 
   /// "Play from here": listening restarts at the chosen position, replacing a
