@@ -192,4 +192,18 @@ class ConversionWorkspaceTest < ApplicationSystemTestCase
       Object.assign(window.conversionFixture ??= { failNext: 0, delayMs: 0, requests: [] }, JSON.parse(arguments[0]))
     JS
   end
+
+  # The last segment is synthesised while the job still seals and saves its chapter.
+  test "a running conversion never reports 100 percent before the result" do
+    visit root_path
+    percents = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/conversion_presentation").then(({ progressPercent }) => done([
+        progressPercent({ snapshot: { state: "running", progressPercent: 100 } }),
+        progressPercent({ snapshot: { state: "running", chaptersTotal: 2, chaptersCompleted: 2 } }),
+        progressPercent({ snapshot: { state: "completed", progressPercent: 100 } }),
+      ]))
+    JS
+    assert_equal [ 99, 99, 100 ], percents
+  end
 end
