@@ -218,3 +218,49 @@ fn an_audio_sentence_narrows_the_segment_match_without_jumping_to_a_repeat() {
     let audio = render_chapter(input).unwrap().audio_match.unwrap();
     assert_eq!((audio.start, audio.end), (0, 9));
 }
+
+#[test]
+fn spoken_segments_that_cross_blocks_are_highlighted() {
+    // The narration joins blocks with one space; the reader axis separates them with newlines.
+    let source = include_str!("fixtures/narration_chapter.xhtml");
+    let spoken = source
+        .replace("</h1><p>", " ")
+        .replace("</p><p>", " ")
+        .replace(
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><h1>",
+            "",
+        )
+        .replace("</p></body></html>", "");
+    let mut at = 0;
+    // The four segments of the headed browser proof that got no highlight.
+    for length in [174, 750, 768, 766] {
+        let segment: String = spoken.chars().skip(at).take(length).collect();
+        at += length + 1;
+        let mut input = request(source);
+        input.audio_text = segment.clone();
+        let chapter = render_chapter(input).unwrap();
+        let found = chapter
+            .audio_match
+            .unwrap_or_else(|| panic!("no highlight for the {length} character segment"));
+        let units: Vec<u16> = chapter.text.encode_utf16().collect();
+        let marked = String::from_utf16(&units[found.start..found.end]).unwrap();
+        assert!(marked.contains('\n'), "segment must cross a block");
+        let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(words(&marked), segment);
+    }
+}
+
+#[test]
+fn a_sentence_inside_a_crossing_segment_keeps_source_offsets() {
+    let mut input = request("<h1>😀 Um</h1>\n  <p>Dois\u{a0} três.</p><p>Quatro.</p>");
+    // `[start, end)` are scalars of the spoken segment.
+    input.audio_text = " 😀 Um Dois três. Quatro.".into();
+    input.audio_sentence = Some([6, 17]);
+    let chapter = render_chapter(input).unwrap();
+    let found = chapter.audio_match.expect("sentence highlight");
+    let units: Vec<u16> = chapter.text.encode_utf16().collect();
+    assert_eq!(
+        String::from_utf16(&units[found.start..found.end]).unwrap(),
+        "Dois\u{a0} três."
+    );
+}
