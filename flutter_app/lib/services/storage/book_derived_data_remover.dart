@@ -31,6 +31,7 @@ class BookDerivedDataRemover {
       key == 'readPos_sourceChapter_$bookId' ||
       key == 'readPos_offset_$bookId' ||
       key.startsWith('resume:book:$bookId:') ||
+      key.startsWith('chapterLayout:$bookId:') ||
       key.startsWith('resume:local-$bookId:') ||
       key.startsWith('resume:listen-$bookId-') ||
       key.startsWith('local-conversion.v1:$bookId:');
