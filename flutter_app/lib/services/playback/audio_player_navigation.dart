@@ -6,6 +6,8 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
   int get _seekGeneration;
   set _seekGeneration(int value);
   Future<void> _waitForChapterSeek(int playerIndex);
+  Future<bool> _useProducedAudio(int playerIndex);
+  bool _isInsideProducedAudio(int playerIndex, Duration target);
 
   /// The chapter's audio is still being synthesized, so it cannot be sought.
   bool _isChapterStillGrowing(int sourceChapter);
@@ -149,7 +151,11 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
           // whole chapter to finish ("loading forever").
           final skipOutside = onSkipOutsideCache;
           final playing = _sourceAt(playerIndex);
-          if (playing != null &&
+          // A rewind never leaves the audio that exists, so it never restarts synthesis.
+          final rewind = offset.isNegative && target >= Duration.zero;
+          if (!rewind &&
+              !_isInsideProducedAudio(playerIndex, target) &&
+              playing != null &&
               _isChapterStillGrowing(playing) &&
               skipOutside != null &&
               target >= Duration.zero &&
@@ -159,7 +165,9 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
           if (!isCurrent()) return;
           // Going back past this chapter's start never needs its audio.
           if (target >= Duration.zero) {
-            await _waitForChapterSeek(playerIndex);
+            if (!rewind || !await _useProducedAudio(playerIndex)) {
+              await _waitForChapterSeek(playerIndex);
+            }
             if (!isCurrent()) return;
           }
         }
