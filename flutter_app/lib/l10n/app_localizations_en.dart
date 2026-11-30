@@ -592,6 +592,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String manualChapterProgress(int completed, int total) {
+    return 'Chapters: $completed of $total';
+  }
+
+  @override
+  String manualCurrentChapter(int number) {
+    return 'Converting chapter $number';
+  }
+
+  @override
   String activeVoiceSystem(String name) {
     return 'Active voice: $name (system voice)';
   }
