@@ -218,6 +218,16 @@ impl AudioSink {
     pub fn into_mp3(self) -> Result<Vec<u8>, TtsFailure> {
         normalize_with_compaction(&self.format, &self.bytes, Some(self.silence))
     }
+    /// [`Self::into_mp3`] plus the sentence marks a WAV engine may carry.
+    pub(crate) fn into_marked_mp3(
+        self,
+    ) -> Result<(Vec<u8>, Vec<crate::speech_alignment::SentenceMark>), TtsFailure> {
+        if self.format == AudioFormat::WavPcm16 && self.bytes.len() <= MAX_SEGMENT_BYTES {
+            return crate::pcm::encode_speech_wav_marked_mp3(&self.bytes, self.silence)
+                .map_err(|message| TtsFailure::new(FailureKind::InvalidAudio, message));
+        }
+        self.into_mp3().map(|bytes| (bytes, Vec::new()))
+    }
 }
 
 pub fn normalize_audio(format: &AudioFormat, bytes: &[u8]) -> Result<Vec<u8>, TtsFailure> {

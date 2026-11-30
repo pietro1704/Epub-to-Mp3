@@ -2,6 +2,7 @@
 use super::{segment_audio_cache::SegmentAudioCache, ConversionRequest, ConversionWorker};
 use crate::{
     platform_tts,
+    speech_alignment::{rebase_marks, SentenceMark},
     tts_preferences::{TtsPreferences, TtsSelection},
     tts_session::*,
 };
@@ -27,13 +28,14 @@ pub(super) struct SegmentSynthesis<'a> {
 }
 
 impl SegmentSynthesis<'_> {
-    /// The boolean records an actual cache hit, never inferred from file existence.
+    /// The boolean records an actual cache hit, never inferred from file existence. Sentence
+    /// marks count from the start of the segment's speech text.
     pub fn render(
         &self,
         sessions: &mut PreparedSessions,
         selection: &TtsSelection,
         source_segment: &SourceTextSegment,
-    ) -> Result<(Vec<u8>, bool), TtsFailure> {
+    ) -> Result<(Vec<u8>, bool, Vec<SentenceMark>), TtsFailure> {
         let segment = source_segment.speech();
         let boundary = super::heading_pauses::boundary_after(source_segment, &self.structure);
         let pause = super::heading_pauses::pause_millis(boundary, &selection.engine);
@@ -106,12 +108,13 @@ impl SegmentSynthesis<'_> {
         if !self.worker.execution_options.force_reprocess
             && !self.worker.execution_options.clear_cache
         {
-            if let Some(bytes) = segment_key
+            if let Some((bytes, marks)) = segment_key
                 .as_deref()
                 .and_then(|key| self.segment_cache.load(key))
             {
                 context.check()?;
-                return Ok((bytes, true));
+                let marks = rebase_marks(&marks, &spoken, segment, 0);
+                return Ok((bytes, true, marks));
             }
         }
         let format = descriptor
@@ -123,6 +126,9 @@ impl SegmentSynthesis<'_> {
                 TtsFailure::new(FailureKind::Unavailable, "Adapter has no audio-byte format")
             })?;
         let mut encoded = Vec::new();
+        let mut marks = Vec::new();
+        let rendered = spoken.clone();
+        let mut searched = 0;
         let speech_limit = descriptor.capabilities.max_text_chars.min(800);
         let passages = if spoken.chars().count() <= speech_limit {
             vec![spoken]
@@ -130,6 +136,8 @@ impl SegmentSynthesis<'_> {
             platform_tts::segments_with_limit(&spoken, speech_limit)?
         };
         for passage in passages {
+            // A passage that is not a verbatim slice has no place in the text: no marks.
+            let place = rendered[searched..].find(&passage).map(|at| searched + at);
             let mut sink = AudioSink::new(format.clone(), MAX_SEGMENT_BYTES)
                 .with_silence_trim(self.preferences.silence_trim);
             if let Err(failure) = session.synthesize(&passage, &context, &mut sink) {
@@ -137,7 +145,18 @@ impl SegmentSynthesis<'_> {
                 return Err(failure);
             }
             context.check()?;
-            encoded.extend(sink.into_mp3()?);
+            let before = crate::pcm::audio_frames_seconds(&encoded);
+            let (bytes, passage_marks) = sink.into_marked_mp3()?;
+            encoded.extend(bytes);
+            if let Some(at) = place {
+                searched = at + passage.len();
+                let base = rendered[..at].chars().count();
+                marks.extend(passage_marks.into_iter().map(|mut mark| {
+                    mark.source_offset += base;
+                    mark.audio_start += before;
+                    mark
+                }));
+            }
             if encoded.len() > MAX_SEGMENT_BYTES {
                 return Err(TtsFailure::new(
                     FailureKind::InvalidAudio,
@@ -155,8 +174,9 @@ impl SegmentSynthesis<'_> {
                 .map(|control| control.lease_generation(self.generation, Some(self.source_index)))
                 .transpose()
                 .map_err(|_| TtsFailure::new(FailureKind::Replaced, "Playback window changed"))?;
-            let _ = self.segment_cache.store(&key, &encoded);
+            let _ = self.segment_cache.store(&key, &encoded, &marks);
         }
-        Ok((encoded, false))
+        let marks = rebase_marks(&marks, &rendered, segment, 0);
+        Ok((encoded, false, marks))
     }
 }

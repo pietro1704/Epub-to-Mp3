@@ -79,6 +79,16 @@ pub(crate) fn removed_ranges(pcm: &[u8], rate: u32, level: SilenceTrim) -> Vec<(
     ranges
 }
 
+/// Where a time of the original audio lands once `removed` ranges are cut out.
+pub(crate) fn compacted_seconds(seconds: f64, rate: u32, removed: &[(usize, usize)]) -> f64 {
+    let frame = seconds * f64::from(rate);
+    let cut: f64 = removed
+        .iter()
+        .map(|(start, end)| (frame - *start as f64).clamp(0.0, (*end - *start) as f64))
+        .sum();
+    (frame - cut) / f64::from(rate)
+}
+
 pub(crate) fn compact(pcm: &[u8], rate: u32, level: SilenceTrim) -> Result<Vec<u8>, String> {
     if !(8_000..=96_000).contains(&rate) || pcm.is_empty() || pcm.len() % 2 != 0 {
         return Err("Expected bounded mono PCM16 for silence compaction".into());
