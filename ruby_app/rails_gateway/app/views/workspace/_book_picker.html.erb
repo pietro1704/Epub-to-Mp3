@@ -8,6 +8,8 @@
       data-book-picker-oversized-value="<%= t('form.errorFileTooLarge') %>"
       data-book-picker-unsupported-value="<%= t('form.errorUnsupportedFile') %>"
       data-book-picker-sample-failed-value="<%= t('form.errorSampleLoad') %>"
+      data-book-picker-skipped-one-value="<%= t('form.pdfPagesSkipped.one') %>"
+      data-book-picker-skipped-other-value="<%= t('form.pdfPagesSkipped.other') %>"
       data-book-picker-missing-value="<%= t('form.errorNoFile') %>">
   <label for="book-files"><%= t('form.fileLabel') %></label>
   <%# No name: even without JS, the form cannot transmit file bytes. %>
@@ -32,6 +34,7 @@
         <span data-field="author"></span>
         <small data-field="size"></small>
         <span data-field="status" role="status"></span>
+        <span data-field="skipped" hidden></span>
         <span data-field="error" role="alert" hidden></span>
         <div class="book-picker__actions">
           <button type="button" data-action="book-picker#read"><%= t('status.readerOpen') %></button>

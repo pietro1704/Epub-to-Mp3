@@ -28,7 +28,7 @@ export class ReaderSession {
     this.state = {
       bookId: null, title: "", author: "", chapters: [], chapterIndex: null,
       phase: "idle", error: "", result: null, pageIndex: 0,
-      query: "", pdf: null, pdfOcr: null, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
+      query: "", pdf: null, pdfOcr: null, skippedPages: 0, pdfMatch: null, pdfReveal: null, matchIndex: -1, preferences, modal: false, followPaused: false,
       anchorTarget: null, linkUnavailable: false, linkPreview: null,
     }
     this.linkRevision = 0
@@ -59,7 +59,7 @@ export class ReaderSession {
       bookId: book.id, title: book.document?.bookTitle ?? book.file.name,
       author: book.document?.bookAuthor ?? "", chapters: [], chapterIndex: null,
       phase: "loading", error: "", result: null, pageIndex: 0, query: "", pdf: null,
-      pdfMatch: null, pdfReveal: null, pdfSearch: null, pdfPage: 1, pdfPageCount: 0,
+      pdfMatch: null, pdfReveal: null, pdfSearch: null, pdfPage: 1, pdfPageCount: 0, skippedPages: 0,
       matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false, linkPreview: null,
     })
     this.notify()
@@ -94,7 +94,8 @@ export class ReaderSession {
     try { document = book.document?.chapters.length ? book.document : await this.inspectPdf?.(book.file) } catch { return }
     if (!document || revision !== this.revision) return
     this.document = document
-    Object.assign(this.state, { chapters: document.chapters, chapterIndex: document.chapters[0]?.index ?? null })
+    Object.assign(this.state, { chapters: document.chapters, chapterIndex: document.chapters[0]?.index ?? null,
+      skippedPages: document.skippedPages ?? 0 })
     // Playback may have started while the chapters were being extracted.
     this.refreshPdf({ audio: this.following() })
   }
@@ -177,7 +178,8 @@ export class ReaderSession {
     const named = { ...document, bookTitle: document.bookTitle || this.state.title }
     // Conversion reads the queued book's chapters, which now include the scanned text.
     book.document = this.document = named
-    Object.assign(this.state, { chapters: named.chapters, chapterIndex: named.chapters[0]?.index ?? null })
+    Object.assign(this.state, { chapters: named.chapters, chapterIndex: named.chapters[0]?.index ?? null,
+      skippedPages: named.skippedPages ?? 0 })
     this.refreshPdf({ audio: this.following() })
   }
 

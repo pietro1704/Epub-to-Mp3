@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
+import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt } from "runtime/pdf_view"
 
 // Turbo can replace the nonce meta tag while the initial HTTP document's CSP
@@ -12,12 +13,12 @@ export default class extends Controller {
   static targets = [
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
-    "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
+    "skippedPages", "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
     "ocr", "ocrStatus", "ocrStart", "word", "listenBusy", "listenPreparing",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
-    ocrReading: String, ocrDone: String, ocrError: String }
+    ocrReading: String, ocrDone: String, ocrError: String, skippedOne: String, skippedOther: String }
 
   connect() {
     // Audible audio, or a rejected conversion (shown by the form), ends the announced wait.
@@ -194,6 +195,9 @@ export default class extends Controller {
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
     this.syncOcr(state.pdfOcr)
+    const skipped = state.pdf ? skippedPagesNotice(state.skippedPages, this.skippedOneValue, this.skippedOtherValue) : ""
+    this.skippedPagesTarget.textContent = skipped
+    this.skippedPagesTarget.hidden = !skipped
     if (state.pdf) this.followPdf(state)
     else this.pdfUnavailableTarget.hidden = true
     this.element.setAttribute("aria-busy", String(state.phase === "loading"))
