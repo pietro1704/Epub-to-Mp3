@@ -129,6 +129,41 @@ List<PdfHighlight> pdfOcrSearchHits(String pdfPath, String query) {
   }
 }
 
+/// Index of the character whose box holds ([x], [y]) in PDF page coordinates, or null.
+int? pdfCharacterAt(List<PdfRect> characters, double x, double y) {
+  for (var i = 0; i < characters.length; i++) {
+    final c = characters[i];
+    if (c.isNotEmpty &&
+        x >= c.left &&
+        x <= c.right &&
+        y >= c.bottom &&
+        y <= c.top) {
+      return i;
+    }
+  }
+  return null;
+}
+
+/// Where the word around the UTF-16 offset [character] of [text] starts.
+int pdfWordStart(String text, int character) {
+  final space = RegExp(r'\s');
+  var start = character.clamp(0, text.length);
+  while (start > 0 && !space.hasMatch(text[start - 1])) {
+    start--;
+  }
+  return start;
+}
+
+/// OCR text of one-based [page] from the sidecar next to [pdfPath], or empty.
+String pdfOcrPageText(String pdfPath, int page) {
+  try {
+    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    return (map['pages'] as Map)['$page'] as String? ?? '';
+  } on Object {
+    return '';
+  }
+}
+
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     this.textTouches,
@@ -264,10 +299,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     unawaited(_loadNarration());
     _lastNarrationPairRequest = widget.narrationPairRequest?.call();
     _followSub = widget.followNarration?.listen(_narrationMoved);
+    _touchSub = widget.textTouches?.listen(_touched);
   }
 
   @override
   void dispose() {
+    unawaited(_touchSub?.cancel());
     _followSub?.cancel();
     _searchField.dispose();
     super.dispose();
@@ -411,6 +448,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     ),
   );
   final Map<int, List<PdfRect>> _characters = {};
+  final Map<int, String> _texts = {};
+  StreamSubscription<PdfTextTouch>? _touchSub;
 
   Future<void> _refreshOcrWordBoxes() async {
     final repaired = await widget.repairOcrWordBoxes?.call(widget.filePath);
@@ -420,7 +459,86 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (_controller.isReady) _controller.invalidate();
   }
 
+  /// A tap or long press on the native viewer; true when it landed on text and was used.
+  bool _viewerTapped(
+    BuildContext context,
+    PdfViewerController controller,
+    PdfViewerGeneralTapHandlerDetails details,
+  ) {
+    final longPress = details.type == PdfViewerGeneralTapType.longPress;
+    if (!longPress && details.type != PdfViewerGeneralTapType.tap) return false;
+    final hit = controller.getPdfPageHitTestResult(
+      details.documentPosition,
+      useDocumentLayoutCoordinates: true,
+    );
+    if (hit == null) return false;
+    final number = hit.page.pageNumber;
+    final character = pdfCharacterAt(
+      _characters[number] ?? const [],
+      hit.offset.x,
+      hit.offset.y,
+    );
+    final text = _texts[number];
+    if (character == null || text == null) return false;
+    return _touched((
+      page: number - 1,
+      text: text,
+      character: character,
+      longPress: longPress,
+    ));
+  }
+
+  /// Offers "Play from here" at the start of the touched word. A tap on text the narration does
+  /// not carry keeps its usual meaning; a long press says why it cannot play.
+  bool _touched(PdfTextTouch touch) {
+    final map = _narration;
+    if (map == null || widget.onListenFrom == null) return false;
+    final anchor = map.anchor(
+      touch.page,
+      character: pdfWordStart(touch.text, touch.character),
+    );
+    if (anchor == null && !touch.longPress) return false;
+    unawaited(_offerPlayFrom(anchor));
+    return true;
+  }
+
+  Future<void> _offerPlayFrom(PdfNarrationAnchor? anchor) async {
+    final t = AppLocalizations.of(context)!;
+    final play = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('pdf-play-from-here'),
+              leading: const Icon(Icons.play_arrow),
+              title: Text(t.readerPlayFromHere),
+              subtitle: anchor == null ? Text(t.pdfAudioUnavailable) : null,
+              enabled: anchor != null,
+              onTap: () => Navigator.pop(sheet, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: Text(t.cancel),
+              onTap: () => Navigator.pop(sheet, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (play != true || anchor == null || !mounted) return;
+    await widget.onListenFrom?.call(
+      ReaderListeningPosition(anchor.chapterPosition, anchor.scalarOffset),
+    );
+  }
+
   void _paintHighlight(Canvas canvas, Rect pageRect, PdfPage page) {
+    // Boxes of every page on screen, so a touch can be placed on its text.
+    if (!_characters.containsKey(page.pageNumber)) {
+      unawaited(_loadCharacters(page));
+    }
     _paintRange(canvas, pageRect, page, _shown, const Color(0x66FFC107));
     _paintRange(canvas, pageRect, page, _found, const Color(0x6642A5F5));
   }
@@ -452,8 +570,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final text = await page.loadText();
     if (!mounted) return;
     var rects = text?.charRects ?? const <PdfRect>[];
+    var content = text?.fullText ?? '';
     if (rects.isEmpty) {
       // A scanned page has no text layer: place the narration with the OCR word boxes.
+      content = pdfOcrPageText(widget.filePath, page.pageNumber);
       rects = pdfOcrCharacterRects(
         widget.filePath,
         page.pageNumber,
@@ -463,6 +583,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     }
     if (rects.isEmpty) return;
     _characters[page.pageNumber] = rects;
+    _texts[page.pageNumber] = content;
     _controller.invalidate();
   }
 
@@ -687,6 +808,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           if (page != null) _pageChanged(page);
         },
         pagePaintCallbacks: [_paintHighlight],
+        onGeneralTap: _viewerTapped,
       ),
     );
   }

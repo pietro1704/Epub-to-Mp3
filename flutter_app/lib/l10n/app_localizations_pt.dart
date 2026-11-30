@@ -684,6 +684,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get readerPlayFromHere => 'Tocar daqui';
 
   @override
+  String get pdfAudioUnavailable =>
+      'O áudio não está disponível para este texto.';
+
+  @override
   String get errorPdfOcrRequired =>
       'Este PDF não tem texto selecionável em nenhuma página (parece digitalizado). Ele só pode ser narrado depois que o texto for reconhecido (OCR).';
 

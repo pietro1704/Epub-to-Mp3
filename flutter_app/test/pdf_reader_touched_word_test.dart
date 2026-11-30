@@ -10,6 +10,7 @@ import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/screens/pdf_reader_screen.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_converter_core_json.dart';
@@ -92,5 +93,12 @@ void main() {
 
     expect(started, isNull);
     expect(find.text('Play from here'), findsNothing);
+  });
+
+  test('a touch finds the character box that holds it', () {
+    const boxes = [PdfRect(0, 10, 5, 0), PdfRect(5, 10, 10, 0)];
+
+    expect(pdfCharacterAt(boxes, 7, 4), 1);
+    expect(pdfCharacterAt(boxes, 20, 4), isNull);
   });
 }
