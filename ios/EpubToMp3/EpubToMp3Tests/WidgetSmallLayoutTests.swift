@@ -3,13 +3,14 @@ import SwiftUI
 import XCTest
 @testable import EpubToMp3
 
-/// The small "Now Playing" widget must keep its cover and texts inside the tile.
+/// The "Now Playing" widgets must keep its cover and texts inside the tile.
 final class WidgetSmallLayoutTests: XCTestCase {
     @MainActor
     func testCoverAndTextsStayInsideTheSmallTile() throws {
         guard #available(iOS 16.0, macOS 13.0, *) else { throw XCTSkip("ImageRenderer needs iOS 16") }
         for side in [CGFloat(141), 155, 170] {
-            let pixels = try render(side: side)
+            let view = NowPlayingSmallView(entry: try sampleEntry())
+            let pixels = try render(view, width: side, height: side)
             let cover = pixels.bounds { r, g, b in r > 30 && g < r / 3 && b < r / 3 }
             XCTAssertGreaterThanOrEqual(cover.minY, 7, "cover top at \(side)")
             XCTAssertLessThanOrEqual(cover.maxY, Int(side) - 7, "cover bottom at \(side)")
@@ -21,18 +22,34 @@ final class WidgetSmallLayoutTests: XCTestCase {
         }
     }
 
-    @available(iOS 16.0, macOS 13.0, *)
     @MainActor
-    private func render(side: CGFloat) throws -> Pixels {
-        let entry = NowPlayingEntry(
+    func testCoverStaysInsideTheMediumTile() throws {
+        guard #available(iOS 16.0, macOS 13.0, *) else { throw XCTSkip("ImageRenderer needs iOS 16") }
+        for (width, height) in [(CGFloat(292), CGFloat(141)), (329, 155), (364, 170)] {
+            let view = NowPlayingMediumView(entry: try sampleEntry()) { EmptyView() }
+            let pixels = try render(view, width: width, height: height)
+            let cover = pixels.bounds { r, g, b in r > 200 && g < 60 && b < 60 }
+            XCTAssertGreaterThanOrEqual(cover.minX, 7, "cover left at \(width)")
+            XCTAssertLessThanOrEqual(cover.maxX, Int(width) / 2, "cover right at \(width)")
+            XCTAssertGreaterThanOrEqual(cover.minY, 7, "cover top at \(width)")
+            XCTAssertLessThanOrEqual(cover.maxY, Int(height) - 7, "cover bottom at \(width)")
+        }
+    }
+
+    private func sampleEntry() throws -> NowPlayingEntry {
+        NowPlayingEntry(
             date: Date(timeIntervalSince1970: 0),
             title: "Marinheiro Azul do Farol (Contos do Farol)", author: "Autora Sintética",
             chapterName: "Capítulo sintético com um nome longo", chapterIndex: 11, progress: 0.4,
             isPlaying: true, coverData: try redPortraitCover(), bookId: "synthetic",
             chapterRemainingSeconds: 3_540, bookRemainingSeconds: 45_240, totalChapters: 48
         )
-        let renderer = ImageRenderer(content: NowPlayingSmallView(entry: entry)
-            .frame(width: side, height: side))
+    }
+
+    @available(iOS 16.0, macOS 13.0, *)
+    @MainActor
+    private func render(_ view: some View, width: CGFloat, height: CGFloat) throws -> Pixels {
+        let renderer = ImageRenderer(content: view.frame(width: width, height: height))
         renderer.scale = 1
         return try Pixels(XCTUnwrap(renderer.cgImage))
     }

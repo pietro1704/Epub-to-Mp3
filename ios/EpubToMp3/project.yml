@@ -395,6 +395,7 @@ targets:
       # Widget layout is rendered offscreen by WidgetSmallLayoutTests.
       - path: EpubToMp3Widget/WidgetPresentation.swift
       - path: EpubToMp3Widget/WidgetNowPlayingSmallView.swift
+      - path: EpubToMp3Widget/WidgetNowPlayingMediumView.swift
     dependencies:
       - target: EpubToMp3
     settings:
