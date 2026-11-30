@@ -32,8 +32,8 @@ void main() {
     expect(
       shown(
         '<p class="sc">sheet words</p><p>plain</p>'
-        '<p style="font: italic small-caps 1em serif">inline words</p>'
-        '<p style="font: 1em serif">kept</p>',
+            '<p style="font: italic small-caps 1em serif">inline words</p>'
+            '<p style="font: 1em serif">kept</p>',
         '.sc { font: small-caps 1em serif; }',
       ),
       'SHEET WORDSplainINLINE WORDSkept',

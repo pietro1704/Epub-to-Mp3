@@ -76,11 +76,15 @@ Map<String, Style> bySpecificity(Map<String, Style> styles) {
 /// so text under a `font-variant: small-caps` rule becomes capitals, lowercase ones at 80%
 /// (as the Apple reader does).
 String withSmallCaps(String html, String? css) {
-  final inline = RegExp(r'font-variant(?:-caps)?\s*:\s*small-caps', caseSensitive: false);
+  // `font-variant`, or the keyword inside the `font` shorthand.
+  const declaration =
+      r'(?:font-variant(?:-caps)?\s*:\s*small-caps'
+      r'''|(?<![-\w])font\s*:[^;{}"']*?(?<![-\w])small-caps(?![-\w]))''';
+  final inline = RegExp(declaration, caseSensitive: false);
   final inCss = css != null && css.toLowerCase().contains('small-caps');
   if (!inCss && !inline.hasMatch(html)) return html;
   final rule = RegExp(
-    r'([^{}]+)\{[^}]*font-variant(?:-caps)?\s*:\s*small-caps[^}]*\}',
+    '([^{}]+)\\{[^}]*$declaration[^}]*\\}',
     caseSensitive: false,
   );
   final fragment = html_parser.parseFragment(html);
