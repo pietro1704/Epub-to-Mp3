@@ -512,6 +512,15 @@ jobs:
           ' "$runtime_root/runtime.json" "$EXPECTED_ARCH"
           printf 'Host: %s\nFFI: %s\nORT: %s\n' "$(uname -m)" "$ffi_arch" "$ort_arch" > .reports/tts-preferences/native-architectures.log
           cat .reports/tts-preferences/native-architectures.log
+      # The package run above has no dylib yet and skips this test; run it against the real one.
+      - name: Test the chunk anchor highlight with the built FFI
+        if: matrix.arch == 'arm64'
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          export EPUB2MP3_CONVERTER_FFI_DYLIB="$PWD/target/release/libconverter_ffi.dylib"
+          mise exec -- sh -c 'xcrun swift test --package-path ios/EpubToMp3 --scratch-path "$APPLE_DERIVED_DATA_PATH/Build/AppFoundation" --filter ChunkAnchorHighlightTests' 2>&1 | tee .reports/tts-preferences/chunk-anchor-test.log
+          grep -E "Test Case '.*ChunkAnchorHighlightTests .*' passed" .reports/tts-preferences/chunk-anchor-test.log
       - name: Save Rust build cache on master
         if: success() && github.ref == 'refs/heads/master' && (matrix.arch != 'x86_64' || !inputs.intel_prebuilt) && steps.rust-cache.outputs.cache-hit != 'true' && steps.ffi-build.outcome == 'success' && steps.ffi-architecture.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
