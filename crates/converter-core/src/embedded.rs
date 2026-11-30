@@ -209,6 +209,11 @@ impl EmbeddedConversionSession {
         })
     }
 
+    /// Whether this session lists, and so must convert, one chapter per EPUB file.
+    pub fn chapter_per_file(&self) -> bool {
+        self.chapter_per_file
+    }
+
     pub fn input_path(&self) -> &Path {
         &self.input
     }

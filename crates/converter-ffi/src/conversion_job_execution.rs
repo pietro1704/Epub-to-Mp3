@@ -80,7 +80,7 @@ pub(super) unsafe fn convert_job_json(
         control
     };
     let request = converter_core::worker::ConversionRequest {
-        chapter_per_file: false,
+        chapter_per_file: session.session.chapter_per_file(),
         tts_preferences: Some(selection.preferences.clone()),
         models_root: selection.models_root,
         input: session.session.input_path().to_path_buf(),
