@@ -28,6 +28,7 @@ void main() {
     WidgetTester tester, {
     String firstPage = _p1,
     int skippedPages = 0,
+    String narrated = _p1,
   }) async {
     touches = StreamController<PdfTextTouch>.broadcast();
     addTearDown(touches.close);
@@ -35,9 +36,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final map = PdfReadingAudioMap(
-      const [
-        FulltextChapter(index: 1, text: _p1, sourcePath: 'page-1'),
-        FulltextChapter(index: 2, text: _p2, sourcePath: 'page-2'),
+      [
+        FulltextChapter(index: 1, text: narrated, sourcePath: 'page-1'),
+        const FulltextChapter(index: 2, text: _p2, sourcePath: 'page-2'),
       ],
       [firstPage, _p2],
       skippedPages: skippedPages,
@@ -87,6 +88,38 @@ void main() {
       },
     );
   }
+
+  // PDF-PLAY-FROM-HERE-WORD-ERROR: a name, punctuation or a quote next to the word must not
+  // turn "Play from here" into an error; every word with text starts playback at its start.
+  testWidgets(
+    'every word of a page, names and punctuation included, plays from its start',
+    (tester) async {
+      const page =
+          'Mariana Oyelaran-Smith disse: \u201cOl\u00e1, mundo!\u201d (rascunho) final; fim.';
+      await pump(tester, firstPage: page, narrated: page);
+      for (final word in RegExp(r'\S+').allMatches(page)) {
+        for (final character in [word.start, word.end - 1]) {
+          started = null;
+          touches.add((
+            page: 0,
+            text: page,
+            character: character,
+            longPress: false,
+          ));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Play from here'));
+          await tester.pumpAndSettle();
+          expect(started, isNotNull, reason: word.group(0));
+          // Playback may skip an opening quote, but never leaves the touched word.
+          expect(
+            started!.textOffset,
+            inInclusiveRange(word.start, word.end - 1),
+            reason: word.group(0),
+          );
+        }
+      }
+    },
+  );
 
   testWidgets('cancelling the action starts nothing', (tester) async {
     await pump(tester);
