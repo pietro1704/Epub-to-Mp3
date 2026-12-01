@@ -534,6 +534,18 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     }
   }
 
+  /// Chapter changes from now on, preceded by one chosen while the job for
+  /// [initial] was still starting: nobody was listening when it was published.
+  Stream<int> _playbackWindowChangesSince(int initial) {
+    final changes = _playbackWindowChanges.stream;
+    return Stream<int>.multi((controller) {
+      final subscription = changes.listen(controller.add, onDone: controller.close);
+      final latest = _requestedPlaybackChapterIndex;
+      if (latest != null && latest != initial) controller.add(latest);
+      controller.onCancel = subscription.cancel;
+    });
+  }
+
   void _closePlaybackWindowChanges({bool recreate = false}) {
     final stream = _playbackWindowChanges;
     _playbackWindowChanges = StreamController<int>.broadcast();

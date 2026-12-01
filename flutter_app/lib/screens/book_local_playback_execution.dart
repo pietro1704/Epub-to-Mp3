@@ -233,7 +233,7 @@ mixin BookLocalPlaybackExecution
         outputDirectory: outDir.path,
         initialChapterIndex: playbackChapterIndex,
         initialTextOffset: readerPosition?.textOffset ?? 0,
-        playbackChapterChanges: _playbackWindowChanges.stream,
+        playbackChapterChanges: _playbackWindowChangesSince(playbackChapterIndex),
         isActive: () => mounted && generation == _localConversionGeneration,
         onSecondaryUsed: (_) async {
           if (!_isCurrentConversion(generation)) return;

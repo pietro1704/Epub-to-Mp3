@@ -137,6 +137,37 @@ class _DesktopFakeConverter extends UnavailableEmbeddedConverter {
   }
 }
 
+class _ThreeChapterConverter extends _DesktopFakeConverter {
+  final List<int> converted = [];
+
+  @override
+  Future<EbookFulltext> parse({required String inputPath, String jobId = ''}) async =>
+      EbookFulltext.fromJson({
+        'jobId': jobId,
+        'bookTitle': 'Desktop book',
+        'chapters': [
+          for (var i = 0; i < 3; i++)
+            {'index': i, 'name': 'Chapter $i', 'text': 'Um texto em português para ouvir.'},
+        ],
+      });
+
+  @override
+  Future<ConvertedChapterAudio> convertChapter({
+    required String inputPath,
+    required String outputPath,
+    required int chapterIndex,
+    String? optionsJson,
+  }) {
+    converted.add(chapterIndex);
+    return super.convertChapter(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      chapterIndex: chapterIndex,
+      optionsJson: optionsJson,
+    );
+  }
+}
+
 class _PositionedFakeConverter extends _DesktopFakeConverter
     implements PositionedChapterConverter {
   final List<int> offsets = [];
@@ -198,6 +229,70 @@ Widget _wrap(
 }
 
 void main() {
+  testWidgets('a chapter chosen while the job is starting is converted', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final waiting = <Completer<void>>[];
+    var open = false;
+    late Directory directory;
+    await t.runAsync(() async {
+      directory = await Directory.systemTemp.createTemp('early-jump-');
+    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async {
+          if (!open) {
+            final gate = Completer<void>();
+            waiting.add(gate);
+            await gate.future;
+          }
+          return directory.path;
+        });
+    final book = BookEntity(
+      id: 'desktop',
+      title: 'Desktop book',
+      filePath: '/tmp/desktop.epub',
+      displayFilename: 'desktop.epub',
+      addedAt: DateTime(2025),
+    );
+    final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+    final converter = _ThreeChapterConverter();
+    final player = FakeAudioPlayerService();
+    try {
+      await t.pumpWidget(
+        _wrap(prefs, 'desktop', cache: _FakeFulltextCache(), player: player, converter: converter),
+      );
+      await t.pumpAndSettle();
+      final container = ProviderScope.containerOf(t.element(find.byType(BookOpenScreen)));
+      await t.runAsync(() async {
+        unawaited(container.read(playbackRequestProvider)!());
+        // Let the start advance until the player can ask for chapters, then hold it.
+        for (var i = 0; i < 100 && (player.onPrepareSourceChapter == null || waiting.isEmpty); i++) {
+          if (player.onPrepareSourceChapter == null && waiting.isNotEmpty) waiting.removeAt(0).complete();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        // Next chapter, far ahead, before the job is listening for chapter changes.
+        unawaited(player.onPrepareSourceChapter!(2, seekable: false));
+        open = true;
+        for (final gate in waiting) {
+          gate.complete();
+        }
+        for (var i = 0; i < 100 && !converter.converted.contains(2); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      });
+      expect(converter.converted, contains(2));
+    } finally {
+      await t.pumpWidget(const SizedBox.shrink());
+      await player.dispose();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = null;
+      await t.runAsync(() async {
+        await directory.delete(recursive: true);
+      });
+    }
+  });
+
   testWidgets('disposing during model-root lookup does not persist a job', (
     tester,
   ) async {
