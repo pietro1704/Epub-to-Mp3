@@ -110,7 +110,12 @@ enum PlaybackChapterQueue {
         rate: PlaybackRate
     ) -> TimeInterval {
         guard seconds.isFinite, seconds > 0 else { return 0 }
-        return seconds / TimeInterval(rate.rawValue)
+        return clockSeconds(audioSeconds: seconds, speed: Double(rate.rawValue))
+    }
+
+    /// Mirrors `converter_core::playback_clock::clock_seconds`: an unusable speed counts as normal speed.
+    nonisolated static func clockSeconds(audioSeconds: TimeInterval, speed: Double) -> TimeInterval {
+        audioSeconds / (speed.isFinite && speed > 0 ? speed : 1)
     }
 
     enum ChapterNavigationDirection {
