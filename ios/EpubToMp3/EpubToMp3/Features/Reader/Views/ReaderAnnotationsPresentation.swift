@@ -64,7 +64,7 @@ func repaintSavedHighlights(chapterIndex: Int) {
         return links.handle(url, linkText: linkedText)
     }
 
-var onPlayFromHere: ((Int, Double) -> Void)?
+var onPlayFromHere: ((Int, Double, String?) -> Void)?
 private lazy var highlightEditor = ReaderHighlightEditor(store: bookmarkStore)
 
 /// Captures book, chapter and title now; every later write uses these values.
@@ -138,10 +138,11 @@ private func play(from range: NSRange) {
     guard valid(range),
           let source = document.activePreparedChapter?.chapter ?? document.fulltext?.chapters[safe: document.selectedChapter],
           let ratio = ReaderSavedHighlights.playbackRatio(selection: range, rendered: textView.text, source: source.text) else { return }
+    let anchor = ReaderSavedHighlights.playbackAnchor(selection: range, rendered: textView.text)
     // Play from here leaves the selection mode: no selection stays behind the narration and the edit menu closes.
     textView.selectedRange = NSRange(location: range.location, length: 0)
     textView.resignFirstResponder()
-    onPlayFromHere?(source.zeroBasedEpubIndex, ratio)
+    onPlayFromHere?(source.zeroBasedEpubIndex, ratio, anchor)
 }
 private func toggleHighlight(_ selection: ReaderHighlightEditor.Selection) {
     highlightEditor.toggleHighlight(selection)

@@ -70,6 +70,29 @@ final class ReaderListeningControlTests: XCTestCase {
         XCTAssertEqual(capture.requests.count, count)
     }
 
+    func testPlayFromHereSendsTheTextAnchorWithTheRequestedPositionOnly() {
+        let capture = ListeningWireCapture()
+        let handle = Unmanaged.passUnretained(capture).toOpaque()
+        let control = ConverterPlaybackControl(rawHandle: handle, free: { _ in }, cancel: { _ in },
+            prioritize: { _, _ in true }, setWindow: { _, _, _ in }, windowContains: { _, _ in true },
+            listeningPosition: { raw, json in
+                guard let raw, let json,
+                      let request = try? JSONSerialization.jsonObject(with: Data(String(cString: json).utf8)) as? [String: Any]
+                else { return false }
+                Unmanaged<ListeningWireCapture>.fromOpaque(UnsafeMutableRawPointer(mutating: raw))
+                    .takeUnretainedValue().requests.append(request)
+                return true
+            })
+
+        control.updatePlaybackWindow(currentChapter: 1)
+        control.startFromPage(ratio: 0.5, anchor: "lantern waited")
+        XCTAssertEqual(capture.requests.last?["anchor"] as? String, "lantern waited")
+        control.updatePlaybackWindow(currentChapter: 2)
+        XCTAssertNil(capture.requests.last?["anchor"], "another chapter starts at its beginning")
+        control.startFromPage(ratio: 0.5)
+        XCTAssertNil(capture.requests.last?["anchor"])
+    }
+
     func testExactPositionWithoutEPUBChapterMapStaysWithRequestedChapter() {
         let capture = ListeningWireCapture()
         let handle = Unmanaged.passUnretained(capture).toOpaque()

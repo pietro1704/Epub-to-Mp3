@@ -284,9 +284,10 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             onVoiceModels: { [weak self] reader, anchor in
                 self?.presentVoiceModels(bookID: bookID, from: reader, anchoredTo: anchor)
             },
-            onPlaySelection: { [weak self] chapter, ratio in
+            onPlaySelection: { [weak self] chapter, ratio, anchor in
                 guard let self else { return }
-                self.playbackSession.start(owner: self, chapterOverride: chapter, pageRatioOverride: ratio)
+                self.playbackSession.start(owner: self, chapterOverride: chapter, pageRatioOverride: ratio,
+                    textAnchor: anchor)
             },
             onPlayPDF: { [weak self] anchor in
                 guard let self,

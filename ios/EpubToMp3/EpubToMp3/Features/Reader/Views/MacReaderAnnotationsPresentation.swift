@@ -153,7 +153,7 @@ final class MacReaderAnnotationsPresentation: NSObject {
 
     // MARK: - Selection → bookmark/highlight/note
 
-var onPlayFromHere: ((Int, Double) -> Void)?
+var onPlayFromHere: ((Int, Double, String?) -> Void)?
 private lazy var highlightEditor = ReaderHighlightEditor(store: bookmarkStore)
 
 func repaintSavedHighlights(chapterIndex: Int) {
@@ -197,12 +197,14 @@ private func currentSelection(_ sender: NSMenuItem) -> ReaderHighlightEditor.Sel
 
 @objc private func playFromSelection(_ sender: NSMenuItem) {
     guard let selection = currentSelection(sender), let storage = textView.textStorage,
-          let source = chapter(at: selectedChapter),
-          let ratio = ReaderSavedHighlights.playbackRatio(selection: highlightEditor.playbackRange(for: selection, in: storage),
-              rendered: textView.string, source: source.text) else { return }
+          let source = chapter(at: selectedChapter) else { return }
+    let range = highlightEditor.playbackRange(for: selection, in: storage)
+    guard let ratio = ReaderSavedHighlights.playbackRatio(selection: range, rendered: textView.string,
+        source: source.text) else { return }
+    let anchor = ReaderSavedHighlights.playbackAnchor(selection: range, rendered: textView.string)
     // Play from here leaves the selection mode: no selection stays behind the narration.
     textView.setSelectedRange(NSRange(location: textView.selectedRange().location, length: 0))
-    onPlayFromHere?(source.zeroBasedEpubIndex, ratio)
+    onPlayFromHere?(source.zeroBasedEpubIndex, ratio, anchor)
 }
 
 @objc private func highlightSelectionFromMenu(_ sender: NSMenuItem) {

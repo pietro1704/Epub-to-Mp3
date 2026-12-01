@@ -96,4 +96,13 @@ final class ReaderSavedHighlightsTests: XCTestCase {
         Bookmark(id: UUID(), bookId: "book", chapterIndex: 0, chapterTitle: "Chapter",
             startChar: start, endChar: end, selectedText: text, note: nil, color: .yellow, createdAt: .distantPast)
     }
+
+    func testPlayFromHereAnchorIsTheDisplayedTextAtTheSelection() {
+        let rendered = "Intro \u{1F600} line. The second lantern waited by the door while nobody was looking at it."
+        let start = (rendered as NSString).range(of: "lantern")
+        XCTAssertEqual(ReaderSavedHighlights.playbackAnchor(selection: start, rendered: rendered),
+                       "lantern waited by the door while nobody was look")
+        XCTAssertNil(ReaderSavedHighlights.playbackAnchor(
+            selection: NSRange(location: (rendered as NSString).length + 1, length: 1), rendered: rendered))
+    }
 }

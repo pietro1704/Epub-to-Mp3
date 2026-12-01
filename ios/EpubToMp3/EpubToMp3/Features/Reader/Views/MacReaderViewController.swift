@@ -18,7 +18,7 @@ final class MacReaderViewController: NSViewController {
     private let onClose: () -> Void
     private let onListen: () -> Void
     private let onVoiceModels: (NSViewController, NSView) -> Void
-    private let onPlaySelection: (Int, Double) -> Void
+    private let onPlaySelection: (Int, Double, String?) -> Void
     private let onPlayPDF: (PDFReadingAudioMap.Anchor) -> Void
     private let onChromeChanged: (Bool) -> Void
     private var chromeHidden = false
@@ -67,7 +67,7 @@ final class MacReaderViewController: NSViewController {
         onClose: @escaping () -> Void,
         onListen: @escaping () -> Void = {},
         onVoiceModels: @escaping (NSViewController, NSView) -> Void = { _, _ in },
-        onPlaySelection: @escaping (Int, Double) -> Void = { _, _ in },
+        onPlaySelection: @escaping (Int, Double, String?) -> Void = { _, _, _ in },
         onPlayPDF: @escaping (PDFReadingAudioMap.Anchor) -> Void = { _ in },
         onChromeChanged: @escaping (Bool) -> Void = { _ in },
         preparedRenderer: PreparedChapterRenderer? = nil,
@@ -162,7 +162,9 @@ final class MacReaderViewController: NSViewController {
         super.viewDidLoad()
         observeOpenStage("reader_configure_started")
         configureReader()
-        annotations.onPlayFromHere = { [weak self] chapter, ratio in self?.onPlaySelection(chapter, ratio) }
+        annotations.onPlayFromHere = { [weak self] chapter, ratio, anchor in
+            self?.onPlaySelection(chapter, ratio, anchor)
+        }
         textPresentation.onPlayPDF = onPlayPDF
         composition.textView.onToggleChrome = { [weak self] in self?.toggleChrome() }
         observeOpenStage("reader_configure_completed")

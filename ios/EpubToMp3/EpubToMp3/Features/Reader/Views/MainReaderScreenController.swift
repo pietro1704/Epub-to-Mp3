@@ -327,9 +327,10 @@ final class MainReaderScreenController: UIViewController {
             guard let self, self.currentBook?.id == book.id else { return }
             self.startListening(presentsFullPlayer: false, requestedChapter: anchor.chapterIndex, pdfAnchor: anchor)
         }
-        reader.onSelectionPlaybackRequested = { [weak self] chapter, ratio in
+        reader.onSelectionPlaybackRequested = { [weak self] chapter, ratio, anchor in
             guard let self, self.currentBook?.id == book.id else { return }
-            self.startListening(presentsFullPlayer: false, requestedChapter: chapter, requestedRatio: ratio)
+            self.startListening(presentsFullPlayer: false, requestedChapter: chapter, requestedRatio: ratio,
+                                textAnchor: anchor)
         }
         reader.onChromeVisibilityRequested = { [weak self] isHidden in
             guard let self else { return }
@@ -508,7 +509,7 @@ final class MainReaderScreenController: UIViewController {
 
     private func resolveLanguageModelThenStart(book: BookEntity, presentsFullPlayer: Bool, requestedChapter: Int?,
                                                requestedRatio: Double?, voiceChange: ReaderVoiceChange?,
-                                               pdfAnchor: PDFReadingAudioMap.Anchor?) {
+                                               pdfAnchor: PDFReadingAudioMap.Anchor?, textAnchor: String?) {
         languageResolutionTask?.cancel()
         languageResolutionTask = Task { [weak self] in
             guard let self else { return }
@@ -527,7 +528,8 @@ final class MainReaderScreenController: UIViewController {
             @MainActor func begin(options: ConversionOptions? = nil, recovery: TtsRecoveryAlert.Choice? = nil) {
                 startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: requestedChapter,
                                requestedRatio: requestedRatio, recovery: recovery, optionsOverride: options,
-                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, languageResolved: true)
+                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor,
+                               languageResolved: true)
             }
             switch outcome {
             case .useSettings: begin()
@@ -544,7 +546,7 @@ final class MainReaderScreenController: UIViewController {
 
     private func startListening(presentsFullPlayer: Bool, requestedChapter: Int? = nil, requestedRatio: Double? = nil, recovery: TtsRecoveryAlert.Choice? = nil,
                                 optionsOverride: ConversionOptions? = nil, voiceChange: ReaderVoiceChange? = nil,
-                                pdfAnchor: PDFReadingAudioMap.Anchor? = nil, languageResolved: Bool = false) {
+                                pdfAnchor: PDFReadingAudioMap.Anchor? = nil, textAnchor: String? = nil, languageResolved: Bool = false) {
         guard let book = currentBook, book.fileType.supportsAudioConversion else { return }
         guard !isLoadingBookContent else { return }
         guard readerController == nil || readerBookID == book.id else { return }
@@ -558,7 +560,7 @@ final class MainReaderScreenController: UIViewController {
         // intent (chapter and page) is captured now, not after the asynchronous resolution.
         if optionsOverride == nil, recovery == nil, !languageResolved {
             resolveLanguageModelThenStart(book: book, presentsFullPlayer: presentsFullPlayer, requestedChapter: priority,
-                requestedRatio: pageRatio, voiceChange: voiceChange, pdfAnchor: pdfAnchor)
+                requestedRatio: pageRatio, voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
             return
         }
         let catalog = readerController?.playbackChapterCatalog
@@ -568,7 +570,8 @@ final class MainReaderScreenController: UIViewController {
         listeningRecovery.begin { [weak self] choice in
             guard let self, currentBook?.id == book.id else { return }
             startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: priority, requestedRatio: pageRatio,
-                recovery: choice, optionsOverride: optionsOverride, voiceChange: voiceChange, pdfAnchor: pdfAnchor)
+                recovery: choice, optionsOverride: optionsOverride, voiceChange: voiceChange, pdfAnchor: pdfAnchor,
+                textAnchor: textAnchor)
         }
         var options = optionsOverride ?? NarrationConversionOptions.current(for: settings.ttsPreferences)
         if let recovery { options = options.recovering(with: recovery.candidate, language: recovery.language) }
@@ -578,7 +581,7 @@ final class MainReaderScreenController: UIViewController {
                                chapterEstimates: readerController?.playbackChapterEstimates
                                    ?? ChapterPlaybackTimeline.estimates(for:
                                        LocalFulltextCache.inMemoryPayload(bookId: book.id)?.chapters ?? []),
-                               voiceChange: voiceChange, pdfAnchor: pdfAnchor)
+                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
     }
 }
 #endif

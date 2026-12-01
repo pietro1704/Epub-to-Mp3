@@ -8,7 +8,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
     private var requestedWindow: (chapter: Int, ahead: Int)?
     private var requestedPriority: Int?
     private enum RequestedTextPosition {
-        case ratio(Double)
+        case ratio(Double, anchor: String? = nil)
         case sourceScalarOffset(Int)
     }
 
@@ -116,9 +116,9 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         return try? readerChapterMap.corePosition(for: chapter)
     }
 
-    func startFromPage(ratio: Double) {
+    func startFromPage(ratio: Double, anchor: String? = nil) {
         guard ratio.isFinite, (0...1).contains(ratio) else { return }
-        startListening(at: .ratio(ratio))
+        startListening(at: .ratio(ratio, anchor: anchor))
     }
 
     func startFromPage(sourceScalarOffset: Int) {
@@ -139,14 +139,17 @@ final class ConverterPlaybackControl: @unchecked Sendable {
     private func sendListeningPosition(_ position: Int) {
         guard listeningEnabled, let listeningPosition else { return }
         let offset: Int
+        var request: [String: Any] = ["version": 2, "chapter_index": position]
         switch requestedTextPosition {
-        case .ratio(let ratio):
+        case .ratio(let ratio, let anchor):
+            if let anchor { request["anchor"] = anchor }
             let chars = readerChapterMap?.coreTextChars[position] ?? 0
             offset = min(max(chars - 1, 0), Int((Double(chars) * ratio).rounded(.down)))
         case .sourceScalarOffset(let sourceScalarOffset):
             offset = sourceScalarOffset
         }
-        guard let json = try? JSONSerialization.data(withJSONObject: ["version": 2, "chapter_index": position, "text_offset": offset]) else { return }
+        request["text_offset"] = offset
+        guard let json = try? JSONSerialization.data(withJSONObject: request) else { return }
         if String(decoding: json, as: UTF8.self).withCString({ listeningPosition(rawHandle, $0) }) {
             currentListeningGeneration = listeningGeneration?(rawHandle) ?? 0
         }
