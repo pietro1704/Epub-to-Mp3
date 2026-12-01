@@ -58,7 +58,7 @@ final class NativeReaderTestHarness {
     )
     var displayed: NSAttributedString { composition.textView.attributedString() }
 #else
-    let controller = UIViewController()
+    let controller = NativeReaderLayoutHostController()
     let document: ReaderBookDocument
     private let delegates = NativeReaderNoopDelegates()
     lazy var composition: ReaderViewComposition = ReaderViewComposition(
@@ -168,5 +168,16 @@ struct MacReaderToolControl {
     }
 
     func send() -> Bool { action.map { NSApp.sendAction($0, to: target, from: sender) } ?? false }
+}
+#endif
+
+#if !os(macOS)
+/// Lets a test run the reader's committed-layout pass wherever the real screen controller would.
+final class NativeReaderLayoutHostController: UIViewController {
+    var onLayout: (() -> Void)?
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onLayout?()
+    }
 }
 #endif

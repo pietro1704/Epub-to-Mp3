@@ -24,7 +24,7 @@ enum ReaderInlineImageLayout {
         fitted.enumerateAttribute(
             .attachment,
             in: NSRange(location: 0, length: fitted.length)
-        ) { value, _, _ in
+        ) { value, range, _ in
             guard let attachment = value as? NSTextAttachment,
                   let image = attachment.image else {
                 return
@@ -33,7 +33,13 @@ enum ReaderInlineImageLayout {
             guard imageSize.width > 0, imageSize.height > 0 else { return }
 
             // Taller than a page, an image cannot be paginated: cap it to the usable page height as well.
-            let heightScale = maximumHeight.map { $0 > 0 ? $0 / imageSize.height : 1 } ?? 1
+            var heightLimit: CGFloat?
+            if let maximumHeight, maximumHeight > 0 {
+                let spacing = limitVerticalSpacing(in: fitted, at: range, to: maximumHeight * maximumMarginShare)
+                changed = changed || spacing.changed
+                heightLimit = min(maximumHeight, maximumHeight / pageShare - spacing.total - lineAllowance)
+            }
+            let heightScale = heightLimit.map { max(1, $0) / imageSize.height } ?? 1
             let scale = min(1, maximumWidth / imageSize.width, heightScale)
             let size = CGSize(
                 width: imageSize.width * scale,
@@ -45,5 +51,32 @@ enum ReaderInlineImageLayout {
         }
 
         return changed ? fitted : nil
+    }
+
+    /// `maximumHeight` is this share of the usable page; the rest is slack for the picture's line.
+    private static let pageShare: CGFloat = 0.9
+    private static let maximumMarginShare: CGFloat = 0.2
+    /// Room below the baseline of the picture's line.
+    private static let lineAllowance: CGFloat = 24
+
+    /// TextKit counts paragraph spacing as part of the picture's line, which cannot be split across pages: publisher
+    /// margins are bounded, and what remains is returned so the picture can leave room for it.
+    private static func limitVerticalSpacing(
+        in text: NSMutableAttributedString,
+        at range: NSRange,
+        to limit: CGFloat
+    ) -> (total: CGFloat, changed: Bool) {
+        guard let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
+        else { return (0, false) }
+        let before = min(style.paragraphSpacingBefore, limit)
+        let after = min(style.paragraphSpacing, limit)
+        let total = before + after + style.lineSpacing
+        guard before != style.paragraphSpacingBefore || after != style.paragraphSpacing,
+              let bounded = style.mutableCopy() as? NSMutableParagraphStyle else { return (total, false) }
+        bounded.paragraphSpacingBefore = before
+        bounded.paragraphSpacing = after
+        let paragraph = (text.string as NSString).paragraphRange(for: range)
+        text.addAttribute(.paragraphStyle, value: bounded, range: paragraph)
+        return (total, true)
     }
 }
