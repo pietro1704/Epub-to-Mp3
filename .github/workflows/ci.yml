@@ -219,9 +219,11 @@ jobs:
           mise exec -- rustc --edition=2021 --test native/vendor/espeak-rs-sys/source_copy.rs -o "$RUNNER_TEMP/espeak-source-copy-tests"
           "$RUNNER_TEMP/espeak-source-copy-tests"
       # The ONNX Runtime download is a frequent infrastructure failure: keep it in the cache.
-      - name: Cache ONNX Runtime smoke-test library
+      # Pull requests restore master's entry; only master saves (cache quota).
+      - name: Restore ONNX Runtime smoke-test library
+        id: onnx-cache
         if: inputs.full_validation == true
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/onnxruntime
           key: onnxruntime-linux-x64-${{ hashFiles('scripts/fetch_onnxruntime_linux.sh') }}
@@ -235,6 +237,12 @@ jobs:
           runtime_library="$RUNNER_TEMP/onnxruntime/onnxruntime-linux-x64-1.24.4/lib/libonnxruntime.so"
           test -f "$runtime_library"
           echo "ORT_DYLIB_PATH=$runtime_library" >> "$GITHUB_ENV"
+      - name: Save ONNX Runtime smoke-test library on master
+        if: github.ref == 'refs/heads/master' && inputs.full_validation == true && steps.onnx-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/onnxruntime
+          key: onnxruntime-linux-x64-${{ hashFiles('scripts/fetch_onnxruntime_linux.sh') }}
       - name: Identify the actual Rust compiler
         id: rust-toolchain
         run: echo "identity=$(mise exec -- rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
