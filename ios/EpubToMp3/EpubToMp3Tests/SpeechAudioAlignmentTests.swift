@@ -10,6 +10,26 @@ final class SpeechAudioAlignmentTests: XCTestCase {
 
     // The projected highlight and its playback samples exist only in the iOS reader.
 #if os(iOS)
+    /// "Go to reading" finds the spoken word on the page even though the displayed text carries list markers
+    /// and pictures that the narrated text never had.
+    func testSpokenWordIsFoundAcrossListMarkersAndPicturesOfTheDisplayedText() throws {
+        let narrated = "Alpha opens the list.\nBravo closes it."
+        let spoken = (narrated as NSString).range(of: "closes")
+        let word = SpeechAudioAlignment.Word(location: spoken.location, length: spoken.length, start: 0, end: 1)
+        let passage = SpeechAudioAlignment.Passage(version: 1, text: narrated, words: [word],
+                                                   audioStart: 0, sourceOffset: 0)
+        let displays = [
+            "\t•\tAlpha opens the list.\n\t•\tBravo closes it.\n",
+            "\t1.\tAlpha opens the list.\n\t2.\tBravo closes it.\n",
+            "Alpha opens the list.\n\u{FFFC}\nBravo closes it.\n",
+        ]
+        for displayed in displays {
+            let found = try XCTUnwrap(ReaderSpokenTextResolver.word(word, passage: passage,
+                chapterText: narrated, renderedText: displayed), displayed.debugDescription)
+            XCTAssertEqual(found, (displayed as NSString).range(of: "closes"), displayed.debugDescription)
+        }
+    }
+
     /// Confirmed output arrives every 0.25 s of media time at any speed, so the
     /// repaint between samples may never run further ahead than that.
     @MainActor

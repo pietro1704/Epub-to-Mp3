@@ -110,7 +110,10 @@ enum ReaderSpokenTextResolver {
     private static func match(_ text: String, sourceOffset: Int?, chapterText: String,
                               renderedText: String) -> NSTextCheckingResult? {
         guard let expression = expression(for: text) else { return nil }
-        let rendered = expression.matches(in: renderedText, range: NSRange(renderedText.startIndex..., in: renderedText))
+        var rendered = expression.matches(in: renderedText, range: NSRange(renderedText.startIndex..., in: renderedText))
+        if rendered.isEmpty, let displayed = self.expression(for: text, separator: displayedSeparator) {
+            rendered = displayed.matches(in: renderedText, range: NSRange(renderedText.startIndex..., in: renderedText))
+        }
         if rendered.count == 1 { return rendered.first }
         guard let source = sourceOffset else { return nil }
         let scalars = chapterText.unicodeScalars
@@ -123,10 +126,14 @@ enum ReaderSpokenTextResolver {
         return rendered[occurrence]
     }
 
-    private static func expression(for text: String) -> NSRegularExpression? {
+    /// Whitespace plus what the HTML import adds between narrated words: pictures and list markers.
+    private static let displayedSeparator =
+        "(?:\\s|\\x{FFFC}|[•◦▪‣⁃]|(?<=\\t)(?:\\d{1,3}|[A-Za-z]|[ivxlcIVXLC]{1,6})[.)](?=\\t))+"
+
+    private static func expression(for text: String, separator: String = "\\s+") -> NSRegularExpression? {
         let tokens = text.split(whereSeparator: { $0.isWhitespace })
         guard !tokens.isEmpty else { return nil }
-        let pattern = tokens.map { "(" + NSRegularExpression.escapedPattern(for: String($0)) + ")" }.joined(separator: "\\s+")
+        let pattern = tokens.map { "(" + NSRegularExpression.escapedPattern(for: String($0)) + ")" }.joined(separator: separator)
         return try? NSRegularExpression(pattern: pattern)
     }
 }
