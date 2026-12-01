@@ -1,4 +1,5 @@
 #if os(iOS)
+import PDFKit
 import UIKit
 import XCTest
 @testable import EpubToMp3
@@ -129,6 +130,71 @@ final class ReaderBarPlayTransportTests: XCTestCase {
         player.stop()
         try pressBarPlay()
         XCTAssertEqual(requested, 2, "After the audio is closed, Play starts at the visible page again")
+    }
+
+    /// The full reader also hosts the text follower. With a PDF open it must not pull the page back.
+    func testPDFFullReaderKeepsAManualPageTurnWhileNarrating() async throws {
+        let suite = "pdf-manual-turn-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let source = try PdfFixture.createMultiPage(pages: [
+            (heading: "First", body: "A synthetic first passage."), (heading: "Second", body: "A second passage."),
+            (heading: "Third", body: "A third passage.")])
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library", importDirectory: directory)
+        let book = try library.importBook(from: source)
+        defaults.set(book.id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        let settings = AppSettings(defaults: defaults)
+        settings.readerLayout = .paginated
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: ReaderLocation(defaults: defaults))
+        let controller = BookOpenScreenController(
+            book: book, library: library, settings: settings,
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"),
+            player: player, sessionDefaults: defaults)
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let previousWindow = scene?.windows.first(where: \.isKeyWindow)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 760)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).wav")
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKey()
+            player.stop()
+            ReaderProgressStore.evict(bookId: book.id)
+            defaults.removePersistentDomain(forName: suite)
+            for url in [source, directory, audio] { try? FileManager.default.removeItem(at: url) }
+        }
+        for _ in 0..<100 where controller.playbackChapterCatalog.isEmpty {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertFalse(controller.playbackChapterCatalog.isEmpty, "The PDF must finish loading")
+        func pdfView(in view: UIView) -> PDFView? {
+            (view as? PDFView) ?? view.subviews.lazy.compactMap { pdfView(in: $0) }.first
+        }
+        let pdf = try XCTUnwrap(pdfView(in: controller.view))
+        func visiblePage() -> Int? { pdf.currentPage.flatMap { pdf.document?.index(for: $0) } }
+
+        try Self.silentWAV(seconds: 60).write(to: audio)
+        let chapter = JobSnapshot.Chapter(index: 0, name: "First", status: "completed",
+            downloadUrl: audio.absoluteString, chars: 100, charsProcessed: 100,
+            progressRatio: 1, durationSeconds: 60, startedAt: nil, completedAt: nil)
+        player.play(snapshot: JobSnapshot(jobId: suite, state: "finished", bookTitle: "PDF manual turn",
+            bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "fixture", voice: nil,
+            language: nil, progressPercent: 100, chaptersTotal: 1, chaptersCompleted: 1,
+            chapterProgress: [chapter], outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil),
+            restoreAutoplay: false)
+        player.resume()
+        for _ in 0..<15 { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertTrue(player.isPlaying && player.isPlaybackForReaderBook(book.id))
+        XCTAssertEqual(visiblePage(), 0, "The narration starts on the first page")
+
+        pdf.goToNextPage(nil)
+        for _ in 0..<20 { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(visiblePage(), 1, "A manual page turn must not be undone by following")
     }
 
     private static func silentWAV(seconds: Int) -> Data {
