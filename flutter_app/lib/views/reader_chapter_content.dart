@@ -101,6 +101,27 @@ Map<String, Style> rulesInUse(Map<String, Style> styles, String html) {
   };
 }
 
+/// The innermost `selectors { body }` rules of [css], in one pass. A regular
+/// expression retries from every character of a long run without braces, such as
+/// an embedded font, which froze the app for most of a minute.
+Iterable<(String, String)> _cssRules(String css) sync* {
+  var start = 0;
+  int? open;
+  for (var i = 0; i < css.length; i++) {
+    final unit = css.codeUnitAt(i);
+    if (unit == 0x7b /* { */) {
+      if (open != null) start = open + 1;
+      open = i;
+    } else if (unit == 0x7d /* } */) {
+      if (open != null && open > start) {
+        yield (css.substring(start, open), css.substring(open + 1, i));
+      }
+      open = null;
+      start = i + 1;
+    }
+  }
+}
+
 /// The reader fonts have no small-cap glyphs and flutter_html does not inherit `text-transform`,
 /// so text under a `font-variant: small-caps` rule becomes capitals, lowercase ones at 80%
 /// (as the Apple reader does).
@@ -112,14 +133,11 @@ String withSmallCaps(String html, String? css) {
   final inline = RegExp(declaration, caseSensitive: false);
   final inCss = css != null && css.toLowerCase().contains('small-caps');
   if (!inCss && !inline.hasMatch(html)) return html;
-  final rule = RegExp(
-    '([^{}]+)\\{[^}]*$declaration[^}]*\\}',
-    caseSensitive: false,
-  );
   final fragment = html_parser.parseFragment(html);
   final marked = <dom.Element>{};
-  for (final match in rule.allMatches(css ?? '')) {
-    for (final raw in match.group(1)!.split(',')) {
+  for (final (selectors, body) in _cssRules(css ?? '')) {
+    if (!inline.hasMatch(body)) continue;
+    for (final raw in selectors.split(',')) {
       final selector = raw.trim();
       if (selector.isEmpty || selector.startsWith('@')) continue;
       try {
@@ -212,10 +230,10 @@ Map<dom.Element, Map<String, String>> _cascade(
   }
 
   final sheet = (css ?? '').replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
-  for (final rule in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(sheet)) {
-    final values = read(rule[2]!);
+  for (final (selectors, body) in _cssRules(sheet)) {
+    final values = read(body);
     if (values.isEmpty) continue;
-    for (final raw in rule[1]!.split(',')) {
+    for (final raw in selectors.split(',')) {
       final selector = raw.trim();
       if (selector.isEmpty || selector.startsWith('@')) continue;
       try {
