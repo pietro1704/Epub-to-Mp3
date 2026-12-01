@@ -88,7 +88,7 @@ fn run_with_seek(
                 *self.seek_call.lock().unwrap() = Some(call);
                 (self.seek)();
             }
-            if text.contains("ALVO") {
+            if text.contains("ALVO") || text.contains("paragrafo 11 ") {
                 (self.stop)();
             }
             sink.write(&test_system_wav())
@@ -328,4 +328,32 @@ fn a_streaming_request_holds_background_jobs_until_its_first_chunk() {
         "the background job started {:?} before the listener's first chunk",
         first_chunk.saturating_duration_since(background_first)
     );
+}
+
+#[test]
+fn a_forward_seek_inside_the_chapter_in_progress_is_synthesized_next() {
+    let position = |text_offset| crate::tts_session::ListeningPosition {
+        version: 2,
+        chapter_index: 0,
+        text_offset,
+        anchor: Some("paragrafo 10 do capitulo longo".into()),
+    };
+    let (texts, seek_call) = run_with_seek(
+        move |control| {
+            control
+                .set_listening_position(crate::tts_session::ListeningPosition { text_offset: 0, anchor: None, ..position(0) })
+                .unwrap();
+        },
+        move |control| {
+            control.set_listening_position(position(300)).unwrap();
+        },
+        // A listening job waits for the player at the chapter end: stop there.
+        true,
+    );
+    let target = texts
+        .iter()
+        .skip(seek_call + 1)
+        .position(|text| text.contains("paragrafo 10 "))
+        .expect("the destination was synthesized");
+    assert!(target <= 1, "destination came late: {:?}", &texts[seek_call..]);
 }
