@@ -8,7 +8,12 @@ import XCTest
 /// highlight on that page without a page turn. Synthetic EPUB, isolated launch, system voice.
 @MainActor
 final class PlayFromHereHighlightDeviceUITests: XCTestCase {
-    func testPlayFromHereOnTheVisiblePagePaintsTheHighlightWithoutAPageTurn() throws {
+    func testPlayFromHereAfterLeavingTheNarratedPagePaintsTheHighlight() throws { try run(swipes: 2) }
+
+    /// Narration is playing on this very page and "Play from here" picks the sentence being narrated.
+    func testPlayFromHereOnTheNarratedPagePaintsTheHighlight() throws { try run(swipes: 0) }
+
+    private func run(swipes: Int) throws {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "PlayFromHereHighlight", withExtension: "epub"))
         let epub = try Data(contentsOf: url)
@@ -37,6 +42,7 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         // The third paragraph holds "They followed the path": the narration must land there, not on the first one.
         let band = 0.16...0.84
 
+        let cleanBaseline = Self.highlightPixels(in: app.screenshot(), band: band)
         // Narration is already running on the same page (first paragraph) when "Play from here" is chosen.
         let nowPlaying = app.buttons["Play"].firstMatch
         XCTAssertTrue(nowPlaying.waitForExistence(timeout: 10))
@@ -49,11 +55,9 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         }, "Playback must start")
         sleep(2)
         // The reader leaves the narrated page: swipe to another page, then ask to play from there.
-        text.swipeLeft()
+        for _ in 0..<swipes { text.swipeLeft(); sleep(1) }
         sleep(1)
-        text.swipeLeft()
-        sleep(2)
-        let farBaseline = Self.highlightPixels(in: app.screenshot(), band: band)
+        let farBaseline = swipes == 0 ? cleanBaseline : Self.highlightPixels(in: app.screenshot(), band: band)
 
         // Automation cannot open the edit menu: the DEBUG probe runs the menu action's own handler.
         let probe = app.descendants(matching: .any)["reader.uiTestPlayFromHere"].firstMatch
