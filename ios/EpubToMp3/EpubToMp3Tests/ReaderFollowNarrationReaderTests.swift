@@ -105,6 +105,40 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
         XCTAssertEqual(try fixture.offset(), 0, accuracy: 0.5, "Following stays paused until the user asks")
     }
 
+    /// The icon button exists only while following is paused, and hides and shows with the reader chrome.
+    func testResumeFollowingButtonShowsOnlyWhilePausedAndFollowsTheChrome() async throws {
+        let fixture = try PositionFixture(hasAudio: true)
+        defer { fixture.cleanUp() }
+        try await fixture.open()
+        try narrate(fixture.player, bookID: fixture.id, textOffset: 0)
+        _ = await eventually("paired", { fixture.player.readerPairing.isPaired }, settle: fixture.settle)
+        let reader = try XCTUnwrap(fixture.controller)
+        func find(_ view: UIView) -> UIButton? {
+            if view.accessibilityIdentifier == "reader.resumeFollowing" { return view as? UIButton }
+            return view.subviews.lazy.compactMap { find($0) }.first
+        }
+        func isShown() -> Bool { find(reader.view).map { !$0.isHidden } ?? false }
+        XCTAssertFalse(isShown(), "Nothing to resume while following")
+
+        try await fixture.turn(forward: true)
+        let shown = await eventually("shown", { isShown() }, settle: fixture.settle)
+        XCTAssertTrue(shown, "A manual turn pauses following and offers to resume")
+        let button = try XCTUnwrap(find(reader.view))
+        XCTAssertEqual(button.accessibilityLabel, L10n.string("reader.resumeFollowing"))
+        XCTAssertNil(button.currentTitle, "Icon only")
+
+        reader.applyChromeVisibility(true)
+        await fixture.settle()
+        XCTAssertFalse(isShown(), "Hidden with the chrome")
+        reader.applyChromeVisibility(false)
+        await fixture.settle()
+        XCTAssertTrue(isShown(), "Back with the chrome")
+
+        button.sendActions(for: .touchUpInside)
+        let resumed = try await eventually("resumed", { try fixture.offset() < 1 && !isShown() }, settle: fixture.settle)
+        XCTAssertTrue(resumed, "Tapping returns to the narrated page and follows again")
+    }
+
     // MARK: PDF
 
     @MainActor private struct PDFRig {
