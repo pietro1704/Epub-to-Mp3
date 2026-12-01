@@ -64,6 +64,12 @@ final class AudioPlayer: ObservableObject {
     private var pendingSeek: PendingPlaybackSeek { services.seeking.pending }
     private var queueObservation: AnyCancellable?
     private var player: AVQueuePlayer? { services.queue.player }
+    /// Where the loaded audio rests when nothing is audible.
+    var restingAudioOutput: PlaybackAudioOutput.Position? {
+        guard let player, let item = player.currentItem else { return nil }
+        return playbackClock.audioOutput.restingPosition(item: ObjectIdentifier(item),
+                                                         seconds: player.currentTime().seconds)
+    }
     private var readinessObservation: AnyCancellable?
     var isConverting: Bool {
         get { services.readiness.isConverting }

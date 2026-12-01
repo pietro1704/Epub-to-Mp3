@@ -13,7 +13,7 @@ struct ReaderPlaybackLocation {
     init?(player: AudioPlayer) {
         let transport = player.captureTransportSample()
         let state = transport.content
-        let audio = player.playbackClock.audioOutput.position
+        let audio = player.playbackClock.audioOutput.position ?? player.restingAudioOutput
         let spoken = state.source == .speech ? player.speechOutput.spokenWord : nil
         let queueChapter = state.chapter
         let base = state.job?.chapterIndexBase == 1 ? 1 : 0
