@@ -1,7 +1,5 @@
 //! Shared view rules, exported as converter-core defines them.
-use converter_core::chapter_downloads::{ChapterDownloadEvent, ChapterDownloads};
 use converter_core::narration_pairing::NarrationPairing;
-use serde_json::json;
 use wasm_bindgen::prelude::*;
 
 fn js_error(error: serde_json::Error) -> JsValue {
@@ -13,15 +11,10 @@ pub fn pdf_reading_map_json_v1(request_json: &str) -> Result<String, JsValue> {
     converter_core::pdf_reading_map_json(request_json).map_err(js_error)
 }
 
-/// Applies `[event,..]` in order and returns `{chapters,summary}`.
+/// `{events:[..]}` in, `{chapters,summary}` out.
 #[wasm_bindgen]
-pub fn chapter_downloads_json_v1(events_json: &str) -> Result<String, JsValue> {
-    let events: Vec<ChapterDownloadEvent> = serde_json::from_str(events_json).map_err(js_error)?;
-    let mut board = ChapterDownloads::default();
-    for event in events {
-        board.apply(event);
-    }
-    Ok(json!({"chapters": board.chapters, "summary": board.summary()}).to_string())
+pub fn chapter_downloads_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::chapter_downloads::chapter_downloads_json(request_json).map_err(js_error)
 }
 
 #[wasm_bindgen]
