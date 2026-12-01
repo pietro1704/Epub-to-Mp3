@@ -183,7 +183,7 @@ final class FullPlayerScreenController: UIViewController {
             content.slider.value = Float(position)
         }
         content.elapsedLabel.text = (state.isPositionApproximate ? "≈ " : "")
-            + PlayerTransportPresentation.formatTime(position)
+            + PlayerTransportPresentation.formatTime(transport.playbackPositionSeconds)
         let timeline = ChapterPlaybackTimeline(
             estimate: state.isChapterDurationEstimated ? snapshot.durationSeconds : nil,
             confirmed: state.isChapterDurationEstimated ? nil : snapshot.durationSeconds)
@@ -315,7 +315,8 @@ final class FullPlayerScreenController: UIViewController {
 
     @objc
     private func scrubChanged() {
-        content.elapsedLabel.text = PlayerTransportPresentation.formatTime(TimeInterval(content.slider.value))
+        content.elapsedLabel.text = PlayerTransportPresentation.formatTime(AudioPlayer.rateAdjustedDuration(
+            seconds: TimeInterval(content.slider.value), rate: player.rate))
     }
 
     @objc
