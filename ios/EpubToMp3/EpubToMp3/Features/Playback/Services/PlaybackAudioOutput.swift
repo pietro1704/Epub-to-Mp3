@@ -65,6 +65,8 @@ final class PlaybackAudioOutput: ObservableObject {
         }
     }
 
+    func restingPosition(item: ObjectIdentifier?, seconds: TimeInterval) -> Position? { nil }
+
     func clear() {
         previous = nil
         expire()

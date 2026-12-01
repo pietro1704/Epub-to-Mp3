@@ -72,6 +72,29 @@ final class NativePlaybackFeedbackTests: XCTestCase {
         }
     }
 
+    /// "Go to reading" while paused still knows where the audio rests, but never for another item or position.
+    func testPausedOutputKeepsTheConfirmedPositionOnlyWhileTheSameItemRestsThere() {
+        let output = PlaybackAudioOutput()
+        let first = NSObject(), replacement = NSObject()
+        func sample(_ seconds: Double, playing: Bool = true) {
+            output.sample(item: ObjectIdentifier(first), seconds: seconds, isOutputting: playing,
+                position: .init(chapterIndex: 7, seconds: 100 + seconds, duration: 300,
+                    sentenceID: nil, itemSeconds: seconds, itemDuration: 30))
+        }
+        sample(4)
+        sample(4.25)
+        sample(4.25, playing: false)
+        XCTAssertNil(output.position)
+        let resting = output.restingPosition(item: ObjectIdentifier(first), seconds: 4.3)
+        XCTAssertEqual(resting?.seconds ?? -1, 104.25, accuracy: 0.001)
+        XCTAssertEqual(resting?.chapterIndex, 7)
+        XCTAssertNil(output.restingPosition(item: ObjectIdentifier(replacement), seconds: 4.3))
+        XCTAssertNil(output.restingPosition(item: ObjectIdentifier(first), seconds: 20), "A paused seek moved away")
+        XCTAssertNil(output.restingPosition(item: nil, seconds: 4.3))
+        output.didMountQueue(for: "another")
+        XCTAssertNil(output.restingPosition(item: ObjectIdentifier(first), seconds: 4.3))
+    }
+
     func testOutputRequiresAdvancingCurrentItemAndClearsForWaitingSeekReplacementAndStaleTicks() async throws {
         let output = PlaybackAudioOutput()
         let first = NSObject(), replacement = NSObject()
