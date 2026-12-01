@@ -58,13 +58,17 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
     _startNavigation(null, direction: -1);
   }
 
+  /// The chapter a navigation is still preparing, with playback paused for it.
+  /// The navigation that supersedes it starts from there and resumes.
+  ({int generation, int source, bool resume})? _heldNavigation;
+
   void _startNavigation(Duration? offset, {int? direction}) {
     final generation = ++_seekGeneration;
     final bookId = currentBookId;
     bool isCurrent() =>
         generation == _seekGeneration && bookId == currentBookId;
     unawaited(
-      _navigate(offset, direction, isCurrent).catchError((Object error) {
+      _navigate(offset, direction, generation, isCurrent).catchError((Object error) {
         if (isCurrent()) debugPrint('Chapter navigation failed: $error');
       }),
     );
@@ -107,6 +111,7 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
   Future<void> _navigate(
     Duration? offset,
     int? direction,
+    int generation,
     bool Function() isCurrent,
   ) async {
     final firstIndex = _player.currentIndex;
@@ -136,9 +141,16 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
       return;
     }
 
-    var sourceOffset = sourceIndices.indexOf(firstSource);
+    final held = _heldNavigation?.generation == generation - 1
+        ? _heldNavigation
+        : null;
+    // A chapter step continues from the destination still being prepared.
+    var sourceOffset = sourceIndices.indexOf(
+      offset == null ? held?.source ?? firstSource : firstSource,
+    );
     if (sourceOffset < 0) return;
-    final wasPlaying = isPlaying || (isLoading && _player.playing);
+    final wasPlaying =
+        held?.resume == true || isPlaying || (isLoading && _player.playing);
     var pausedForNavigation = false;
     var playerIndex = firstIndex;
     var target = offset == null ? Duration.zero : _player.position + offset;
@@ -197,6 +209,11 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
         }
 
         final source = sourceIndices[next];
+        _heldNavigation = (
+          generation: generation,
+          source: source,
+          resume: wasPlaying,
+        );
         var nextIndex = _queuedIndex(source);
         if (nextIndex == null) {
           if (await onPrepareSourceChapter?.call(
@@ -229,7 +246,8 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
         }
       }
     } finally {
-      if (pausedForNavigation && isCurrent()) {
+      if (isCurrent()) _heldNavigation = null;
+      if ((pausedForNavigation || held?.resume == true) && isCurrent()) {
         unawaited(
           play().catchError((Object error) {
             debugPrint(
