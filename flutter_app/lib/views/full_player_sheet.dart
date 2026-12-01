@@ -18,6 +18,7 @@ import '../models/job_snapshot.dart';
 import '../services/playback/audio_player_service.dart';
 import '../screens/library_screen.dart';
 import '../state/providers.dart';
+import 'reader_toc_audio_state.dart';
 
 part 'player_chapter_list.dart';
 part 'player_transport_controls.dart';

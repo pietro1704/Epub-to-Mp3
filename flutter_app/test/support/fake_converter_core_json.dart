@@ -14,6 +14,27 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   ChunkAnchor? chunkAnchor(Uint8List tag) => null;
 
+  /// Mirrors `converter_core::chapter_audio_state`, whose rules are tested in Rust.
+  @override
+  Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) {
+    final running = job['status'] == 'running';
+    final states = <String, String>{};
+    for (final chapter in (job['chapters'] as List).cast<Map>()) {
+      final state = switch (chapter['status']) {
+        'completed' when (chapter['outputPath'] as String? ?? '').isNotEmpty => 'ready',
+        'running' when running => 'converting',
+        'failed' => 'failed',
+        _ => null,
+      };
+      if (state != null) states['${chapter['index']}'] = state;
+    }
+    return {
+      'chapters': states,
+      'ready': states.values.where((s) => s == 'ready').length,
+      'converting': running,
+    };
+  }
+
   @override
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
     final chapters = (request['chapters'] as List).cast<Map>();

@@ -8,6 +8,8 @@ import 'package:flutter_app/views/instant_reader_view.dart';
 import 'package:flutter_app/views/reader_toc_audio_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 EbookFulltext _book() => EbookFulltext.fromJson({
@@ -19,6 +21,7 @@ EbookFulltext _book() => EbookFulltext.fromJson({
 });
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   testWidgets('contents menu retries from the first failed chapter and downloads the rest', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

@@ -1,3 +1,4 @@
+import 'local_conversion_store.dart';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +76,7 @@ class BookDerivedDataRemover {
         .toList()) {
       await prefs.remove(key);
     }
+    LocalConversionJobStore.notifyChanged(bookId);
     await _removeAudiobooks(bookId);
   }
 

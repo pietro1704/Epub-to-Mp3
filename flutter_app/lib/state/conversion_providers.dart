@@ -96,6 +96,10 @@ final localConversionHistoryProvider = FutureProvider<LocalConversionHistory>((
       (destination) => destination == AppDestination.history,
     ),
   );
+  final changes = LocalConversionJobStore.changes.listen(
+    (_) => ref.invalidateSelf(),
+  );
+  ref.onDispose(changes.cancel);
   return ref.watch(localConversionJobStoreProvider).loadHistory();
 });
 

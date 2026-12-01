@@ -9,6 +9,8 @@ import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/services/conversion/local_conversion_job.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<SharedPreferences> _mockPrefs([Map<String, Object>? seed]) async {
@@ -28,6 +30,7 @@ Widget _wrap(SharedPreferences prefs) {
 }
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   testWidgets('tablet uses a sidebar rather than phone navigation', (
     tester,
   ) async {

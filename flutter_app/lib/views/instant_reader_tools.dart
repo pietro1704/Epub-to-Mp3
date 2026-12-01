@@ -347,15 +347,14 @@ extension _InstantReaderTools on _InstantReaderViewState {
             onError: (_) => names.value = const <int, String>{},
           );
     }
-    final job = bookId == null
-        ? null
-        : await ref
-              .read(localConversionJobStoreProvider)
-              .load(bookId, 'local-$bookId');
-    if (!mounted) return;
-    final audio = chapterAudioStates(job);
     _showPanel(
-      Material(
+      Consumer(
+        builder: (context, ref, _) {
+          final audio = bookId == null
+              ? const <int, ChapterAudioState>{}
+              : ref.watch(bookChapterAudioProvider(bookId)).value ??
+                    const <int, ChapterAudioState>{};
+          return Material(
         child: SafeArea(
           child: Column(
             children: [
@@ -364,7 +363,10 @@ extension _InstantReaderTools on _InstantReaderViewState {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (widget.downloadActions != null) _downloadMenu(audio),
+                    if (widget.downloadActions != null) ...[
+                      _downloadAllButton(audio),
+                      _downloadMenu(audio),
+                    ],
                     if (audio.isNotEmpty && bookId != null)
                       IconButton(
                         tooltip: t.tocRemoveDownloads,
@@ -422,21 +424,8 @@ extension _InstantReaderTools on _InstantReaderViewState {
                           selected: index == _currentChapterIndex,
                           enabled: index != null,
                           title: Text(row.title),
-                          trailing: switch (index == null
-                              ? null
-                              : audio[index]) {
-                            ChapterAudioState.ready => Icon(
-                              Icons.check_circle,
-                              semanticLabel: t.tocAudioReady,
-                            ),
-                            ChapterAudioState.converting => Icon(
-                              Icons.hourglass_empty,
-                              semanticLabel: t.tocAudioConverting,
-                            ),
-                            ChapterAudioState.failed => Icon(
-                              Icons.error_outline,
-                              semanticLabel: t.tocAudioFailed,
-                            ),
+                          trailing: switch (audio[index]) {
+                            final state? => ChapterAudioIndicator(state),
                             null => null,
                           },
                           onTap: index == null
@@ -457,6 +446,8 @@ extension _InstantReaderTools on _InstantReaderViewState {
             ],
           ),
         ),
+          );
+        },
       ),
     );
   }
@@ -495,6 +486,37 @@ extension _InstantReaderTools on _InstantReaderViewState {
         ],
       ),
     ).whenComplete(controller.dispose);
+  }
+
+  /// Download every chapter, then the whole book's progress while it converts.
+  Widget _downloadAllButton(Map<int, ChapterAudioState> audio) {
+    final t = AppLocalizations.of(context)!;
+    final total = widget.fulltext.chapters.length;
+    final ready = audio.values.where((s) => s == ChapterAudioState.ready).length;
+    if (audio.containsValue(ChapterAudioState.converting)) {
+      return Row(
+        key: const ValueKey('contents-download-progress'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: ready == 0 ? null : ready / total,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text('$ready/$total'),
+        ],
+      );
+    }
+    if (ready >= total) return const SizedBox.shrink();
+    return IconButton(
+      key: const ValueKey('contents-download-all'),
+      tooltip: t.tocDownloadAll,
+      icon: const Icon(Icons.download),
+      onPressed: () => unawaited(widget.downloadActions!.downloadAll()),
+    );
   }
 
   Widget _downloadMenu(Map<int, ChapterAudioState> audio) {

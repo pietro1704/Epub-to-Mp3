@@ -1,25 +1,90 @@
-import '../services/conversion/local_conversion_record.dart';
+import 'dart:async';
 
-/// What the contents list shows next to a chapter about its narration audio
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import '../services/conversion/converter_core_json.dart';
+import '../services/conversion/local_conversion_record.dart';
+import '../services/storage/local_conversion_store.dart';
+import '../state/providers.dart';
+
+/// What the contents lists show next to a chapter about its narration audio
 /// (mirrors the 16e per-chapter audio state in the contents screen).
 enum ChapterAudioState { ready, converting, failed }
 
 /// The audio state per 0-based chapter index from the book's local
-/// conversion [job]. Chapters that have not started, or finished without an
-/// output file, have no entry.
+/// conversion [job], as converter-core reads it. Chapters without audio and
+/// with nothing in progress have no entry.
 Map<int, ChapterAudioState> chapterAudioStates(LocalConversionJob? job) {
   if (job == null) return const {};
-  final states = <int, ChapterAudioState>{};
-  for (final chapter in job.chapters) {
-    final state = switch (chapter.status) {
-      'completed' when (chapter.outputPath ?? '').isNotEmpty => ChapterAudioState.ready,
-      'failed' => ChapterAudioState.failed,
-      'running' => ChapterAudioState.converting,
-      _ => null,
+  final chapters =
+      ConverterCoreJson.shared.chapterAudioState(job.toJson())['chapters']
+          as Map;
+  return {
+    for (final entry in chapters.entries)
+      int.parse(entry.key as String): ChapterAudioState.values.byName(
+        entry.value as String,
+      ),
+  };
+}
+
+/// The one live source of a book's chapter audio states, for every view.
+final bookChapterAudioProvider = StreamProvider.autoDispose
+    .family<Map<int, ChapterAudioState>, String>((ref, bookId) {
+      final store = ref.watch(localConversionJobStoreProvider);
+      final states = StreamController<Map<int, ChapterAudioState>>();
+      var latest = 0;
+      Future<void> read() async {
+        final turn = ++latest;
+        try {
+          final job = await store.load(bookId, 'local-$bookId');
+          if (turn == latest && !states.isClosed) {
+            states.add(chapterAudioStates(job));
+          }
+        } catch (error, stack) {
+          if (!states.isClosed) states.addError(error, stack);
+        }
+      }
+
+      final changes = LocalConversionJobStore.changes
+          .where((changed) => changed == bookId)
+          .listen((_) => read());
+      ref.onDispose(() {
+        changes.cancel();
+        states.close();
+      });
+      read();
+      return states.stream;
+    });
+
+/// The mark of one chapter's audio state.
+class ChapterAudioIndicator extends StatelessWidget {
+  const ChapterAudioIndicator(this.state, {super.key});
+
+  final ChapterAudioState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return switch (state) {
+      ChapterAudioState.ready => Icon(
+        Icons.check_circle,
+        semanticLabel: t.tocAudioReady,
+      ),
+      ChapterAudioState.converting => SizedBox.square(
+        dimension: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          semanticsLabel: t.tocAudioConverting,
+        ),
+      ),
+      ChapterAudioState.failed => Icon(
+        Icons.error_outline,
+        semanticLabel: t.tocAudioFailed,
+      ),
     };
-    if (state != null) states[chapter.index] = state;
   }
-  return states;
 }
 
 /// What the reader needs from the playback session for the contents menu.

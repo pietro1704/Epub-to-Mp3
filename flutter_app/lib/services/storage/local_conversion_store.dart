@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,14 @@ class LocalConversionJobStore {
   LocalConversionJobStore(this._prefs, {this.prefix = 'local-conversion.v1'});
   final SharedPreferences _prefs;
   final String prefix;
+
+  static final _changes = StreamController<String>.broadcast();
+
+  /// The book ids whose records changed, from every instance of the store.
+  static Stream<String> get changes => _changes.stream;
+
+  /// For code that edits the records directly.
+  static void notifyChanged(String bookId) => _changes.add(bookId);
 
   String key(String bookId, String jobId) => '$prefix:$bookId:$jobId';
 
@@ -87,6 +96,7 @@ class LocalConversionJobStore {
       jsonEncode(job.toJson()),
     );
     if (!saved) throw StateError('Could not persist local conversion history');
+    notifyChanged(job.bookId);
   }
 
   /// Projects a completed Rust manifest into local history. A legacy injected
@@ -174,6 +184,7 @@ class LocalConversionJobStore {
       jsonEncode(job.toJson()),
     );
     if (!saved) throw StateError('Could not persist completed conversion history');
+    notifyChanged(job.bookId);
     return job;
   }
 }

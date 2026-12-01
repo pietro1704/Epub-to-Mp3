@@ -2,22 +2,25 @@ part of 'full_player_sheet.dart';
 
 /// Sheet presenting chapters from the player queue for in-player navigation.
 /// Mirrors iOS ChapterListSheet.
-class PlayerChapterList extends StatelessWidget {
+class PlayerChapterList extends ConsumerWidget {
   const PlayerChapterList({super.key, required this.chapters, required this.player});
 
   final List<ChapterProgress> chapters;
   final AudioPlayerInterface player;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
+    final bookId = player.currentBookId;
+    final audio = bookId == null
+        ? const <int, ChapterAudioState>{}
+        : ref.watch(bookChapterAudioProvider(bookId)).value ??
+              const <int, ChapterAudioState>{};
     final cs = Theme.of(context).colorScheme;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+    return Material(
+      color: cs.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       child: Column(
         children: [
           // Drag handle
@@ -80,9 +83,17 @@ class PlayerChapterList extends StatelessWidget {
                                 : FontWeight.normal,
                           ),
                         ),
-                        trailing: isCurrent
-                            ? Icon(Icons.volume_up, size: 16, color: cs.primary)
-                            : null,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (audio[chapter.index] case final state?)
+                              ChapterAudioIndicator(state),
+                            if (isCurrent) ...[
+                              const SizedBox(width: 8),
+                              Icon(Icons.volume_up, size: 16, color: cs.primary),
+                            ],
+                          ],
+                        ),
                         onTap: () {
                           player.seek(Duration.zero, index: i);
                           Navigator.pop(context);

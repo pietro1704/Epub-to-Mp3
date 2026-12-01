@@ -102,6 +102,9 @@ class ConverterCoreJson {
               'converter_chunk_anchor_json_v1',
             )
           : null,
+      _audioState = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_chapter_audio_state_json_v1',
+      ),
       _readingMap = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_pdf_reading_map_json_v1',
       ),
@@ -112,6 +115,7 @@ class ConverterCoreJson {
   final _Id3TagDart _alignment;
   final _Id3TagDart? _chunkAnchor;
   final _JsonNative _readingMap;
+  final _JsonNative _audioState;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -163,13 +167,24 @@ class ConverterCoreJson {
     }
   }
 
+  /// The per-chapter audio state of a persisted conversion record.
+  Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) =>
+      _callJson(_audioState, job, 'conversion record');
+
   /// The response of `converter_pdf_reading_map_json_v1` for [request].
-  Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
+  Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) =>
+      _callJson(_readingMap, request, 'PDF reading map request');
+
+  Map<String, dynamic> _callJson(
+    _JsonNative call,
+    Map<String, dynamic> request,
+    String what,
+  ) {
     final text = jsonEncode(request).toNativeUtf8();
     try {
-      final json = _take(_readingMap(text));
+      final json = _take(call(text));
       if (json == null) {
-        throw StateError('converter-core rejected the PDF reading map request');
+        throw StateError('converter-core rejected the $what');
       }
       return Map<String, dynamic>.from(jsonDecode(json) as Map);
     } finally {
