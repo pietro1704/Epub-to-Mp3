@@ -226,8 +226,11 @@ public static class ReaderTestDesktop
         var point = new Point { X = x, Y = y };
         if (Owner(GetForegroundWindow()) != owner || Owner(WindowFromPoint(point)) != owner)
             throw new InvalidOperationException("The control is not on the app's foreground window.");
-        if (!SetCursorPos(x, y))
+        // Flutter on Windows takes a press as a tap only after a pointer move reached it. A retry at
+        // the same spot moves nothing, so park the pointer elsewhere first and let the hover land.
+        if (!SetCursorPos(x + 7, y + 7) || !SetCursorPos(x, y))
             throw new InvalidOperationException("The Windows cursor could not reach the control.");
+        System.Threading.Thread.Sleep(150);
         mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
     }

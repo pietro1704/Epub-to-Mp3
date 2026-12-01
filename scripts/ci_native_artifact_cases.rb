@@ -15,6 +15,25 @@ class CiRuntimeScopeTest
     assert positions.each_cons(2).all? { |before, after| before < after }, 'Wait for the native picker after choosing local import'
   end
 
+  # Every retry of the import click used the same coordinates; Flutter on Windows takes a press as a
+  # tap only after a pointer move reached it, so a lost first click was lost on all five attempts
+  # (master run 46751900140: "Timed out waiting for the native file picker", picker never opened).
+  def test_windows_click_moves_the_pointer_onto_the_control_before_pressing
+    script = File.read(File.expand_path('verify_windows_reader_gui.ps1', __dir__))
+    click = script[/public static void Click\(int x, int y, uint owner\).*?\n    \}/m]
+    refute_nil click
+    assert_operator click.scan('SetCursorPos').size, :>=, 2, 'park the pointer elsewhere, then move onto the control'
+    assert_operator click.index('Thread.Sleep'), :<, click.index('mouse_event(0x0002'), 'let the hover reach Flutter before pressing'
+  end
+
+  def test_unacquired_hosted_runners_are_retried_more_than_once
+    workflow = File.read(File.expand_path('../.github/workflows/runner-acquisition-retry.yml', __dir__))
+    refute_match(/run_attempt\s*==\s*1\b/, workflow, 'a second unacquired macOS runner left master red (run 46751900140)')
+    refute_match(/run_attempt.*!=\s*1\b/, workflow)
+    assert_match(%r{run_attempt < 3}, workflow)
+    assert_match(%r{attempts/\$attempt/jobs}, workflow, 'read the jobs of the attempt that just ended')
+  end
+
   def test_windows_reader_content_is_verified_from_the_app_trace_not_the_accessibility_tree
     script = File.read(File.expand_path('verify_windows_reader_gui.ps1', __dir__))
     assert_includes script, '$env:EPUB2MP3_UI_TRACE = $tracePath'
