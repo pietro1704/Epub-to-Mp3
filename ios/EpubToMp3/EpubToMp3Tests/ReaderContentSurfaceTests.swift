@@ -88,7 +88,8 @@ final class ReaderContentSurfaceTests: XCTestCase {
         var played = 0
         surface.configurePDF(.init(bookID: suite, settings: AppSettings(defaults: defaults),
             player: AudioPlayer(), defaults: defaults, toggleChrome: {},
-            playFrom: { _ in played += 1 }, positionChanged: { _, _, _ in }))
+            playFrom: { _ in played += 1 }, followPauseChanged: {},
+            positionChanged: { _, _, _ in }))
 
         surface.mount(.pdf(source))
         let pdfView = try XCTUnwrap(container.subviews.compactMap { $0 as? PDFView }.first)

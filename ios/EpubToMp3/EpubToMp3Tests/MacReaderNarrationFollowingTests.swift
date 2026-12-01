@@ -299,6 +299,36 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertFalse(rig.following.isSuspended)
     }
 
+    /// FOLLOW-NO-FORCED-RETURN-RESUME-BUTTON: an icon-only button offers to resume, only while paused and with the chrome.
+    func testResumeFollowingButtonShowsOnlyWhilePausedAndFollowsTheChrome() async throws {
+        let rig = try makeTextRig()
+        let player = rig.harness.player
+        try narrate(player, bookID: rig.harness.id, textOffset: 0)
+        _ = await eventually { player.readerPairing.isPaired }
+        func find(in view: NSView) -> NSButton? {
+            if let button = view as? NSButton, button.accessibilityIdentifier() == "reader.resumeFollowing" { return button }
+            return view.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+        let button = try XCTUnwrap(find(in: rig.harness.controller.view), "The reader needs a resume button")
+        XCTAssertTrue(button.isHidden, "Nothing to resume while following")
+
+        rig.manualScroll(to: 1_000)
+        let shown = await eventually { !button.isHidden }
+        XCTAssertTrue(shown, "A manual scroll pauses following and offers to resume")
+        XCTAssertEqual(button.accessibilityLabel(), L10n.string("reader.resumeFollowing"))
+        XCTAssertEqual(button.imagePosition, .imageOnly)
+
+        rig.harness.composition.setChromeHidden(true)
+        XCTAssertTrue(button.isHidden, "The button hides with the chrome")
+        rig.harness.composition.setChromeHidden(false)
+        XCTAssertFalse(button.isHidden)
+
+        button.performClick(nil)
+        let resumed = await eventually { rig.offset < 1 && button.isHidden }
+        XCTAssertTrue(resumed, "The button resumes following and goes away")
+        XCTAssertFalse(rig.following.isSuspended)
+    }
+
     /// REMOTE-JUMP-LOSES-FOLLOW: a chapter change from the media keys, headset or Now Playing after the user
     /// scrolled away must move the narration and make the reader follow it again.
     func testMediaControlJumpsAfterAManualScrollResumeFollowing() async throws {

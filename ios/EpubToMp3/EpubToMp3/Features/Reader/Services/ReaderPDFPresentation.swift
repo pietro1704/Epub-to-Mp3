@@ -278,6 +278,8 @@ final class ReaderPDFPresentation {
     }
 
     private var follower: ReaderNarrationFollower?
+    var onFollowPauseChanged: (() -> Void)?
+    var isFollowPaused: Bool { follower?.isSuspended == true }
 
     /// Starts following the narration of `bookID`; the reader owns the lifetime of the player subscription.
     private func startFollowingNarration() {
@@ -287,6 +289,7 @@ final class ReaderPDFPresentation {
             self?.revealPlaybackLocation(location)
         }
         follower.start { [weak self] in self?.refreshPairing() }
+        follower.onSuspensionChange = { [weak self] in self?.onFollowPauseChanged?() }
         self.follower = follower
     }
 

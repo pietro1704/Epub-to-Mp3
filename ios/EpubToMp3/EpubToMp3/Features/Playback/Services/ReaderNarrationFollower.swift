@@ -6,7 +6,11 @@ import Foundation
 /// Platform-neutral: the reader supplies how to read the narration state and how to move itself.
 @MainActor
 final class ReaderNarrationFollower {
-    private var rules = ReaderFollowNarration()
+    private var rules = ReaderFollowNarration() {
+        didSet { if oldValue.isSuspended != rules.isSuspended { onSuspensionChange?() } }
+    }
+    /// Called when following pauses or resumes, so the reader can offer to resume it.
+    var onSuspensionChange: (() -> Void)?
     private var subscription: AnyCancellable?
     private let jumps: AnyPublisher<Void, Never>
     private let isNarrating: () -> Bool

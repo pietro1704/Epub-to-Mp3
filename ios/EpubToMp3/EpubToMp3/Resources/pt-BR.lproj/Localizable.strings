@@ -598,6 +598,7 @@
 "tts.missingVoice.acceptDownload" = "Aceitar termos e baixar";
 "tts.missingVoice.downloading" = "Baixando modelo recomendado";
 
+"reader.resumeFollowing" = "Voltar ao acompanhamento";
 "reader.pdf.audioUnavailable" = "Não foi possível vincular esta página ao texto da narração. Um PDF escaneado precisa de OCR verificado antes de gerar áudio.";
 "models.title" = "Modelos";
 "models.languages" = "Idiomas";

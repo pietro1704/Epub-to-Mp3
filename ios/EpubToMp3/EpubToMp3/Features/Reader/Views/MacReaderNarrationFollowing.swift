@@ -86,6 +86,8 @@ final class MacReaderNarrationFollowing {
         isObserving = true
         player.readerPages = pageSource
         follower.start { [weak self] in self?.refresh() }
+        follower.onSuspensionChange = { [weak self] in self?.updateResumeFollowingOffer() }
+        composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
         pdfHighlight.observe()
         player.playbackClock.audioOutput.$position
@@ -120,6 +122,7 @@ final class MacReaderNarrationFollowing {
         highlight.stop()
         pdfHighlight.stop()
         isObserving = false
+        composition.setResumeFollowingOffered(false)
         player.readerPairing.release(owner: ObjectIdentifier(self))
     }
 
@@ -134,12 +137,18 @@ final class MacReaderNarrationFollowing {
     /// Publishes the pairing and follows the narration when it left the visible area.
     func refresh() {
         guard isObserving else { return }
+        updateResumeFollowingOffer()
         let paired = computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
         let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { pdf in
             ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) }
         }
         follower.evaluate(paired: paired, spokenPage: pdfPage)
+    }
+
+    private func updateResumeFollowingOffer() {
+        let narratesThisBook = document.currentBookId.map { player.isPlaybackForReaderBook($0) } ?? false
+        composition.setResumeFollowingOffered(follower.isSuspended && narratesThisBook)
     }
 
     nonisolated static func currentEventIsUserInput() -> Bool {
