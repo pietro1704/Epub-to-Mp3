@@ -23,6 +23,86 @@ struct FullPlayerControlActions {
     var goToReadingTapped: Selector? = nil
 }
 
+/// Holds the book title: wrapped on two lines, or on one line that scrolls sideways when too long.
+/// With Reduce Motion the single line stays still and truncates.
+@MainActor
+final class MarqueeTitleView: UIView {
+    private let label: UILabel
+    private var animatedText: String?
+    private var animatedWidth: CGFloat = 0
+    var isSingleLine = false {
+        didSet {
+            guard isSingleLine != oldValue else { return }
+            label.numberOfLines = isSingleLine ? 1 : 2
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+
+    init(label: UILabel) {
+        self.label = label
+        super.init(frame: .zero)
+        clipsToBounds = true
+        addSubview(label)
+        NotificationCenter.default.addObserver(self, selector: #selector(restart),
+            name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority,
+        verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
+        sizeThatFits(targetSize)
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let width = size.width > 0 ? size.width : .greatestFiniteMagnitude
+        return CGSize(width: size.width, height: ceil(label.sizeThatFits(
+            CGSize(width: width, height: .greatestFiniteMagnitude)).height))
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric,
+               height: sizeThatFits(CGSize(width: bounds.width, height: 0)).height)
+    }
+
+    @objc private func restart() {
+        animatedText = nil
+        setNeedsLayout()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        restart()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let natural = isSingleLine ? ceil(label.intrinsicContentSize.width) : 0
+        let scrolls = natural > bounds.width && !UIAccessibility.isReduceMotionEnabled && window != nil
+        guard scrolls else {
+            label.layer.removeAllAnimations()
+            animatedText = nil
+            label.transform = .identity
+            label.frame = bounds
+            return
+        }
+        guard animatedText != label.text || animatedWidth != bounds.width else { return }
+        animatedText = label.text
+        animatedWidth = bounds.width
+        label.layer.removeAllAnimations()
+        label.transform = .identity
+        label.frame = CGRect(x: 0, y: 0, width: natural, height: bounds.height)
+        let travel = natural - bounds.width
+        UIView.animate(withDuration: TimeInterval(travel / 30), delay: 1.5,
+                       options: [.repeat, .autoreverse, .curveLinear, .allowUserInteraction]) {
+            self.label.transform = CGAffineTransform(translationX: -travel, y: 0)
+        }
+    }
+}
+
 @MainActor
 final class FullPlayerContent {
     let closeButton = UIButton(type: .system)
@@ -271,11 +351,12 @@ final class FullPlayerContent {
         playbackControls.spacing = FullPlayerLayoutMetrics.elementSpacing
         playbackControls.translatesAutoresizingMaskIntoConstraints = false
 
-        let metadata = UIStackView(arrangedSubviews: [titleLabel, authorLabel, chapterLabel])
+        let title = MarqueeTitleView(label: titleLabel)
+        let metadata = UIStackView(arrangedSubviews: [title, authorLabel, chapterLabel])
         metadata.axis = .vertical
         metadata.spacing = FullPlayerLayoutMetrics.elementSpacing
 
-        layoutView = FullPlayerLayoutView(cover: coverContainer, metadata: metadata,
+        layoutView = FullPlayerLayoutView(cover: coverContainer, title: title, metadata: metadata,
             playback: playbackControls, secondary: secondary)
         layoutView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(layoutView)

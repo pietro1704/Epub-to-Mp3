@@ -9,9 +9,12 @@ final class FullPlayerLayoutView: UIView {
     private let metadata: UIStackView
     private let playback: UIStackView
     private let secondary: UIStackView
+    private let title: MarqueeTitleView
     private let spacing = FullPlayerLayoutMetrics.elementSpacing
 
-    init(cover: UIView, metadata: UIStackView, playback: UIStackView, secondary: UIStackView) {
+    init(cover: UIView, title: MarqueeTitleView, metadata: UIStackView, playback: UIStackView,
+         secondary: UIStackView) {
+        self.title = title
         self.cover = cover
         self.metadata = metadata
         self.playback = playback
@@ -31,21 +34,23 @@ final class FullPlayerLayoutView: UIView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let horizontal = bounds.width > bounds.height && bounds.width >= 480
         let controlsWidth = horizontal ? max(260, bounds.width * 0.56) : bounds.width
-        let metadataWidth = horizontal ? bounds.width - controlsWidth - 16 : bounds.width
-        let metadataHeight = fittingHeight(metadata, width: metadataWidth)
+        let controlsX = bounds.width - controlsWidth
+        // Landscape keeps only the cover on the left, so the title takes one line above the controls.
+        title.isSingleLine = horizontal
+        let metadataHeight = fittingHeight(metadata, width: controlsWidth)
         let playbackHeight = fittingHeight(playback, width: controlsWidth)
         let secondaryHeight = max(44, fittingHeight(secondary, width: controlsWidth))
-        let controlsHeight = playbackHeight + spacing + secondaryHeight
-        let controlsX = horizontal ? metadataWidth + 16 : 0
-        let controlsY = bounds.height - controlsHeight
+        let controlsY = bounds.height - playbackHeight - spacing - secondaryHeight
         playback.frame = CGRect(x: controlsX, y: controlsY, width: controlsWidth, height: playbackHeight)
         secondary.frame = CGRect(x: controlsX, y: bounds.height - secondaryHeight,
                                  width: controlsWidth, height: secondaryHeight)
-        let metadataY = horizontal ? bounds.height - metadataHeight : controlsY - spacing - metadataHeight
-        metadata.frame = CGRect(x: 0, y: metadataY, width: metadataWidth, height: metadataHeight)
-        let coverHeight = max(0, min(metadataWidth * 0.7 * 1.5, metadataY - spacing))
+        let metadataY = controlsY - spacing - metadataHeight
+        metadata.frame = CGRect(x: controlsX, y: max(0, metadataY), width: controlsWidth, height: metadataHeight)
+        let coverColumn = horizontal ? max(0, controlsX - 16) : bounds.width
+        let coverHeight = max(0, min(coverColumn * (horizontal ? 1.5 : 1.05),
+                                     horizontal ? bounds.height : metadataY - spacing))
         let coverWidth = coverHeight / 1.5
-        cover.frame = CGRect(x: (metadataWidth - coverWidth) / 2, y: 0,
+        cover.frame = CGRect(x: (coverColumn - coverWidth) / 2, y: horizontal ? (bounds.height - coverHeight) / 2 : 0,
                              width: coverWidth, height: coverHeight)
         cover.isHidden = coverHeight < 1
     }
