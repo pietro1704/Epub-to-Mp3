@@ -370,7 +370,9 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
                 children: [
                   ExcludeSemantics(
                     child: Text(
-                      _formatTime(pos),
+                      // Clock times are real seconds at this speed; the slider
+                      // stays in audio seconds.
+                      _formatTime(pos / widget.player.speed),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -404,7 +406,10 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
               '${t?.playbackSpeed ?? 'Playback speed'}: ${widget.player.speed}x',
           button: true,
           child: PopupMenuButton<double>(
-            onSelected: (v) => widget.player.setSpeed(v),
+            onSelected: (v) async {
+              await widget.player.setSpeed(v);
+              if (mounted) setState(() {});
+            },
             itemBuilder: (_) => speeds.map((s) {
               return PopupMenuItem(
                 value: s,
