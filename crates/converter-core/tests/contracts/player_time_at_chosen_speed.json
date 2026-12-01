@@ -1,0 +1,12 @@
+{
+  "operation": "playbackClock",
+  "input": {
+    "times": [
+      { "audioSeconds": 90.0, "speed": 1.5 },
+      { "audioSeconds": 90.0, "speed": 1.0 },
+      { "audioSeconds": 30.0, "speed": 0.5 },
+      { "audioSeconds": 30.0, "speed": 0.0 }
+    ]
+  },
+  "expected": { "seconds": [60.0, 90.0, 60.0, 30.0] }
+}

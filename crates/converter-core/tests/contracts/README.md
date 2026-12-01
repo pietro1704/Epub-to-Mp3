@@ -11,3 +11,5 @@ the operations it binds: Rust `tests/contracts.rs`, Flutter
 | --- | --- |
 | `pdfReadingMap` | `converter_pdf_reading_map_json_v1` |
 | `chapterDownloads` | Rust only until FFI/WASM expose it |
+| `playbackClock` | `playback_clock::clock_seconds`; clients mirror it |
+| `followPairing` | `narration_pairing::NarrationPairing`; clients mirror it |
