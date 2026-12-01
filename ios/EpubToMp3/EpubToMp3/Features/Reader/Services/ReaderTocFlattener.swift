@@ -41,6 +41,19 @@ enum ReaderTocFlattener {
         }
     }
 
+    /// The one row marked as the current chapter: the deepest entry that opens it, since
+    /// its parents also point at the same chapter.
+    static func currentRow(of chapter: Int, in rows: [ReaderTocRow]) -> Int? {
+        guard var current = rows.firstIndex(where: { $0.chapterIndex == chapter }) else { return nil }
+        while rows.indices.contains(current + 1) {
+            let next = rows[current + 1]
+            guard next.chapterIndex == chapter, next.level > rows[current].level,
+                  (next.heading?.position ?? 0) <= 0.01 else { break }
+            current += 1
+        }
+        return current
+    }
+
     private static func flatten(_ entries: [EbookFulltext.TocEntry], level: Int) -> [ReaderTocRow] {
         entries.flatMap { entry -> [ReaderTocRow] in
             let row = ReaderTocRow(

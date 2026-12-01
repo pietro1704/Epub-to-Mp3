@@ -250,10 +250,13 @@ final class TocScreenController: UITableViewController {
 
     private var rows: [Row] {
         if let sourceRows {
-            return sourceRows.map { row in
+            let marked = Set([currentChapterIndex, readingChapterIndex ?? -1]
+                .filter { $0 >= 0 && isCurrent(zeroBasedIndex: $0) }
+                .compactMap { ReaderTocFlattener.currentRow(of: $0, in: sourceRows) })
+            return sourceRows.enumerated().map { offset, row in
                 let index = row.chapterIndex ?? -1
                 return Row(title: row.title, zeroBasedIndex: index,
-                           charCount: nil, isCurrent: index >= 0 && isCurrent(zeroBasedIndex: index),
+                           charCount: nil, isCurrent: marked.contains(offset),
                            audioReady: downloadBookID != nil && index >= 0,
                            downloaded: locallyDownloaded.contains(index),
                            artifactState: localArtifactStates[index],

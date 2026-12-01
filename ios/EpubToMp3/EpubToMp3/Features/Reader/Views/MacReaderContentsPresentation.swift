@@ -350,7 +350,7 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
 
     func selectCurrentTOCRow() {
         let current = pdfView == nil ? selectedChapter : pdfView?.currentChapter
-        guard let row = tocRows.firstIndex(where: { $0.chapterIndex == current }) else { return }
+        guard let row = current.flatMap({ ReaderTocFlattener.currentRow(of: $0, in: tocRows) }) else { return }
         // Updating the TOC highlight is not a request to reopen the chapter.
         isSynchronizingTOCSelection = true
         defer { isSynchronizingTOCSelection = false }
