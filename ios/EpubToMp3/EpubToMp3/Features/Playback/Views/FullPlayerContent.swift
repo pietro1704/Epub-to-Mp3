@@ -218,9 +218,10 @@ final class FullPlayerContent {
         // transport controls.
         titleLabel.setContentHuggingPriority(.required, for: .vertical)
         titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
-        authorLabel.setContentCompressionResistancePriority(.required, for: .vertical)
-        chapterLabel.setContentHuggingPriority(.required, for: .vertical)
-        chapterLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        authorLabel.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        authorLabel.setContentCompressionResistancePriority(.required - 1, for: .vertical)
+        chapterLabel.setContentHuggingPriority(.defaultHigh - 1, for: .vertical)
+        chapterLabel.setContentCompressionResistancePriority(.required - 2, for: .vertical)
 
         slider.addTarget(actionTarget, action: actions.scrubBegan, for: .touchDown)
         slider.addTarget(actionTarget, action: actions.scrubChanged, for: .valueChanged)
@@ -348,11 +349,16 @@ final class FullPlayerContent {
         playbackControls.translatesAutoresizingMaskIntoConstraints = false
 
         let title = MarqueeTitleView(label: titleLabel)
-        let metadata = UIStackView(arrangedSubviews: [title, authorLabel, chapterLabel])
+        // Grouped so a short landscape can drop them without touching the labels' own visibility.
+        let details = UIStackView(arrangedSubviews: [authorLabel, chapterLabel])
+        details.axis = .vertical
+        details.spacing = FullPlayerLayoutMetrics.elementSpacing
+        let metadata = UIStackView(arrangedSubviews: [title, details])
         metadata.axis = .vertical
         metadata.spacing = FullPlayerLayoutMetrics.elementSpacing
 
-        layoutView = FullPlayerLayoutView(cover: coverContainer, title: title, metadata: metadata,
+        layoutView = FullPlayerLayoutView(cover: coverContainer, title: title, details: details,
+            metadata: metadata,
             playback: playbackControls, secondary: secondary)
         layoutView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(layoutView)
