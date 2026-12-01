@@ -36,10 +36,18 @@ struct ReaderPlaybackLocation {
     }
 
     func characterOffset(chapterText: String, renderedText: String) -> Int {
-        if let audio, let measured = audio.alignment?.spokenWord(at: audio.itemSeconds),
-           let range = ReaderSpokenTextResolver.word(measured.word, passage: measured.passage,
-                                                     chapterText: chapterText, renderedText: renderedText) {
-            return range.location
+        // What the audio itself says comes before any chapter-wide estimate, which can run pages ahead.
+        if let audio, let alignment = audio.alignment {
+            if let heard = alignment.startedWord(by: audio.itemSeconds),
+               let range = ReaderSpokenTextResolver.word(heard.word, passage: heard.passage,
+                                                         chapterText: chapterText, renderedText: renderedText) {
+                return range.location
+            }
+            if let anchor = alignment.chunk,
+               let location = ReaderSpokenTextResolver.chunkTimeline(anchor, chapterText: chapterText,
+                    renderedText: renderedText)?.location(itemSeconds: audio.itemSeconds, itemDuration: audio.itemDuration) {
+                return location
+            }
         }
         let rendered = renderedText as NSString
         if let spoken, !spoken.text.isEmpty {

@@ -59,6 +59,15 @@ struct SpeechAudioAlignment: Equatable, Sendable {
         return Self(tag: header + body)
     }
 
+    /// The last measured word that has started: still the position during a pause.
+    func startedWord(by seconds: Double) -> (passage: Passage, word: Word)? {
+        guard seconds.isFinite, seconds >= 0 else { return nil }
+        for passage in passages.reversed() where passage.audioStart <= seconds {
+            if let word = passage.words.last(where: { passage.audioStart + $0.start <= seconds }) { return (passage, word) }
+        }
+        return nil
+    }
+
     func spokenWord(at seconds: Double) -> (passage: Passage, word: Word)? {
         guard seconds.isFinite, seconds >= 0 else { return nil }
         for passage in passages.reversed() where passage.audioStart <= seconds {

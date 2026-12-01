@@ -121,4 +121,44 @@ final class ChunkAnchorHighlightTests: XCTestCase {
         XCTAssertEqual(timeline.location(itemSeconds: clock + 5, itemDuration: clock),
                        NSMaxRange(timeline.range) - 1)
     }
+
+    #if !APP_FOUNDATION_HOST_TESTS
+    /// IOS-FOLLOW-TURNS-PAGE-TOO-EARLY: the page follows the audio being heard. A streamed chunk without
+    /// measured words places it inside that chunk, not by the progress of a partly produced chapter.
+    @MainActor
+    func testFollowPositionStaysInsideTheChunkBeingHeard() throws {
+        let chunk = (0..<10).map { "Frase \($0) do trecho segue calma pelo vale verde." }.joined(separator: " ")
+        let text = chunk + " " + chunk.replacingOccurrences(of: "trecho", with: "resto")
+        let alignment = try XCTUnwrap(SpeechAudioAlignment(tag: tag(sourceOffset: 0,
+            sourceLength: chunk.unicodeScalars.count)))
+        let offset = try followOffset(text: text, alignment: alignment, itemSeconds: 0.5)
+        XCTAssertLessThan(offset, chunk.utf16.count / 10, "0.5 s into a 10 s chunk is still near its start")
+    }
+
+    /// A pause between two measured words keeps the follow position on the word already spoken.
+    @MainActor
+    func testFollowPositionStaysOnTheSpokenWordDuringAPause() throws {
+        let text = "Primeira palavra. " + String(repeating: "Depois vem muito mais texto. ", count: 20)
+        let alignment = try XCTUnwrap(SpeechAudioAlignment(tag: SpeechAudioAlignmentTests.tag(
+            #"[{"version":1,"text":"Primeira palavra.","audioStart":0,"sourceOffset":0,"words":[{"location":0,"length":8,"start":0,"end":1},{"location":9,"length":7,"start":5,"end":6}]}]"#)))
+        XCTAssertEqual(try followOffset(text: text, alignment: alignment, itemSeconds: 3), 0)
+    }
+
+    /// The follow position for a sample whose chapter clock is already near its (partial) end.
+    @MainActor
+    private func followOffset(text: String, alignment: SpeechAudioAlignment, itemSeconds: Double) throws -> Int {
+        let suite = "follow-position-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let item = NSObject()
+        for step in [-0.1, 0] {
+            player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: 9 + step, isOutputting: true,
+                position: .init(chapterIndex: 0, seconds: 9 + step, duration: 10, sentenceID: nil,
+                    itemSeconds: itemSeconds + step, itemDuration: 10, alignment: alignment))
+        }
+        return try XCTUnwrap(ReaderPlaybackLocation(player: player))
+            .characterOffset(chapterText: text, renderedText: text)
+    }
+    #endif
 }
