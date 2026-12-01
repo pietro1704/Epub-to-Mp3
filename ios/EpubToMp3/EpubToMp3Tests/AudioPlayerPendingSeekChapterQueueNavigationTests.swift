@@ -27,6 +27,26 @@ extension AudioPlayerPendingSeekTests {
         }
     }
 
+    /// Jumping to a chapter with no audio while playing: playback must restart by itself when the audio arrives.
+    @MainActor
+    func testPlayingJumpToUnconvertedChapterResumesWhenItsAudioArrives() async throws {
+        try await withPlayingFixture(streaming: true, streamTargetReady: false) { player, snapshot in
+            player.nextChapter()
+            XCTAssertEqual(player.pendingNavigation?.chapterIndex, 1)
+            // Stay in the waiting state for a while, as during a conversion in progress.
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            XCTAssertTrue(player.isSeeking, "The destination has no audio yet")
+            let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.last?.downloadUrl)))
+            player.enqueueSegment(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
+            try await self.waitForNavigation(player)
+            XCTAssertEqual(player.currentChapterIndex, 1)
+            XCTAssertTrue(player.isPlaying)
+            let initial = player.positionSeconds
+            try await Task.sleep(nanoseconds: 500_000_000)
+            XCTAssertGreaterThan(player.positionSeconds, initial, "Audio must advance, not only report playing")
+        }
+    }
+
     @MainActor
     func testNextStreamedChapterWaitsForArrivalWithoutLosingPause() async throws {
         try await withPlayingFixture(streaming: true, streamTargetReady: false) { player, snapshot in
