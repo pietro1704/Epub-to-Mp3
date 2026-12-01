@@ -212,6 +212,33 @@ final class TocDownloadRefreshTests: XCTestCase {
         XCTAssertEqual(failures, 1, "The failure is still reported, once")
     }
 
+    /// IOS-TOC-DOWNLOAD-ALL-CHAPTERS: the chapter that could not be prepared says so in its own row.
+    func testContentsRowShowsThatItsDownloadFailed() async throws {
+        let suite = "toc-row-failure-\(UUID().uuidString)"
+        let (book, library) = try importDownloadFixture(named: suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        try FileManager.default.removeItem(at: try await library.openBookFileAsync(id: book.id))
+        let navigation = ReaderContentsPresentation.makeSheet(book: book, rows: [
+            ReaderTocRow(title: "Chapter", level: 0, chapterIndex: 0)
+        ], library: library, settings: AppSettings(defaults: defaults), snapshot: nil, playingIndex: nil,
+           readingIndex: 0, onSelect: { _ in })
+        let contents = try XCTUnwrap(navigation.viewControllers.first as? TocScreenController)
+        let (window, previousWindow) = try showContents(navigation)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKey()
+        }
+        let row = IndexPath(row: 0, section: 0)
+        let shown = try await waitForVisibleChapter(in: contents, window: window, at: row) { $0.accessoryView != nil }
+        XCTAssertTrue(shown)
+        (contents.tableView.cellForRow(at: row)?.accessoryView as? UIButton)?.sendActions(for: .touchUpInside)
+        let failed = try await waitForVisibleChapter(in: contents, window: window, at: row) {
+            $0.accessibilityValue == L10n.string("player.downloadFailed")
+        }
+        XCTAssertTrue(failed, "The row of the failed chapter must show the failure")
+    }
+
     func testSharedContentsRemovesFilesCopiesWithoutPlaybackSnapshot() async throws {
         let bookID = "toc-withdraw-\(UUID().uuidString)"
         let book = BookEntity(id: bookID, title: bookID, bookmark: Data(),
