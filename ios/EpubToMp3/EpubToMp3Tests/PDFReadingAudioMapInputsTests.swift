@@ -35,4 +35,43 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
         XCTAssertEqual(overlapped.wait(timeout: .now()), .success, "page 1 must be read while page 0 is being read")
     }
 }
+
+/// Runs the shared contract cases of converter-core against what Apple binds (`pdfReadingMap`, over FFI)
+/// and mirrors (`playbackClock`). `chapterDownloads` has no FFI binding yet. `followPairing` is left out:
+/// the shared rule resumes when the narrated page is shown again, Apple only when asked.
+final class SharedContractsTests: XCTestCase {
+    func testAppleMatchesTheContractCasesItBindsOrMirrors() throws {
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let directory = root.appendingPathComponent("crates/converter-core/tests/contracts")
+        #if os(iOS) && !targetEnvironment(simulator)
+        throw XCTSkip("The contract files live in the source checkout")
+        #endif
+        let operations: [String: ([String: Any]) throws -> NSDictionary] = [
+            "pdfReadingMap": { input in
+                let output = try ConverterFFIAdapter().pdfReadingMapJSON(
+                    request: JSONSerialization.data(withJSONObject: input))
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+            },
+            "playbackClock": { input in
+                let times = try XCTUnwrap(input["times"] as? [[String: Double]])
+                return try ["seconds": times.map { time in
+                    try PlaybackChapterQueue.clockSeconds(audioSeconds: XCTUnwrap(time["audioSeconds"]),
+                                                          speed: XCTUnwrap(time["speed"]))
+                }]
+            },
+        ]
+        var covered: Set<String> = []
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        where file.pathExtension == "json" {
+            let contract = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            let operation = try XCTUnwrap(contract["operation"] as? String)
+            guard let run = operations[operation] else { continue }
+            let actual = try run(XCTUnwrap(contract["input"] as? [String: Any]))
+            XCTAssertEqual(actual, try XCTUnwrap(contract["expected"] as? NSDictionary), file.lastPathComponent)
+            covered.insert(operation)
+        }
+        XCTAssertEqual(covered, Set(operations.keys))
+    }
+}
 #endif
