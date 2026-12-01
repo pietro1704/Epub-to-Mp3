@@ -196,6 +196,8 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
       if (!mounted) return;
       final seconds = pos.inMilliseconds / 1000.0;
       _followPlayingChapter();
+      // A new queue changes no widget state, so nothing else would load it.
+      _loadSentenceSync();
       _sentenceSync?.updatePosition(seconds);
       if (player.isPlaying) {
         _heldSeconds = seconds;
@@ -212,6 +214,14 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     // A new queue can start on another chapter without a position tick.
     _indexSub = player.currentIndex.listen((_) => _followPlayingChapter());
     _attachSentenceStream(engine);
+  }
+
+  void _loadSentenceSync() {
+    _sentenceSync?.loadIfChanged(
+      fulltext: widget.fulltext,
+      playableChapters: widget.player?.chapters ?? const [],
+      playableIndex: widget.player?.currentIndexValue ?? -1,
+    );
   }
 
   void _followPlayingChapter() {
@@ -457,11 +467,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
           _attachSentenceStream(engine);
         }
       }
-      _sentenceSync!.loadIfChanged(
-        fulltext: widget.fulltext,
-        playableChapters: widget.player?.chapters ?? const [],
-        playableIndex: widget.player?.currentIndexValue ?? -1,
-      );
+      _loadSentenceSync();
     }
     if (chapter == null) {
       return Center(

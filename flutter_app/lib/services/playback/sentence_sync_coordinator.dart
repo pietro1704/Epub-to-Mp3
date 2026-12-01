@@ -19,6 +19,7 @@ class SentenceSyncCoordinator {
 
   EbookFulltext? _lastFulltext;
   int _lastPlayableIndex = -1;
+  (int?, double?)? _lastAudio;
 
   /// Re-point the coordinator at a fresh `SyncEngine` instance and
   /// clear the load memo. `syncEngineProvider` rebuilds the engine
@@ -36,14 +37,20 @@ class SentenceSyncCoordinator {
   }
 
   /// Re-load the engine when either the fulltext payload or the
-  /// playable cursor changes. Idempotent on identical inputs.
+  /// playable cursor changes, or the audio under the cursor does ("Play from
+  /// here" replaces the queue at the same index). Idempotent on identical inputs.
   void loadIfChanged({
     required EbookFulltext fulltext,
     required List<ChapterProgress> playableChapters,
     required int playableIndex,
   }) {
+    final queued = playableIndex >= 0 && playableIndex < playableChapters.length
+        ? playableChapters[playableIndex]
+        : null;
+    final identity = (queued?.textOffset, queued?.durationSeconds);
     if (identical(fulltext, _lastFulltext) &&
-        playableIndex == _lastPlayableIndex) {
+        playableIndex == _lastPlayableIndex &&
+        identity == _lastAudio) {
       return;
     }
     final chapter = ReaderChapterResolver.resolveFulltextChapter(
@@ -54,6 +61,7 @@ class SentenceSyncCoordinator {
     if (chapter == null) return;
     _lastFulltext = fulltext;
     _lastPlayableIndex = playableIndex;
+    _lastAudio = identity;
     // The queue is keyed by place in the book, not by FulltextChapter.index.
     final position = fulltext.chapters.indexOf(chapter);
     final audio = playableChapters.where((c) => c.index == position).firstOrNull;
