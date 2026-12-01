@@ -60,6 +60,34 @@ Future<void> _playChapter(
 }
 
 void main() {
+  testWidgets('a reader that left the playing chapter stays until asked back', (
+    tester,
+  ) async {
+    final player = await _openReader(tester);
+    await _playChapter(tester, player, 1);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(InstantReaderView)),
+    );
+    expect(container.read(readerLeftPlayingChapterProvider), isFalse);
+
+    tester.widget<ReaderView>(find.byType(ReaderView)).onPreviousChapter!();
+    await tester.pumpAndSettle();
+    await player.seek(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(container.read(readerLeftPlayingChapterProvider), isTrue);
+
+    await _playChapter(tester, player, 2);
+    expect(_shownChapter(tester), 0);
+
+    container.read(readerPairRequestProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(_shownChapter(tester), 2);
+    expect(container.read(readerLeftPlayingChapterProvider), isFalse);
+
+    await _playChapter(tester, player, 1);
+    expect(_shownChapter(tester), 1);
+  });
+
   testWidgets('the reader follows the chapter that starts playing', (
     tester,
   ) async {

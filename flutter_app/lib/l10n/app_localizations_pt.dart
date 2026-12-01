@@ -685,6 +685,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get openReaderAtPlayback => 'Abrir no leitor';
 
   @override
+  String get backToFollowing => 'Voltar ao acompanhamento';
+
+  @override
   String get goToNarratedPage => 'Ir para a leitura';
 
   @override

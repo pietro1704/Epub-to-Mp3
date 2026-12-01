@@ -47,6 +47,47 @@ void main() {
       expect(find.byIcon(Icons.pause_rounded), findsNothing);
     });
 
+    testWidgets('offers the way back only while following is paused', (t) async {
+      final book = BookEntity(
+        id: 'book1',
+        title: 'Playing Book',
+        author: 'Author A',
+        filePath: '/tmp/book.epub',
+        displayFilename: 'book.epub',
+        addedAt: DateTime(2025, 1, 1),
+      );
+      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final fake = FakeAudioPlayerService();
+      await fake.setQueue([const ChapterProgress(index: 0, name: 'One')]);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          currentlyPlayingBookIdProvider.overrideWith((ref) => 'book1'),
+          globalAudioPlayerProvider.overrideWithValue(fake),
+        ],
+      );
+      addTearDown(container.dispose);
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: MiniPlayerBar())),
+        ),
+      );
+      await t.pump();
+      const button = ValueKey('miniPlayer.resumeFollow');
+      expect(find.byKey(button), findsNothing);
+
+      container.read(readerNarrationPairedProvider.notifier).state = false;
+      await t.pump();
+      await t.tap(find.byKey(button));
+      expect(container.read(readerPairRequestProvider), 1);
+
+      container.read(readerNarrationPairedProvider.notifier).state = true;
+      container.read(readerLeftPlayingChapterProvider.notifier).state = true;
+      await t.pump();
+      expect(find.byKey(button), findsOneWidget);
+    });
+
     testWidgets('shows when book is playing', (t) async {
       final book = BookEntity(
         id: 'book1',
