@@ -182,6 +182,33 @@ private final class PlayerAccessibilityFixture {
 /// PARITY-MAC-READER-4: the Mac full player offers the same controls as the iPhone full player.
 @MainActor
 final class MacFullPlayerParityTests: XCTestCase {
+    func testMacFullPlayerShowsTimeAtTheChosenSpeed() async throws {
+        let suite = "MacFullPlayerSpeed.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let originalRate = player.rate
+        defer { player.setRate(originalRate); player.stop() }
+        player.setRate(.x150)
+        let controller = MacFullPlayerViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            presentation: PlayerPresentation(defaults: defaults), onStartPlayback: {})
+        func view(_ identifier: String, in root: NSView) -> NSView? {
+            if root.accessibilityIdentifier() == identifier { return root }
+            return root.subviews.lazy.compactMap { view(identifier, in: $0) }.first
+        }
+        let slider = try XCTUnwrap(view("fullPlayer.progress", in: controller.view) as? NSSlider)
+        let elapsed = try XCTUnwrap(view("fullPlayer.elapsed", in: controller.view) as? NSTextField)
+        let remaining = try XCTUnwrap(view("fullPlayer.remaining", in: controller.view) as? NSTextField)
+
+        player.playbackClock.update(positionSeconds: 15, durationSeconds: 30)
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        XCTAssertEqual(elapsed.stringValue, "0:10")
+        XCTAssertEqual(remaining.stringValue, "−0:10")
+        XCTAssertEqual(slider.doubleValue / slider.maxValue, 0.5, accuracy: 0.001, "The slider stays proportional")
+    }
+
     func testMacFullPlayerOffersTheiPhoneControls() throws {
         let suite = "MacFullPlayerParity.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
