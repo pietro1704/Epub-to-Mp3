@@ -1,14 +1,75 @@
 # Changelog
 
+## [0.23.0] — 2026-12-01
+
+### Bug Fixes
+
+- Only an explicit resume ends a paused follow, not the narrated page showing again (#2136) ([858d720](https://github.com/pietro1704/Epub-to-Mp3/commit/858d720153f127cdba97886556c3e261ae7582d0))
+- Show player times at the chosen playback speed (#2134) ([02259af](https://github.com/pietro1704/Epub-to-Mp3/commit/02259afdcb4f03d0ea8616e8cb48c4d873e1f46a))
+- Keep a manual PDF page turn while narrating (#2130) ([592e42c](https://github.com/pietro1704/Epub-to-Mp3/commit/592e42c154a8c26b80ce30e792b208cc0b311f2d))
+- Download all continues past a failed chapter and shows progress (#2132) ([6576262](https://github.com/pietro1704/Epub-to-Mp3/commit/6576262c5b7474ad39ec612d593e069e02fe1e79))
+- Do not guess the narrated page between two audio items (#2133) ([144ad9a](https://github.com/pietro1704/Epub-to-Mp3/commit/144ad9a5f817fd8c946ff396b6137e5aaa672508))
+- Keep a very short PDF page from moving the narration ahead (#2125) ([c25813e](https://github.com/pietro1704/Epub-to-Mp3/commit/c25813e7b25cd00ea3c470f9beb37d594dec3186))
+- Play from here when the touch lands just off a PDF word (#2127) ([149939c](https://github.com/pietro1704/Epub-to-Mp3/commit/149939c6227bbb0ecfee8efb5955c46c6a559f2c))
+- A manual page turn keeps following paused until an explicit action (#2128) ([b919687](https://github.com/pietro1704/Epub-to-Mp3/commit/b919687bdb577e94f8a440becfc6fa0739719591))
+- Narration no longer pulls the reader back after a manual move (#2129) ([9bc67a6](https://github.com/pietro1704/Epub-to-Mp3/commit/9bc67a6b4c1476836928aa9b3c055399ed15c571))
+- Mark only the current contents entry, not its parents (#2119) ([af2e047](https://github.com/pietro1704/Epub-to-Mp3/commit/af2e047f808af9dc08511fd33326d41346f36aba))
+- Scan the book CSS once when looking for small capitals (#2118) ([2cd6efa](https://github.com/pietro1704/Epub-to-Mp3/commit/2cd6efafb9b0fcc920f5df2369cf393456ca279b))
+- Apply only the book rules a chapter can use, once (#2117) ([d45d1b5](https://github.com/pietro1704/Epub-to-Mp3/commit/d45d1b56f87b29b53084ca9543c6572fd3c3d3bc))
+- Stop a long chapter from freezing the app when it opens (#2116) ([1623165](https://github.com/pietro1704/Epub-to-Mp3/commit/1623165942ddf73ad2aaceb0ca6ad98a2b5de38f))
+- Show player times in real seconds at the chosen speed (#2114) ([bd4755c](https://github.com/pietro1704/Epub-to-Mp3/commit/bd4755c3a2f55ad7e310647ebcc20ff766109049))
+- Highlight only the current contents entry, not its parents (#2113) ([838b36b](https://github.com/pietro1704/Epub-to-Mp3/commit/838b36bd21bbba7b48ccf1db04644685698fed69))
+- Turn the page only when the narration reaches it (#2111) ([1d2e454](https://github.com/pietro1704/Epub-to-Mp3/commit/1d2e4548138b4f6f7f384f438f13e9b78f0af7c7))
+- Keep Convert disabled until the Piper voice is installed (#2110) ([d4a56f8](https://github.com/pietro1704/Epub-to-Mp3/commit/d4a56f8369ad734012c409502291f1b10f27823b))
+- Load the highlight timing when new audio starts (#2108) ([7c2abf3](https://github.com/pietro1704/Epub-to-Mp3/commit/7c2abf380f77fd1b3668c6bba568b5fa673ad94f))
+- Keep the verification app on every device by default (#2107) ([1de8c9d](https://github.com/pietro1704/Epub-to-Mp3/commit/1de8c9da073f43a9140f1d692953590a6c28e74d))
+
+### CI
+
+- Bump websocket-driver (#2140) ([ba3144a](https://github.com/pietro1704/Epub-to-Mp3/commit/ba3144af2775777a08e2538eca726ea7d8fb8d1c))
+- Local merge queue refreshes a PR only when master moved in its area (#2139) ([6952b33](https://github.com/pietro1704/Epub-to-Mp3/commit/6952b33e286658b040f49deb1fb3d9af3784bbc9))
+- Bump the bundler group across 1 directory with 2 updates (#2137) ([ea280b6](https://github.com/pietro1704/Epub-to-Mp3/commit/ea280b6a6a4ca809efcc69798c25cdee906a4dd1))
+- Skip the macOS Swift CodeQL analysis for docs-only post-merge batches (#2122) ([c2fb562](https://github.com/pietro1704/Epub-to-Mp3/commit/c2fb56245f09d42efcda491df5f43d04e2651638))
+- Cache ONNX Runtime and add a dated flaky-test quarantine (#2120) ([ef76e80](https://github.com/pietro1704/Epub-to-Mp3/commit/ef76e80e63c7d272fc8d78433b38acf1a3a685c7))
+- Remove the unused PR autofix worker (#2124) ([d1494cb](https://github.com/pietro1704/Epub-to-Mp3/commit/d1494cb150087dfd71ec361921593575c992b9a2))
+
+### Chores
+
+- Bump version to 0.23.0 ([951c5c5](https://github.com/pietro1704/Epub-to-Mp3/commit/951c5c55575980d7303c4b3a1588b7ab1c072052))
+
+### Documentation
+
+- Shared view state lives in converter-core first (#2121) ([027a361](https://github.com/pietro1704/Epub-to-Mp3/commit/027a361f35159bce0e603c237765d261b7e1051b))
+
+### Features
+
+- Expose chapter download state to Flutter (#2141) ([a23c9d9](https://github.com/pietro1704/Epub-to-Mp3/commit/a23c9d9ab830fe47b0fc42ae9943788601ffb379))
+- Resume-following button on iOS and macOS (#2131) ([48340eb](https://github.com/pietro1704/Epub-to-Mp3/commit/48340eb1e6523ee3e2e00d2711219d27ad3b438d))
+- Keep a manual page turn until following is resumed (#2123) ([a67b041](https://github.com/pietro1704/Epub-to-Mp3/commit/a67b0413b104dc7a3712b85b53ccf1aa77aa68e9))
+- Single per-chapter download state (#2115) ([87a8c59](https://github.com/pietro1704/Epub-to-Mp3/commit/87a8c59f8f30ef9eafadde12d61e149112535af6))
+- One live source of chapter audio state for every view (#2112) ([c2ebd0f](https://github.com/pietro1704/Epub-to-Mp3/commit/c2ebd0ff07f33058f106c3cf85256faa4ef36c03))
+
+### Tests
+
+- Device UI test for the PDF follow pause and resume button, isolated import directory (#2142) ([5adbd72](https://github.com/pietro1704/Epub-to-Mp3/commit/5adbd722de60a3ba7a7e2fd4617d3f7017761151))
+- The between-items test knows the running chapter (#2138) ([6fb6b96](https://github.com/pietro1704/Epub-to-Mp3/commit/6fb6b96c131fb93f455b6f6cdec754f2440befb6))
+- Run the shared contract cases in Swift (#2135) ([e4e3408](https://github.com/pietro1704/Epub-to-Mp3/commit/e4e3408f9a8829a2f4ce6de3672ac941f8d9a8db))
+- Add shared contract cases with Rust and Flutter runners (#2126) ([8a24064](https://github.com/pietro1704/Epub-to-Mp3/commit/8a2406441a4cbf52fb9812b019821db888af6a70))
+- Pin the page turn to the first spoken word of the next page (#2109) ([db2e4c2](https://github.com/pietro1704/Epub-to-Mp3/commit/db2e4c222ff5a0297929229643416ca0f56090a9))
+
 ## [0.22.0] — 2026-12-01
 
 ### Chores
 
-- Bump version to 0.22.0 ([3c08155](https://github.com/pietro1704/Epub-to-Mp3/commit/3c08155fdfb8b181a4a7a16cf2c7067e96e56861))
+- V0.22.0 (#2105) ([9086c15](https://github.com/pietro1704/Epub-to-Mp3/commit/9086c15c57fa58465a9b90739f38cb1956359ae8))
 
 ### Features
 
 - Landscape player with only the cover on the left (#2102) ([f7d701a](https://github.com/pietro1704/Epub-to-Mp3/commit/f7d701a4fcede5fda273dc79df4b9c7013686c7f))
+
+### Tests
+
+- Accept both designed arrangements in the borderline 568x320 player (#2106) ([cf0cd06](https://github.com/pietro1704/Epub-to-Mp3/commit/cf0cd06ce9b48fda40b570d93c2047b9b34e7cc3))
 
 ## [0.21.0] — 2026-12-01
 
