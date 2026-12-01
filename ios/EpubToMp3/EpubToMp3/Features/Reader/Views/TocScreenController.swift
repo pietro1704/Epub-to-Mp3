@@ -15,8 +15,6 @@ final class TocScreenController: UITableViewController {
     private var onDownloadAll: (() -> Void)?
     private var onCancelDownloads: (() -> Void)?
     private var onClearDownloads: (() -> Void)?
-    private var onRetryFailed: (() -> Void)?
-    private var onExport: (() -> Void)?
     private var locallyDownloaded: Set<Int> = []
     private var localArtifactStates: [Int: LocalAudioArtifactStore.ArtifactState] = [:]
     private let notificationObservers = TocNotificationObserverBag()
@@ -42,8 +40,6 @@ final class TocScreenController: UITableViewController {
         onDownloadAll: (() -> Void)?,
         onCancelDownloads: (() -> Void)?,
         onClearDownloads: (() -> Void)?,
-        onRetryFailed: (() -> Void)? = nil,
-        onExport: (() -> Void)? = nil,
         sourceRows: [ReaderTocRow]? = nil,
         downloadBookID: String? = nil,
         canSelectChapter: @escaping (Int) -> Bool = { _ in true }
@@ -58,8 +54,6 @@ final class TocScreenController: UITableViewController {
         self.onDownloadAll = onDownloadAll
         self.onCancelDownloads = onCancelDownloads
         self.onClearDownloads = onClearDownloads
-        self.onRetryFailed = onRetryFailed
-        self.onExport = onExport
         self.sourceRows = sourceRows
         self.downloadBookID = downloadBookID
         self.canSelectChapter = canSelectChapter
@@ -119,9 +113,7 @@ final class TocScreenController: UITableViewController {
         onRemoveDownload: ((Int) -> Void)? = nil,
         onDownloadAll: (() -> Void)?,
         onCancelDownloads: (() -> Void)?,
-        onClearDownloads: (() -> Void)?,
-        onRetryFailed: (() -> Void)? = nil,
-        onExport: (() -> Void)? = nil
+        onClearDownloads: (() -> Void)?
     ) {
         let previousJobID = self.snapshot.jobId
         self.fulltext = fulltext
@@ -134,8 +126,6 @@ final class TocScreenController: UITableViewController {
         self.onDownloadAll = onDownloadAll
         self.onCancelDownloads = onCancelDownloads
         self.onClearDownloads = onClearDownloads
-        self.onRetryFailed = onRetryFailed
-        self.onExport = onExport
         configureMoreMenu()
         tableView.reloadData()
         if isVisible, previousJobID != snapshot.jobId {
@@ -396,16 +386,6 @@ final class TocScreenController: UITableViewController {
             onClearDownloads.map { action in
                 UIAction(title: L10n.string("chapterList.removeDownloads"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
                     self?.confirmRemovingAllDownloads(action)
-                }
-            },
-            localArtifactStates.values.contains(.failed) ? onRetryFailed.map { action in
-                UIAction(title: L10n.string("toc.retryFailed"), image: UIImage(systemName: "arrow.clockwise")) { _ in
-                    action()
-                }
-            } : nil,
-            onExport.map { action in
-                UIAction(title: L10n.string("player.exportAudio"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
-                    action()
                 }
             }
         ].compactMap { $0 }
