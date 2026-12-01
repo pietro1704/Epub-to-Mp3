@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.22.0] — 2026-12-01
+
+### Chores
+
+- Bump version to 0.22.0 ([3c08155](https://github.com/pietro1704/Epub-to-Mp3/commit/3c08155fdfb8b181a4a7a16cf2c7067e96e56861))
+
+### Features
+
+- Landscape player with only the cover on the left (#2102) ([f7d701a](https://github.com/pietro1704/Epub-to-Mp3/commit/f7d701a4fcede5fda273dc79df4b9c7013686c7f))
+
 ## [0.21.0] — 2026-12-01
 
 ### Bug Fixes
@@ -70,7 +80,7 @@ fix(flutter): keep whole lines with a scaled system font ([954381f](https://gith
 
 ### Chores
 
-- Bump version to 0.21.0 ([202108b](https://github.com/pietro1704/Epub-to-Mp3/commit/202108be79bc2155b88677d5e9e21db11975f6c9))
+- V0.21.0 (#2103) ([0a66349](https://github.com/pietro1704/Epub-to-Mp3/commit/0a663495afa4d057343e17ee6cd6031abd84a75d))
 
 ### Documentation
 
@@ -94,6 +104,7 @@ fix(flutter): keep whole lines with a scaled system font ([954381f](https://gith
 
 ### Tests
 
+- Playing jump to an unconverted chapter resumes when its audio arrives (#2104) ([166468d](https://github.com/pietro1704/Epub-to-Mp3/commit/166468dbafacf874685a393611cb42ba0cca06dc))
 - Cover a forward seek inside the chapter in progress (#2092) ([d9faef0](https://github.com/pietro1704/Epub-to-Mp3/commit/d9faef048ced2ebffc5af2494635beff15f3e157))
 - "Play from here" restarts at the point, paused or playing (#2081) ([8d1a334](https://github.com/pietro1704/Epub-to-Mp3/commit/8d1a33498c8ec5d4c1d405b4616bd8f1bbca1c07))
 - Let SafeAreaCapture's centre tap reach the reader (#2076) ([563de80](https://github.com/pietro1704/Epub-to-Mp3/commit/563de80fa960828541349c6484bddc3209e386c8))
