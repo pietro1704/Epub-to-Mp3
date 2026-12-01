@@ -346,3 +346,28 @@ test("narration with a known sentence asks the layout to narrow the segment to i
   await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "One. Two.", sentence: [ 5, 9 ] })
   assert.deepEqual(requests.at(-1).audioSentence, [ 5, 9 ])
 })
+
+// "Play from here" on the visible page restarts narration inside the same chapter and page:
+// the highlight must be re-rendered for the new segment with no page change.
+test("play from here on the current page re-renders the highlight without a page change", async () => {
+  const requests = []
+  const session = make({ render: async (request) => { requests.push(request); return layout } })
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "First segment." })
+  const page = session.state.pageIndex
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "Second segment.", sentence: [ 0, 6 ] })
+  assert.equal(requests.at(-1).audioText, "Second segment.")
+  assert.deepEqual(requests.at(-1).audioSentence, [ 0, 6 ])
+  assert.equal(session.state.pageIndex, page)
+  assert.equal(session.state.phase, "ready")
+})
+
+test("play from here with follow paused still re-renders the highlight on the visible page", async () => {
+  const requests = []
+  const session = make({ render: async (request) => { requests.push(request); return layout } })
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "First segment." })
+  session.state.followPaused = true
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "Second segment." })
+  assert.equal(requests.at(-1).audioText, "Second segment.")
+})
