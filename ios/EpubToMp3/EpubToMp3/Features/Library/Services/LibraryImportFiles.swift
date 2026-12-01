@@ -65,6 +65,11 @@ enum LibraryImportFiles {
                 .appendingPathComponent(applicationSupportFolderName, isDirectory: true)
                 .appendingPathComponent("ImportedBooks", isDirectory: true)
         }
+        // An isolated launch (UI tests, evidence captures) must not copy files into the real installation. macOS is
+        // already redirected through HOME; on iOS only this path keeps the imported files out of the real library.
+        if let isolated = AppIsolation.root {
+            return isolated.appendingPathComponent("ImportedBooks", isDirectory: true)
+        }
         // Unit tests run inside the app host: a store built without an explicit
         // directory must never copy fixtures into the listener's library.
         if EpubToMp3App.isRunningUnderXCTest() {
