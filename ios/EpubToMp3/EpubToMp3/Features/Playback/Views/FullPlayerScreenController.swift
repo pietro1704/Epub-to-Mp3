@@ -132,6 +132,7 @@ final class FullPlayerScreenController: UIViewController {
         content.coverButton.isEnabled = currentBook != nil && (state.job != nil || (state.source == .speech))
 
         content.titleLabel.text = currentBook?.resolvedTitle ?? (state.job?.bookTitle ?? L10n.string("player.audiobookFallback"))
+        content.titleLabel.superview?.setNeedsLayout()
         content.authorLabel.text = currentBook?.author
         content.authorLabel.isHidden = (content.authorLabel.text?.isEmpty ?? true)
         content.chapterLabel.text = state.job == nil

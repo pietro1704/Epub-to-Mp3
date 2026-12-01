@@ -42,14 +42,17 @@ final class FullPlayerFittingTests: XCTestCase {
         assertFits(content, in: host)
         let title = content.titleLabel.convert(content.titleLabel.bounds, to: host)
         let progress = content.slider.convert(content.slider.bounds, to: host)
-        XCTAssertLessThanOrEqual(title.maxX, progress.minX)
+        // Only the cover stays on the left; the title sits above the controls.
+        let cover = content.coverContainer.convert(content.coverContainer.bounds, to: host)
+        XCTAssertLessThanOrEqual(cover.maxX, title.minX)
+        XCTAssertLessThanOrEqual(title.maxY, progress.minY)
     }
 
     func testAccessibilityTextStillFitsBothOrientationsAndRetainsFullMetadata() {
         for size in [CGSize(width: 320, height: 568), CGSize(width: 568, height: 320)] {
             let (host, content) = fixture(size: size, category: .accessibilityExtraExtraExtraLarge)
             assertFits(content, in: host)
-            XCTAssertEqual(content.titleLabel.numberOfLines, 2)
+            XCTAssertEqual(content.titleLabel.numberOfLines, size.width > size.height ? 1 : 2)
             XCTAssertGreaterThan(content.titleLabel.text?.count ?? 0, 500)
             XCTAssertGreaterThan(content.authorLabel.text?.count ?? 0, 100)
         }
@@ -75,7 +78,8 @@ final class FullPlayerFittingTests: XCTestCase {
             content.slider, content.elapsedLabel, content.remainingLabel, content.previousChapterButton,
             content.skipBackButton, content.playPauseButton, content.skipForwardButton, content.nextChapterButton,
             content.rateButton, content.tocButton, content.sleepButton, content.airPlayContainer, content.volumeView]
-        for view in views where !view.isHidden {
+        func isShown(_ view: UIView) -> Bool { !view.isHidden && (view.superview.map(isShown) ?? true) }
+        for view in views where isShown(view) {
             let frame = view.convert(view.bounds, to: host)
             XCTAssertTrue(host.bounds.insetBy(dx: -0.5, dy: -0.5).contains(frame), "Outside viewport: \(view)", file: file, line: line)
             XCTAssertFalse(view.hasAmbiguousLayout, "Ambiguous layout: \(view)", file: file, line: line)

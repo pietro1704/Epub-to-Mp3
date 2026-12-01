@@ -23,6 +23,82 @@ struct FullPlayerControlActions {
     var goToReadingTapped: Selector? = nil
 }
 
+/// Holds the book title: wrapped on two lines, or on one line that scrolls sideways when too long.
+/// With Reduce Motion the single line stays still and truncates.
+@MainActor
+final class MarqueeTitleView: UIView {
+    private let label: UILabel
+    private var animatedText: String?
+    private var animatedWidth: CGFloat = 0
+    private lazy var fittedWidth = label.trailingAnchor.constraint(equalTo: trailingAnchor)
+    private lazy var scrollingWidth = label.widthAnchor.constraint(equalToConstant: 0)
+    var isSingleLine = false {
+        didSet {
+            guard isSingleLine != oldValue else { return }
+            label.numberOfLines = isSingleLine ? 1 : 2
+            setNeedsLayout()
+        }
+    }
+
+    init(label: UILabel) {
+        self.label = label
+        super.init(frame: .zero)
+        clipsToBounds = true
+        addSubview(label)
+        // Constraints size this view, so a new title or text size is measured at the real width.
+        label.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor),
+            fittedWidth,
+        ])
+        NotificationCenter.default.addObserver(self, selector: #selector(restart),
+            name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc private func restart() {
+        animatedText = nil
+        setNeedsLayout()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        restart()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let natural = isSingleLine ? ceil(label.intrinsicContentSize.width) : 0
+        let scrolls = natural > bounds.width && !UIAccessibility.isReduceMotionEnabled && window != nil
+        guard scrolls else {
+            label.layer.removeAllAnimations()
+            animatedText = nil
+            label.transform = .identity
+            scrollingWidth.isActive = false
+            fittedWidth.isActive = true
+            return
+        }
+        guard animatedText != label.text || animatedWidth != bounds.width else { return }
+        animatedText = label.text
+        animatedWidth = bounds.width
+        label.layer.removeAllAnimations()
+        label.transform = .identity
+        fittedWidth.isActive = false
+        scrollingWidth.constant = natural
+        scrollingWidth.isActive = true
+        layoutIfNeeded()
+        let travel = natural - bounds.width
+        UIView.animate(withDuration: TimeInterval(travel / 30), delay: 1.5,
+                       options: [.repeat, .autoreverse, .curveLinear, .allowUserInteraction]) {
+            self.label.transform = CGAffineTransform(translationX: -travel, y: 0)
+        }
+    }
+}
+
 @MainActor
 final class FullPlayerContent {
     let closeButton = UIButton(type: .system)
@@ -142,9 +218,10 @@ final class FullPlayerContent {
         // transport controls.
         titleLabel.setContentHuggingPriority(.required, for: .vertical)
         titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
-        authorLabel.setContentCompressionResistancePriority(.required, for: .vertical)
-        chapterLabel.setContentHuggingPriority(.required, for: .vertical)
-        chapterLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        authorLabel.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        authorLabel.setContentCompressionResistancePriority(.required - 1, for: .vertical)
+        chapterLabel.setContentHuggingPriority(.defaultHigh - 1, for: .vertical)
+        chapterLabel.setContentCompressionResistancePriority(.required - 2, for: .vertical)
 
         slider.addTarget(actionTarget, action: actions.scrubBegan, for: .touchDown)
         slider.addTarget(actionTarget, action: actions.scrubChanged, for: .valueChanged)
@@ -271,11 +348,17 @@ final class FullPlayerContent {
         playbackControls.spacing = FullPlayerLayoutMetrics.elementSpacing
         playbackControls.translatesAutoresizingMaskIntoConstraints = false
 
-        let metadata = UIStackView(arrangedSubviews: [titleLabel, authorLabel, chapterLabel])
+        let title = MarqueeTitleView(label: titleLabel)
+        // Grouped so a short landscape can drop them without touching the labels' own visibility.
+        let details = UIStackView(arrangedSubviews: [authorLabel, chapterLabel])
+        details.axis = .vertical
+        details.spacing = FullPlayerLayoutMetrics.elementSpacing
+        let metadata = UIStackView(arrangedSubviews: [title, details])
         metadata.axis = .vertical
         metadata.spacing = FullPlayerLayoutMetrics.elementSpacing
 
-        layoutView = FullPlayerLayoutView(cover: coverContainer, metadata: metadata,
+        layoutView = FullPlayerLayoutView(cover: coverContainer, title: title, details: details,
+            metadata: metadata,
             playback: playbackControls, secondary: secondary)
         layoutView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(layoutView)

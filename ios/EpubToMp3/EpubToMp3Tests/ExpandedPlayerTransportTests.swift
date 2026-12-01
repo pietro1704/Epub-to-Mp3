@@ -34,6 +34,38 @@ final class ExpandedPlayerTransportTests: XCTestCase {
         return (controller, button)
     }
 
+    /// iPhone 16e landscape: only the cover on the left; a one-line title and the existing controls on the right.
+    func testLandscapeKeepsOnlyTheCoverOnTheLeft() throws {
+        let (controller, playPause) = try makeController(player: AudioPlayer()) {}
+        controller.view.frame = CGRect(x: 0, y: 0, width: 844, height: 390)
+        func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(descendants) }
+        func view(_ identifier: String) throws -> UIView {
+            try XCTUnwrap(descendants(controller.view).first { $0.accessibilityIdentifier == identifier }, identifier)
+        }
+        let title = try XCTUnwrap(view("fullPlayer.bookTitle") as? UILabel)
+        title.text = "A synthetic book title that is far too long to fit on a single line of the right column"
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        let layout = try XCTUnwrap(descendants(controller.view).first { $0 is FullPlayerLayoutView })
+        layout.setNeedsLayout()
+        layout.layoutIfNeeded()
+        let cover = try XCTUnwrap(layout.subviews.first)
+        let coverFrame = cover.convert(cover.bounds, to: controller.view)
+        XCTAssertGreaterThanOrEqual(coverFrame.height, layout.bounds.height * 0.8)
+        for identifier in ["fullPlayer.bookTitle", "fullPlayer.bookAuthor", "fullPlayer.chapterAndVoice",
+                           "fullPlayer.progress", "fullPlayer.elapsed", "fullPlayer.previousChapter"] {
+            let element = try view(identifier)
+            let container = identifier == "fullPlayer.bookTitle" ? try XCTUnwrap(element.superview) : element
+            XCTAssertGreaterThanOrEqual(container.convert(container.bounds, to: controller.view).minX,
+                                        coverFrame.maxX, identifier)
+        }
+        XCTAssertEqual(title.numberOfLines, 1)
+        XCTAssertGreaterThanOrEqual(playPause.convert(playPause.bounds, to: controller.view).minX, coverFrame.maxX)
+        let progress = try view("fullPlayer.progress")
+        XCTAssertLessThanOrEqual(title.convert(title.bounds, to: controller.view).maxY,
+                                 progress.convert(progress.bounds, to: controller.view).minY + 0.5)
+    }
+
     func testFirstPlayInvokesListeningInsteadOfOnlyArmingAutoplay() throws {
         let player = AudioPlayer()
         var starts = 0
