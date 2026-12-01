@@ -251,7 +251,8 @@ final class PlayerScreenController: UIViewController {
 
     @objc
     private func sliderChanged() {
-        elapsedLabel.text = format(seconds: TimeInterval(slider.value))
+        elapsedLabel.text = format(seconds: AudioPlayer.rateAdjustedDuration(
+            seconds: TimeInterval(slider.value), rate: player.rate))
     }
 
     @objc

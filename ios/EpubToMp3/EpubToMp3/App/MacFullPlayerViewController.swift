@@ -226,10 +226,10 @@ final class MacFullPlayerViewController: NSViewController {
     private func refreshClock(_ state: PlaybackTransportState) {
         let duration = max(state.clock.durationSeconds, 1)
         progressSlider.maxValue = duration
-        progressSlider.doubleValue = min(state.playbackPositionSeconds, duration)
+        progressSlider.doubleValue = min(state.clock.positionSeconds, duration)
         progressSlider.isEnabled = state.clock.durationSeconds > 0
         elapsedLabel.stringValue = Self.formatTime(state.playbackPositionSeconds)
-        remainingLabel.stringValue = "−" + Self.formatTime(max(0, state.clock.durationSeconds - state.playbackPositionSeconds))
+        remainingLabel.stringValue = "−" + Self.formatTime(max(0, state.playbackDurationSeconds - state.playbackPositionSeconds))
     }
 
     private static func formatTime(_ seconds: TimeInterval) -> String {

@@ -125,6 +125,36 @@ final class PlayerPlaybackClockTests: XCTestCase {
         }
     }
 
+    func testFullPlayerShowsTimeAtTheChosenSpeed() async throws {
+        let suiteName = "full-player-speed.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let originalRate = player.rate
+        defer { player.setRate(originalRate) }
+        player.setRate(.x150)
+        let controller = FullPlayerScreenController(
+            player: player, library: LibraryStore(), playerPresentation: PlayerPresentation(defaults: defaults),
+            settings: AppSettings(defaults: defaults), onStartListening: {})
+        controller.loadViewIfNeeded()
+        let elapsed = try XCTUnwrap(descendants(of: controller.view, matching: UILabel.self)
+            .first { $0.accessibilityIdentifier == "fullPlayer.elapsed" })
+        let remaining = try XCTUnwrap(descendants(of: controller.view, matching: UILabel.self)
+            .first { $0.accessibilityIdentifier == "fullPlayer.remaining" })
+        let slider = try XCTUnwrap(descendants(of: controller.view, matching: CompactSlider.self).first)
+
+        player.playbackClock.update(positionSeconds: 15, durationSeconds: 30)
+        await waitForMainQueue()
+        XCTAssertEqual(elapsed.text, PlayerTransportPresentation.formatTime(10))
+        XCTAssertEqual(remaining.text, "-" + PlayerTransportPresentation.formatTime(10))
+        XCTAssertEqual(slider.value, 15, accuracy: 0.01, "The slider stays in audio time")
+
+        player.setRate(.x100)
+        await waitForMainQueue()
+        XCTAssertEqual(elapsed.text, PlayerTransportPresentation.formatTime(15), "A speed change rescales at once")
+        XCTAssertEqual(remaining.text, "-" + PlayerTransportPresentation.formatTime(15))
+    }
+
     func testPlayerStateUpdatesPreserveSpeedMenusUntilRateChanges() async throws {
         let player = AudioPlayer()
         let snapshot = try makeSnapshot()
