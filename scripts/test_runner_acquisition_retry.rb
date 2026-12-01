@@ -41,7 +41,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
       'repos/o/r/actions/runs/9' => JSON.generate('run_attempt' => attempt),
       'repos/o/r/pulls/7' => current,
       'repos/o/r/commits/master' => current,
-      'repos/o/r/actions/runs/9/attempts/1/jobs' => jobs.map { |id, name| "#{id}\t#{name}\n" }.join
+      "repos/o/r/actions/runs/9/attempts/#{attempt}/jobs" => jobs.map { |id, name| "#{id}\t#{name}\n" }.join
     }
     annotations.each { |id, messages| fixture["repos/o/r/check-runs/#{id}/annotations"] = messages.join("\n") }
     File.write(File.join(@root, 'fixture.json'), JSON.generate(fixture))
@@ -58,12 +58,12 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     calls.include?('run rerun 9 --failed --repo o/r')
   end
 
-  def test_trigger_is_bounded_to_one_attempt_of_failed_gate_runs_with_minimal_permissions
+  def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
     assert_equal({ 'workflows' => ['CI', 'Post-merge validation'], 'types' => ['completed'] }, events.fetch('workflow_run'))
     assert_equal({}, @workflow.fetch('permissions'))
     assert_equal({ 'actions' => 'write', 'checks' => 'read', 'contents' => 'read', 'pull-requests' => 'read' }, job.fetch('permissions'))
-    assert_equal %q{contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt == 1}, job.fetch('if')
+    assert_equal %q{contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 3}, job.fetch('if')
     # Observed on PR #1188: an unacquired macOS job ends as cancelled, not failed.
     assert_includes job.fetch('steps').first.fetch('run'), 'select(.conclusion == "failure" or .conclusion == "cancelled")'
     assert_equal 5, job.fetch('timeout-minutes')
@@ -97,7 +97,8 @@ class RunnerAcquisitionRetryTest < Minitest::Test
   def test_superseded_heads_and_already_retried_runs_are_left_unchanged
     jobs = { 1 => 'Rust' }
     annotations = { 1 => [MARKER] }
-    refute rerun?(execute(jobs: jobs, annotations: annotations, attempt: 2))
+    assert rerun?(execute(jobs: jobs, annotations: annotations, attempt: 2)), 'a second unacquired runner is retried once more'
+    refute rerun?(execute(jobs: jobs, annotations: annotations, attempt: 3))
     refute rerun?(execute(jobs: jobs, annotations: annotations, current: 'b' * 40))
     refute rerun?(execute(jobs: jobs, annotations: annotations, pr: ''))
     assert rerun?(execute(jobs: jobs, annotations: annotations, event: 'workflow_dispatch'))
