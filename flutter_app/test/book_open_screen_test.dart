@@ -289,8 +289,10 @@ void main() {
     }
   });
 
+  // Switching from an open book parses at once, with the viewer still unaware of the text.
+  for (final switched in [false, true]) {
   testWidgets(
-    'first Play on an unparsed PDF starts at the page on screen',
+    'first Play on a PDF (switched from another book: $switched) starts at the page on screen',
     (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       const channel = MethodChannel('plugins.flutter.io/path_provider');
@@ -307,18 +309,39 @@ void main() {
         displayFilename: 'paged.pdf',
         addedAt: DateTime(2025),
       );
+      final other = BookEntity(
+        id: 'other',
+        title: 'Other book',
+        filePath: '/tmp/other.pdf',
+        displayFilename: 'other.pdf',
+        addedAt: DateTime(2025),
+      );
       final prefs = await _mockPrefs({
-        'library.books.v1': '[${book.encode()}]',
+        'library.books.v1': '[${book.encode()},${other.encode()}]',
         'reader.pdf.page.paged': 2,
       });
       final converter = _PagedPdfConverter();
       final player = FakeAudioPlayerService();
+      final cache = _FakeFulltextCache();
       try {
+        if (switched) {
+          await t.pumpWidget(
+            _wrap(
+              prefs,
+              'other',
+              cache: cache,
+              player: player,
+              converter: converter,
+              pdfPageTexts: _pageTexts,
+            ),
+          );
+          await t.pumpAndSettle();
+        }
         await t.pumpWidget(
           _wrap(
             prefs,
             'paged',
-            cache: _FakeFulltextCache(),
+            cache: cache,
             player: player,
             converter: converter,
             pdfPageTexts: _pageTexts,
@@ -351,6 +374,7 @@ void main() {
     // The page is placed by converter-core (EPUB2MP3_CONVERTER_FFI).
     skip: !ConverterCoreJson.available,
   );
+  }
 
   for (final (platform, extension) in [
     (TargetPlatform.linux, 'epub'),
