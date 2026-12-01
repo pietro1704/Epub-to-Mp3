@@ -427,6 +427,7 @@ jobs:
           mise exec -- ruby scripts/test_native_task_wiring.rb
           mise exec -- ruby scripts/test_native_simulator_session.rb
           mise exec -- ruby scripts/test_device_workflow_entrypoint.rb
+          mise exec -- ruby scripts/test_fetch_onnxruntime_macos_download.rb
       - name: Type-check inherited-lease adapter without launching it
         if: matrix.arch == 'arm64' && inputs.native_host_tests == true
         run: mise exec -- ruby scripts/native_job.rb build -- xcrun swiftc -typecheck scripts/ios_simulator_smoke.swift
