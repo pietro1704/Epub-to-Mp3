@@ -42,10 +42,13 @@ final class FullPlayerFittingTests: XCTestCase {
         assertFits(content, in: host)
         let title = content.titleLabel.convert(content.titleLabel.bounds, to: host)
         let progress = content.slider.convert(content.slider.bounds, to: host)
-        // Only the cover stays on the left; the title sits above the controls.
+        // This size is borderline: the title goes above the controls when it fits there (cover alone on the
+        // left, covered at 844x390 by ExpandedPlayerTransportTests), otherwise it stays beside them.
+        // Neither arrangement may overlap the controls.
         let cover = content.coverContainer.convert(content.coverContainer.bounds, to: host)
-        XCTAssertLessThanOrEqual(cover.maxX, title.minX)
-        XCTAssertLessThanOrEqual(title.maxY, progress.minY)
+        let beside = title.maxX <= progress.minX
+        let above = cover.maxX <= title.minX && title.maxY <= progress.minY
+        XCTAssertTrue(beside || above, "title \(title), progress \(progress), cover \(cover), layout \(content.layoutView.frame)")
     }
 
     func testAccessibilityTextStillFitsBothOrientationsAndRetainsFullMetadata() {
