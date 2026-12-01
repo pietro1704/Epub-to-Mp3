@@ -267,6 +267,16 @@ class MiniPlayerBar extends ConsumerWidget {
                       '${t?.seekForwardInterval ?? 'Skip forward'} ${player.seekForwardSeconds} s',
                 ),
 
+                if (ref.watch(readerNarrationPairedProvider) == false ||
+                    ref.watch(readerLeftPlayingChapterProvider))
+                  IconButton(
+                    key: const ValueKey('miniPlayer.resumeFollow'),
+                    tooltip: t?.backToFollowing ?? 'Back to following',
+                    onPressed: () =>
+                        ref.read(readerPairRequestProvider.notifier).state++,
+                    icon: const Icon(Icons.replay_rounded),
+                  ),
+
                 // Speed picker — compact label
                 PopupMenuButton<double>(
                   onSelected: (v) => player.setSpeed(v),

@@ -1,4 +1,5 @@
 import '../models/reader_listening_position.dart';
+import '../services/reader/narration_pairing.dart';
 import '../services/reader/pdf_reading_audio_map.dart';
 
 import 'dart:async';
@@ -213,6 +214,8 @@ class PdfReaderScreen extends StatefulWidget {
     this.onListeningPosition,
     this.followNarration,
     this.narrationPairRequest,
+    this.onPairedChanged,
+    this.onChromeVisibility,
     this.pausedAudio,
     this.resumeAudio,
     this.playingAudio,
@@ -258,6 +261,10 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// Reads the latest request with each position, even if the seek reports before a rebuild.
   final int Function()? narrationPairRequest;
+
+  /// Whether the page shows the narration; false while following is paused.
+  final ValueChanged<bool>? onPairedChanged;
+  final ValueChanged<bool>? onChromeVisibility;
 
   /// The book's paused audio, if any; with [resumeAudio] it drives the play choice.
   final Future<PdfPausedAudio?> Function()? pausedAudio;
@@ -379,16 +386,49 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       _controller.invalidate();
     }
     if (page == null) return;
-    final pairRequest = widget.narrationPairRequest?.call();
-    final rePair =
-        pairRequest != null && pairRequest != _lastNarrationPairRequest;
-    _lastNarrationPairRequest = pairRequest;
-    // A manual turn stays in place while audio remains on the same page, until an explicit jump.
-    if (!rePair && page == _narratedPage) return;
+    // Off the page that was narrated: the reader turned it, and stays there.
+    if (_narratedPage != null && _page - 1 != _narratedPage) {
+      _pairing.suspendAfterManualTurn();
+    }
+    final rePair = _takePairRequest();
+    if (rePair) _pairing.resume();
+    final moved = page != _narratedPage;
     _narratedPage = page;
-    if (page + 1 == _page) return;
+    final target = _pairing.targetPage(
+      shown: _page - 1,
+      narrated: page,
+      follow: moved || rePair,
+    );
+    if (target != null) _showNarratedPage(target);
+    _publishPairing();
+  }
+
+  final _pairing = NarrationPairing();
+  bool? _publishedPairing;
+
+  bool _takePairRequest() {
+    final request = widget.narrationPairRequest?.call();
+    if (request == null || request == _lastNarrationPairRequest) return false;
+    _lastNarrationPairRequest = request;
+    return true;
+  }
+
+  void _showNarratedPage(int page) {
     _pageChanged(page + 1);
     unawaited(_goToPage(page + 1));
+  }
+
+  void _publishPairing() {
+    final narrated = _narratedPage;
+    if (narrated == null) return;
+    final paired = narrated == _page - 1;
+    if (paired == _publishedPairing) return;
+    _publishedPairing = paired;
+    // A page change can arrive while the viewer is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onPairedChanged?.call(paired);
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   PdfHighlight? _shown;
@@ -869,6 +909,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     setState(() => _page = page);
     unawaited(_pages.savePage(widget.bookId, page));
     _reportPosition();
+    _publishPairing();
   }
 
   void _reportPosition() {
@@ -878,6 +919,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     widget.onListeningPosition?.call(
       ReaderListeningPosition(here.chapterPosition, here.scalarOffset),
     );
+  }
+
+  void _setChrome(bool visible) {
+    setState(() => _chromeVisible = visible);
+    widget.onChromeVisibility?.call(visible);
   }
 
   Widget _viewer() {
@@ -928,6 +974,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   @override
   void didUpdateWidget(PdfReaderScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Asked back while the audio is paused: no position will arrive to do it.
+    final narrated = _narratedPage;
+    if (narrated != null && _takePairRequest()) {
+      _pairing.resume();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (narrated != _page - 1) _showNarratedPage(narrated);
+      });
+    }
     if (oldWidget.layout == widget.layout) return;
     // The new layout moves every page; return to the one being read.
     final page = _page;
@@ -1021,7 +1076,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                   ),
                 IconButton(
                   tooltip: 'Hide controls',
-                  onPressed: () => setState(() => _chromeVisible = false),
+                  onPressed: () => _setChrome(false),
                   icon: const Icon(Icons.fullscreen),
                 ),
               ],
@@ -1095,7 +1150,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               right: 12,
               child: FloatingActionButton.small(
                 tooltip: 'Show controls',
-                onPressed: () => setState(() => _chromeVisible = true),
+                onPressed: () => _setChrome(true),
                 child: const Icon(Icons.fullscreen_exit),
               ),
             ),

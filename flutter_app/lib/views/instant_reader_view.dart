@@ -239,13 +239,48 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     if (queue < 0 || queue >= player.chapters.length) return;
     // The audio queue names chapters by their place in the book.
     final playing = player.chapters[queue].index;
-    if (playing == _followedChapter ||
+    if (playing < 0 || playing >= widget.fulltext.chapters.length) return;
+    // The reader opened another chapter by hand: following waits to be asked.
+    if (_followedChapter != null && _currentChapterIndex != _followedChapter) {
+      _publishLeftPlayingChapter(playing != _currentChapterIndex);
+      if (playing != _currentChapterIndex) return;
+      _followedChapter = playing;
+    }
+    _publishLeftPlayingChapter(false);
+    if (playing == _followedChapter) return;
+    _followedChapter = playing;
+    if (playing == _currentChapterIndex) return;
+    setState(() {
+      _currentChapterIndex = playing;
+      _requestedSourceOffset = null;
+      _visibleTextOffset = 0;
+    });
+    _savePosition();
+  }
+
+  void _publishLeftPlayingChapter(bool left) {
+    final away = ref.read(readerLeftPlayingChapterProvider.notifier);
+    if (away.state != left) away.state = left;
+  }
+
+  /// Back to following: the narrated chapter, even with following switched off.
+  void _resumeFollowing() {
+    _followedChapter = null;
+    _publishLeftPlayingChapter(false);
+    final player = widget.player;
+    final index = player?.currentIndexValue;
+    if (player == null || index == null || player.currentBookId != widget.bookId) {
+      return;
+    }
+    final queue = player.chapterIndexForPlayerIndex(index);
+    if (queue < 0 || queue >= player.chapters.length) return;
+    final playing = player.chapters[queue].index;
+    if (playing == _currentChapterIndex ||
         playing < 0 ||
         playing >= widget.fulltext.chapters.length) {
       return;
     }
     _followedChapter = playing;
-    if (playing == _currentChapterIndex) return;
     setState(() {
       _currentChapterIndex = playing;
       _requestedSourceOffset = null;
@@ -442,6 +477,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(readerPairRequestProvider, (_, _) => _resumeFollowing());
     // A request raised while this reader is already open for the same book.
     ref.listen(
       readerPlaybackJumpProvider,

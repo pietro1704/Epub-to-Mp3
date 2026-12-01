@@ -43,6 +43,8 @@ final readerPlaybackJumpProvider =
 final readerNarrationPairedProvider = StateProvider<bool?>((ref) => null);
 
 /// Bumped to ask the reader to go back to the narrated page and follow it again.
+/// The reader was taken to another chapter than the one being narrated.
+final readerLeftPlayingChapterProvider = StateProvider<bool>((ref) => false);
 final readerPairRequestProvider = StateProvider<int>((ref) => 0);
 
 /// Reader tools that can sit beside the overflow menu (Apple `ReaderTool`).

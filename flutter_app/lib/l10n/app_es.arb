@@ -244,6 +244,7 @@
   "readerNarrationModel": "Modelo de narración",
   "readerFootnotes": "Notas al pie",
   "openReaderAtPlayback": "Abrir en el lector",
+  "backToFollowing": "Volver al seguimiento",
   "goToNarratedPage": "Ir a la lectura",
   "readerAppearance": "Apariencia del texto",
   "readerPlayFromHere": "Reproducir desde aquí",

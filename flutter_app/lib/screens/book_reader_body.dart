@@ -135,6 +135,10 @@ class _BookReaderBody extends ConsumerWidget {
           () => ref.read(localFulltextCacheProvider).read(bookId),
         ),
         narrationPairRequest: () => ref.read(readerPairRequestProvider),
+        onPairedChanged: (paired) =>
+            ref.read(readerNarrationPairedProvider.notifier).state = paired,
+        onChromeVisibility: (visible) =>
+            ref.read(readerChromeVisibleProvider.notifier).state = visible,
       );
     }
 

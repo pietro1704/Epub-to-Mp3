@@ -249,6 +249,7 @@
   "readerNarrationModel": "Narration model",
   "readerFootnotes": "Footnotes",
   "openReaderAtPlayback": "Open in reader",
+  "backToFollowing": "Back to following",
   "goToNarratedPage": "Go to reading",
   "readerAppearance": "Text appearance",
   "readerPlayFromHere": "Play from here",

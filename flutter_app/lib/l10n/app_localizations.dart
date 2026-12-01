@@ -1312,6 +1312,12 @@ abstract class AppLocalizations {
   /// **'Open in reader'**
   String get openReaderAtPlayback;
 
+  /// No description provided for @backToFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to following'**
+  String get backToFollowing;
+
   /// No description provided for @goToNarratedPage.
   ///
   /// In en, this message translates to:
