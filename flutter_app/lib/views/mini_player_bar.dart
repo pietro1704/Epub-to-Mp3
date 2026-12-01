@@ -4,6 +4,7 @@
 // Layout: [cover 44x44] [chapter / book] [spacer] [play/pause] [skip +15s].
 // Tap opens FullPlayerSheet. Hidden when nothing is playing.
 
+import '../design_system/player_adaptive_layout.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/cover_decoder.dart';
 
@@ -347,7 +348,8 @@ class MiniPlayerBar extends ConsumerWidget {
     String? bookId,
   ) {
     final size = MediaQuery.sizeOf(context);
-    if (size.width >= 720) {
+    final phoneLandscape = PlayerAdaptiveLayout.isPhoneLandscape(size);
+    if (size.width >= 720 && !phoneLandscape) {
       showDialog<void>(
         context: context,
         builder: (_) => Dialog(
@@ -371,6 +373,8 @@ class MiniPlayerBar extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      // The default sheet width would squeeze the two landscape columns.
+      constraints: phoneLandscape ? BoxConstraints(maxWidth: size.width) : null,
       builder: (_) => DraggableScrollableSheet(
         initialChildSize: 0.92,
         minChildSize: 0.5,

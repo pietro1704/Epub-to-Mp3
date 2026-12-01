@@ -1,3 +1,4 @@
+import '../design_system/marquee_title.dart';
 import '../design_system/player_adaptive_layout.dart';
 
 import 'dart:async';
@@ -166,46 +167,11 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
               children: [
                 Flexible(child: _coverHero(context)),
                 const SizedBox(height: 12),
-                if (widget.bookTitle != null)
-                  Text(
-                    widget.bookTitle!,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                if (widget.author != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.author!,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: Theme.of(context).hintColor),
-                    maxLines: 1,
-                  ),
-                ],
-                // Real chapter name from player queue
-                StreamBuilder<int?>(
-                  stream: widget.player.currentIndex,
-                  builder: (context, snap) {
-                    final label = _currentChapterLabel();
-                    if (label.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).hintColor
-                              .withValues(alpha: 0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                      ),
-                    );
-                  },
-                ),
+                _titles(context),
               ],
             ),
+            landscapeCover: _coverHero(context),
+            landscapeTitles: _titles(context, singleLine: true),
             controls: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -229,6 +195,55 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _titles(BuildContext context, {bool singleLine = false}) {
+    final titleStyle = Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(fontWeight: FontWeight.bold);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.bookTitle != null)
+          singleLine
+              ? MarqueeTitle(widget.bookTitle!, style: titleStyle)
+              : Text(
+                  widget.bookTitle!,
+                  style: titleStyle,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+        if (widget.author != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            widget.author!,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).hintColor),
+            maxLines: 1,
+          ),
+        ],
+        // Real chapter name from player queue
+        StreamBuilder<int?>(
+          stream: widget.player.currentIndex,
+          builder: (context, snap) {
+            final label = _currentChapterLabel();
+            if (label.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).hintColor
+                      .withValues(alpha: 0.7),
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
