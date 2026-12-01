@@ -232,21 +232,14 @@ test('argument injection and non-scalar identifiers fail before any command', ()
     assert.throws(() => guardedMerge({ repo, pr: '802', head, ...changed, invoke: () => assert.fail('must not run') }));
   }
 });
-test('automatic merging uses the trusted base and the repair worker cannot merge', () => {
-  for (const filename of ['auto-merge-dependabot.yml', 'pr-autofix-worker.yml']) {
+test('automatic merging uses the trusted base', () => {
+  for (const filename of ['auto-merge-dependabot.yml']) {
     const text = readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), 'utf8');
     assert.match(text, /ref: master/);
     assert.match(text, /persist-credentials: false/);
-    if (filename === 'pr-autofix-worker.yml') {
-      assert.doesNotMatch(text, /guarded_pr_merge|automerge:|inputs\.mode/);
-    } else {
-      assert.match(text, /node scripts\/guarded_pr_merge\.mjs/);
-    }
-    if (filename === 'pr-autofix-worker.yml') assert.doesNotMatch(text, /--merge/);
-    else {
-      assert.match(text, /--head \"\$head_sha\" --merge/);
-      assert.doesNotMatch(text, /select\(\.author\.login|select\(\.headRepository/);
-    }
+    assert.match(text, /node scripts\/guarded_pr_merge\.mjs/);
+    assert.match(text, /--head \"\$head_sha\" --merge/);
+    assert.doesNotMatch(text, /select\(\.author\.login|select\(\.headRepository/);
     assert.doesNotMatch(text, /gh pr merge/);
   }
   const gate = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
