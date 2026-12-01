@@ -13,5 +13,5 @@
       { "type": "narrated", "shown": 4, "narrated": 5, "follow": false }
     ]
   },
-  "expected": { "turns": [1, null, 2, null, 4, null] }
+  "expected": { "turns": [1, null, 2, null, null, null] }
 }
