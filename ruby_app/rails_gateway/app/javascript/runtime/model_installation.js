@@ -92,9 +92,13 @@ export async function removeArtifacts(model, directory) {
   for (const { name } of browserArtifacts(model)) await remove(directory, name)
 }
 
+/** Tells the page that a model started or finished installing, or was removed. */
+const announce = () => globalThis.document?.dispatchEvent(new Event("model-installation:changed"))
+
 /** Shares the install lock, so a removal never interleaves with a download. */
 export function removeModel(model) {
   return navigator.locks.request("ebook-tts:install-model", async () => removeArtifacts(model, await openModels(true)))
+    .finally(announce)
 }
 
 let active
@@ -113,7 +117,8 @@ export function installModel(modelId) {
     const model = catalog.models.find(candidate => candidate.id === modelId)
     await installArtifacts(model, await openModels(true))
   }
-  const promise = navigator.locks.request("ebook-tts:install-model", install).finally(() => { active = undefined })
+  const promise = navigator.locks.request("ebook-tts:install-model", install).finally(() => { active = undefined; announce() })
   active = { modelId, promise }
+  announce()
   return promise
 }

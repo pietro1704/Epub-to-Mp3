@@ -1,19 +1,31 @@
 import { Controller } from "@hotwired/stimulus"
+import { loadTtsCatalog } from "runtime/converter_runtime"
+import { convertReadiness } from "runtime/convert_readiness"
+import { installedModel, pendingModelInstallation } from "runtime/model_installation"
 import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
-  static targets = ["files", "folder", "list", "row", "empty", "count", "error", "submit", "chapters", "language"]
+  static targets = ["files", "folder", "list", "row", "empty", "count", "error", "submit", "chapters", "language", "readiness", "reason", "install"]
   static outlets = [ "narration-policy" ]
   static values = {
     uploading: String, ready: String, failed: String, idle: String, busy: String, missing: String,
     oversized: String, unsupported: String, sampleFailed: String, skippedOne: String, skippedOther: String,
+    preparing: String, notInstalled: String,
   }
 
   connect() {
     this.convertRequest = ({ detail }) => { detail.started = this.convertBook(detail.bookId) }
     document.addEventListener("reader:convert", this.convertRequest)
-    this.unsubscribe = bookQueue.subscribe((books) => this.render(books))
+    // The test page converts with a fixture synthesis, which needs no model files.
+    this.gated = !document.querySelector('meta[name="conversion-test-fixture"]')
+    this.installedModels = new Map()
+    this.modelsChanged = () => { this.installedModels.clear(); this.refreshReadiness() }
+    this.choicesChanged = () => queueMicrotask(() => this.refreshReadiness())
+    document.addEventListener("model-installation:changed", this.modelsChanged)
+    window.addEventListener("focus", this.modelsChanged)
+    for (const type of [ "change", "models:chosen", "narration-policy:rendered" ]) this.element.addEventListener(type, this.choicesChanged)
+    this.unsubscribe = bookQueue.subscribe((books) => { this.render(books); this.refreshReadiness() })
     conversionWorkspace().then((workspace) => {
       if (!this.element.isConnected) return
       this.workspace = workspace
@@ -22,6 +34,10 @@ export default class extends Controller {
   }
   disconnect() {
     document.removeEventListener("reader:convert", this.convertRequest)
+    document.removeEventListener("model-installation:changed", this.modelsChanged)
+    window.removeEventListener("focus", this.modelsChanged)
+    for (const type of [ "change", "models:chosen", "narration-policy:rendered" ]) this.element.removeEventListener(type, this.choicesChanged)
+    this.checking = null
     this.unsubscribe?.()
     this.unsubscribeWorkspace?.()
   }
@@ -89,6 +105,8 @@ export default class extends Controller {
 
   async submit(event) {
     event.preventDefault()
+    if (this.blocked) return
+    this.submitting = true
     this.submitTarget.disabled = true
     this.submitTarget.textContent = this.busyValue
     this.showError("")
@@ -98,9 +116,64 @@ export default class extends Controller {
       this.showError(books.length ? "" : this.missingValue)
       if (books.length) this.start(books, await conversionWorkspace())
     } finally {
-      this.submitTarget.disabled = false
+      this.submitting = false
+      this.submitTarget.disabled = this.blocked
       this.submitTarget.textContent = this.idleValue
     }
+  }
+
+  /** Keeps Convert disabled, with the reason, until the chosen voices can produce MP3. */
+  async refreshReadiness() {
+    if (!this.gated) return
+    const checking = this.checking = {}
+    if (this.blocked === undefined) this.showReadiness({ state: "preparing" })
+    let readiness
+    try {
+      const catalog = await loadTtsCatalog(true)
+      const language = this.languageTarget.value
+      const books = bookQueue.snapshot().filter(book => book.status === "ready")
+      const choices = (books.length ? books : [ undefined ]).map(book => this.hasNarrationPolicyOutlet
+        ? this.narrationPolicyOutlet.capture(language === "auto" ? book?.document?.language : language) : undefined)
+      readiness = await convertReadiness(choices.filter(Boolean), {
+        catalog, pendingInstallation: pendingModelInstallation, installed: model => this.isInstalled(model),
+      })
+    } catch (error) {
+      // Without a catalog or storage check, the converter reports its own reason.
+      console.error(error)
+      readiness = { state: "ready" }
+    }
+    if (this.checking === checking) this.showReadiness(readiness)
+  }
+
+  /** Hashing a model is expensive; the answer holds until a model changes. */
+  isInstalled(model) {
+    if (!this.installedModels.has(model.id)) this.installedModels.set(model.id, installedModel(model).catch(() => false))
+    return this.installedModels.get(model.id)
+  }
+
+  showReadiness({ state, modelId }) {
+    this.blocked = state !== "ready"
+    this.missingModel = modelId
+    this.submitTarget.disabled = this.blocked || Boolean(this.submitting)
+    this.readinessTarget.hidden = !this.blocked
+    this.reasonTarget.textContent = !this.blocked ? ""
+      : state === "missing" ? this.notInstalledValue.replace("{model}", modelId) : this.preparingValue
+    this.installTarget.hidden = state !== "missing"
+  }
+
+  /** Leads to the explicit install control; nothing is downloaded here. */
+  showInstall() {
+    const details = this.element.querySelector('[data-controller~="model-install"]')
+    if (!details) return
+    details.open = true
+    const select = details.querySelector("select")
+    if (Array.from(select.options).some(option => option.value === this.missingModel)) {
+      select.value = this.missingModel
+      select.dispatchEvent(new Event("change", { bubbles: true }))
+    }
+    const button = details.querySelector("button")
+    button.scrollIntoView({ block: "center" })
+    ;(button.disabled ? select : button).focus()
   }
 
   /** Converts one book for a listener, whole, so that any requested chapter is included. */
