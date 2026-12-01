@@ -17,6 +17,10 @@ Apple clients use native Swift (UIKit/AppKit) and embedded Rust
 progress, cancellation and artifacts. CLI, web and Flutter use Rust binaries,
 WASM or bindings. The legacy Python application and Python host tooling were
 removed; host scripts are Ruby. Shared conversion behavior belongs in Rust first.
+Shared state that more than one view or client shows (chapter download/conversion
+state, reading position, follow mode, playback time) also lives in `converter-core`
+first; Swift, Flutter and web only render it. A client that needs such state before
+Rust has it opens the Rust change first instead of keeping its own copy.
 
 iOS/macOS lead product development. Android/tablet and Linux/Windows (Flutter)
 must match Apple behavior and UI, each presented with its own platform's
