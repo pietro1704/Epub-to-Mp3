@@ -81,7 +81,7 @@ final class ReaderOpeningImagePageTests: XCTestCase {
     func testGoingBackToTheOpeningImageKeepsOnePageAndTapsTurnPages() throws {
         let harness = try NativeReaderTestHarness(chapters: [
             .init(index: 1, name: "Cover", text: "Plate", html: "<html><body><p class=\"plate\"><img src=\"\(pictureURI())\" alt=\"\"/></p></body></html>",
-                  css: ".plate { margin: 3em 0; }", charCount: nil, segments: nil),
+                  css: ".plate { margin: 6em 0; }", charCount: nil, segments: nil),
             NativeReaderTestHarness.chapter(String(repeating: "Synthetic prose line. ", count: 300), index: 2),
         ])
         harness.installTeardown(in: self)
