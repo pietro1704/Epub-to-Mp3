@@ -59,13 +59,19 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         setState(() => _isConverting = false);
         return;
       }
-      // The viewer had no narration map to report its page with before this parse.
-      _readerListeningPosition ??= await _pdfPagePosition();
-      if (!mounted || !_isCurrentConversion(generation)) return;
     }
     final ft = _fulltext;
     if (ft == null || ft.chapters.isEmpty) return;
     if (mounted) setState(() => _isConverting = true);
+
+    // The viewer reports no page until it has the narration text, however that text was
+    // parsed. Not stored: a later Play must read the page shown then.
+    var shown = _readerListeningPosition;
+    if (shown == null && _isPdfBook) {
+      final generation = _localConversionGeneration;
+      shown = await _pdfPagePosition();
+      if (!mounted || !_isCurrentConversion(generation)) return;
+    }
 
     if (!kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
@@ -79,7 +85,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
           ?.chapter;
       final readerPosition =
           ref.read(embeddedConverterProvider) is PositionedChapterConverter
-          ? _readerListeningPosition
+          ? shown
           : null;
       await _startLocalConversion(
         readerPosition: readerPosition,
@@ -89,7 +95,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
                 // A converter that cannot start inside a chapter (Android) still starts at the
                 // chapter the reader shows (its last published position, else the chapter it
                 // last displayed); the saved listening only applies without a reader.
-                ? _readerListeningPosition?.chapterIndex ??
+                ? shown?.chapterIndex ??
                       ref
                           .read(sharedPrefsProvider)
                           .getInt('readPos_ch_${widget.bookId}') ??
