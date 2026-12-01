@@ -80,6 +80,27 @@ Map<String, Style> bySpecificity(Map<String, Style> styles) {
   return {for (final e in entries) e.key: e.value};
 }
 
+/// flutter_html tests every rule against every node of the chapter, and a book-wide
+/// sheet holds mostly rules for other chapters: those naming a class or id that this
+/// one lacks are dropped.
+Map<String, Style> rulesInUse(Map<String, Style> styles, String html) {
+  final fragment = html_parser.parseFragment(html);
+  final present = <String>{
+    for (final element in fragment.querySelectorAll('[class]'))
+      for (final name in element.classes) '.$name',
+    for (final element in fragment.querySelectorAll('[id]')) '#${element.id}',
+  };
+  // Attributes, `:not()` and escapes can hold names the chapter need not have.
+  final opaque = RegExp(r'[\[(\\]');
+  final named = RegExp(r'[.#][^\s.#:>+~,*]+');
+  return {
+    for (final MapEntry(:key, :value) in styles.entries)
+      if (opaque.hasMatch(key) ||
+          named.allMatches(key).every((m) => present.contains(m[0])))
+        key: value,
+  };
+}
+
 /// The reader fonts have no small-cap glyphs and flutter_html does not inherit `text-transform`,
 /// so text under a `font-variant: small-caps` rule becomes capitals, lowercase ones at 80%
 /// (as the Apple reader does).
@@ -562,11 +583,10 @@ class ReaderHtmlChapterContent extends StatelessWidget {
         : _bookRules(smallCapsHtml, rawCss);
     final sourceStyles = bookCss == null
         ? <String, Style>{}
-        : Style.fromCss(bookCss, null);
+        : rulesInUse(Style.fromCss(bookCss, null), pageHtml);
     return Html(
-      data: bookCss == null
-          ? svgPicturesAsImages(tablesAsBlocks(pageHtml))
-          : '<style>$bookCss</style>${svgPicturesAsImages(tablesAsBlocks(pageHtml))}',
+      // The rules go once, in `style`: a `<style>` block would apply them all again.
+      data: svgPicturesAsImages(tablesAsBlocks(pageHtml)),
       // Not onLinkTap: flutter_html then keeps `#id` links and scrolls by itself,
       // past the page boundaries and the link preview.
       onAnchorTap: (url, _, _) => onLinkTap?.call(url),
