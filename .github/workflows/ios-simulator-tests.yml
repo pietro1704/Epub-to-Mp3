@@ -125,6 +125,8 @@ jobs:
           # Quarantine: skip listed flaky tests until their deadline; an expired entry fails the job.
           skip=()
           today="$(date -u +%F)"
+          quarantine=../../.github/ci-quarantine.txt
+          [ -f "$quarantine" ] || quarantine=/dev/null
           while read -r test_id deadline _; do
             case "$test_id" in ''|'#'*) continue ;; esac
             if [[ "$deadline" < "$today" ]]; then
@@ -133,7 +135,7 @@ jobs:
             fi
             echo "::warning::Quarantined until $deadline: $test_id"
             skip+=("-skip-testing:$test_id")
-          done < ../../.github/ci-quarantine.txt
+          done < "$quarantine"
           report=../../.reports/ios-simulator
           set -o pipefail
           xctestrun="$(find .build/ios-sim/Build/Products -name '*.xctestrun' | head -n 1)"
