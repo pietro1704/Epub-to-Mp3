@@ -401,9 +401,7 @@ final class FullPlayerScreenController: UIViewController {
                     self.requestAudioDownload(snapshot: snapshot, chapterIndex: nil)
                 },
                 onCancelDownloads: { Task { await AudiobookDownloads.shared.cancel(jobId: snapshot.jobId) } },
-                onClearDownloads: { Task { await AudiobookDownloads.shared.clearDownloads(snapshot: snapshot) } },
-                onRetryFailed: nil,
-                onExport: nil
+                onClearDownloads: { Task { await AudiobookDownloads.shared.clearDownloads(snapshot: snapshot) } }
             )
         )
         if let sheet = controller.sheetPresentationController {

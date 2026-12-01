@@ -96,29 +96,6 @@ final class TocScreenControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testExportAffordanceAppearsInTheSharedTocMenu() {
-        let controller = TocScreenController(
-            fulltext: nil,
-            snapshot: snapshot(),
-            currentChapterIndex: -1,
-            readingChapterIndex: nil,
-            onJump: { _ in },
-            onDownload: nil,
-            onDownloadAll: nil,
-            onCancelDownloads: nil,
-            onClearDownloads: nil,
-            onExport: {}
-        )
-
-        controller.loadViewIfNeeded()
-        let actions = controller.navigationItem.leftBarButtonItem?.menu?.children.compactMap {
-            $0 as? UIAction
-        } ?? []
-
-        XCTAssertTrue(actions.contains { $0.title == L10n.string("player.exportAudio") })
-    }
-
-    @MainActor
     func testEmbeddedTocReleasesItsNotificationObservers() async {
         weak var releasedController: TocScreenController?
 
