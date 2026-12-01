@@ -1,5 +1,6 @@
 //! Keeps the reader paired with the narration. A manual page turn suspends
-//! following until the narrated page is shown again or the reader asks for it.
+//! following until the reader asks for it; the narrated page showing again
+//! does not resume it.
 
 #[derive(Debug, Default)]
 pub struct NarrationPairing {
@@ -23,7 +24,6 @@ impl NarrationPairing {
     pub fn target_page(&mut self, shown: u32, narrated: Option<u32>, follow: bool) -> Option<u32> {
         let narrated = narrated?;
         if narrated == shown {
-            self.suspended = false;
             return None;
         }
         (follow && !self.suspended).then_some(narrated)
