@@ -7,7 +7,20 @@ final class ReaderChapterDownloads {
     var onBusyChange: ((Bool) -> Void)?
     /// A failure to show, as title and message.
     var onError: ((String, String) -> Void)?
+    /// The current request moved to another chapter or one chapter failed.
+    var onProgressChange: (() -> Void)?
     var isBusy: Bool { task != nil }
+    /// Chapters being prepared or that failed in the current or last request.
+    private(set) var chapterStates: [Int: LocalAudioArtifactStore.ArtifactState] = [:]
+    private var requestedCount = 0
+    private var handledCount = 0
+    /// What the contents show while a request runs, with a count when it has several chapters.
+    var statusText: String? {
+        guard isBusy else { return nil }
+        return requestedCount > 1
+            ? L10n.string("toc.audioPreparingProgress", min(handledCount + 1, requestedCount), requestedCount)
+            : L10n.string("toc.audioPreparing")
+    }
     var bookID: String { book.id }
     private let book: BookEntity
     private let library: LibraryStore
@@ -27,6 +40,9 @@ final class ReaderChapterDownloads {
         guard task == nil, activeRemovals == 0 else { return }
         let chapters = Set(indices.filter { $0 >= 0 }).sorted()
         guard !chapters.isEmpty else { return }
+        chapterStates = [:]
+        requestedCount = chapters.count
+        handledCount = 0
         task = Task {
             defer {
                 task = nil
@@ -39,32 +55,35 @@ final class ReaderChapterDownloads {
                 // The book's language decides the narration (cached analysis), like a listening request.
                 let options = try await LanguageModelPlayback.conversionOptions(
                     for: book, settings: settings, dependencies: .live(library: library))
+                var firstFailure: Error?
                 for index in chapters {
                     try Task.checkCancellation()
                     guard library.books.contains(where: { $0.id == book.id }) else { return }
-                    if try await keepLocalChapter(index) { continue }
-                    guard let position = Int32(exactly: index) else { throw CocoaError(.fileReadCorruptFile) }
-                    if bookURL == nil {
-                        let file = try await library.openBookFileAsync(id: book.id)
-                        bookURL = file
-                        hasSecurityScope = file.startAccessingSecurityScopedResource()
+                    setState(.generating, chapter: index)
+                    do {
+                        if try await !keepLocalChapter(index) {
+                            guard let position = Int32(exactly: index) else { throw CocoaError(.fileReadCorruptFile) }
+                            if bookURL == nil {
+                                let file = try await library.openBookFileAsync(id: book.id)
+                                bookURL = file
+                                hasSecurityScope = file.startAccessingSecurityScopedResource()
+                            }
+                            guard let bookURL else { throw CocoaError(.fileNoSuchFile) }
+                            try await convert(position, bookURL: bookURL, options: options)
+                        }
+                        handledCount += 1
+                        setState(nil, chapter: index)
+                    } catch {
+                        // Only a cancelled request stops here: one bad chapter must not stop the ones after it.
+                        if error is CancellationError || Task.isCancelled { throw CancellationError() }
+                        firstFailure = firstFailure ?? error
+                        handledCount += 1
+                        setState(.failed, chapter: index)
                     }
-                    guard let bookURL else { throw CocoaError(.fileNoSuchFile) }
-                    let control = try RustConversionCoordinator.makePlaybackControl()
-                    let result = try await withTaskCancellationHandler {
-                        try await RustConversionCoordinator.executeStreaming(
-                            bookURL: bookURL, jobID: UUID().uuidString, chapterStart: position,
-                            chapterEnd: position, control: control, options: options,
-                            onProgress: nil, onChapterCompleted: nil, onAudioChunk: nil)
-                    } onCancel: { control.cancel() }
-                    try Task.checkCancellation()
-                    guard library.books.contains(where: { $0.id == book.id }),
-                          let chapter = try result.snapshot().playableChapters.first(where: { $0.index == index }),
-                          let source = chapter.downloadUrl.flatMap({ AudiobookChapterTransfer.resolve(path: $0, base: nil) }),
-                          source.isFileURL else { throw CocoaError(.fileReadCorruptFile) }
-                    try await keep(source, chapter: chapter)
                 }
+                if let firstFailure { report(firstFailure) }
             } catch is CancellationError {
+                chapterStates = chapterStates.filter { $0.value == .failed }
                 return
             } catch {
                 guard !Task.isCancelled else { return }
@@ -72,6 +91,28 @@ final class ReaderChapterDownloads {
             }
         }
         onBusyChange?(true)
+    }
+
+    private func setState(_ state: LocalAudioArtifactStore.ArtifactState?, chapter: Int) {
+        chapterStates[chapter] = state
+        onProgressChange?()
+    }
+
+    private func convert(_ position: Int32, bookURL: URL, options: ConversionOptions) async throws {
+        let index = Int(position)
+        let control = try RustConversionCoordinator.makePlaybackControl()
+        let result = try await withTaskCancellationHandler {
+            try await RustConversionCoordinator.executeStreaming(
+                bookURL: bookURL, jobID: UUID().uuidString, chapterStart: position,
+                chapterEnd: position, control: control, options: options,
+                onProgress: nil, onChapterCompleted: nil, onAudioChunk: nil)
+        } onCancel: { control.cancel() }
+        try Task.checkCancellation()
+        guard library.books.contains(where: { $0.id == book.id }),
+              let chapter = try result.snapshot().playableChapters.first(where: { $0.index == index }),
+              let source = chapter.downloadUrl.flatMap({ AudiobookChapterTransfer.resolve(path: $0, base: nil) }),
+              source.isFileURL else { throw CocoaError(.fileReadCorruptFile) }
+        try await keep(source, chapter: chapter)
     }
 
     private func keepLocalChapter(_ index: Int) async throws -> Bool {

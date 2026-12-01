@@ -333,11 +333,20 @@ final class TocScreenController: UITableViewController {
             }
             guard !Task.isCancelled, let self, self.snapshot.jobId == snapshot.jobId else { return }
             self.locallyDownloaded = downloaded
-            self.localArtifactStates = [:]
-            self.configureMoreMenu()
-            if let visibleRows = self.tableView.indexPathsForVisibleRows, !visibleRows.isEmpty {
-                self.tableView.reconfigureRows(at: visibleRows)
-            }
+            self.reloadDownloadState()
+        }
+    }
+
+    /// Which chapters the running download is preparing, or could not prepare.
+    func showDownloadStates(_ states: [Int: LocalAudioArtifactStore.ArtifactState]) {
+        localArtifactStates = states
+        reloadDownloadState()
+    }
+
+    private func reloadDownloadState() {
+        configureMoreMenu()
+        if let visibleRows = tableView.indexPathsForVisibleRows, !visibleRows.isEmpty {
+            tableView.reconfigureRows(at: visibleRows)
         }
     }
 

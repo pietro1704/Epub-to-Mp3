@@ -106,7 +106,10 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         button.tag = chapter
         button.target = self
         button.action = #selector(toggleChapterDownload(_:))
-        cell.stateLabel.stringValue = isDownloaded ? L10n.string("toc.downloaded") : ""
+        let state = isDownloaded ? nil : downloads?.chapterStates[chapter]
+        button.isEnabled = state != .generating
+        cell.stateLabel.stringValue = isDownloaded ? L10n.string("toc.downloaded")
+            : (TocChapterPresentation.artifactStatusText(for: state) ?? "")
     }
 
     @objc private func toggleChapterDownload(_ sender: NSButton) {
@@ -175,6 +178,11 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
                 self?.refreshActions()
                 if !busy { self?.refreshDownloaded() }
             }
+            candidate?.onProgressChange = { [weak self] in
+                self?.refreshActions()
+                self?.chaptersTable.reloadData()
+                self?.selectCurrentTOCRow()
+            }
             candidate?.onError = { [weak self] in self?.present(failure: $0, message: $1) }
         }
         if artifactObserver == nil {
@@ -202,7 +210,7 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
 
     private func refreshActions() {
         let busy = downloads?.isBusy == true
-        downloadStatus.stringValue = busy ? L10n.string("toc.audioPreparing") : ""
+        downloadStatus.stringValue = downloads?.statusText ?? ""
         let menu = NSMenu()
         menu.autoenablesItems = false
         // A pull-down shows its first item as the button itself.
