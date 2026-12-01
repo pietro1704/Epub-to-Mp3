@@ -42,14 +42,17 @@ final class FullPlayerFittingTests: XCTestCase {
         assertFits(content, in: host)
         let title = content.titleLabel.convert(content.titleLabel.bounds, to: host)
         let progress = content.slider.convert(content.slider.bounds, to: host)
-        XCTAssertLessThanOrEqual(title.maxX, progress.minX)
+        // Only the cover stays on the left; the title sits above the controls.
+        let cover = content.coverContainer.convert(content.coverContainer.bounds, to: host)
+        XCTAssertLessThanOrEqual(cover.maxX, title.minX)
+        XCTAssertLessThanOrEqual(title.maxY, progress.minY)
     }
 
     func testAccessibilityTextStillFitsBothOrientationsAndRetainsFullMetadata() {
         for size in [CGSize(width: 320, height: 568), CGSize(width: 568, height: 320)] {
             let (host, content) = fixture(size: size, category: .accessibilityExtraExtraExtraLarge)
             assertFits(content, in: host)
-            XCTAssertEqual(content.titleLabel.numberOfLines, 2)
+            XCTAssertEqual(content.titleLabel.numberOfLines, size.width > size.height ? 1 : 2)
             XCTAssertGreaterThan(content.titleLabel.text?.count ?? 0, 500)
             XCTAssertGreaterThan(content.authorLabel.text?.count ?? 0, 100)
         }

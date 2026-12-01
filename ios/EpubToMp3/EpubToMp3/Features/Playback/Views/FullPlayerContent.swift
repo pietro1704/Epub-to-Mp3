@@ -30,11 +30,12 @@ final class MarqueeTitleView: UIView {
     private let label: UILabel
     private var animatedText: String?
     private var animatedWidth: CGFloat = 0
+    private lazy var fittedWidth = label.trailingAnchor.constraint(equalTo: trailingAnchor)
+    private lazy var scrollingWidth = label.widthAnchor.constraint(equalToConstant: 0)
     var isSingleLine = false {
         didSet {
             guard isSingleLine != oldValue else { return }
             label.numberOfLines = isSingleLine ? 1 : 2
-            invalidateIntrinsicContentSize()
             setNeedsLayout()
         }
     }
@@ -44,29 +45,20 @@ final class MarqueeTitleView: UIView {
         super.init(frame: .zero)
         clipsToBounds = true
         addSubview(label)
+        // Constraints size this view, so a new title or text size is measured at the real width.
+        label.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor),
+            fittedWidth,
+        ])
         NotificationCenter.default.addObserver(self, selector: #selector(restart),
             name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func systemLayoutSizeFitting(
-        _ targetSize: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority,
-        verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
-        sizeThatFits(targetSize)
-    }
-
-    override func sizeThatFits(_ size: CGSize) -> CGSize {
-        let width = size.width > 0 ? size.width : .greatestFiniteMagnitude
-        return CGSize(width: size.width, height: ceil(label.sizeThatFits(
-            CGSize(width: width, height: .greatestFiniteMagnitude)).height))
-    }
-
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: UIView.noIntrinsicMetric,
-               height: sizeThatFits(CGSize(width: bounds.width, height: 0)).height)
-    }
 
     @objc private func restart() {
         animatedText = nil
@@ -86,7 +78,8 @@ final class MarqueeTitleView: UIView {
             label.layer.removeAllAnimations()
             animatedText = nil
             label.transform = .identity
-            label.frame = bounds
+            scrollingWidth.isActive = false
+            fittedWidth.isActive = true
             return
         }
         guard animatedText != label.text || animatedWidth != bounds.width else { return }
@@ -94,7 +87,10 @@ final class MarqueeTitleView: UIView {
         animatedWidth = bounds.width
         label.layer.removeAllAnimations()
         label.transform = .identity
-        label.frame = CGRect(x: 0, y: 0, width: natural, height: bounds.height)
+        fittedWidth.isActive = false
+        scrollingWidth.constant = natural
+        scrollingWidth.isActive = true
+        layoutIfNeeded()
         let travel = natural - bounds.width
         UIView.animate(withDuration: TimeInterval(travel / 30), delay: 1.5,
                        options: [.repeat, .autoreverse, .curveLinear, .allowUserInteraction]) {
