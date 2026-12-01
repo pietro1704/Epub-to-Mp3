@@ -465,9 +465,9 @@ module DeviceFarm
     [ok, out.lines.last.to_s.strip]
   end
 
-  # Devices that are a person's own: the test build is removed after each round (the tablet keeps
-  # it, without a launcher icon).
-  PERSONAL_DEVICES = (ENV['DEVICE_FARM_PERSONAL'] || '52008714b40355ad').split(',').freeze
+  # Devices listed in DEVICE_FARM_PERSONAL lose the test build after each round. None by default
+  # (Pietro 2026-12-01): removing it also removed the voices installed in it.
+  PERSONAL_DEVICES = (ENV['DEVICE_FARM_PERSONAL'] || '').split(',').freeze
 
   # Phases a device never runs, by the DEVICE's hardware serial (ro.serialno), never by the address
   # it happens to be attached under (Pietro 2026-11-26: no random touches on the tablet).
