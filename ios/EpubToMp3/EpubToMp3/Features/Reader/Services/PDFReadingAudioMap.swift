@@ -239,7 +239,20 @@ extension PDFReadingAudioMap {
 
     /// The position in `page.string` of the text touched at `point` (page space).
     /// `characterIndex(at:)` drifts from `page.string` line by line; a word's range does not.
-    static func character(at point: CGPoint, on page: PDFPage) -> Int? {
+    /// A finger often lands a few points off the glyphs, so the closest text within reach counts.
+    /// A plain tap passes `reach: [0]`, so tapping beside the text keeps its page and chrome actions.
+    static func character(at point: CGPoint, on page: PDFPage, reach: [CGFloat] = [0, 6, 12]) -> Int? {
+        for distance in reach {
+            for (dx, dy) in [(0, 1), (0, -1), (-1, 0), (1, 0)] as [(CGFloat, CGFloat)] {
+                let near = CGPoint(x: point.x + dx * distance, y: point.y + dy * distance)
+                if let found = glyph(at: near, on: page) { return found }
+                if distance == 0 { break }
+            }
+        }
+        return nil
+    }
+
+    private static func glyph(at point: CGPoint, on page: PDFPage) -> Int? {
         let index = page.characterIndex(at: point)
         guard index != NSNotFound, index >= 0 else { return nil }
         guard let word = page.selectionForWord(at: point), word.numberOfTextRanges(on: page) > 0 else { return index }

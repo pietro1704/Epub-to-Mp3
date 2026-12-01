@@ -220,9 +220,9 @@ final class ReaderPDFPresentation {
         return audioMap.anchor(page: index, character: character)
     }
 
-    func anchor(at point: CGPoint) -> PDFReadingAudioMap.Anchor? {
+    func anchor(at point: CGPoint, reach: [CGFloat] = [0, 6, 12]) -> PDFReadingAudioMap.Anchor? {
         guard let document = view.document, let page = view.page(for: point, nearest: false) else { return nil }
-        guard let character = PDFReadingAudioMap.character(at: view.convert(point, to: page), on: page) else { return nil }
+        guard let character = PDFReadingAudioMap.character(at: view.convert(point, to: page), on: page, reach: reach) else { return nil }
         return audioMap?.anchor(page: document.index(for: page), character: character)
     }
 
@@ -330,7 +330,7 @@ final class ReaderPDFPresentation {
            annotation.action != nil || annotation.type == PDFAnnotationSubtype.link.rawValue {
             return // Let PDFKit handle document links.
         }
-        if let anchor = anchor(at: point) {
+        if let anchor = anchor(at: point, reach: [0]) {
             presentPlaybackActions(at: point, anchor: anchor)
             return
         }

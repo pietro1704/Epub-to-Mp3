@@ -56,6 +56,29 @@ final class PDFPlayFromHereTests: XCTestCase {
         }
     }
 
+    /// A finger lands a few points off the glyphs; the word next to it is still the one meant.
+    func testTouchingJustOffAWordStillStartsAtThatLine() throws {
+        let lines = (1...12).map { "Line \($0) greets Bartholomew by the quiet shore." }
+        let source = try PdfFixture.createMultiPage(pages: [(heading: "Harbour", body: lines.joined(separator: "\n"))])
+        defer { try? FileManager.default.removeItem(at: source) }
+        let document = try XCTUnwrap(PDFDocument(url: source))
+        let page = try XCTUnwrap(document.page(at: 0))
+        let text = try XCTUnwrap(page.string) as NSString
+        let line = text.range(of: "Line 12 greets Bartholomew")
+        let name = text.range(of: "Bartholomew", range: line)
+        let bounds = try XCTUnwrap(page.selection(for: name)).bounds(for: page)
+        let last = text.range(of: "shore.", options: .backwards)
+        let end = try XCTUnwrap(page.selection(for: last)).bounds(for: page)
+
+        // Below the last line and past the end of it: no glyph is under either point.
+        for point in [CGPoint(x: bounds.midX, y: bounds.minY - 5), CGPoint(x: end.maxX + 8, y: end.midY)] {
+            let character = try XCTUnwrap(PDFReadingAudioMap.character(at: point, on: page), "\(point)")
+            XCTAssertTrue(NSLocationInRange(character, NSRange(location: line.location, length: NSMaxRange(last) - line.location)))
+        }
+        // A blank corner far from any text still has no word.
+        XCTAssertNil(PDFReadingAudioMap.character(at: CGPoint(x: end.maxX + 8, y: end.minY - 200), on: page))
+    }
+
     func testAPageThatDoesNotMatchTheNarrationStaysUnavailable() throws {
         let shown = (1...12).map { "Line \($0) belongs to a completely different story." }.joined(separator: "\n")
         let narrated = (1...12).map { "Line \($0) keeps the boat close to the quiet shore." }.joined(separator: "\n")
