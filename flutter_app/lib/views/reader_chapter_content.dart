@@ -567,7 +567,9 @@ class ReaderHtmlChapterContent extends StatelessWidget {
       data: bookCss == null
           ? svgPicturesAsImages(tablesAsBlocks(pageHtml))
           : '<style>$bookCss</style>${svgPicturesAsImages(tablesAsBlocks(pageHtml))}',
-      onLinkTap: (url, _, _) => onLinkTap?.call(url),
+      // Not onLinkTap: flutter_html then keeps `#id` links and scrolls by itself,
+      // past the page boundaries and the link preview.
+      onAnchorTap: (url, _, _) => onLinkTap?.call(url),
       extensions: [
         TagExtension.inline(
           tagsToExtend: {_indentTag},
