@@ -17,6 +17,8 @@ final class PlaybackAudioOutput: ObservableObject {
     }
     @Published private(set) var position: Position?
     private var previous: (item: ObjectIdentifier, seconds: TimeInterval)?
+    /// True while a new item is playing and nothing of it has been confirmed as heard.
+    private(set) var isBetweenItems = false
     private var expiry: Task<Void, Never>?
     private var confirmed: (item: ObjectIdentifier, position: Position)?
 
@@ -53,11 +55,19 @@ final class PlaybackAudioOutput: ObservableObject {
         return readerJob?.jobID == jobID ? readerJob?.bookID : nil
     }
 
-    func sample(item: ObjectIdentifier?, seconds: TimeInterval, isOutputting: Bool, position: Position) {
+    /// `isReady` is false while the item's own timing is still being read.
+    func sample(item: ObjectIdentifier?, seconds: TimeInterval, isOutputting: Bool, position: Position,
+                isReady: Bool = true) {
         guard let item, seconds.isFinite, isOutputting else { clear(); return }
         let advanced = previous.map { $0.item == item && seconds > $0.seconds } ?? false
+        if previous?.item != item { isBetweenItems = true }
         previous = (item, seconds)
-        guard advanced else { expire(); return }
+        guard advanced, isReady else {
+            if !isReady { isBetweenItems = true }
+            expire()
+            return
+        }
+        isBetweenItems = false
         var sampled = position
         sampled.bookID = bookID(for: mountedJobID)
         self.position = sampled
@@ -79,6 +89,7 @@ final class PlaybackAudioOutput: ObservableObject {
 
     func clear() {
         previous = nil
+        isBetweenItems = false
         expire()
     }
 

@@ -164,12 +164,14 @@ final class PlaybackObservation {
         if let chapter = PlaybackResumeStore.sourceChapterIndex(snapshot: snapshot,
             playbackChapters: chapterSession.chapters, queueOffset: currentChapterIndex,
             segmentMode: isSegmentMode, segmentChapterIndex: segments.chapterIndex) {
+            let alignment = speechAlignment.current(item)
             playbackClock.audioOutput.sample(item: item.map(ObjectIdentifier.init), seconds: rawTime,
                 isOutputting: isPlaying && !isSeeking && player.timeControlStatus == .playing
                     && !player.isMuted && player.volume > 0 && item?.status == .readyToPlay,
                 position: .init(chapterIndex: chapter, seconds: positionSeconds, duration: durationSeconds,
                     sentenceID: queueSession.activeSentenceId, itemSeconds: rawTime,
-                    itemDuration: item?.duration.seconds ?? 0, alignment: speechAlignment.current(item)))
+                    itemDuration: item?.duration.seconds ?? 0, alignment: alignment),
+                isReady: !speechAlignment.isReading)
         } else { playbackClock.audioOutput.clear() }
         // Item C — fire a queued proportional seek the first
         // tick after AVPlayer publishes duration. Without this

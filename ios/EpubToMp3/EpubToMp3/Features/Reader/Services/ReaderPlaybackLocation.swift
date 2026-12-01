@@ -15,6 +15,8 @@ struct ReaderPlaybackLocation {
         let state = transport.content
         let audio = player.playbackClock.audioOutput.position ?? player.restingAudioOutput
         let spoken = state.source == .speech ? player.speechOutput.spokenWord : nil
+        // Guessing from the chapter clock here can name another page, at every chunk boundary.
+        guard audio != nil || spoken != nil || !player.playbackClock.audioOutput.isBetweenItems else { return nil }
         let queueChapter = state.chapter
         let base = state.job?.chapterIndexBase == 1 ? 1 : 0
         let reportedIndex = state.streamingChapterIndex ?? audio?.chapterIndex
