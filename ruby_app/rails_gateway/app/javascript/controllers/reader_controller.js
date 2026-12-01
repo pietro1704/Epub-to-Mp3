@@ -1,3 +1,4 @@
+import { audioRevealer } from "runtime/audio_reveal"
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
@@ -227,6 +228,7 @@ export default class extends Controller {
     if (state.phase === "ready" && !state.pdf) this.renderPage(state)
     this.syncPopup(state.modal)
     if (state.phase === "ready") this.showAnchor(state.anchorTarget)
+    if (state.phase === "ready" && !state.pdf) (this.revealAudio ??= audioRevealer())(this.hostTarget.shadowRoot, state.audioReveal)
     if (state.phase === "ready" && this.openedBookId !== state.bookId) {
       this.openedBookId = state.bookId
       if (!state.modal) {

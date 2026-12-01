@@ -416,6 +416,9 @@ export class ReaderSession {
     if (!playback) return
     if (this.state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) this.state.chapterIndex = playback.chapterIndex
     await this.refresh({ audio: true })
+    // A counter: asking again must scroll again.
+    this.state.audioReveal = (this.state.audioReveal ?? 0) + 1
+    this.notify()
   }
 
   /** Playback follows the selected book and its canonical EPUB chapter index. */
