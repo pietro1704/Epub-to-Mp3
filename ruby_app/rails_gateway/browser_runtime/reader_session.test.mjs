@@ -129,7 +129,7 @@ test("previous match starts at the last result after changing chapters", async (
   assert.equal(session.state.pageIndex, 0)
 })
 
-test("manual navigation pauses following until narration changes chapter, without persisting the pause", async () => {
+test("manual navigation pauses following until an explicit action, without persisting the pause", async () => {
   const saved = []
   const session = make({ savePreferences: (prefs) => saved.push(prefs) })
   await session.open(book())
@@ -137,6 +137,7 @@ test("manual navigation pauses following until narration changes chapter, withou
   assert.equal(session.state.chapterIndex, "1")
   await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "first" })
   assert.equal(session.state.pageIndex, 1)
+  assert.equal(session.canResumeFollowing(), false)
   await session.selectChapter("2.1")
   session.setPage(0)
   await session.setPreferences({ ...session.state.preferences, theme: "ink" })
@@ -144,10 +145,26 @@ test("manual navigation pauses following until narration changes chapter, withou
   assert.equal(session.state.chapterIndex, "2.1")
   assert.equal(session.state.pageIndex, 0)
   assert.equal(session.state.followPaused, true)
+  assert.equal(session.canResumeFollowing(), true)
   assert.equal(saved[0].followAudio, true)
+  // The narration moving to another chapter by itself must not pull the reader back.
   await session.followAudio({ bookId: "book", chapterIndex: "2.1", segmentText: "changed" })
+  assert.equal(session.state.followPaused, true)
+  assert.equal(session.state.pageIndex, 0)
+  await session.showAudio()
   assert.equal(session.state.followPaused, false)
-  assert.equal(session.state.pageIndex, 1)
+  assert.equal(session.canResumeFollowing(), false)
+})
+
+test("a jump made in the player resumes following", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "first" })
+  await session.selectChapter("2.1")
+  session.followAgain()
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "next" })
+  assert.equal(session.state.followPaused, false)
+  assert.equal(session.state.chapterIndex, "1")
 })
 
 test("loading errors can retry and empty documents remain distinguishable", async () => {
