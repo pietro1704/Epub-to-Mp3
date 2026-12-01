@@ -33,7 +33,7 @@ test('update is pinned to the inspected head and never merges', () => {
 });
 test('merge workflow refreshes behind pull requests after the guarded merge pass', () => {
   const text = readFileSync(new URL('../.github/workflows/auto-merge-dependabot.yml', import.meta.url), 'utf8');
-  assert.ok(text.indexOf('guarded_pr_merge.mjs') < text.indexOf('node scripts/refresh_behind_pr.mjs'));
+  assert.ok(text.indexOf('guarded_pr_merge.mjs') < text.indexOf('node scripts/merge_queue.mjs --repo "$REPO" --refresh'));
   assert.match(text, /PR_BRANCH_UPDATE_TOKEN:/);
   assert.match(text, /schedule:/);
 });

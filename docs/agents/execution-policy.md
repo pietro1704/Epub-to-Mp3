@@ -444,8 +444,16 @@ exact-head `PR gate` passes. Two PRs that pass separately can still break the
 integrated result; post-merge validation is the check for that, and publishers
 require its validated SHA. So post-merge validation must stay reliable: a red or
 stale validation blocks publication and is fixed before new work piles up on it.
-The merge workflow's refresh of behind PRs only applies if the setting is turned
-back on.
+The merge workflow runs a local queue (`scripts/merge_queue.mjs`; GitHub's native
+queue is unavailable here). Order: P0, then P1, then oldest PR number. Before
+merging a green PR it takes the master commit its passing CI tested
+(`pull_requests[].base.sha` of that workflow run) and the files master changed
+since. If those touch an area the PR also touches (apple: `ios/`, `macos/`; core,
+flutter, web, ci by path; `crates/` and `.github/` count as every area; docs-only
+touch none), it does not merge: it refreshes the branch (`update-branch`) so CI
+reruns on the new base. Otherwise it merges at once. At most one refresh runs per
+pass, and a PR whose `PR gate` is pending blocks further refreshes but not merges
+of non-overlapping green PRs.
 Keep repository auto-merge enabled and the `Merge eligible pull requests`
 workflow active. It uses the trusted master merge helper to verify the current
 head, mergeability and server protection before squash merging. Drafts,
