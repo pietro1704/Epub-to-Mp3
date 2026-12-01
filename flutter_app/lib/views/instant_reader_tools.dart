@@ -388,6 +388,17 @@ extension _InstantReaderTools on _InstantReaderViewState {
                       widget.fulltext,
                       names: overrides,
                     );
+                    // One entry only: of those in the current chapter, the last
+                    // one the reader has reached. A child follows its parents.
+                    final here = rows.indexWhere(
+                      (row) => row.chapterIndex == _currentChapterIndex,
+                    );
+                    final reached = rows.lastIndexWhere(
+                      (row) =>
+                          row.chapterIndex == _currentChapterIndex &&
+                          (row.anchorOffset ?? 0) <= _visibleTextOffset,
+                    );
+                    final current = reached < 0 ? here : reached;
                     return ListView.builder(
                       itemCount: rows.length,
                       itemBuilder: (context, position) {
@@ -419,7 +430,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
                             start: 16.0 + 16 * row.level,
                             end: 16,
                           ),
-                          selected: index == _currentChapterIndex,
+                          selected: position == current,
                           enabled: index != null,
                           title: Text(row.title),
                           trailing: switch (index == null
