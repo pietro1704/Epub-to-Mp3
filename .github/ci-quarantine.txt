@@ -1,0 +1,3 @@
+# Quarantined flaky tests: they are skipped in CI until the deadline, then CI fails until fixed or removed.
+# Format: <TestTarget/Class/testMethod> <YYYY-MM-DD deadline, at most 7 days out> <reason>
+# Add an entry only with a failing-run link in the reason; remove it in the PR that fixes the test.
