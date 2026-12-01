@@ -41,6 +41,9 @@ final class BookOpenScreenController: UIViewController {
             scrollDelegate: interaction, gestureDelegate: interaction)
         textPresentation.applyReaderLayoutMode()
         annotations.installLegacySelectionActions()
+#if DEBUG
+        annotations.installUITestPlayFromHereProbe()
+#endif
         annotations.onPlayFromHere = { [weak self] _, ratio, anchor in
             guard let self else { return }
             self.onSelectionPlaybackRequested?(self.currentReaderChapterIndex, ratio, anchor)

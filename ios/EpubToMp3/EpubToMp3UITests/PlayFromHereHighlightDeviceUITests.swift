@@ -16,7 +16,7 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-uiTestIsolatedSettings", "-uiTestEPUBSeed", epub.base64EncodedString(),
-            "-uiTestResetActiveReader", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-uiTestResetActiveReader", "-uiTestPlayFromHereProbe", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-uiTestReaderLayout", "paginated", "-reader.recentTool.v1", "listen"
         ]
         app.launch()
@@ -34,63 +34,48 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         let text = app.textViews.firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 15))
         XCTAssertTrue(app.images["reader.loadingCover"].firstMatch.waitForNonExistence(timeout: 15))
-        let baseline = Self.highlightPixels(in: app.screenshot())
+        // The third paragraph holds "They followed the path": the narration must land there, not on the first one.
+        let band = 0.285...0.335
+        let baseline = Self.highlightPixels(in: app.screenshot(), band: band)
 
-        let play = app.descendants(matching: .any)["Play from here"].firstMatch
-        // The paginated text view is taller than the screen: aim at the words of the first paragraphs on the window.
-        let window = app.windows.firstMatch.frame
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        outer: for fraction in [0.213, 0.265, 0.30, 0.34] {
-            let point = origin.withOffset(CGVector(dx: window.width * 0.3, dy: window.height * CGFloat(fraction)))
-            let end = origin.withOffset(CGVector(dx: window.width * 0.55, dy: window.height * CGFloat(fraction)))
-            point.press(forDuration: 1.5, thenDragTo: end)
-            sleep(1)
-            let probe = XCTAttachment(screenshot: app.screenshot())
-            probe.name = "after-press-\(fraction)"
-            probe.lifetime = .keepAlways
-            add(probe)
-            print("PFH-PROBE \(fraction) menuItems=\(app.menuItems.allElementsBoundByIndex.map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.map(\.label).filter { $0.count < 30 })")
-            if play.waitForExistence(timeout: 1.5) { break outer }
-        }
-        if !play.exists {
-            let shot = XCTAttachment(screenshot: app.screenshot())
-            shot.name = "no-play-from-here"
-            shot.lifetime = .keepAlways
-            add(shot)
-            let labels = app.descendants(matching: .any).allElementsBoundByIndex.prefix(80).map { "\($0.elementType.rawValue):\($0.label)" }
-            print("PFH-DEBUG textViews=\(app.textViews.count) elements=\(labels)")
-        }
-        XCTAssertTrue(play.exists, "Selecting a word must offer Play from here")
-        play.tap()
-
+        // Narration is already running on the same page (first paragraph) when "Play from here" is chosen.
+        let nowPlaying = app.buttons["Play"].firstMatch
+        XCTAssertTrue(nowPlaying.waitForExistence(timeout: 10))
+        nowPlaying.tap()
         let useSystemVoice = app.alerts.buttons["Listen with the system voice"].firstMatch
+        let pauseButton = app.buttons["miniPlayer.playPause"].firstMatch
         XCTAssertTrue(wait(timeout: 35) {
             if useSystemVoice.exists && useSystemVoice.isHittable { useSystemVoice.tap() }
-            return app.buttons["miniPlayer.playPause"].firstMatch.label == "Pause"
+            return pauseButton.label == "Pause"
         }, "Playback must start")
+        sleep(2)
+
+        // Automation cannot open the edit menu: the DEBUG probe runs the menu action's own handler.
+        let probe = app.descendants(matching: .any)["reader.uiTestPlayFromHere"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 10))
+        probe.tap()
 
         var best = 0
-        let painted = wait(timeout: 10) {
-            best = max(best, Self.highlightPixels(in: app.screenshot()) - baseline)
+        let painted = wait(timeout: 8) {
+            best = max(best, Self.highlightPixels(in: app.screenshot(), band: band) - baseline)
             return best >= 300
         }
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "play-from-here-highlight"
         attachment.lifetime = .keepAlways
         add(attachment)
-        let pause = app.buttons["miniPlayer.playPause"].firstMatch
-        if pause.exists && pause.label == "Pause" { pause.tap() }
-        XCTAssertTrue(painted, "The narration highlight must paint on the visible page (extra yellow pixels over the baseline of \(baseline): \(best))")
+        if pauseButton.exists && pauseButton.label == "Pause" { pauseButton.tap() }
+        XCTAssertTrue(painted, "The narration highlight must follow Play from here on the visible page (extra yellow pixels in the target paragraph over \(baseline): \(best))")
     }
 
     /// Pixels that are clearly yellow: the reader's own highlight colour over a light or dark page.
-    private static func highlightPixels(in screenshot: XCUIScreenshot) -> Int {
+    private static func highlightPixels(in screenshot: XCUIScreenshot, band: ClosedRange<Double>) -> Int {
         guard let image = screenshot.image.cgImage,
               let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return 0 }
         let bpp = image.bitsPerPixel / 8
         guard bpp >= 3 else { return 0 }
         var count = 0
-        for y in stride(from: 0, to: image.height, by: 2) {
+        for y in stride(from: Int(Double(image.height) * band.lowerBound), to: Int(Double(image.height) * band.upperBound), by: 2) {
             let row = bytes + y * image.bytesPerRow
             for x in stride(from: 0, to: image.width, by: 2) {
                 let p = row + x * bpp
