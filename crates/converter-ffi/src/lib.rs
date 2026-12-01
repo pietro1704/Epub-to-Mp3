@@ -226,6 +226,8 @@ use conversion_options_boundary::EmbeddedConversionOptionsV1;
 pub use conversion_options_boundary::*;
 mod job_control_boundary;
 pub use job_control_boundary::*;
+mod chapter_audio_state_boundary;
+pub use chapter_audio_state_boundary::*;
 mod pdf_reading_map_boundary;
 pub use pdf_reading_map_boundary::*;
 mod book_metadata_boundary;

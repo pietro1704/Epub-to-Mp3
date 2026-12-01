@@ -2,6 +2,8 @@ import 'package:flutter_app/services/conversion/local_conversion_record.dart';
 import 'package:flutter_app/views/reader_toc_audio_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_converter_core_json.dart';
+
 LocalConversionJob _job(List<LocalConversionChapter> chapters) => LocalConversionJob(
   bookId: 'b',
   jobId: 'local-b',
@@ -12,6 +14,7 @@ LocalConversionJob _job(List<LocalConversionChapter> chapters) => LocalConversio
 );
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   test('a chapter with finished audio is ready, a failed one is failed, one in progress is converting', () {
     final states = chapterAudioStates(_job(const [
       LocalConversionChapter(index: 0, name: 'One', status: 'completed', outputPath: '/a/1.mp3'),

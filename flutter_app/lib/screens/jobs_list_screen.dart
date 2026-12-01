@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../services/conversion/local_conversion_job.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../state/providers.dart';
+import '../views/reader_toc_audio_state.dart';
 import 'library_screen.dart' show libraryStoreProvider;
 import 'conversion_log_screen.dart';
 import 'settings_screen.dart';
@@ -94,13 +95,15 @@ class JobsListScreen extends ConsumerWidget {
                         )
                       : null,
                   subtitle: Text(
-                    '${t.conversionLastRecordedStateValue(_recordedStatus(t, s.status.name))} • ${s.updatedAt.toLocal()}',
+                    '${t.conversionLastRecordedStateValue(_recordedStatus(t, s.status.name))} • '
+                    '${t.chaptersConverted(chapterAudioStates(s).values.where((state) => state == ChapterAudioState.ready).length, s.chapters.length)} • '
+                    '${s.updatedAt.toLocal()}',
                   ),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => _LocalJobDetailScreen(
-                          job: s,
+                          opened: s,
                           title: title,
                           canReadRustLog: canReadRustLog,
                         ),
@@ -119,19 +122,28 @@ class JobsListScreen extends ConsumerWidget {
 
 /// A persisted record is a history snapshot, not proof of a live conversion or
 /// of audio availability. Keep its identity, failures and output paths intact.
-class _LocalJobDetailScreen extends StatelessWidget {
+class _LocalJobDetailScreen extends ConsumerWidget {
   const _LocalJobDetailScreen({
-    required this.job,
+    required this.opened,
     required this.title,
     required this.canReadRustLog,
   });
-  final LocalConversionJob job;
+  final LocalConversionJob opened;
   final String title;
   final bool canReadRustLog;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    // Follows the record while it converts; a removed one keeps what was opened.
+    final job =
+        ref
+            .watch(localConversionHistoryProvider)
+            .value
+            ?.jobs
+            .where((j) => j.jobId == opened.jobId && j.bookId == opened.bookId)
+            .firstOrNull ??
+        opened;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(

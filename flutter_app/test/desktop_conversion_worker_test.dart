@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/services/conversion/desktop_embedded_converter.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
@@ -152,6 +154,7 @@ Future<T> _whileNativeBlocked<T>(String root, Future<T> Function() operation) as
 }
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   if (!Platform.isMacOS && !Platform.isLinux) return;
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;

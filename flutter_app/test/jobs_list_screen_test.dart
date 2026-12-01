@@ -10,9 +10,12 @@ import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   testWidgets(
     'Android Jobs keeps supported log controls and the real Rust job ID',
     (tester) async {
