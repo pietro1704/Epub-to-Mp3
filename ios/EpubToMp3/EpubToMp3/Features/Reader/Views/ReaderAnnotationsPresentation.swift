@@ -80,8 +80,7 @@ func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
     guard let selection = captureSelection(range) else { return UIMenu(children: suggestedActions) }
     let playbackRange = highlightEditor.playbackRange(for: selection, in: textView.attributedText)
     let play = UIAction(title: L10n.string("reader.action.playFromHere"), image: UIImage(systemName: "play")) { [weak self] _ in
-        guard let self, self.isCurrent(selection) else { return }
-        self.play(from: playbackRange)
+        self?.performPlayFromHere(selection, playbackRange: playbackRange)
     }
     let change = UIAction(title: L10n.string(selection.existing == nil ? "reader.action.highlight" : "reader.action.removeHighlight"),
                           image: UIImage(systemName: selection.existing == nil ? "highlighter" : "trash")) { [weak self] _ in
@@ -134,6 +133,34 @@ private func valid(_ range: NSRange) -> Bool {
 private func isCurrent(_ selection: ReaderHighlightEditor.Selection) -> Bool {
     isCurrentBook() && ReaderHighlightEditor.isCurrent(selection, bookID: document.book.id, chapterIndex: document.selectedChapter)
 }
+/// The handler behind the edit menu's "Play from here"; the UI-test probe calls it too, so both share one path.
+func performPlayFromHere(_ selection: ReaderHighlightEditor.Selection, playbackRange: NSRange) {
+    guard isCurrent(selection) else { return }
+    play(from: playbackRange)
+}
+#if DEBUG
+/// UI tests cannot open the edit menu under automation: a probe button runs the same handler on a synthetic selection.
+func installUITestPlayFromHereProbe() {
+    guard ProcessInfo.processInfo.arguments.contains("-uiTestPlayFromHereProbe") else { return }
+    let button = UIButton(type: .custom)
+    button.accessibilityIdentifier = "reader.uiTestPlayFromHere"
+    button.isAccessibilityElement = true
+    button.frame = CGRect(x: 0, y: composition.view.bounds.height * 0.55, width: 90, height: 90)
+    button.autoresizingMask = [.flexibleBottomMargin, .flexibleRightMargin]
+    button.addAction(UIAction { [weak self] _ in self?.uiTestPlayFromHere() }, for: .touchUpInside)
+    composition.view.addSubview(button)
+}
+private func uiTestPlayFromHere() {
+    // The second sentence on the visible page, as a long press on that text would select it.
+    guard let visible = ReaderNarrationPairingPresentation.visibleCharacterRange(in: textView, scrollView: composition.scrollView) else { return }
+    let text = textView.text as NSString
+    let start = text.range(of: "Day ", options: [], range: visible)
+    guard start.location != NSNotFound else { return }
+    let range = NSRange(location: start.location, length: 5)
+    guard let selection = captureSelection(range) else { return }
+    performPlayFromHere(selection, playbackRange: highlightEditor.playbackRange(for: selection, in: textView.attributedText))
+}
+#endif
 private func play(from range: NSRange) {
     guard valid(range),
           let source = document.activePreparedChapter?.chapter ?? document.fulltext?.chapters[safe: document.selectedChapter],

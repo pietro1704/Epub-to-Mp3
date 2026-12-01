@@ -446,7 +446,10 @@ targets:
       - path: EpubToMp3UITests
         excludes:
           - Fixtures/FootnotesAvailability.epub
+          - Fixtures/PlayFromHereHighlight.epub
       - path: EpubToMp3UITests/Fixtures/FootnotesAvailability.epub
+        buildPhase: resources
+      - path: EpubToMp3UITests/Fixtures/PlayFromHereHighlight.epub
         buildPhase: resources
     dependencies:
       - target: EpubToMp3
