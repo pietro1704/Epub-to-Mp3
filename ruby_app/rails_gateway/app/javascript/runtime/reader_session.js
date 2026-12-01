@@ -410,10 +410,20 @@ export class ReaderSession {
     return result?.audioMatch ? result.audioMatch.pageIndex !== pageIndex : false
   }
 
+  /** True when the reader paused following and the control to resume it should show. */
+  canResumeFollowing() { return this.state.preferences.followAudio && this.state.followPaused }
+
+  /** Resumes following, from the player or the reader's own control. */
+  followAgain() {
+    this.state.followPaused = false
+    this.pauseAudioChapter = null
+  }
+
   /** Brings the page holding the highlighted audio into view. */
   async showAudio() {
     const playback = this.playback
     if (!playback) return
+    this.followAgain()
     if (this.state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) this.state.chapterIndex = playback.chapterIndex
     await this.refresh({ audio: true })
     // A counter: asking again must scroll again.
@@ -427,8 +437,8 @@ export class ReaderSession {
     this.playback = playback
     const state = this.state
     if (state.preferences.followAudio) {
-      if (state.followPaused && this.pauseAudioChapter === playback.chapterIndex) return this.refresh()
-      if (state.followPaused) { state.followPaused = false; this.pauseAudioChapter = null }
+      // Only the reader's own action resumes following, never the narration moving on.
+      if (state.followPaused) return this.refresh()
       if (state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) state.chapterIndex = playback.chapterIndex
     }
     await this.refresh({ audio: state.preferences.followAudio && !state.followPaused })
