@@ -10,7 +10,7 @@
     <button type="button" hidden data-player-target="restart" data-action="player#jump"><%= t("player.restart") %></button>
     <label><%= t("player.speed") %>
       <select data-player-target="rate" data-action="player#speed">
-        <% [0.75, 1, 1.25, 1.5, 2].each do |rate| %><option value="<%= rate %>"><%= rate %>x</option><% end %>
+        <% [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].each do |rate| %><option value="<%= rate %>"><%= rate %>x</option><% end %>
       </select>
     </label>
     <button type="button" data-action="player#stop"><%= t("player.stop") %></button>

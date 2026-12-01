@@ -1,5 +1,6 @@
 import '../design_system/marquee_title.dart';
 import '../design_system/player_adaptive_layout.dart';
+import '../models/playback_speeds.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -236,8 +237,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).hintColor
-                      .withValues(alpha: 0.7),
+                  color: Theme.of(context).hintColor.withValues(alpha: 0.7),
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 2,
@@ -395,7 +395,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
 
   Widget _secondaryRow(BuildContext context, {required bool hasChapters}) {
     final t = AppLocalizations.of(context);
-    final speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    const speeds = kPlaybackSpeeds;
 
     return Wrap(
       alignment: WrapAlignment.center,

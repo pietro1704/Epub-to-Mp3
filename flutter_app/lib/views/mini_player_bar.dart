@@ -7,6 +7,7 @@
 import '../design_system/player_adaptive_layout.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../services/cover_decoder.dart';
+import '../models/playback_speeds.dart';
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -282,7 +283,7 @@ class MiniPlayerBar extends ConsumerWidget {
                   onSelected: (v) => player.setSpeed(v),
                   tooltip: 'Playback speed',
                   padding: EdgeInsets.zero,
-                  itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                  itemBuilder: (_) => kPlaybackSpeeds
                       .map(
                         (s) => PopupMenuItem(
                           value: s,
