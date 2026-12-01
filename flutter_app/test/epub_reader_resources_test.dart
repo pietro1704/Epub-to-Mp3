@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/features/reader/epub_reader_resources.dart';
 
 void main() {
+  percentEncodedResources();
   test(
     'adds presentation resources without changing Rust source identity or text',
     () async {
@@ -91,5 +92,34 @@ void main() {
     final html = ((result['chapters'] as List).single as Map)['html'] as String;
     expect(RegExp('data:image/png;base64,AQID').allMatches(html).length, 2);
     expect(html, isNot(contains('images/a.png')));
+  });
+}
+
+// Apple #2077: hrefs are URLs, ZIP entry names are not.
+void percentEncodedResources() {
+  test('percent-encoded image and stylesheet hrefs reach their ZIP entries', () {
+    final directory = Directory.systemTemp.createTempSync('reader-resources-pct-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final archive = Archive();
+    void add(String name, List<int> bytes) =>
+        archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    add(
+      'OPS/my text/chapter.xhtml',
+      utf8.encode(
+        '<html><head><link rel="stylesheet" href="../est%C3%ADlo%201.css"/></head><body><img src="../im%C3%A1genes/capa%20azul.png"/></body></html>',
+      ),
+    );
+    add('OPS/estílo 1.css', utf8.encode('p { font-style: italic; }'));
+    add('OPS/imágenes/capa azul.png', [1, 2, 3]);
+    final path = '${directory.path}/book.epub';
+    File(path).writeAsBytesSync(ZipEncoder().encode(archive));
+    final result = EpubReaderResources.enrichSync({
+      'chapters': [
+        <String, dynamic>{'index': 0, 'sourcePath': 'OPS/my text/chapter.xhtml'},
+      ],
+    }, path);
+    final chapter = (result['chapters'] as List).single as Map;
+    expect(chapter['html'], contains('data:image/png;base64,AQID'));
+    expect(chapter['css'], contains('italic'));
   });
 }

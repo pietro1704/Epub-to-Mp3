@@ -47,7 +47,12 @@ abstract final class EpubReaderResources {
       if (uri == null || uri.hasScheme || reference.startsWith('//')) {
         return null;
       }
-      return Uri(path: from).resolveUri(uri).path;
+      // The href is a URL; ZIP entry names are not percent-encoded.
+      try {
+        return Uri(path: from).resolveUri(uri).pathSegments.join('/');
+      } on FormatException {
+        return null;
+      }
     }
 
     String? resource(String from, String reference) {
