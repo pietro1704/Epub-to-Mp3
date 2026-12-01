@@ -107,14 +107,24 @@ fn find(haystack: &[u16], needle: &[u16], from: usize, to: usize) -> Option<usiz
         .find(|&at| haystack[at] == first && haystack[at..at + needle.len()] == *needle)
 }
 
+/// A page shorter than this many units matches by chance far down the narration.
+const SHORT_PAGE: usize = 8;
+/// How far past the previous page such a page may start.
+const SHORT_PAGE_REACH: usize = 64;
+
 fn locate(folder: &mut Folder, page: &str, narration: &[u16], cursor: usize) -> Option<Placement> {
     for (attempt, candidate) in candidates(page).iter().enumerate() {
         let shown = folder.fold(candidate);
         // A trimmed leftover such as a lone page number would match anywhere.
-        if shown.text.len() < if attempt == 0 { 1 } else { 8 } {
+        if shown.text.len() < if attempt == 0 { 1 } else { SHORT_PAGE } {
             continue;
         }
-        if let Some(at) = find(narration, &shown.text, cursor, narration.len()) {
+        let limit = if shown.text.len() < SHORT_PAGE {
+            cursor + shown.text.len() + SHORT_PAGE_REACH
+        } else {
+            narration.len()
+        };
+        if let Some(at) = find(narration, &shown.text, cursor, limit) {
             let end = at + shown.text.len();
             return Some(Placement {
                 display: shown.offsets,
@@ -386,5 +396,29 @@ mod tests {
             .as_array()
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn a_short_page_does_not_jump_the_narration_ahead() {
+        let story = "The first page tells of the harbour.\nThe second page follows the lantern \
+                     across the water.\nThe third page counts 12 boats before the night ends \
+                     and the long walk home begins at last.\nChapter 7 closes the story.";
+        let value = map(
+            &[story],
+            &[
+                "The first page tells of the harbour.",
+                "7",
+                "The second page follows the lantern across the water.",
+                "The third page counts 12 boats before the night ends and the long walk \
+                 home begins at last.",
+            ],
+        );
+        let placed: Vec<_> = value["pages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|page| page["page"].as_u64().unwrap())
+            .collect();
+        assert_eq!(placed, [0, 2, 3]);
     }
 }
