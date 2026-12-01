@@ -105,6 +105,34 @@ void main() {
     ], reason: 'plain next does not need seekable audio');
   });
 
+test('next pressed again while the destination is prepared goes one chapter further, still playing', () async {
+  player.sourceChapterIndices = const [0, 1, 2];
+  await player.setQueue([_completed(0)]);
+  await player.raw.load();
+  unawaited(player.play());
+  await _eventually(() => player.isPlaying, 'playback did not start');
+
+  final preparation = ChapterPreparation();
+  final prepared = <int>[];
+  player.onPrepareSourceChapter = (chapter, {required seekable}) {
+    prepared.add(chapter);
+    return preparation.start(chapter, seekable: seekable);
+  };
+  await handler.skipToNext();
+  await _eventually(() => prepared.length == 1, 'first next was not requested');
+  await handler.skipToNext();
+  await _eventually(() => prepared.length == 2, 'second next was not requested');
+  expect(prepared, [1, 2]);
+
+  final queue = [_completed(0), _completed(2)];
+  await player.setQueue(queue);
+  preparation.queueUpdated(queue);
+  await _eventually(
+    () => currentSource() == 2 && player.isPlaying,
+    'did not resume on chapter 2 (current: ${currentSource()}, playing: ${player.isPlaying})',
+  );
+});
+
   test('a seek into a chapter that is not queued still waits for the finished chapter', () async {
     final preparation = ChapterPreparation();
     var resolved = false;
