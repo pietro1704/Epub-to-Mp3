@@ -194,9 +194,10 @@ class ReaderSystemTest < ApplicationSystemTestCase
     send_playback("1", "narrated words")
     assert_selector "[data-reader-target=chapterName]", text: "Second chapter"
     assert_nil shadow_value("querySelector('[data-reader-audio]')")
+    # The narration reaching the chosen chapter by itself does not resume following.
     send_playback("2", "narrated words")
-    assert_selector "[data-reader-target=follow]", text: "Following narration"
-    assert_equal "narrated words", shadow_value("querySelector('[data-reader-audio]').textContent")
+    assert_selector "[data-reader-target=follow]", text: "Manual reading"
+    assert_nil shadow_value("querySelector('[data-reader-audio]')")
     uncheck "Follow audio"
     send_playback("1", "narrated words")
     assert_selector "[data-reader-target=chapterName]", text: "Second chapter"
