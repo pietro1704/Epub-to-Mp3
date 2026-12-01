@@ -64,8 +64,11 @@ jobs:
       full_validation: true
 
   codeql:
-    needs: merge
+    needs: [merge, scope]
     uses: ./.github/workflows/codeql.yml
+    with:
+      # The macOS Swift analysis is the costliest job: skip it for docs-only batches.
+      swift: ${{ fromJSON(needs.scope.outputs.selection)['faber'] }}
     permissions:
       contents: read
       actions: read

@@ -146,7 +146,11 @@ test('postmerge finishes active CodeQL validation while keeping a single pending
   assert.equal(post.concurrency.queue ?? 'single', 'single');
   assert.equal(codeql.concurrency['cancel-in-progress'], false);
   assert.notEqual(post.concurrency.group, codeql.concurrency.group);
-  assert.equal(post.jobs.codeql.needs, 'merge');
+  // CodeQL always runs; scope only decides whether the macOS Swift analysis runs, and a
+  // failed scope skips CodeQL, which the validation gate then rejects (fail closed).
+  assert.deepEqual(post.jobs.codeql.needs, ['merge', 'scope']);
+  assert.equal(post.jobs.codeql.if, undefined);
+  assert.equal(post.jobs.codeql.with.swift, "${{ fromJSON(needs.scope.outputs.selection)['faber'] }}");
   for (const name of ['merge', 'validated']) {
     assert.equal(post.jobs[name].steps[0].with.ref, '${{ github.sha }}');
   }
