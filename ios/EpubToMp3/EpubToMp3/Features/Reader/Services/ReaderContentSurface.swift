@@ -29,6 +29,7 @@ final class ReaderContentSurface {
         let defaults: UserDefaults
         let toggleChrome: () -> Void
         let playFrom: (PDFReadingAudioMap.Anchor) -> Void
+        let followPauseChanged: () -> Void
         let positionChanged: (PDFReadingAudioMap.Anchor?, Int, Int) -> Void
     }
     func configurePDF(_ context: PDFContext) { pdfContext = context }
@@ -160,6 +161,7 @@ final class ReaderContentSurface {
         presentation.onToggleChrome = pdfContext?.toggleChrome
         presentation.onPlayFrom = pdfContext?.playFrom
         presentation.onPositionChanged = pdfContext?.positionChanged
+        presentation.onFollowPauseChanged = pdfContext?.followPauseChanged
         pdfPresentation = presentation
         pdfView.autoScales = true
         pdfView.displaysPageBreaks = true

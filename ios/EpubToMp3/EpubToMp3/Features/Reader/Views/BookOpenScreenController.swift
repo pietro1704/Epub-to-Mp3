@@ -229,6 +229,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         settingsPresentation.applyReaderColors()
         settingsPresentation.observe()
         audioHighlight.observe()
+        installResumeFollowingButton()
         narrationPairing.observe()
         interaction.onViewportChange = { [weak self] in self?.narrationPairing.refresh() }
         interaction.onUserNavigation = { [weak self] in self?.narrationPairing.userNavigated() }
@@ -274,7 +275,42 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         guard textPresentation.chromeHidden != isHidden else { return false }
         textPresentation.chromeHidden = isHidden
         textPresentation.applyReaderLayoutMode()
+        updateResumeFollowingButton()
         return true
+    }
+
+    private lazy var resumeFollowingButton = ReaderResumeFollowingButton.make { [weak self] in
+        guard let self, let location = ReaderPlaybackLocation(player: self.player) else { return }
+        self.revealPlaybackLocation(location)
+        self.updateResumeFollowingButton()
+    }
+    private lazy var resumeFollowingBottom = resumeFollowingButton.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+
+    private func installResumeFollowingButton() {
+        view.addSubview(resumeFollowingButton)
+        NSLayoutConstraint.activate([
+            resumeFollowingButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            resumeFollowingButton.widthAnchor.constraint(equalToConstant: 44),
+            resumeFollowingButton.heightAnchor.constraint(equalToConstant: 44),
+            resumeFollowingBottom
+        ])
+        narrationPairing.onFollowStateChange = { [weak self] in self?.updateResumeFollowingButton() }
+    }
+
+    private func updateResumeFollowingButton() {
+        guard isViewLoaded else { return }
+        let paused = composition.contentSurface.pdfPresentation?.isFollowPaused ?? narrationPairing.isFollowPaused
+        let hidden = !paused || textPresentation.chromeHidden || !player.isPlaybackForReaderBook(document.book.id)
+        resumeFollowingButton.isHidden = hidden
+        if !hidden { view.bringSubviewToFront(resumeFollowingButton) }
+    }
+
+    /// Keeps the resume button just above the mini player.
+    private func layoutResumeFollowingButton() {
+        let safeBottom = view.bounds.maxY - view.safeAreaInsets.bottom
+        let playerTop = rootContainer?.readerMiniPlayerReservation(in: view)?.minY ?? safeBottom
+        let constant = min(playerTop, safeBottom) - view.bounds.maxY - 12
+        if abs(resumeFollowingBottom.constant - constant) > 0.5 { resumeFollowingBottom.constant = constant }
     }
 
     private lazy var textPresentation: ReaderTextPresentation = ReaderTextPresentation(
@@ -306,6 +342,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         } else { miniPlayerClearance.update(self, occlusion: nil) }
         toolBar.adapt(width: view.bounds.width, isRegularWidth: traitCollection.horizontalSizeClass == .regular)
         textPresentation.layoutCommittedViewport()
+        layoutResumeFollowingButton()
     }
     private func showChapter(_ index: Int, preparedRendering: NSAttributedString? = nil) {
         audioHighlight.clear()
@@ -504,6 +541,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         composition.contentSurface.configurePDF(.init(bookID: document.book.id, settings: settings,
             player: player, defaults: sessionDefaults, toggleChrome: { [weak self] in self?.toggleChromeVisibility() },
             playFrom: { [weak self] in self?.onPDFPlaybackRequested?($0) },
+            followPauseChanged: { [weak self] in self?.updateResumeFollowingButton() },
             positionChanged: { [weak self] anchor, page, total in
                 guard let self else { return }
                 if let anchor { document.selectedChapter = anchor.chapterIndex }

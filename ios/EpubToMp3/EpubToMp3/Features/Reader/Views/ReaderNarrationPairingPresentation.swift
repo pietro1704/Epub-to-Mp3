@@ -2,6 +2,23 @@
 import Combine
 import UIKit
 
+/// Icon-only "back to following" control, on screen only while a manual move keeps following paused.
+final class ReaderResumeFollowingButton: UIButton {
+    static func make(action: @escaping () -> Void) -> ReaderResumeFollowingButton {
+        let button = ReaderResumeFollowingButton(type: .system)
+        var configuration = UIButton.Configuration.filled()
+        configuration.image = UIImage(systemName: "arrow.clockwise")
+        configuration.cornerStyle = .capsule
+        button.configuration = configuration
+        button.accessibilityIdentifier = "reader.resumeFollowing"
+        button.accessibilityLabel = L10n.string("reader.resumeFollowing")
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        button.isHidden = true
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }
+}
+
 /// Publishes whether the visible page holds the narrated passage, so the expanded player can offer
 /// "Go to reading" only when the reader and the narration have diverged. Read-only: it never moves the reader.
 @MainActor
@@ -28,9 +45,14 @@ final class ReaderNarrationPairingPresentation {
 
     func userAskedToGoToReading() { follower.userAskedToGoToReading() }
 
+    var isFollowPaused: Bool { follower.isSuspended }
+    /// Also called on every refresh, because closing the audio changes what can be resumed.
+    var onFollowStateChange: (() -> Void)?
+
     func observe() {
         guard !isObserving else { return }
         isObserving = true
+        follower.onSuspensionChange = { [weak self] in self?.onFollowStateChange?() }
         player.readerPages = ReaderPageSource(current: { [weak self] in self?.currentPageNumber() },
                                               narrated: { [weak self] in self?.pageNumber(of: $0) })
         follower.start { [weak self] in self?.refresh() }
@@ -54,9 +76,11 @@ final class ReaderNarrationPairingPresentation {
 
     /// Call after anything that moves the viewport or changes the chapter.
     func refresh() {
+        guard isObserving else { return }
+        onFollowStateChange?()
         // A PDF has its own follower and pairing (ReaderPDFPresentation). The text follower sees an empty text view:
         // publishing here would report "not paired" and its reveal would undo a manual page turn.
-        guard isObserving, composition.contentSurface.kind != .pdf else { return }
+        guard composition.contentSurface.kind != .pdf else { return }
         let paired = computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
         follower.evaluate(paired: paired)

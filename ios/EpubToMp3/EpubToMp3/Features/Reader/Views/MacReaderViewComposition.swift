@@ -3,6 +3,11 @@ import AppKit
 import PDFKit
 import Combine
 
+private final class MacReaderResumeFollowingButton: NSButton {
+    var onPress: (() -> Void)?
+    @objc func pressed() { onPress?() }
+}
+
 @MainActor
 final class MacReaderViewComposition {
     struct Actions {
@@ -193,6 +198,7 @@ final class MacReaderViewComposition {
             contentScrollView.topAnchor.constraint(equalTo: chromeBackground.bottomAnchor),
         ])
         installPageIndicator(in: view)
+        installResumeFollowingButton()
         loading.configure(in: view, toolbar: toolbar, target: target, retryAction: actions.retryLoading)
         textView.onKeyDown = { [weak self] event in
             self?.onKeyDown(event) ?? false
@@ -266,6 +272,48 @@ final class MacReaderViewComposition {
     func setChromeHidden(_ hidden: Bool) {
         // Visibility never participates in the content constraints or text layout.
         for chrome in [toolbar, chapterTitleLabel, statusLabel, chromeBackground] { chrome.isHidden = hidden }
+        chromeIsHidden = hidden
+        updateResumeFollowingButton()
+    }
+
+    private var chromeIsHidden = false
+    private var offersResumeFollowing = false
+    var onResumeFollowing: (() -> Void)?
+    private lazy var resumeFollowingButton: NSButton = {
+        let label = L10n.string("reader.resumeFollowing")
+        let button = MacReaderResumeFollowingButton(
+            image: NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: label) ?? NSImage(),
+            target: nil, action: nil)
+        button.target = button
+        button.action = #selector(MacReaderResumeFollowingButton.pressed)
+        button.onPress = { [weak self] in self?.onResumeFollowing?() }
+        button.imagePosition = .imageOnly
+        button.bezelStyle = .circular
+        button.controlSize = .large
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.setAccessibilityIdentifier("reader.resumeFollowing")
+        button.isHidden = true
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
+    /// Offered only while a manual move keeps following paused; it shows and hides with the reader chrome.
+    func setResumeFollowingOffered(_ offered: Bool) {
+        offersResumeFollowing = offered
+        updateResumeFollowingButton()
+    }
+
+    private func updateResumeFollowingButton() {
+        resumeFollowingButton.isHidden = !offersResumeFollowing || chromeIsHidden
+    }
+
+    private func installResumeFollowingButton() {
+        view.addSubview(resumeFollowingButton, positioned: .above, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            resumeFollowingButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            resumeFollowingButton.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -48),
+        ])
     }
 
     func protectPDFOpeningPosition(_ pdf: PDFView) {
