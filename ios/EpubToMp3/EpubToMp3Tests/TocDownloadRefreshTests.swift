@@ -181,6 +181,64 @@ final class TocDownloadRefreshTests: XCTestCase {
         add(recording)
     }
 
+    /// IOS-TOC-DOWNLOAD-ALL-CHAPTERS: one chapter that cannot be prepared must not stop the ones after it.
+    func testDownloadAllKeepsGoingAfterAChapterFails() async throws {
+        let suite = "toc-download-all-\(UUID().uuidString)"
+        let (book, library) = try importDownloadFixture(named: suite)
+        let bookID = book.id
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        try FileManager.default.removeItem(at: try await library.openBookFileAsync(id: bookID))
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("\(bookID).mp3")
+        try Data("Offline chapter fixture".utf8).write(to: source)
+        let store = LocalAudioArtifactStore.shared
+        addTeardownBlock {
+            try? await store.removeAllAudio(bookID: bookID)
+            try? FileManager.default.removeItem(at: source)
+        }
+        // Chapter 2 already has audio on the device; chapter 1 has none and the book file cannot be opened.
+        let snapshot = try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"embedded-\(bookID)","state":"finished","chapterIndexBase":0,"chapterProgress":[
+                {"index":1,"status":"completed","downloadUrl":"\(source.absoluteString)"}]}
+            """.utf8))
+        let downloads = ReaderChapterDownloads(book: book, library: library, settings: AppSettings(defaults: defaults),
+                                               snapshot: snapshot)
+        var failures = 0
+        downloads.onError = { _, _ in failures += 1 }
+        downloads.start([0, 1])
+        for _ in 0..<200 where downloads.isBusy { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertFalse(downloads.isBusy)
+        let kept = try await store.downloadedChapterIndices(bookID: bookID)
+        XCTAssertEqual(kept, [1], "The chapter after the failing one must still be downloaded")
+        XCTAssertEqual(failures, 1, "The failure is still reported, once")
+    }
+
+    /// IOS-TOC-DOWNLOAD-ALL-CHAPTERS: the chapter that could not be prepared says so in its own row.
+    func testContentsRowShowsThatItsDownloadFailed() async throws {
+        let suite = "toc-row-failure-\(UUID().uuidString)"
+        let (book, library) = try importDownloadFixture(named: suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        try FileManager.default.removeItem(at: try await library.openBookFileAsync(id: book.id))
+        let navigation = ReaderContentsPresentation.makeSheet(book: book, rows: [
+            ReaderTocRow(title: "Chapter", level: 0, chapterIndex: 0)
+        ], library: library, settings: AppSettings(defaults: defaults), snapshot: nil, playingIndex: nil,
+           readingIndex: 0, onSelect: { _ in })
+        let contents = try XCTUnwrap(navigation.viewControllers.first as? TocScreenController)
+        let (window, previousWindow) = try showContents(navigation)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKey()
+        }
+        let row = IndexPath(row: 0, section: 0)
+        let shown = try await waitForVisibleChapter(in: contents, window: window, at: row) { $0.accessoryView != nil }
+        XCTAssertTrue(shown)
+        (contents.tableView.cellForRow(at: row)?.accessoryView as? UIButton)?.sendActions(for: .touchUpInside)
+        let failed = try await waitForVisibleChapter(in: contents, window: window, at: row) {
+            $0.accessibilityValue == L10n.string("player.downloadFailed")
+        }
+        XCTAssertTrue(failed, "The row of the failed chapter must show the failure")
+    }
+
     func testSharedContentsRemovesFilesCopiesWithoutPlaybackSnapshot() async throws {
         let bookID = "toc-withdraw-\(UUID().uuidString)"
         let book = BookEntity(id: bookID, title: bookID, bookmark: Data(),

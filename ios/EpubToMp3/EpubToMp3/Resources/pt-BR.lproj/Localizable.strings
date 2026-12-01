@@ -330,6 +330,7 @@
 "toc.charsCount" = "%d caracteres";
 "toc.downloaded" = "baixado";
 "toc.audioPreparing" = "Preparando áudio";
+"toc.audioPreparingProgress" = "Preparando áudio: %d de %d";
 "toc.waitingForWiFi" = "Aguardando Wi-Fi";
 "toc.retryFailed" = "Tentar novamente os capítulos com falha";
 "player.downloadChapter" = "Baixar capítulo";

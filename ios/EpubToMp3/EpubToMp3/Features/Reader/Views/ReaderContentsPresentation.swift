@@ -154,8 +154,13 @@ final class ReaderContentsPresentation {
             canSelectChapter: canSelectChapter)
         controller.renaming = renaming
         controller.onJumpToHeading = onSelectHeading
-        downloads.onBusyChange = { [weak controller] busy in
-            controller?.navigationItem.prompt = busy ? L10n.string("toc.audioPreparing") : nil
+        downloads.onBusyChange = { [weak controller, weak downloads] _ in
+            controller?.navigationItem.prompt = downloads?.statusText
+        }
+        downloads.onProgressChange = { [weak controller, weak downloads] in
+            guard let downloads else { return }
+            controller?.navigationItem.prompt = downloads.statusText
+            controller?.showDownloadStates(downloads.chapterStates)
         }
         downloads.onError = { [weak controller] title, message in
             guard let controller, controller.viewIfLoaded?.window != nil else { return }
