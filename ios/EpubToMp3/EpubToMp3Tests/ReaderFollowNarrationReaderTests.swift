@@ -96,14 +96,13 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
                                            settle: fixture.settle)
         XCTAssertTrue(resumedBySeek)
 
-        // Turning back by hand to the narrated page also resumes it (the page holds the passage again).
+        // Turning back by hand to the narrated page keeps it paused.
         try await fixture.turn(forward: true)
         try await fixture.turn(forward: false)
         XCTAssertTrue(fixture.player.readerPairing.isPaired)
         try narrate(fixture.player, bookID: fixture.id, textOffset: 6_000)
-        let resumedByPairing = try await eventually("resume by pairing", { try fixture.offset() > 0 && fixture.player.readerPairing.isPaired },
-                                              settle: fixture.settle)
-        XCTAssertTrue(resumedByPairing)
+        for _ in 0..<15 { await fixture.settle() }
+        XCTAssertEqual(try fixture.offset(), 0, accuracy: 0.5, "Following stays paused until the user asks")
     }
 
     // MARK: PDF

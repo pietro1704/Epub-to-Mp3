@@ -289,8 +289,14 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         rig.manualScroll(to: 0)
         XCTAssertTrue(player.readerPairing.isPaired)
         try narrate(player, bookID: id, textOffset: 6_000)
-        let byPairing = await eventually { rig.offset > 0 && player.readerPairing.isPaired }
-        XCTAssertTrue(byPairing, "Scrolling back to the narrated passage resumes following")
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(rig.offset, 0, accuracy: 0.5, "Seeing the narrated passage again does not resume following")
+        XCTAssertTrue(rig.following.isSuspended)
+
+        rig.following.goToNarration()
+        let asked = await eventually { rig.offset > 0 && player.readerPairing.isPaired }
+        XCTAssertTrue(asked, "Go to reading resumes following")
+        XCTAssertFalse(rig.following.isSuspended)
     }
 
     /// REMOTE-JUMP-LOSES-FOLLOW: a chapter change from the media keys, headset or Now Playing after the user

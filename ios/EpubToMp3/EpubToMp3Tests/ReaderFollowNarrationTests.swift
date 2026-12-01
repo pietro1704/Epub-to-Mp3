@@ -19,12 +19,14 @@ final class ReaderFollowNarrationTests: XCTestCase {
         XCTAssertFalse(follow.shouldFollow(paired: false, isNarrating: true), "Stays suspended on every later tick")
     }
 
-    func testFollowingResumesWhenThePageHoldsTheSpokenPassageAgain() {
+    func testSeeingTheSpokenPassageAgainDoesNotResumeFollowing() {
         var follow = ReaderFollowNarration()
         follow.apply(.manualPageTurn)
-        XCTAssertFalse(follow.shouldFollow(paired: true, isNarrating: true), "Reaching the passage does not move the reader")
-        XCTAssertFalse(follow.isSuspended)
-        XCTAssertTrue(follow.shouldFollow(paired: false, isNarrating: true), "The next time it leaves the page, follow")
+        for narrating in [true, false] {
+            XCTAssertFalse(follow.shouldFollow(paired: true, isNarrating: narrating))
+            XCTAssertTrue(follow.isSuspended, "Only an explicit action resumes following")
+        }
+        XCTAssertFalse(follow.shouldFollow(paired: false, isNarrating: true), "No forced return")
     }
 
     /// A page turn can pass through a state that still shows the old page next to the new one, which
@@ -54,13 +56,6 @@ final class ReaderFollowNarrationTests: XCTestCase {
         follower.evaluate(paired: false, spokenPage: 6)
 
         XCTAssertEqual(follows, 1)
-    }
-
-    func testPairingWhilePausedAlsoClearsTheSuspension() {
-        var follow = ReaderFollowNarration()
-        follow.apply(.manualPageTurn)
-        _ = follow.shouldFollow(paired: true, isNarrating: false)
-        XCTAssertFalse(follow.isSuspended)
     }
 
     func testGoToReadingAndExplicitNarrationJumpsResumeFollowing() {
@@ -151,7 +146,7 @@ final class ReaderNarrationFollowerTests: XCTestCase {
         XCTAssertEqual(reveals, 1)
     }
 
-    func testManualTurnSuspendsUntilPairedAgainOrAnExplicitJump() {
+    func testManualTurnSuspendsUntilAnExplicitAction() {
         follower.userTurnedThePage()
         follower.evaluate(paired: false)
         XCTAssertEqual(reveals, 0)
@@ -159,13 +154,14 @@ final class ReaderNarrationFollowerTests: XCTestCase {
         follower.evaluate(paired: false)
         XCTAssertEqual(reveals, 1, "Seek, skip or chapter change resumes following")
         follower.userTurnedThePage()
+        // The page turn animation still shows the narrated page for a moment.
         follower.evaluate(paired: true)
         follower.evaluate(paired: false)
-        XCTAssertEqual(reveals, 2, "Reaching the narrated page again resumes following")
+        XCTAssertEqual(reveals, 1, "A manual turn is never undone")
         follower.userTurnedThePage()
         follower.userAskedToGoToReading()
         follower.evaluate(paired: false)
-        XCTAssertEqual(reveals, 3, "Go to reading resumes following")
+        XCTAssertEqual(reveals, 2, "Go to reading resumes following")
     }
 
     func testTheReadersOwnMoveIsNotAManualTurn() {

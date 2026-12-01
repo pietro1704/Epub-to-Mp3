@@ -1,9 +1,9 @@
 import Foundation
 
 /// READER-FOLLOW-NARRATION: while a book is narrated, the reader turns the page by itself when the spoken
-/// passage leaves the screen (forward or backward). A manual page turn suspends the following; it resumes when the
-/// visible page holds the spoken passage again, on "Go to reading", or after an explicit narration jump
-/// (seek, skip, chapter change, play-from-here). Pure: platform clients only translate their events into it.
+/// passage leaves the screen (forward or backward). A manual page turn suspends the following; only "Go to reading"
+/// or an explicit narration jump (seek, skip, chapter change, play-from-here) resumes it. Seeing the passage again
+/// does not: a page turn can still show the old page while it animates, which would pull the reader back. Pure: platform clients only translate their events into it.
 struct ReaderFollowNarration: Equatable {
     enum Event: Equatable {
         /// The reader moved because of a user gesture or command (not because the reader followed).
@@ -33,7 +33,6 @@ struct ReaderFollowNarration: Equatable {
     /// publishes; `isNarrating` is true while the narration of this reader's book is playing.
     mutating func shouldFollow(paired: Bool, isNarrating: Bool, spokenPage: Int? = nil) -> Bool {
         if paired {
-            isSuspended = false
             shownPage = spokenPage
             return false
         }
