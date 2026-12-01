@@ -16,6 +16,8 @@ for (const [state, protectionToken] of [['CLEAN', 'read-protection-fixture'], ['
       mkdirSync(join(directory, 'scripts'));
       writeFileSync(join(directory, 'scripts/guarded_pr_merge.mjs'),
         readFileSync(new URL('./guarded_pr_merge.mjs', import.meta.url)));
+      writeFileSync(join(directory, 'scripts/merge_queue.mjs'),
+        readFileSync(new URL('./merge_queue.mjs', import.meta.url)));
       writeFileSync(join(directory, 'scripts/pr_gate_policy.mjs'),
         readFileSync(new URL('./pr_gate_policy.mjs', import.meta.url)));
       const data = fixture();
@@ -51,6 +53,7 @@ else if (args[0] === 'api' && args.at(-1).endsWith('/protection')) {
   },
   };
 }
+else if (args[0] === 'api' && /\/actions\/runs\/\d+$/.test(args.at(-1))) response = { pull_requests: [{ number: 802, base: { sha: 'd'.repeat(40) } }] };
 else if (args[0] === 'api' && args.at(-1).includes('/compare/')) response = data.comparison;
 else if (args[0] === 'api' && args.at(-1).includes('/actions/workflows/')) {
   response = [{ workflow_runs: args.at(-1).includes('codeql.yml') ? data.securityRuns : data.runs }];
