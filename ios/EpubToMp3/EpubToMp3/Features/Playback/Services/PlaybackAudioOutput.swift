@@ -18,6 +18,7 @@ final class PlaybackAudioOutput: ObservableObject {
     @Published private(set) var position: Position?
     private var previous: (item: ObjectIdentifier, seconds: TimeInterval)?
     private var expiry: Task<Void, Never>?
+    private var confirmed: (item: ObjectIdentifier, position: Position)?
 
     private var readerJob: (jobID: String, bookID: String)?
     private var mountedJobID: String?
@@ -28,6 +29,7 @@ final class PlaybackAudioOutput: ObservableObject {
 
     func didMountQueue(for jobID: String?) {
         clear()
+        confirmed = nil
         mountedJobID = jobID
     }
 
@@ -36,6 +38,7 @@ final class PlaybackAudioOutput: ObservableObject {
         // mounted again its items cannot safely be attributed to the new job.
         if mountedJobID != jobID {
             mountedJobID = nil
+            confirmed = nil
             clear()
         }
     }
@@ -55,9 +58,10 @@ final class PlaybackAudioOutput: ObservableObject {
         let advanced = previous.map { $0.item == item && seconds > $0.seconds } ?? false
         previous = (item, seconds)
         guard advanced else { expire(); return }
-        var confirmed = position
-        confirmed.bookID = bookID(for: mountedJobID)
-        self.position = confirmed
+        var sampled = position
+        sampled.bookID = bookID(for: mountedJobID)
+        self.position = sampled
+        confirmed = (item, sampled)
         expiry?.cancel()
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: 800_000_000) } catch { return }
@@ -65,7 +69,13 @@ final class PlaybackAudioOutput: ObservableObject {
         }
     }
 
-    func restingPosition(item: ObjectIdentifier?, seconds: TimeInterval) -> Position? { nil }
+    /// The last confirmed position, valid only while that item still rests where it was confirmed.
+    /// For navigation while paused; it is never published as audible output.
+    func restingPosition(item: ObjectIdentifier?, seconds: TimeInterval) -> Position? {
+        guard let confirmed, confirmed.item == item, abs(seconds - confirmed.position.itemSeconds) <= 0.5
+        else { return nil }
+        return confirmed.position
+    }
 
     func clear() {
         previous = nil
