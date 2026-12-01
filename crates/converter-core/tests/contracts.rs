@@ -1,0 +1,68 @@
+//! Runs the shared contract cases in `tests/contracts`.
+use converter_core::chapter_downloads::{ChapterDownloadEvent, ChapterDownloads};
+use converter_core::narration_pairing::NarrationPairing;
+use converter_core::playback_clock::clock_seconds;
+use serde_json::{json, Value};
+
+fn run(operation: &str, input: &Value) -> Value {
+    match operation {
+        "pdfReadingMap" => {
+            let output = converter_core::pdf_reading_map_json(&input.to_string()).unwrap();
+            serde_json::from_str(&output).unwrap()
+        }
+        "chapterDownloads" => {
+            let mut board = ChapterDownloads::default();
+            for event in input["events"].as_array().unwrap() {
+                let event: ChapterDownloadEvent = serde_json::from_value(event.clone()).unwrap();
+                board.apply(event);
+            }
+            json!({"chapters": board.chapters, "summary": board.summary()})
+        }
+        "playbackClock" => {
+            let times = input["times"].as_array().unwrap().iter();
+            let seconds: Vec<f64> = times
+                .map(|time| {
+                    let audio = time["audioSeconds"].as_f64().unwrap();
+                    clock_seconds(audio, time["speed"].as_f64().unwrap())
+                })
+                .collect();
+            json!({ "seconds": seconds })
+        }
+        "followPairing" => {
+            let page = |value: &Value| value.as_u64().map(|page| u32::try_from(page).unwrap());
+            let mut pairing = NarrationPairing::default();
+            let mut turns = Vec::new();
+            for step in input["steps"].as_array().unwrap() {
+                match step["type"].as_str().unwrap() {
+                    "manualTurn" => pairing.suspend_after_manual_turn(),
+                    "resume" => pairing.resume(),
+                    "narrated" => turns.push(pairing.target_page(
+                        page(&step["shown"]).unwrap(),
+                        page(&step["narrated"]),
+                        step["follow"].as_bool().unwrap(),
+                    )),
+                    other => panic!("unknown follow step {other}"),
+                }
+            }
+            json!({ "turns": turns })
+        }
+        other => panic!("unknown contract operation {other}"),
+    }
+}
+
+#[test]
+fn every_contract_case_matches() {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contracts");
+    let mut cases = 0;
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let case: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let actual = run(case["operation"].as_str().unwrap(), &case["input"]);
+        assert_eq!(actual, case["expected"], "{}", path.display());
+        cases += 1;
+    }
+    assert!(cases > 0);
+}

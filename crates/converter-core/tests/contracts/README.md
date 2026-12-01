@@ -1,0 +1,16 @@
+# Shared contract cases
+
+One JSON file per case: `{operation, input, expected}`. `input` and `expected`
+are the JSON that crosses the FFI/WASM boundary. Synthetic text only.
+
+Every client keeps one runner that loads these files and compares its result for
+the operations it binds: Rust `tests/contracts.rs`, Flutter
+`shared_contracts_test.dart`. A new parity bug becomes a case.
+
+| operation | boundary |
+| --- | --- |
+| `pdfReadingMap` | `converter_pdf_reading_map_json_v1` |
+| `chapterDownloads` | `chapter_downloads::ChapterDownloads`; WASM binds it, FFI pending |
+| `playbackClock` | `playback_clock::clock_seconds`; clients mirror it |
+| `followPairing` | `narration_pairing::NarrationPairing`; clients mirror it |
+Web runner: browser_runtime/shared_contracts.test.mjs (TTS_TEST_WASM_DIR).

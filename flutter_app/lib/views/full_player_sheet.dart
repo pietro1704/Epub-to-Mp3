@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/job_snapshot.dart';
+import '../services/playback/playback_clock.dart';
 import '../services/playback/audio_player_service.dart';
 import '../screens/library_screen.dart';
 import '../state/providers.dart';
@@ -373,13 +374,13 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
                     child: Text(
                       // Clock times are real seconds at this speed; the slider
                       // stays in audio seconds.
-                      _formatTime(pos / widget.player.speed),
+                      _formatTime(clockSeconds(pos, widget.player.speed)),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                   ExcludeSemantics(
                     child: Text(
-                      '-${_formatTime((dur - pos) / widget.player.speed)}',
+                      '-${_formatTime(clockSeconds(dur - pos, widget.player.speed))}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

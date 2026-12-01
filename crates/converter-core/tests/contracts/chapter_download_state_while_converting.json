@@ -1,0 +1,17 @@
+{
+  "operation": "chapterDownloads",
+  "input": {
+    "events": [
+      { "type": "request", "chapters": [0, 1] },
+      { "type": "start", "chapter": 0 },
+      { "type": "progress", "chapter": 0, "ratio": 0.5 }
+    ]
+  },
+  "expected": {
+    "chapters": {
+      "0": { "phase": "converting", "progress": 0.5 },
+      "1": { "phase": "queued", "progress": 0.0 }
+    },
+    "summary": { "active": 2, "downloaded": 0, "failed": 0, "progress": 0.25 }
+  }
+}

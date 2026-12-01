@@ -1,0 +1,17 @@
+{
+  "operation": "followPairing",
+  "input": {
+    "steps": [
+      { "type": "narrated", "shown": 0, "narrated": 1, "follow": true },
+      { "type": "manualTurn" },
+      { "type": "narrated", "shown": 0, "narrated": 2, "follow": true },
+      { "type": "resume" },
+      { "type": "narrated", "shown": 0, "narrated": 2, "follow": true },
+      { "type": "manualTurn" },
+      { "type": "narrated", "shown": 3, "narrated": 3, "follow": true },
+      { "type": "narrated", "shown": 3, "narrated": 4, "follow": true },
+      { "type": "narrated", "shown": 4, "narrated": 5, "follow": false }
+    ]
+  },
+  "expected": { "turns": [1, null, 2, null, 4, null] }
+}

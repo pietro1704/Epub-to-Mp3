@@ -40,6 +40,7 @@ pub mod language_model_resolution;
 pub mod model_catalog;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod model_store;
+pub mod narration_pairing;
 pub mod narration_plan;
 pub mod ocr_pages;
 mod parallel_columns;
@@ -52,6 +53,7 @@ pub use pdf_reading_map::pdf_reading_map_json;
 pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod platform_tts;
+pub mod playback_clock;
 pub mod pronunciation;
 pub mod reader;
 mod speech_alignment;
