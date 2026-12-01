@@ -2,7 +2,7 @@ name: Retry unacquired hosted runners
 
 # GitHub occasionally ends a job before any runner starts it; the job is then
 # reported as cancelled (not failed) with the acquisition annotation. Re-run such a
-# run once; the re-run keeps the same head SHA, so the exact-head PR gate and
+# run up to twice (a second unacquired macOS runner left master red); the re-run keeps the same head SHA, so the exact-head PR gate and
 # post-merge validation must still succeed for that head.
 on:
   workflow_run:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   retry:
     name: Re-run jobs that never acquired a hosted runner
-    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt == 1
+    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -27,7 +27,7 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Re-run once only when every failure is a runner acquisition failure
+      - name: Re-run (at most twice) only when every failure is a runner acquisition failure
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -43,8 +43,9 @@ jobs:
           aggregators='["PR gate", "ci / PR gate", "Validated merged source", "Publication surfaces validated"]'
 
           run="$(gh api "repos/$REPO/actions/runs/$RUN_ID")"
-          if [[ "$(jq -r '.run_attempt' <<< "$run")" != 1 ]]; then
-            echo 'The run was already re-run; leaving it unchanged.'
+          attempt="$(jq -r '.run_attempt' <<< "$run")"
+          if (( attempt >= 3 )); then
+            echo 'The run was already re-run twice; leaving it unchanged.'
             exit 0
           fi
           # A re-run of a superseded head would join, and could cancel, the
@@ -78,11 +79,11 @@ jobs:
               echo "Failed or cancelled after acquiring a runner: $job_name"
               other=$((other + 1))
             fi
-          done < <(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/1/jobs?per_page=100" \
+          done < <(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv')
 
           if (( unacquired > 0 && other == 0 )); then
-            echo "Re-running $unacquired unacquired job(s) and their dependents once."
+            echo "Re-running $unacquired unacquired job(s) and their dependents at most twice."
             gh run rerun "$RUN_ID" --failed --repo "$REPO"
           else
             echo "No automatic re-run (unacquired=$unacquired, other failures=$other)."
