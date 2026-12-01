@@ -152,6 +152,14 @@ final class ChunkAnchorHighlightTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        // A chapter of the running book is known, so a position can be guessed from the chapter clock.
+        let snapshot = try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId": "between-items", "state": "finished", "chapterProgress": [
+                {"index": 0, "name": "Chapter", "status": "completed",
+                 "downloadUrl": "file:///tmp/between-items.mp3"}]}
+            """.utf8))
+        player.setSnapshot(snapshot)
+        player.services.observation.publishCurrentChapter()
         let first = NSObject()
         let second = NSObject()
         func tick(_ item: NSObject, _ seconds: Double) {
