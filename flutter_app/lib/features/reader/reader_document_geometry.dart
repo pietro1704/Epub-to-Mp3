@@ -347,15 +347,16 @@ class MappedReaderParagraph {
 
   /// [local] is an index into this paragraph's own plain text.
   int sourceOffsetForLocal(int local) {
-    var normalized = rendered.offsets.indexWhere((offset) => offset >= local);
+    var normalized = _indexAtOrAfter(rendered.offsets, local);
     if (normalized < 0) normalized = rendered.text.length;
     return source.offsets[(start + normalized).clamp(0, source.text.length)];
   }
 
   List<Rect> boxesFor(TextRange range) {
     if (!render.attached || !render.hasSize) return const [];
-    final first = source.offsets.indexWhere((offset) => offset >= range.start);
-    final last = source.offsets.indexWhere((offset) => offset >= range.end);
+    // Binary searches: every paragraph of a long chapter asks this.
+    final first = _indexAtOrAfter(source.offsets, range.start);
+    final last = _indexAtOrAfter(source.offsets, range.end);
     if (first < 0 ||
         last < 0 ||
         last <= start ||
@@ -373,4 +374,19 @@ class MappedReaderParagraph {
         .map((box) => MatrixUtils.transformRect(toContent, box.toRect()))
         .toList();
   }
+}
+
+/// The first index of the ascending [offsets] holding [value] or more, or -1.
+int _indexAtOrAfter(List<int> offsets, int value) {
+  var low = 0;
+  var high = offsets.length;
+  while (low < high) {
+    final middle = (low + high) >> 1;
+    if (offsets[middle] < value) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low == offsets.length ? -1 : low;
 }
