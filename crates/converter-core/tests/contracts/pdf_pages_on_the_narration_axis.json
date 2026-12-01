@@ -1,0 +1,14 @@
+{
+  "operation": "pdfReadingMap",
+  "input": {
+    "chapters": [{ "sourcePath": "page-1", "text": "Harbour.\nLantern." }],
+    "pageTexts": ["Harbour.", "Lantern.", " "]
+  },
+  "expected": {
+    "pages": [
+      { "page": 0, "chapterIndex": 0, "chapterLength": 17, "runs": [[0, 0, 0, 7]] },
+      { "page": 1, "chapterIndex": 0, "chapterLength": 17, "runs": [[0, 9, 9, 7]] }
+    ],
+    "textlessPages": [2]
+  }
+}
