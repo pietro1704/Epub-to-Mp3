@@ -257,7 +257,17 @@ pub(super) fn clean(
             {
                 attrs.insert("src".into(), src.clone());
             } else {
-                *node = Node::Text(original.get("alt").cloned().unwrap_or_default());
+                let alt = original.get("alt").cloned().unwrap_or_default();
+                // Shown but never narrated, so audio matching has to know which text it is.
+                *node = if alt.is_empty() {
+                    Node::Text(alt)
+                } else {
+                    Node::Element {
+                        tag: "span".into(),
+                        attrs: BTreeMap::from([(ALT_TEXT.into(), String::new())]),
+                        children: vec![Node::Text(alt)],
+                    }
+                };
                 continue;
             }
         }
@@ -370,6 +380,32 @@ pub(super) fn serialize(nodes: &[Node]) -> String {
         }
     }
     html
+}
+
+pub(super) const ALT_TEXT: &str = "data-reader-alt";
+
+/// UTF-16 ranges of the `text` axis that stand in for pictures.
+pub(super) fn alt_ranges(nodes: &[Node]) -> Vec<(usize, usize)> {
+    fn walk(nodes: &[Node], offset: &mut usize, out: &mut Vec<(usize, usize)>) {
+        for node in nodes {
+            match node {
+                Node::Separator => *offset += 1,
+                Node::Text(value) => *offset += value.encode_utf16().count(),
+                Node::Element {
+                    attrs, children, ..
+                } => {
+                    let start = *offset;
+                    walk(children, offset, out);
+                    if attrs.contains_key(ALT_TEXT) {
+                        out.push((start, *offset));
+                    }
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(nodes, &mut 0, &mut out);
+    out
 }
 
 pub(super) fn text(nodes: &[Node], output: &mut String) {

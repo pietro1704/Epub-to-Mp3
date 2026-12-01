@@ -110,6 +110,18 @@ fn long_blocks_remain_whole_and_cross_page_highlights_use_start_page() {
 }
 
 #[test]
+fn narration_is_found_across_the_alt_text_of_a_picture_that_cannot_be_shown() {
+    let mut input = request("<p>antes <img src=\"missing.png\" alt=\"Figura\"> depois 😀</p>");
+    input.audio_text = "antes depois 😀".into();
+    let chapter = render_chapter(input).unwrap();
+    assert_eq!(chapter.text, "antes Figura depois 😀");
+    let audio = chapter
+        .audio_match
+        .expect("the narrated segment is on the page");
+    assert_eq!((audio.start, audio.end), (0, 22));
+}
+
+#[test]
 fn typography_changes_block_grouping_without_changing_text() {
     let html = format!(
         "<p>{}</p><p>{}</p><p>{}</p>",
