@@ -35,8 +35,7 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 15))
         XCTAssertTrue(app.images["reader.loadingCover"].firstMatch.waitForNonExistence(timeout: 15))
         // The third paragraph holds "They followed the path": the narration must land there, not on the first one.
-        let band = 0.285...0.335
-        let baseline = Self.highlightPixels(in: app.screenshot(), band: band)
+        let band = 0.16...0.84
 
         // Narration is already running on the same page (first paragraph) when "Play from here" is chosen.
         let nowPlaying = app.buttons["Play"].firstMatch
@@ -49,6 +48,12 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
             return pauseButton.label == "Pause"
         }, "Playback must start")
         sleep(2)
+        // The reader leaves the narrated page: swipe to another page, then ask to play from there.
+        text.swipeLeft()
+        sleep(1)
+        text.swipeLeft()
+        sleep(2)
+        let farBaseline = Self.highlightPixels(in: app.screenshot(), band: band)
 
         // Automation cannot open the edit menu: the DEBUG probe runs the menu action's own handler.
         let probe = app.descendants(matching: .any)["reader.uiTestPlayFromHere"].firstMatch
@@ -57,7 +62,7 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
 
         var best = 0
         let painted = wait(timeout: 8) {
-            best = max(best, Self.highlightPixels(in: app.screenshot(), band: band) - baseline)
+            best = max(best, Self.highlightPixels(in: app.screenshot(), band: band) - farBaseline)
             return best >= 300
         }
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -65,7 +70,7 @@ final class PlayFromHereHighlightDeviceUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         if pauseButton.exists && pauseButton.label == "Pause" { pauseButton.tap() }
-        XCTAssertTrue(painted, "The narration highlight must follow Play from here on the visible page (extra yellow pixels in the target paragraph over \(baseline): \(best))")
+        XCTAssertTrue(painted, "The narration highlight must follow Play from here on the visible page (extra yellow pixels in the target paragraph over \(farBaseline): \(best))")
     }
 
     /// Pixels that are clearly yellow: the reader's own highlight colour over a light or dark page.

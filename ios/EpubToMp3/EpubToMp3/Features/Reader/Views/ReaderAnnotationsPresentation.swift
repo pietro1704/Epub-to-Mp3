@@ -151,8 +151,13 @@ func installUITestPlayFromHereProbe() {
     composition.view.addSubview(button)
 }
 private func uiTestPlayFromHere() {
-    let range = (textView.text as NSString).range(of: "followed the path")
-    guard range.location != NSNotFound, let selection = captureSelection(range) else { return }
+    // The second sentence on the visible page, as a long press on that text would select it.
+    guard let visible = ReaderNarrationPairingPresentation.visibleCharacterRange(in: textView, scrollView: composition.scrollView) else { return }
+    let text = textView.text as NSString
+    let start = text.range(of: "Day ", options: [], range: visible)
+    guard start.location != NSNotFound else { return }
+    let range = NSRange(location: start.location, length: 5)
+    guard let selection = captureSelection(range) else { return }
     performPlayFromHere(selection, playbackRange: highlightEditor.playbackRange(for: selection, in: textView.attributedText))
 }
 #endif
