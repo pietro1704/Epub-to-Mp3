@@ -314,6 +314,11 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
           _scroll.jumpTo(target.clamp(0, _scroll.position.maxScrollExtent));
         }
       }
+      // Blank space above a picture is not a page: the first one starts at it.
+      final first = _paginated ? _pages.firstOrNull : null;
+      if (first != null && _scroll.hasClients && _offset < first - 0.5) {
+        _scroll.jumpTo(math.min(first, _scroll.position.maxScrollExtent));
+      }
       final utf16 = _geometry?.sourceOffsetAt(_offset);
       widget.onVisibleTextOffset?.call(
         utf16 == null
