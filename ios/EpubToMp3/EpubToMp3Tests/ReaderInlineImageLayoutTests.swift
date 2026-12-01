@@ -121,7 +121,7 @@ final class ReaderOpeningImagePageTests: XCTestCase {
     private func pictureURI() -> String {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let size = CGSize(width: 900, height: 1_400)
+        let size = CGSize(width: 900, height: 2_200)  // taller than a page: the height cap decides its size
         let data = UIGraphicsImageRenderer(size: size, format: format).pngData { context in
             UIColor.darkGray.setFill()
             context.fill(CGRect(origin: .zero, size: size))
