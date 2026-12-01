@@ -134,5 +134,6 @@ export default class extends Controller {
     this.overrideTarget.hidden = inherited
     this.reserveTarget.disabled = !secondary || key(secondary) === key(this.manual)
     if (this.reserveTarget.disabled) this.reserveTarget.checked = false
+    this.dispatch("rendered")
   }
 }
