@@ -218,10 +218,20 @@ jobs:
         run: |
           mise exec -- rustc --edition=2021 --test native/vendor/espeak-rs-sys/source_copy.rs -o "$RUNNER_TEMP/espeak-source-copy-tests"
           "$RUNNER_TEMP/espeak-source-copy-tests"
+      # The ONNX Runtime download is a frequent infrastructure failure: keep it in the cache.
+      - name: Cache ONNX Runtime smoke-test library
+        if: inputs.full_validation == true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/onnxruntime
+          key: onnxruntime-linux-x64-${{ hashFiles('scripts/fetch_onnxruntime_linux.sh') }}
       - name: Install ONNX Runtime smoke-test library
         if: inputs.full_validation == true
         run: |
-          bash scripts/fetch_onnxruntime_linux.sh "$RUNNER_TEMP/onnxruntime"
+          runtime_library="$RUNNER_TEMP/onnxruntime/onnxruntime-linux-x64-1.24.4/lib/libonnxruntime.so"
+          if [ ! -f "$runtime_library" ]; then
+            bash scripts/fetch_onnxruntime_linux.sh "$RUNNER_TEMP/onnxruntime"
+          fi
           runtime_library="$RUNNER_TEMP/onnxruntime/onnxruntime-linux-x64-1.24.4/lib/libonnxruntime.so"
           test -f "$runtime_library"
           echo "ORT_DYLIB_PATH=$runtime_library" >> "$GITHUB_ENV"

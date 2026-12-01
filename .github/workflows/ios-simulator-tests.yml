@@ -122,13 +122,25 @@ jobs:
           only=()
           IFS=',' read -ra names <<< "$classes"
           for name in "${names[@]}"; do only+=("-only-testing:EpubToMp3Tests/${name// /}"); done
+          # Quarantine: skip listed flaky tests until their deadline; an expired entry fails the job.
+          skip=()
+          today="$(date -u +%F)"
+          while read -r test_id deadline _; do
+            case "$test_id" in ''|'#'*) continue ;; esac
+            if [[ "$deadline" < "$today" ]]; then
+              echo "::error::Quarantine expired on $deadline for $test_id: fix the test or remove the entry"
+              exit 1
+            fi
+            echo "::warning::Quarantined until $deadline: $test_id"
+            skip+=("-skip-testing:$test_id")
+          done < ../../.github/ci-quarantine.txt
           report=../../.reports/ios-simulator
           set -o pipefail
           xctestrun="$(find .build/ios-sim/Build/Products -name '*.xctestrun' | head -n 1)"
           test -n "$xctestrun"
           echo "xctestrun: $xctestrun"
           xcodebuild test-without-building -xctestrun "$xctestrun" -destination "id=${{ steps.sim.outputs.udid }}" \
-            -parallel-testing-enabled NO -resultBundlePath "$report/result.xcresult" "${only[@]}" 2>&1 | tee "$report/test.log" | tail -40 || true
+            -parallel-testing-enabled NO -resultBundlePath "$report/result.xcresult" "${only[@]}" ${skip[@]+"${skip[@]}"} 2>&1 | tee "$report/test.log" | tail -40 || true
           grep -E "Executed [0-9]+ tests" "$report/test.log" | tail -2
           grep -qE "\*\* TEST (EXECUTE )?SUCCEEDED \*\*" "$report/test.log"
       - name: Shut the Simulator down
