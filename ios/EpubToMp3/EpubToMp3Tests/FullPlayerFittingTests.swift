@@ -42,7 +42,10 @@ final class FullPlayerFittingTests: XCTestCase {
         assertFits(content, in: host)
         let title = content.titleLabel.convert(content.titleLabel.bounds, to: host)
         let progress = content.slider.convert(content.slider.bounds, to: host)
-        XCTAssertLessThanOrEqual(title.maxX, progress.minX)
+        // Only the cover stays on the left; the title sits above the controls.
+        let cover = content.coverContainer.convert(content.coverContainer.bounds, to: host)
+        XCTAssertLessThanOrEqual(cover.maxX, title.minX)
+        XCTAssertLessThanOrEqual(title.maxY, progress.minY)
     }
 
     func testAccessibilityTextStillFitsBothOrientationsAndRetainsFullMetadata() {
