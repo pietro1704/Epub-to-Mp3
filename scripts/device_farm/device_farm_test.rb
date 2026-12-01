@@ -191,9 +191,10 @@ class DeviceFarmTest < Minitest::Test
     assert_raises(DeviceFarm::Forbidden) { DeviceFarm.safe!(['shell', 'pm', 'uninstall', DeviceFarm::PACKAGE]) }
   end
 
-  def test_a_personal_device_is_cleaned_up_after_each_round_and_the_tablet_keeps_the_hidden_app
-    assert DeviceFarm.uninstall_after_round?('52008714b40355ad')
-    assert DeviceFarm.uninstall_after_round?('192.168.0.178:5555'), 'either name of the A8'
+  def test_no_device_loses_the_verification_app_after_a_round_unless_it_is_listed
+    # Pietro 2026-12-01: the A8 keeps it too, with its installed voices.
+    refute DeviceFarm.uninstall_after_round?('52008714b40355ad')
+    refute DeviceFarm.uninstall_after_round?('192.168.0.178:5555'), 'either name of the A8'
     refute DeviceFarm.uninstall_after_round?('192.168.0.130:46183')
   end
 
