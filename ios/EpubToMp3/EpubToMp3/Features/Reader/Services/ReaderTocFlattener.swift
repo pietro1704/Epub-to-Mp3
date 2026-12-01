@@ -41,6 +41,11 @@ enum ReaderTocFlattener {
         }
     }
 
+    /// The one row marked as the current chapter.
+    static func currentRow(of chapter: Int, in rows: [ReaderTocRow]) -> Int? {
+        rows.firstIndex { $0.chapterIndex == chapter }
+    }
+
     private static func flatten(_ entries: [EbookFulltext.TocEntry], level: Int) -> [ReaderTocRow] {
         entries.flatMap { entry -> [ReaderTocRow] in
             let row = ReaderTocRow(

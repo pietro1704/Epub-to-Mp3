@@ -48,4 +48,18 @@ final class ReaderTocFlattenerTests: XCTestCase {
         XCTAssertEqual(rows.count, 1)
         XCTAssertNil(rows[0].chapterIndex)
     }
+
+    /// A parent entry that leads to its first child's chapter is not the current one.
+    func testOnlyTheDeepestEntryOpeningTheChapterIsCurrent() {
+        func row(_ level: Int, _ chapter: Int, headingAt position: Double? = nil) -> ReaderTocRow {
+            ReaderTocRow(title: "Entry", level: level, chapterIndex: chapter,
+                         heading: position.map { .init(title: "Entry", position: $0) })
+        }
+        let nested = [row(0, 0), row(1, 0), row(2, 0, headingAt: 0), row(1, 1), row(2, 1, headingAt: 0.6), row(0, 2)]
+        XCTAssertEqual(ReaderTocFlattener.currentRow(of: 0, in: nested), 2)
+        XCTAssertEqual(ReaderTocFlattener.currentRow(of: 1, in: nested), 3,
+                       "A section further down the chapter is not where the chapter starts")
+        XCTAssertEqual(ReaderTocFlattener.currentRow(of: 2, in: nested), 5)
+        XCTAssertNil(ReaderTocFlattener.currentRow(of: 7, in: nested))
+    }
 }
