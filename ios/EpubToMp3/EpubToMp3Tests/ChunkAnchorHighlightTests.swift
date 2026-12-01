@@ -144,6 +144,30 @@ final class ChunkAnchorHighlightTests: XCTestCase {
         XCTAssertEqual(try followOffset(text: text, alignment: alignment, itemSeconds: 3), 0)
     }
 
+    /// Between two audio items nothing has been heard yet. A chapter-wide estimate there can name another
+    /// page, and the follower would turn to it at every chunk boundary.
+    @MainActor
+    func testNoReaderPositionIsGuessedBetweenTwoAudioItems() throws {
+        let suite = "between-items-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let first = NSObject()
+        let second = NSObject()
+        func tick(_ item: NSObject, _ seconds: Double) {
+            player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: seconds, isOutputting: true,
+                position: .init(chapterIndex: 0, seconds: 9, duration: 10, sentenceID: nil,
+                    itemSeconds: seconds, itemDuration: 10))
+        }
+        tick(first, 1)
+        tick(first, 1.1)
+        XCTAssertNotNil(ReaderPlaybackLocation(player: player))
+        tick(second, 0)
+        XCTAssertNil(ReaderPlaybackLocation(player: player), "The new item has not been heard yet")
+        tick(second, 0.1)
+        XCTAssertNotNil(ReaderPlaybackLocation(player: player))
+    }
+
     /// The follow position for a sample whose chapter clock is already near its (partial) end.
     @MainActor
     private func followOffset(text: String, alignment: SpeechAudioAlignment, itemSeconds: Double) throws -> Int {
