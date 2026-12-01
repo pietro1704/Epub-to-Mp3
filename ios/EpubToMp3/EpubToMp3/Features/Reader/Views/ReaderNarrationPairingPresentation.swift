@@ -54,7 +54,9 @@ final class ReaderNarrationPairingPresentation {
 
     /// Call after anything that moves the viewport or changes the chapter.
     func refresh() {
-        guard isObserving else { return }
+        // A PDF has its own follower and pairing (ReaderPDFPresentation). The text follower sees an empty text view:
+        // publishing here would report "not paired" and its reveal would undo a manual page turn.
+        guard isObserving, composition.contentSurface.kind != .pdf else { return }
         let paired = computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
         follower.evaluate(paired: paired)
