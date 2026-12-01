@@ -79,7 +79,10 @@ void main() {
     () {
       final core = ConverterCoreJson(DynamicLibrary.open(library!));
       expect(
-        _runCases({'pdfReadingMap': core.pdfReadingMap}),
+        _runCases({
+          'pdfReadingMap': core.pdfReadingMap,
+          'chapterDownloads': core.chapterDownloads,
+        }),
         greaterThan(0),
       );
     },

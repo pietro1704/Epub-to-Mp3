@@ -108,6 +108,9 @@ class ConverterCoreJson {
       _readingMap = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_pdf_reading_map_json_v1',
       ),
+      _downloads = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_chapter_downloads_json_v1',
+      ),
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -116,6 +119,7 @@ class ConverterCoreJson {
   final _Id3TagDart? _chunkAnchor;
   final _JsonNative _readingMap;
   final _JsonNative _audioState;
+  final _JsonNative _downloads;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -174,6 +178,10 @@ class ConverterCoreJson {
   /// The response of `converter_pdf_reading_map_json_v1` for [request].
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) =>
       _callJson(_readingMap, request, 'PDF reading map request');
+
+  /// The response of `converter_chapter_downloads_json_v1` for `{events: [...]}`.
+  Map<String, dynamic> chapterDownloads(Map<String, dynamic> request) =>
+      _callJson(_downloads, request, 'chapter download events');
 
   Map<String, dynamic> _callJson(
     _JsonNative call,

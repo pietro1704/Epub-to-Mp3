@@ -147,6 +147,22 @@ const DOWNLOADED: ChapterDownload = ChapterDownload {
     progress: 1.0,
 };
 
+/// JSON in, JSON out: `{events:[..]}` is applied in order and the answer is
+/// `{chapters, summary}`.
+pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error> {
+    #[derive(Deserialize)]
+    struct Request {
+        events: Vec<ChapterDownloadEvent>,
+    }
+    let mut board = ChapterDownloads::default();
+    for event in serde_json::from_str::<Request>(request)?.events {
+        board.apply(event);
+    }
+    serde_json::to_string(
+        &serde_json::json!({"chapters": board.chapters, "summary": board.summary()}),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::ChapterDownloadEvent::*;
