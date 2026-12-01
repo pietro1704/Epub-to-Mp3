@@ -263,7 +263,41 @@ extension _InstantReaderTools on _InstantReaderViewState {
   void _applyPlaybackJump(({String bookId, int chapterIndex})? request) {
     if (request == null || request.bookId != widget.bookId) return;
     ref.read(readerPlaybackJumpProvider.notifier).state = null;
-    _jumpToChapter(request.chapterIndex);
+    // The sentence itself, not the chapter top: the highlight may be released (paused) or
+    // off (follow disabled), so it cannot be what turns the page.
+    _jumpToChapter(
+      request.chapterIndex,
+      contentsOffset: _narratedOffset(request.chapterIndex),
+    );
+  }
+
+  /// Where the audio is inside [chapter]; null when it is not playing that chapter.
+  int? _narratedOffset(int chapter) {
+    final player = widget.player;
+    final index = player?.currentIndexValue;
+    if (player == null ||
+        index == null ||
+        player.currentBookId != widget.bookId ||
+        chapter < 0 ||
+        chapter >= widget.fulltext.chapters.length) {
+      return null;
+    }
+    final queue = player.chapterIndexForPlayerIndex(index);
+    if (queue < 0 ||
+        queue >= player.chapters.length ||
+        player.chapters[queue].index != chapter) {
+      return null;
+    }
+    return queuedAudioSentenceStart(
+      chapter: widget.fulltext.chapters[chapter],
+      position: chapter,
+      audio: player.chapters[queue],
+      seconds: player.positionSeconds,
+      durationSeconds: player.durationSeconds,
+      anchoredOffset: player.estimatedSourceOffsetAt(
+        Duration(microseconds: (player.positionSeconds * 1e6).round()),
+      ),
+    )?.textOffset;
   }
 
   void _jumpToChapter(int index, {int? contentsOffset}) {
