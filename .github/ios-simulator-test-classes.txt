@@ -21,6 +21,7 @@ BookVoiceOverrideTests
 BundledConverterFFISmokeTests
 ComicPageReadingWiringTests
 CompactSliderTests
+ConversionSettingsAccessibilityTests
 DownloadManagerBackgroundTests
 EpubHeadingContentsTests
 EpubHtmlRendererTests

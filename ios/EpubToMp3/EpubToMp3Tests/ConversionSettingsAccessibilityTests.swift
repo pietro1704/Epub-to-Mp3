@@ -36,7 +36,7 @@ final class ConversionSettingsAccessibilityTests: XCTestCase {
         let rows = ReaderSettingsRows(tableView: table, settings: settings)
         let choice = rows.cell(for: IndexPath(row: 1, section: 0))
         XCTAssertEqual(choice.accessibilityLabel, L10n.string("settings.font"))
-        XCTAssertEqual(choice.accessibilityValue, settings.readerFontFamily.displayName)
+        XCTAssertEqual(choice.accessibilityValue, ReaderFontCatalog.title(for: settings.selectedReaderFontFamily))
         XCTAssertEqual(choice.accessibilityHint, L10n.string("settings.openOptionHint"))
         let toggle = rows.cell(for: IndexPath(row: 6, section: 0))
         XCTAssertEqual(toggle.accessibilityHint, L10n.string("settings.autoScrollHint"))
