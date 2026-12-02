@@ -8,11 +8,21 @@ export class LibraryBooks {
   /** Stores the bytes first so a full browser never leaves an entry without a file. */
   async importBook(file, { id, title, author }) {
     await this.files.write(id, file)
-    return this.library.add({ id, title, author })
+    return this.library.add({ id, title, author, fileName: file.name })
+  }
+
+  /** OPFS stores files under the library ID. Restore the original name for EPUB/PDF inspection. */
+  async read(id) {
+    const file = await this.files.read(id)
+    const fileName = this.library.find(id)?.fileName
+    if (file && fileName && file.name !== fileName) {
+      return new File([ file ], fileName, { type: file.type, lastModified: file.lastModified })
+    }
+    return file
   }
 
   async open(id) {
-    const file = await this.files.read(id)
+    const file = await this.read(id)
     if (file) this.library.markOpened(id)
     return file
   }

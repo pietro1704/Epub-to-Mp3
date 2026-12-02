@@ -11,14 +11,15 @@ export class LibraryStore {
 
   list() { return this.books.map(book => ({ ...book, tags: [ ...book.tags ] })) }
 
-  add({ id, title, author = "" }) {
+  add({ id, title, author = "", fileName }) {
+    const metadata = { title, author, ...(fileName ? { fileName } : {}) }
     const existing = this.find(id)
     if (existing) {
-      Object.assign(existing, { title, author })
+      Object.assign(existing, metadata)
       this.save()
       return { ...existing }
     }
-    const book = { id, title, author, tags: [], addedAt: this.now() }
+    const book = { id, ...metadata, tags: [], addedAt: this.now() }
     this.books.push(book)
     this.save()
     return { ...book }
