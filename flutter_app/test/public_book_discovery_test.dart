@@ -223,4 +223,60 @@ void main() {
     expect(requests, 2);
     expect(find.byType(PublicBookDiscoverySheet), findsNothing);
   });
+
+  testWidgets('closing during a download cancels it and stays in discovery', (
+    tester,
+  ) async {
+    final transfer = Completer<BookEntity>();
+    var cancels = 0;
+    BookEntity? result;
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                result = await showModalBottomSheet<BookEntity>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => PublicBookDiscoverySheet(
+                    onPickFile: () {},
+                    onDownload: (_) => transfer.future,
+                    onCancelDownload: () => cancels++,
+                  ),
+                );
+              },
+              child: const Text('Open discovery'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open discovery'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'austen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pride and Prejudice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading…'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(cancels, 1);
+    expect(find.text('Downloading…'), findsNothing);
+    expect(find.byType(PublicBookDiscoverySheet), findsOneWidget);
+
+    transfer.complete(
+      BookEntity(
+        id: 'late',
+        title: 'Pride and Prejudice',
+        filePath: '/late.epub',
+        displayFilename: 'late.epub',
+        addedAt: DateTime(2026),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.byType(PublicBookDiscoverySheet), findsOneWidget);
+  });
 }

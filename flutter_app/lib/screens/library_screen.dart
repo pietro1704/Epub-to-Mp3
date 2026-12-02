@@ -194,21 +194,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           if (mounted) _pickAndImport();
         },
         onDownload: _downloadPublicBook,
+        onCancelDownload: () => _publicBookCancellation?.cancel(),
       ),
     );
     if (mounted && book != null) _openInReader(ref, book);
   }
 
+  PublicBookCancellation? _publicBookCancellation;
+
   Future<BookEntity> _downloadPublicBook(PublicBook book) async {
     final store = ref.read(libraryStoreProvider);
     final support = await getApplicationSupportDirectory();
+    final cancellation = _publicBookCancellation = PublicBookCancellation();
     final download = await PublicBookDownload().download(
       uri: book.downloadUri,
       format: book.format,
       directory: Directory.fromUri(support.uri.resolve('library-books/')),
+      cancellation: cancellation,
     );
     try {
+      cancellation.throwIfCancelled();
       final id = await LibraryStore.contentHash(download.path);
+      cancellation.throwIfCancelled();
       final existing = store.books.where((book) => book.id == id).firstOrNull;
       if (existing != null && await File(existing.filePath).exists()) {
         if (existing.filePath != download.path) await download.delete();

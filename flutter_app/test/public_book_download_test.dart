@@ -86,6 +86,24 @@ void main() {
     }
   });
 
+  test('a cancelled download reports the cancel and keeps no file', () async {
+    final cancellation = PublicBookCancellation();
+    final client = _Client([
+      _Response(body: [_epub()]),
+    ]);
+    final pending = PublicBookDownload(createClient: () => client).download(
+      uri: gutenberg,
+      format: PublicBookFormat.epub,
+      directory: directory,
+      cancellation: cancellation,
+    );
+    cancellation.cancel();
+
+    await expectLater(pending, throwsA(isA<PublicBookCancelled>()));
+    expect(client.closed, isTrue);
+    await expectUntouchedLibrary();
+  });
+
   test('rejects unsupported hosts before constructing a client', () async {
     final downloader = PublicBookDownload(
       createClient: () => throw StateError('Network must not be used'),
