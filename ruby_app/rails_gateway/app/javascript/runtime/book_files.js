@@ -17,17 +17,21 @@ export function checkSpace(estimate, needed) {
 
 async function usable(backend) {
   if (!backend) return false
+  const probe = `__probe__-${crypto.randomUUID()}`
   try {
-    await backend.write("__probe__", { size: 0 })
-    await backend.remove("__probe__")
+    await backend.write(probe, new Blob())
+    await backend.remove(probe)
     return true
   } catch { return false }
 }
 
 /** @param {{opfs?: object|null, idb?: object|null, estimate?: () => Promise<object>, persist?: () => Promise<boolean>}} options */
 export async function createBookFiles({ opfs, idb, estimate, persist } = {}) {
-  const chosen = (await usable(opfs)) ? opfs : (await usable(idb)) ? idb : null
+  const [opfsUsable, idbUsable] = await Promise.all([ usable(opfs), usable(idb) ])
+  const chosen = opfsUsable ? opfs : idbUsable ? idb : null
   if (!chosen) throw new Error("No usable browser storage for book files (OPFS and IndexedDB are unavailable).")
+  // Keep books written by browsers and versions that used the IndexedDB fallback.
+  const legacy = opfsUsable && idbUsable ? idb : null
   try { await persist?.() } catch { /* Persistence is a request, never a requirement. */ }
   return {
     backend: chosen === opfs ? "opfs" : "idb",
@@ -38,10 +42,19 @@ export async function createBookFiles({ opfs, idb, estimate, persist } = {}) {
       if (!space.ok) throw new InsufficientSpaceError(space.needed, space.available)
       await chosen.write(id, blob)
     },
-    read: id => chosen.read(id),
-    remove: id => chosen.remove(id),
-    ids: () => chosen.ids(),
-    clear: () => chosen.clear()
+    async read(id) { return (await chosen.read(id)) ?? (legacy ? legacy.read(id) : null) },
+    async remove(id) {
+      await legacy?.remove(id)
+      await chosen.remove(id)
+    },
+    async ids() {
+      const [current, previous] = await Promise.all([ chosen.ids(), legacy?.ids() ?? [] ])
+      return [ ...new Set([ ...current, ...previous ]) ]
+    },
+    async clear() {
+      await legacy?.clear()
+      await chosen.clear()
+    }
   }
 }
 
@@ -49,7 +62,10 @@ export async function createBookFiles({ opfs, idb, estimate, persist } = {}) {
 export function browserBackends(scope = globalThis) {
   const storage = scope.navigator?.storage
   const opfs = storage?.getDirectory ? {
-    async dir() { return (this.root ??= await storage.getDirectory()) },
+    async dir() {
+      this.root ??= storage.getDirectory().then(root => root.getDirectoryHandle("epub-to-mp3-books", { create: true }))
+      return this.root
+    },
     async write(id, blob) {
       const handle = await (await this.dir()).getFileHandle(id, { create: true })
       const stream = await handle.createWritable()
