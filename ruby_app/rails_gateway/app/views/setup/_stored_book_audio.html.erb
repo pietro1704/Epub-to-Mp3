@@ -1,0 +1,9 @@
+<details data-controller="stored-book-audio"
+         data-action="toggle->stored-book-audio#refresh"
+         data-stored-book-audio-chapter-value="<%= t('form.ttsPreferences.storageDownloadedChapter') %>"
+         data-stored-book-audio-chapters-value="<%= t('form.ttsPreferences.storageDownloadedChapters') %>">
+  <summary><%= t("form.ttsPreferences.storageManageBookDownloads") %></summary>
+  <ul data-stored-book-audio-target="list"></ul>
+  <p role="status" data-stored-book-audio-target="empty" hidden><%= t("form.ttsPreferences.storageNoDownloadedBooks") %></p>
+  <p role="alert" data-stored-book-audio-target="error" hidden><%= t("form.ttsPreferences.storageDownloadListFailed") %></p>
+</details>
