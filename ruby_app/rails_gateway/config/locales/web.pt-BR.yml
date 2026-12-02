@@ -238,6 +238,8 @@ pt-BR:
     title: "Biblioteca"
     search: "Buscar livros"
     sort: "Ordenar"
+    tags: "Etiquetas"
+    allBooks: "Todos os livros"
     empty: "Nenhum livro ainda."
     noResults: "Nenhum livro encontrado."
     addBook: "Adicionar livro"

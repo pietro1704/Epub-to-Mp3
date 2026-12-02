@@ -238,6 +238,8 @@ en:
     title: "Library"
     search: "Search books"
     sort: "Sort"
+    tags: "Tags"
+    allBooks: "All books"
     empty: "No books yet."
     noResults: "No matching books."
     addBook: "Add a book"

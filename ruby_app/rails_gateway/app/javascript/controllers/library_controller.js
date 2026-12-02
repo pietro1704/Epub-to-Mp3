@@ -7,7 +7,7 @@ import { bookQueue, readerSession } from "runtime/workspace_store"
 
 /** Library tab: books kept in this browser, sorted and searched like the iPhone library, with a per-book menu. */
 export default class extends Controller {
-  static targets = [ "list", "row", "empty", "emptyLibrary", "noResults", "search", "sort", "error" ]
+  static targets = [ "list", "row", "empty", "emptyLibrary", "noResults", "search", "sort", "tag", "error" ]
 
   async connect() {
     this.sortTarget.replaceChildren(...SORTS.map(sort => new Option(this.element.dataset[`sort${sort[0].toUpperCase()}${sort.slice(1)}`] ?? sort, sort)))
@@ -31,7 +31,8 @@ export default class extends Controller {
   render() {
     if (!this.workspace) return
     const allBooks = this.workspace.library.list()
-    const books = arrangeLibrary(allBooks, { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value })
+    const tag = this.renderTags(allBooks)
+    const books = arrangeLibrary(allBooks, { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value, tag })
     this.emptyTarget.hidden = books.length > 0
     this.emptyLibraryTarget.hidden = allBooks.length > 0
     this.noResultsTarget.hidden = allBooks.length === 0
@@ -42,6 +43,15 @@ export default class extends Controller {
       row.querySelector("[data-field=author]").textContent = book.author ?? ""
       return row
     }))
+  }
+
+  renderTags(books) {
+    const tags = [...new Set(books.flatMap(book => book.tags))].sort()
+    const selectedTag = this.tagTarget.value
+    this.tagTarget.replaceChildren(this.tagTarget.options[0], ...tags.map(tag => new Option(tag, tag)))
+    this.tagTarget.value = tags.includes(selectedTag) ? selectedTag : ""
+    this.tagTarget.hidden = tags.length === 0
+    return this.tagTarget.value || null
   }
 
   bookId(event) { return event.currentTarget.closest("[data-book-id]").dataset.bookId }
