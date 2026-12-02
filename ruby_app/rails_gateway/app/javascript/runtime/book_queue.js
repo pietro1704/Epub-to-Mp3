@@ -28,9 +28,11 @@ export class BookQueue {
   notify() { for (const listener of this.listeners) listener(this.snapshot()) }
 
   /** @param {Iterable<File>} files @returns {BookValidationError[]} validation errors */
-  add(files) {
+  add(files, { ids = [] } = {}) {
     const errors = []
+    let position = -1
     for (const file of files) {
+      position++
       if (file.size > MAX_BOOK_BYTES) {
         errors.push({ code: "oversized", fileName: file.name })
         continue
@@ -39,7 +41,7 @@ export class BookQueue {
         errors.push({ code: "unsupported", fileName: file.name })
         continue
       }
-      const book = { id: crypto.randomUUID(), file, status: "uploading" }
+      const book = { id: ids[position] ?? crypto.randomUUID(), file, status: "uploading" }
       this.books.push(book)
       const inspection = Promise.resolve().then(() => this.inspect(file)).then(
         (document) => this.update(book.id, { status: "ready", document }),

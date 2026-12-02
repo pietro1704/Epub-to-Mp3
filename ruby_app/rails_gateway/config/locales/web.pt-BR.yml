@@ -237,3 +237,4 @@ pt-BR:
     sortLastOpened: "Última abertura"
     sortTitle: "Título"
     sortDateAdded: "Data de adição"
+    openFailed: "Não foi possível abrir este livro."

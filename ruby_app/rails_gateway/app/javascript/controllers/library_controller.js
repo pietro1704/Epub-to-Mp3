@@ -1,6 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { SORTS, arrangeLibrary } from "runtime/library_view"
 import { libraryWorkspace } from "runtime/library_workspace"
+import { openLibraryBook } from "runtime/library_open"
+import { bookQueue, readerSession } from "runtime/workspace_store"
 
 /** Library tab: books kept in this browser, sorted and searched like the iPhone library, with a per-book menu. */
 export default class extends Controller {
@@ -34,9 +36,8 @@ export default class extends Controller {
   bookId(event) { return event.currentTarget.closest("[data-book-id]").dataset.bookId }
 
   async open(event) {
-    const id = this.bookId(event)
-    const file = await this.workspace.books.open(id)
-    if (file) this.dispatch("open", { detail: { id, file } })
+    const opened = await openLibraryBook({ books: this.workspace.books, queue: bookQueue, session: readerSession }, this.bookId(event))
+    if (!opened) { this.errorTarget.textContent = this.element.dataset.openFailed; this.errorTarget.hidden = false }
     this.render()
   }
 

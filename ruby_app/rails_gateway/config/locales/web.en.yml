@@ -237,3 +237,4 @@ en:
     sortLastOpened: "Last opened"
     sortTitle: "Title"
     sortDateAdded: "Date added"
+    openFailed: "Could not open this book."
