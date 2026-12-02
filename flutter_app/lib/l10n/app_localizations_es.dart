@@ -1193,4 +1193,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get modelInstallFailed => 'Error de instalación';
+
+  @override
+  String modelRemoveConfirmTitle(String model) {
+    return '¿Eliminar $model?';
+  }
+
+  @override
+  String get modelRemoveConfirmMessage =>
+      'Solo se eliminarán los archivos instalados de este modelo.';
 }

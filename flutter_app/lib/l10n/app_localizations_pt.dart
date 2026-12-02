@@ -1191,4 +1191,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get modelInstallFailed => 'Falha na instalação';
+
+  @override
+  String modelRemoveConfirmTitle(String model) {
+    return 'Remover $model?';
+  }
+
+  @override
+  String get modelRemoveConfirmMessage =>
+      'Somente os arquivos instalados deste modelo serão removidos.';
 }

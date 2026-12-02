@@ -381,5 +381,7 @@
   "modelInstallPublishing": "Instalando modelo verificado",
   "modelInstallCompleted": "Instalação concluída",
   "modelInstallCancelled": "Instalação cancelada",
-  "modelInstallFailed": "Falha na instalação"
+  "modelInstallFailed": "Falha na instalação",
+  "modelRemoveConfirmTitle": "Remover {model}?",
+  "modelRemoveConfirmMessage": "Somente os arquivos instalados deste modelo serão removidos."
 }

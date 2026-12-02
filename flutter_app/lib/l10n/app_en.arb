@@ -406,5 +406,8 @@
   "modelInstallPublishing": "Installing verified model",
   "modelInstallCompleted": "Installation completed",
   "modelInstallCancelled": "Installation cancelled",
-  "modelInstallFailed": "Installation failed"
+  "modelInstallFailed": "Installation failed",
+  "modelRemoveConfirmTitle": "Remove {model}?",
+  "@modelRemoveConfirmTitle": {"placeholders": {"model": {"type": "String"}}},
+  "modelRemoveConfirmMessage": "Only this model's installed files will be removed."
 }
