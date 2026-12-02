@@ -95,6 +95,7 @@ PreparedChapterReaderIntegrationTests
 PreparedChapterRendererTests
 ProjectTargetConfigurationTests
 ReaderAccessibilityContractTests
+ReaderBarPlayTransportTests
 ReaderBookLoadSessionTests
 ReaderChapterPositionTests
 ReaderChromeOverlayTests
