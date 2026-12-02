@@ -46,6 +46,12 @@ pt-BR:
       secondary: Voz secundária
       none: Nenhuma
       inherit: Usar preferências
+      storageTitle: "Armazenamento"
+      storageUsage: "Espaço usado"
+      storageTemplate: "{used} de {budget}"
+      storageFull: "Armazenamento cheio."
+      storageRefresh: "Atualizar uso de espaço"
+      storageFooter: "A barra inclui modelos de voz baixados e áudio gerado guardados neste navegador. O limite padrão é 2 GB."
       footnoteNarration: "Ler as notas de rodapé no texto"
       footnoteNarrationDescription: 'Cada nota é lida onde é citada, entre marcadores "Nota N". Desative para pular as notas.'
       reserve: Permitir secundário nesta conversão
