@@ -43,7 +43,7 @@
             <option value="sans"><%= t('status.readerFontFamilySans') %></option>
           </select>
         </label>
-        <% [ ['fontScale', 'readerFontSizeLabel', 0.9, 3, 0.05], ['lineHeight', 'readerLineHeightLabel', 1.45, 2.1, 0.05], ['widthRem', 'readerWidthLabel', 34, 68, 2] ].each do |key, label, min, max, step| %>
+        <% [ ['fontScale', 'readerFontSizeLabel', 0.9, 3, 0.05], ['lineHeight', 'readerLineHeightLabel', 1.45, 2.1, 0.05], ['widthRem', 'readerWidthLabel', 34, 68, 2], ['marginPx', 'readerMarginsLabel', 16, 80, 4] ].each do |key, label, min, max, step| %>
           <label><%= t("status.#{label}") %><input type="range" min="<%= min %>" max="<%= max %>" step="<%= step %>" data-reader-target="preference" data-preference="<%= key %>" data-action="input->reader#preference"></label>
         <% end %>
         <label><input type="checkbox" data-reader-target="preference" data-preference="followAudio" data-action="change->reader#preference"><%= t('status.readerFollowAudioLabel') %></label>

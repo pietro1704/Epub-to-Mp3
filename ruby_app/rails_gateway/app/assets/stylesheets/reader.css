@@ -19,7 +19,10 @@
 .reader__chapters { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; }
 .reader__chapters button { text-align: start; overflow-wrap: anywhere; }
 .reader__chapters [aria-current="true"] { font-weight: bold; border-width: 2px; }
-.reader__article { max-width: var(--reader-width, 48rem); margin-inline: auto; overflow-wrap: anywhere; }
+.reader__article {
+  max-width: var(--reader-width, 48rem); margin-inline: auto;
+  padding-inline: var(--reader-margin, 16px); overflow-wrap: anywhere;
+}
 .reader__dialog { width: min(95vw, 100rem); max-height: 94vh; padding: 0; border: none; border-radius: 1rem; }
 .reader__dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .reader [hidden] { display: none !important; }

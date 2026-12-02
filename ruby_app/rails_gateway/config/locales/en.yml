@@ -141,6 +141,7 @@ en:
     readerFontSizeLabel: "Font size"
     readerLineHeightLabel: "Line height"
     readerWidthLabel: "Column width"
+    readerMarginsLabel: "Margins"
     phases:
       idle: "Ready to start"
       submitting: "Uploading file…"
