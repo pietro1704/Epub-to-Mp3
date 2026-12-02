@@ -102,6 +102,23 @@ class _InstalledNarrationModelsCardState
     }
   }
 
+  Future<void> _confirmRemove(String modelId, AppLocalizations t) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.modelRemoveConfirmTitle(modelId)),
+        content: Text(t.modelRemoveConfirmMessage),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t.remove)),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _changeInstallation(modelId, installed: true);
+    }
+  }
+
   Widget _modelTile(
     Map<String, dynamic> model, {
     required bool installed,
@@ -131,7 +148,9 @@ class _InstalledNarrationModelsCardState
                   tooltip: installed ? t.remove : t.downloadAll,
                   onPressed: _changingModels.contains(modelId)
                       ? null
-                      : () => _changeInstallation(modelId, installed: installed),
+                      : () => installed
+                            ? _confirmRemove(modelId, t)
+                            : _changeInstallation(modelId, installed: false),
                 ),
         ),
         if (installing)

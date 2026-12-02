@@ -2121,6 +2121,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Installation failed'**
   String get modelInstallFailed;
+
+  /// No description provided for @modelRemoveConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {model}?'**
+  String modelRemoveConfirmTitle(String model);
+
+  /// No description provided for @modelRemoveConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this model\'s installed files will be removed.'**
+  String get modelRemoveConfirmMessage;
 }
 
 class _AppLocalizationsDelegate

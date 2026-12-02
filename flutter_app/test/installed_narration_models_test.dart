@@ -171,6 +171,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_lowModelAction(Icons.delete_outline));
     await tester.pumpAndSettle();
+    // iPhone settings.modelRemove.confirm*: nothing is removed before the user confirms.
+    expect(find.text('Remover $_lowModelId?'), findsOneWidget);
+    expect(find.text('Somente os arquivos instalados deste modelo serão removidos.'), findsOneWidget);
+    expect(converter.removals, isEmpty);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(converter.removals, isEmpty);
+    await tester.tap(_lowModelAction(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Remover'));
+    await tester.pumpAndSettle();
     expect(converter.removals, [_lowModelId]);
     expect(_lowModelAction(Icons.download_outlined), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
