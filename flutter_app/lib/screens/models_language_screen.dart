@@ -34,6 +34,22 @@ List<Map<String, dynamic>> languageModelRows(
       model,
 ];
 
+/// The text under an installing row, per stage (iPhone settings.modelInstall.*).
+String modelInstallStageLabel(AppLocalizations t, ModelInstallEvent? event) {
+  if (event == null) return t.modelInstallPreparing;
+  return switch (event.stage) {
+    ModelInstallStage.preflight => t.modelInstallPreparing,
+    ModelInstallStage.downloading => t.modelInstallDownloading(
+      event.bytesTotal > 0 ? (event.bytesCompleted * 100 ~/ event.bytesTotal).clamp(0, 100) : 0,
+    ),
+    ModelInstallStage.verifying => t.modelInstallVerifying,
+    ModelInstallStage.publishing => t.modelInstallPublishing,
+    ModelInstallStage.completed => t.modelInstallCompleted,
+    ModelInstallStage.cancelled => t.modelInstallCancelled,
+    ModelInstallStage.failed => t.modelInstallFailed,
+  };
+}
+
 class ModelsLanguageScreen extends ConsumerStatefulWidget {
   const ModelsLanguageScreen({super.key, required this.language});
 
@@ -288,9 +304,22 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
         if (installing)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: LinearProgressIndicator(
-              key: ValueKey('models-progress-$id'),
-              value: _progress[id]?.fraction,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(
+                  key: ValueKey('models-progress-$id'),
+                  value: _progress[id]?.fraction,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    modelInstallStageLabel(t, _progress[id]),
+                    key: ValueKey('models-stage-$id'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
             ),
           ),
       ],

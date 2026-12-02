@@ -374,5 +374,12 @@
   "removeBookDownloadConfirmMessage": "El audio descargado de {title} se eliminará de este dispositivo.",
   "storageUnrecognizedAudioMessage": "Se conservó el audio que no se pudo identificar con seguridad. Carpetas conservadas: {count}.",
   "playerRemaining": "{time} restantes",
-  "playerPreparingAudio": "Preparando audio…"
+  "playerPreparingAudio": "Preparando audio…",
+  "modelInstallPreparing": "Preparando descarga",
+  "modelInstallDownloading": "Descargando · {percent}%",
+  "modelInstallVerifying": "Verificando descarga",
+  "modelInstallPublishing": "Instalando modelo verificado",
+  "modelInstallCompleted": "Instalación completada",
+  "modelInstallCancelled": "Instalación cancelada",
+  "modelInstallFailed": "Error de instalación"
 }

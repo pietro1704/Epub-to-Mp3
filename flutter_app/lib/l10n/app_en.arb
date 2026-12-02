@@ -398,5 +398,13 @@
   "@storageUnrecognizedAudioMessage": {"placeholders": {"count": {"type": "int"}}},
   "playerRemaining": "{time} remaining",
   "@playerRemaining": {"placeholders": {"time": {"type": "String"}}},
-  "playerPreparingAudio": "Preparing audio…"
+  "playerPreparingAudio": "Preparing audio…",
+  "modelInstallPreparing": "Preparing download",
+  "modelInstallDownloading": "Downloading · {percent}%",
+  "@modelInstallDownloading": {"placeholders": {"percent": {"type": "int"}}},
+  "modelInstallVerifying": "Verifying download",
+  "modelInstallPublishing": "Installing verified model",
+  "modelInstallCompleted": "Installation completed",
+  "modelInstallCancelled": "Installation cancelled",
+  "modelInstallFailed": "Installation failed"
 }
