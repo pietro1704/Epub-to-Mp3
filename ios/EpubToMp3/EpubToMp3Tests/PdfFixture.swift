@@ -65,6 +65,37 @@ enum PdfFixture {
         return url
     }
 
+    /// A minimal hand-written PDF (standard Helvetica, one text line per page). The Simulator's UIKit renderer embeds
+    /// the system font in a way the Rust extractor reads as empty text, so tests that need Rust to read the
+    /// file (narration map) use this one. Caller deletes the returned URL.
+    static func createPlainText(pages: [String]) throws -> URL {
+        var objects: [String] = []
+        let pageIDs = pages.indices.map { 4 + $0 * 2 }
+        objects.append("<< /Type /Catalog /Pages 2 0 R >>")
+        objects.append("<< /Type /Pages /Kids [\(pageIDs.map { "\($0) 0 R" }.joined(separator: " "))] /Count \(pages.count) >>")
+        objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+        for text in pages {
+            let escaped = text.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "(", with: "\\(").replacingOccurrences(of: ")", with: "\\)")
+            let stream = "BT /F1 14 Tf 72 700 Td (\(escaped)) Tj ET"
+            objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents \(objects.count + 2) 0 R >>")
+            objects.append("<< /Length \(stream.utf8.count) >>\nstream\n\(stream)\nendstream")
+        }
+        var out = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (index, body) in objects.enumerated() {
+            offsets.append(out.utf8.count)
+            out += "\(index + 1) 0 obj\n\(body)\nendobj\n"
+        }
+        let xref = out.utf8.count
+        out += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        for offset in offsets { out += String(format: "%010d 00000 n \n", offset) }
+        out += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pdf-plain-\(UUID().uuidString).pdf")
+        try Data(out.utf8).write(to: url)
+        return url
+    }
+
     // MARK: - Page rendering
 
     private static let pageSize = CGSize(width: 612, height: 792) // US Letter

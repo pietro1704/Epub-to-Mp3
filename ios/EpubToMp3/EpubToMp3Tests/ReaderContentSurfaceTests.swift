@@ -75,9 +75,7 @@ final class ReaderContentSurfaceTests: XCTestCase {
 
     /// The pages must not wait for the narration map, which reads the text of every page.
     func testPDFIsShownBeforeItsNarrationMapIsReady() async throws {
-        let source = try PdfFixture.createMultiPage(pages: (1...80).map {
-            (heading: "Page \($0)", body: "Readable passage number \($0).")
-        })
+        let source = try PdfFixture.createPlainText(pages: (1...80).map { "Readable passage number \($0)." })
         let suite = "reader-surface-pdf-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer {
@@ -85,6 +83,13 @@ final class ReaderContentSurfaceTests: XCTestCase {
             try? FileManager.default.removeItem(at: source)
         }
         let (surface, container, _, _) = makeSurface()
+        // PDFView only reports a current page once it is laid out in a window.
+        let window = UIWindow(frame: container.bounds)
+        let host = UIViewController()
+        host.view = container
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
         var played = 0
         surface.configurePDF(.init(bookID: suite, settings: AppSettings(defaults: defaults),
             player: AudioPlayer(), defaults: defaults, toggleChrome: {},
@@ -96,6 +101,8 @@ final class ReaderContentSurfaceTests: XCTestCase {
         for _ in 0..<2_000 where pdfView.document == nil { try await Task.sleep(nanoseconds: 5_000_000) }
         let presentation = try XCTUnwrap(surface.pdfPresentation)
         XCTAssertNotNil(pdfView.document)
+        container.layoutIfNeeded()
+        pdfView.layoutIfNeeded()
         XCTAssertNil(presentation.audioMap, "The pages must be shown before the narration map is built")
 
         presentation.playFromCurrentPosition()
