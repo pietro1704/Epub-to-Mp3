@@ -31,6 +31,15 @@ pub(super) fn build(document: Document, request: &ChapterRequest) -> Result<Read
     let mut text = String::new();
     markup::text(&blocks, &mut text);
     let search = matches::search(&text, &request.search_text)?;
+    let marks: Vec<TextRange> = request
+        .highlights
+        .iter()
+        .filter(|[start, end]| start < end)
+        .map(|[start, end]| TextRange {
+            start: *start,
+            end: *end,
+        })
+        .collect();
     let audio =
         matches::audio(&text, &[], &request.audio_text, request.audio_sentence).or_else(|| {
             let alts = markup::alt_ranges(&blocks);
@@ -58,7 +67,14 @@ pub(super) fn build(document: Document, request: &ChapterRequest) -> Result<Read
         collect_anchors(&nodes, page_index, &mut anchors, &mut anchor_ids);
         let start = offset;
         let mut html = String::new();
-        render_nodes(&nodes, &search, audio.as_ref(), &mut offset, &mut html)?;
+        render_nodes(
+            &nodes,
+            &search,
+            audio.as_ref(),
+            &marks,
+            &mut offset,
+            &mut html,
+        )?;
         output_size += html.len();
         bounded(output_size, MAX_OUTPUT_BYTES, "page markup bytes")?;
         pages.push(ReaderPage {
@@ -217,13 +233,14 @@ fn render_nodes(
     nodes: &[Node],
     search: &[TextRange],
     audio: Option<&TextRange>,
+    marks: &[TextRange],
     offset: &mut usize,
     html: &mut String,
 ) -> Result<()> {
     for node in nodes {
         match node {
             Node::Separator => *offset += 1,
-            Node::Text(value) => render_text(value, search, audio, offset, html),
+            Node::Text(value) => render_text(value, search, audio, marks, offset, html),
             Node::Element {
                 tag,
                 attrs,
@@ -241,7 +258,7 @@ fn render_nodes(
                 }
                 html.push('>');
                 if !matches!(tag, "br" | "hr" | "img") {
-                    render_nodes(children, search, audio, offset, html)?;
+                    render_nodes(children, search, audio, marks, offset, html)?;
                     html.push_str(&format!("</{tag}>"));
                 }
             }
@@ -255,6 +272,7 @@ fn render_text(
     value: &str,
     search: &[TextRange],
     audio: Option<&TextRange>,
+    marks: &[TextRange],
     offset: &mut usize,
     html: &mut String,
 ) {
@@ -267,6 +285,11 @@ fn render_text(
     for range in local
         .iter()
         .chain(audio.filter(|range| range.end > start && range.start < end))
+        .chain(
+            marks
+                .iter()
+                .filter(|range| range.end > start && range.start < end),
+        )
     {
         boundaries.extend([range.start.max(start), range.end.min(end)]);
     }
@@ -290,7 +313,10 @@ fn render_text(
             .filter(|range| range.start <= pair[0] && range.end >= pair[1])
             .map(|_| first + index);
         let spoken = audio.is_some_and(|range| range.start <= pair[0] && range.end >= pair[1]);
-        if matched.is_some() || spoken {
+        let highlighted = marks
+            .iter()
+            .position(|range| range.start <= pair[0] && range.end >= pair[1]);
+        if matched.is_some() || spoken || highlighted.is_some() {
             html.push_str("<mark");
             if let Some(index) = matched {
                 html.push_str(&format!(" data-reader-search=\"{index}\""));
@@ -298,10 +324,13 @@ fn render_text(
             if spoken {
                 html.push_str(" data-reader-audio=\"true\"");
             }
+            if let Some(index) = highlighted {
+                html.push_str(&format!(" data-reader-highlight=\"{index}\""));
+            }
             html.push('>');
         }
         html.push_str(&markup::escape(&value[from..byte]));
-        if matched.is_some() || spoken {
+        if matched.is_some() || spoken || highlighted.is_some() {
             html.push_str("</mark>");
         }
     }

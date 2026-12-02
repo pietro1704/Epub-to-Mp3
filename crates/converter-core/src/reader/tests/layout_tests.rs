@@ -276,3 +276,33 @@ fn a_sentence_inside_a_crossing_segment_keeps_source_offsets() {
         "Dois\u{a0} três."
     );
 }
+
+#[test]
+fn user_highlights_are_marked_by_index_on_the_text_axis() {
+    let mut input = request("<p>Alpha beta gamma</p><p>Delta epsilon</p>");
+    let units: Vec<u16> = render_chapter(request("<p>Alpha beta gamma</p><p>Delta epsilon</p>"))
+        .unwrap()
+        .text
+        .encode_utf16()
+        .collect();
+    let find = |needle: &str| {
+        let hay = String::from_utf16(&units).unwrap();
+        let byte = hay.find(needle).unwrap();
+        let start = hay[..byte].encode_utf16().count();
+        [start, start + needle.encode_utf16().count()]
+    };
+    input.highlights = vec![find("beta"), find("epsilon")];
+    let html = render_chapter(input).unwrap().pages[0].html.clone();
+    assert!(
+        html.contains("<mark data-reader-highlight=\"0\">beta</mark>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<mark data-reader-highlight=\"1\">epsilon</mark>"),
+        "{html}"
+    );
+    assert!(
+        !html.contains("<mark data-reader-highlight=\"0\">Alpha"),
+        "{html}"
+    );
+}
