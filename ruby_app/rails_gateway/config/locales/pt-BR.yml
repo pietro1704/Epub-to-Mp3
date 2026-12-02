@@ -137,6 +137,8 @@ pt-BR:
     readerThemeMist: "Bruma"
     readerThemeInk: "Tinta"
     readerFontFamilyLabel: "Fonte"
+    readerFontFamilyOriginal: "Original"
+    readerRestoreTypography: "Restaurar tipografia original"
     readerFontFamilySerif: "Serifa"
     readerFontFamilySans: "Sem serifa"
     readerFontSizeLabel: "Tamanho da fonte"

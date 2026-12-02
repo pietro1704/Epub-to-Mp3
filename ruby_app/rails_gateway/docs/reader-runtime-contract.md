@@ -52,8 +52,9 @@ their existing meaning when the reader retains extra visual content.
 }
 ```
 
-The UI also sends its theme/font/follow preferences; only typography controls
-affect pagination. Optional `html`/`css` may be absent. Plain text supplies the
+The UI sends effective typography values for pagination. Original typography uses
+a font scale of 1 and the default numeric line-height estimate when the publisher CSS
+controls spacing. Optional `html`/`css` may be absent. Plain text supplies the
 escaped fallback, never an unsanitised HTML alternative. A response has:
 
 ```json
