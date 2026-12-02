@@ -9,7 +9,7 @@ import { estimateEtaSeconds } from "runtime/conversion_eta"
 /**
  * @typedef {import("./conversion_client.js").ConversionClient} ConversionClient
  * @typedef {import("./conversion_client.js").SubmitRequest} SubmitRequest
- * @typedef {SubmitRequest & {fileName?: string, bookId?: string, keepTab?: boolean}} BatchItem
+ * @typedef {SubmitRequest & {fileName?: string, keepTab?: boolean}} BatchItem
  * @typedef {{at: number, key: string, params?: Record<string, string | number>}} LogEntry
  * @typedef {"setup" | "progress" | "downloads"} Tab
  * @typedef {object} WorkspaceState

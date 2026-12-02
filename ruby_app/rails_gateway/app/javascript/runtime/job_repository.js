@@ -30,6 +30,7 @@
  * @typedef {object} ConversionJob
  * @property {any} snapshot
  * @property {any} document
+ * @property {string} [bookId]
  * @property {any} preferences
  * @property {string} language
  * @property {string} [policyState]
@@ -98,6 +99,7 @@ export class JobRepository {
       const job = {
         snapshot,
         document: saved.document,
+        bookId: saved.bookId,
         preferences: saved.preferences,
         language: saved.language,
         policyState: saved.policyState,
@@ -170,6 +172,7 @@ export class JobRepository {
       jobId: snapshot.jobId,
       snapshot,
       document: structuredClone(job.document),
+      ...(job.bookId ? { bookId: job.bookId } : {}),
       preferences: structuredClone(job.preferences),
       language: job.language,
       ...(job.listeningPosition ? { listeningPosition: structuredClone(job.listeningPosition) } : {}),
