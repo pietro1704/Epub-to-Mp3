@@ -85,4 +85,7 @@ export class BookQueue {
       await Promise.all(pending)
     }
   }
+
+  /** Wait only for the selected book, if its inspection is still pending. */
+  waitForInspection(id) { return this.pending.get(id) }
 }

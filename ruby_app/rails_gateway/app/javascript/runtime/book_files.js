@@ -77,7 +77,12 @@ export function browserBackends(scope = globalThis) {
     async read(id) {
       try { return await (await (await this.dir()).getFileHandle(id)).getFile() } catch { return null }
     },
-    async remove(id) { try { await (await this.dir()).removeEntry(id) } catch { /* Already gone. */ } },
+    async remove(id) {
+      try { await (await this.dir()).removeEntry(id) }
+      catch (error) {
+        if (error?.name !== "NotFoundError") throw error
+      }
+    },
     async ids() { const names = []; for await (const name of (await this.dir()).keys()) names.push(name); return names },
     async clear() { for (const name of await this.ids()) await this.remove(name) }
   } : null
@@ -98,7 +103,10 @@ function idbBackend(indexedDB) {
       const transaction = db.transaction("files", mode)
       const request = action(transaction.objectStore("files"))
       transaction.oncomplete = () => { db.close(); resolve(request?.result) }
-      transaction.onerror = () => { db.close(); reject(transaction.error) }
+      transaction.onabort = () => {
+        db.close()
+        reject(transaction.error ?? new DOMException("Book storage transaction was aborted.", "AbortError"))
+      }
     })
   }
   return {
