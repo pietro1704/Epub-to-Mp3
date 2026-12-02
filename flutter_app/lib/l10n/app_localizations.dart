@@ -1516,6 +1516,24 @@ abstract class AppLocalizations {
   /// **'A book in your library needs a voice for this language'**
   String get modelsNeedsVoice;
 
+  /// No description provided for @modelLicenceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence unknown'**
+  String get modelLicenceUnknown;
+
+  /// No description provided for @modelLicencePartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Dataset licence {licence} (partial evidence)'**
+  String modelLicencePartial(String licence);
+
+  /// No description provided for @modelLicenceCreatorDeclared.
+  ///
+  /// In en, this message translates to:
+  /// **'Model licence {licence} (declared by creator)'**
+  String modelLicenceCreatorDeclared(String licence);
+
   /// No description provided for @modelsSizeMb.
   ///
   /// In en, this message translates to:

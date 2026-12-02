@@ -809,6 +809,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'A book in your library needs a voice for this language';
 
   @override
+  String get modelLicenceUnknown => 'Licence unknown';
+
+  @override
+  String modelLicencePartial(String licence) {
+    return 'Dataset licence $licence (partial evidence)';
+  }
+
+  @override
+  String modelLicenceCreatorDeclared(String licence) {
+    return 'Model licence $licence (declared by creator)';
+  }
+
+  @override
   String modelsSizeMb(int size) {
     return '$size MB';
   }

@@ -811,6 +811,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'Um livro da sua biblioteca precisa de uma voz para este idioma';
 
   @override
+  String get modelLicenceUnknown => 'Licença desconhecida';
+
+  @override
+  String modelLicencePartial(String licence) {
+    return 'Licença do conjunto de dados $licence (evidência parcial)';
+  }
+
+  @override
+  String modelLicenceCreatorDeclared(String licence) {
+    return 'Licença do modelo $licence (declarada pelo criador)';
+  }
+
+  @override
   String modelsSizeMb(int size) {
     return '$size MB';
   }

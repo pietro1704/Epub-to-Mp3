@@ -256,6 +256,20 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     return megabytes == null ? null : t.modelsSizeMb(megabytes);
   }
 
+  String? _licenceLabel(AppLocalizations t, Map<String, dynamic> model) {
+    if (model['engine'] != 'piper') return null;
+    final licence = model['licence'];
+    if (licence is! Map || licence['id'] is! String) {
+      return t.modelLicenceUnknown;
+    }
+    final id = licence['id'] as String;
+    return switch (licence['validation']) {
+      'partial' => t.modelLicencePartial(id),
+      'creator_declared' => t.modelLicenceCreatorDeclared(id),
+      _ => t.modelLicenceUnknown,
+    };
+  }
+
   Widget _modelTile({
     required Map<String, dynamic> model,
     required bool installed,
@@ -268,11 +282,12 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     final chosen = _chosen(choices, model);
     final theme = Theme.of(context);
     final details = _details(t, model);
-    final subtitle = !usable
-        ? t.modelsOnlineNeedsConsent
-        : installed
-        ? details
-        : [t.modelsNotInstalled, ?details].join(' · ');
+    final subtitle = [
+      if (!usable) t.modelsOnlineNeedsConsent,
+      if (usable && !installed) t.modelsNotInstalled,
+      if (usable) ?details,
+      ?_licenceLabel(t, model),
+    ].join(' · ');
     return Column(
       children: [
         ListTile(
@@ -286,7 +301,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                 ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
                 : null,
           ),
-          subtitle: subtitle == null ? null : Text(subtitle),
+          subtitle: subtitle.isEmpty ? null : Text(subtitle),
           trailing: installing
               ? IconButton(
                   key: ValueKey('models-cancel-$id'),
