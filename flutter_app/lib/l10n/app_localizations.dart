@@ -1339,7 +1339,7 @@ abstract class AppLocalizations {
   /// No description provided for @openReaderAtPlayback.
   ///
   /// In en, this message translates to:
-  /// **'Open in reader'**
+  /// **'Open reader at playback position'**
   String get openReaderAtPlayback;
 
   /// No description provided for @backToFollowing.
@@ -2277,6 +2277,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.'**
   String get insufficientStorageMessage;
+
+  /// No description provided for @playerEstimatedRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'About {time} remaining'**
+  String playerEstimatedRemaining(String time);
+
+  /// No description provided for @playerChapterOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {current} of {total}'**
+  String playerChapterOf(int current, int total);
+
+  /// No description provided for @playerDivergenceListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from this page'**
+  String get playerDivergenceListen;
+
+  /// No description provided for @playerDivergenceListenPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from this page (p. {page})'**
+  String playerDivergenceListenPage(int page);
+
+  /// No description provided for @playerDivergenceReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the audio'**
+  String get playerDivergenceReturn;
 }
 
 class _AppLocalizationsDelegate
