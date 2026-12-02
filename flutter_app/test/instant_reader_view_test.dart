@@ -315,7 +315,7 @@ void main() {
     );
 
     testWidgets(
-      'the recent tool sits beside More and the others are in the menu',
+      'the recent tool sits beside More and stays in the compact menu',
       (t) async {
         final prefs = await _mockPrefs();
         await t.pumpWidget(
@@ -353,7 +353,7 @@ void main() {
         }
         expect(
           find.byKey(const ValueKey('reader-menu-appearance')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.byKey(const ValueKey('reader-menu-footnotes')),
@@ -424,9 +424,9 @@ void main() {
         expect(
           find.byKey(const ValueKey('reader-menu-appearance')),
           findsOneWidget,
-          reason: 'the tool it replaced moves into the menu',
+          reason: 'the previous recent tool stays available',
         );
-        expect(find.byKey(const ValueKey('reader-menu-search')), findsNothing);
+        expect(find.byKey(const ValueKey('reader-menu-search')), findsOneWidget);
       },
     );
 

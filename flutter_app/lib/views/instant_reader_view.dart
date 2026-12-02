@@ -591,8 +591,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                               ),
                             ),
                           ),
-                          // Apple-style chrome: the recent tool beside More; the
-                          // other tools live in the overflow menu.
+                          // Compact readers pin the recent tool beside the full menu.
                           ..._chromeTools(chapter, fg, bar.maxWidth),
                           ReaderNarrationMenu(
                             color: fg,
