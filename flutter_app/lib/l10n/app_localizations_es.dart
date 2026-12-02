@@ -1236,4 +1236,55 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get modelRemoveConfirmMessage =>
       'Solo se eliminarán los archivos instalados de este modelo.';
+
+  @override
+  String get storageSection => 'Almacenamiento';
+
+  @override
+  String get storageUsage => 'Espacio usado';
+
+  @override
+  String get storageOfflineAudio => 'Audio descargado de audiolibros';
+
+  @override
+  String get storageTemporaryAudio => 'Audio temporal generado';
+
+  @override
+  String get storageFooter =>
+      'La barra incluye MP3 offline y caché TTS generado. El límite predeterminado es 2 GB.';
+
+  @override
+  String get storageRefresh => 'Actualizar uso de almacenamiento';
+
+  @override
+  String get manageDownloads => 'Gestionar descargas de libros';
+
+  @override
+  String get manageDownloadsDescription =>
+      'Consulta o elimina el audio descargado por libro';
+
+  @override
+  String get clearTemporaryAudio => 'Borrar audio temporal generado';
+
+  @override
+  String get clearTemporaryAudioConfirmTitle => '¿Borrar audio temporal?';
+
+  @override
+  String get clearTemporaryAudioConfirmMessage =>
+      'Se eliminará el audio generado que no se descargó. El audio descargado de audiolibros permanecerá.';
+
+  @override
+  String get storageRemovalFailedTitle =>
+      'No se pudo completar la eliminación del audio';
+
+  @override
+  String get storageRemovalFailedMessage =>
+      'Es posible que algunos archivos ya se hayan eliminado. Comprueba el almacenamiento y los permisos e inténtalo de nuevo.';
+
+  @override
+  String get insufficientStorageTitle => 'Almacenamiento lleno';
+
+  @override
+  String get insufficientStorageMessage =>
+      'No hay suficiente espacio libre para seguir creando audio. Gestiona las descargas de libros para liberar espacio; las descargas existentes permanecerán hasta que las elimines.';
 }

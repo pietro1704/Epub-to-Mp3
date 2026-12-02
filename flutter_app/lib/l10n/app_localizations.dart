@@ -2187,6 +2187,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only this model\'s installed files will be removed.'**
   String get modelRemoveConfirmMessage;
+
+  /// No description provided for @storageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get storageSection;
+
+  /// No description provided for @storageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage used'**
+  String get storageUsage;
+
+  /// No description provided for @storageOfflineAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded audiobook audio'**
+  String get storageOfflineAudio;
+
+  /// No description provided for @storageTemporaryAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary generated audio'**
+  String get storageTemporaryAudio;
+
+  /// No description provided for @storageFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'The bar includes offline MP3s and generated TTS cache. The budget is 2 GB by default.'**
+  String get storageFooter;
+
+  /// No description provided for @storageRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh storage usage'**
+  String get storageRefresh;
+
+  /// No description provided for @manageDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage book downloads'**
+  String get manageDownloads;
+
+  /// No description provided for @manageDownloadsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'View or remove downloaded audio by book'**
+  String get manageDownloadsDescription;
+
+  /// No description provided for @clearTemporaryAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear temporary generated audio'**
+  String get clearTemporaryAudio;
+
+  /// No description provided for @clearTemporaryAudioConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear temporary audio?'**
+  String get clearTemporaryAudioConfirmTitle;
+
+  /// No description provided for @clearTemporaryAudioConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated audio that was not downloaded will be removed. Downloaded audiobook audio will remain.'**
+  String get clearTemporaryAudioConfirmMessage;
+
+  /// No description provided for @storageRemovalFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not finish removing audio'**
+  String get storageRemovalFailedTitle;
+
+  /// No description provided for @storageRemovalFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Some files may already have been removed. Check storage and permissions, then try again.'**
+  String get storageRemovalFailedMessage;
+
+  /// No description provided for @insufficientStorageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage is full'**
+  String get insufficientStorageTitle;
+
+  /// No description provided for @insufficientStorageMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.'**
+  String get insufficientStorageMessage;
 }
 
 class _AppLocalizationsDelegate

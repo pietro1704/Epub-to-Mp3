@@ -395,5 +395,20 @@
   "modelInstallCancelled": "Instalação cancelada",
   "modelInstallFailed": "Falha na instalação",
   "modelRemoveConfirmTitle": "Remover {model}?",
-  "modelRemoveConfirmMessage": "Somente os arquivos instalados deste modelo serão removidos."
+  "modelRemoveConfirmMessage": "Somente os arquivos instalados deste modelo serão removidos.",
+  "storageSection": "Armazenamento",
+  "storageUsage": "Espaço usado",
+  "storageOfflineAudio": "Áudio baixado de audiolivros",
+  "storageTemporaryAudio": "Áudio temporário gerado",
+  "storageFooter": "A barra inclui MP3s offline e cache TTS gerado. O limite padrão é 2 GB.",
+  "storageRefresh": "Atualizar uso de espaço",
+  "manageDownloads": "Gerenciar downloads dos livros",
+  "manageDownloadsDescription": "Veja ou remova o áudio baixado por livro",
+  "clearTemporaryAudio": "Limpar áudio temporário gerado",
+  "clearTemporaryAudioConfirmTitle": "Limpar áudio temporário?",
+  "clearTemporaryAudioConfirmMessage": "O áudio gerado que não foi baixado será removido. O áudio baixado dos audiolivros permanecerá.",
+  "storageRemovalFailedTitle": "Não foi possível concluir a remoção dos áudios",
+  "storageRemovalFailedMessage": "Alguns arquivos podem já ter sido removidos. Verifique o armazenamento e as permissões e tente novamente.",
+  "insufficientStorageTitle": "Espaço cheio",
+  "insufficientStorageMessage": "Não há espaço livre suficiente para continuar criando o áudio. Gerencie os downloads dos livros para liberar espaço; os downloads existentes permanecerão até você removê-los."
 }

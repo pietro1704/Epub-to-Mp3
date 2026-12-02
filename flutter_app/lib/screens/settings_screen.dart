@@ -108,10 +108,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           const PlaybackPreferences(),
+          _SectionHeader(t.storageSection),
           Card(
             child: ListTile(
               leading: const Icon(Icons.download_for_offline_outlined),
-              title: Text(t.localAudioStorage),
+              title: Text(t.manageDownloads),
+              subtitle: Text(t.manageDownloadsDescription, style: tt.bodySmall),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
