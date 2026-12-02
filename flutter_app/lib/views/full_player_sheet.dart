@@ -25,6 +25,7 @@ import 'reader_toc_audio_state.dart';
 part 'player_chapter_list.dart';
 part 'player_transport_controls.dart';
 part 'player_sleep_timer.dart';
+part 'player_scrubber.dart';
 
 /// The remaining-time text of the scrubber (iPhone player.remaining / player.preparingAudio).
 String playerRemainingLabel(
@@ -185,7 +186,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
             controls: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _scrubber(context),
+                _PlayerScrubber(player: widget.player, formatTime: _formatTime),
                 const SizedBox(height: 8),
                 PlayerTransportControls(player: widget.player),
                 const SizedBox(height: 8),
@@ -334,85 +335,6 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _scrubber(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    return StreamBuilder<Duration>(
-      stream: widget.player.position,
-      builder: (context, posSnap) {
-        final pos = (posSnap.data?.inMilliseconds ?? 0) / 1000.0;
-        final dur = widget.player.durationSeconds;
-        final safeDur = dur > 0 ? dur : 1.0;
-        return Column(
-          children: [
-            Semantics(
-              label: t?.playbackPosition ?? 'Playback position',
-              child: SliderTheme(
-                data: SliderThemeData(
-                  trackHeight: 4,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 6,
-                  ),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 14,
-                  ),
-                  activeTrackColor: Theme.of(context).colorScheme.onSurface,
-                  inactiveTrackColor: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.2),
-                  thumbColor: Theme.of(context).colorScheme.onSurface,
-                ),
-                child: Slider(
-                  value: pos.clamp(0, safeDur),
-                  max: safeDur,
-                  onChanged: (v) => widget.player.seek(
-                    Duration(milliseconds: (v * 1000).round()),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      // Clock times are real seconds at this speed; the slider
-                      // stays in audio seconds.
-                      _formatTime(clockSeconds(pos, widget.player.speed)),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  Builder(
-                    builder: (context) {
-                      final formatted = _formatTime(
-                        clockSeconds(dur - pos, widget.player.speed),
-                      );
-                      final label = t == null
-                          ? '-$formatted'
-                          : playerRemainingLabel(
-                              t,
-                              durationSeconds: dur,
-                              formatted: formatted,
-                            );
-                      return Semantics(
-                        label: label,
-                        excludeSemantics: true,
-                        child: Text(
-                          dur > 0 || t == null ? '-$formatted' : label,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 
