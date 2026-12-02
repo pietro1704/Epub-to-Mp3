@@ -254,7 +254,7 @@
   "readerBookVoiceTitle": "Voice for this book",
   "readerNarrationModel": "Narration model",
   "readerFootnotes": "Footnotes",
-  "openReaderAtPlayback": "Open in reader",
+  "openReaderAtPlayback": "Open reader at playback position",
   "backToFollowing": "Back to following",
   "goToNarratedPage": "Go to reading",
   "readerAppearance": "Text appearance",
@@ -436,5 +436,13 @@
   "storageRemovalFailedTitle": "Could not finish removing audio",
   "storageRemovalFailedMessage": "Some files may already have been removed. Check storage and permissions, then try again.",
   "insufficientStorageTitle": "Storage is full",
-  "insufficientStorageMessage": "There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them."
+  "insufficientStorageMessage": "There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.",
+  "playerEstimatedRemaining": "About {time} remaining",
+  "@playerEstimatedRemaining": {"placeholders": {"time": {"type": "String"}}},
+  "playerChapterOf": "Chapter {current} of {total}",
+  "@playerChapterOf": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "playerDivergenceListen": "Listen from this page",
+  "playerDivergenceListenPage": "Listen from this page (p. {page})",
+  "@playerDivergenceListenPage": {"placeholders": {"page": {"type": "int"}}},
+  "playerDivergenceReturn": "Back to the audio"
 }

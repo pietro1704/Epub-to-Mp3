@@ -700,7 +700,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get readerFootnotes => 'Notas al pie';
 
   @override
-  String get openReaderAtPlayback => 'Abrir en el lector';
+  String get openReaderAtPlayback =>
+      'Abrir el lector en la posición de reproducción';
 
   @override
   String get backToFollowing => 'Volver al seguimiento';
@@ -1287,4 +1288,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get insufficientStorageMessage =>
       'No hay suficiente espacio libre para seguir creando audio. Gestiona las descargas de libros para liberar espacio; las descargas existentes permanecerán hasta que las elimines.';
+
+  @override
+  String playerEstimatedRemaining(String time) {
+    return 'Aproximadamente $time restantes';
+  }
+
+  @override
+  String playerChapterOf(int current, int total) {
+    return 'Capítulo $current de $total';
+  }
+
+  @override
+  String get playerDivergenceListen => 'Escuchar desde esta página';
+
+  @override
+  String playerDivergenceListenPage(int page) {
+    return 'Escuchar desde esta página (p. $page)';
+  }
+
+  @override
+  String get playerDivergenceReturn => 'Volver al audio';
 }

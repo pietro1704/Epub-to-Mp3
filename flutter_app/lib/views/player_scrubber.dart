@@ -1,5 +1,32 @@
 part of 'full_player_sheet.dart';
 
+/// Remaining-time announcement of the scrubber (iPhone player.remaining / estimatedRemaining / preparingAudio).
+String playerRemainingLabel(
+  AppLocalizations t, {
+  required double durationSeconds,
+  required String formatted,
+  bool estimated = false,
+}) {
+  if (durationSeconds <= 0) return t.playerPreparingAudio;
+  return estimated
+      ? t.playerEstimatedRemaining(formatted)
+      : t.playerRemaining(formatted);
+}
+
+/// Chapter-of-N subtitle of the expanded player (iPhone player.chapterOf).
+String playerChapterPositionLabel(
+  AppLocalizations t, {
+  required int currentIndex,
+  required int totalChapters,
+  String? chapterTitle,
+}) {
+  if (totalChapters <= 0) return chapterTitle ?? '';
+  final position = t.playerChapterOf(currentIndex + 1, totalChapters);
+  final title = chapterTitle?.trim() ?? '';
+  if (title.isEmpty || title == position) return position;
+  return '$position · $title';
+}
+
 typedef _SeekTarget = ({
   AudioPlayerInterface player,
   String? book,
@@ -123,18 +150,30 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
                       final formatted = widget.formatTime(
                         clockSeconds(dur - pos, widget.player.speed),
                       );
+                      final rawIdx = widget.player.currentIndexValue;
+                      final queueIdx = rawIdx == null
+                          ? -1
+                          : widget.player.chapterIndexForPlayerIndex(rawIdx);
+                      final estimated =
+                          queueIdx >= 0 &&
+                          queueIdx < widget.player.chapters.length &&
+                          widget.player.chapters[queueIdx].status == 'running';
                       final label = t == null
                           ? '-$formatted'
                           : playerRemainingLabel(
                               t,
                               durationSeconds: dur,
                               formatted: formatted,
+                              estimated: estimated,
                             );
+                      final visible = dur > 0 || t == null
+                          ? '${estimated ? '≈ ' : ''}-$formatted'
+                          : label;
                       return Semantics(
                         label: label,
                         excludeSemantics: true,
                         child: Text(
-                          dur > 0 || t == null ? '-$formatted' : label,
+                          visible,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       );

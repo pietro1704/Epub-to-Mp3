@@ -818,7 +818,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           TextButton(
             key: const ValueKey('resume-choice-here'),
             onPressed: () => Navigator.pop(dialog, false),
-            child: Text(t.pdfResumeChoiceFromHere('$_page')),
+            child: Text(t.playerDivergenceListenPage(_page)),
           ),
           TextButton(
             key: const ValueKey('resume-choice-audio'),

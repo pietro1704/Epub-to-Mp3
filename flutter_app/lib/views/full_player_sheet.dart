@@ -27,13 +27,6 @@ part 'player_transport_controls.dart';
 part 'player_sleep_timer.dart';
 part 'player_scrubber.dart';
 
-/// The remaining-time text of the scrubber (iPhone player.remaining / player.preparingAudio).
-String playerRemainingLabel(
-  AppLocalizations t, {
-  required double durationSeconds,
-  required String formatted,
-}) => durationSeconds > 0 ? t.playerRemaining(formatted) : t.playerPreparingAudio;
-
 class FullPlayerSheet extends ConsumerStatefulWidget {
   final AudioPlayerInterface player;
   final String? bookTitle;
@@ -238,7 +231,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
         StreamBuilder<int?>(
           stream: widget.player.currentIndex,
           builder: (context, snap) {
-            final label = _currentChapterLabel();
+            final label = _currentChapterLabel(AppLocalizations.of(context));
             if (label.isEmpty) return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -286,7 +279,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
     final t = AppLocalizations.of(context);
     return Semantics(
       button: true,
-      label: t?.openReaderAtPlayback ?? 'Open in reader',
+      label: t?.openReaderAtPlayback ?? 'Open reader at playback position',
       child: InkWell(
         key: const ValueKey('fullPlayer.cover'),
         borderRadius: BorderRadius.circular(20),
@@ -451,21 +444,21 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
     );
   }
 
-  /// Resolve the real chapter name from the player queue.
-  String _currentChapterLabel() {
+  /// Resolve the real chapter position and name from the player queue.
+  String _currentChapterLabel(AppLocalizations? t) {
     final chapters = widget.player.chapters;
-    if (chapters.isEmpty) {
-      return widget.chapterLabel ?? '';
-    }
     final rawIdx = widget.player.currentIndexValue;
-    if (rawIdx == null) {
-      return widget.chapterLabel ?? '';
-    }
+    if (chapters.isEmpty || rawIdx == null) return widget.chapterLabel ?? '';
     final chIdx = widget.player.chapterIndexForPlayerIndex(rawIdx);
-    if (chIdx < chapters.length) {
-      return chapters[chIdx].displayTitle;
-    }
-    return widget.chapterLabel ?? '';
+    if (chIdx < 0 || chIdx >= chapters.length) return widget.chapterLabel ?? '';
+    final title = chapters[chIdx].displayTitle;
+    if (t == null) return title;
+    return playerChapterPositionLabel(
+      t,
+      currentIndex: chIdx,
+      totalChapters: chapters.length,
+      chapterTitle: title,
+    );
   }
 
   String _formatTime(double seconds) {

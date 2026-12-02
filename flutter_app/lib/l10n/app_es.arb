@@ -249,7 +249,7 @@
   "readerBookVoiceTitle": "Voz para este libro",
   "readerNarrationModel": "Modelo de narración",
   "readerFootnotes": "Notas al pie",
-  "openReaderAtPlayback": "Abrir en el lector",
+  "openReaderAtPlayback": "Abrir el lector en la posición de reproducción",
   "backToFollowing": "Volver al seguimiento",
   "goToNarratedPage": "Ir a la lectura",
   "readerAppearance": "Apariencia del texto",
@@ -410,5 +410,10 @@
   "storageRemovalFailedTitle": "No se pudo completar la eliminación del audio",
   "storageRemovalFailedMessage": "Es posible que algunos archivos ya se hayan eliminado. Comprueba el almacenamiento y los permisos e inténtalo de nuevo.",
   "insufficientStorageTitle": "Almacenamiento lleno",
-  "insufficientStorageMessage": "No hay suficiente espacio libre para seguir creando audio. Gestiona las descargas de libros para liberar espacio; las descargas existentes permanecerán hasta que las elimines."
+  "insufficientStorageMessage": "No hay suficiente espacio libre para seguir creando audio. Gestiona las descargas de libros para liberar espacio; las descargas existentes permanecerán hasta que las elimines.",
+  "playerEstimatedRemaining": "Aproximadamente {time} restantes",
+  "playerChapterOf": "Capítulo {current} de {total}",
+  "playerDivergenceListen": "Escuchar desde esta página",
+  "playerDivergenceListenPage": "Escuchar desde esta página (p. {page})",
+  "playerDivergenceReturn": "Volver al audio"
 }
