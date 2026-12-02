@@ -10,4 +10,3 @@ ReaderBarPlayTransportTests
 ReaderContentSurfaceTests
 ReaderSearchViewportTests
 ReaderThemeAppearanceTests
-ShareAttachmentMaterializationTests

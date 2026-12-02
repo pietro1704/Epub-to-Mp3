@@ -310,8 +310,9 @@ final class ShareAttachmentMaterializationTests: XCTestCase {
                           file: StaticString = #filePath, line: UInt = #line) async throws {
             let original = try XCTUnwrap(sourceContents[source], file: file, line: line)
             XCTAssertEqual(materialized.pathExtension, fileExtension, file: file, line: line)
-            XCTAssertEqual(materialized.resolvingSymlinksInPath().deletingLastPathComponent(), temporaryDirectory,
-                           file: file, line: line)
+            // Compare paths: on the Simulator the directory URL of an existing folder carries a trailing slash.
+            XCTAssertEqual(materialized.resolvingSymlinksInPath().deletingLastPathComponent().path,
+                           temporaryDirectory.path, file: file, line: line)
             XCTAssertEqual(try Data(contentsOf: materialized), original, file: file, line: line)
             let dropped = try SharedContainerInbox.dropIntoInbox(source: materialized, fileManager: inboxFileManager)
             let pending = SharedContainerImporter.pendingFiles(in: inboxDirectory)

@@ -136,6 +136,7 @@ RemoteButtonModeTests
 RemoteTrackCommandPathTests
 RetainedDownloadSettingsTests
 SettingsStorageActionTests
+ShareAttachmentMaterializationTests
 SharedContractsTests
 SilenceTrimSettingTests
 SpeechAudioAlignmentTests
