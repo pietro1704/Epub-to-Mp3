@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 
 # The conversion fixture synthesis is a test-environment seam only: the page
 # names it in the test environment and never outside it, and the module is
@@ -18,11 +19,11 @@ class ConversionFixtureSeamTest < ActionDispatch::IntegrationTest
   end
 
   test "outside the test environment the page does not reference the fixture" do
-    with_environment("production") { get root_path }
+    body = production_page_body
 
-    assert_response :success
-    assert_empty css_select(FIXTURE_META)
-    assert_not_includes response.body, "conversion_fixture"
+    assert_empty Nokogiri::HTML(body).css(FIXTURE_META)
+    assert_not_includes body, "conversion_fixture"
+    assert_equal "test", ActionCable.server.config.cable.fetch("adapter")
   end
 
   test "only the test environment adds the fixture directory to the asset paths" do
@@ -38,11 +39,28 @@ class ConversionFixtureSeamTest < ActionDispatch::IntegrationTest
 
   private
 
-  def with_environment(name)
-    previous = Rails.env
-    Rails.env = name
-    yield
-  ensure
-    Rails.env = previous
+  def production_page_body
+    # Rails resolves some initializers on the first request. Boot production
+    # separately so Action Cable and other singletons in this worker stay in test.
+    environment = {
+      "RAILS_ENV" => "production",
+      "RAILS_LOG_LEVEL" => "error",
+      "SECRET_KEY_BASE" => "conversion-fixture-test-only-secret-key-base",
+      "RAILS_MASTER_KEY" => nil,
+      "DATABASE_URL" => nil,
+      "RUST_CONVERTER_URL" => nil,
+      "REAL_BROWSER_MODEL" => nil,
+    }
+    body, diagnostics, status = Open3.capture3(environment, RbConfig.ruby, "-e", <<~'RUBY', chdir: Rails.root)
+      require "rack/mock"
+      require File.expand_path("config/environment")
+
+      abort "Expected production boot, got #{Rails.env}" unless Rails.env.production?
+      response = Rack::MockRequest.new(Rails.application).get("/")
+      abort "Expected HTTP 200, got #{response.status}" unless response.status == 200
+      print response.body
+    RUBY
+    assert status.success?, -> { "Production request failed (#{status}):\n#{body}\n#{diagnostics}" }
+    body
   end
 end
