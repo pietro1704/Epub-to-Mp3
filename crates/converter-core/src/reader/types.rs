@@ -47,6 +47,9 @@ pub struct ChapterRequest {
     /// `[start, end)` in scalars of `audio_text`: the sentence being heard inside it.
     #[serde(default)]
     pub audio_sentence: Option<[usize; 2]>,
+    /// `[start, end)` in UTF-16 units of the chapter text: the reader's own highlights, painted as marks.
+    #[serde(default)]
+    pub highlights: Vec<[usize; 2]>,
 }
 
 #[derive(Debug, Deserialize)]
