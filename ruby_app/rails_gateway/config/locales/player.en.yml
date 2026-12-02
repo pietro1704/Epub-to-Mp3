@@ -18,6 +18,9 @@ en:
     forward: "Forward {seconds} s"
     skipBackward: "Skip backward"
     skipForward: "Skip forward"
+    remoteButtons: "Headset and car buttons"
+    remoteChapter: "Next / previous chapter"
+    remoteSkip: "Skip forward / back by seconds"
     seconds: "%{seconds} seconds"
     stop: Stop
     waiting: Waiting for the next segment…

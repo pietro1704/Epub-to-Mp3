@@ -18,6 +18,9 @@ pt-BR:
     forward: "Avançar {seconds} s"
     skipBackward: "Voltar (intervalo)"
     skipForward: "Avançar (intervalo)"
+    remoteButtons: "Botões do fone e do carro"
+    remoteChapter: "Capítulo seguinte / anterior"
+    remoteSkip: "Avançar / voltar em segundos"
     seconds: "%{seconds} segundos"
     stop: Parar
     waiting: Aguardando o próximo trecho…
