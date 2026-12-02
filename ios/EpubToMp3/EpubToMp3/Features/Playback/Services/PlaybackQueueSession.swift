@@ -45,6 +45,8 @@ final class PlaybackQueueSession: ObservableObject {
     nonisolated(unsafe) private var currentItemObserver: NSKeyValueObservation?
     nonisolated(unsafe) private var outputObserver: NSKeyValueObservation?
     private var itemObservationCancellables = Set<AnyCancellable>()
+    /// Outlives the current item: AVQueuePlayer drops a failed item, which clears the per-item sinks above.
+    private var failureCancellables: Set<AnyCancellable> = []
     /// AVQueuePlayer removes a finished item before it posts the end
     /// notification. Keep the identities registered at insertion time so the
     /// end handler can filter unrelated players without missing our own
@@ -83,6 +85,7 @@ final class PlaybackQueueSession: ObservableObject {
         currentItemObserver?.invalidate()
         currentItemObserver = nil
         itemObservationCancellables.removeAll()
+        failureCancellables.removeAll()
         player?.pause()
         player = nil
         ownedPlayerItemIDs.removeAll()
@@ -137,12 +140,20 @@ final class PlaybackQueueSession: ObservableObject {
                               failed: @escaping @MainActor @Sendable (Bool) -> Void) {
         itemObservationCancellables.removeAll()
         item.publisher(for: \.status)
+            .filter { $0 == .failed }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak player] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let player, self.player === player else { return }
+                    failed(player.items().count <= 1)
+                }
+            }.store(in: &failureCancellables)
+        item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak item, weak player] status in
                 MainActor.assumeIsolated {
                     guard let self, let item, let player, self.player === player,
                           player.currentItem === item else { return }
-                    if status == .failed { failed(player.items().count <= 1) }
                     if let duration = PlaybackSegmentSession.validatedDurationSeconds(item.duration.seconds, isReadyToPlay: status == .readyToPlay) {
                         changed(duration)
                     }
