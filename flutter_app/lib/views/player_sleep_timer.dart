@@ -13,28 +13,58 @@ class PlayerSleepTimer extends StatelessWidget {
   final String Function(double) formatTime;
 
   @override
+  Widget build(BuildContext context) => PlayerSleepPresetMenu(
+    player: player,
+    button: (context, remaining) => pill(
+      context,
+      remaining > 0
+          ? formatTime(remaining)
+          : (AppLocalizations.of(context)?.sleepTimer ?? 'Sleep'),
+      icon: Icons.nightlight_round,
+    ),
+  );
+}
+
+class PlayerSleepPresetMenu extends StatelessWidget {
+  const PlayerSleepPresetMenu({
+    super.key,
+    required this.player,
+    required this.button,
+  });
+
+  final AudioPlayerInterface player;
+  final Widget Function(BuildContext, double remaining) button;
+
+  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final sleepPresets = [0.0, 15 * 60.0, 30 * 60.0, 45 * 60.0, 60 * 60.0];
+    final tooltip = t?.sleepTimer ?? 'Sleep timer';
     return StreamBuilder<double>(
       stream: player.sleepTimerStream,
-      builder: (context, snap) {
-        final remaining = snap.data ?? player.sleepTimerRemaining;
-        return Semantics(
-          label: t?.sleepTimer ?? 'Sleep timer',
-          button: true,
-          child: GestureDetector(
-            onTap: () {
-              final current = player.sleepTimerRemaining;
-              final next =
-                  sleepPresets.where((p) => p > current).firstOrNull ?? 0.0;
-              player.setSleepTimer(seconds: next);
-            },
-            child: pill(
-              context,
-              remaining > 0 ? formatTime(remaining) : (t?.sleepTimer ?? 'Sleep'),
-              icon: Icons.nightlight_round,
+      builder: (context, snapshot) {
+        final remaining = snapshot.data ?? player.sleepTimerRemaining;
+        return PopupMenuButton<int>(
+          tooltip: tooltip,
+          onSelected: (minutes) =>
+              player.setSleepTimer(seconds: minutes * 60.0),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 0, child: Text(t?.sleepTimerOff ?? 'Off')),
+            for (final minutes in const [5, 15, 30, 45])
+              PopupMenuItem(
+                value: minutes,
+                child: Text(
+                  t?.sleepTimerMinutes(minutes) ?? '$minutes minutes',
+                ),
+              ),
+            PopupMenuItem(
+              value: 60,
+              child: Text(t?.sleepTimerHour ?? '1 hour'),
             ),
+          ],
+          child: Semantics(
+            label: tooltip,
+            button: true,
+            child: button(context, remaining),
           ),
         );
       },

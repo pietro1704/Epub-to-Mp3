@@ -312,35 +312,15 @@ class MiniPlayerBar extends ConsumerWidget {
                   ),
                 ),
 
-                // Sleep timer — tap cycles presets
-                StreamBuilder<double>(
-                  stream: player.sleepTimerStream,
-                  builder: (context, snap) {
-                    final remaining = snap.data ?? player.sleepTimerRemaining;
-                    return Semantics(
-                      label: remaining > 0
-                          ? 'Sleep timer active'
-                          : 'Sleep timer off',
-                      button: true,
-                      child: IconButton(
-                        icon: Icon(
-                          remaining > 0
-                              ? Icons.nightlight
-                              : Icons.nightlight_outlined,
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          const presets = [0.0, 900.0, 1800.0, 2700.0, 3600.0];
-                          final current = player.sleepTimerRemaining;
-                          final next =
-                              presets.where((p) => p > current).firstOrNull ??
-                              0.0;
-                          player.setSleepTimer(seconds: next);
-                        },
-                        tooltip: 'Sleep timer',
-                      ),
-                    );
-                  },
+                PlayerSleepPresetMenu(
+                  player: player,
+                  button: (context, remaining) => SizedBox.square(
+                    dimension: 48,
+                    child: Icon(
+                      remaining > 0 ? Icons.nightlight : Icons.nightlight_outlined,
+                      size: 20,
+                    ),
+                  ),
                 ),
               ],
             ),

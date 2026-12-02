@@ -844,6 +844,24 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get sleepTimer;
 
+  /// No description provided for @sleepTimerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sleepTimerOff;
+
+  /// No description provided for @sleepTimerMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} minutes'**
+  String sleepTimerMinutes(int minutes);
+
+  /// No description provided for @sleepTimerHour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get sleepTimerHour;
+
   /// No description provided for @albumArt.
   ///
   /// In en, this message translates to:

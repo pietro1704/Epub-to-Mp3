@@ -423,6 +423,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sleepTimer => 'Timer de sono';
 
   @override
+  String get sleepTimerOff => 'Desligado';
+
+  @override
+  String sleepTimerMinutes(int minutes) {
+    return '$minutes minutos';
+  }
+
+  @override
+  String get sleepTimerHour => '1 hora';
+
+  @override
   String get albumArt => 'Capa do álbum';
 
   @override
