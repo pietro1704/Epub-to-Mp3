@@ -329,6 +329,35 @@ class AudioPlayerService extends AudioPlayerInterface
     return url.scheme == 'http' ? null : url;
   }
 
+  /// Asked to convert a live chapter again, from the given position in seconds,
+  /// because the synthesis that fed its source died.
+  Future<void> Function(int chapterIndex, double positionSeconds)?
+  _onLiveChapterFailed;
+
+  @override
+  set onLiveChapterFailed(
+    Future<void> Function(int chapterIndex, double positionSeconds)? restart,
+  ) => _onLiveChapterFailed = restart;
+
+  /// A dead live source answers every request with a failure and the platform
+  /// player stays in error. It is dropped and a new conversion is requested.
+  Future<bool> _restartFailedLiveChapter() async {
+    final restart = _onLiveChapterFailed;
+    final playerIndex = _player.currentIndex ?? 0;
+    if (restart == null ||
+        playerIndex < 0 ||
+        playerIndex >= _playableMap.length ||
+        _playableMap[playerIndex] >= _chapters.length) {
+      return false;
+    }
+    final chapterIndex = _chapters[_playableMap[playerIndex]].index;
+    final entry = _growingChapters[chapterIndex];
+    if (entry == null || !entry.source.hasFailed) return false;
+    _growingChapters.remove(chapterIndex);
+    await restart(chapterIndex, positionSeconds);
+    return true;
+  }
+
   @override
   Future<void> play() async {
     await _segmentUpdates;
@@ -339,6 +368,7 @@ class AudioPlayerService extends AudioPlayerInterface
       debugPrint('AudioPlayer play ignored: no queued audio');
       return;
     }
+    if (await _restartFailedLiveChapter()) return;
     final restart = phase == PlaybackPhase.completed;
     if (restart || phase == PlaybackPhase.failed) {
       if (restart) {
