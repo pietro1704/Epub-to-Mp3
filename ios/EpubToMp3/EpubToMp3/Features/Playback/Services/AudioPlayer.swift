@@ -214,6 +214,12 @@ final class AudioPlayer: ObservableObject {
     func playbackAutoplayChanged(_ value: Bool) { pendingAutoPlay = value }
     func playbackResumePositionChanged(_ value: TimeInterval?) { pendingSegmentResumePosition = value }
     func playbackFailureChanged(_ value: PlaybackFailure?) { lastError = value }
+    /// AVFoundation skips an item it cannot load without any end notification; without this the user hears
+    /// silence (or the next part) and never learns why. The last item failing leaves nothing to play.
+    func playbackItemFailed(isLastItem: Bool) {
+        lastError = .itemFailed
+        if isLastItem { isPlaying = false }
+    }
     func playbackStreamingChapterChanged(_ value: Int?) { activeStreamingChapterIndex = value }
     func invalidatePlaybackGeneration() { remotePlaybackGeneration = UUID() }
     func playbackNavigationChanged(_ value: PendingNavigation?) {

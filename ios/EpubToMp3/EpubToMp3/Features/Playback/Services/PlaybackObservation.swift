@@ -28,6 +28,8 @@ final class PlaybackObservation {
         let pause: () -> Void
         let checkStall: (_ now: TimeInterval) -> Void
         let resolveURL: (String?, String?, Int?) -> URL?
+        /// A queue item AVFoundation could not load; the flag says no later item is queued.
+        var itemFailed: (_ isLastItem: Bool) -> Void = { _ in }
     }
     private let queueSession: PlaybackQueueSession
     private let segments: PlaybackSegmentSession
@@ -150,7 +152,7 @@ final class PlaybackObservation {
                 self.queueSession.starvation.update(
                     wantsAudio: state.isPlaying && state.segmentMode,
                     awaitingSynthesis: state.isAwaitingSynthesis, isRendering: isRendering)
-            })
+            }, itemFailed: { [weak self] isLast in self?.actions.itemFailed(isLast) })
     }
 
     func observePlaybackTime(_ time: CMTime, from player: AVQueuePlayer) {

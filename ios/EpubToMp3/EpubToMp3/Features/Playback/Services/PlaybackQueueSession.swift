@@ -92,7 +92,8 @@ final class PlaybackQueueSession: ObservableObject {
                  finished: @escaping @MainActor @Sendable (AVPlayerItem) -> Void,
                  itemChanged: @escaping @MainActor @Sendable () -> Void,
                  duration: @escaping @MainActor @Sendable (TimeInterval) -> Void,
-                 outputChanged: @escaping @MainActor @Sendable (_ isRendering: Bool) -> Void = { _ in }) {
+                 outputChanged: @escaping @MainActor @Sendable (_ isRendering: Bool) -> Void = { _ in },
+                 itemFailed: @escaping @MainActor @Sendable (_ isLastItem: Bool) -> Void = { _ in }) {
         guard let player else { return }
         outputObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
@@ -101,7 +102,7 @@ final class PlaybackQueueSession: ObservableObject {
                 outputChanged(player.timeControlStatus == .playing)
             }
         }
-        if let item = player.currentItem { bindDuration(to: item, in: player, changed: duration) }
+        if let item = player.currentItem { bindDuration(to: item, in: player, changed: duration, failed: itemFailed) }
         let interval = CMTime(seconds: Self.timeSampleMediaSeconds, preferredTimescale: 600)
         timeObserverToken = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] value in
             Task { @MainActor [weak self] in
@@ -124,7 +125,7 @@ final class PlaybackQueueSession: ObservableObject {
         currentItemObserver = player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 guard let self, self.player === player else { return }
-                if let item = player.currentItem { self.bindDuration(to: item, in: player, changed: duration) }
+                if let item = player.currentItem { self.bindDuration(to: item, in: player, changed: duration, failed: itemFailed) }
                 else { self.itemObservationCancellables.removeAll() }
                 self.clock.audioOutput.clear()
                 itemChanged()
@@ -132,7 +133,8 @@ final class PlaybackQueueSession: ObservableObject {
         }
     }
 
-    private func bindDuration(to item: AVPlayerItem, in player: AVQueuePlayer, changed: @escaping @MainActor @Sendable (TimeInterval) -> Void) {
+    private func bindDuration(to item: AVPlayerItem, in player: AVQueuePlayer, changed: @escaping @MainActor @Sendable (TimeInterval) -> Void,
+                              failed: @escaping @MainActor @Sendable (Bool) -> Void) {
         itemObservationCancellables.removeAll()
         item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
@@ -140,6 +142,7 @@ final class PlaybackQueueSession: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self, let item, let player, self.player === player,
                           player.currentItem === item else { return }
+                    if status == .failed { failed(player.items().count <= 1) }
                     if let duration = PlaybackSegmentSession.validatedDurationSeconds(item.duration.seconds, isReadyToPlay: status == .readyToPlay) {
                         changed(duration)
                     }
