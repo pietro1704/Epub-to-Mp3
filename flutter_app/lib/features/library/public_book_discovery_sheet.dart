@@ -10,10 +10,14 @@ class PublicBookDiscoverySheet extends StatefulWidget {
     super.key,
     required this.onPickFile,
     required this.onDownload,
+    this.onCancelDownload,
   });
 
   final VoidCallback onPickFile;
   final Future<BookEntity> Function(PublicBook) onDownload;
+
+  /// Abandons the download started by [onDownload]; it must not import the book.
+  final VoidCallback? onCancelDownload;
 
   @override
   State<PublicBookDiscoverySheet> createState() =>
@@ -25,23 +29,35 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
   PublicBook? _downloading;
   String? _errorMessage;
 
+  int _attempt = 0;
+
+  void _cancelDownload() {
+    _attempt++;
+    widget.onCancelDownload?.call();
+    setState(() {
+      _downloading = null;
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _download(PublicBook book) async {
+    final attempt = ++_attempt;
     setState(() {
       _downloading = book;
       _errorMessage = null;
     });
     try {
       final imported = await widget.onDownload(book);
-      if (mounted) Navigator.pop(context, imported);
+      if (mounted && attempt == _attempt) Navigator.pop(context, imported);
     } on Exception {
-      if (mounted) {
+      if (mounted && attempt == _attempt) {
         setState(() {
           _errorMessage = AppLocalizations.of(context)!
               .publicBookDownloadFailed;
         });
       }
     } finally {
-      if (mounted) setState(() => _downloading = null);
+      if (mounted && attempt == _attempt) setState(() => _downloading = null);
     }
   }
 
@@ -87,7 +103,9 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 trailing: IconButton(
-                  onPressed: busy ? null : () => Navigator.pop(context),
+                  onPressed: busy
+                      ? _cancelDownload
+                      : () => Navigator.pop(context),
                   tooltip: t.cancel,
                   icon: const Icon(Icons.close),
                 ),

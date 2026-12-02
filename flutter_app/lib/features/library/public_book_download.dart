@@ -18,6 +18,28 @@ const gutenbergEpubUrls = {
   57001: 'https://$_gutenbergMirrorHost/cache/epub/57001/pg57001-images-3.epub',
 };
 
+/// Lets the caller abandon one download; its partial file is removed.
+class PublicBookCancellation {
+  bool _cancelled = false;
+  void Function()? _abort;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _abort?.call();
+  }
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const PublicBookCancelled();
+  }
+}
+
+class PublicBookCancelled implements Exception {
+  const PublicBookCancelled();
+}
+
 class PublicBookDownload {
   PublicBookDownload({HttpClient Function()? createClient})
     : _createClient = createClient ?? HttpClient.new;
@@ -41,6 +63,7 @@ class PublicBookDownload {
     required Uri uri,
     required PublicBookFormat format,
     required Directory directory,
+    PublicBookCancellation? cancellation,
   }) async {
     final provider = _providerHosts.indexWhere(
       (hosts) => _isAllowed(uri, hosts),
@@ -51,7 +74,9 @@ class PublicBookDownload {
 
     final client = _createClient();
     File? partial;
+    cancellation?._abort = () => client.close(force: true);
     try {
+      cancellation?.throwIfCancelled();
       client
         ..connectionTimeout = _idleTimeout
         ..autoUncompress = false;
@@ -78,11 +103,16 @@ class PublicBookDownload {
       } else {
         await _validatePdf(partial);
       }
+      cancellation?.throwIfCancelled();
       final file = await partial.rename(
         directory.uri.resolve('$name.${format.name}').toFilePath(),
       );
       partial = null;
       return file;
+    } catch (_) {
+      // Closing the client surfaces as a transport error; report the cancel instead.
+      cancellation?.throwIfCancelled();
+      rethrow;
     } finally {
       client.close(force: true);
       if (partial != null && await partial.exists()) {
