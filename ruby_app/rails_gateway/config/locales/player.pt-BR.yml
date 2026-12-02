@@ -6,6 +6,14 @@ pt-BR:
     next: Próximo capítulo
     jump: Ir para
     speed: Velocidade
+    sleep:
+      label: Timer de sono
+      option_0: Desligado
+      option_5: 5 minutos
+      option_15: 15 minutos
+      option_30: 30 minutos
+      option_45: 45 minutos
+      option_60: 1 hora
     rewind: Voltar 15 s
     stop: Parar
     waiting: Aguardando o próximo trecho…

@@ -13,6 +13,11 @@
         <% [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].each do |rate| %><option value="<%= rate %>"><%= rate %>x</option><% end %>
       </select>
     </label>
+    <label><%= t("player.sleep.label") %>
+      <select data-player-target="sleep" data-action="player#sleep">
+        <% [0, 5, 15, 30, 45, 60].each do |minutes| %><option value="<%= minutes %>"><%= t("player.sleep.option_#{minutes}") %></option><% end %>
+      </select>
+    </label>
     <button type="button" data-action="player#stop"><%= t("player.stop") %></button>
     <audio controls preload="auto" aria-label="<%= t("player.title") %>" data-player-target="audio"
            data-action="canplay->player#canPlay playing->player#playing timeupdate->player#timeUpdate ended->player#ended error->player#mediaError"></audio>
