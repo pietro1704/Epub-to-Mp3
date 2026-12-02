@@ -195,6 +195,7 @@
 "player.error.emptySegmentData" = "Um trecho de áudio chegou vazio. A reprodução continuará no próximo trecho.";
 "player.error.segmentWriteFailed" = "Não foi possível salvar um trecho de áudio no disco. Libere espaço e tente novamente.";
 "player.error.missingSnapshot" = "Nenhum livro carregado no player. Abra um livro primeiro.";
+"player.error.itemFailed" = "Não foi possível tocar o áudio desta parte. Tente de novo ou avance para o próximo capítulo.";
 
 /* PlayerReaderView toolbar */
 "player.toc" = "Índice";
