@@ -50,6 +50,8 @@ pt-BR:
       storageUsage: "Espaço usado"
       storageTemplate: "{used} de {budget}"
       storageFull: "Armazenamento cheio."
+      storageClear: "Limpar livros baixados"
+      storageClearConfirm: "Remover os arquivos de livros guardados neste navegador? A lista da biblioteca continua."
       storageRefresh: "Atualizar uso de espaço"
       storageFooter: "A barra inclui modelos de voz baixados e áudio gerado guardados neste navegador. O limite padrão é 2 GB."
       footnoteNarration: "Ler as notas de rodapé no texto"
