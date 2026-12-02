@@ -22,6 +22,7 @@ import '../services/conversion/local_conversion_record.dart';
 import '../services/linux_book_import.dart';
 import '../services/storage/library_store.dart';
 import '../state/providers.dart';
+import 'convert_screen.dart';
 import '../views/tag_editor_sheet.dart';
 import '../services/playback/playback_recency_recorder.dart';
 
@@ -304,11 +305,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               leading: const Icon(Icons.download_for_offline_outlined),
               title: Text(t.downloadAll),
               onTap: () {
-                Navigator.pop(context);
+                final navigator = Navigator.of(context);
+                navigator.pop();
                 ref.read(manualDownloadRequestProvider.notifier).state =
                     book.filePath;
-                ref.read(appDestinationProvider.notifier).state =
-                    AppDestination.conversion;
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConvertScreen(),
+                  ),
+                );
               },
             ),
             ListTile(
