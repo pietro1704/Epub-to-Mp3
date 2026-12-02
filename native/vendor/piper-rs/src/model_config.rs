@@ -27,7 +27,13 @@ pub struct ModelConfig {
     pub inference: InferenceConfig,
     pub num_speakers: u32,
     pub speaker_id_map: HashMap<String, i64>,
+    /// Single-codepoint phonemes.
     pub phoneme_id_map: HashMap<char, Vec<i64>>,
+    /// Multi-codepoint phonemes (Piper 1.5 diphthongs such as `aɪ`), keyed by codepoints.
+    pub multi_phoneme_id_map: HashMap<Vec<char>, Vec<i64>>,
+    /// Adjacent codepoints merged into one phoneme before lookup, longest match first.
+    /// Empty for voices without `vowel_clusters`, which keep per-codepoint lookup.
+    pub vowel_clusters: Vec<Vec<char>>,
 }
 
 // Piper's single-speaker exports may omit the optional name-to-ID mapping.
@@ -40,7 +46,9 @@ struct ModelConfigFields {
     inference: InferenceConfig,
     num_speakers: u32,
     speaker_id_map: Option<HashMap<String, i64>>,
-    phoneme_id_map: HashMap<char, Vec<i64>>,
+    phoneme_id_map: HashMap<String, Vec<i64>>,
+    #[serde(default)]
+    vowel_clusters: Option<Vec<Vec<String>>>,
 }
 
 impl TryFrom<ModelConfigFields> for ModelConfig {
@@ -52,15 +60,83 @@ impl TryFrom<ModelConfigFields> for ModelConfig {
             None if fields.num_speakers == 1 => HashMap::new(),
             None => return Err("Multi-speaker models require speaker_id_map"),
         };
+        let mut phoneme_id_map = HashMap::new();
+        let mut multi_phoneme_id_map = HashMap::new();
+        for (key, ids) in fields.phoneme_id_map {
+            let codepoints: Vec<char> = key.chars().collect();
+            match codepoints.as_slice() {
+                [] => return Err("phoneme_id_map keys must not be empty"),
+                [single] => {
+                    phoneme_id_map.insert(*single, ids);
+                }
+                _ => {
+                    multi_phoneme_id_map.insert(codepoints, ids);
+                }
+            }
+        }
+        // Like Piper 1.5: a cluster is the concatenation of its parts, and only
+        // clusters of two or more codepoints merge anything.
+        let mut vowel_clusters: Vec<Vec<char>> = fields
+            .vowel_clusters
+            .unwrap_or_default()
+            .into_iter()
+            .map(|parts| parts.concat().chars().collect::<Vec<char>>())
+            .filter(|cluster| cluster.len() >= 2)
+            .collect();
+        vowel_clusters.sort_by(|a, b| b.len().cmp(&a.len()));
         Ok(Self {
             audio: fields.audio,
             espeak: fields.espeak,
             inference: fields.inference,
             num_speakers: fields.num_speakers,
             speaker_id_map,
-            phoneme_id_map: fields.phoneme_id_map,
+            phoneme_id_map,
+            multi_phoneme_id_map,
+            vowel_clusters,
         })
     }
+}
+
+/// `(first codepoint, id)` of each phoneme the voice knows, in input order. With
+/// `vowel_clusters`, adjacent codepoints forming a cluster become one phoneme
+/// (longest match first, as in Piper 1.5); unknown phonemes are skipped.
+pub fn phoneme_tokens(config: &ModelConfig, phonemes: &str) -> Vec<(char, i64)> {
+    let single = |ch: &char| {
+        config
+            .phoneme_id_map
+            .get(ch)
+            .and_then(|v| v.first())
+            .copied()
+    };
+    if config.vowel_clusters.is_empty() {
+        return phonemes
+            .chars()
+            .filter_map(|ch| single(&ch).map(|id| (ch, id)))
+            .collect();
+    }
+    let codepoints: Vec<char> = phonemes.chars().collect();
+    let mut tokens = Vec::with_capacity(codepoints.len());
+    let mut i = 0;
+    while i < codepoints.len() {
+        let rest = &codepoints[i..];
+        // Clusters are sorted longest first, so the first match is the longest.
+        if let Some(cluster) = config.vowel_clusters.iter().find(|c| rest.starts_with(c)) {
+            if let Some(id) = config
+                .multi_phoneme_id_map
+                .get(cluster)
+                .and_then(|v| v.first())
+            {
+                tokens.push((cluster[0], *id));
+            }
+            i += cluster.len();
+        } else {
+            if let Some(id) = single(&codepoints[i]) {
+                tokens.push((codepoints[i], id));
+            }
+            i += 1;
+        }
+    }
+    tokens
 }
 
 #[cfg(test)]
@@ -88,6 +164,30 @@ mod tests {
         source["speaker_id_map"] = serde_json::Value::Null;
         let parsed: ModelConfig = serde_json::from_value(source).unwrap();
         assert!(parsed.speaker_id_map.is_empty());
+    }
+
+    #[test]
+    fn piper_15_configs_keep_multi_codepoint_phonemes_and_vowel_clusters() {
+        let parsed: ModelConfig = serde_json::from_str(include_str!(
+            "config_fixtures/pt_BR-faber-medium-piper-1.5.json"
+        ))
+        .unwrap();
+        assert_eq!(parsed.phoneme_id_map[&'a'], vec![14]);
+        assert_eq!(parsed.multi_phoneme_id_map[&vec!['a', 'ɪ']], vec![161]);
+        assert_eq!(parsed.multi_phoneme_id_map.len(), 5);
+        assert_eq!(parsed.vowel_clusters.len(), 5);
+        assert!(parsed
+            .vowel_clusters
+            .iter()
+            .all(|cluster| cluster.len() == 2));
+        for source in [
+            include_str!("config_fixtures/pt_BR-cadu-medium.json"),
+            include_str!("config_fixtures/pt_BR-jeff-medium.json"),
+        ] {
+            let parsed: ModelConfig = serde_json::from_str(source).unwrap();
+            assert!(parsed.vowel_clusters.is_empty());
+            assert!(parsed.multi_phoneme_id_map.is_empty());
+        }
     }
 
     #[test]
@@ -123,5 +223,53 @@ mod tests {
         }
         source.as_object_mut().unwrap().remove("speaker_id_map");
         assert!(serde_json::from_value::<ModelConfig>(source).is_err());
+    }
+
+    /// BOS, then each phoneme and PAD, then EOS: the ids `model::phonemes_to_ids` builds.
+    fn ids(config: &ModelConfig, phonemes: &str) -> Vec<i64> {
+        let mut ids = vec![1];
+        for (_, id) in phoneme_tokens(config, phonemes) {
+            ids.extend([id, 0]);
+        }
+        ids.push(2);
+        ids
+    }
+
+    const PIPER_15: &str = include_str!("config_fixtures/pt_BR-faber-medium-piper-1.5.json");
+
+    fn config(source: serde_json::Value) -> ModelConfig {
+        serde_json::from_value(source).unwrap()
+    }
+
+    #[test]
+    fn piper_15_voices_merge_vowel_clusters_into_their_own_ids() {
+        let source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
+        // "pai": BOS, p, ˈ, aɪ (161, not a=14 then ɪ=74), EOS; PAD (0) after each phoneme.
+        assert_eq!(
+            ids(&config(source.clone()), "pˈaɪ"),
+            [1, 28, 0, 120, 0, 161, 0, 2]
+        );
+        // "lei": e then ɪ also merges; an unknown codepoint is still skipped.
+        assert_eq!(ids(&config(source.clone()), "eɪ\u{2603}"), [1, 164, 0, 2]);
+        // Without vowel_clusters a voice keeps per-codepoint lookup.
+        let mut plain = source;
+        plain.as_object_mut().unwrap().remove("vowel_clusters");
+        assert_eq!(
+            ids(&config(plain), "pˈaɪ"),
+            [1, 28, 0, 120, 0, 14, 0, 74, 0, 2]
+        );
+    }
+
+    #[test]
+    fn longest_vowel_cluster_wins_and_tokens_keep_their_first_codepoint() {
+        let mut source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
+        source["phoneme_id_map"]["aɪə"] = serde_json::json!([200]);
+        source["vowel_clusters"] = serde_json::json!([["a", "ɪ"], ["a", "ɪ", "ə"]]);
+        let voice = config(source);
+        assert_eq!(ids(&voice, "aɪə"), [1, 200, 0, 2]);
+        assert_eq!(
+            phoneme_tokens(&voice, "aɪ.aɪə"),
+            [('a', 161), ('.', 10), ('a', 200)]
+        );
     }
 }

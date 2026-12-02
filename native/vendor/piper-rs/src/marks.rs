@@ -1,5 +1,4 @@
 //! Sentence onsets from the voice's own per-phoneme durations.
-use std::collections::HashMap;
 use std::path::Path;
 
 /// The VITS node holding frames per input id. Voices exported without it get no marks.
@@ -80,21 +79,16 @@ fn phoneme_starts(symbols: &[char]) -> Vec<(usize, char, f64)> {
 /// and phonemes (decimals, ellipses) match only the same punctuation at a close position.
 pub(crate) fn sentence_marks(
     text: &str,
-    phonemes: &str,
-    ids: &HashMap<char, Vec<i64>>,
+    symbols: &[char],
     durations: &[f32],
     samples: usize,
     sample_rate: u32,
 ) -> Vec<(usize, f64)> {
-    let symbols: Vec<char> = phonemes
-        .chars()
-        .filter(|c| ids.get(c).is_some_and(|value| !value.is_empty()))
-        .collect();
     if durations.len() != 2 * symbols.len() + 2 {
         return Vec::new();
     }
     let positions: Vec<usize> = (0..symbols.len()).map(|index| 1 + 2 * index).collect();
-    marks_at(text, &symbols, &positions, durations, samples, sample_rate)
+    marks_at(text, symbols, &positions, durations, samples, sample_rate)
 }
 
 /// [`sentence_marks`] for any id layout: `positions[i]` is the input id of `symbols[i]`.
