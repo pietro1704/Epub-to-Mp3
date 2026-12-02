@@ -54,6 +54,10 @@ en:
       storageClearConfirm: "Remove the book files stored in this browser? Your library list stays."
       storageRefresh: "Refresh storage usage"
       storageFooter: "The bar includes downloaded voice models and generated audio kept in this browser. The budget is 2 GB by default."
+      onlineFallback: "Allow online fallback"
+      onlineFallbackDescription: "Allows failed passages to be sent to an online voice."
+      automaticSystemFallback: "System voice as automatic fallback"
+      automaticSystemFallbackDescription: "If the selected voices fail, try an installed system voice. Turn off to use only the selected voices."
       footnoteNarration: "Read footnotes in the text"
       footnoteNarrationDescription: 'Each note is read where it is referenced, between "Footnote N" markers. Turn off to skip the notes.'
       reserve: Allow secondary for this conversion

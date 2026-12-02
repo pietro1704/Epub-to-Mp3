@@ -5,6 +5,10 @@
   <p><%= t("form.ttsPreferences.capability") %></p>
   <label><%= t("form.ttsPreferences.primary") %> <select disabled data-narration-policy-target="primary"></select></label>
   <label><%= t("form.ttsPreferences.secondary") %> <select disabled data-narration-policy-target="secondary"></select></label>
+  <label><input type="checkbox" data-narration-policy-target="online"><%= t("form.ttsPreferences.onlineFallback") %></label>
+  <p><%= t("form.ttsPreferences.onlineFallbackDescription") %></p>
+  <label><input type="checkbox" checked data-narration-policy-target="automaticSystem"><%= t("form.ttsPreferences.automaticSystemFallback") %></label>
+  <p><%= t("form.ttsPreferences.automaticSystemFallbackDescription") %></p>
   <label><input type="checkbox" checked data-narration-policy-target="footnotes"><%= t("form.ttsPreferences.footnoteNarration") %></label>
   <p><%= t("form.ttsPreferences.footnoteNarrationDescription") %></p>
   <label><input type="checkbox" checked data-narration-policy-target="inherit"><%= t("form.ttsPreferences.inherit") %></label>
