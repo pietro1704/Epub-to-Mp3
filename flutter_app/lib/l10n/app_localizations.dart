@@ -1462,6 +1462,12 @@ abstract class AppLocalizations {
   /// **'Models'**
   String get modelsTitle;
 
+  /// No description provided for @readerVoiceModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice models'**
+  String get readerVoiceModels;
+
   /// No description provided for @modelsSubtitle.
   ///
   /// In en, this message translates to:

@@ -18,6 +18,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
   ({IconData icon, String label, VoidCallback run}) _toolDescriptor(
     ReaderTool tool,
     Chapter chapter,
+    VoidCallback openVoicePicker,
   ) {
     final t = AppLocalizations.of(context)!;
     return switch (tool) {
@@ -53,10 +54,8 @@ extension _InstantReaderTools on _InstantReaderViewState {
       ),
       ReaderTool.voiceModels => (
         icon: Icons.record_voice_over,
-        label: t.modelsTitle,
-        run: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const ModelsScreen())),
+        label: t.readerVoiceModels,
+        run: openVoicePicker,
       ),
     };
   }
@@ -85,12 +84,17 @@ extension _InstantReaderTools on _InstantReaderViewState {
     return applicable.take(fit.clamp(0, applicable.length)).toList();
   }
 
-  List<Widget> _chromeTools(Chapter chapter, Color color, double barWidth) {
+  List<Widget> _chromeTools(
+    Chapter chapter,
+    Color color,
+    double barWidth,
+    VoidCallback openVoicePicker,
+  ) {
     final everyTool = _showsEveryTool;
     return [
       for (final tool in _barTools(chapter, barWidth))
         () {
-          final descriptor = _toolDescriptor(tool, chapter);
+          final descriptor = _toolDescriptor(tool, chapter, openVoicePicker);
           return IconButton(
             key: ValueKey(
               everyTool ? 'reader-tool-${tool.name}' : 'reader-recent-tool',
@@ -105,7 +109,11 @@ extension _InstantReaderTools on _InstantReaderViewState {
   }
 
   /// The compact menu keeps all tools. Wide layouts only list the overflow.
-  List<ReaderMenuEntry> _menuEntries(Chapter chapter, double barWidth) {
+  List<ReaderMenuEntry> _menuEntries(
+    Chapter chapter,
+    double barWidth,
+    VoidCallback openVoicePicker,
+  ) {
     final t = AppLocalizations.of(context)!;
     final shown = _showsEveryTool
         ? _barTools(chapter, barWidth).toSet()
@@ -114,7 +122,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
       for (final tool in ReaderTool.values)
         if (!shown.contains(tool) && _toolApplies(tool, chapter))
           () {
-            final descriptor = _toolDescriptor(tool, chapter);
+            final descriptor = _toolDescriptor(tool, chapter, openVoicePicker);
             return ReaderMenuEntry(
               keyName: tool.name,
               icon: descriptor.icon,

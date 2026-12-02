@@ -786,6 +786,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get modelsTitle => 'Modelos';
 
   @override
+  String get readerVoiceModels => 'Modelos de voz';
+
+  @override
   String get modelsSubtitle => 'Elige la narración para cada idioma de libro';
 
   @override
