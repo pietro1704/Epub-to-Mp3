@@ -3,27 +3,20 @@ import AVFoundation
 import XCTest
 @testable import EpubToMp3
 
-/// IOS-PLAYBACK-FAILED-ITEM-RECOVERY-20261201: a queue item AVFoundation marks failed (a corrupt or missing
-/// segment file) never plays. Pressing play must say so and stop claiming playback, not silently do nothing.
+/// IOS-PLAYBACK-FAILED-ITEM-RECOVERY-20261201: AVQueuePlayer drops a queue item it cannot load (a corrupt
+/// segment file) without any signal, so the listener hears nothing and is never told why.
 final class PlaybackFailedItemRecoveryTests: XCTestCase {
     @MainActor
-    func testPlayOnAFailedQueueItemReportsTheFailureAndDoesNotClaimPlayback() async throws {
+    func testACorruptSegmentIsReportedAndDoesNotLeaveThePlayerClaimingPlayback() async throws {
         let player = AudioPlayer()
         defer { player.stop() }
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("missing-segment-\(UUID().uuidString).mp3")
-        let item = AVPlayerItem(url: missing)
-        let queue = AVQueuePlayer(items: [item])
-        player.services.queue.mount(queue)
-        for _ in 0..<100 where item.status != .failed {
+        player.enqueueSegment(data: Data(repeating: 0, count: 256), chapterIndex: 0, segmentIndex: 0)
+        for _ in 0..<100 where player.lastError == nil {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        XCTAssertEqual(item.status, .failed, "a missing segment file must fail to load")
-
-        player.resume()
 
         XCTAssertEqual(player.lastError, .itemFailed, "the user must see why the audio does not play")
-        XCTAssertFalse(player.isPlaying, "a failed item must not leave the player claiming playback")
+        XCTAssertFalse(player.isPlaying, "a failed last item must not leave the player claiming playback")
     }
 }
 #endif
