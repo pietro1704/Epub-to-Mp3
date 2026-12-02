@@ -42,3 +42,11 @@ Multi-speaker models still require a map; malformed present maps are rejected.
 The extracted decoder is shared with model-free Rust workspace regression tests
 so these configurations are checked before ONNX session initialization. Named
 speaker IDs and synthesis parameters are preserved.
+
+Piper 1.5 voice configs (`piper_version` 1.5.0) list multi-codepoint phonemes
+such as `aɪ` in `phoneme_id_map` and name them in `vowel_clusters`. The decoder
+keeps them in `multi_phoneme_id_map`, and `phoneme_tokens` merges adjacent
+codepoints that form a cluster before lookup, longest match first, as
+`libpiper` and Python Piper 1.5 do (OHF-Voice/piper1-gpl `libpiper/src/piper.cpp`).
+Voices without `vowel_clusters` keep per-codepoint lookup unchanged. Sentence
+marks take the same tokens, so durations stay aligned with the input ids.

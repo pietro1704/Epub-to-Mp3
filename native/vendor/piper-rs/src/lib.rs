@@ -178,8 +178,10 @@ impl Piper {
         let marks = match durations {
             Some(durations) if !is_phonemes => marks::sentence_marks(
                 text,
-                &phonemes,
-                &self.config.phoneme_id_map,
+                &model::phoneme_tokens(&self.config, &phonemes)
+                    .into_iter()
+                    .map(|(symbol, _)| symbol)
+                    .collect::<Vec<_>>(),
                 &durations,
                 samples.len(),
                 rate,

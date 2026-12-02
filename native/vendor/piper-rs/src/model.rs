@@ -9,7 +9,7 @@ pub const BOS: char = '^';
 pub const EOS: char = '$';
 pub const PAD: char = '_';
 
-pub use crate::model_config::ModelConfig;
+pub use crate::model_config::{phoneme_tokens, ModelConfig};
 
 pub fn phonemes_to_ids(config: &ModelConfig, phonemes: &str) -> Vec<i64> {
     let map = &config.phoneme_id_map;
@@ -17,13 +17,12 @@ pub fn phonemes_to_ids(config: &ModelConfig, phonemes: &str) -> Vec<i64> {
     let bos_id = *map.get(&BOS).and_then(|v| v.first()).unwrap_or(&0);
     let eos_id = *map.get(&EOS).and_then(|v| v.first()).unwrap_or(&0);
 
-    let mut ids = Vec::with_capacity((phonemes.len() + 1) * 2);
+    let tokens = phoneme_tokens(config, phonemes);
+    let mut ids = Vec::with_capacity((tokens.len() + 1) * 2);
     ids.push(bos_id);
-    for ch in phonemes.chars() {
-        if let Some(id) = map.get(&ch).and_then(|v| v.first()) {
-            ids.push(*id);
-            ids.push(pad_id);
-        }
+    for (_, id) in tokens {
+        ids.push(id);
+        ids.push(pad_id);
     }
     ids.push(eos_id);
     ids
