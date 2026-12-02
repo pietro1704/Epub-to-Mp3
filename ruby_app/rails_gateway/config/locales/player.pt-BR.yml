@@ -14,8 +14,11 @@ pt-BR:
       option_30: 30 minutos
       option_45: 45 minutos
       option_60: 1 hora
-    rewind: Voltar 15 s
-    forward: Avançar 15 s
+    rewind: "Voltar {seconds} s"
+    forward: "Avançar {seconds} s"
+    skipBackward: "Voltar (intervalo)"
+    skipForward: "Avançar (intervalo)"
+    seconds: "%{seconds} segundos"
     stop: Parar
     waiting: Aguardando o próximo trecho…
     segment: Trecho

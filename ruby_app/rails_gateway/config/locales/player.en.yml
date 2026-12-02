@@ -14,8 +14,11 @@ en:
       option_30: 30 minutes
       option_45: 45 minutes
       option_60: 1 hour
-    rewind: Back 15 s
-    forward: Forward 15 s
+    rewind: "Back {seconds} s"
+    forward: "Forward {seconds} s"
+    skipBackward: "Skip backward"
+    skipForward: "Skip forward"
+    seconds: "%{seconds} seconds"
     stop: Stop
     waiting: Waiting for the next segment…
     segment: Segment

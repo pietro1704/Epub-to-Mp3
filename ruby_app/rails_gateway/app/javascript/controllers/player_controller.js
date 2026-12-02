@@ -2,11 +2,12 @@ import { Controller } from "@hotwired/stimulus"
 import { ListenStarter } from "runtime/listen_start"
 import { StreamPlayer } from "runtime/stream_player"
 import { SleepTimer } from "runtime/sleep_timer"
+import { saveSkipInterval, skipInterval } from "runtime/skip_interval"
 import { latencyObservations } from "runtime/latency_observation"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
-  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "sleep", "audio", "status", "text", "chips" ]
+  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "sleep", "rewindButton", "forwardButton", "skipBack", "skipForward", "audio", "status", "text", "chips" ]
   static values = { strings: Object }
 
   async connect() {
@@ -15,6 +16,7 @@ export default class extends Controller {
     if (this.lifecycle !== lifecycle) return
     let storage
     try { storage = window.localStorage } catch { /* The player works without bookmarks. */ }
+    this.storage = storage
     this.player = new StreamPlayer({
       client: workspace.client, audio: this.audioTarget, storage, latency: latencyObservations,
       publish: detail => this.publish(detail), render: () => this.render(),
@@ -83,8 +85,13 @@ export default class extends Controller {
   // A jump made in the player is the reader asking to be taken along again.
   previous() { readerSession.followAgain(); this.player?.jump(this.player.neighbor(-1)?.index) }
   next() { readerSession.followAgain(); this.player?.jump(this.player.neighbor(1)?.index) }
-  rewind() { this.player?.rewind(15) }
-  forward() { this.player?.forward(15) }
+  rewind() { this.player?.rewind(skipInterval(this.storage, "backward")) }
+  forward() { this.player?.forward(skipInterval(this.storage, "forward")) }
+  skipChanged() {
+    saveSkipInterval(this.storage, "backward", Number(this.skipBackTarget.value))
+    saveSkipInterval(this.storage, "forward", Number(this.skipForwardTarget.value))
+    this.render()
+  }
   jump() { readerSession.followAgain(); this.player?.jump(Number(this.chapterTarget.value)) }
   speed() { this.player?.setRate(Number(this.rateTarget.value)) }
   canPlay() { this.player?.canPlay() }
@@ -132,6 +139,11 @@ export default class extends Controller {
     this.prevTarget.disabled = !player.neighbor(-1)
     this.nextTarget.disabled = !player.neighbor(1)
     this.rateTarget.value = String(player.rate)
+    const back = skipInterval(this.storage, "backward"), ahead = skipInterval(this.storage, "forward")
+    this.skipBackTarget.value = String(back)
+    this.skipForwardTarget.value = String(ahead)
+    this.rewindButtonTarget.textContent = this.stringsValue.rewind.replace("{seconds}", back)
+    this.forwardButtonTarget.textContent = this.stringsValue.forward.replace("{seconds}", ahead)
     this.restartTarget.hidden = !player.message
     const chunk = player.chunks.find(entry => entry.index === player.segment)
     this.textTarget.textContent = chunk?.text ?? ""
@@ -157,7 +169,7 @@ export default class extends Controller {
         this.metadata = new MediaMetadata({ title: player.snapshot?.bookTitle || "Audiobook", artist: player.snapshot?.bookAuthor || "Converter",
           album: entries.find(entry => entry.index === player.chapter)?.name ?? "" })
         navigator.mediaSession.metadata = this.metadata
-        this.handleRemoteRewind(details => this.player?.rewind(details?.seekOffset || 15))
+        this.handleRemoteRewind(details => this.player?.rewind(details?.seekOffset || skipInterval(this.storage, "backward")))
       }
     }
   }

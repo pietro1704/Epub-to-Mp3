@@ -4,8 +4,15 @@
   <button type="button" data-player-target="start" data-action="player#start"><%= t("player.listen") %></button>
   <div data-player-target="controls" hidden>
     <button type="button" data-player-target="prev" data-action="player#previous"><%= t("player.previous") %></button>
-    <button type="button" data-action="player#rewind"><%= t("player.rewind") %></button>
-    <button type="button" data-action="player#forward"><%= t("player.forward") %></button>
+    <button type="button" data-player-target="rewindButton" data-action="player#rewind"><%= t("player.rewind").sub("{seconds}", "15") %></button>
+    <button type="button" data-player-target="forwardButton" data-action="player#forward"><%= t("player.forward").sub("{seconds}", "15") %></button>
+    <% { "skipBack" => "skipBackward", "skipForward" => "skipForward" }.each do |target, label| %>
+      <label><%= t("player.#{label}") %>
+        <select data-player-target="<%= target %>" data-action="player#skipChanged">
+          <% [15, 30, 45, 60].each do |seconds| %><option value="<%= seconds %>"><%= t("player.seconds", seconds: seconds) %></option><% end %>
+        </select>
+      </label>
+    <% end %>
     <button type="button" data-player-target="next" data-action="player#next"><%= t("player.next") %></button>
     <label><%= t("player.jump") %> <select data-player-target="chapter" data-action="player#jump"></select></label>
     <button type="button" hidden data-player-target="restart" data-action="player#jump"><%= t("player.restart") %></button>
