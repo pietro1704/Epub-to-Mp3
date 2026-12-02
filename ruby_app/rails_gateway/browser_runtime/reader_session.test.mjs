@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { LatencyObservationStore } from "../app/javascript/runtime/latency_observation.js"
 import { ReaderSession } from "../app/javascript/runtime/reader_session.js"
-import { DEFAULT_READER_PREFS, READER_PREFS_KEY, readerPreferences, loadReaderPreferences, saveReaderPreferences } from "../app/javascript/runtime/reader_preferences.js"
+import { DEFAULT_READER_PREFS, READER_PREFS_KEY, readerPaginationPreferences, readerPreferences, loadReaderPreferences, saveReaderPreferences } from "../app/javascript/runtime/reader_preferences.js"
 
 const document = { bookTitle: "Book", chapters: [
   { index: "1", name: "First", text: "First" }, { index: "2.1", name: "Second", text: "Second" },
@@ -194,6 +194,17 @@ test("preferences preserve the React storage contract and tolerate invalid or bl
   assert.equal(invalid.fontScale, 1.05)
   assert.equal(invalid.widthRem, 68)
   assert.equal(invalid.lineHeight, 1.45)
+})
+
+test("original typography sends neutral sizing to the Rust paginator without changing saved controls", () => {
+  const legacy = readerPreferences({ fontScale: 1.5, lineHeight: 2, widthRem: 58 })
+  assert.deepEqual(readerPaginationPreferences(legacy), { fontScale: 1.5, lineHeight: 2, widthRem: 58 })
+  const restored = { ...legacy, overrideFontScale: false, overrideLineHeight: false }
+  assert.deepEqual(readerPaginationPreferences(restored), { fontScale: 1, lineHeight: 1.75, widthRem: 58 })
+  assert.deepEqual(readerPaginationPreferences({ ...restored, overrideFontScale: true }),
+    { fontScale: 1.5, lineHeight: 1.75, widthRem: 58 })
+  assert.deepEqual(readerPaginationPreferences({ ...restored, overrideLineHeight: true }),
+    { fontScale: 1, lineHeight: 2, widthRem: 58 })
 })
 
 const transitions = (latency) => latency.snapshot().map(({ records }) => records.map(({ transition }) => transition))

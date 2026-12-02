@@ -1,4 +1,5 @@
 import { loadConverterRuntime } from "runtime/converter_runtime"
+import { readerPaginationPreferences } from "runtime/reader_preferences"
 
 /** Additive reader API; the legacy inspect_epub export remains unchanged. */
 export async function inspectReaderBook(file) {
@@ -13,7 +14,8 @@ export async function inspectReaderBook(file) {
 export async function renderReaderChapter(request) {
   const runtime = await loadConverterRuntime()
   if (typeof runtime.reader_chapter_json_v1 !== "function") throw new Error("The embedded runtime does not provide reader_chapter_json_v1.")
-  const result = JSON.parse(runtime.reader_chapter_json_v1(JSON.stringify(request)))
+  const preferences = readerPaginationPreferences(request.preferences)
+  const result = JSON.parse(runtime.reader_chapter_json_v1(JSON.stringify({ ...request, preferences })))
   if (result?.version !== 1 || result.offsetUnit !== "utf16" || typeof result.text !== "string" ||
       typeof result.css !== "string" || !Array.isArray(result.pages) || !Array.isArray(result.searchMatches)) {
     throw new Error("Unsupported reader chapter contract.")

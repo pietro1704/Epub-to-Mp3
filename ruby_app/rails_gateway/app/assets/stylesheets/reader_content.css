@@ -1,11 +1,11 @@
 /* Trusted presentation rules; book markup and CSS are supplied by Rust. */
 .reader-root {
-  color: var(--reader-text); font-family: var(--reader-font-family, Georgia, serif);
-  font-size: calc(1rem * var(--reader-font-scale, 1.05)); line-height: var(--reader-line-height, 1.75);
+  color: var(--reader-text); font-family: var(--reader-font-family, initial);
+  font-size: calc(1rem * var(--reader-font-scale, 1)); line-height: var(--reader-line-height, normal);
   overflow-wrap: anywhere; word-break: normal;
 }
 p, blockquote, ol, ul, figure, pre { margin: 0 0 1.1rem; }
-h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.2em 0 0.7em; }
+h1, h2, h3, h4, h5, h6 { line-height: var(--reader-heading-line-height, inherit); margin: 1.2em 0 0.7em; }
 blockquote { border-left: 3px solid currentColor; padding-left: 1rem; }
 pre { white-space: pre-wrap; }
 /* A cover or plate fits one screen, as the iPhone reader fits it to one page. */

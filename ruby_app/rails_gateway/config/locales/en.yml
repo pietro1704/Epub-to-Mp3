@@ -137,6 +137,8 @@ en:
     readerThemeMist: "Mist"
     readerThemeInk: "Ink"
     readerFontFamilyLabel: "Font"
+    readerFontFamilyOriginal: "Original"
+    readerRestoreTypography: "Restore original typography"
     readerFontFamilySerif: "Serif"
     readerFontFamilySans: "Sans-serif"
     readerFontSizeLabel: "Font size"

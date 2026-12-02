@@ -39,6 +39,7 @@
         </label>
         <label><%= t('status.readerFontFamilyLabel') %>
           <select aria-label="<%= t('status.readerFontFamilyLabel') %>" data-reader-target="preference" data-preference="fontFamily" data-action="change->reader#preference">
+            <option value="original"><%= t('status.readerFontFamilyOriginal') %></option>
             <option value="serif"><%= t('status.readerFontFamilySerif') %></option>
             <option value="sans"><%= t('status.readerFontFamilySans') %></option>
           </select>
@@ -46,6 +47,7 @@
         <% [ ['fontScale', 'readerFontSizeLabel', 0.9, 3, 0.05], ['lineHeight', 'readerLineHeightLabel', 1.45, 2.1, 0.05], ['widthRem', 'readerWidthLabel', 34, 68, 2], ['marginPx', 'readerMarginsLabel', 16, 80, 4] ].each do |key, label, min, max, step| %>
           <label><%= t("status.#{label}") %><input type="range" min="<%= min %>" max="<%= max %>" step="<%= step %>" data-reader-target="preference" data-preference="<%= key %>" data-action="input->reader#preference"></label>
         <% end %>
+        <button type="button" data-action="reader#restoreTypography"><%= t('status.readerRestoreTypography') %></button>
         <label><input type="checkbox" data-controller="reader-auto-scroll" data-action="change->reader-auto-scroll#change"><%= t('status.readerFollowAudioLabel') %></label>
         <span data-reader-target="follow"></span>
         <button type="button" data-action="reader#listenPage"><%= t('status.readerListenFromPage') %></button>

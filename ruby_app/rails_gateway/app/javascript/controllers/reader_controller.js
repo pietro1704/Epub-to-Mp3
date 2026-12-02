@@ -1,7 +1,7 @@
 import { audioRevealer } from "runtime/audio_reveal"
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
-import { readerPreferences } from "runtime/reader_preferences"
+import { readerFontScale, readerPreferences } from "runtime/reader_preferences"
 import { selectionTarget } from "runtime/epub_selection"
 import { chapterFootnotes } from "runtime/chapter_footnotes"
 import { chapterRange } from "runtime/highlight_range"
@@ -13,6 +13,8 @@ import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt }
 // Turbo can replace the nonce meta tag while the initial HTTP document's CSP
 // remains in force. This module shares that document's JS realm and lifetime.
 const documentStyleNonce = document.querySelector('meta[name="csp-nonce"]')?.content ?? ""
+const typographyFlags = { fontFamily: "overrideFontFamily", fontScale: "overrideFontScale", lineHeight: "overrideLineHeight" }
+const fontFamilies = { sans: "Arial, sans-serif", serif: "Georgia, serif" }
 
 /** Presentation only: book markup and all text mappings come from Rust. */
 export default class extends Controller {
@@ -182,8 +184,23 @@ export default class extends Controller {
 
   preference(event) {
     const input = event.target
+    const key = input.dataset.preference
     const value = input.type === "checkbox" ? input.checked : input.type === "range" ? Number(input.value) : input.value
-    readerSession.setPreferences(readerPreferences({ ...readerSession.state.preferences, [input.dataset.preference]: value }))
+    const preferences = { ...readerSession.state.preferences }
+    if (key === "fontFamily" && value === "original") {
+      preferences.overrideFontFamily = false
+    } else {
+      preferences[key] = value
+      if (Object.hasOwn(typographyFlags, key)) preferences[typographyFlags[key]] = true
+    }
+    readerSession.setPreferences(readerPreferences(preferences))
+  }
+
+  restoreTypography() {
+    readerSession.setPreferences({
+      ...readerSession.state.preferences,
+      overrideFontFamily: false, overrideFontScale: false, overrideLineHeight: false,
+    })
   }
 
   keyDown(event) {
@@ -287,16 +304,19 @@ export default class extends Controller {
     this.matchesTarget.textContent = this.format(this.matchesValue, { current: state.matchIndex < 0 ? 0 : state.matchIndex + 1, total: matches })
     this.previousMatchTarget.disabled = this.nextMatchTarget.disabled = !matches || state.phase !== "ready"
     if (this.searchTarget.value !== state.query) this.searchTarget.value = state.query
+    const preferences = state.preferences
     for (const input of this.preferenceTargets) {
-      const value = state.preferences[input.dataset.preference]
+      const key = input.dataset.preference
+      const value = key === "fontFamily" && !preferences.overrideFontFamily ? "original" : preferences[key]
       if (input.type === "checkbox") input.checked = value
       else input.value = value
     }
     this.followTarget.textContent = state.preferences.followAudio && !state.followPaused ? this.followingValue : this.manualValue
     this.contentTarget.dataset.theme = state.preferences.theme
-    this.hostTarget.style.setProperty("--reader-font-scale", state.preferences.fontScale)
-    this.hostTarget.style.setProperty("--reader-line-height", state.preferences.lineHeight)
-    this.hostTarget.style.setProperty("--reader-font-family", state.preferences.fontFamily === "sans" ? 'Arial, sans-serif' : 'Georgia, serif')
+    this.hostTarget.style.setProperty("--reader-font-scale", readerFontScale(preferences))
+    this.hostTarget.style.setProperty("--reader-line-height", preferences.overrideLineHeight ? preferences.lineHeight : "")
+    this.hostTarget.style.setProperty("--reader-heading-line-height", preferences.overrideLineHeight ? "1.2" : "")
+    this.hostTarget.style.setProperty("--reader-font-family", preferences.overrideFontFamily ? fontFamilies[preferences.fontFamily] : "")
     this.articleTarget.style.setProperty("--reader-width", `${state.preferences.widthRem}rem`)
     this.articleTarget.style.setProperty("--reader-margin", `${state.preferences.marginPx}px`)
     if (state.phase === "ready" && !state.pdf) this.renderPage(state)
