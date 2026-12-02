@@ -2079,6 +2079,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preparing audio…'**
   String get playerPreparingAudio;
+
+  /// No description provided for @modelInstallPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing download'**
+  String get modelInstallPreparing;
+
+  /// No description provided for @modelInstallDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading · {percent}%'**
+  String modelInstallDownloading(int percent);
+
+  /// No description provided for @modelInstallVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying download'**
+  String get modelInstallVerifying;
+
+  /// No description provided for @modelInstallPublishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing verified model'**
+  String get modelInstallPublishing;
+
+  /// No description provided for @modelInstallCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation completed'**
+  String get modelInstallCompleted;
+
+  /// No description provided for @modelInstallCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation cancelled'**
+  String get modelInstallCancelled;
+
+  /// No description provided for @modelInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation failed'**
+  String get modelInstallFailed;
 }
 
 class _AppLocalizationsDelegate

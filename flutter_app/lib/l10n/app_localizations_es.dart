@@ -1170,4 +1170,27 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get playerPreparingAudio => 'Preparando audio…';
+
+  @override
+  String get modelInstallPreparing => 'Preparando descarga';
+
+  @override
+  String modelInstallDownloading(int percent) {
+    return 'Descargando · $percent%';
+  }
+
+  @override
+  String get modelInstallVerifying => 'Verificando descarga';
+
+  @override
+  String get modelInstallPublishing => 'Instalando modelo verificado';
+
+  @override
+  String get modelInstallCompleted => 'Instalación completada';
+
+  @override
+  String get modelInstallCancelled => 'Instalación cancelada';
+
+  @override
+  String get modelInstallFailed => 'Error de instalación';
 }
