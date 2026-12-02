@@ -42,7 +42,7 @@ void main() {
   });
 
   testWidgets(
-    'Settings offers the footnote narration option in the Reader card and stores it',
+    'Models offers the footnote narration option, like the iPhone, and stores it',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -55,7 +55,7 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const SettingsScreen(),
+            home: const Scaffold(body: SingleChildScrollView(child: VoiceSelectionSettings())),
           ),
         ),
       );
@@ -79,4 +79,25 @@ void main() {
       );
     },
   );
+
+  testWidgets('Settings no longer carries the footnote narration option', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('About'), find.byType(Scrollable).first, const Offset(0, -300));
+    expect(find.byKey(const ValueKey('tts-footnote-narration')), findsNothing);
+  });
 }
