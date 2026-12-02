@@ -84,4 +84,81 @@ class LibraryTest < ApplicationSystemTestCase
       assert_field "Search books", with: "Guide"
     end
   end
+
+  test "context menu edits tags and removes a book with title confirmation" do
+    visit root_path
+    attach_file "Book file (EPUB)", SAMPLE
+    row = find(".library li", text: SAMPLE_TITLE)
+
+    within(row) do
+      find("summary", text: "Book actions").click
+      click_button "Edit tags"
+      fill_in "Edit tags", with: "Fiction, Portuguese"
+      click_button "Save"
+      assert_selector "[data-field=tags]", text: "Fiction, Portuguese"
+    end
+
+    within(".library") do
+      assert_select "Tags", options: [ "All books", "Fiction", "Portuguese" ]
+      select "Portuguese", from: "Tags"
+      assert_selector "li", text: SAMPLE_TITLE, count: 1
+    end
+
+    message = accept_confirm do
+      within(find(".library li", text: SAMPLE_TITLE)) do
+        find("summary", text: "Book actions").click
+        click_button "Remove from library"
+      end
+    end
+    assert_includes message, SAMPLE_TITLE
+
+    within(".library") do
+      assert_no_selector "li"
+      assert_text "No books yet."
+      assert_button "Add a book"
+    end
+  end
+
+  test "library row shows downloading state and cancel action while its book converts" do
+    visit root_path
+    attach_file "Book file (EPUB)", SAMPLE
+    book_id = find(".library li", text: SAMPLE_TITLE)["data-book-id"]
+
+    page.evaluate_async_script(<<~JS, book_id)
+      const [bookId, done] = arguments
+      import("runtime/workspace_store").then(async ({ conversionWorkspace }) => {
+        const ws = await conversionWorkspace()
+        ws.update({
+          phase: "converting",
+          activeJobId: "job-1",
+          activeBookId: bookId,
+          snapshot: { chaptersCompleted: 1, chaptersTotal: 3 },
+        })
+        done()
+      })
+    JS
+
+    row = find(".library li[data-book-id='#{book_id}'][data-downloading='true']")
+    within(row) do
+      assert_selector "[data-field=status]", text: "Downloading… 1/3"
+      find("summary", text: "Book actions").click
+      assert_button "Download entire book", disabled: true
+      assert_button "Cancel download"
+    end
+
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("runtime/workspace_store").then(async ({ conversionWorkspace }) => {
+        const ws = await conversionWorkspace()
+        ws.update({ phase: "finished" })
+        done()
+      })
+    JS
+
+    assert_no_selector ".library li[data-book-id='#{book_id}'][data-downloading='true']"
+    within(find(".library li[data-book-id='#{book_id}']")) do
+      assert_no_selector "[data-field=status]:not([hidden])"
+      assert_no_button "Cancel download"
+    end
+  end
 end
