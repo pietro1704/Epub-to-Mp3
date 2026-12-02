@@ -6,6 +6,11 @@ class LocalAudioEntry {
   final int bytes;
 }
 
+class ClearAllResult {
+  const ClearAllResult(this.removed, this.preserved);
+  final int removed, preserved;
+}
+
 /// Only app-owned listening/download directories are eligible for explicit
 /// removal. Original books, model installations and arbitrary export paths are
 /// outside this module's interface.
@@ -76,5 +81,19 @@ class LocalAudioStorage {
     }
     await target.delete(recursive: true);
     return true;
+  }
+
+  /// Removes every downloaded book folder except the active ones; anything that cannot be
+  /// removed safely is preserved and counted.
+  Future<ClearAllResult> removeAll({required Set<String> activeIds}) async {
+    var removed = 0, preserved = 0;
+    for (final entry in await scan()) {
+      if (await remove(entry, activeIds: activeIds)) {
+        removed++;
+      } else {
+        preserved++;
+      }
+    }
+    return ClearAllResult(removed, preserved);
   }
 }

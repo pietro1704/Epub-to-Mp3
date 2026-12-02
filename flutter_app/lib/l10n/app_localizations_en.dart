@@ -1133,4 +1133,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String ocrRecognizingPage(int page, int total) {
     return 'Recognizing text: page $page of $total';
   }
+
+  @override
+  String get storageTotal => 'Total';
+
+  @override
+  String get noDownloadedBooks => 'No downloaded books';
+
+  @override
+  String get clearAllDownloads => 'Clear all book downloads';
+
+  @override
+  String get clearAllDownloadsConfirmTitle => 'Clear all downloads?';
+
+  @override
+  String get clearAllDownloadsConfirmMessage =>
+      'All offline MP3s and generated chapter audio caches will be deleted.';
+
+  @override
+  String removeBookDownloadConfirmMessage(String title) {
+    return 'Downloaded audio for $title will be removed from this device.';
+  }
+
+  @override
+  String storageUnrecognizedAudioMessage(int count) {
+    return 'Audio that could not be safely identified was preserved. Folders preserved: $count.';
+  }
 }

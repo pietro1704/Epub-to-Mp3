@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/features/settings/local_audio_storage.dart';
 
 void main() {
+  clearAllTests();
   test(
     'explicit removal protects active audio, original books and models',
     () async {
@@ -66,5 +67,33 @@ void main() {
       false,
     );
     expect(await File('${outside.path}/audio.mp3').exists(), true);
+  });
+}
+
+void clearAllTests() {
+  test('clear all removes every inactive download and keeps active audio, books and models', () async {
+    final docs = await Directory.systemTemp.createTemp('audio-clear-all-');
+    addTearDown(() => docs.delete(recursive: true));
+    Future<File> put(String path) async {
+      final file = File('${docs.path}/$path');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes([1, 2]);
+      return file;
+    }
+
+    final a = await put('audiobooks/a/c.mp3');
+    final b = await put('downloads/b/c.mp3');
+    final active = await put('audiobooks/live/c.mp3');
+    final model = await put('tts-models/voice.onnx');
+    final book = await put('library/book.epub');
+    final storage = LocalAudioStorage(docs);
+    final result = await storage.removeAll(activeIds: {'live'});
+    expect(result.removed, 2);
+    expect(result.preserved, 1);
+    expect(await a.exists(), false);
+    expect(await b.exists(), false);
+    expect(await active.exists(), true);
+    expect(await model.exists(), true);
+    expect(await book.exists(), true);
   });
 }

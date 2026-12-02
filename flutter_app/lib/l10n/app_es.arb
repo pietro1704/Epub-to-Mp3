@@ -365,5 +365,12 @@
   "manualExportFailed": "No se pudo exportar el audio.",
   "readerLinkUnavailable": "Este enlace no tiene destino en el libro.",
   "readerLinkGoToPosition": "Ir a la posición",
-  "ocrRecognizingPage": "Reconociendo texto: pág. {page} de {total}"
+  "ocrRecognizingPage": "Reconociendo texto: pág. {page} de {total}",
+  "storageTotal": "Total",
+  "noDownloadedBooks": "No hay libros descargados",
+  "clearAllDownloads": "Eliminar todas las descargas de libros",
+  "clearAllDownloadsConfirmTitle": "¿Eliminar todas las descargas?",
+  "clearAllDownloadsConfirmMessage": "Se eliminarán todos los MP3 offline y cachés de audio generados de los capítulos.",
+  "removeBookDownloadConfirmMessage": "El audio descargado de {title} se eliminará de este dispositivo.",
+  "storageUnrecognizedAudioMessage": "Se conservó el audio que no se pudo identificar con seguridad. Carpetas conservadas: {count}."
 }

@@ -2025,6 +2025,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recognizing text: page {page} of {total}'**
   String ocrRecognizingPage(int page, int total);
+
+  /// No description provided for @storageTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get storageTotal;
+
+  /// No description provided for @noDownloadedBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded books'**
+  String get noDownloadedBooks;
+
+  /// No description provided for @clearAllDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all book downloads'**
+  String get clearAllDownloads;
+
+  /// No description provided for @clearAllDownloadsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all downloads?'**
+  String get clearAllDownloadsConfirmTitle;
+
+  /// No description provided for @clearAllDownloadsConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'All offline MP3s and generated chapter audio caches will be deleted.'**
+  String get clearAllDownloadsConfirmMessage;
+
+  /// No description provided for @removeBookDownloadConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded audio for {title} will be removed from this device.'**
+  String removeBookDownloadConfirmMessage(String title);
+
+  /// No description provided for @storageUnrecognizedAudioMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio that could not be safely identified was preserved. Folders preserved: {count}.'**
+  String storageUnrecognizedAudioMessage(int count);
 }
 
 class _AppLocalizationsDelegate
