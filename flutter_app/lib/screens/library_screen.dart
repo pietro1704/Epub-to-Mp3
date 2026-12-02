@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import '../features/library/public_book_catalog.dart';
 import '../features/library/public_book_discovery_sheet.dart';
 import '../features/library/public_book_download.dart';
+import '../features/library/public_book_import.dart';
 import '../l10n/app_localizations.dart';
 import '../models/book_entity.dart';
 import '../services/conversion/epub_metadata_reader.dart';
@@ -212,23 +213,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       directory: Directory.fromUri(support.uri.resolve('library-books/')),
       cancellation: cancellation,
     );
-    try {
-      cancellation.throwIfCancelled();
-      final id = await LibraryStore.contentHash(download.path);
-      cancellation.throwIfCancelled();
-      final existing = store.books.where((book) => book.id == id).firstOrNull;
-      if (existing != null && await File(existing.filePath).exists()) {
-        if (existing.filePath != download.path) await download.delete();
-        return existing;
-      }
-      return await store.importBook(
-        download.path,
-        displayFilename: '${book.title}.${book.format.name}',
-      );
-    } on Exception {
-      if (await download.exists()) await download.delete();
-      rethrow;
-    }
+    return importDownloadedPublicBook(
+      store: store,
+      download: download,
+      displayFilename: '${book.title}.${book.format.name}',
+      cancellation: cancellation,
+    );
   }
 
   Future<void> _pickAndImport() async {
