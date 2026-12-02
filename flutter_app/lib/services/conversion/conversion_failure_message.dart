@@ -1,3 +1,4 @@
+import '../../features/settings/storage_pressure.dart';
 import '../../l10n/app_localizations.dart';
 import 'book_language_uncertain.dart';
 
@@ -45,6 +46,9 @@ String? localizedConversionFailure(AppLocalizations t, Object error) {
   if ((code == null || code == 'edge_consent_required') &&
       error.toString().contains('[[edge_consent_required_v1]]')) {
     return prefixed(t.errorEdgeConsentRequired);
+  }
+  if (isInsufficientStorageError(error)) {
+    return t.insufficientStorageMessage;
   }
   switch (code) {
     case 'cancelled' || 'replaced' || 'playback_window_changed':

@@ -421,5 +421,20 @@
   "modelInstallFailed": "Installation failed",
   "modelRemoveConfirmTitle": "Remove {model}?",
   "@modelRemoveConfirmTitle": {"placeholders": {"model": {"type": "String"}}},
-  "modelRemoveConfirmMessage": "Only this model's installed files will be removed."
+  "modelRemoveConfirmMessage": "Only this model's installed files will be removed.",
+  "storageSection": "Storage",
+  "storageUsage": "Storage used",
+  "storageOfflineAudio": "Downloaded audiobook audio",
+  "storageTemporaryAudio": "Temporary generated audio",
+  "storageFooter": "The bar includes offline MP3s and generated TTS cache. The budget is 2 GB by default.",
+  "storageRefresh": "Refresh storage usage",
+  "manageDownloads": "Manage book downloads",
+  "manageDownloadsDescription": "View or remove downloaded audio by book",
+  "clearTemporaryAudio": "Clear temporary generated audio",
+  "clearTemporaryAudioConfirmTitle": "Clear temporary audio?",
+  "clearTemporaryAudioConfirmMessage": "Generated audio that was not downloaded will be removed. Downloaded audiobook audio will remain.",
+  "storageRemovalFailedTitle": "Could not finish removing audio",
+  "storageRemovalFailedMessage": "Some files may already have been removed. Check storage and permissions, then try again.",
+  "insufficientStorageTitle": "Storage is full",
+  "insufficientStorageMessage": "There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them."
 }

@@ -30,6 +30,10 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
 
   void _showConversionError(Object error) {
     if (!mounted) return;
+    if (isInsufficientStorageError(error)) {
+      unawaited(showInsufficientStorageAlert(context));
+      return;
+    }
     final message = localizedConversionFailure(
       AppLocalizations.of(context)!,
       error,

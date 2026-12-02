@@ -1233,4 +1233,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get modelRemoveConfirmMessage =>
       'Only this model\'s installed files will be removed.';
+
+  @override
+  String get storageSection => 'Storage';
+
+  @override
+  String get storageUsage => 'Storage used';
+
+  @override
+  String get storageOfflineAudio => 'Downloaded audiobook audio';
+
+  @override
+  String get storageTemporaryAudio => 'Temporary generated audio';
+
+  @override
+  String get storageFooter =>
+      'The bar includes offline MP3s and generated TTS cache. The budget is 2 GB by default.';
+
+  @override
+  String get storageRefresh => 'Refresh storage usage';
+
+  @override
+  String get manageDownloads => 'Manage book downloads';
+
+  @override
+  String get manageDownloadsDescription =>
+      'View or remove downloaded audio by book';
+
+  @override
+  String get clearTemporaryAudio => 'Clear temporary generated audio';
+
+  @override
+  String get clearTemporaryAudioConfirmTitle => 'Clear temporary audio?';
+
+  @override
+  String get clearTemporaryAudioConfirmMessage =>
+      'Generated audio that was not downloaded will be removed. Downloaded audiobook audio will remain.';
+
+  @override
+  String get storageRemovalFailedTitle => 'Could not finish removing audio';
+
+  @override
+  String get storageRemovalFailedMessage =>
+      'Some files may already have been removed. Check storage and permissions, then try again.';
+
+  @override
+  String get insufficientStorageTitle => 'Storage is full';
+
+  @override
+  String get insufficientStorageMessage =>
+      'There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.';
 }
