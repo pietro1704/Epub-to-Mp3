@@ -116,3 +116,17 @@ export function withFootnoteNarration(preferences, mode) {
   const { footnote_narration: _previous, ...rest } = preferences
   return mode === "skip" ? { ...rest, footnote_narration: "skip" } : rest
 }
+
+// iPhone settings.onlineFallback: consent to send failed passages (or an Edge primary) to an online voice.
+// Withdrawing it moves an Edge primary back to Piper, as the converter does for saved preferences.
+export const onlineFallbackAllowed = preferences => preferences?.allow_online_fallback === true
+export function withOnlineFallback(preferences, allowed) {
+  const next = { ...preferences, allow_online_fallback: allowed }
+  if (!allowed && next.primary?.engine === "edge") next.primary = { ...faber }
+  return next
+}
+
+// iPhone settings.automaticSystemFallback: policy 2 recovers through an installed system voice,
+// policy 3 continues only through the voices the user selected; unversioned preferences stay strict.
+export const automaticSystemFallback = preferences => preferences?.policy_version === 2
+export const withAutomaticSystemFallback = (preferences, automatic) => ({ ...preferences, policy_version: automatic ? 2 : 3 })

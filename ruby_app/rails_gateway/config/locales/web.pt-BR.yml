@@ -54,6 +54,10 @@ pt-BR:
       storageClearConfirm: "Remover os arquivos de livros guardados neste navegador? A lista da biblioteca continua."
       storageRefresh: "Atualizar uso de espaço"
       storageFooter: "A barra inclui modelos de voz baixados e áudio gerado guardados neste navegador. O limite padrão é 2 GB."
+      onlineFallback: "Permitir reserva online"
+      onlineFallbackDescription: "Permite enviar trechos com falha para uma voz online."
+      automaticSystemFallback: "Voz do sistema como alternativa automática"
+      automaticSystemFallbackDescription: "Se as vozes selecionadas falharem, tente uma voz instalada do sistema. Desative para usar apenas as vozes selecionadas."
       footnoteNarration: "Ler as notas de rodapé no texto"
       footnoteNarrationDescription: 'Cada nota é lida onde é citada, entre marcadores "Nota N". Desative para pular as notas.'
       reserve: Permitir secundário nesta conversão

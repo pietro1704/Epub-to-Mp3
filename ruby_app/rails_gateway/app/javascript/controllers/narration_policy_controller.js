@@ -2,12 +2,12 @@ import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel } from "runtime/model_installation"
 import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
-import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, preferencesForLanguage, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration } from "runtime/tts_preferences"
+import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, preferencesForLanguage, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration, onlineFallbackAllowed, withOnlineFallback, automaticSystemFallback, withAutomaticSystemFallback } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
 
 export default class extends Controller {
-  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error", "footnotes" ]
+  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error", "footnotes", "online", "automaticSystem" ]
   static values = { strings: Object }
 
   async connect() {
@@ -78,7 +78,7 @@ export default class extends Controller {
   change(event) {
     if (!this.initialized) return
     const control = event.target
-    const next = { ...this.preferences, policy_version: 2 }
+    const next = { ...this.preferences, policy_version: this.preferences.policy_version ?? 2 }
     if (control === this.primaryTarget) {
       next.primary = this.primaryChoices.find(choice => key(choice) === control.value)
       if (!next.primary) return
@@ -86,6 +86,10 @@ export default class extends Controller {
     } else if (control === this.secondaryTarget) {
       next.primary = availableTtsPreferences(this.preferences, this.installedManual).primary
       next.secondary = control.value === "system" ? system : this.models.find(choice => key(choice) === control.value) ?? null
+    } else if (control === this.onlineTarget) {
+      Object.assign(next, withOnlineFallback(this.preferences, control.checked))
+    } else if (control === this.automaticSystemTarget) {
+      Object.assign(next, withAutomaticSystemFallback(this.preferences, control.checked))
     } else if (control === this.footnotesTarget) {
       Object.assign(next, withFootnoteNarration(this.preferences, control.checked ? "inline" : "skip"))
       if (!control.checked) next.footnote_narration = "skip"
@@ -134,6 +138,8 @@ export default class extends Controller {
     this.choices(this.primaryTarget, [ primary, ...this.primaryChoices ], primary)
     this.choices(this.secondaryTarget, [ null, system, secondary, ...this.models ].filter(choice => key(choice) !== key(primary)), secondary)
     this.choices(this.manualTarget, this.primaryChoices, this.manual)
+    this.onlineTarget.checked = onlineFallbackAllowed(this.preferences)
+    this.automaticSystemTarget.checked = automaticSystemFallback(this.preferences)
     this.footnotesTarget.checked = footnoteNarration(this.preferences) === "inline"
     const inherited = this.inheritTarget.checked
     this.overrideTarget.hidden = inherited
