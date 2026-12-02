@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -10,6 +12,22 @@ import 'support/fake_audio_player_service.dart';
 
 class _RecordingPlayer extends FakeAudioPlayerService {
   final seeks = <Duration>[];
+  final _durationController = StreamController<Duration?>.broadcast();
+
+  @override
+  Stream<Duration?> get durationChanges => _durationController.stream;
+
+  @override
+  set duration(Duration value) {
+    super.duration = value;
+    _durationController.add(value);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _durationController.close();
+    await super.dispose();
+  }
 
   @override
   Future<void> seek(Duration position, {int? index}) {
@@ -18,12 +36,15 @@ class _RecordingPlayer extends FakeAudioPlayerService {
   }
 }
 
-Future<_RecordingPlayer> _openPlayer(WidgetTester tester) async {
+Future<_RecordingPlayer> _openPlayer(
+  WidgetTester tester, {
+  Duration duration = const Duration(minutes: 2),
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final player = _RecordingPlayer()
     ..currentBookId = 'book'
-    ..duration = const Duration(minutes: 2);
+    ..duration = duration;
   await player.setQueue([
     const ChapterProgress(index: 0, name: 'Live chapter', status: 'running'),
     const ChapterProgress(index: 1, name: 'Next chapter'),
@@ -54,6 +75,39 @@ Future<TestGesture> _startScrub(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('seeking is disabled until the chapter has a duration', (
+    tester,
+  ) async {
+    final player = await _openPlayer(tester, duration: Duration.zero);
+    final slider = find.byType(Slider);
+
+    expect(tester.widget<Slider>(slider).onChanged, isNull);
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    expect(player.seeks, isEmpty);
+
+    player.duration = const Duration(minutes: 2);
+    await player.seek(Duration.zero);
+    player.seeks.clear();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).onChanged, isNotNull);
+
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    expect(player.seeks, [const Duration(minutes: 1)]);
+  });
+
+  testWidgets('losing the duration while dragging discards the seek', (
+    tester,
+  ) async {
+    final player = await _openPlayer(tester);
+    final gesture = await _startScrub(tester);
+    player.duration = Duration.zero;
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(player.seeks, isEmpty);
+  });
   testWidgets('scrubbing a live chapter previews and seeks once on release', (
     tester,
   ) async {

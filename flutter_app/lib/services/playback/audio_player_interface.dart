@@ -103,6 +103,9 @@ abstract class AudioPlayerInterface {
   Stream<double> get sleepTimerStream;
   double get positionSeconds;
   double get durationSeconds;
+
+  /// Duration can arrive while playback is stationary and position emits nothing.
+  Stream<Duration?> get durationChanges => const Stream.empty();
   Uint8List? get coverArtData;
   set coverArtData(Uint8List? value);
   List<ChapterProgress> get chapters;

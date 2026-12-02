@@ -43,24 +43,34 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
     if (_preview != null) setState(() => _preview = null);
   }
 
+  double get _duration {
+    final seconds = widget.player.durationSeconds;
+    return seconds.isFinite && seconds > 0 ? seconds : 0;
+  }
+
   void _commit(double position) {
     final target = _dragTarget;
     _cancel();
-    if (target != _currentTarget) return;
+    if (target != _currentTarget || _duration == 0) return;
     unawaited(
       widget.player.seek(Duration(milliseconds: (position * 1000).round())),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<Duration?>(
+    stream: widget.player.durationChanges,
+    builder: (context, _) => _buildPosition(context),
+  );
+
+  Widget _buildPosition(BuildContext context) {
     final t = AppLocalizations.of(context);
     return StreamBuilder<Duration>(
       stream: widget.player.position,
       builder: (context, posSnap) {
         final playbackPosition = (posSnap.data?.inMilliseconds ?? 0) / 1000.0;
-        final pos = _preview ?? playbackPosition;
-        final dur = widget.player.durationSeconds;
+        final dur = _duration;
+        final pos = dur > 0 ? _preview ?? playbackPosition : playbackPosition;
         final safeDur = dur > 0 ? dur : 1.0;
         return Column(
           children: [
@@ -89,7 +99,7 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
                       _dragTarget = _currentTarget;
                       _showPreview(value);
                     },
-                    onChanged: _showPreview,
+                    onChanged: dur > 0 ? _showPreview : null,
                     onChangeEnd: _commit,
                   ),
                 ),
