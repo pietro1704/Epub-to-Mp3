@@ -45,6 +45,8 @@ class AudioPlayerService extends AudioPlayerInterface
   @override
   Stream<Duration> get position => _player.positionStream;
   @override
+  Stream<Duration?> get durationChanges => _player.durationStream;
+  @override
   Stream<bool> get playing =>
       phases.map((phase) => phase == PlaybackPhase.playing);
   @override
