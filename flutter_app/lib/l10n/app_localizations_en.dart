@@ -1304,4 +1304,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerDivergenceReturn => 'Back to the audio';
+
+  @override
+  String get modelStateNotInspected => 'Status not checked';
+
+  @override
+  String get modelStateNotInstallable => 'Not installable';
+
+  @override
+  String get modelStateNotInstalled => 'Not installed';
+
+  @override
+  String get modelStateCorrupted => 'Installation corrupted';
+
+  @override
+  String get modelStateUpdateRequired => 'Update required';
+
+  @override
+  String get modelStateInstalled => 'Installed';
+
+  @override
+  String get modelStateReady => 'Ready';
+
+  @override
+  String get modelStateUnavailable => 'Runtime unavailable';
+
+  @override
+  String get modelInstallDownloadFailed => 'Download failed';
+
+  @override
+  String get modelInstallVerificationFailed =>
+      'The downloaded model could not be verified';
+
+  @override
+  String modelInstallInsufficientSpace(String required, String available) {
+    return 'Not enough space: $required required, $available available';
+  }
+
+  @override
+  String get modelInstallTermsRequired =>
+      'Accept the current model terms before installation.';
+
+  @override
+  String get modelTermsAcceptTitle => 'Accept model terms';
+
+  @override
+  String get modelTermsAccept => 'Accept terms';
+
+  @override
+  String get modelActionRevokeTerms => 'Revoke terms acceptance';
 }

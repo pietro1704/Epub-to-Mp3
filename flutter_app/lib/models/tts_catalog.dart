@@ -55,11 +55,13 @@ class TtsCatalog {
         'download_bytes': distribution['download_bytes'],
         if (entry['licence'] case final Map licence)
           'licence': Map<String, dynamic>.unmodifiable(licence),
+        if (entry['installation'] case final Map installation)
+          'installation': Map<String, dynamic>.unmodifiable(installation),
+        if (entry['readiness'] case final Map readiness)
+          'readiness': Map<String, dynamic>.unmodifiable(readiness),
         if (manual) ...{
           'low': _isLow(entry as Map),
           'installable': distribution['installable'],
-          'installation': entry['installation'],
-          'readiness': entry['readiness'],
           'selection': entry['selection'],
         },
       });

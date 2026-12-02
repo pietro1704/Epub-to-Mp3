@@ -415,5 +415,20 @@
   "playerChapterOf": "Capítulo {current} de {total}",
   "playerDivergenceListen": "Escuchar desde esta página",
   "playerDivergenceListenPage": "Escuchar desde esta página (p. {page})",
-  "playerDivergenceReturn": "Volver al audio"
+  "playerDivergenceReturn": "Volver al audio",
+  "modelStateNotInspected": "Estado no comprobado",
+  "modelStateNotInstallable": "No instalable",
+  "modelStateNotInstalled": "No instalado",
+  "modelStateCorrupted": "Instalación dañada",
+  "modelStateUpdateRequired": "Actualización necesaria",
+  "modelStateInstalled": "Instalado",
+  "modelStateReady": "Listo",
+  "modelStateUnavailable": "Runtime no disponible",
+  "modelInstallDownloadFailed": "Error de descarga",
+  "modelInstallVerificationFailed": "No se pudo verificar el modelo descargado",
+  "modelInstallInsufficientSpace": "Espacio insuficiente: se requieren {required}, hay {available} disponibles",
+  "modelInstallTermsRequired": "Acepta los términos actuales del modelo antes de instalarlo.",
+  "modelTermsAcceptTitle": "Aceptar los términos del modelo",
+  "modelTermsAccept": "Aceptar términos",
+  "modelActionRevokeTerms": "Revocar aceptación de términos"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/models/model_detail_presentation.dart';
 import '../l10n/app_localizations.dart';
 import '../models/language_model_choices.dart';
 import '../models/language_names.dart';
@@ -14,6 +15,9 @@ import '../state/providers.dart';
 import '../views/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
 import 'models_languages_screen.dart' show ModelsData, loadModelsData;
+
+export '../features/models/model_detail_presentation.dart'
+    show modelInstallStageLabel;
 
 /// One language's voice, on its own page: Automatic first, then the SYSTEM voice, the PIPER
 /// models of this device (quality and size as a subtitle; a tap downloads with progress in the
@@ -34,21 +38,6 @@ List<Map<String, dynamic>> languageModelRows(
       model,
 ];
 
-/// The text under an installing row, per stage (iPhone settings.modelInstall.*).
-String modelInstallStageLabel(AppLocalizations t, ModelInstallEvent? event) {
-  if (event == null) return t.modelInstallPreparing;
-  return switch (event.stage) {
-    ModelInstallStage.preflight => t.modelInstallPreparing,
-    ModelInstallStage.downloading => t.modelInstallDownloading(
-      event.bytesTotal > 0 ? (event.bytesCompleted * 100 ~/ event.bytesTotal).clamp(0, 100) : 0,
-    ),
-    ModelInstallStage.verifying => t.modelInstallVerifying,
-    ModelInstallStage.publishing => t.modelInstallPublishing,
-    ModelInstallStage.completed => t.modelInstallCompleted,
-    ModelInstallStage.cancelled => t.modelInstallCancelled,
-    ModelInstallStage.failed => t.modelInstallFailed,
-  };
-}
 
 class ModelsLanguageScreen extends ConsumerStatefulWidget {
   const ModelsLanguageScreen({super.key, required this.language});
@@ -168,9 +157,20 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
         choice.modelId == model['id'];
   }
 
+  SpeechModelTermsAcceptanceStore get _terms =>
+      SpeechModelTermsAcceptanceStore(ref.read(sharedPrefsProvider));
+
   Future<void> _install(Map<String, dynamic> model) async {
     final id = model['id'] as String;
     if (_cancellations.containsKey(id)) return;
+    final t = AppLocalizations.of(context)!;
+    final allowed = await confirmModelTermsIfNeeded(
+      context,
+      model: model,
+      terms: _terms,
+      licenceLabel: _licenceLabel(t, model),
+    );
+    if (!allowed || !mounted) return;
     final converter = ref.read(embeddedConverterProvider);
     final token = ModelInstallCancellation();
     setState(() {
@@ -195,7 +195,13 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
         // Tapping a voice to download it is choosing it for this language.
         ref.read(languageModelChoicesProvider.notifier).choose(_base, _selectionFor(model));
       } else if (last?.stage == ModelInstallStage.failed && mounted) {
-        setState(() => _error = last?.failure?.message ?? id);
+        final t = AppLocalizations.of(context)!;
+        final failure = last?.failure;
+        setState(
+          () => _error = failure != null
+              ? modelInstallFailureLabel(t, failure)
+              : t.modelInstallFailed,
+        );
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -282,9 +288,25 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     final chosen = _chosen(choices, model);
     final theme = Theme.of(context);
     final details = _details(t, model);
+    final installState = model['installation'] is Map
+        ? (model['installation'] as Map)['state'] as String?
+        : null;
+    final needsReinstall =
+        installState == 'corrupted' || installState == 'stale_revision';
+    final stateLabel = modelInstallationStateLabel(t, model);
+    final showState = stateLabel != null &&
+        (needsReinstall ||
+            installState == 'not_applicable' ||
+            installState == 'not_inspected' ||
+            (installed && stateLabel.contains('·')));
+    final fingerprint = SpeechModelTermsAcceptanceStore.termsFingerprint(model);
+    final canRevokeTerms =
+        SpeechModelTermsAcceptanceStore.requiresAcceptance(model) &&
+        _terms.isAccepted(id, fingerprint);
     final subtitle = [
       if (!usable) t.modelsOnlineNeedsConsent,
-      if (usable && !installed) t.modelsNotInstalled,
+      if (usable && showState) stateLabel,
+      if (usable && !showState && !installed) t.modelsNotInstalled,
       if (usable) ?details,
       ?_licenceLabel(t, model),
     ].join(' · ');
@@ -297,7 +319,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
           title: Text(
             id,
             // Not installed is said by the subtitle and the download icon; the disabled color is 2.6:1.
-            style: !installed && !installing
+            style: (!installed || needsReinstall) && !installing
                 ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
                 : null,
           ),
@@ -309,13 +331,30 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                   tooltip: MaterialLocalizations.of(context).cancelButtonLabel,
                   onPressed: () => _cancellations[id]?.cancel(),
                 )
-              : (!installed && usable ? const Icon(Icons.download_outlined) : _sampleButton(model, t)),
+              : ((!installed || needsReinstall) && usable
+                    ? const Icon(Icons.download_outlined)
+                    : _sampleButton(model, t)),
           onTap: !usable || installing
               ? null
-              : installed
+              : (installed && !needsReinstall)
               ? () => _choose(model)
               : () => _install(model),
         ),
+        if (canRevokeTerms && !installing)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 56, bottom: 4),
+              child: TextButton(
+                key: ValueKey('model-revoke-terms-$id'),
+                onPressed: () async {
+                  await _terms.revoke(id, fingerprint!);
+                  if (mounted) setState(() {});
+                },
+                child: Text(t.modelActionRevokeTerms),
+              ),
+            ),
+          ),
         if (installing)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

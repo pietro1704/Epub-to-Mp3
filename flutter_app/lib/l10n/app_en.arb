@@ -444,5 +444,21 @@
   "playerDivergenceListen": "Listen from this page",
   "playerDivergenceListenPage": "Listen from this page (p. {page})",
   "@playerDivergenceListenPage": {"placeholders": {"page": {"type": "int"}}},
-  "playerDivergenceReturn": "Back to the audio"
+  "playerDivergenceReturn": "Back to the audio",
+  "modelStateNotInspected": "Status not checked",
+  "modelStateNotInstallable": "Not installable",
+  "modelStateNotInstalled": "Not installed",
+  "modelStateCorrupted": "Installation corrupted",
+  "modelStateUpdateRequired": "Update required",
+  "modelStateInstalled": "Installed",
+  "modelStateReady": "Ready",
+  "modelStateUnavailable": "Runtime unavailable",
+  "modelInstallDownloadFailed": "Download failed",
+  "modelInstallVerificationFailed": "The downloaded model could not be verified",
+  "modelInstallInsufficientSpace": "Not enough space: {required} required, {available} available",
+  "@modelInstallInsufficientSpace": {"placeholders": {"required": {"type": "String"}, "available": {"type": "String"}}},
+  "modelInstallTermsRequired": "Accept the current model terms before installation.",
+  "modelTermsAcceptTitle": "Accept model terms",
+  "modelTermsAccept": "Accept terms",
+  "modelActionRevokeTerms": "Revoke terms acceptance"
 }
