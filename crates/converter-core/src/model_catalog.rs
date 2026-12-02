@@ -188,8 +188,8 @@ const EXPLICIT_PIPER_MODELS: &[TtsModelDescriptor] = &[
 ];
 
 static PIPER_FABER_ARTIFACTS: &[TtsArtifactDescriptor] = &[
-    TtsArtifactDescriptor { name: "model.onnx", url: "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx?download=true", sha256: "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7", bytes: 63_201_294 },
-    TtsArtifactDescriptor { name: "model.onnx.json", url: "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json?download=true", sha256: "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f", bytes: 4_855 },
+    TtsArtifactDescriptor { name: "model.onnx", url: "https://huggingface.co/rhasspy/piper-voices/resolve/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx?download=true", sha256: "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc", bytes: 63_221_984 },
+    TtsArtifactDescriptor { name: "model.onnx.json", url: "https://huggingface.co/rhasspy/piper-voices/resolve/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json?download=true", sha256: "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261", bytes: 6_257 },
 ];
 
 const BASE_MODELS: &[TtsModelDescriptor] = &[
@@ -206,7 +206,7 @@ const BASE_MODELS: &[TtsModelDescriptor] = &[
         ],
         minimum_android_api: Some(28),
         default_rank: 0,
-        download_bytes: 63_206_149,
+        download_bytes: 63_228_241,
         artifacts: PIPER_FABER_ARTIFACTS,
         runtime_available: true,
         metadata: &metadata::PIPER_FABER_METADATA,
