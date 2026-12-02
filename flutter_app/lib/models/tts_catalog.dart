@@ -53,6 +53,8 @@ class TtsCatalog {
         'runtime_available': compatibility['runtime_available'],
         'artifacts': distribution['artifacts'],
         'download_bytes': distribution['download_bytes'],
+        if (entry['licence'] case final Map licence)
+          'licence': Map<String, dynamic>.unmodifiable(licence),
         if (manual) ...{
           'low': _isLow(entry as Map),
           'installable': distribution['installable'],

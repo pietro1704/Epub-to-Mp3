@@ -23,6 +23,10 @@ Map<String, Object?> _entry(String provider, String id) => {
     'runtime_available': true,
     'platforms': ['Linux'],
   },
+  if (provider == 'piper')
+    'licence': id == 'pt_BR-faber-medium'
+        ? {'id': 'CC BY 4.0', 'validation': 'partial'}
+        : {'id': 'LicenseRef-Public-Domain', 'validation': 'creator_declared'},
   'distribution': {'installable': true, 'download_bytes': 1000},
   'language_evidence': {
     'routing_tags': ['pt-BR'],
@@ -54,6 +58,8 @@ class _Converter extends UnavailableEmbeddedConverter {
     ],
     'entries': [
       _entry('piper', 'pt_BR-faber-medium'),
+      _entry('piper', 'pt_BR-other-medium'),
+      {..._entry('piper', 'pt_BR-unknown-medium'), 'licence': null},
       _entry('edge', 'edge-pt'),
     ],
   });
@@ -100,6 +106,22 @@ Future<List<String>> _pump(WidgetTester t, {required bool online}) async {
 }
 
 void main() {
+  testWidgets('Piper rows show the licence evidence from the catalog', (
+    t,
+  ) async {
+    await _pump(t, online: false);
+    expect(
+      find.textContaining('Dataset licence CC BY 4.0 (partial evidence)'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Model licence LicenseRef-Public-Domain (declared by creator)',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Licence unknown'), findsOneWidget);
+  });
   testWidgets('an installed Piper voice has a sample button that plays it', (
     t,
   ) async {
