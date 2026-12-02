@@ -316,9 +316,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     try {
       final settings = ref.read(settingsProvider);
       final saved = settings.ttsPreferences;
-      final manualPrimary = engine == 'piper'
-          ? TtsSelection.automaticPiper
-          : TtsSelection(engine: 'edge', voice: voice);
+      final manualPrimary = switch (engine) {
+        'piper' => TtsSelection.automaticPiper,
+        'system' => TtsSelection.system,
+        _ => TtsSelection(engine: 'edge', voice: voice),
+      };
       final selected =
           (engine == 'preferences'
                   ? saved
