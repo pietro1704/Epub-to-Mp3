@@ -80,6 +80,7 @@ export default class extends Controller {
   previous() { readerSession.followAgain(); this.player?.jump(this.player.neighbor(-1)?.index) }
   next() { readerSession.followAgain(); this.player?.jump(this.player.neighbor(1)?.index) }
   rewind() { this.player?.rewind(15) }
+  forward() { this.player?.forward(15) }
   jump() { readerSession.followAgain(); this.player?.jump(Number(this.chapterTarget.value)) }
   speed() { this.player?.setRate(Number(this.rateTarget.value)) }
   canPlay() { this.player?.canPlay() }
