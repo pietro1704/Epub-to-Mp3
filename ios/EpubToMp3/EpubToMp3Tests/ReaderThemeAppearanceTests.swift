@@ -184,7 +184,8 @@ final class ReaderThemeAppearanceTests: XCTestCase {
             XCTAssertTrue(viewport.transform.isIdentity)
             let frame = viewport.frame
             let offset = viewport.contentOffset
-            let pageRatio = UserDefaults.standard.double(forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
+            let sessionDefaults = try XCTUnwrap(UserDefaults(suiteName: bookID), "The reader writes the playback bridge to its session defaults.")
+            let pageRatio = sessionDefaults.double(forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
             let progress = try XCTUnwrap(ReaderProgressStore.read(bookId: bookID))
             XCTAssertGreaterThan(pageRatio, 0, "The playback bridge must identify the visible page before changing theme.")
             XCTAssertGreaterThan(progress.offsetFraction, 0)
@@ -199,7 +200,7 @@ final class ReaderThemeAppearanceTests: XCTestCase {
             self.assertRenderedPalette(settings.readerTheme.previewColors, in: text)
             XCTAssertEqual(viewport.frame, frame, "A colour-only choice must retain the reader viewport geometry.")
             XCTAssertEqual(viewport.contentOffset.y, offset.y, accuracy: 0.5)
-            XCTAssertEqual(UserDefaults.standard.double(forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey),
+            XCTAssertEqual(sessionDefaults.double(forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey),
                            pageRatio, accuracy: 0.0001, "Repainting must not reset the playback bridge to chapter start.")
             let restored = try XCTUnwrap(ReaderProgressStore.read(bookId: bookID))
             XCTAssertEqual(restored.chapterIndex, progress.chapterIndex)
