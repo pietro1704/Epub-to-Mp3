@@ -7,5 +7,4 @@ ConversionOptionsInteropTests
 PdfTextExtractorTests
 ReaderBarPlayTransportTests
 ReaderContentSurfaceTests
-ReaderSearchViewportTests
 ReaderThemeAppearanceTests

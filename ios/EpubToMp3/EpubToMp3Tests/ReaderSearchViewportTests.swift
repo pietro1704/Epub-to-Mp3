@@ -30,7 +30,8 @@ final class ReaderSearchViewportTests: XCTestCase {
         XCTAssertTrue(viewport.reveal(range))
         XCTAssertGreaterThan(scroll.contentOffset.y, 0)
         XCTAssertEqual(text.contentOffset, .zero)
-        XCTAssertTrue(facts.canonicalPageOffsets.contains(scroll.contentOffset.y))
+        // UIScrollView snaps offsets to device pixels (CI: 4519.0 for the canonical 4518.898).
+        XCTAssertTrue(facts.canonicalPageOffsets.contains { abs($0 - scroll.contentOffset.y) < 0.5 })
         XCTAssertEqual(facts.layoutResult?.clippingReport(at: scroll.contentOffset.y).clippedLineCount, 0)
         XCTAssertEqual(text.selectedRange, range)
     }
