@@ -105,7 +105,11 @@ String modelInstallFailureLabel(
     case 'insufficient_space':
       final required = failure.requiredBytes;
       final available = failure.availableBytes;
-      if (required == null || available == null) return t.modelInstallFailed;
+      if (required == null || available == null) {
+        return failure.message.trim().isNotEmpty
+            ? failure.message
+            : t.modelInstallFailed;
+      }
       return t.modelInstallInsufficientSpace(
         formatModelBytes(required),
         formatModelBytes(available),
