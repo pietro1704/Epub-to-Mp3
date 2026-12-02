@@ -1,66 +1,13 @@
 # iOS-flavoured XCTestCase classes that run on macOS and are deliberately not in ios-simulator-test-classes.txt.
 # Baseline 2026-12-02; add a new class to the Simulator list instead unless it needs macOS. One per line, sorted.
 
-# Triage 2026-12-02 batch 1 (CI run 46801030536): these fail on the iOS Simulator today and need a fix, not an exclusion; see TODO_APP.md card COORD-SIMULATOR-LIST-TRIAGE.
+# Triage 2026-12-02 (CI runs 46801030536, 46805916971): these fail on the iOS Simulator today and need a fix, not an exclusion; see board card COORD-SIMULATOR-LIST-TRIAGE.
 AuditLargeTextLayoutTests
+ConversionOptionsInteropTests
+ConversionSettingsAccessibilityTests
+PdfTextExtractorTests
 ReaderBarPlayTransportTests
 ReaderContentSurfaceTests
 ReaderSearchViewportTests
 ReaderThemeAppearanceTests
 ShareAttachmentMaterializationTests
-
-# Not triaged yet (batch 2): files without an os(iOS)-only guard.
-AppLifecyclePersistenceTests
-AudioPlayerNavigationPauseTests
-AudioPlayerObservationPrivacyTests
-AudioPlayerPendingPlayIntentTests
-AudioPlayerPendingSeekTests
-AuditReaderJustificationTests
-BackgroundAudioConfigurationTests
-BookOpenLatencyObservationIntegrationTests
-BundledConverterFFISmokeTests
-ComicPageReadingWiringTests
-ConversionOptionsInteropTests
-ConversionSettingsAccessibilityTests
-DownloadManagerBackgroundTests
-EpubHtmlRendererTests
-EpubParagraphAtRuleTests
-EpubSkippedFileContentsImagePageTests
-ExtensionLocalizationTests
-FaberNativeInferenceTests
-IOSMiniPlayerPolicyTests
-LibraryCoverThumbnailCacheTests
-LibraryGridLayoutMetricsTests
-LocalFulltextCacheTests
-MacLibraryCollectionLayoutTests
-MacLibraryTileSizeTests
-MacPointPresetSliderTests
-MacReadingPreferenceScopeTests
-MacVoiceModelSettingsNavigationTests
-NativeResponsiveScreenTests
-PDFReadingAudioMapInputsTests
-PdfTextExtractorTests
-PlayerViewConfigurationTests
-PointPresetScaleTests
-ProjectTargetConfigurationTests
-ReaderAccessibilityContractTests
-ReaderFontCatalogTests
-ReaderInlineImageLayoutTests
-ReaderPaginatedTextLayoutTests
-ReaderSavedHighlightsTests
-ReaderSearchScopeTests
-ReaderTocFootnotesSearchWiringTests
-ReaderToolPreferenceTests
-ReaderTrailingBlankPageTests
-ReadingPreferenceScopeTests
-RemoteButtonModeTests
-RemoteTrackCommandPathTests
-SharedContractsTests
-SilenceTrimSettingTests
-SpeechAudioAlignmentTests
-SpeechModelBackgroundTransferTests
-SpeechModelInstallCoordinatorTests
-SpeechModelLibraryClientTests
-SpeechModelObserverLifetimeTests
-SpeechModelRangeDownloadTests
-SpeechModelRangeHTTPTests
