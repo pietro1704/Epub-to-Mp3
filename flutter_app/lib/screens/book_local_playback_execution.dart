@@ -233,7 +233,9 @@ mixin BookLocalPlaybackExecution
         outputDirectory: outDir.path,
         initialChapterIndex: playbackChapterIndex,
         initialTextOffset: readerPosition?.textOffset ?? 0,
-        playbackChapterChanges: _playbackWindowChangesSince(playbackChapterIndex),
+        playbackChapterChanges: _playbackWindowChangesSince(
+          playbackChapterIndex,
+        ),
         isActive: () => mounted && generation == _localConversionGeneration,
         onSecondaryUsed: (_) async {
           if (!_isCurrentConversion(generation)) return;
@@ -251,6 +253,23 @@ mixin BookLocalPlaybackExecution
         },
         onChapterStreaming: player is StreamingChapterPlayer
             ? (chapter, source) async {
+                // A dead live chapter (its conversion was cancelled, for
+                // example with the Activity that owned it) is converted again.
+                (player as StreamingChapterPlayer).onLiveChapterFailed =
+                    (failedChapter, _) async {
+                      if (!mounted) return;
+                      final last =
+                          _readerListeningPosition ?? _activeListeningStart;
+                      await _startLocalConversion(
+                        playbackChapterIndex: failedChapter,
+                        readerPosition: ReaderListeningPosition(
+                          failedChapter,
+                          last != null && last.chapterIndex == failedChapter
+                              ? last.textOffset
+                              : 0,
+                        ),
+                      );
+                    };
                 if (!mounted || generation != _localConversionGeneration) {
                   source.fail(StateError('Reader conversion replaced'));
                   return;

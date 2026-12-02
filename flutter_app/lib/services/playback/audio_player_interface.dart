@@ -10,6 +10,11 @@ abstract interface class StreamingChapterPlayer {
     GrowingChapterAudioSource source,
   );
   void finishGrowingChapter(int chapterIndex, String finalPath);
+
+  /// Asked to convert a dead live chapter again, from a position in seconds.
+  set onLiveChapterFailed(
+    Future<void> Function(int chapterIndex, double positionSeconds)? restart,
+  );
 }
 
 enum PlaybackPhase {
