@@ -26,6 +26,13 @@ part 'player_chapter_list.dart';
 part 'player_transport_controls.dart';
 part 'player_sleep_timer.dart';
 
+/// The remaining-time text of the scrubber (iPhone player.remaining / player.preparingAudio).
+String playerRemainingLabel(
+  AppLocalizations t, {
+  required double durationSeconds,
+  required String formatted,
+}) => durationSeconds > 0 ? t.playerRemaining(formatted) : t.playerPreparingAudio;
+
 class FullPlayerSheet extends ConsumerStatefulWidget {
   final AudioPlayerInterface player;
   final String? bookTitle;
@@ -378,11 +385,27 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                  ExcludeSemantics(
-                    child: Text(
-                      '-${_formatTime(clockSeconds(dur - pos, widget.player.speed))}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                  Builder(
+                    builder: (context) {
+                      final formatted = _formatTime(
+                        clockSeconds(dur - pos, widget.player.speed),
+                      );
+                      final label = t == null
+                          ? '-$formatted'
+                          : playerRemainingLabel(
+                              t,
+                              durationSeconds: dur,
+                              formatted: formatted,
+                            );
+                      return Semantics(
+                        label: label,
+                        excludeSemantics: true,
+                        child: Text(
+                          dur > 0 || t == null ? '-$formatted' : label,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
