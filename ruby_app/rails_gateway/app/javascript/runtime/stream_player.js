@@ -1,7 +1,7 @@
 // Sequential playback of the exact Rust-produced segment requested by the listener.
 // An outstanding manifest, playback promise or timer belongs to one position.
 const RATE_KEY = "epub-to-mp3:player-speed"
-const RATES = [ 0.75, 1, 1.25, 1.5, 2 ]
+const RATES = [ 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3 ]
 const positionKey = jobId => "epub-to-mp3:player-pos:" + jobId
 
 export class StreamPlayer {
