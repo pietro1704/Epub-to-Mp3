@@ -91,28 +91,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1, indent: 56),
 
-                // Footnotes are read inline by default (shared Rust narration).
-                SwitchListTile(
-                  key: const ValueKey('tts-footnote-narration'),
-                  secondary: Icon(
-                    Icons.notes_outlined,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  title: Text(t.ttsFootnoteNarration),
-                  subtitle: Text(
-                    t.ttsFootnoteNarrationDescription,
-                    style: tt.bodySmall,
-                  ),
-                  value:
-                      settings.ttsPreferences.footnoteNarration ==
-                      FootnoteNarration.inline,
-                  onChanged: (value) => notifier.setTtsPreferences(
-                    settings.ttsPreferences.withFootnoteNarration(
-                      value ? FootnoteNarration.inline : FootnoteNarration.skip,
-                    ),
-                  ),
-                ),
-                const Divider(height: 1, indent: 56),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: SilenceTrimField(

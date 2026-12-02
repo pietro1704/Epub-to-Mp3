@@ -54,6 +54,19 @@ class VoiceSelectionSettings extends ConsumerWidget {
                   preferences.withAutomaticSystemFallback(value),
                 ),
               ),
+              // Footnotes are read inline by default (shared Rust narration); the 16e keeps this
+              // row under Models.
+              SwitchListTile(
+                key: const ValueKey('tts-footnote-narration'),
+                title: Text(t.ttsFootnoteNarration),
+                subtitle: Text(t.ttsFootnoteNarrationDescription),
+                value: preferences.footnoteNarration == FootnoteNarration.inline,
+                onChanged: (value) => notifier.setTtsPreferences(
+                  preferences.withFootnoteNarration(
+                    value ? FootnoteNarration.inline : FootnoteNarration.skip,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
