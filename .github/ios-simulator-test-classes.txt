@@ -121,6 +121,7 @@ ReaderReadingPositionTests
 ReaderRootPresentationCoordinatorTests
 ReaderSavedHighlightsTests
 ReaderSearchScopeTests
+ReaderSearchViewportTests
 ReaderSelectionWiringTests
 ReaderSettingsScopeHeaderTests
 ReaderTapActionTests
