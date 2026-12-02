@@ -59,8 +59,7 @@ final class ReaderBarPlayTransportTests: XCTestCase {
         let suite = "pdf-bar-play-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
-        let source = try PdfFixture.createMultiPage(pages: [
-            (heading: "First", body: "A synthetic first passage."), (heading: "Second", body: "A second passage.")])
+        let source = try PdfFixture.createPlainText(pages: ["A synthetic first passage.", "A second passage."])
         let library = LibraryStore(defaults: defaults, defaultsKey: "library", importDirectory: directory)
         let book = try library.importBook(from: source)
         defaults.set(book.id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
@@ -117,6 +116,11 @@ final class ReaderBarPlayTransportTests: XCTestCase {
         player.resume()
         XCTAssertTrue(player.hasLoadedAudioQueue)
         XCTAssertTrue(player.isPlaybackForReaderBook(book.id))
+        // The reader publishes whether the visible page holds the narration after the player's change notification.
+        for _ in 0..<100 where player.readerPairing.visiblePageHasNarration != true {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(player.readerPairing.visiblePageHasNarration, true, "DIAG pairing owner/paired after wait")
 
         try pressBarPlay()
         XCTAssertEqual(requested, 1, "Play over this book's audio must not start a new listening")
