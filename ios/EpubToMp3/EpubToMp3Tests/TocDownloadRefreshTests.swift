@@ -239,6 +239,77 @@ final class TocDownloadRefreshTests: XCTestCase {
         XCTAssertTrue(failed, "The row of the failed chapter must show the failure")
     }
 
+    /// IOS-CONTENTS-DOWNLOAD-PROGRESS-PERSIST: closing and reopening the TOC sheet during an active
+    /// "Download all chapters" must immediately restore the n-of-m progress and per-chapter states.
+    func testReopeningContentsDuringDownloadAllRestoresProgressAndChapterStates() async throws {
+        let suite = "toc-reopen-progress-\(UUID().uuidString)"
+        let (book, library) = try importDownloadFixture(
+            named: suite,
+            chapters: ["Chapter one text.", "Chapter two text.", "Chapter three text."])
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let settings = AppSettings(defaults: defaults)
+        let rows = (0..<3).map { ReaderTocRow(title: "Chapter \($0 + 1)", level: 0, chapterIndex: $0) }
+        let bookID = book.id
+        addTeardownBlock {
+            try? await LocalAudioArtifactStore.shared.removeAllAudio(bookID: bookID)
+        }
+
+        let firstSheet = ReaderContentsPresentation.makeSheet(
+            book: book, rows: rows, library: library, settings: settings,
+            snapshot: nil, playingIndex: nil, readingIndex: 0, onSelect: { _ in })
+        let firstContents = try XCTUnwrap(firstSheet.topViewController as? TocScreenController)
+        let (window, previousWindow) = try showContents(firstSheet)
+        var reopenedContents: TocScreenController?
+        defer {
+            if let reopenedContents {
+                try? triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: reopenedContents)
+            }
+            try? triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: firstContents)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKey()
+        }
+
+        try triggerMenuAction(L10n.string("player.downloadAll"), in: firstContents)
+        let expectedPrompt = L10n.string("toc.audioPreparingProgress", 1, 3)
+        XCTAssertEqual(firstContents.navigationItem.prompt, expectedPrompt)
+
+        // Close the first sheet and immediately reopen contents for the same book.
+        window.rootViewController = nil
+        let reopenedSheet = ReaderContentsPresentation.makeSheet(
+            book: book, rows: rows, library: library, settings: settings,
+            snapshot: nil, playingIndex: nil, readingIndex: 0, onSelect: { _ in })
+        let reopened = try XCTUnwrap(reopenedSheet.topViewController as? TocScreenController)
+        reopenedContents = reopened
+        window.rootViewController = reopenedSheet
+        window.layoutIfNeeded()
+        reopened.view.layoutIfNeeded()
+
+        XCTAssertEqual(
+            reopened.navigationItem.prompt, expectedPrompt,
+            "Reopening TOC during Download all must immediately restore the n-of-m progress")
+        let row0 = reopened.tableView(reopened.tableView, cellForRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(
+            row0.accessibilityValue, L10n.string("toc.audioPreparing"),
+            "Reopening TOC during Download all must immediately restore per-chapter preparing state")
+        let accessory = try XCTUnwrap(row0.accessoryView as? UIButton)
+        XCTAssertFalse(accessory.isEnabled, "A chapter being prepared must keep its download button disabled")
+
+        try triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: reopened)
+        let cancelled = try await waitForVisibleChapter(in: reopened, window: window, at: IndexPath(row: 0, section: 0)) {
+            reopened.navigationItem.prompt == nil && ($0.accessoryView as? UIButton)?.isEnabled == true
+        }
+        XCTAssertTrue(cancelled, "Cancelling from the reopened sheet must stop the active download")
+    }
+
+    private func triggerMenuAction(_ title: String, in controller: TocScreenController) throws {
+        let menu = try XCTUnwrap(controller.navigationItem.leftBarButtonItem?.menu)
+        let action = try XCTUnwrap(menu.children.compactMap { $0 as? UIAction }.first { $0.title == title })
+        let button = UIButton()
+        button.addAction(action, for: .touchUpInside)
+        button.sendActions(for: .touchUpInside)
+    }
+
     func testSharedContentsRemovesFilesCopiesWithoutPlaybackSnapshot() async throws {
         let bookID = "toc-withdraw-\(UUID().uuidString)"
         let book = BookEntity(id: bookID, title: bookID, bookmark: Data(),
@@ -457,10 +528,13 @@ final class TocDownloadRefreshTests: XCTestCase {
                        "Download button status")
     }
 
-    private func importDownloadFixture(named name: String) throws -> (book: BookEntity, library: LibraryStore) {
+    private func importDownloadFixture(
+        named name: String,
+        chapters: [String]? = nil
+    ) throws -> (book: BookEntity, library: LibraryStore) {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
-        let encodedBook = try EpubFixture.createWithChapters(["Download fixture \(name)."])
+        let encodedBook = try EpubFixture.createWithChapters(chapters ?? ["Download fixture \(name)."])
         addTeardownBlock {
             defaults.removePersistentDomain(forName: name)
             try? FileManager.default.removeItem(at: encodedBook)

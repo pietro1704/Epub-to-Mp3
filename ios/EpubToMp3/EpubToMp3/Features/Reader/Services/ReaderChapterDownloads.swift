@@ -21,13 +21,39 @@ final class ReaderChapterDownloads {
             ? L10n.string("toc.audioPreparingProgress", min(handledCount + 1, requestedCount), requestedCount)
             : L10n.string("toc.audioPreparing")
     }
+    private struct Observer {
+        weak var owner: AnyObject?
+        let onChange: () -> Void
+        let onError: (String, String) -> Void
+    }
+
+    private static var sharedByBookID: [String: ReaderChapterDownloads] = [:]
+
+    /// One shared download coordinator per book so closing and reopening contents
+    /// (or switching between the reader and the full player) observes the same active run.
+    static func shared(
+        book: BookEntity,
+        library: LibraryStore,
+        settings: AppSettings,
+        snapshot: JobSnapshot?
+    ) -> ReaderChapterDownloads {
+        if let existing = sharedByBookID[book.id] {
+            existing.refreshContext(book: book, library: library, settings: settings, snapshot: snapshot)
+            return existing
+        }
+        let created = ReaderChapterDownloads(book: book, library: library, settings: settings, snapshot: snapshot)
+        sharedByBookID[book.id] = created
+        return created
+    }
+
     var bookID: String { book.id }
-    private let book: BookEntity
-    private let library: LibraryStore
-    private let settings: AppSettings
-    private let snapshot: JobSnapshot?
+    private var book: BookEntity
+    private var library: LibraryStore
+    private var settings: AppSettings
+    private var snapshot: JobSnapshot?
     private var task: Task<Void, Never>?
     private var activeRemovals = 0
+    private var observers: [Observer] = []
 
     init(book: BookEntity, library: LibraryStore, settings: AppSettings, snapshot: JobSnapshot?) {
         self.book = book
@@ -36,19 +62,39 @@ final class ReaderChapterDownloads {
         self.snapshot = snapshot
     }
 
+    private func refreshContext(book: BookEntity, library: LibraryStore, settings: AppSettings, snapshot: JobSnapshot?) {
+        self.book = book
+        self.library = library
+        self.settings = settings
+        if let snapshot { self.snapshot = snapshot }
+    }
+
+    /// Registers a UI observer weakly tied to `owner` and immediately delivers the current state.
+    func observe(
+        owner: AnyObject,
+        onChange: @escaping () -> Void,
+        onError: @escaping (String, String) -> Void
+    ) {
+        observers.removeAll { $0.owner == nil || $0.owner === owner }
+        observers.append(Observer(owner: owner, onChange: onChange, onError: onError))
+        onChange()
+    }
+
     func start(_ indices: [Int]) {
         guard task == nil, activeRemovals == 0 else { return }
         let chapters = Set(indices.filter { $0 >= 0 }).sorted()
         guard !chapters.isEmpty else { return }
-        chapterStates = [:]
+        chapterStates = Dictionary(uniqueKeysWithValues: chapters.map { ($0, .generating) })
         requestedCount = chapters.count
         handledCount = 0
         task = Task {
             defer {
                 task = nil
-                onBusyChange?(false)
+                chapterStates = chapterStates.filter { $0.value == .failed }
+                notifyBusy(false)
             }
             do {
+                try Task.checkCancellation()
                 var bookURL: URL?
                 var hasSecurityScope = false
                 defer { if hasSecurityScope { bookURL?.stopAccessingSecurityScopedResource() } }
@@ -90,12 +136,29 @@ final class ReaderChapterDownloads {
                 report(error)
             }
         }
-        onBusyChange?(true)
+        notifyBusy(true)
     }
 
     private func setState(_ state: LocalAudioArtifactStore.ArtifactState?, chapter: Int) {
         chapterStates[chapter] = state
+        notifyProgress()
+    }
+
+    private func notifyBusy(_ busy: Bool) {
+        onBusyChange?(busy)
+        notifyObservers()
+    }
+
+    private func notifyProgress() {
         onProgressChange?()
+        notifyObservers()
+    }
+
+    private func notifyObservers() {
+        observers.removeAll { $0.owner == nil }
+        for observer in observers where observer.owner != nil {
+            observer.onChange()
+        }
     }
 
     private func convert(_ position: Int32, bookURL: URL, options: ConversionOptions) async throws {
@@ -158,6 +221,12 @@ final class ReaderChapterDownloads {
         }
         do {
             try await LocalAudioArtifactStore.shared.removeListenerDownload(bookID: book.id, chapterIndex: chapter)
+            if let chapter {
+                chapterStates.removeValue(forKey: chapter)
+            } else {
+                chapterStates = [:]
+            }
+            notifyProgress()
         } catch {
             report(error, context: "Remove download", title: L10n.string("settings.storageRemovalFailedTitle"))
         }
@@ -165,6 +234,11 @@ final class ReaderChapterDownloads {
 
     private func report(_ error: Error, context: String = "Chapter download",
                         title: String = L10n.string("player.downloadFailed")) {
-        onError?(title, AppErrorReporter.message(error, context: context))
+        let message = AppErrorReporter.message(error, context: context)
+        onError?(title, message)
+        observers.removeAll { $0.owner == nil }
+        for observer in observers where observer.owner != nil {
+            observer.onError(title, message)
+        }
     }
 }

@@ -352,35 +352,39 @@ final class FullPlayerScreenController: UIViewController {
                   let playable = current.playableChapters.firstIndex(where: { $0.index == index }) else { return }
             self.player.play(snapshot: current, startingAt: playable)
         }
-        if let owner, owner.indexBase == 0, let bookID = currentBookID, owner.bookID == bookID,
-           let book = library.books.first(where: { $0.id == bookID }) {
-            if onPresentReaderContents?(bookID, select, { [weak self] in self?.present($0, animated: true) }) == true {
+        if let owner, owner.indexBase == 0,
+           currentBookID == nil || owner.bookID == currentBookID,
+           let book = library.books.first(where: { $0.id == owner.bookID }) {
+            if onPresentReaderContents?(book.id, select, { [weak self] in self?.present($0, animated: true) }) == true {
                 return
             }
-            if let fulltext = LocalFulltextCache.read(bookId: bookID) {
-                let rows = ReaderContentsPresentation.sourceRows(
+            let rows: [ReaderTocRow]
+            if let fulltext = LocalFulltextCache.read(bookId: book.id) {
+                rows = ReaderContentsPresentation.sourceRows(
                     ReaderTocFlattener.rows(toc: fulltext.toc, chapters: fulltext.chapters), fulltext: fulltext)
-                let sheet = ReaderContentsPresentation.makeSheet(book: book, rows: rows, library: library,
-                    settings: settings, snapshot: snapshot, playingIndex: playingEpubIndex,
-                    readingIndex: nil, canSelectChapter: { [weak self] index in
-                        guard let self, self.currentBookID == bookID,
-                              let current = self.player.snapshot, current.jobId == jobID else { return false }
-                        return current.playableChapters.contains { $0.index == index }
-                    }, onSelect: select)
-                contentsAvailability = player.$snapshot
-                    .map { current -> Set<Int> in
-                        guard let current, current.jobId == jobID else { return [] }
-                        return Set(current.playableChapters.map(\.index))
-                    }
-                    .removeDuplicates()
-                    .dropFirst()
-                    .receive(on: DispatchQueue.main)
-                    .sink { [weak sheet] _ in
-                        (sheet?.topViewController as? TocScreenController)?.tableView.reloadData()
-                    }
-                present(sheet, animated: true)
-                return
+            } else {
+                rows = Self.fallbackRows(for: snapshot)
             }
+            let sheet = ReaderContentsPresentation.makeSheet(book: book, rows: rows, library: library,
+                settings: settings, snapshot: snapshot, playingIndex: playingEpubIndex,
+                readingIndex: nil, canSelectChapter: { [weak self] index in
+                    guard let self, self.currentBookID == nil || self.currentBookID == book.id,
+                          let current = self.player.snapshot, current.jobId == jobID else { return false }
+                    return current.playableChapters.contains { $0.index == index }
+                }, onSelect: select)
+            contentsAvailability = player.$snapshot
+                .map { current -> Set<Int> in
+                    guard let current, current.jobId == jobID else { return [] }
+                    return Set(current.playableChapters.map(\.index))
+                }
+                .removeDuplicates()
+                .dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak sheet] _ in
+                    (sheet?.topViewController as? TocScreenController)?.tableView.reloadData()
+                }
+            present(sheet, animated: true)
+            return
         }
         let controller = UINavigationController(
             rootViewController: TocScreenController(
@@ -413,6 +417,28 @@ final class FullPlayerScreenController: UIViewController {
             }
         }
         present(controller, animated: true)
+    }
+
+    static func fallbackRows(for snapshot: JobSnapshot) -> [ReaderTocRow] {
+        var chaptersByIndex: [Int: JobSnapshot.Chapter] = [:]
+        for chapter in snapshot.playableChapters where chapter.index >= 0 {
+            chaptersByIndex[chapter.index] = chapter
+        }
+        for chapter in snapshot.chapterProgress ?? [] where chapter.index >= 0 {
+            if chaptersByIndex[chapter.index] == nil {
+                chaptersByIndex[chapter.index] = chapter
+            }
+        }
+        let indices: [Int]
+        if let declaredTotal = snapshot.sourceChaptersTotal ?? snapshot.chaptersTotal, declaredTotal > 0 {
+            indices = Set(0..<declaredTotal).union(chaptersByIndex.keys).sorted()
+        } else {
+            indices = chaptersByIndex.keys.sorted()
+        }
+        return indices.map { index in
+            let title = chaptersByIndex[index]?.displayTitle ?? L10n.string("player.chapter", index + 1)
+            return ReaderTocRow(title: title, level: 0, chapterIndex: index)
+        }
     }
 
     private func requestAudioDownload(snapshot: JobSnapshot, chapterIndex: Int?) {

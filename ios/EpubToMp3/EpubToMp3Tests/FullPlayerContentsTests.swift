@@ -116,6 +116,135 @@ final class FullPlayerContentsTests: XCTestCase {
         XCTAssertTrue(player.hasLoadedAudioQueue)
     }
 
+    /// IOS-CONTENTS-DOWNLOAD-PROGRESS-PERSIST: when fulltext cache is absent, the full player's
+    /// fallback contents list must still include unconverted chapters and run downloads through the
+    /// same shared coordinator/store as the reader TOC sheet.
+    func testPlayerFallbackContentsWithoutFulltextDownloadsUnconvertedChaptersViaSharedStore() async throws {
+        let suite = "PlayerFallbackContents-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        let encodedBook = try EpubFixture.createWithChapters(["Chapter one.", "Chapter two.", "Chapter three."])
+        let library = LibraryStore(defaults: defaults, importDirectory: directory)
+        let book = try library.importBook(from: encodedBook)
+        let bookID = book.id
+        try library.flushPersistenceSync()
+        LocalFulltextCache.evict(bookId: bookID)
+        XCTAssertNil(LocalFulltextCache.read(bookId: bookID))
+
+        let audioURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(bookID).mp3")
+        try LegacyAudioImportFixture.audio.write(to: audioURL)
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suite)
+            LocalFulltextCache.evict(bookId: bookID)
+            try? FileManager.default.removeItem(at: audioURL)
+            try? FileManager.default.removeItem(at: encodedBook)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        addTeardownBlock {
+            try? await LocalAudioArtifactStore.shared.removeAllAudio(bookID: bookID)
+        }
+
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        let previousWindow = scene?.windows.first(where: \.isKeyWindow)
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        player.location.bindPlayingBook(bookID, chapter: 0)
+        let settings = AppSettings(defaults: defaults)
+        var presentedContents: TocScreenController?
+        var readerContents: TocScreenController?
+        defer {
+            if let readerContents {
+                try? triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: readerContents)
+            }
+            if let presentedContents {
+                try? triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: presentedContents)
+            }
+            window.rootViewController?.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            player.stop()
+            previousWindow?.makeKey()
+        }
+
+        // Only chapter 0 is converted; chapters 1 and 2 are unconverted (chaptersTotal == 3).
+        let convertedChapter = JobSnapshot.Chapter(
+            index: 0, name: "Converted Opening", status: "completed",
+            downloadUrl: audioURL.absoluteString, chars: nil, charsProcessed: nil,
+            progressRatio: 1, durationSeconds: nil, startedAt: nil, completedAt: nil)
+        let snapshot = JobSnapshot(
+            jobId: "embedded-\(bookID)", state: "finished", bookTitle: book.resolvedTitle,
+            bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: nil, voice: nil,
+            language: nil, progressPercent: 33, chaptersTotal: 3, chaptersCompleted: 1,
+            chapterProgress: [convertedChapter], outputs: nil, logUrl: nil, error: nil,
+            lastActivityAt: nil, chapterIndexBase: 0)
+        player.setSnapshot(snapshot)
+
+        let expanded = FullPlayerScreenController(
+            player: player, library: library, playerPresentation: PlayerPresentation(defaults: defaults),
+            settings: settings, onStartListening: {})
+        window.rootViewController = expanded
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+
+        expanded.perform(NSSelectorFromString("tocTapped"))
+        for _ in 0..<250 {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            if expanded.presentedViewController != nil { break }
+        }
+        let contents = try contentsController(in: expanded.presentedViewController)
+        presentedContents = contents
+
+        XCTAssertEqual(
+            contents.tableView.numberOfRows(inSection: 0), 3,
+            "Fallback full-player contents must list unconverted chapters too")
+        if contents.tableView.numberOfRows(inSection: 0) == 3 {
+            let unconvertedPath = IndexPath(row: 1, section: 0)
+            XCTAssertNil(contents.tableView(contents.tableView, willSelectRowAt: unconvertedPath))
+            let row = contents.tableView(contents.tableView, cellForRowAt: unconvertedPath)
+            let button = try XCTUnwrap(row.accessoryView as? UIButton)
+            XCTAssertEqual(button.accessibilityIdentifier, "reader.toc.download.1")
+            XCTAssertTrue(button.isEnabled)
+        }
+
+        try triggerMenuAction(L10n.string("player.downloadAll"), in: contents)
+        let expectedPrompt = L10n.string("toc.audioPreparingProgress", 1, 3)
+        XCTAssertEqual(
+            contents.navigationItem.prompt, expectedPrompt,
+            "Fallback full-player contents must track Download all via the shared coordinator")
+
+        // Opening a reader contents sheet for the same book must immediately observe the same active download.
+        let rows = (0..<3).map { ReaderTocRow(title: "Chapter \($0 + 1)", level: 0, chapterIndex: $0) }
+        let readerSheet = ReaderContentsPresentation.makeSheet(
+            book: book, rows: rows, library: library, settings: settings,
+            snapshot: snapshot, playingIndex: 0, readingIndex: nil, onSelect: { _ in })
+        let reader = try contentsController(in: readerSheet)
+        readerContents = reader
+        XCTAssertEqual(
+            reader.navigationItem.prompt, expectedPrompt,
+            "Reader contents must observe the same active download started from the full player fallback")
+        let readerRow1 = reader.tableView(reader.tableView, cellForRowAt: IndexPath(row: 1, section: 0))
+        XCTAssertEqual(
+            readerRow1.accessibilityValue, L10n.string("toc.audioPreparing"),
+            "Unconverted chapter started from the full player fallback must show preparing state in reader contents")
+
+        try triggerMenuAction(L10n.string("chapterList.cancelDownloads"), in: reader)
+        for _ in 0..<100 where contents.navigationItem.prompt != nil || reader.navigationItem.prompt != nil {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertNil(contents.navigationItem.prompt)
+        XCTAssertNil(reader.navigationItem.prompt)
+    }
+
+    private func triggerMenuAction(_ title: String, in controller: TocScreenController) throws {
+        let menu = try XCTUnwrap(controller.navigationItem.leftBarButtonItem?.menu)
+        let action = try XCTUnwrap(menu.children.compactMap { $0 as? UIAction }.first { $0.title == title })
+        let button = UIButton()
+        button.addAction(action, for: .touchUpInside)
+        button.sendActions(for: .touchUpInside)
+    }
+
     private func contentsController(in sheet: UIViewController?) throws -> TocScreenController {
         let navigation = try XCTUnwrap(sheet as? UINavigationController)
         let controller = try XCTUnwrap(navigation.topViewController as? TocScreenController)
