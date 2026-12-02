@@ -631,8 +631,14 @@ abstract class AppLocalizations {
   /// No description provided for @sortLastPlayed.
   ///
   /// In en, this message translates to:
-  /// **'Recently played'**
+  /// **'Recently read or played'**
   String get sortLastPlayed;
+
+  /// No description provided for @sortLastOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Last opened'**
+  String get sortLastOpened;
 
   /// No description provided for @sortTitle.
   ///

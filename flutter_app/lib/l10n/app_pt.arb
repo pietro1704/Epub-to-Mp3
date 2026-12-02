@@ -102,7 +102,8 @@
     }
   },
 
-  "sortLastPlayed": "Tocados recentemente",
+  "sortLastPlayed": "Lidos ou tocados recentemente",
+  "sortLastOpened": "Último aberto",
   "sortTitle": "Título",
   "sortDateAdded": "Data de adição",
   "libraryEmptyDesc": "Toque em + para importar um EPUB ou PDF, ou compartilhe de outro app.",

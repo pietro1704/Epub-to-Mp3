@@ -126,7 +126,7 @@ void main() {
     expect(find.byIcon(Icons.sort), findsOneWidget);
   });
 
-  testWidgets('sort menu shows three options', (tester) async {
+  testWidgets('sort menu matches the iPhone options', (tester) async {
     final book = BookEntity(
       id: 'abc123',
       title: 'Test Book',
@@ -143,9 +143,43 @@ void main() {
     await tester.tap(find.byIcon(Icons.sort));
     await tester.pumpAndSettle();
 
-    expect(find.text('Recently played'), findsOneWidget);
+    expect(find.text('Recently read or played'), findsOneWidget);
+    expect(find.text('Last opened'), findsOneWidget);
     expect(find.text('Title'), findsOneWidget);
     expect(find.text('Date added'), findsOneWidget);
+  });
+
+  testWidgets('Last opened orders by the last time a book was opened', (
+    tester,
+  ) async {
+    BookEntity book(String id, DateTime opened) => BookEntity(
+      id: id,
+      title: 'Book $id',
+      author: 'Author',
+      filePath: '/tmp/$id.epub',
+      displayFilename: '$id.epub',
+      addedAt: DateTime(2025, 1, id == 'a' ? 2 : 1),
+      lastOpenedAt: opened,
+    );
+    // Book a was added later, but book b was opened later.
+    final a = book('a', DateTime(2025, 3, 1));
+    final b = book('b', DateTime(2025, 4, 1));
+    await _pumpLibrary(
+      tester,
+      prefsData: {'library.books.v1': '[${a.encode()},${b.encode()}]'},
+    );
+    await tester.tap(find.byIcon(Icons.sort));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last opened'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.text('Book b')).dy <
+              tester.getTopLeft(find.text('Book a')).dy ||
+          tester.getTopLeft(find.text('Book b')).dx <
+              tester.getTopLeft(find.text('Book a')).dx,
+      isTrue,
+    );
   });
 
   testWidgets('empty library shows description text', (tester) async {

@@ -106,7 +106,8 @@
     }
   },
 
-  "sortLastPlayed": "Recently played",
+  "sortLastPlayed": "Recently read or played",
+  "sortLastOpened": "Last opened",
   "sortTitle": "Title",
   "sortDateAdded": "Date added",
   "libraryEmptyDesc": "Tap + to import an EPUB or PDF, or share one from another app.",

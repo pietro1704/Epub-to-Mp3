@@ -298,7 +298,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get sortLastPlayed => 'Reproducidos recientemente';
+  String get sortLastPlayed => 'Leídos o reproducidos recientemente';
+
+  @override
+  String get sortLastOpened => 'Último abierto';
 
   @override
   String get sortTitle => 'Título';

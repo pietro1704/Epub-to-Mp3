@@ -93,7 +93,7 @@ final libraryStoreProvider = ChangeNotifierProvider<LibraryStore>((ref) {
   return store;
 });
 
-enum _SortMode { lastPlayed, title, dateAdded }
+enum _SortMode { lastPlayed, lastOpened, title, dateAdded }
 
 const _sortModePreferenceKey = 'library.sortMode.v1';
 
@@ -410,6 +410,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     switch (_sortMode) {
       case _SortMode.lastPlayed:
         base = sortBooksByRecentPlayback(base);
+      case _SortMode.lastOpened:
+        base.sort(
+          (a, b) => (b.lastOpenedAt ?? b.addedAt).compareTo(
+            a.lastOpenedAt ?? a.addedAt,
+          ),
+        );
       case _SortMode.title:
         base.sort(
           (a, b) => a.resolvedTitle.toLowerCase().compareTo(
@@ -446,6 +452,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               },
               itemBuilder: (_) => [
                 _sortItem(t.sortLastPlayed, _SortMode.lastPlayed),
+                _sortItem(t.sortLastOpened, _SortMode.lastOpened),
                 _sortItem(t.sortTitle, _SortMode.title),
                 _sortItem(t.sortDateAdded, _SortMode.dateAdded),
               ],
@@ -548,7 +555,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           else
             const SizedBox(width: 18),
           const SizedBox(width: 8),
-          Text(label),
+          Flexible(child: Text(label)),
         ],
       ),
     );
