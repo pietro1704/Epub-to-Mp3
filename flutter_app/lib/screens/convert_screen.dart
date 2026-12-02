@@ -321,7 +321,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         voice: selected.primary.voice ?? selected.primary.modelId ?? '',
         language: language,
         chapterStart: start,
-        chapterEnd: end,
+        chapterEnd: end ?? start,
         includeCover: includeCover,
         normalizeAudio: normalizeAudio,
       );
