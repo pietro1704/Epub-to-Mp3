@@ -156,9 +156,12 @@ extension MacAppKitRootControllerTests {
         guard item.status == .readyToPlay else {
             return XCTFail("Local audio did not become ready: \(String(describing: item.error))")
         }
-        let sought = await item.seek(to: CMTime(seconds: 7, preferredTimescale: 600),
-                                     toleranceBefore: .zero, toleranceAfter: .zero)
-        XCTAssertTrue(sought)
+        // Seek through the app, as the user does, so the player knows the position (no seek behind its back).
+        player.seek(to: 7)
+        for _ in 0..<100 where item.currentTime().seconds < 6.5 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertGreaterThanOrEqual(item.currentTime().seconds, 6.5, "the app seek must reach the item")
         func playButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.action == NSSelectorFromString("togglePlayback") {
                 return button
@@ -166,6 +169,10 @@ extension MacAppKitRootControllerTests {
             return view.subviews.lazy.compactMap { playButton(in: $0) }.first
         }
         let button = try XCTUnwrap(playButton(in: rootView))
+        // resume() restores the position the clock last observed: wait until it has seen the seek.
+        for _ in 0..<100 where player.playbackClock.positionSeconds < 6.5 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
         player.resume()
         button.performClick(nil)
         XCTAssertTrue(player.hasPausedPlaybackToResume)
