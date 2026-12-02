@@ -1,7 +1,6 @@
 import '../features/playback/measured_playback_binding.dart';
 import '../features/playback/measured_speech_alignment.dart';
 import '../screens/bookmarks_list_screen.dart';
-import '../screens/models_screen.dart';
 import 'reader_search_overlay.dart';
 
 import 'dart:async';
@@ -591,14 +590,24 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                               ),
                             ),
                           ),
-                          // Compact readers pin the recent tool beside the full menu.
-                          ..._chromeTools(chapter, fg, bar.maxWidth),
                           ReaderNarrationMenu(
-                            color: fg,
                             bookId: widget.bookId,
-                            entries: _menuEntries(chapter, bar.maxWidth),
                             onChanged: widget.onNarrationChanged,
                             currentSentence: _liveSentencePosition,
+                            toolbarBuilder: (openVoicePicker) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ..._chromeTools(
+                                  chapter, fg, bar.maxWidth, openVoicePicker,
+                                ),
+                                ReaderToolsMenu(
+                                  color: fg,
+                                  entries: _menuEntries(
+                                    chapter, bar.maxWidth, openVoicePicker,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

@@ -8,6 +8,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
+import 'package:flutter_app/screens/models_screen.dart';
 import 'package:flutter_app/views/instant_reader_view.dart';
 import 'package:flutter_app/views/reader_view.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
@@ -397,6 +398,44 @@ void main() {
         expect(find.byKey(const ValueKey('reader-menu-listen')), findsNothing);
       },
     );
+
+    testWidgets('Voice Models opens the book picker before downloads', (
+      t,
+    ) async {
+      final prefs = await _mockPrefs();
+      await t.pumpWidget(
+        _wrap(prefs, InstantReaderView(fulltext: _sampleFulltext())),
+      );
+      await t.pumpAndSettle();
+      await openMenu(t);
+
+      final choices = find.byType(CheckedPopupMenuItem<Object>);
+      expect(choices, findsNothing);
+      await t.tap(find.byKey(const ValueKey('reader-menu-voiceModels')));
+      await t.pumpAndSettle();
+
+      expect(find.byType(ModelsScreen), findsNothing);
+      expect(choices, findsWidgets);
+      expect(
+        t
+            .widgetList<CheckedPopupMenuItem<Object>>(choices)
+            .where((item) => item.checked),
+        hasLength(1),
+      );
+      expect(
+        find.byKey(const ValueKey('reader-menu-open-models')),
+        findsOneWidget,
+      );
+
+      await closeMenu(t);
+      expect(choices, findsNothing);
+      await t.tap(find.byKey(const ValueKey('reader-recent-tool')));
+      await t.pumpAndSettle();
+      expect(choices, findsWidgets);
+      await t.tap(find.byKey(const ValueKey('reader-menu-open-models')));
+      await t.pumpAndSettle();
+      expect(find.byType(ModelsScreen), findsOneWidget);
+    });
 
     testWidgets(
       'choosing a tool from More makes it the recent tool and persists',

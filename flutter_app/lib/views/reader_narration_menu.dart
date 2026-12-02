@@ -195,20 +195,57 @@ class ReaderMenuEntry {
   final ReaderTool? tool;
 }
 
-/// Reader overflow menu ("More"): reader tools followed by narration models
-/// with the active one marked. A different
-/// model is saved before [onChanged] runs; choosing the active model does
-/// nothing.
 const Object _openModels = 'open-models';
 const Object _useDefault = 'use-default-voice';
 
+class ReaderToolsMenu extends ConsumerWidget {
+  const ReaderToolsMenu({
+    super.key,
+    required this.entries,
+    required this.color,
+  });
+
+  final List<ReaderMenuEntry> entries;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      PopupMenuButton<ReaderMenuEntry>(
+        key: const ValueKey('reader-overflow-menu'),
+        icon: Icon(Icons.more_vert, color: color),
+        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+        onSelected: (entry) {
+          final tool = entry.tool;
+          if (tool != null) {
+            ref.read(readerRecentToolProvider.notifier).set(tool);
+          }
+          entry.onSelected();
+        },
+        itemBuilder: (_) => [
+          for (final entry in entries)
+            PopupMenuItem(
+              key: ValueKey('reader-menu-${entry.keyName}'),
+              value: entry,
+              child: Row(
+                children: [
+                  Icon(entry.icon, size: 20),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(entry.label)),
+                ],
+              ),
+            ),
+        ],
+      );
+}
+
+/// Opens the book's voice chooser from a button or a reader toolbar action.
 class ReaderNarrationMenu extends ConsumerWidget {
   const ReaderNarrationMenu({
     super.key,
     this.color,
     this.onChanged,
     this.currentSentence,
-    this.entries = const [],
+    this.toolbarBuilder,
     this.bookId,
   });
 
@@ -219,8 +256,7 @@ class ReaderNarrationMenu extends ConsumerWidget {
 
   final Color? color;
 
-  /// Tools and commands listed above the narration models.
-  final List<ReaderMenuEntry> entries;
+  final Widget Function(VoidCallback openVoicePicker)? toolbarBuilder;
 
   /// Called after a different model is saved, with the sentence that was
   /// being read when it was chosen (null when none is playing).
@@ -246,13 +282,19 @@ class ReaderNarrationMenu extends ConsumerWidget {
     final globalPreferences = settings.configuredTtsPreferences ?? recommended;
     // With a book open, the picker is the voice of THIS book: the one it has, else the voice of
     // its language, else the saved default. Nothing global is changed from here.
-    final bookVoice = bookId == null ? null : ref.watch(bookVoiceProvider(bookId!));
-    final preferences = bookVoice == null
-        ? globalPreferences
-        : globalPreferences.withPrimary(bookVoice);
+    final bookVoice = bookId == null
+        ? null
+        : ref.watch(bookVoiceProvider(bookId!));
     final language = bookId == null
         ? null
         : ref.watch(readerBookLanguageProvider(bookId!)).asData?.value;
+    final languageVoice = language == null
+        ? null
+        : ref.watch(languageModelChoicesProvider).choiceFor(language);
+    final defaultVoice = languageVoice ?? globalPreferences.primary;
+    final preferences = globalPreferences.withPrimary(
+      bookVoice ?? defaultVoice,
+    );
     // Only a known book language needs the platform's voices.
     final systemVoices = language == null
         ? const <String>[]
@@ -278,102 +320,94 @@ class ReaderNarrationMenu extends ConsumerWidget {
     // Nothing is ready for the book's language: lead to the Models screen on it.
     final onlyActive = forLanguage?.hasNoModel ?? false;
 
-    return PopupMenuButton<Object>(
-      key: const ValueKey('reader-overflow-menu'),
-      icon: Icon(Icons.more_vert, color: color),
-      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-      onSelected: (value) async {
-        if (value == _openModels) {
-          if (language != null) {
-            await Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ModelsScreen(initialLanguage: language),
-              ),
-            );
-          }
-          return;
-        }
-        if (value is ReaderMenuEntry) {
-          final tool = value.tool;
-          if (tool != null) {
-            ref.read(readerRecentToolProvider.notifier).set(tool);
-          }
-          value.onSelected();
-          return;
-        }
-        if (value == _useDefault) {
-          final sentence = await currentSentence?.call();
-          await ref.read(bookVoiceProvider(bookId!).notifier).clear();
-          // The narration restarts with the voice it falls back to (the language's, resolved by Rust).
-          await onChanged?.call(globalPreferences.primary, sentence);
-          return;
-        }
-        final selected = choices[value as int];
-        if (selected.representsSameRequest(preferences.primary)) return;
-        final sentence = await currentSentence?.call();
-        if (bookId != null) {
-          await ref.read(bookVoiceProvider(bookId!).notifier).choose(selected);
-        } else {
-          await ref
-              .read(settingsProvider.notifier)
-              .setTtsPreferences(preferences.withPrimary(selected));
-          // The language's persisted choice follows the live switch.
-          if (language != null) {
-            ref
-                .read(languageModelChoicesProvider.notifier)
-                .choose(language, selected);
-          }
-        }
-        await onChanged?.call(selected, sentence);
-      },
-      itemBuilder: (_) => [
-        for (final entry in entries)
-          PopupMenuItem<Object>(
-            key: ValueKey('reader-menu-${entry.keyName}'),
-            value: entry,
-            child: Row(
-              children: [
-                Icon(entry.icon, size: 20),
-                const SizedBox(width: 12),
-                Flexible(child: Text(entry.label)),
-              ],
-            ),
+    Future<void> selectVoice(Object value) async {
+      if (value == _openModels) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ModelsScreen(initialLanguage: language),
           ),
-        if (entries.isNotEmpty) const PopupMenuDivider(),
+        );
+        return;
+      }
+      if (value == _useDefault) {
+        final sentence = await currentSentence?.call();
+        if (!context.mounted) return;
+        await ref.read(bookVoiceProvider(bookId!).notifier).clear();
+        await onChanged?.call(defaultVoice, sentence);
+        return;
+      }
+      final selected = choices[value as int];
+      if (selected.representsSameRequest(preferences.primary)) return;
+      final sentence = await currentSentence?.call();
+      if (!context.mounted) return;
+      if (bookId != null) {
+        await ref.read(bookVoiceProvider(bookId!).notifier).choose(selected);
+      } else {
+        await ref
+            .read(settingsProvider.notifier)
+            .setTtsPreferences(preferences.withPrimary(selected));
+      }
+      await onChanged?.call(selected, sentence);
+    }
+
+    List<PopupMenuEntry<Object>> voiceItems() => [
+      PopupMenuItem<Object>(
+        enabled: false,
+        child: _MenuNote(
+          bookId == null ? t.readerNarrationModel : t.readerBookVoiceTitle,
+        ),
+      ),
+      for (var index = 0; index < choices.length; index++)
+        CheckedPopupMenuItem<Object>(
+          key: ValueKey('narration-${jsonEncode(choices[index].toJson())}'),
+          value: index,
+          checked: choices[index].representsSameRequest(preferences.primary),
+          child: Text(ttsSelectionLabel(t, choices[index])),
+        ),
+      if (bookVoice != null) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem<Object>(
+          key: const ValueKey('reader-menu-use-default-voice'),
+          value: _useDefault,
+          child: Text(t.readingUseDefault),
+        ),
+      ],
+      const PopupMenuDivider(),
+      if (onlyActive)
         PopupMenuItem<Object>(
           enabled: false,
-          child: _MenuNote(bookId == null ? t.readerNarrationModel : t.readerBookVoiceTitle),
+          key: const ValueKey('narration-missing'),
+          child: _MenuNote(t.modelsMissingTitle(languageEndonym(language!))),
         ),
-        for (var index = 0; index < choices.length; index++)
-          CheckedPopupMenuItem<Object>(
-            key: ValueKey('narration-${jsonEncode(choices[index].toJson())}'),
-            value: index,
-            checked: choices[index].representsSameRequest(preferences.primary),
-            child: Text(ttsSelectionLabel(t, choices[index])),
-          ),
-        if (bookVoice != null) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem<Object>(
-            key: const ValueKey('reader-menu-use-default-voice'),
-            value: _useDefault,
-            child: Text(t.readingUseDefault),
-          ),
-        ],
-        if (onlyActive) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem<Object>(
-            enabled: false,
-            key: const ValueKey('narration-missing'),
-            child: _MenuNote(t.modelsMissingTitle(languageEndonym(language!))),
-          ),
-          PopupMenuItem<Object>(
-            key: const ValueKey('reader-menu-open-models'),
-            value: _openModels,
-            child: Text(t.modelsMissingAction),
-          ),
-        ],
-      ],
-    );
+      PopupMenuItem<Object>(
+        key: const ValueKey('reader-menu-open-models'),
+        value: _openModels,
+        child: Text(t.modelsMissingAction),
+      ),
+    ];
+
+    final toolbar = toolbarBuilder;
+    if (toolbar == null) {
+      return PopupMenuButton<Object>(
+        key: const ValueKey('reader-overflow-menu'),
+        icon: Icon(Icons.more_vert, color: color),
+        tooltip: t.readerVoiceModels,
+        onSelected: selectVoice,
+        itemBuilder: (_) => voiceItems(),
+      );
+    }
+    return toolbar(() async {
+      final anchor = context.findRenderObject();
+      final overlay = Navigator.of(context).overlay?.context.findRenderObject();
+      if (anchor is! RenderBox || overlay is! RenderBox) return;
+      final origin = anchor.localToGlobal(Offset.zero, ancestor: overlay);
+      final selection = await showMenu<Object>(
+        context: context,
+        position: RelativeRect.fromSize(origin & anchor.size, overlay.size),
+        items: voiceItems(),
+      );
+      if (context.mounted && selection != null) await selectVoice(selection);
+    });
   }
 }
 

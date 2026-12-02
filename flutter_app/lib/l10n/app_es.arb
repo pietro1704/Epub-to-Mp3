@@ -270,6 +270,7 @@
   "errorConversionGeneric": "No se pudo convertir el libro en audio. Inténtalo de nuevo. Los detalles técnicos están en los registros.",
   "errorEdgeConsentRequired": "Las voces en línea de Edge necesitan tu permiso. Activa «Permitir respaldo en línea» en Ajustes o elige una voz local e inténtalo de nuevo.",
   "modelsTitle": "Modelos",
+  "readerVoiceModels": "Modelos de voz",
   "modelsSubtitle": "Elige la narración para cada idioma de libro",
   "modelsLanguagesTitle": "Idiomas",
   "modelsSystemLanguages": "Idiomas del sistema",

@@ -137,7 +137,20 @@ void main() {
     expect(labels.any((l) => l.contains('Faber')), isFalse, reason: 'Portuguese model');
     expect(labels.any((l) => l.contains('cori')), isFalse, reason: 'not installed');
     expect(labels, contains('Piper · Book language'), reason: 'the active voice stays listed');
-    expect(find.byKey(const ValueKey('reader-menu-open-models')), findsNothing);
+    expect(find.byKey(const ValueKey('reader-menu-open-models')), findsOneWidget);
+  });
+
+  testWidgets('marks the language voice when the book uses its default', (tester) async {
+    final container = await _pump(tester, language: 'en', systemVoices: const ['en-us']);
+    container.read(languageModelChoicesProvider.notifier).choose('en', TtsSelection.system);
+    await tester.pump();
+    await _open(tester);
+
+    final checked = tester
+        .widgetList<CheckedPopupMenuItem<Object>>(find.byType(CheckedPopupMenuItem<Object>))
+        .where((item) => item.checked)
+        .single;
+    expect((checked.child! as Text).data, startsWith('System voice'));
   });
 
   testWidgets('the system voice is listed only when the platform speaks the language', (tester) async {
@@ -200,6 +213,6 @@ void main() {
     await _open(tester);
     final labels = _labels(tester);
     expect(labels.any((l) => l.contains('Faber')), isTrue);
-    expect(find.byKey(const ValueKey('reader-menu-open-models')), findsNothing);
+    expect(find.byKey(const ValueKey('reader-menu-open-models')), findsOneWidget);
   });
 }
