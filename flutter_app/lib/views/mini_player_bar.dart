@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/playback/audio_player_service.dart';
 import '../l10n/app_localizations.dart';
 import '../services/playback/playback_snapshot.dart';
+import '../services/playback/now_playing_artwork.dart';
 
 import '../services/playback/background_audio_handler.dart' as background_audio;
 import '../state/providers.dart';
@@ -74,6 +75,12 @@ class MiniPlayerBar extends ConsumerWidget {
     final differentBook =
         player.currentBookId != null && player.currentBookId != playingBookId;
     if (differentBook) playback = const PlaybackSnapshot.initial();
+    final artwork = backgroundHandler != null &&
+            !differentBook &&
+            coverArt != null &&
+            coverArt.isNotEmpty
+        ? ref.watch(nowPlayingArtworkProvider(coverArt)).asData?.value
+        : null;
     return GestureDetector(
       onTap: differentBook
           ? null
@@ -152,6 +159,7 @@ class MiniPlayerBar extends ConsumerWidget {
                               author: book.author,
                               chapterTitle: chapter?.displayTitle,
                               chapterIndex: chapter?.index,
+                              coverArtUri: artwork?.toString(),
                             ),
                           ),
                         );
