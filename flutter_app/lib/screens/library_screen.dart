@@ -32,6 +32,7 @@ import 'book_language_sheet.dart';
 import '../features/library/library_book_facts.dart';
 import '../features/library/library_measurements.dart';
 import '../models/language_names.dart';
+import '../models/latin_sort_key.dart';
 import 'pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 
 part 'library_book_tile.dart';
@@ -395,7 +396,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  List<BookEntity> _filtered(List<BookEntity> books) {
+  List<BookEntity> _filtered(List<BookEntity> books, Locale locale) {
     var base = _selectedTag != null
         ? books.where((b) => b.tags.contains(_selectedTag)).toList()
         : List<BookEntity>.from(books);
@@ -417,11 +418,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           ),
         );
       case _SortMode.title:
-        base.sort(
-          (a, b) => a.resolvedTitle.toLowerCase().compareTo(
-            b.resolvedTitle.toLowerCase(),
-          ),
-        );
+        final spanish = locale.languageCode == 'es';
+        final keys = {
+          for (final book in base)
+            book.id: latinSortKey(book.resolvedTitle, spanish: spanish),
+        };
+        base.sort((a, b) {
+          final folded = keys[a.id]!.compareTo(keys[b.id]!);
+          return folded != 0
+              ? folded
+              : a.resolvedTitle.toLowerCase().compareTo(
+                  b.resolvedTitle.toLowerCase(),
+                );
+        });
       case _SortMode.dateAdded:
         base.sort((a, b) => b.addedAt.compareTo(a.addedAt));
     }
@@ -432,7 +441,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context, [WidgetRef? _]) {
     final t = AppLocalizations.of(context)!;
     final store = ref.watch(libraryStoreProvider);
-    final books = _filtered(store.books);
+    final books = _filtered(store.books, Localizations.localeOf(context));
     final allTags = store.allTags;
 
     final library = Scaffold(

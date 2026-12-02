@@ -182,6 +182,38 @@ void main() {
     );
   });
 
+  testWidgets('title sort groups accented Latin titles and orders Spanish ñ', (
+    tester,
+  ) async {
+    final books = [
+      for (final title in ['Zebra', 'Água', 'Ñandú', 'Nube', 'Olivo'])
+        BookEntity(
+          id: title,
+          title: title,
+          filePath: '/tmp/fixture.epub',
+          displayFilename: 'fixture.epub',
+          addedAt: DateTime(2025),
+        ),
+    ];
+    await _pumpLibrary(
+      tester,
+      locale: const Locale('es'),
+      prefsData: {
+        'library.sortMode.v1': 'title',
+        'library.books.v1': '[${books.map((book) => book.encode()).join(',')}]',
+      },
+    );
+
+    final titles = books.map((book) => book.title).toList()
+      ..sort((a, b) {
+        final left = tester.getTopLeft(find.text(a));
+        final right = tester.getTopLeft(find.text(b));
+        final row = left.dy.compareTo(right.dy);
+        return row != 0 ? row : left.dx.compareTo(right.dx);
+      });
+    expect(titles, ['Água', 'Nube', 'Ñandú', 'Olivo', 'Zebra']);
+  });
+
   testWidgets('empty library shows description text', (tester) async {
     await _pumpLibrary(tester);
 
