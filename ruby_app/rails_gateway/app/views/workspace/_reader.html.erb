@@ -91,7 +91,7 @@
           <h4 data-reader-target="chapterName"></h4>
           <div class="reader__pdf" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="pdf" data-action="scroll->reader#pdfScrolled click->reader#pdfTouched" hidden></div>
           <article class="reader__article" tabindex="0" aria-label="<%= t('status.readerTitle') %>" data-reader-target="article" hidden>
-            <div data-reader-target="host"></div>
+            <div data-reader-target="host" data-action="mouseup->reader#textSelected touchend->reader#textSelected keyup->reader#textSelected"></div>
           </article>
         </div>
       </div>
