@@ -142,6 +142,7 @@ pt-BR:
     readerFontSizeLabel: "Tamanho da fonte"
     readerLineHeightLabel: "Espaçamento"
     readerWidthLabel: "Largura da coluna"
+    readerMarginsLabel: "Margens"
     phases:
       idle: "Pronto para começar"
       submitting: "Enviando arquivo…"

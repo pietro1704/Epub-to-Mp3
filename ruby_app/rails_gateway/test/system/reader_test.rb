@@ -115,6 +115,27 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_equal 3, page.evaluate_script("JSON.parse(localStorage.getItem('epub-to-mp3:reader-prefs')).fontScale")
   end
 
+  test "EPUB margins are symmetric and persist without losing the reading passage" do
+    open_contract_book
+    click_button "Next page"
+    margins = <<~JS
+      const style = getComputedStyle(document.querySelector(".reader__article"))
+      return [style.paddingLeft, style.paddingRight]
+    JS
+    assert_equal [ "16px", "16px" ], page.evaluate_script("(function() { #{margins} })()")
+    page.execute_script(<<~JS)
+      const input = document.querySelector('[data-preference=marginPx]')
+      input.value = "40"
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    JS
+    assert_reader_ready
+    assert_equal [ "40px", "40px" ], page.evaluate_script("(function() { #{margins} })()")
+    assert_includes reader_text, "Second needle"
+
+    open_contract_book
+    assert_equal [ "40px", "40px" ], page.evaluate_script("(function() { #{margins} })()")
+  end
+
   test "reader preferences persist across reload and locale changes keep the selected book and chapter" do
     open_contract_book
     within(".reader") do

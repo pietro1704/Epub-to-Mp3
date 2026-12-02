@@ -298,6 +298,7 @@ export default class extends Controller {
     this.hostTarget.style.setProperty("--reader-line-height", state.preferences.lineHeight)
     this.hostTarget.style.setProperty("--reader-font-family", state.preferences.fontFamily === "sans" ? 'Arial, sans-serif' : 'Georgia, serif')
     this.articleTarget.style.setProperty("--reader-width", `${state.preferences.widthRem}rem`)
+    this.articleTarget.style.setProperty("--reader-margin", `${state.preferences.marginPx}px`)
     if (state.phase === "ready" && !state.pdf) this.renderPage(state)
     this.syncPopup(state.modal)
     if (state.phase === "ready") this.showAnchor(state.anchorTarget)
