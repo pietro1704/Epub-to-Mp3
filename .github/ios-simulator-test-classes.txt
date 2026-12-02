@@ -36,6 +36,7 @@ PdfOcrPreparerTests
 PlatformSettingsCellTests
 PlaybackAnchorWithoutReaderTests
 PlaybackBindingStoreTests
+PlaybackFailedItemRecoveryTests
 PlaybackTransportStateTests
 PlayerPlaybackClockTests
 PreparedChapterRendererTests
