@@ -386,5 +386,14 @@
   "readerLinkUnavailable": "This link has no destination in the book.",
   "readerLinkGoToPosition": "Go to position",
   "ocrRecognizingPage": "Recognizing text: page {page} of {total}",
-  "@ocrRecognizingPage": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}}
+  "@ocrRecognizingPage": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}},
+  "storageTotal": "Total",
+  "noDownloadedBooks": "No downloaded books",
+  "clearAllDownloads": "Clear all book downloads",
+  "clearAllDownloadsConfirmTitle": "Clear all downloads?",
+  "clearAllDownloadsConfirmMessage": "All offline MP3s and generated chapter audio caches will be deleted.",
+  "removeBookDownloadConfirmMessage": "Downloaded audio for {title} will be removed from this device.",
+  "@removeBookDownloadConfirmMessage": {"placeholders": {"title": {"type": "String"}}},
+  "storageUnrecognizedAudioMessage": "Audio that could not be safely identified was preserved. Folders preserved: {count}.",
+  "@storageUnrecognizedAudioMessage": {"placeholders": {"count": {"type": "int"}}}
 }

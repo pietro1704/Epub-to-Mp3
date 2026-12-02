@@ -1134,4 +1134,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String ocrRecognizingPage(int page, int total) {
     return 'Reconhecendo texto: pág. $page de $total';
   }
+
+  @override
+  String get storageTotal => 'Total';
+
+  @override
+  String get noDownloadedBooks => 'Nenhum livro baixado';
+
+  @override
+  String get clearAllDownloads => 'Limpar todos os downloads dos livros';
+
+  @override
+  String get clearAllDownloadsConfirmTitle => 'Limpar todos os downloads?';
+
+  @override
+  String get clearAllDownloadsConfirmMessage =>
+      'Todos os MP3s offline e caches de áudio gerados dos capítulos serão apagados.';
+
+  @override
+  String removeBookDownloadConfirmMessage(String title) {
+    return 'O áudio baixado de $title será removido deste dispositivo.';
+  }
+
+  @override
+  String storageUnrecognizedAudioMessage(int count) {
+    return 'O áudio que não pôde ser identificado com segurança foi preservado. Pastas preservadas: $count.';
+  }
 }
