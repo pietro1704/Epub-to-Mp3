@@ -87,7 +87,7 @@ extension ConversionOptionsInteropTests {
             .appendingPathComponent("must-not-create-piper-output-\(UUID().uuidString)")
         let options = ConversionOptions(
             engine: "piper", modelsRoot: "/must-not-read-piper-models",
-            modelID: "pt_BR-edresson-low", modelPath: "model.onnx",
+            modelID: "pt_BR-faber-medium", modelPath: "model.onnx",
             modelConfigPath: "model.onnx.json"
         )
 
