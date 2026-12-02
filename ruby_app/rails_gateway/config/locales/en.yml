@@ -92,6 +92,7 @@ en:
     readerOpenPopup: "Open popup"
     readerExitPopup: "Exit popup"
     readerChaptersTitle: "Chapters"
+    readerFootnotesTitle: "Footnotes"
     readerLoading: "Loading EPUB text…"
     readerUnavailable: "Could not load the book text. Please try again in a moment."
     readerRetryLoad: "Retry loading"

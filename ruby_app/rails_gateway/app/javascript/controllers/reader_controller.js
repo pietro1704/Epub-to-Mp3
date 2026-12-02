@@ -3,6 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
 import { selectionTarget } from "runtime/epub_selection"
+import { chapterFootnotes } from "runtime/chapter_footnotes"
 import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt } from "runtime/pdf_view"
 
@@ -16,7 +17,7 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "skippedPages", "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
-    "ocr", "ocrStatus", "ocrStart", "word", "listenBusy", "listenPreparing",
+    "ocr", "ocrStatus", "ocrStart", "word", "footnotes", "footnoteList", "listenBusy", "listenPreparing",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
@@ -108,6 +109,17 @@ export default class extends Controller {
     readerSession.setPdfVisiblePages(pages, current)
   }
   recognize() { readerSession.recognizeScans() }
+  syncFootnotes(state) {
+    const { available, entries } = chapterFootnotes(state.chapters.find(entry => entry.index === state.chapterIndex))
+    this.footnotesTarget.hidden = !available || state.phase !== "ready"
+    const items = entries.map(({ label, text }) => {
+      const item = document.createElement("li")
+      item.dataset.label = label
+      item.textContent = `${label} ${text}`
+      return item
+    })
+    this.footnoteListTarget.replaceChildren(...items)
+  }
   syncOcr(ocr) {
     this.ocrTarget.hidden = !ocr
     if (!ocr) return
@@ -215,6 +227,7 @@ export default class extends Controller {
     this.articleTarget.hidden = state.phase !== "ready" || Boolean(state.pdf)
     this.renderPdfPages(state)
     this.syncOcr(state.pdfOcr)
+    this.syncFootnotes(state)
     const skipped = state.pdf ? skippedPagesNotice(state.skippedPages, this.skippedOneValue, this.skippedOtherValue) : ""
     this.skippedPagesTarget.textContent = skipped
     this.skippedPagesTarget.hidden = !skipped
