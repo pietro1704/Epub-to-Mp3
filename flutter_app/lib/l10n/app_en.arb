@@ -59,6 +59,7 @@
   "libraryTitle": "Library",
   "libraryEmpty": "Your library is empty",
   "addBook": "Add a book",
+  "openBook": "Open book",
   "importBookFile": "Import an EPUB or PDF file",
   "searchPublicBooks": "Search classic books",
   "publicBookDownloadFailed": "Could not download or import this book. Try again.",

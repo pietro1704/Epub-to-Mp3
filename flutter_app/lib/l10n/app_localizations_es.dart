@@ -188,6 +188,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get addBook => 'Agregar libro';
 
   @override
+  String get openBook => 'Abrir libro';
+
+  @override
   String get importBookFile => 'Importar archivo EPUB o PDF';
 
   @override

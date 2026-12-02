@@ -219,6 +219,10 @@ void main() {
     );
     transfer.complete(imported);
     await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.byType(PublicBookDiscoverySheet), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Open book'));
+    await tester.pumpAndSettle();
     expect(result, same(imported));
     expect(requests, 2);
     expect(find.byType(PublicBookDiscoverySheet), findsNothing);
