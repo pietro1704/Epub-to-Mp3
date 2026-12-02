@@ -21,6 +21,15 @@ pub struct SourceChapter {
     pub css: String,
     /// Where each TOC fragment of this file sits on `text`, in scalars; the file stays one chapter.
     pub anchors: Vec<ChapterAnchor>,
+    /// Plain-text footnote bodies linked from this chapter, as the iPhone reader lists them.
+    pub footnotes: Vec<ReaderFootnote>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderFootnote {
+    pub number: Option<String>,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
