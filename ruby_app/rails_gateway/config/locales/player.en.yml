@@ -6,6 +6,14 @@ en:
     next: Next chapter
     jump: Jump to
     speed: Speed
+    sleep:
+      label: Sleep timer
+      option_0: Off
+      option_5: 5 minutes
+      option_15: 15 minutes
+      option_30: 30 minutes
+      option_45: 45 minutes
+      option_60: 1 hour
     rewind: Back 15 s
     forward: Forward 15 s
     stop: Stop

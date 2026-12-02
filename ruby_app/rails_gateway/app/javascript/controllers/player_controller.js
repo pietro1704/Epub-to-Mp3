@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { ListenStarter } from "runtime/listen_start"
 import { StreamPlayer } from "runtime/stream_player"
+import { SleepTimer } from "runtime/sleep_timer"
 import { latencyObservations } from "runtime/latency_observation"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
-  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "audio", "status", "text", "chips" ]
+  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "sleep", "audio", "status", "text", "chips" ]
   static values = { strings: Object }
 
   async connect() {
@@ -18,6 +19,7 @@ export default class extends Controller {
       client: workspace.client, audio: this.audioTarget, storage, latency: latencyObservations,
       publish: detail => this.publish(detail), render: () => this.render(),
     })
+    this.sleepTimer = new SleepTimer({ audio: this.audioTarget })
     const starter = new ListenStarter({
       workspace,
       convert: bookId => {
@@ -54,6 +56,8 @@ export default class extends Controller {
     this.unsubscribe?.()
     this.player?.stop()
     this.player = null
+    this.sleepTimer?.cancel()
+    this.sleepTimer = null
     this.clearMetadata()
   }
 
@@ -88,7 +92,11 @@ export default class extends Controller {
     this.player?.playing()
     document.dispatchEvent(new CustomEvent("player:listen-settled"))
   }
-  timeUpdate() { this.player?.timeUpdate() }
+  timeUpdate() {
+    this.player?.timeUpdate()
+    this.sleepTimer?.tick()
+  }
+  sleep() { this.sleepTimer?.set(Number(this.sleepTarget.value)) }
   ended() { this.player?.ended() }
   mediaError() {
     if (this.player?.hasCurrentAudio() && this.audioTarget.error) this.player.fail(this.audioTarget.error)
