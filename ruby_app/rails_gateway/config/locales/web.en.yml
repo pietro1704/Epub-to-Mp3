@@ -46,6 +46,12 @@ en:
       secondary: Secondary voice
       none: None
       inherit: Use preferences
+      storageTitle: "Storage"
+      storageUsage: "Storage used"
+      storageTemplate: "{used} of {budget}"
+      storageFull: "Storage is full."
+      storageRefresh: "Refresh storage usage"
+      storageFooter: "The bar includes downloaded voice models and generated audio kept in this browser. The budget is 2 GB by default."
       footnoteNarration: "Read footnotes in the text"
       footnoteNarrationDescription: 'Each note is read where it is referenced, between "Footnote N" markers. Turn off to skip the notes.'
       reserve: Allow secondary for this conversion

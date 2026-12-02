@@ -22,5 +22,12 @@
     <button type="button" disabled data-model-install-target="button" data-action="model-install#install"><%= t("form.ttsPreferences.install") %></button>
     <output data-model-install-target="status"></output>
   </details>
+  <section data-controller="storage-usage" data-storage-usage-template-value="<%= t('form.ttsPreferences.storageTemplate') %>" data-storage-usage-full-value="<%= t('form.ttsPreferences.storageFull') %>">
+    <h4><%= t('form.ttsPreferences.storageTitle') %></h4>
+    <progress aria-label="<%= t('form.ttsPreferences.storageUsage') %>" data-storage-usage-target="bar"></progress>
+    <output data-storage-usage-target="text"></output>
+    <button type="button" data-action="storage-usage#refresh"><%= t('form.ttsPreferences.storageRefresh') %></button>
+    <p><%= t('form.ttsPreferences.storageFooter') %></p>
+  </section>
   <p role="alert" hidden data-narration-policy-target="error"></p>
 </fieldset>
