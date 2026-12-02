@@ -1,12 +1,20 @@
 import { Controller } from "@hotwired/stimulus"
 import { formatBytes, storageSummary } from "runtime/storage_usage"
+import { libraryWorkspace } from "runtime/library_workspace"
 
 /** Settings > Storage: space used against the budget, refreshed on demand (iPhone settings.storageUsage). */
 export default class extends Controller {
   static targets = [ "bar", "text" ]
-  static values = { template: String, full: String }
+  static values = { template: String, full: String, confirm: String }
 
   connect() { this.refresh() }
+
+  /** Frees the stored book files; library entries stay (iPhone "clear downloads"). */
+  async clear() {
+    if (!window.confirm(this.confirmValue)) return
+    try { await (await libraryWorkspace()).books.clearDownloads() } catch (error) { console.error(error) }
+    this.refresh()
+  }
 
   async refresh() {
     let estimate

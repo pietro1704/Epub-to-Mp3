@@ -1,0 +1,20 @@
+<section class="library" aria-labelledby="library-title" data-controller="library"
+         data-sort-last-played="<%= t('library.sortLastPlayed') %>" data-sort-last-opened="<%= t('library.sortLastOpened') %>"
+         data-sort-title="<%= t('library.sortTitle') %>" data-sort-date-added="<%= t('library.sortDateAdded') %>">
+  <h3 id="library-title"><%= t("library.title") %></h3>
+  <p role="alert" hidden data-library-target="error"></p>
+  <input type="search" aria-label="<%= t('library.search') %>" placeholder="<%= t('library.search') %>" data-library-target="search" data-action="input->library#render">
+  <select aria-label="<%= t('library.sort') %>" data-library-target="sort" data-action="change->library#render"></select>
+  <p data-library-target="empty"><%= t("library.empty") %></p>
+  <ul data-library-target="list" aria-live="polite"></ul>
+  <template data-library-target="row">
+    <li>
+      <strong data-field="title"></strong> <small data-field="author"></small>
+      <details>
+        <summary><%= t("library.menu") %></summary>
+        <button type="button" data-action="library#open"><%= t("library.open") %></button>
+        <button type="button" data-action="library#remove"><%= t("library.remove") %></button>
+      </details>
+    </li>
+  </template>
+</section>

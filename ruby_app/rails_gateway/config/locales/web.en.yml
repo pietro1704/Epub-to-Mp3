@@ -50,6 +50,8 @@ en:
       storageUsage: "Storage used"
       storageTemplate: "{used} of {budget}"
       storageFull: "Storage is full."
+      storageClear: "Clear downloaded books"
+      storageClearConfirm: "Remove the book files stored in this browser? Your library list stays."
       storageRefresh: "Refresh storage usage"
       storageFooter: "The bar includes downloaded voice models and generated audio kept in this browser. The budget is 2 GB by default."
       footnoteNarration: "Read footnotes in the text"
@@ -223,3 +225,15 @@ en:
     durationSeconds: "%{value}s"
   layout:
     closeNotification: Close notification
+  library:
+    title: "Library"
+    search: "Search books"
+    sort: "Sort"
+    empty: "No books yet."
+    menu: "Book actions"
+    open: "Open"
+    remove: "Remove"
+    sortLastPlayed: "Last played"
+    sortLastOpened: "Last opened"
+    sortTitle: "Title"
+    sortDateAdded: "Date added"
