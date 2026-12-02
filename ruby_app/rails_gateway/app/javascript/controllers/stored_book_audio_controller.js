@@ -1,0 +1,64 @@
+import { Controller } from "@hotwired/stimulus"
+import { libraryWorkspace } from "runtime/library_workspace"
+import { formatBytes } from "runtime/storage_usage"
+import { conversionWorkspace } from "runtime/workspace_store"
+
+function storedAudioByBook(books, jobs) {
+  const rows = new Map(books.map(book => [ book.id, { book, chapters: new Set(), sizeBytes: 0 } ]))
+  for (const job of jobs) {
+    const row = rows.get(job.bookId)
+    if (!row) continue
+
+    for (const output of job.outputs ?? []) {
+      if (!Number.isFinite(output.sizeBytes) || output.sizeBytes <= 0) continue
+      row.chapters.add(output.name)
+      row.sizeBytes += output.sizeBytes
+    }
+  }
+  return Array.from(rows.values()).filter(row => row.chapters.size)
+}
+
+export default class extends Controller {
+  static targets = [ "list", "empty", "error" ]
+  static values = { chapter: String, chapters: String }
+
+  connect() { this.refresh() }
+  disconnect() { this.load = null }
+
+  async refresh() {
+    if (!this.element.open) return
+
+    const load = this.load = {}
+    this.element.setAttribute("aria-busy", "true")
+    this.errorTarget.hidden = true
+    this.emptyTarget.hidden = true
+    this.listTarget.replaceChildren()
+    try {
+      const [{ library }, { client }] = await Promise.all([ libraryWorkspace(), conversionWorkspace() ])
+      const jobs = await client.getRecentJobs()
+      if (this.load !== load) return
+
+      const locale = document.documentElement.lang || undefined
+      const titles = new Intl.Collator(locale, { sensitivity: "base" })
+      const rows = storedAudioByBook(library.list(), jobs)
+        .sort((left, right) => titles.compare(left.book.title, right.book.title))
+      this.listTarget.replaceChildren(...rows.map(row => this.renderRow(row, locale)))
+      this.emptyTarget.hidden = rows.length > 0
+    } catch {
+      if (this.load === load) this.errorTarget.hidden = false
+    } finally {
+      if (this.load === load) this.element.removeAttribute("aria-busy")
+    }
+  }
+
+  renderRow({ book, chapters, sizeBytes }, locale) {
+    const row = document.createElement("li")
+    const title = document.createElement("strong")
+    title.textContent = book.title
+    const label = chapters.size === 1 ? this.chapterValue : this.chaptersValue
+    const chapterCount = label.replace("{count}", new Intl.NumberFormat(locale).format(chapters.size))
+    const details = [ book.author?.trim(), chapterCount, formatBytes(sizeBytes) ].filter(Boolean)
+    row.append(title, " • ", details.join(" • "))
+    return row
+  }
+}

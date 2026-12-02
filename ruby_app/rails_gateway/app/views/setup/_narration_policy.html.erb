@@ -34,6 +34,7 @@
     <button type="button" data-action="storage-usage#refresh"><%= t('form.ttsPreferences.storageRefresh') %></button>
     <button type="button" data-action="storage-usage#clear"><%= t('form.ttsPreferences.storageClear') %></button>
     <p><%= t('form.ttsPreferences.storageFooter') %></p>
+    <%= render "setup/stored_book_audio" %>
   </section>
   <p role="alert" hidden data-narration-policy-target="error"></p>
 </fieldset>
