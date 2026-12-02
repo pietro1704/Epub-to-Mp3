@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { SORTS, arrangeLibrary } from "runtime/library_view"
 import { libraryWorkspace } from "runtime/library_workspace"
 import { openLibraryBook } from "runtime/library_open"
+import { syncQueueToLibrary } from "runtime/library_sync"
 import { bookQueue, readerSession } from "runtime/workspace_store"
 
 /** Library tab: books kept in this browser, sorted and searched like the iPhone library, with a per-book menu. */
@@ -17,8 +18,15 @@ export default class extends Controller {
       this.errorTarget.hidden = false
       return
     }
+    if (!this.element.isConnected) return
+    this.stopSync = syncQueueToLibrary(bookQueue, this.workspace.books, {
+      onImported: () => this.render(),
+      onError: (id, error) => { this.errorTarget.textContent = error.message; this.errorTarget.hidden = false }
+    })
     this.render()
   }
+
+  disconnect() { this.stopSync?.() }
 
   render() {
     if (!this.workspace) return
