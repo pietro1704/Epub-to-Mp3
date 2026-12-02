@@ -7,6 +7,7 @@ en:
     jump: Jump to
     speed: Speed
     rewind: Back 15 s
+    forward: Forward 15 s
     stop: Stop
     waiting: Waiting for the next segment…
     segment: Segment

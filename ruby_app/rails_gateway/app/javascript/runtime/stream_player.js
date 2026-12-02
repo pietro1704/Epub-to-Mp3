@@ -152,6 +152,46 @@ export class StreamPlayer {
     await this.select(chapter, segment, false, false, { offset, paused: Boolean(this.audio.paused) })
   }
 
+  // Skips ahead through audio that already exists; it never calls listenFrom, so synthesis keeps running.
+  forward(seconds = 15) {
+    const step = () => this.forwardBy(seconds)
+    this.rewinding = (this.rewinding ?? Promise.resolve()).then(step, step)
+    return this.rewinding
+  }
+
+  async forwardBy(seconds) {
+    if (!this.started || !this.url) return
+    const { generation, jobId } = this
+    let { chapter, segment, chunks } = this
+    let current = chunks.find(entry => entry.index === segment)
+    const duration = Number.isFinite(this.audio.duration) ? this.audio.duration : current?.durationSeconds
+    let offset = this.audio.currentTime + seconds
+    while (Number.isFinite(duration) && offset >= (current?.durationSeconds ?? duration)) {
+      const length = current?.durationSeconds ?? duration
+      let owner = chapter, list = chunks
+      let next = list.find(entry => entry.index === segment + 1)
+      if (!next) {
+        const index = this.chapters.findIndex(entry => entry.index === chapter)
+        const after = this.chapters[index + 1]
+        if (!after) break
+        owner = after.index
+        try { list = (await this.client.getChapterManifest(jobId, owner))?.chunks ?? [] } catch { break }
+        if (generation !== this.generation) return
+        next = list.find(entry => entry.index === 0) ?? list[0]
+      }
+      if (!next?.url || !Number.isFinite(next.durationSeconds)) break
+      chapter = owner
+      chunks = list
+      segment = next.index
+      current = next
+      offset -= length
+    }
+    const end = current?.durationSeconds ?? duration
+    if (Number.isFinite(end)) offset = Math.min(offset, end)
+    if (chapter === this.chapter && segment === this.segment) { this.audio.currentTime = offset; return }
+    await this.select(chapter, segment, false, false, { offset, paused: Boolean(this.audio.paused) })
+  }
+
   async select(chapter, segment, steer, advancing = false, resume = null) {
     this.resetSegment()
     const textOffset = this.textOffset
