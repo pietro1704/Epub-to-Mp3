@@ -259,6 +259,7 @@ export class JobExecution {
   async listenFrom(jobId, chapter, textOffset = 0) {
     await this.repository.ensureRestored()
     const job = this.repository.get(jobId)
+    if (job.removing) throw new Error("Browser job is being removed.")
     const source = job.document.chapters.find((/** @type {any} */ candidate) => candidate.index === chapter)
     if (!source || !Number.isSafeInteger(textOffset) || textOffset < 0 || textOffset >= Array.from(source.text).length)
       throw new Error("Invalid listening text position")
@@ -284,6 +285,7 @@ export class JobExecution {
     }
     if (job.snapshot.state === "running") this.runtime.cancelSynthesis?.()
     await this.repository.persist(job)
+    if (job.removing) throw new Error("Browser job is being removed.")
     if (job.snapshot.state === "finished") job.snapshot.state = "interrupted"
     if (isTerminal(job.snapshot.state)) await this.resume(jobId)
   }
@@ -331,9 +333,11 @@ export class JobExecution {
   async resume(jobId) {
     await this.repository.ensureRestored()
     const job = this.repository.get(jobId)
+    if (job.removing) return { status: "removing" }
     if (job.snapshot.state === "finished") return { status: "finished" }
     if (!isTerminal(job.snapshot.state)) return { status: job.snapshot.state }
     await job.done.catch(() => undefined)
+    if (job.removing) return { status: "removing" }
     for (const chapter of job.playbackOnlyChapters ?? []) this.retireAudio(job, chapter)
     job.playbackOnlyChapters?.clear()
     for (const [ chapter, manifest ] of job.chunks) {

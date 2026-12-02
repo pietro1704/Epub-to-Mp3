@@ -195,12 +195,28 @@ export class ConversionClient {
   /** @param {string} jobId */
   resume(jobId) { return this.execution.resume(jobId) }
 
-  /** Cancels, waits for the running loop to let go, then deletes the job. @param {string} jobId */
-  async removeJob(jobId) {
-    await this.cancel(jobId)
-    const job = this.repository.get(jobId)
+  /**
+   * A removal from Storage must stay idle and pass the workspace guard; regular
+   * removal can still cancel the job before deleting it.
+   * @param {string} jobId
+   * @param {(job: ConversionJob) => boolean} [canRemove]
+   */
+  async removeJob(jobId, canRemove) {
+    if (canRemove) await this.repository.ensureRestored()
+    else await this.cancel(jobId)
+    const job = this.repository.find(jobId)
+    if (!job) return { status: "removed" }
+    const busy = () => job.removing || !isTerminal(job.snapshot.state) || !canRemove?.(job)
+    if (canRemove && busy()) return { status: "busy" }
     await job.done.catch(() => undefined)
-    await this.repository.remove(job)
+    if (canRemove && busy()) return { status: "busy" }
+    job.removing = true
+    try {
+      await this.repository.remove(job)
+    } catch (error) {
+      job.removing = false
+      throw error
+    }
     return { status: "removed" }
   }
 }
