@@ -6,4 +6,3 @@ AuditLargeTextLayoutTests
 PdfTextExtractorTests
 ReaderBarPlayTransportTests
 ReaderContentSurfaceTests
-ReaderThemeAppearanceTests

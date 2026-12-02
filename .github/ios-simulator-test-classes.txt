@@ -126,6 +126,7 @@ ReaderSelectionWiringTests
 ReaderSettingsScopeHeaderTests
 ReaderTapActionTests
 ReaderTextViewportTests
+ReaderThemeAppearanceTests
 ReaderThemeContrastTests
 ReaderTocFootnotesSearchWiringTests
 ReaderToolBarTests
