@@ -65,6 +65,10 @@
         <p role="status" data-reader-target="pdfUnavailable" hidden><%= t('status.readerPdfAudioUnavailable') %></p>
       </div>
       <div class="reader__layout">
+        <details class="reader__footnotes" data-reader-target="footnotes" hidden>
+          <summary><%= t('status.readerFootnotesTitle') %></summary>
+          <ol data-reader-target="footnoteList"></ol>
+        </details>
         <nav aria-label="<%= t('status.readerChaptersTitle') %>" class="reader__chapters" data-reader-target="chapters"></nav>
         <div>
           <p role="status" data-reader-target="loading" hidden><%= t('status.readerLoading') %></p>
