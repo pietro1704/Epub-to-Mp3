@@ -2067,6 +2067,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Audio that could not be safely identified was preserved. Folders preserved: {count}.'**
   String storageUnrecognizedAudioMessage(int count);
+
+  /// No description provided for @playerRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} remaining'**
+  String playerRemaining(String time);
+
+  /// No description provided for @playerPreparingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing audio…'**
+  String get playerPreparingAudio;
 }
 
 class _AppLocalizationsDelegate

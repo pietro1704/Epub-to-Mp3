@@ -372,5 +372,7 @@
   "clearAllDownloadsConfirmTitle": "¿Eliminar todas las descargas?",
   "clearAllDownloadsConfirmMessage": "Se eliminarán todos los MP3 offline y cachés de audio generados de los capítulos.",
   "removeBookDownloadConfirmMessage": "El audio descargado de {title} se eliminará de este dispositivo.",
-  "storageUnrecognizedAudioMessage": "Se conservó el audio que no se pudo identificar con seguridad. Carpetas conservadas: {count}."
+  "storageUnrecognizedAudioMessage": "Se conservó el audio que no se pudo identificar con seguridad. Carpetas conservadas: {count}.",
+  "playerRemaining": "{time} restantes",
+  "playerPreparingAudio": "Preparando audio…"
 }

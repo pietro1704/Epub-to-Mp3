@@ -1160,4 +1160,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String storageUnrecognizedAudioMessage(int count) {
     return 'O áudio que não pôde ser identificado com segurança foi preservado. Pastas preservadas: $count.';
   }
+
+  @override
+  String playerRemaining(String time) {
+    return '$time restantes';
+  }
+
+  @override
+  String get playerPreparingAudio => 'Preparando áudio…';
 }

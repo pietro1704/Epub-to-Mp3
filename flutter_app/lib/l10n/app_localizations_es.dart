@@ -1162,4 +1162,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String storageUnrecognizedAudioMessage(int count) {
     return 'Se conservó el audio que no se pudo identificar con seguridad. Carpetas conservadas: $count.';
   }
+
+  @override
+  String playerRemaining(String time) {
+    return '$time restantes';
+  }
+
+  @override
+  String get playerPreparingAudio => 'Preparando audio…';
 }
