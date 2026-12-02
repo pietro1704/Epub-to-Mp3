@@ -122,7 +122,7 @@ void main() {
     ('literal selected range', '5', '6', 5, 6),
     ('single chapter', '5', '5', 5, 5),
     ('empty range', '', '', -1, -1),
-    ('From without To', '5', '', 5, -1),
+    ('From without To selects one chapter', '5', '', 5, 5),
     (
       'native integer boundary',
       '2147483647',
