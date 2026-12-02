@@ -49,7 +49,7 @@ class ConversionFixtureSeamTest < ActionDispatch::IntegrationTest
       "RAILS_MASTER_KEY" => nil,
       "DATABASE_URL" => nil,
       "RUST_CONVERTER_URL" => nil,
-      "REAL_BROWSER_MODEL" => nil,
+      "REAL_BROWSER_MODEL" => nil
     }
     body, diagnostics, status = Open3.capture3(environment, RbConfig.ruby, "-e", <<~'RUBY', chdir: Rails.root)
       require "rack/mock"
