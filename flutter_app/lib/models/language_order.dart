@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'language_model_choices.dart';
 import 'language_model_resolution.dart';
 import 'language_names.dart';
+import 'latin_sort_key.dart';
 
 /// The Models screen languages in their three groups (card MODELS-LANGUAGE-SUBSCREEN).
 class OrderedModelLanguages {
@@ -53,27 +54,14 @@ OrderedModelLanguages orderModelLanguages(
   final others =
       rest.where((language) => language.popularityRank == null).toList()..sort(
         (a, b) =>
-            _sortKey(languageEndonym(a.tag))
-                .compareTo(_sortKey(languageEndonym(b.tag))),
+            latinSortKey(languageEndonym(a.tag))
+                .compareTo(latinSortKey(languageEndonym(b.tag))),
       );
   return OrderedModelLanguages(
     system: system,
     popular: popular,
     others: others,
   );
-}
-
-/// Lower case without Latin diacritics, so "Íslenska" sorts with the I words.
-String _sortKey(String name) {
-  const from = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿāćčďēěłńňřśšťůźżž';
-  const to = 'aaaaaaceeeeiiiinoooooouuuuyyaccdeelnnrsstuzzz';
-  final buffer = StringBuffer();
-  for (final rune in name.toLowerCase().runes) {
-    final character = String.fromCharCode(rune);
-    final index = from.indexOf(character);
-    buffer.write(index < 0 ? character : to[index]);
-  }
-  return buffer.toString();
 }
 
 /// The user's languages in the system's order: Android's `LocaleList`, the user's locales on
