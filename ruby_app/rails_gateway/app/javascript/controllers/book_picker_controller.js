@@ -176,12 +176,19 @@ export default class extends Controller {
     ;(button.disabled ? select : button).focus()
   }
 
-  /** Converts one book for a listener, whole, so that any requested chapter is included. */
-  convertBook(bookId) {
+  async downloadBook(bookId, file) {
+    if (!bookQueue.snapshot().some(book => book.id === bookId)) bookQueue.add([file], { ids: [bookId] })
+    await bookQueue.waitForInspection(bookId)
+    await conversionWorkspace()
+    return this.element.isConnected && this.convertBook(bookId, { keepTab: false })
+  }
+
+  /** Converts one whole book; a listener stays in the reader while it runs. */
+  convertBook(bookId, { keepTab = true } = {}) {
     const book = bookQueue.snapshot().find(book => book.id === bookId)
     if (!this.workspace || book?.status !== "ready" || !book.document?.chapters.length) return false
     this.showError("")
-    this.start([ book ], this.workspace, { chapters: undefined, keepTab: true })
+    this.start([ book ], this.workspace, { chapters: undefined, keepTab })
     return true
   }
 

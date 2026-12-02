@@ -8,6 +8,7 @@ import { bookQueue, readerSession } from "runtime/workspace_store"
 /** Library tab: books kept in this browser, sorted and searched like the iPhone library, with a per-book menu. */
 export default class extends Controller {
   static targets = [ "list", "row", "empty", "emptyLibrary", "noResults", "search", "sort", "tag", "error" ]
+  static outlets = [ "book-picker" ]
 
   async connect() {
     this.sortTarget.replaceChildren(...SORTS.map(sort => new Option(this.element.dataset[`sort${sort[0].toUpperCase()}${sort.slice(1)}`] ?? sort, sort)))
@@ -60,12 +61,45 @@ export default class extends Controller {
 
   async open(event) {
     const opened = await openLibraryBook({ books: this.workspace.books, queue: bookQueue, session: readerSession }, this.bookId(event))
-    if (!opened) { this.errorTarget.textContent = this.element.dataset.openFailed; this.errorTarget.hidden = false }
+    if (!opened) this.showOpenFailed()
     this.render()
   }
 
+  async download(event) {
+    const button = event.currentTarget
+    const id = this.bookId(event)
+    button.disabled = true
+    this.errorTarget.hidden = true
+    try {
+      const file = await this.workspace.books.read(id)
+      if (!this.element.isConnected) return
+      const started = file && this.hasBookPickerOutlet && await this.bookPickerOutlet.downloadBook(id, file)
+      if (!started) this.showOpenFailed()
+    } catch {
+      this.showOpenFailed()
+    } finally {
+      button.disabled = false
+    }
+  }
+
+  showOpenFailed() {
+    this.errorTarget.textContent = this.element.dataset.openFailed
+    this.errorTarget.hidden = false
+  }
+
   async remove(event) {
-    await this.workspace.books.remove(this.bookId(event))
+    const id = this.bookId(event)
+    const book = this.workspace.library.find(id)
+    if (!book || !window.confirm(this.element.dataset.removeConfirm.replace("{title}", () => book.title))) return
+
+    this.errorTarget.hidden = true
+    try {
+      await this.workspace.books.remove(id)
+    } catch {
+      this.errorTarget.textContent = this.element.dataset.removeFailed
+      this.errorTarget.hidden = false
+      return
+    }
     this.render()
   }
 }
