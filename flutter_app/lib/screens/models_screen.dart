@@ -123,13 +123,13 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
         installedByLanguage.putIfAbsent(LanguageModelChoices.baseLanguage('$tag'), () => '$id');
       }
     }
-    final wanted = <String>{
-      ...ref.read(systemLocalesProvider).map((l) => l.languageCode.toLowerCase()),
-      ...books,
-      ...choices.byLanguage.keys,
-      ...installedByLanguage.keys,
-    }.where(catalogTags.contains).toList()
-      ..sort((a, b) => languageEndonym(a).toLowerCase().compareTo(languageEndonym(b).toLowerCase()));
+    final wanted = modelsRootLanguageOrder(
+      system: ref.read(systemLocalesProvider).map((l) => l.languageCode),
+      books: books,
+      choices: choices.byLanguage.keys,
+      installed: installedByLanguage.keys,
+      catalog: catalogTags,
+    );
     return _LanguageRows([
       for (final base in wanted)
         _LanguageRow(
@@ -219,6 +219,29 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
       ),
     );
   }
+}
+
+/// The languages of the Models root, in the iPhone order (ModelsRootRows.rows): the system's
+/// languages first, then the library's, then those with a choice or an installed voice; each
+/// base language once, restricted to the catalog.
+List<String> modelsRootLanguageOrder({
+  required Iterable<String> system,
+  required Iterable<String> books,
+  required Iterable<String> choices,
+  required Iterable<String> installed,
+  required Set<String> catalog,
+}) {
+  final order = <String>[];
+  void add(String tag) {
+    final base = LanguageModelChoices.baseLanguage(tag.trim());
+    if (base.isNotEmpty && catalog.contains(base) && !order.contains(base)) order.add(base);
+  }
+
+  system.forEach(add);
+  books.forEach(add);
+  (choices.toList()..sort()).forEach(add);
+  installed.forEach(add);
+  return order;
 }
 
 class _LanguageRows {
