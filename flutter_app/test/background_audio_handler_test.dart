@@ -29,6 +29,22 @@ void main() {
       expect(item.duration, const Duration(minutes: 12));
     });
 
+    test('uses the book title as artist when metadata has no author', () {
+      for (final author in [null, '  ']) {
+        final item = BackgroundAudioMetadataMapper.toMediaItem(
+          BackgroundAudioMetadata(
+            bookId: 'book-1',
+            bookTitle: 'The Book',
+            chapterTitle: 'Opening Chapter',
+            author: author,
+          ),
+        );
+        expect(item.artist, 'The Book');
+        expect(item.title, 'Opening Chapter');
+        expect(item.album, 'The Book');
+      }
+    });
+
     test('uses book title when chapter title is absent', () {
       final item = BackgroundAudioMetadataMapper.toMediaItem(
         const BackgroundAudioMetadata(bookId: 'book-1', bookTitle: 'The Book'),

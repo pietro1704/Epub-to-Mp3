@@ -32,6 +32,7 @@ class BackgroundAudioMetadata {
 /// Pure mapping code kept separate so it can be tested on the host platform.
 class BackgroundAudioMetadataMapper {
   static MediaItem toMediaItem(BackgroundAudioMetadata metadata) {
+    final author = metadata.author;
     final chapterLabel = metadata.chapterTitle?.trim();
     final hasChapter = chapterLabel != null && chapterLabel.isNotEmpty;
     final chapterKey = metadata.chapterIndex != null
@@ -43,7 +44,9 @@ class BackgroundAudioMetadataMapper {
       id: '${metadata.bookId}:$chapterKey',
       title: hasChapter ? chapterLabel : metadata.bookTitle,
       album: metadata.bookTitle,
-      artist: metadata.author,
+      artist: author == null || author.trim().isEmpty
+          ? metadata.bookTitle
+          : author,
       artUri: _parseUri(metadata.coverArtUri),
       duration: metadata.duration,
       extras: <String, dynamic>{
