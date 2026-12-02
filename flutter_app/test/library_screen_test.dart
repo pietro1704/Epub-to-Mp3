@@ -283,6 +283,29 @@ void main() {
     expect(find.text('My EPUB'), findsOneWidget);
   });
 
+  testWidgets(
+    'filtered empty Library still offers Add a book and keeps the query',
+    (tester) async {
+      final book = BookEntity(
+        id: 'abc123',
+        title: 'My EPUB',
+        filePath: '/tmp/my.epub',
+        displayFilename: 'my.epub',
+        addedAt: DateTime(2025, 6, 1),
+      );
+      await _pumpLibrary(
+        tester,
+        prefsData: {'library.books.v1': '[${book.encode()}]'},
+      );
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+
+      expect(find.text('No results'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Add a book'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'zzz'), findsOneWidget);
+    },
+  );
+
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets(
       'visible book actions open and dismiss tag editor in ${locale.languageCode}',

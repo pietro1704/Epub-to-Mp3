@@ -510,7 +510,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 // Book grid
                 Expanded(
                   child: books.isEmpty
-                      ? Center(child: Text(t.noResults))
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(t.noResults),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: _showAddBook,
+                                icon: const Icon(Icons.add),
+                                label: Text(t.addBook),
+                              ),
+                            ],
+                          ),
+                        )
                       : _BookGrid(
                           requestedColumns: _requestedColumns,
                           books: books,
