@@ -93,6 +93,7 @@ pt-BR:
     readerExitPopup: "Sair do popup"
     readerChaptersTitle: "Capítulos"
     readerFootnotesTitle: "Notas de rodapé"
+    readerFootnotesEmpty: "Nenhuma nota de rodapé neste capítulo."
     readerLoading: "Carregando texto do EPUB…"
     readerUnavailable: "Não foi possível carregar o texto do livro. Tente novamente em instantes."
     readerRetryLoad: "Tentar carregar novamente"

@@ -17,7 +17,7 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "skippedPages", "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
-    "ocr", "ocrStatus", "ocrStart", "word", "footnotes", "footnoteList", "listenBusy", "listenPreparing",
+    "ocr", "ocrStatus", "ocrStart", "word", "footnotes", "footnoteList", "footnoteEmpty", "listenBusy", "listenPreparing",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
@@ -110,7 +110,7 @@ export default class extends Controller {
   }
   recognize() { readerSession.recognizeScans() }
   syncFootnotes(state) {
-    const { available, entries } = chapterFootnotes(state.chapters.find(entry => entry.index === state.chapterIndex))
+    const { available, empty, entries } = chapterFootnotes(state.chapters.find(entry => entry.index === state.chapterIndex))
     this.footnotesTarget.hidden = !available || state.phase !== "ready"
     const items = entries.map(({ label, text }) => {
       const item = document.createElement("li")
@@ -119,6 +119,7 @@ export default class extends Controller {
       return item
     })
     this.footnoteListTarget.replaceChildren(...items)
+    this.footnoteEmptyTarget.hidden = !empty
   }
   syncOcr(ocr) {
     this.ocrTarget.hidden = !ocr
