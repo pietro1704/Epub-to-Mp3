@@ -1,6 +1,6 @@
 part of 'library_screen.dart';
 
-class LibraryFilterControls extends StatelessWidget {
+class LibraryFilterControls extends StatefulWidget {
   const LibraryFilterControls({
     super.key,
     required this.searchQuery,
@@ -17,6 +17,31 @@ class LibraryFilterControls extends StatelessWidget {
   final ValueChanged<String?> onTagChanged;
 
   @override
+  State<LibraryFilterControls> createState() => _LibraryFilterControlsState();
+}
+
+class _LibraryFilterControlsState extends State<LibraryFilterControls> {
+  late final _search = TextEditingController(text: widget.searchQuery);
+
+  @override
+  void didUpdateWidget(covariant LibraryFilterControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchQuery != widget.searchQuery &&
+        _search.text != widget.searchQuery) {
+      _search.value = TextEditingValue(
+        text: widget.searchQuery,
+        selection: TextSelection.collapsed(offset: widget.searchQuery.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     return Column(
@@ -24,27 +49,27 @@ class LibraryFilterControls extends StatelessWidget {
       children: [
         // Search bar
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: SearchBar(
+            controller: _search,
             hintText: t.searchLibrary,
             leading: const Icon(Icons.search),
-            trailing: searchQuery.isNotEmpty
+            trailing: widget.searchQuery.isNotEmpty
                 ? [
                     IconButton(
                       icon: const Icon(Icons.clear),
-                      onPressed: () =>
-                          onSearchChanged(''),
+                      onPressed: () {
+                        _search.clear();
+                        widget.onSearchChanged('');
+                      },
                     ),
                   ]
                 : null,
-            onChanged: (v) => onSearchChanged(v),
+            onChanged: (v) => widget.onSearchChanged(v),
           ),
         ),
         // Tag filter chips
-        if (allTags.isNotEmpty)
+        if (widget.allTags.isNotEmpty)
           SizedBox(
             height: 48,
             child: ListView(
@@ -55,18 +80,19 @@ class LibraryFilterControls extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
                     label: Text(t.allFilter),
-                    selected: selectedTag == null,
-                    onSelected: (_) =>
-                        onTagChanged(null),
+                    selected: widget.selectedTag == null,
+                    onSelected: (_) => widget.onTagChanged(null),
                   ),
                 ),
-                for (final tag in allTags)
+                for (final tag in widget.allTags)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
                       label: Text(tag),
-                      selected: selectedTag == tag,
-                      onSelected: (_) => onTagChanged(selectedTag == tag ? null : tag),
+                      selected: widget.selectedTag == tag,
+                      onSelected: (_) => widget.onTagChanged(
+                        widget.selectedTag == tag ? null : tag,
+                      ),
                     ),
                   ),
               ],
