@@ -166,6 +166,11 @@ extension MacAppKitRootControllerTests {
             return view.subviews.lazy.compactMap { playButton(in: $0) }.first
         }
         let button = try XCTUnwrap(playButton(in: rootView))
+        // The seek above bypasses the player; resume() restores the position the clock last observed.
+        // Wait until the clock has seen the seek, or a slow runner resumes from the stale start.
+        for _ in 0..<100 where player.playbackClock.positionSeconds < 6.5 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
         player.resume()
         button.performClick(nil)
         XCTAssertTrue(player.hasPausedPlaybackToResume)
