@@ -285,6 +285,14 @@ final class AudioPlayer: ObservableObject {
         services.transport.pause()
     }
     func resume() {
+        // AVFoundation never plays an item it marked failed (a corrupt or missing file) and gives no signal when
+        // asked to: say so instead of claiming playback.
+        if !isUsingSpeechFallback, let queue = player, queue.currentItem?.status == .failed {
+            queue.pause()
+            isPlaying = false
+            lastError = .itemFailed
+            return
+        }
         services.transport.resume()
     }
 
