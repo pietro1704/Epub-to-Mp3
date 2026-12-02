@@ -38,3 +38,28 @@ export function domSegments(nodes, start, end) {
   })
   return segments
 }
+
+// The range of a selection in UTF-16 units of the raw chapter text, the axis the Rust reader paints
+// highlights on (block separators are "\n" there and never reach the DOM selection).
+export function chapterRange(chapterText, context) {
+  const collapsed = selectionRange(chapterText, context)
+  if (!collapsed) return null
+  const starts = []
+  const lengths = []
+  let lastWasSpace = true
+  let offset = 0
+  for (const char of chapterText) {
+    if (SPACE.test(char)) {
+      if (!lastWasSpace) { starts.push(offset); lengths.push(char.length) }
+      lastWasSpace = true
+    } else {
+      starts.push(offset)
+      lengths.push(char.length)
+      lastWasSpace = false
+    }
+    offset += char.length
+  }
+  const last = collapsed.end - 1
+  if (starts[collapsed.start] === undefined || starts[last] === undefined) return null
+  return { start: starts[collapsed.start], end: starts[last] + lengths[last] }
+}

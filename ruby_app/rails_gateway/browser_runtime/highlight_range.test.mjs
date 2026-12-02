@@ -39,3 +39,24 @@ test("a range inside one node maps to that node only", () => {
 test("a range past the text maps to nothing", () => {
   assert.deepEqual(domSegments([ "short" ], 50, 60), [])
 })
+
+// The Rust reader paints highlights from [start, end) in UTF-16 units of the raw chapter text, whose
+// block separators are "\n" that never appear in the DOM selection.
+import { chapterRange } from "../app/javascript/runtime/highlight_range.js"
+
+test("a selection maps to UTF-16 units of the raw chapter text, across separators and emoji", () => {
+  const raw = "😀 Title\n\nSecond   line\nwith words."
+  const range = chapterRange(raw, { before: "😀 Title ", selected: "Second line with" })
+  const units = Array.from({ length: raw.length }, (_, i) => raw[i])
+  assert.equal(units.slice(range.start, range.end).join(""), "Second   line\nwith")
+})
+
+test("a repeated word is placed by the text before the selection", () => {
+  const raw = "go\ngo\ngo"
+  assert.deepEqual(chapterRange(raw, { before: "go go ", selected: "go" }), { start: 6, end: 8 })
+})
+
+test("nothing selected or not found gives no range", () => {
+  assert.equal(chapterRange("abc", { before: "", selected: " " }), null)
+  assert.equal(chapterRange("abc", { before: "", selected: "zzz" }), null)
+})
