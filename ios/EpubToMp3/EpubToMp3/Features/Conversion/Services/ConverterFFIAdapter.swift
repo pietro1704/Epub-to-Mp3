@@ -26,6 +26,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var chunkAnchor: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
     private var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
     /// `converter_set_background_cpu_limit_v1`: absent in older libraries (then pacing is simply unavailable).
@@ -112,6 +113,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         prepareAudio = symbol("converter_audio_prepare_v1", as: (@convention(c) (UnsafePointer<CChar>?) -> Bool).self)
         setBackgroundCPULimitSymbol = symbol("converter_set_background_cpu_limit_v1", as: (@convention(c) (UInt32) -> Void).self)
         pdfReadingMap = symbol("converter_pdf_reading_map_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        chapterDownloads = symbol("converter_chapter_downloads_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
@@ -440,9 +443,17 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     }
 
     /// Where each PDF page sits in the narration, as the JSON of `converter_pdf_reading_map_json_v1`.
-    func pdfReadingMapJSON(request: Data) throws -> Data {
-        guard let map = pdfReadingMap else { throw EmbeddedConverterError.artifactUnavailable }
-        guard let result = String(decoding: request, as: UTF8.self).withCString({ map($0) }) else {
+    func pdfReadingMapJSON(request: Data) throws -> Data { try callJSON(pdfReadingMap, request: request) }
+
+    /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
+    func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }
+
+    private func callJSON(
+        _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,
+        request: Data
+    ) throws -> Data {
+        guard let symbol else { throw EmbeddedConverterError.artifactUnavailable }
+        guard let result = String(decoding: request, as: UTF8.self).withCString({ symbol($0) }) else {
             throw EmbeddedConverterError.conversionFailed(readError())
         }
         defer { freeString(result) }

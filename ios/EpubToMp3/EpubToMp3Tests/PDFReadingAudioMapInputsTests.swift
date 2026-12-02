@@ -36,9 +36,8 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
     }
 }
 
-/// Runs the shared contract cases of converter-core against what Apple binds (`pdfReadingMap`, over FFI)
-/// and mirrors (`playbackClock`). `chapterDownloads` has no FFI binding yet. `followPairing` is left out:
-/// the shared rule resumes when the narrated page is shown again, Apple only when asked.
+/// Runs every shared contract case of converter-core against what Apple binds over FFI
+/// (`pdfReadingMap`, `chapterDownloads`) and mirrors (`playbackClock`, `followPairing`).
 final class SharedContractsTests: XCTestCase {
     func testAppleMatchesTheContractCasesItBindsOrMirrors() throws {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
@@ -52,12 +51,45 @@ final class SharedContractsTests: XCTestCase {
                     request: JSONSerialization.data(withJSONObject: input))
                 return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
             },
+            "chapterDownloads": { input in
+                let output = try ConverterFFIAdapter().chapterDownloadsJSON(
+                    request: JSONSerialization.data(withJSONObject: input))
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+            },
             "playbackClock": { input in
                 let times = try XCTUnwrap(input["times"] as? [[String: Double]])
                 return try ["seconds": times.map { time in
                     try PlaybackChapterQueue.clockSeconds(audioSeconds: XCTUnwrap(time["audioSeconds"]),
                                                           speed: XCTUnwrap(time["speed"]))
                 }]
+            },
+            "followPairing": { input in
+                let steps = try XCTUnwrap(input["steps"] as? [[String: Any]])
+                var pairing = ReaderFollowNarration()
+                var turns: [Any] = []
+                for step in steps {
+                    switch try XCTUnwrap(step["type"] as? String) {
+                    case "manualTurn":
+                        pairing.apply(.manualPageTurn)
+                    case "resume":
+                        pairing.apply(.goToReading)
+                    case "narrated":
+                        let shown = try XCTUnwrap(step["shown"] as? Int)
+                        let follow = try XCTUnwrap(step["follow"] as? Bool)
+                        if let narrated = step["narrated"] as? Int {
+                            let should = pairing.shouldFollow(
+                                paired: narrated == shown,
+                                isNarrating: follow,
+                                spokenPage: narrated)
+                            turns.append(should ? narrated : NSNull())
+                        } else {
+                            turns.append(NSNull())
+                        }
+                    case let other:
+                        XCTFail("unknown follow step \(other)")
+                    }
+                }
+                return ["turns": turns]
             },
         ]
         var covered: Set<String> = []
@@ -66,7 +98,7 @@ final class SharedContractsTests: XCTestCase {
             let contract = try XCTUnwrap(
                 JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
             let operation = try XCTUnwrap(contract["operation"] as? String)
-            guard let run = operations[operation] else { continue }
+            let run = try XCTUnwrap(operations[operation], "\(file.lastPathComponent): unbound operation \(operation)")
             let actual = try run(XCTUnwrap(contract["input"] as? [String: Any]))
             XCTAssertEqual(actual, try XCTUnwrap(contract["expected"] as? NSDictionary), file.lastPathComponent)
             covered.insert(operation)
