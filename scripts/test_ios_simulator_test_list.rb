@@ -61,6 +61,22 @@ class IosSimulatorTestListTest < Minitest::Test
     end
   end
 
+  EXCLUSIONS = '.github/ios-simulator-test-exclusions.txt'
+
+  # A new iOS-flavoured XCTestCase class must run on the Simulator or say why not: #2153 added one
+  # that never ran there, so its failing test merged.
+  def test_every_ios_flavoured_test_class_is_listed_or_excluded_on_purpose
+    exclusions_path = File.join(ROOT, EXCLUSIONS)
+    excluded = File.exist?(exclusions_path) ? File.readlines(exclusions_path, chomp: true).reject { |l| l.empty? || l.start_with?('#') } : []
+    unlisted = Dir[File.join(ROOT, 'ios/EpubToMp3/EpubToMp3Tests/**/*.swift')].flat_map do |path|
+      text = File.read(path)
+      next [] unless text.match?(/^\s*#if\s+(os\(iOS\)|canImport\(UIKit\))/) || text.include?('import UIKit')
+
+      text.scan(/^\s*(?:@MainActor\s+)?(?:final\s+)?class\s+(\w+)\s*:\s*XCTestCase/).flatten
+    end.uniq - classes - excluded
+    assert_empty unlisted, "list these in #{LIST}, or in #{EXCLUSIONS} when they run on macOS on purpose"
+  end
+
   # `mise run` exports CARGO_HOME/RUSTUP_HOME to the task. A nested `mise exec` then treats the
   # homes as explicit, misses the runner's external rustup and reinstalls Rust over the network.
   # Only the explicit `mise install` step may install tools (CI-IOS-MISE-RUST-REINSTALL).
