@@ -16,6 +16,7 @@ import { isTerminal } from "runtime/job_execution"
  * @typedef {{bookTitle?: string, bookAuthor?: string, language?: string, chapters: Array<{name: string, text: string}>}} InspectedBook
  * @typedef {object} SubmitRequest
  * @property {InspectedBook} document inspected by Rust (inspect_epub)
+ * @property {string} [bookId] source in the browser library, when known
  * @property {string} [chapters] "N" or "N-M", one-based and inclusive
  * @property {string} [language] omitted for "auto"
  * @property {TtsPreferences} [preferences] omitted to use the saved policy
@@ -75,6 +76,7 @@ export class ConversionClient {
     /** @type {ConversionJob} */
     const job = {
       document,
+      bookId: request.bookId,
       preferences,
       language,
       audio: new Map(),
@@ -153,6 +155,7 @@ export class ConversionClient {
     await this.repository.ensureRestored()
     return [ ...this.repository.all() ].map((job) => ({
       jobId: job.snapshot.jobId,
+      ...(job.bookId ? { bookId: job.bookId } : {}),
       state: job.snapshot.state,
       bookTitle: job.snapshot.bookTitle ?? "",
       fileName: "",

@@ -14,6 +14,7 @@ export const JOB_OBJECT_STORE = "jobs"
 /**
  * @typedef {object} StoredJob
  * @property {string} jobId
+ * @property {string} [bookId]
  * @property {any} snapshot
  * @property {any} document
  * @property {any} preferences
@@ -38,6 +39,7 @@ export const JOB_OBJECT_STORE = "jobs"
 function copyJob(job) {
   return {
     jobId: job.jobId,
+    ...(job.bookId ? { bookId: job.bookId } : {}),
     snapshot: structuredClone(job.snapshot),
     document: structuredClone(job.document),
     preferences: structuredClone(job.preferences),

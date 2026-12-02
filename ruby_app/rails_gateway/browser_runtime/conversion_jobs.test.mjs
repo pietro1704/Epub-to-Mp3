@@ -81,6 +81,33 @@ test("a range converts exactly the selected chapters with the immutable captured
   assert.equal((await client.getChapterManifest(jobId, 1)).chunks.length, 1)
 })
 
+test("download history keeps the queued book ID across reload and removes legacy jobs individually", async () => {
+  const { client, store } = fixture()
+  const workspace = new ConversionWorkspace({ client, pollIntervalMs: 1 })
+  // Titles can coincide across library books and conversions made before the ID was stored.
+  await workspace.submit([
+    { document: book(1), bookId: "library-book-a" },
+    { document: book(1), bookId: "library-book-b" },
+    { document: book(1), bookId: "library-book-a" },
+    { document: book(1) },
+    { document: book(1) },
+  ])
+
+  const reopened = fixture({ store }).client
+  const recent = await reopened.getRecentJobs()
+  assert.ok(recent.every((job) => job.hasOutputs))
+  assert.deepEqual(recent.map(({ jobId, bookId }) => [ jobId, bookId ]), [
+    [ "job-1", "library-book-a" ],
+    [ "job-2", "library-book-b" ],
+    [ "job-3", "library-book-a" ],
+    [ "job-4", undefined ],
+    [ "job-5", undefined ],
+  ])
+  await reopened.removeJob("job-4")
+  assert.deepEqual((await fixture({ store }).client.getRecentJobs()).map(({ jobId }) => jobId),
+    [ "job-1", "job-2", "job-3", "job-5" ])
+})
+
 test("invalid ranges, empty text and missing books are rejected before a job exists", async () => {
   const { client, calls } = fixture()
   for (const range of [ "0", "3-1", "9", "0-1" ]) await assert.rejects(client.submit({ document: book(2), chapters: range }), new RegExp(CHAPTER_RANGE_ERROR.replace(".", "\\.")))
