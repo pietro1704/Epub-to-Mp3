@@ -93,6 +93,7 @@ en:
     readerExitPopup: "Exit popup"
     readerChaptersTitle: "Chapters"
     readerFootnotesTitle: "Footnotes"
+    readerFootnotesEmpty: "No footnotes in this chapter."
     readerLoading: "Loading EPUB text…"
     readerUnavailable: "Could not load the book text. Please try again in a moment."
     readerRetryLoad: "Retry loading"
