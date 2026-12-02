@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.25.0] — 2026-12-02
+
+### Bug Fixes
+
+- Restore TOC download progress on reopen and share store in full-player fallback (#2236) ([fd1daf9](https://github.com/pietro1704/Epub-to-Mp3/commit/fd1daf97baad907ea3a58f42b44a6a31ce2ad57a))
+
+### CI
+
+- Bump jdx/mise-action from 5.3.0 to 5.4.0 in the actions group (#2230) ([446cec2](https://github.com/pietro1704/Epub-to-Mp3/commit/446cec2c53cc5e39dce66f80ea17c05dd77c43e6))
+
+### Chores
+
+- Bump version to 0.25.0 ([7475bfd](https://github.com/pietro1704/Epub-to-Mp3/commit/7475bfda330aa74fce8a59ca6ad678d3bff5015e))
+
+### Features
+
+- Model install states, terms accept/revoke and insufficient-space notice (#2235) ([8f00e95](https://github.com/pietro1704/Epub-to-Mp3/commit/8f00e956c8cfa872bd9a0f6de42a7d451f148b26))
+- Library context menu tags/cancel and live downloading state (#2238) ([0e8a9e8](https://github.com/pietro1704/Epub-to-Mp3/commit/0e8a9e81522b0ff721723f5f6218c604f2321bc8))
+- Player estimated remaining, chapter-of-N, open-reader and divergence strings (#2237) ([aad18db](https://github.com/pietro1704/Epub-to-Mp3/commit/aad18db1af5a3e997b5b9e98efc30dfb193e1e30))
+- Storage usage bar, temporary audio cleanup and full-storage alert (#2234) ([c192186](https://github.com/pietro1704/Epub-to-Mp3/commit/c192186097353537206edd8aa89bdbf693feb90b))
+- Bind chapterDownloads FFI and cover all shared golden contracts (#2232) ([fb11a2a](https://github.com/pietro1704/Epub-to-Mp3/commit/fb11a2af3e3cbb91c9f4d4867e59d87e3266b910))
+
+### Tests
+
+- AuditLargeTextLayoutTests on the Simulator (#2233) ([b7324c1](https://github.com/pietro1704/Epub-to-Mp3/commit/b7324c12ef6386242f4a1a02673521e81b2087dd))
+- ReaderBarPlayTransportTests on the Simulator (#2231) ([14bc1b4](https://github.com/pietro1704/Epub-to-Mp3/commit/14bc1b4c946ec69dd79742277ffd7f7ae0b89ebc))
+
 ## [0.24.0] — 2026-12-02
 
 ### Bug Fixes
@@ -36,7 +63,7 @@
 
 ### Chores
 
-- Bump version to 0.24.0 ([446c706](https://github.com/pietro1704/Epub-to-Mp3/commit/446c7069edda6bdde6a5e12085a63b97a8c04b57))
+- V0.24.0 (#2229) ([2df1d64](https://github.com/pietro1704/Epub-to-Mp3/commit/2df1d64c50baf731fa3ab9bcbc2bbf2a768808d6))
 
 ### Features
 
