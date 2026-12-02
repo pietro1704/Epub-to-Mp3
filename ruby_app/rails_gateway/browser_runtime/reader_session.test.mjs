@@ -371,3 +371,20 @@ test("play from here with follow paused still re-renders the highlight on the vi
   await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "Second segment." })
   assert.equal(requests.at(-1).audioText, "Second segment.")
 })
+
+test("the render request carries the open chapter's own highlights as [start, end] pairs (WEB-HIGHLIGHT-NOTES)", async () => {
+  const requests = []
+  const store = { list: chapter => chapter === "1" ? [ { id: "a", start: 2, end: 4 }, { id: "b", start: 7, end: 9 } ] : [ { id: "c", start: 0, end: 1 } ] }
+  const session = make({ highlights: () => store, render: async request => { requests.push(request); return layout } })
+  await session.open(book())
+  assert.deepEqual(requests.at(-1).highlights, [ [ 2, 4 ], [ 7, 9 ] ])
+  await session.selectChapter("2.1")
+  assert.deepEqual(requests.at(-1).highlights, [ [ 0, 1 ] ])
+})
+
+test("without a highlight store the request has no highlights", async () => {
+  const requests = []
+  const session = make({ render: async request => { requests.push(request); return layout } })
+  await session.open(book())
+  assert.deepEqual(requests.at(-1).highlights, [])
+})

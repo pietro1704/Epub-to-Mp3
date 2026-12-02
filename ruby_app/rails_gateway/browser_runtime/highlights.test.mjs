@@ -60,3 +60,15 @@ test("works without storage and ignores corrupt data", () => {
   assert.equal(highlights.list("0").length, 1)
   assert.equal(new Highlights(memory({ "epub-to-mp3:highlights:b": "{oops" }), "b").list("0").length, 0)
 })
+
+import { highlightFor } from "../app/javascript/runtime/highlights.js"
+
+// iPhone shows "Remove highlight" / "Add Note" for a selection inside a highlight, "Highlight" otherwise.
+test("a selection overlapping a highlight finds it, otherwise nothing", () => {
+  const list = [ { id: "a", start: 5, end: 12 }, { id: "b", start: 40, end: 52 } ]
+  assert.equal(highlightFor(list, { start: 6, end: 9 }).id, "a")
+  assert.equal(highlightFor(list, { start: 10, end: 20 }).id, "a")
+  assert.equal(highlightFor(list, { start: 12, end: 20 }), null)
+  assert.equal(highlightFor(list, { start: 0, end: 5 }), null)
+  assert.equal(highlightFor(list, null), null)
+})
