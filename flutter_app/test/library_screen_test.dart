@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
+import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_app/screens/library_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -248,6 +249,38 @@ void main() {
     // Bottom sheet with Edit Tags + Remove from library
     expect(find.text('Edit Tags'), findsOneWidget);
     expect(find.text('Remove from library'), findsOneWidget);
+  });
+
+  testWidgets('Download all pushes the converter and Back returns to Library', (
+    tester,
+  ) async {
+    final book = BookEntity(
+      id: 'abc123',
+      title: 'My EPUB',
+      filePath: '/tmp/my.epub',
+      displayFilename: 'my.epub',
+      addedAt: DateTime(2025, 6, 1),
+    );
+    await _pumpLibrary(
+      tester,
+      prefsData: {'library.books.v1': '[${book.encode()}]'},
+    );
+    await tester.longPress(find.text('My EPUB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download all'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(ConvertScreen), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ConvertScreen)),
+    );
+    expect(container.read(appDestinationProvider), AppDestination.library);
+
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(ConvertScreen), findsNothing);
+    expect(find.text('My EPUB'), findsOneWidget);
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
