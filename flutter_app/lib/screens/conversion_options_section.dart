@@ -87,17 +87,13 @@ class ConversionOptionsSection extends StatelessWidget {
             ],
             onChanged: (v) => onVoiceChanged(v ?? voice),
           ),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
+        TextFormField(
           initialValue: language,
-          decoration: InputDecoration(labelText: t.convertLanguage),
-          items: [
-            DropdownMenuItem(value: '', child: Text(t.ttsDetectLanguage)),
-            DropdownMenuItem(value: 'pt', child: Text(t.convertLanguagePortuguese)),
-            DropdownMenuItem(value: 'en', child: Text(t.convertLanguageEnglish)),
-            DropdownMenuItem(value: 'es', child: Text(t.convertLanguageSpanish)),
-          ],
-          onChanged: (v) => onLanguageChanged(v ?? language),
+          decoration: InputDecoration(labelText: t.convertLanguageOptional),
+          keyboardType: TextInputType.text,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
+          onChanged: (v) => onLanguageChanged(v.trim()),
         ),
         const SizedBox(height: 12),
         Text(

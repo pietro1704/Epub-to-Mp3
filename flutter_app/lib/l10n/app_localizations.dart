@@ -1702,6 +1702,12 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get convertLanguage;
 
+  /// No description provided for @convertLanguageOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Language code (e.g. en, pt) — optional'**
+  String get convertLanguageOptional;
+
   /// No description provided for @convertLanguagePortuguese.
   ///
   /// In en, this message translates to:
