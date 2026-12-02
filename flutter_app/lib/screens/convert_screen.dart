@@ -59,10 +59,18 @@ class ConversionRequest {
 typedef ConversionStarter = Future<String> Function(ConversionRequest request);
 
 class ConvertScreen extends ConsumerStatefulWidget {
-  const ConvertScreen({super.key, this.initialFilePath, this.startConversion});
+  const ConvertScreen({
+    super.key,
+    this.initialFilePath,
+    this.startConversion,
+    this.cancelConversion,
+  });
 
   final String? initialFilePath;
   final ConversionStarter? startConversion;
+
+  /// Cancels the job begun by [startConversion]; the embedded converters cancel their own job.
+  final Future<void> Function()? cancelConversion;
 
   @override
   ConsumerState<ConvertScreen> createState() => _ConvertScreenState();
@@ -82,6 +90,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   SilenceTrim? _silenceTrim;
   bool _submitting = false;
   String? _jobId;
+  bool _cancelling = false;
   String? _completedBookId;
   String? _completedPath;
   String? _error;
@@ -240,6 +249,21 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     _refreshSkippedPages();
   }
 
+  Future<void> _cancel() async {
+    if (!_submitting || _cancelling) return;
+    setState(() => _cancelling = true);
+    final output = _activeNativeOutputPath;
+    final android = _activeAndroidConverter;
+    final desktop = _activeDesktopConverter;
+    if (output != null && android != null) {
+      await android.cancelConversion(outputPath: output);
+    } else if (output != null && desktop != null) {
+      await desktop.cancelConversion(outputPath: output);
+    } else {
+      await widget.cancelConversion?.call();
+    }
+  }
+
   Future<void> _submit() async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
@@ -283,6 +307,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     final bookId = matchingBooks.isEmpty ? path : matchingBooks.first.id;
     setState(() {
       _submitting = true;
+      _cancelling = false;
       _error = null;
       _historyError = null;
       _jobId = null;
@@ -449,8 +474,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       setState(() {
-        _error = localizedConversionFailure(l10n, e);
+        _error = _cancelling ? null : localizedConversionFailure(l10n, e);
         _submitting = false;
+        _cancelling = false;
       });
     } finally {
       _voicePoll?.cancel();
@@ -560,6 +586,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             icon: const Icon(Icons.play_arrow),
             label: Text(t.convertStart),
           ),
+          if (_submitting)
+            OutlinedButton(
+              onPressed: _cancelling ? null : _cancel,
+              child: Text(t.cancel),
+            ),
         ],
       ),
     );
