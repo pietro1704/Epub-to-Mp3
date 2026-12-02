@@ -57,6 +57,7 @@ class ConversionOptionsSection extends StatelessWidget {
             ),
             DropdownMenuItem(value: 'piper', child: Text(t.ttsAutomaticPiper)),
             DropdownMenuItem(value: 'edge', child: Text(t.ttsEdgeOnline)),
+            DropdownMenuItem(value: 'system', child: Text(t.ttsSystemOffline)),
           ],
           onChanged: (v) => onEngineChanged(v ?? engine),
         ),
