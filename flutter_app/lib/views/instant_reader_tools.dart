@@ -104,10 +104,12 @@ extension _InstantReaderTools on _InstantReaderViewState {
     ];
   }
 
-  /// Every tool not already in the bar, plus Add bookmark.
+  /// The compact menu keeps all tools. Wide layouts only list the overflow.
   List<ReaderMenuEntry> _menuEntries(Chapter chapter, double barWidth) {
     final t = AppLocalizations.of(context)!;
-    final shown = _barTools(chapter, barWidth).toSet();
+    final shown = _showsEveryTool
+        ? _barTools(chapter, barWidth).toSet()
+        : const <ReaderTool>{};
     return [
       for (final tool in ReaderTool.values)
         if (!shown.contains(tool) && _toolApplies(tool, chapter))

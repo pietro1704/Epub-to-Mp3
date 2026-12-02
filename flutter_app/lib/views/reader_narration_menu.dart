@@ -195,8 +195,8 @@ class ReaderMenuEntry {
   final ReaderTool? tool;
 }
 
-/// Reader overflow menu ("More"): the reader tools that are not the recent
-/// one, then the narration models with the active one marked. A different
+/// Reader overflow menu ("More"): reader tools followed by narration models
+/// with the active one marked. A different
 /// model is saved before [onChanged] runs; choosing the active model does
 /// nothing.
 const Object _openModels = 'open-models';
