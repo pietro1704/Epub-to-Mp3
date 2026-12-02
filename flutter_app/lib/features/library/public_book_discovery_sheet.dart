@@ -27,6 +27,7 @@ class PublicBookDiscoverySheet extends StatefulWidget {
 class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
   String _query = '';
   PublicBook? _downloading;
+  BookEntity? _imported;
   String? _errorMessage;
 
   int _attempt = 0;
@@ -45,10 +46,11 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
     setState(() {
       _downloading = book;
       _errorMessage = null;
+      _imported = null;
     });
     try {
       final imported = await widget.onDownload(book);
-      if (mounted && attempt == _attempt) Navigator.pop(context, imported);
+      if (mounted && attempt == _attempt) setState(() => _imported = imported);
     } on Exception {
       if (mounted && attempt == _attempt) {
         setState(() {
@@ -132,6 +134,17 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                   ),
                 ),
               ),
+              if (_imported case final imported?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, imported),
+                    child: Text(t.openBook),
+                  ),
+                ),
               if (_errorMessage case final message?)
                 Padding(
                   padding: const EdgeInsets.symmetric(

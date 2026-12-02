@@ -424,6 +424,12 @@ abstract class AppLocalizations {
   /// **'Add a book'**
   String get addBook;
 
+  /// No description provided for @openBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Open book'**
+  String get openBook;
+
   /// No description provided for @importBookFile.
   ///
   /// In en, this message translates to:
