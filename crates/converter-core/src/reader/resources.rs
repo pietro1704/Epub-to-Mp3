@@ -2,8 +2,8 @@
 //! second bounded budget. Each half is 32 MiB, so total decompression is 64 MiB.
 mod raster;
 use super::{
-    bounded, css, markup, ChapterAnchor, ReaderBook, ReaderError, Result, SourceChapter,
-    MAX_CHAPTER_BYTES, MAX_CSS_BYTES, MAX_EPUB_BYTES, MAX_OUTPUT_BYTES,
+    bounded, css, markup, ChapterAnchor, ReaderBook, ReaderError, ReaderFootnote, Result,
+    SourceChapter, MAX_CHAPTER_BYTES, MAX_CSS_BYTES, MAX_EPUB_BYTES, MAX_OUTPUT_BYTES,
 };
 use crate::epub::{parse_epub_for_reader, EpubReadLimits};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -140,6 +140,14 @@ pub(super) fn inspect(bytes: &[u8]) -> Result<ReaderBook> {
             html,
             css: stylesheet,
             anchors,
+            footnotes: chapter
+                .footnotes
+                .into_iter()
+                .map(|note| ReaderFootnote {
+                    number: note.number,
+                    text: note.text,
+                })
+                .collect(),
         });
     }
     Ok(ReaderBook {

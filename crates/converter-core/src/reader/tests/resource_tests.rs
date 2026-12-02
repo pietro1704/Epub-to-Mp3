@@ -383,3 +383,37 @@ fn headings_of_a_single_file_become_reader_anchors_for_the_generated_contents() 
     };
     assert!(rest(1).trim_start().starts_with("Segundo"), "{:?}", rest(1));
 }
+
+#[test]
+fn chapters_carry_the_footnotes_the_iphone_reader_lists() {
+    let first = r##"<html><body><h1>One</h1><p>Claim<a href="#note1">1</a> and<a href="notes.xhtml#n2">2</a>.</p>
+        <aside id="note1"><p>The   source
+        is cited.</p></aside></body></html>"##;
+    let notes = r##"<html><body><ol><li id="n2">Second note.</li></ol></body></html>"##;
+    let second = "<html><body><h1>Two</h1><p>No notes here.</p></body></html>";
+    let bytes = book(
+        &[
+            ("first.xhtml", first),
+            ("second.xhtml", second),
+            ("notes.xhtml", notes),
+        ],
+        None,
+        &[],
+    );
+    let reader = resources::inspect(&bytes).unwrap();
+    let notes_of = |chapter: &SourceChapter| -> Vec<(Option<String>, String)> {
+        chapter
+            .footnotes
+            .iter()
+            .map(|n| (n.number.clone(), n.text.clone()))
+            .collect()
+    };
+    assert_eq!(
+        notes_of(&reader.chapters[0]),
+        vec![
+            (Some("1".into()), "The source is cited.".into()),
+            (Some("2".into()), "Second note.".into())
+        ]
+    );
+    assert!(reader.chapters[1].footnotes.is_empty());
+}
