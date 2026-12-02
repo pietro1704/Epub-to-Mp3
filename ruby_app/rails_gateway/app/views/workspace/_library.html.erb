@@ -5,6 +5,9 @@
   <p role="alert" hidden data-library-target="error"></p>
   <input type="search" aria-label="<%= t('library.search') %>" placeholder="<%= t('library.search') %>" data-library-target="search" data-action="input->library#render">
   <select aria-label="<%= t('library.sort') %>" data-library-target="sort" data-action="change->library#render"></select>
+  <select aria-label="<%= t('library.tags') %>" data-library-target="tag" data-action="change->library#render" hidden>
+    <option value=""><%= t("library.allBooks") %></option>
+  </select>
   <div data-library-target="empty">
     <p data-library-target="emptyLibrary"><%= t("library.empty") %></p>
     <p data-library-target="noResults" hidden><%= t("library.noResults") %></p>
