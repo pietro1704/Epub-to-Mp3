@@ -2307,6 +2307,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to the audio'**
   String get playerDivergenceReturn;
+
+  /// No description provided for @modelStateNotInspected.
+  ///
+  /// In en, this message translates to:
+  /// **'Status not checked'**
+  String get modelStateNotInspected;
+
+  /// No description provided for @modelStateNotInstallable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installable'**
+  String get modelStateNotInstallable;
+
+  /// No description provided for @modelStateNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get modelStateNotInstalled;
+
+  /// No description provided for @modelStateCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation corrupted'**
+  String get modelStateCorrupted;
+
+  /// No description provided for @modelStateUpdateRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get modelStateUpdateRequired;
+
+  /// No description provided for @modelStateInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get modelStateInstalled;
+
+  /// No description provided for @modelStateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get modelStateReady;
+
+  /// No description provided for @modelStateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime unavailable'**
+  String get modelStateUnavailable;
+
+  /// No description provided for @modelInstallDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get modelInstallDownloadFailed;
+
+  /// No description provided for @modelInstallVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded model could not be verified'**
+  String get modelInstallVerificationFailed;
+
+  /// No description provided for @modelInstallInsufficientSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space: {required} required, {available} available'**
+  String modelInstallInsufficientSpace(String required, String available);
+
+  /// No description provided for @modelInstallTermsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the current model terms before installation.'**
+  String get modelInstallTermsRequired;
+
+  /// No description provided for @modelTermsAcceptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept model terms'**
+  String get modelTermsAcceptTitle;
+
+  /// No description provided for @modelTermsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept terms'**
+  String get modelTermsAccept;
+
+  /// No description provided for @modelActionRevokeTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke terms acceptance'**
+  String get modelActionRevokeTerms;
 }
 
 class _AppLocalizationsDelegate
