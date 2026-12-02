@@ -335,6 +335,7 @@ final class TocScreenController: UITableViewController {
 
     private func reloadDownloadState() {
         configureMoreMenu()
+        guard isViewLoaded else { return }
         if let visibleRows = tableView.indexPathsForVisibleRows, !visibleRows.isEmpty {
             tableView.reconfigureRows(at: visibleRows)
         }

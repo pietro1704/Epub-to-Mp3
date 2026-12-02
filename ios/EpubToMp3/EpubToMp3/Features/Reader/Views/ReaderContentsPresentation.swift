@@ -134,7 +134,7 @@ final class ReaderContentsPresentation {
                           readingIndex: Int?, renaming: ContentsRenaming? = nil, canSelectChapter: @escaping (Int) -> Bool = { _ in true },
                           onSelect: @escaping (Int) -> Void,
                           onSelectHeading: ((Int, EbookFulltext.HeadingAnchor) -> Void)? = nil) -> UINavigationController {
-        let downloads = ReaderChapterDownloads(book: book, library: library, settings: settings, snapshot: snapshot)
+        let downloads = ReaderChapterDownloads.shared(book: book, library: library, settings: settings, snapshot: snapshot)
         let downloadEnabled = book.fileType.supportsAudioConversion
         let scopedSnapshot = snapshot.flatMap {
             $0.jobId == "embedded-\(book.id)" ? $0 : nil
@@ -154,20 +154,16 @@ final class ReaderContentsPresentation {
             canSelectChapter: canSelectChapter)
         controller.renaming = renaming
         controller.onJumpToHeading = onSelectHeading
-        downloads.onBusyChange = { [weak controller, weak downloads] _ in
-            controller?.navigationItem.prompt = downloads?.statusText
-        }
-        downloads.onProgressChange = { [weak controller, weak downloads] in
-            guard let downloads else { return }
-            controller?.navigationItem.prompt = downloads.statusText
-            controller?.showDownloadStates(downloads.chapterStates)
-        }
-        downloads.onError = { [weak controller] title, message in
+        downloads.observe(owner: controller, onChange: { [weak controller, weak downloads] in
+            guard let controller, let downloads else { return }
+            controller.navigationItem.prompt = downloads.statusText
+            controller.showDownloadStates(downloads.chapterStates)
+        }, onError: { [weak controller] title, message in
             guard let controller, controller.viewIfLoaded?.window != nil else { return }
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: L10n.string("player.close"), style: .default))
             controller.present(alert, animated: true)
-        }
+        })
         let navigationController = UINavigationController(rootViewController: controller)
         navigationController.modalPresentationStyle = .pageSheet
         if let sheet = navigationController.sheetPresentationController {
