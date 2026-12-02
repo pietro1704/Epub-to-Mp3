@@ -481,7 +481,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
           OutlinedButton.icon(
             onPressed: _pickFile,
             icon: const Icon(Icons.attach_file),
-            label: Text(_filePath == null ? t.convertChooseFile : _filePath!),
+            label: Text(
+              _filePath == null
+                  ? t.convertChooseFile
+                  : _filePath!.split(RegExp(r'[\\/]')).last,
+            ),
           ),
           ValueListenableBuilder<({int page, int total})?>(
             valueListenable: pdfOcrProgress,
