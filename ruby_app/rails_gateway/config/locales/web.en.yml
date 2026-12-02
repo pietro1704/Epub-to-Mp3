@@ -223,3 +223,15 @@ en:
     durationSeconds: "%{value}s"
   layout:
     closeNotification: Close notification
+  library:
+    title: "Library"
+    search: "Search books"
+    sort: "Sort"
+    empty: "No books yet."
+    menu: "Book actions"
+    open: "Open"
+    remove: "Remove"
+    sortLastPlayed: "Last played"
+    sortLastOpened: "Last opened"
+    sortTitle: "Title"
+    sortDateAdded: "Date added"

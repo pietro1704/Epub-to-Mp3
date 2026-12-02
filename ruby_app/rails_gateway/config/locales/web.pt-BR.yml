@@ -223,3 +223,15 @@ pt-BR:
     durationSeconds: "%{value}s"
   layout:
     closeNotification: Fechar notificação
+  library:
+    title: "Biblioteca"
+    search: "Buscar livros"
+    sort: "Ordenar"
+    empty: "Nenhum livro ainda."
+    menu: "Ações do livro"
+    open: "Abrir"
+    remove: "Remover"
+    sortLastPlayed: "Última reprodução"
+    sortLastOpened: "Última abertura"
+    sortTitle: "Título"
+    sortDateAdded: "Data de adição"
