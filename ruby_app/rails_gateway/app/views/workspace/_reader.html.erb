@@ -51,6 +51,11 @@
         <button type="button" data-action="reader#listenPage"><%= t('status.readerListenFromPage') %></button>
         <button type="button" data-action="reader#listen"><%= t('status.readerListenFromChapter') %></button>
         <button type="button" data-reader-target="word" data-action="reader#playWord" hidden><%= t('status.readerPlayFromHere') %></button>
+        <div data-reader-target="highlightTools" hidden>
+          <button type="button" data-reader-target="highlightButton" data-action="reader#highlight"><%= t('status.readerHighlight') %></button>
+          <button type="button" data-reader-target="removeHighlightButton" data-action="reader#removeHighlight" hidden><%= t('status.readerRemoveHighlight') %></button>
+          <button type="button" data-reader-target="noteButton" data-placeholder="<%= t('status.readerNotePlaceholder') %>" data-action="reader#addNote" hidden><%= t('status.readerAddNote') %></button>
+        </div>
         <span data-reader-target="choice" hidden>
           <button type="button" data-action="reader#playHere"><%= t('status.readerPlayFromPage') %></button>
           <button type="button" data-action="reader#continueAudio"><%= t('status.readerContinueAudio') %></button>

@@ -4,6 +4,9 @@ import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
 import { selectionTarget } from "runtime/epub_selection"
 import { chapterFootnotes } from "runtime/chapter_footnotes"
+import { chapterRange } from "runtime/highlight_range"
+import { highlightFor } from "runtime/highlights"
+import { highlightsFor } from "runtime/workspace_store"
 import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt } from "runtime/pdf_view"
 
@@ -17,7 +20,7 @@ export default class extends Controller {
     "inline", "dialog", "content", "title", "author", "chapters", "chapterRow", "chapterName",
     "loading", "error", "errorDetail", "empty", "article", "host", "previous", "next", "pageLabel",
     "skippedPages", "linkNotice", "linkPreview", "linkPreviewTitle", "linkPreviewText", "search", "matches", "previousMatch", "nextMatch", "preference", "popup", "exitPopup", "follow", "choice", "pdf", "pdfUnavailable",
-    "ocr", "ocrStatus", "ocrStart", "word", "footnotes", "footnoteList", "footnoteEmpty", "listenBusy", "listenPreparing",
+    "ocr", "ocrStatus", "ocrStart", "word", "footnotes", "footnoteList", "footnoteEmpty", "highlightTools", "highlightButton", "removeHighlightButton", "noteButton", "listenBusy", "listenPreparing",
   ]
   static values = { page: String, matches: String, following: String, manual: String, stylesheet: String, pdfWorker: String,
     ocrOffer: String, ocrDownload: String, ocrRecognize: String, ocrInstalling: String,
@@ -81,7 +84,7 @@ export default class extends Controller {
     this.wordTarget.hidden = !this.wordDetail
   }
   // Selecting text in a book page offers to play from the selected words.
-  textSelected() {
+  textSelected(event) {
     const root = this.hostTarget.shadowRoot
     const selection = (root?.getSelection ?? document.getSelection).call(root?.getSelection ? root : document)
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null
@@ -93,10 +96,47 @@ export default class extends Controller {
       lead.selectNodeContents(root)
       lead.setEnd(range.startContainer, range.startOffset)
       const target = selectionTarget(chapter.text, { before: lead.toString(), selected: selection.toString() })
+      this.selectionLead = lead.toString()
       this.wordDetail = target && { chapterIndex, ...target }
       this.wordBook = bookId
     }
     this.wordTarget.hidden = !this.wordDetail
+    this.updateHighlightTools(chapter, range && !selection.isCollapsed ? chapterRange(chapter?.text ?? "", { before: this.selectionLead ?? "", selected: selection.toString() }) : null, event)
+  }
+
+  // iPhone: a selection offers Highlight; a highlight (selected or tapped) offers Remove highlight and Add Note.
+  updateHighlightTools(chapter, range, event) {
+    this.selectedRange = range
+    const { bookId, chapterIndex } = readerSession.state
+    const list = chapter ? highlightsFor(bookId).list(String(chapterIndex)) : []
+    const tapped = event?.composedPath?.()[0]?.closest?.("[data-reader-highlight]")
+    this.activeHighlight = tapped ? list[Number(tapped.dataset.readerHighlight)] ?? null : highlightFor(list, range)
+    this.highlightToolsTarget.hidden = !(range || this.activeHighlight)
+    this.highlightButtonTarget.hidden = Boolean(this.activeHighlight) || !range
+    this.removeHighlightButtonTarget.hidden = !this.activeHighlight
+    this.noteButtonTarget.hidden = !this.activeHighlight
+    this.noteButtonTarget.title = this.activeHighlight?.note ?? ""
+  }
+
+  highlight() {
+    const { bookId, chapterIndex } = readerSession.state
+    if (!this.selectedRange) return
+    highlightsFor(bookId).add(String(chapterIndex), this.selectedRange.start, this.selectedRange.end)
+    this.highlightToolsTarget.hidden = true
+    readerSession.refresh()
+  }
+  removeHighlight() {
+    if (!this.activeHighlight) return
+    highlightsFor(readerSession.state.bookId).remove(this.activeHighlight.id)
+    this.highlightToolsTarget.hidden = true
+    readerSession.refresh()
+  }
+  addNote() {
+    if (!this.activeHighlight) return
+    const note = window.prompt(this.noteButtonTarget.dataset.placeholder, this.activeHighlight.note ?? "")
+    if (note === null) return
+    highlightsFor(readerSession.state.bookId).setNote(this.activeHighlight.id, note)
+    this.noteButtonTarget.title = note.trim()
   }
   playWord() {
     this.wordTarget.hidden = true

@@ -44,3 +44,7 @@ export class Highlights {
     try { this.storage?.setItem(this.key, JSON.stringify(this.items)) } catch { /* Highlights stay in memory. */ }
   }
 }
+
+/** The highlight a selection overlaps (the first), or null: it decides Remove/Note versus Highlight. */
+export const highlightFor = (list, range) =>
+  range ? list.find(item => item.start < range.end && range.start < item.end) ?? null : null

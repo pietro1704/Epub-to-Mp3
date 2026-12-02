@@ -15,4 +15,5 @@ th, td { border: 1px solid var(--reader-border); padding: 0.3rem; }
 a { color: inherit; }
 [data-reader-search] { background: #f9e68b; color: #241c00; }
 [data-reader-audio] { background: #a9dfc4; color: #102b1c; }
+[data-reader-highlight] { background: #ffd8a8; color: #2b1700; cursor: pointer; }
 .is-current-search { outline: 2px solid currentColor; outline-offset: 1px; }

@@ -6,7 +6,8 @@ import { PdfListening, firstPage } from "runtime/pdf_listening"
  * Module singleton ownership keeps this state alive across Turbo navigation.
  */
 export class ReaderSession {
-  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency, ocr }) {
+  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency, ocr, highlights }) {
+    this.highlightStore = highlights
     this.ocr = ocr
     /** Page number to recognised text for the scanned pages of the open PDF. */
     this.recognised = new Map()
@@ -495,6 +496,7 @@ export class ReaderSession {
     return {
       version: 1, html: chapter.html, css: chapter.css, text: chapter.text,
       preferences: this.state.preferences, searchText: this.state.query,
+      highlights: (this.highlightStore?.(this.state.bookId)?.list(String(chapter.index)) ?? []).map(({ start, end }) => [ start, end ]),
       audioText: this.playback?.chapterIndex === chapter.index ? this.playback.segmentText ?? "" : "",
       audioSentence: this.playback?.chapterIndex === chapter.index ? this.playback.sentence : undefined,
     }

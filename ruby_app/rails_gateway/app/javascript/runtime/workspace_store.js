@@ -1,5 +1,6 @@
 import { BookQueue } from "runtime/book_queue"
 import { loadConverterRuntime } from "runtime/converter_runtime"
+import { Highlights } from "runtime/highlights"
 import { ReaderSession } from "runtime/reader_session"
 import { inspectReaderBook, renderReaderChapter } from "runtime/reader_runtime"
 import { loadReaderPreferences, saveReaderPreferences } from "runtime/reader_preferences"
@@ -36,7 +37,14 @@ export const bookQueue = new BookQueue(inspectBook)
 // Access to localStorage itself can throw in restricted browser contexts.
 let pageStorage
 try { pageStorage = window.localStorage } catch { /* Preferences stay in memory. */ }
+const highlightStores = new Map()
+/** The reader's own highlights for a book, one shared store per book. */
+export function highlightsFor(bookId) {
+  if (!highlightStores.has(bookId)) highlightStores.set(bookId, new Highlights(pageStorage, bookId))
+  return highlightStores.get(bookId)
+}
 export const readerSession = new ReaderSession({
+  highlights: highlightsFor,
   inspect: inspectReaderBook, inspectPdf: inspectPdfBook, render: renderReaderChapter,
   preferences: loadReaderPreferences(pageStorage),
   savePreferences: (preferences) => saveReaderPreferences(pageStorage, preferences),
