@@ -234,6 +234,8 @@ en:
     search: "Search books"
     sort: "Sort"
     empty: "No books yet."
+    noResults: "No matching books."
+    addBook: "Add a book"
     menu: "Book actions"
     open: "Open"
     remove: "Remove"

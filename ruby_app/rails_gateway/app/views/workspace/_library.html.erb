@@ -5,7 +5,11 @@
   <p role="alert" hidden data-library-target="error"></p>
   <input type="search" aria-label="<%= t('library.search') %>" placeholder="<%= t('library.search') %>" data-library-target="search" data-action="input->library#render">
   <select aria-label="<%= t('library.sort') %>" data-library-target="sort" data-action="change->library#render"></select>
-  <p data-library-target="empty"><%= t("library.empty") %></p>
+  <div data-library-target="empty">
+    <p data-library-target="emptyLibrary"><%= t("library.empty") %></p>
+    <p data-library-target="noResults" hidden><%= t("library.noResults") %></p>
+    <button type="button" data-action="library#chooseBook"><%= t("library.addBook") %></button>
+  </div>
   <ul data-library-target="list" aria-live="polite"></ul>
   <template data-library-target="row">
     <li>
