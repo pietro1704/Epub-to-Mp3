@@ -114,6 +114,7 @@ pt-BR:
     searchPrev: "Ocorrência anterior"
     searchNext: "Próxima ocorrência"
     readerFollowAudioLabel: "Seguir áudio"
+    readerAutoScrollLabel: "Rolagem automática"
     readerListenFromPage: "Ouvir desta página"
     readerListenPreparing: "Convertendo este livro para ouvir daqui. O áudio começa quando este trecho estiver pronto."
     readerListenBusy: "Outra conversão está usando a fila. Conclua ou cancele-a e peça para ouvir de novo."

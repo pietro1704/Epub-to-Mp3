@@ -204,6 +204,29 @@ class ReaderSystemTest < ApplicationSystemTestCase
     assert_selector "[data-reader-target=follow]", text: "Manual reading"
   end
 
+  test "the narration setting controls automatic reader movement and persists" do
+    open_contract_book
+    within("#narration-policy") do
+      assert_field "Auto-scroll", checked: true
+      uncheck "Auto-scroll"
+    end
+    within(".reader") { assert_field "Follow audio", checked: false }
+    send_playback("1", "narrated words")
+    assert_includes reader_text, "Olá"
+
+    within("#narration-policy") { check "Auto-scroll" }
+    within(".reader") { assert_field "Follow audio", checked: true }
+    assert_reader_ready
+    assert_includes reader_text, "Final narrated words"
+
+    within(".reader") { uncheck "Follow audio" }
+    within("#narration-policy") { assert_field "Auto-scroll", checked: false }
+    page.execute_script("document.getElementById('narration-policy').form.reset()")
+    within("#narration-policy") { assert_field "Auto-scroll", checked: false }
+    visit root_path
+    within("#narration-policy") { assert_field "Auto-scroll", checked: false }
+  end
+
   test "listening from a page asks only when the highlighted audio is on another page" do
     open_contract_book
     uncheck "Follow audio"

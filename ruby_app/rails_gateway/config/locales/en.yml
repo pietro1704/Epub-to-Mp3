@@ -114,6 +114,7 @@ en:
     searchPrev: "Previous match"
     searchNext: "Next match"
     readerFollowAudioLabel: "Follow audio"
+    readerAutoScrollLabel: "Auto-scroll"
     readerListenFromPage: "Listen from this page"
     readerListenPreparing: "Converting this book so you can listen from here. The audio starts when this part is ready."
     readerListenBusy: "Another conversion is using the queue. Finish or cancel it, then ask to listen again."
