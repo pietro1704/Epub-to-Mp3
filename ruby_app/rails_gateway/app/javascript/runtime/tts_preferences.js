@@ -85,6 +85,7 @@ export function effectiveTtsPreferences(saved, override, useSecondary = false) {
   ) ? saved.secondary : null
   return structuredClone(override ? {
     ...(secondary && saved.policy_version !== undefined ? { policy_version: saved.policy_version } : {}),
+    ...(footnoteNarration(saved) === "skip" ? { footnote_narration: "skip" } : {}),
     primary: override,
     secondary,
     allow_online_fallback: (secondary !== null || override.engine === "edge") && saved.allow_online_fallback,
@@ -105,4 +106,13 @@ export function preferencesForLanguage(preferences, language) {
   if (!primary) return base
   const same = base.secondary?.engine === primary.engine && (base.secondary.model_id ?? null) === (primary.model_id ?? null)
   return { ...base, primary, secondary: same ? null : base.secondary }
+}
+
+// iPhone settings.footnoteNarration: "inline" reads each note where it is referenced (the default, so it
+// is not written out); "skip" leaves the note bodies out of the narration.
+export const FOOTNOTE_NARRATIONS = [ "inline", "skip" ]
+export const footnoteNarration = preferences => preferences?.footnote_narration === "skip" ? "skip" : "inline"
+export function withFootnoteNarration(preferences, mode) {
+  const { footnote_narration: _previous, ...rest } = preferences
+  return mode === "skip" ? { ...rest, footnote_narration: "skip" } : rest
 }

@@ -2,12 +2,12 @@ import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
 import { installedModel } from "runtime/model_installation"
 import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
-import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, preferencesForLanguage, saveTtsPreferences, system } from "runtime/tts_preferences"
+import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, preferencesForLanguage, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
 
 export default class extends Controller {
-  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error" ]
+  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error", "footnotes" ]
   static values = { strings: Object }
 
   async connect() {
@@ -86,6 +86,10 @@ export default class extends Controller {
     } else if (control === this.secondaryTarget) {
       next.primary = availableTtsPreferences(this.preferences, this.installedManual).primary
       next.secondary = control.value === "system" ? system : this.models.find(choice => key(choice) === control.value) ?? null
+    } else if (control === this.footnotesTarget) {
+      Object.assign(next, withFootnoteNarration(this.preferences, control.checked ? "inline" : "skip"))
+      if (!control.checked) next.footnote_narration = "skip"
+      else delete next.footnote_narration
     } else {
       if (![ this.manualTarget, this.inheritTarget, this.reserveTarget ].includes(control)) return
       if (control === this.manualTarget) this.manual = this.primaryChoices.find(choice => key(choice) === control.value)
@@ -130,6 +134,7 @@ export default class extends Controller {
     this.choices(this.primaryTarget, [ primary, ...this.primaryChoices ], primary)
     this.choices(this.secondaryTarget, [ null, system, secondary, ...this.models ].filter(choice => key(choice) !== key(primary)), secondary)
     this.choices(this.manualTarget, this.primaryChoices, this.manual)
+    this.footnotesTarget.checked = footnoteNarration(this.preferences) === "inline"
     const inherited = this.inheritTarget.checked
     this.overrideTarget.hidden = inherited
     this.reserveTarget.disabled = !secondary || key(secondary) === key(this.manual)

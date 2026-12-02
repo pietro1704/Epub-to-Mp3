@@ -46,6 +46,8 @@ pt-BR:
       secondary: Voz secundária
       none: Nenhuma
       inherit: Usar preferências
+      footnoteNarration: "Ler as notas de rodapé no texto"
+      footnoteNarrationDescription: 'Cada nota é lida onde é citada, entre marcadores "Nota N". Desative para pular as notas.'
       reserve: Permitir secundário nesta conversão
       downloads: Downloads de modelos
       downloadModel: Modelo para baixar
