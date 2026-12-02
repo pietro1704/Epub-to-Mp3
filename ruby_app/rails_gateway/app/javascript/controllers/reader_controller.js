@@ -2,6 +2,7 @@ import { audioRevealer } from "runtime/audio_reveal"
 import { Controller } from "@hotwired/stimulus"
 import { readerSession } from "runtime/workspace_store"
 import { readerPreferences } from "runtime/reader_preferences"
+import { selectionTarget } from "runtime/epub_selection"
 import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { renderPdf, visiblePdfPages, paintPdfPassage, revealPdfPage, pdfTextAt } from "runtime/pdf_view"
 
@@ -76,6 +77,24 @@ export default class extends Controller {
     const touched = pdfTextAt(event.clientX, event.clientY)
     this.wordDetail = touched && readerSession.pdfWordTarget(touched.page, touched.item, touched.offset)
     this.wordBook = readerSession.state.bookId
+    this.wordTarget.hidden = !this.wordDetail
+  }
+  // Selecting text in a book page offers to play from the selected words.
+  textSelected() {
+    const root = this.hostTarget.shadowRoot
+    const selection = (root?.getSelection ?? document.getSelection).call(root?.getSelection ? root : document)
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+    const { bookId, chapterIndex, chapters } = readerSession.state
+    const chapter = chapters.find(entry => entry.index === chapterIndex)
+    this.wordDetail = null
+    if (range && !selection.isCollapsed && chapter && root?.contains(range.startContainer)) {
+      const lead = document.createRange()
+      lead.selectNodeContents(root)
+      lead.setEnd(range.startContainer, range.startOffset)
+      const target = selectionTarget(chapter.text, { before: lead.toString(), selected: selection.toString() })
+      this.wordDetail = target && { chapterIndex, ...target }
+      this.wordBook = bookId
+    }
     this.wordTarget.hidden = !this.wordDetail
   }
   playWord() {
