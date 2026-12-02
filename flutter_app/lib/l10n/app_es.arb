@@ -314,6 +314,7 @@
   "convertEngine": "Motor",
   "convertVoice": "Voz",
   "convertLanguage": "Idioma",
+  "convertLanguageOptional": "Código de idioma (p. ej. en, pt) — opcional",
   "convertLanguagePortuguese": "Portugués",
   "convertLanguageEnglish": "Inglés",
   "convertLanguageSpanish": "Español",

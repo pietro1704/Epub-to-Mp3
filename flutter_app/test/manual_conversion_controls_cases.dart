@@ -124,7 +124,7 @@ void registerManualConversionControlsCases() {
     expect(find.text('Engine'), findsOneWidget);
     expect(find.text('Use audio preferences'), findsOneWidget);
     expect(find.text('Voice'), findsNothing);
-    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Language code (e.g. en, pt) — optional'), findsOneWidget);
     expect(find.text('Chapter range'), findsOneWidget);
     expect(find.text('Options'), findsOneWidget);
     expect(find.text('Start conversion'), findsOneWidget);

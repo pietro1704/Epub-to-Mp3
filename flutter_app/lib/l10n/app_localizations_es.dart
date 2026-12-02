@@ -929,6 +929,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get convertLanguage => 'Idioma';
 
   @override
+  String get convertLanguageOptional =>
+      'Código de idioma (p. ej. en, pt) — opcional';
+
+  @override
   String get convertLanguagePortuguese => 'Portugués';
 
   @override
