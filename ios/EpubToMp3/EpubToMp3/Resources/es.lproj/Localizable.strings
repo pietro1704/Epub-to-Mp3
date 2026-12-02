@@ -195,6 +195,7 @@
 "player.error.emptySegmentData" = "Un fragmento de audio llegó vacío. La reproducción continuará en el siguiente fragmento.";
 "player.error.segmentWriteFailed" = "No se pudo guardar un fragmento de audio en disco. Libera espacio e inténtalo de nuevo.";
 "player.error.missingSnapshot" = "Ningún libro cargado en el reproductor. Abre un libro primero.";
+"player.error.itemFailed" = "No se pudo reproducir el audio de esta parte. Inténtalo de nuevo o salta al siguiente capítulo.";
 
 /* PlayerReaderView toolbar */
 "player.toc" = "Índice";

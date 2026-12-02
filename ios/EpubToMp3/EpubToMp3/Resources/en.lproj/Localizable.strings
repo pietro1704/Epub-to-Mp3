@@ -198,6 +198,7 @@
 "player.error.emptySegmentData" = "A streaming audio segment arrived empty. Playback will continue with the next segment.";
 "player.error.segmentWriteFailed" = "Couldn't save a streaming audio segment to disk. Free up some space and try again.";
 "player.error.missingSnapshot" = "The player has no book loaded. Open a book first.";
+"player.error.itemFailed" = "The audio for this part could not be played. Try again, or skip to the next chapter.";
 
 /* PlayerReaderView toolbar */
 "player.toc" = "Table of contents";

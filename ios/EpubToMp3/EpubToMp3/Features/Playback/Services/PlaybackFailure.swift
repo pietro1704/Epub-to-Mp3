@@ -15,6 +15,7 @@ enum PlaybackFailure: LocalizedError, Equatable, Identifiable {
     case emptySegmentData
     case segmentWriteFailed
     case missingSnapshot
+    case itemFailed
 
     var id: String {
         switch self {
@@ -22,6 +23,7 @@ enum PlaybackFailure: LocalizedError, Equatable, Identifiable {
         case .emptySegmentData: return "emptySegmentData"
         case .segmentWriteFailed: return "segmentWriteFailed"
         case .missingSnapshot: return "missingSnapshot"
+        case .itemFailed: return "itemFailed"
         }
     }
 
@@ -41,6 +43,8 @@ enum PlaybackFailure: LocalizedError, Equatable, Identifiable {
             return L10n.string("player.error.segmentWriteFailed")
         case .missingSnapshot:
             return L10n.string("player.error.missingSnapshot")
+        case .itemFailed:
+            return L10n.string("player.error.itemFailed")
         }
     }
 }
