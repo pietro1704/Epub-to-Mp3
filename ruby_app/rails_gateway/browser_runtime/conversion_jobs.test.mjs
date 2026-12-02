@@ -246,6 +246,39 @@ test("cancel during synthesis stops within one segment and remove deletes the jo
   assert.deepEqual(await store.list(), [])
 })
 
+test("guarded deletion of an interrupted job prevents resume and listening while storage commits", async () => {
+  const store = new MemoryJobStore()
+  const jobId = "stored-job"
+  const chapters = book(1).chapters.map((chapter, index) => ({ ...chapter, index, charCount: chapter.text.length }))
+  await store.save({
+    jobId, bookId: "stored-book", snapshot: { jobId, state: "interrupted" },
+    document: { ...book(1), chapters, jobId }, preferences: strict(), language: "pt-BR", audio: [],
+  })
+  const { client, calls } = fixture({ store })
+  const remove = store.remove.bind(store)
+  let begin
+  const started = new Promise(resolve => { begin = resolve })
+  let release
+  const waitToCommit = new Promise(resolve => { release = resolve })
+  store.remove = async id => {
+    begin()
+    await waitToCommit
+    return remove(id)
+  }
+  const removal = client.removeJob(jobId, job => job.bookId === "stored-book")
+  await started
+  try {
+    assert.deepEqual(await client.resume(jobId), { status: "removing" })
+    await assert.rejects(client.listenFrom(jobId, 0), /being removed/)
+    assert.equal(calls.cancelled, 0)
+  } finally {
+    release()
+    await removal
+  }
+  assert.deepEqual(await client.getRecentJobs(), [])
+  assert.deepEqual(await store.list(), [])
+})
+
 for (const [ description, use, expectedSynthesis ] of [
   [ "skips only current authenticated audio", true, 1 ],
   [ "regenerates audio kept only for playback", "playback", 2 ],

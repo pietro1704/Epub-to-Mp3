@@ -41,6 +41,7 @@
  * @property {any} [session]
  * @property {Map<number, ChapterStreamManifest>} chunks
  * @property {Promise<void>} done
+ * @property {boolean} [removing] the durable deletion is in progress or has committed
  */
 
 const UNFINISHED_STATES = [ "running", "queued", "cancelling" ]
@@ -183,10 +184,13 @@ export class JobRepository {
 
   /** @param {string} id */
   get(id) {
-    const job = this.jobs.get(id)
+    const job = this.find(id)
     if (!job) throw new Error("Browser job not found.")
     return job
   }
+
+  /** @param {string} id */
+  find(id) { return this.jobs.get(id) }
 
   all() { return this.jobs.values() }
 

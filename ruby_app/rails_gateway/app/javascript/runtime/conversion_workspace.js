@@ -5,6 +5,7 @@
 // they never hold conversion state themselves (ADR 3.2).
 
 import { estimateEtaSeconds } from "runtime/conversion_eta"
+import { isTerminal } from "runtime/job_execution"
 
 /**
  * @typedef {import("./conversion_client.js").ConversionClient} ConversionClient
@@ -97,9 +98,13 @@ export class ConversionWorkspace {
     this.update({ viewedDownloadId: jobId === this.state.activeJobId ? undefined : jobId, canViewDownloads: true, tab: "downloads" })
   }
 
-  returnToCurrentDownloads() {
+  returnToCurrentDownloads({ keepTab = false } = {}) {
     const canViewDownloads = this.state.phase === "finished" || Boolean(this.state.snapshot?.outputs?.length)
-    this.update({ viewedDownloadId: undefined, canViewDownloads, tab: canViewDownloads ? "downloads" : "setup" })
+    const defaultTab = canViewDownloads ? "downloads" : "setup"
+    this.update({
+      viewedDownloadId: undefined, canViewDownloads,
+      tab: keepTab && this.state.tab !== "downloads" ? this.state.tab : defaultTab,
+    })
   }
 
   resetConversion() {
@@ -259,10 +264,31 @@ export class ConversionWorkspace {
   /** Interrupted, failed and cancelled jobs kept in IndexedDB (P-20). */
   resumableJobs() { return this.client.getResumableJobs() }
 
-  /** Deletes a stored job and its audio (P-20). @param {string} jobId */
-  async removeJob(jobId) {
-    await this.client.removeJob(jobId)
+  /**
+   * Deletes a stored job and its audio (P-20).
+   * @param {string} jobId
+   * @param {(job: import("./job_repository.js").ConversionJob) => boolean} [canRemove]
+   */
+  async removeJob(jobId, canRemove) {
+    const result = await this.client.removeJob(jobId, canRemove)
+    if (result?.status === "busy") return result
     this.update({ storedRevision: this.state.storedRevision + 1 })
+    return result
+  }
+
+  /** @param {string} bookId */
+  async removeStoredBookAudio(bookId) {
+    const jobs = (await this.client.getRecentJobs()).filter(job => job.bookId === bookId)
+    const isTracked = jobId => this.state.activeJobId === jobId || this.state.activeBookId === bookId
+    if (jobs.some(job => isTracked(job.jobId) || !isTerminal(job.state))) return "busy"
+
+    for (const job of jobs) {
+      if (!job.outputs?.some(output => output.sizeBytes > 0)) continue
+      const result = await this.removeJob(job.jobId, live => live.bookId === bookId && !isTracked(job.jobId))
+      if (result?.status === "busy") return "busy"
+      if (this.state.viewedDownloadId === job.jobId) this.returnToCurrentDownloads({ keepTab: true })
+    }
+    return "removed"
   }
 
   /** Cancels the active job and continues with the next queued book (P-17). */

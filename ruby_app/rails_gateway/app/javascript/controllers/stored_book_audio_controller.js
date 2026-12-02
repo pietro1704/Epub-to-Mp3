@@ -19,8 +19,8 @@ function storedAudioByBook(books, jobs) {
 }
 
 export default class extends Controller {
-  static targets = [ "list", "empty", "error" ]
-  static values = { chapter: String, chapters: String }
+  static targets = [ "list", "empty", "error", "remove", "removalError" ]
+  static values = { chapter: String, chapters: String, remove: String, confirm: String, blocked: String, failed: String }
 
   connect() { this.refresh() }
   disconnect() { this.load = null }
@@ -58,7 +58,38 @@ export default class extends Controller {
     const label = chapters.size === 1 ? this.chapterValue : this.chaptersValue
     const chapterCount = label.replace("{count}", new Intl.NumberFormat(locale).format(chapters.size))
     const details = [ book.author?.trim(), chapterCount, formatBytes(sizeBytes) ].filter(Boolean)
-    row.append(title, " • ", details.join(" • "))
+    const button = document.createElement("button")
+    button.type = "button"
+    button.textContent = this.removeValue
+    button.setAttribute("data-stored-book-audio-target", "remove")
+    button.dataset.action = "stored-book-audio#remove"
+    button.dataset.bookId = book.id
+    button.dataset.bookTitle = book.title
+    button.disabled = Boolean(this.removing)
+    row.append(title, " • ", details.join(" • "), " ", button)
     return row
+  }
+
+  async remove(event) {
+    if (this.removing) return
+    const { bookId, bookTitle } = event.currentTarget.dataset
+    if (!window.confirm(this.confirmValue.replace("{title}", () => bookTitle))) return
+
+    this.removing = true
+    this.removalErrorTarget.hidden = true
+    for (const button of this.removeTargets) button.disabled = true
+    let message
+    try {
+      const workspace = await conversionWorkspace()
+      if (await workspace.removeStoredBookAudio(bookId) === "busy") message = this.blockedValue
+    } catch {
+      message = this.failedValue
+    } finally {
+      this.removing = false
+    }
+    if (!this.element.isConnected) return
+    this.removalErrorTarget.textContent = message ?? ""
+    this.removalErrorTarget.hidden = !message
+    await this.refresh()
   }
 }
