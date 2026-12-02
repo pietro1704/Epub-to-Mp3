@@ -7,7 +7,7 @@ import { bookQueue, readerSession } from "runtime/workspace_store"
 
 /** Library tab: books kept in this browser, sorted and searched like the iPhone library, with a per-book menu. */
 export default class extends Controller {
-  static targets = [ "list", "row", "empty", "search", "sort", "error" ]
+  static targets = [ "list", "row", "empty", "emptyLibrary", "noResults", "search", "sort", "error" ]
 
   async connect() {
     this.sortTarget.replaceChildren(...SORTS.map(sort => new Option(this.element.dataset[`sort${sort[0].toUpperCase()}${sort.slice(1)}`] ?? sort, sort)))
@@ -30,8 +30,11 @@ export default class extends Controller {
 
   render() {
     if (!this.workspace) return
-    const books = arrangeLibrary(this.workspace.library.list(), { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value })
+    const allBooks = this.workspace.library.list()
+    const books = arrangeLibrary(allBooks, { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value })
     this.emptyTarget.hidden = books.length > 0
+    this.emptyLibraryTarget.hidden = allBooks.length > 0
+    this.noResultsTarget.hidden = allBooks.length === 0
     this.listTarget.replaceChildren(...books.map(book => {
       const row = this.rowTarget.content.firstElementChild.cloneNode(true)
       row.dataset.bookId = book.id
@@ -42,6 +45,8 @@ export default class extends Controller {
   }
 
   bookId(event) { return event.currentTarget.closest("[data-book-id]").dataset.bookId }
+
+  chooseBook() { document.getElementById("book-files")?.click() }
 
   async open(event) {
     const opened = await openLibraryBook({ books: this.workspace.books, queue: bookQueue, session: readerSession }, this.bookId(event))

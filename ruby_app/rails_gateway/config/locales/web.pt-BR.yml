@@ -234,6 +234,8 @@ pt-BR:
     search: "Buscar livros"
     sort: "Ordenar"
     empty: "Nenhum livro ainda."
+    noResults: "Nenhum livro encontrado."
+    addBook: "Adicionar livro"
     menu: "Ações do livro"
     open: "Abrir"
     remove: "Remover"
