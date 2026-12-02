@@ -1,4 +1,5 @@
 import CoreImage
+import ImageIO
 import XCTest
 import PDFKit
 @testable import EpubToMp3
@@ -40,13 +41,23 @@ final class PdfTextExtractorTests: XCTestCase {
         XCTAssertFalse(PdfReadingPageNormalizer.isTwoUpSpread(left))
     }
 
+    /// The fixture is a clockwise scan. UIKit wraps the raw image into the PDF page upright (CI probe: red on top,
+    /// blue below), so restoring it needs the counter-clockwise `.left`; AppKit's page wrapper needs `.right`.
+    private static var restoringOrientation: CGImagePropertyOrientation {
+        #if canImport(UIKit)
+        .left
+        #else
+        .right
+        #endif
+    }
+
     func testSeparatingSidewaysScanCreatesTwoUprightPdfPages() throws {
         let document = PDFDocument()
         let image = try makeSidewaysSpreadImage()
         document.insert(try XCTUnwrap(PDFPage(image: image)), at: 0)
 
         let normalized = try XCTUnwrap(
-            PdfReadingPageNormalizer.separatedDocument(from: document, orientation: .right)
+            PdfReadingPageNormalizer.separatedDocument(from: document, orientation: Self.restoringOrientation)
         )
 
         XCTAssertEqual(normalized.pageCount, 2)
