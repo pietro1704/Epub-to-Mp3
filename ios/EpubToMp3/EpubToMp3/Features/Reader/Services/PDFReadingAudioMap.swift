@@ -80,16 +80,23 @@ struct PDFReadingAudioMap: Sendable {
         return anchor(page: target, character: target == page ? character : 0)
     }
 
-    func displayRange(chapter: Int, range: NSRange) -> (page: Int, range: NSRange)? {
+    /// The part of `range` (chapter text) that one page shows. A passage that crosses pages is given on the
+    /// page that holds `character`, the chapter offset being spoken; without it, on its first page.
+    func displayRange(chapter: Int, range: NSRange, spokenAt character: Int? = nil) -> (page: Int, range: NSRange)? {
         guard range.location >= 0, range.length > 0 else { return nil }
+        var found: (page: Int, range: NSRange)?
         for (index, page) in pages.sorted(by: { $0.key < $1.key }) where page.chapterIndex == chapter {
             let matches = page.chapterOffsets.indices.filter { NSLocationInRange(page.chapterOffsets[$0], range) }
-            guard let first = matches.first, let last = matches.last else { continue }
+            guard let first = matches.first, let last = matches.last else {
+                if found == nil { continue } else { break }
+            }
             let shown = page.displayOffsets[first...last]
             let start = shown.min()!, end = shown.max()! + 1
-            return (index, NSRange(location: start, length: end - start))
+            found = (index, NSRange(location: start, length: end - start))
+            // The narration is already past this page's part: the rest of the passage is on the next page.
+            guard let character, matches.allSatisfy({ page.chapterOffsets[$0] < character }) else { break }
         }
-        return nil
+        return found
     }
 
     func displayLocation(chapter: Int, character: Int) -> (page: Int, character: Int)? {

@@ -18,6 +18,7 @@ final class MacReaderNarrationFollowing {
     private var observations: Set<AnyCancellable> = []
     private var isObserving = false
     private var goToNarrationTask: Task<Void, Never>?
+    private let pdfPlace = PDFNarratedPlace()
     private lazy var follower = ReaderNarrationFollower(
         jumps: player.narrationJumps.eraseToAnyPublisher(),
         isNarrating: { [weak self] in
@@ -85,7 +86,10 @@ final class MacReaderNarrationFollowing {
         guard !isObserving else { return }
         isObserving = true
         player.readerPages = pageSource
-        follower.start { [weak self] in self?.refresh() }
+        follower.start { [weak self] in
+            self?.pdfPlace.forget()
+            self?.refresh()
+        }
         follower.onSuspensionChange = { [weak self] in self?.updateResumeFollowingOffer() }
         composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
@@ -140,9 +144,7 @@ final class MacReaderNarrationFollowing {
         updateResumeFollowingOffer()
         let paired = computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
-        let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { pdf in
-            ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) }
-        }
+        let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { narratedPage(in: $0) }
         follower.evaluate(paired: paired, spokenPage: pdfPage)
     }
 
@@ -205,10 +207,12 @@ final class MacReaderNarrationFollowing {
     // MARK: Pairing
 
     private func computePaired() -> Bool {
-        guard let bookID = document.currentBookId, player.isPlaybackForReaderBook(bookID),
-              let location = ReaderPlaybackLocation(player: player) else { return false }
-        if let pdf = scrollView.documentView as? MacReaderPDFView { return isPaired(location, in: pdf) }
-        guard let text = scrollView.documentView as? NSTextView, let chapter = document.chapter(at: document.selectedChapter),
+        guard let bookID = document.currentBookId, player.isPlaybackForReaderBook(bookID) else { return false }
+        if let pdf = scrollView.documentView as? MacReaderPDFView {
+            return ReaderNarrationPairing.isPaired(spokenPage: narratedPage(in: pdf), visiblePages: visiblePages(in: pdf))
+        }
+        guard let location = ReaderPlaybackLocation(player: player),
+              let text = scrollView.documentView as? NSTextView, let chapter = document.chapter(at: document.selectedChapter),
               chapter.zeroBasedEpubIndex == location.chapterIndex else { return false }
         let offset = location.characterOffset(chapterText: chapter.text, renderedText: text.string)
         return ReaderNarrationPairing.isPaired(spokenChapter: location.chapterIndex, spokenOffset: offset,
@@ -232,9 +236,11 @@ final class MacReaderNarrationFollowing {
         return MacReaderTextLayout.pageStarts(of: text, viewportHeight: scrollView.contentView.bounds.height)
     }
 
-    private func isPaired(_ location: ReaderPlaybackLocation, in pdf: MacReaderPDFView) -> Bool {
-        guard let spoken = spokenPage(location, in: pdf) else { return false }
-        return ReaderNarrationPairing.isPaired(spokenPage: spoken, visiblePages: visiblePages(in: pdf))
+    /// The page pairing and following go by: see `PDFNarratedPlace`.
+    private func narratedPage(in pdf: MacReaderPDFView) -> Int? {
+        guard let bookID = document.currentBookId, player.isPlaybackForReaderBook(bookID),
+              let map = pdf.audioMap else { return nil }
+        return pdfPlace.resolve(player: player, map: map)?.page
     }
 
     private func spokenPage(_ location: ReaderPlaybackLocation, in pdf: MacReaderPDFView) -> Int? {
@@ -259,18 +265,16 @@ final class MacReaderNarrationFollowing {
     // MARK: Following
 
     private func followNarration() {
-        guard let location = ReaderPlaybackLocation(player: player) else { return }
         if let pdf = scrollView.documentView as? MacReaderPDFView {
-            reveal(location, in: pdf)
-        } else {
+            // Following waits while a streamed listening has not reported where it is; "Go to reading" still
+            // falls back to the chapter clock's estimate.
+            let page = narratedPage(in: pdf) ?? (follower.isRevealing ? nil
+                : ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) })
+            guard let page, let target = pdf.document?.page(at: page) else { return }
+            pdf.go(to: target)
+        } else if let location = ReaderPlaybackLocation(player: player) {
             revealText(location)
         }
-    }
-
-    private func reveal(_ location: ReaderPlaybackLocation, in pdf: MacReaderPDFView) {
-        guard let pdfDocument = pdf.document, let page = spokenPage(location, in: pdf),
-              let target = pdfDocument.page(at: page) else { return }
-        pdf.go(to: target)
     }
 
     private func revealText(_ location: ReaderPlaybackLocation) {
