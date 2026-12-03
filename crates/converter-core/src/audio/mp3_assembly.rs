@@ -1,7 +1,9 @@
 //! Finalize independently encoded MPEG segments as one seekable stream.
 use super::{
     audio_validation::invalid_audio,
-    mpeg_frame_validation::{mpeg_info_counts, validate_mpeg_bounds, MpegSegment},
+    mpeg_frame_validation::{
+        mpeg_info_counts, validate_mpeg_bounds, walk_mpeg_bounds, FrameWalk, MpegSegment,
+    },
     AudioError,
 };
 use std::{
@@ -172,7 +174,8 @@ fn plan_assembly<R: Read + Seek>(input: &mut R) -> Result<Option<Assembly>, Audi
     if input.read(&mut signature)? < 3 || (signature != *b"ID3" && signature[0] != 0xff) {
         return Ok(None); // Other supported audio formats are not MPEG assembly.
     }
-    let segments = validate_mpeg_bounds(input)?;
+    let input = &mut FrameWalk::new(input)?;
+    let segments = walk_mpeg_bounds(input)?;
     if segments.len() == 1 {
         return Ok(None);
     }
@@ -258,6 +261,7 @@ fn write_assembly<R: Read + Seek, W: Write>(
     output: &mut W,
 ) -> Result<(), AudioError> {
     let segments = &assembly.segments;
+    let input = &mut FrameWalk::new(input)?;
     input.seek(SeekFrom::Start(0))?;
     if assembly.alignment.is_empty() {
         std::io::copy(&mut (&mut *input).take(segments[0].start), output)?;
