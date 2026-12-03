@@ -50,6 +50,8 @@ class ModelInstallEvent {
     this.operationId = '',
     this.artifactIndex,
     this.failure,
+    this.bytesPerSecond,
+    this.etaSeconds,
   });
 
   factory ModelInstallEvent.fromJson(Map<String, dynamic> json) =>
@@ -61,6 +63,8 @@ class ModelInstallEvent {
         artifactIndex: (json['artifact_index'] as num?)?.toInt(),
         bytesCompleted: (json['bytes_completed'] as num?)?.toInt() ?? 0,
         bytesTotal: (json['bytes_total'] as num?)?.toInt() ?? 0,
+        bytesPerSecond: (json['bytes_per_second'] as num?)?.toDouble(),
+        etaSeconds: (json['eta_seconds'] as num?)?.toDouble(),
         failure: json['failure'] is Map
             ? ModelInstallFailure.fromJson(
                 Map<String, dynamic>.from(json['failure'] as Map),
@@ -76,6 +80,10 @@ class ModelInstallEvent {
   final int bytesCompleted;
   final int bytesTotal;
   final ModelInstallFailure? failure;
+
+  /// Smoothed speed and time left, measured by converter-core while downloading.
+  final double? bytesPerSecond;
+  final double? etaSeconds;
 
   /// 0..1 over the whole model, or null when the total is not known yet.
   double? get fraction =>

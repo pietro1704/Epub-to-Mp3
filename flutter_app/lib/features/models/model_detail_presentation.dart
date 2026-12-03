@@ -136,11 +136,7 @@ String modelInstallStageLabel(AppLocalizations t, ModelInstallEvent? event) {
   if (failure != null) return modelInstallFailureLabel(t, failure);
   return switch (event.stage) {
     ModelInstallStage.preflight => t.modelInstallPreparing,
-    ModelInstallStage.downloading => t.modelInstallDownloading(
-      event.bytesTotal > 0
-          ? (event.bytesCompleted * 100 ~/ event.bytesTotal).clamp(0, 100)
-          : 0,
-    ),
+    ModelInstallStage.downloading => _downloadingLabel(t, event),
     ModelInstallStage.verifying => t.modelInstallVerifying,
     ModelInstallStage.publishing => t.modelInstallPublishing,
     ModelInstallStage.completed => t.modelInstallCompleted,
@@ -190,4 +186,41 @@ Future<bool> confirmModelTermsIfNeeded(
   if (accepted != true) return false;
   await terms.accept(id, fingerprint);
   return true;
+}
+
+String _downloadingLabel(AppLocalizations t, ModelInstallEvent event) {
+  final percent = event.bytesTotal > 0
+      ? (event.bytesCompleted * 100 ~/ event.bytesTotal).clamp(0, 100)
+      : 0;
+  final speed = event.bytesPerSecond;
+  final eta = event.etaSeconds;
+  if (speed == null || speed <= 0 || eta == null || !eta.isFinite) {
+    return t.modelInstallDownloading(percent);
+  }
+  return t.modelInstallDownloadingDetail(
+    percent,
+    _formatSpeedBytes(speed),
+    _formatEta(eta),
+  );
+}
+
+String _formatSpeedBytes(double bytes) {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  var value = bytes;
+  var unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return '${value.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
+}
+
+String _formatEta(double seconds) {
+  final total = seconds.ceil().clamp(1, 1 << 31);
+  final hours = total ~/ 3600;
+  final minutes = total % 3600 ~/ 60;
+  final rest = total % 60;
+  if (hours > 0) return '${hours}h ${minutes}m';
+  if (minutes > 0) return '${minutes}m ${rest}s';
+  return '${rest}s';
 }
