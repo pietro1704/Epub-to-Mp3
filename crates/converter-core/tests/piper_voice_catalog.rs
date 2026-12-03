@@ -7,12 +7,12 @@ use converter_core::{
 };
 
 const ADDITIONAL_VOICES: &[(&str, &str, &str, u64)] = &[
-    ("pt_BR-cadu-medium", "pt-BR", "espeak-ng:pt-br", 62_955_084),
-    ("pt_BR-jeff-medium", "pt-BR", "espeak-ng:pt-br", 62_955_085),
-    ("es_ES-davefx-medium", "es-ES", "espeak-ng:es", 63_206_111),
+    ("pt_BR-cadu-medium", "pt-BR", "espeak-ng:pt-br", 63_228_240),
+    ("pt_BR-jeff-medium", "pt-BR", "espeak-ng:pt-br", 63_228_240),
+    ("es_ES-davefx-medium", "es-ES", "espeak-ng:es", 63_228_159),
     ("en_US-ljspeech-medium", "en-US", "espeak-ng:en", 63_536_351),
     ("en_US-ljspeech-high", "en-US", "espeak-ng:en", 114_203_981),
-    ("en_GB-cori-medium", "en-GB", "espeak-ng:en", 63_536_345),
+    ("en_GB-cori-medium", "en-GB", "espeak-ng:en", 63_228_338),
     ("en_US-kristin-medium", "en-US", "espeak-ng:en", 63_536_347),
 ];
 
@@ -69,9 +69,14 @@ fn additional_voices_keep_audited_artifacts_single_speakers_and_literal_identity
         assert_eq!(entry.identity.model_revision, manifest.revision);
         assert_eq!(manifest.artifacts.len(), 2);
         for artifact in &entry.distribution.artifacts {
-            assert!(artifact
-                .url
-                .contains("/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/"));
+            // Voices retrained in 2026 (no lessac/ryan base) use the retrained revision;
+            // the unchanged from-scratch voices keep their immutable earlier pin.
+            let revision = if id.contains("ljspeech") || id.contains("kristin") {
+                "c10ece1aade47bb51c153c893d14e5bf8e5b7117"
+            } else {
+                "670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05"
+            };
+            assert!(artifact.url.contains(&format!("/resolve/{revision}/")));
             assert_eq!(artifact.sha256.len(), 64);
         }
         let v2 = legacy["models"]

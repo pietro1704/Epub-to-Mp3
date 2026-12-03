@@ -14,8 +14,8 @@ class CliFaberVerification
     'secondary' => nil, 'allow_online_fallback' => false
   }.freeze
   ARTIFACTS = {
-    'model.onnx' => [63_201_294, '858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7'],
-    'model.onnx.json' => [4_855, '7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f']
+    'model.onnx' => [63_221_984, '75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc'],
+    'model.onnx.json' => [6_257, '6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261']
   }.freeze
 
   def initialize(cli:, sample:, reports:, temporary_root: Dir.tmpdir)

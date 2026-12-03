@@ -229,17 +229,15 @@ fn automatic_piper_ranks_eligible_voices_and_preserves_explicit_choices() {
         selected("en", |_| false).model_id.as_deref(),
         Some("en_US-ljspeech-high")
     );
-    assert_eq!(
-        selected("ar", |_| false).model_id.as_deref(),
-        Some("ar_JO-kareem-medium")
-    );
+    // No commercially usable Arabic voice is catalogued, so narration falls back to system.
+    assert_eq!(selected("ar", |_| false).engine, "system");
     assert_eq!(
         selected("pt-PT", |_| true).model_id.as_deref(),
         Some("pt_PT-tugão-medium")
     );
     assert_eq!(
         selected("de-DE", |_| true).model_id.as_deref(),
-        Some("de_DE-thorsten-high")
+        Some("de_DE-thorsten-medium")
     );
     assert_eq!(
         selected("fr-FR", |_| true).model_id.as_deref(),
@@ -266,7 +264,7 @@ fn automatic_piper_extended_catalog_has_installable_language_defaults() {
             os_version: None,
         })
         .expect("all pinned voice descriptors are valid");
-    for language in ["ar", "de", "en", "fr", "hi", "nb", "te", "uk", "zh"] {
+    for language in ["de", "en", "fr", "nb", "pl", "pt", "ru"] {
         let models = automatic_piper_models(language);
         let preferred = models
             .first()

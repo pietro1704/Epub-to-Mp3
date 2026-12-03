@@ -45,7 +45,7 @@ class VerifyCliFaberTest < Minitest::Test
         puts #{JSON.generate(CliFaberVerification::PREFERENCES).dump} if ARGV[1] == 'show'
       when 'models'
         abort 'Model installation must not be reached after a runtime failure' if ARGV[1] == 'install'
-        puts "pt_BR-faber-medium\\t63206149 bytes\\tnot installed"
+        puts "pt_BR-faber-medium\\t63228241 bytes\\tnot installed"
       when 'convert'
         warn 'Piper embedded runtime unavailable: required shared library missing'
         exit 2
@@ -66,7 +66,7 @@ class VerifyCliFaberTest < Minitest::Test
         puts #{JSON.generate(CliFaberVerification::PREFERENCES).dump} if ARGV[1] == 'show'
       when 'models'
         abort 'REACHED_INSTALL' if ARGV[1] == 'install'
-        puts "pt_BR-faber-medium\\t63206149 bytes\\tnot installed"
+        puts "pt_BR-faber-medium\\t63228241 bytes\\tnot installed"
       when 'convert'
         warn 'error: Piper error: Piper model not found: /state/models/tts/pt_BR-faber-medium/model.onnx'
         exit 2
@@ -85,7 +85,7 @@ class VerifyCliFaberTest < Minitest::Test
       when 'preferences'
         puts #{JSON.generate(CliFaberVerification::PREFERENCES).dump} if ARGV[1] == 'show'
       when 'models'
-        puts "pt_BR-faber-medium\\t63206149 bytes\\tnot installed"
+        puts "pt_BR-faber-medium\\t63228241 bytes\\tnot installed"
       when 'convert'
         warn 'error: Piper error: Piper model not found: /state/models/tts/en_US-other-medium/model.onnx'
         exit 2

@@ -139,14 +139,14 @@ function directory(sizeFor) {
 }
 
 test("corrupt Faber artifacts are removed before inference", async () => {
-  const files = directory(() => 63_201_294)
+  const files = directory(() => 63_221_984)
   const integrity = new ModelIntegrity({ digest: async () => new ArrayBuffer(32) })
   await assert.rejects(integrity.verifyFaber(files), /checksum validation failed\. Corrupt model files were removed/)
   assert.deepEqual(files.removed, FABER_ARTIFACTS.map((artifact) => artifact.name))
 })
 
 test("both catalog checksums are verified once per unchanged file", async () => {
-  const files = directory((name) => name.endsWith(".json") ? 4_855 : 63_201_294)
+  const files = directory((name) => name.endsWith(".json") ? 6_257 : 63_221_984)
   const digests = [ bytes(FABER_ARTIFACTS[0].sha256), bytes(FABER_ARTIFACTS[1].sha256) ]
   let calls = 0
   const integrity = new ModelIntegrity({ digest: async () => digests[calls++] })

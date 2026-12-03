@@ -188,8 +188,8 @@ const EXPLICIT_PIPER_MODELS: &[TtsModelDescriptor] = &[
 ];
 
 static PIPER_FABER_ARTIFACTS: &[TtsArtifactDescriptor] = &[
-    TtsArtifactDescriptor { name: "model.onnx", url: "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx?download=true", sha256: "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7", bytes: 63_201_294 },
-    TtsArtifactDescriptor { name: "model.onnx.json", url: "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json?download=true", sha256: "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f", bytes: 4_855 },
+    TtsArtifactDescriptor { name: "model.onnx", url: "https://huggingface.co/rhasspy/piper-voices/resolve/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx?download=true", sha256: "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc", bytes: 63_221_984 },
+    TtsArtifactDescriptor { name: "model.onnx.json", url: "https://huggingface.co/rhasspy/piper-voices/resolve/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json?download=true", sha256: "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261", bytes: 6_257 },
 ];
 
 const BASE_MODELS: &[TtsModelDescriptor] = &[
@@ -206,7 +206,7 @@ const BASE_MODELS: &[TtsModelDescriptor] = &[
         ],
         minimum_android_api: Some(28),
         default_rank: 0,
-        download_bytes: 63_206_149,
+        download_bytes: 63_228_241,
         artifacts: PIPER_FABER_ARTIFACTS,
         runtime_available: true,
         metadata: &metadata::PIPER_FABER_METADATA,
@@ -292,7 +292,36 @@ pub static MODELS: &[TtsModelDescriptor] = &{
 /// requires attribution (CC BY). Licence ids and evidence links live in the
 /// model metadata; this is the author/work/licence line the licence asks for.
 pub fn attribution(model_id: &str) -> Option<&'static str> {
+    // Piper voices fine-tuned from `en_US-hifi_tts_92-medium` inherit the CC BY 4.0 credit
+    // for its Hi-Fi TTS recordings (Piper docs/COMMERCIAL_USE.md).
+    const HIFI_TTS_CREDIT: &str =
+        "Fine-tuned from the Piper en_US-hifi_tts_92-medium voice, trained on \
+        reader 92 (Cori Samuel, LibriVox) of the Hi-Fi Multi-Speaker English TTS Dataset by \
+        Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), licensed CC BY 4.0 \
+        (https://www.openslr.org/109/).";
+    const HIFI_TTS_DERIVED: &[&str] = &[
+        "pt_BR-faber-medium",
+        "ca_ES-upc_ona-medium",
+        "cs_CZ-jirka-medium",
+        "en_GB-cori-medium",
+        "fr_FR-siwis-medium",
+        "hu_HU-anna-medium",
+        "pt_PT-tugão-medium",
+        "it_IT-paola-medium",
+        "nl_BE-nathalie-medium",
+        "sk_SK-lili-medium",
+        "vi_VN-vais1000-medium",
+    ];
+    if HIFI_TTS_DERIVED.contains(&model_id) {
+        return Some(HIFI_TTS_CREDIT);
+    }
     match model_id {
+        "eu_ES-antton-medium" => Some(
+            "Trained on the Itzune antton dataset (CC BY 4.0, \
+             https://huggingface.co/datasets/itzune/antton-dataset): synthetic speech generated \
+             with the HiTZ (Aholab) Antton TTS model (Apache 2.0), whose voice recordings are \
+             credited CC BY 4.0. Fine-tuned from the Piper nl_BE-rdh-medium voice (CC0).",
+        ),
         "pt_BR-edresson-low" => Some(
             "Voice trained on the TTS-Portuguese-Corpus by Edresson Casanova et al. \
              (https://github.com/Edresson/TTS-Portuguese-Corpus), licensed CC BY 4.0 \

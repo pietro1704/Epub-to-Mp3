@@ -21,7 +21,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/faber-model-cache
-        key: faber-model-${{ runner.os }}-c10ece1aade47bb51c153c893d14e5bf8e5b7117-858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+        key: faber-model-${{ runner.os }}-670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05-75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc
     - name: Download on a cache miss and verify the pinned checksums
       shell: bash
       env:
@@ -31,12 +31,12 @@ runs:
         JSON_NAME: ${{ inputs.json-name }}
       run: |
         set -euo pipefail
-        revision=c10ece1aade47bb51c153c893d14e5bf8e5b7117
+        revision=670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05
         base="https://huggingface.co/rhasspy/piper-voices/resolve/$revision/pt/pt_BR/faber/medium"
         onnx=pt_BR-faber-medium.onnx
         config=pt_BR-faber-medium.onnx.json
-        onnx_sha=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
-        config_sha=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+        onnx_sha=75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc
+        config_sha=6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261
         # Hash stdin: sha256sum prefixes "\" to the digest when the file name has a
         # backslash, as Windows runner paths do.
         sha256() { if command -v sha256sum >/dev/null; then sha256sum < "$1" | cut -d ' ' -f 1; else shasum -a 256 < "$1" | cut -d ' ' -f 1; fi; }
@@ -57,4 +57,4 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/faber-model-cache
-        key: faber-model-${{ runner.os }}-c10ece1aade47bb51c153c893d14e5bf8e5b7117-858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+        key: faber-model-${{ runner.os }}-670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05-75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc

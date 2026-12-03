@@ -109,7 +109,7 @@ final class SpeechModelLibraryClientTests: XCTestCase {
         let details = state.details(for: try XCTUnwrap(snapshot.entries.first))
 
         XCTAssertTrue(details.contains(ByteCountFormatter.string(
-            fromByteCount: 63_206_149, countStyle: .file
+            fromByteCount: 63_228_241, countStyle: .file
         )))
         XCTAssertTrue(details.contains("CC0-1.0"))
         XCTAssertTrue(details.contains(L10n.string("settings.modelLanguage.runtimeValidated")))
@@ -383,8 +383,8 @@ final class SpeechModelLibraryClientTests: XCTestCase {
             },
             "distribution": {
               "installable": \(installable),
-              "download_bytes": 63206149,
-              "installed_bytes": 63206149
+              "download_bytes": 63228241,
+              "installed_bytes": 63228241
             },
             "licence": {
               "id": "CC0-1.0",
@@ -398,7 +398,7 @@ final class SpeechModelLibraryClientTests: XCTestCase {
             "installation": {
               "state": "\(installationState)",
               "verified_revision": "model-revision",
-              "installed_bytes": 63206149
+              "installed_bytes": 63228241
             },
             "readiness": {
               "state": "\(readinessState)",
