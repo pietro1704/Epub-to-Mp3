@@ -20,6 +20,9 @@ use std::{
 pub(super) struct ChapterExecutionContext<'a> {
     pub(super) request: &'a ConversionRequest,
     pub(super) book: &'a epub::Book,
+    /// The book cover, checked once per job and attached to each chapter before
+    /// it is published, so no chapter is rewritten after the last one.
+    pub(super) cover: Option<&'a audio::CoverArt>,
     pub(super) cache_dir: &'a Path,
     pub(super) output_dir: &'a Path,
     pub(super) book_key: &'a str,
@@ -315,6 +318,9 @@ impl ConversionWorker {
                 }
                 synthesis?;
                 audio::finalize_mp3(pending)?;
+                if let Some(cover) = context.cover {
+                    audio::embed_cover_in_staged_audio(pending, cover)?;
+                }
                 if self
                     .control
                     .as_ref()

@@ -97,6 +97,7 @@ pub struct OutputManifest {
     /// Identity of the exact source bytes used to produce these artifacts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_sha256: Option<String>,
+    /// The book ZIP, or empty when the job ran without `ExecutionOptions::archive`.
     pub archive: String,
     pub cover: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -179,6 +180,9 @@ pub struct ExecutionOptions {
     pub clear_cache: bool,
     pub force_reprocess: bool,
     pub max_performance: bool,
+    /// Also publish the whole book as one ZIP. Only the CLI and the HTTP server
+    /// hand that file out; embedded clients read chapter files directly.
+    pub archive: bool,
 }
 
 pub struct ConversionWorker {

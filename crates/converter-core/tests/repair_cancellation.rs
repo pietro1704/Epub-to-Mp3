@@ -4,7 +4,10 @@ use converter_core::{
     config::AppConfig,
     jobs::JobState,
     paths, piper,
-    worker::{retained_chapter_audio_is_intact, ConversionRequest, ConversionWorker, WorkerError},
+    worker::{
+        retained_chapter_audio_is_intact, ConversionRequest, ConversionWorker, ExecutionOptions,
+        WorkerError,
+    },
 };
 use std::{
     fs,
@@ -103,6 +106,10 @@ fn cancellation_during_repair_preserves_audio_and_releases_the_job_for_retry() {
     let config = AppConfig::from_paths(paths.clone());
     let worker = ConversionWorker::new(config.clone())
         .unwrap()
+        .with_execution_options(ExecutionOptions {
+            archive: true,
+            ..Default::default()
+        })
         .with_cancellation(cancellation.clone());
     let manifest = worker.run(request.clone()).unwrap();
     let original_record = worker.jobs.load(&request.job_id).unwrap();
@@ -181,7 +188,12 @@ fn cancellation_during_repair_preserves_audio_and_releases_the_job_for_retry() {
         .unwrap();
     lease.try_lock().unwrap();
     drop(lease);
-    let retry = ConversionWorker::new(config).unwrap();
+    let retry = ConversionWorker::new(config)
+        .unwrap()
+        .with_execution_options(ExecutionOptions {
+            archive: true,
+            ..Default::default()
+        });
     let resumed = retry.resume(request.clone()).unwrap();
     assert_eq!(
         retry.jobs.load(&request.job_id).unwrap().state,

@@ -140,7 +140,8 @@ fn fresh_embedded_sessions_keep_independent_default_job_identity() {
     );
     let second_output = paths.output_dir.join(&second.job_id);
     assert!(second_output.join("manifest.json").is_file());
-    assert!(second_output.join(&second.archive).is_file());
+    // Embedded clients read chapter files; only the CLI and server ask for a ZIP.
+    assert!(second.archive.is_empty());
     assert!(!fs::read(second_output.join(&second.chapters[0].filename))
         .unwrap()
         .is_empty());
@@ -391,7 +392,7 @@ fn embedded_retry_and_repair_reuse_validated_chapters_and_honor_forced_execution
         .repair_chapters(&[manifest.chapters[0].source_index])
         .unwrap();
     assert!(chapters_spoken(&calls).is_empty());
-    assert!(output.join(&manifest.archive).is_file());
+    assert!(manifest.archive.is_empty());
 
     // The persisted request reopens with the original selection.
     let reopened =

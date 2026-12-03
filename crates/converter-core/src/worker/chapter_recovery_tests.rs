@@ -120,6 +120,7 @@ fn worker_reuses_proven_audio_and_publishes_the_matching_archive() {
         root.path().to_path_buf(),
     );
     let mut worker = ConversionWorker::new(AppConfig::from_paths(paths)).unwrap();
+    worker.execution_options.archive = true;
     worker.test_edge = Some(Arc::new(|_| {
         Ok(crate::pcm::encode_wav_mp3(&test_system_wav()).unwrap())
     }));
