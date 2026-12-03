@@ -1,0 +1,8 @@
+{
+  "espeak_ng_commit": "724808c5a83f9ef95fdd0db886ba7ba537ff224a",
+  "samples": [
+    { "voice": "pt-br", "text": "pai lei seis mau", "phonemes": "" },
+    { "voice": "pt-br", "text": "Há maior mal do que a deificação do prazer?", "phonemes": "" },
+    { "voice": "en-us", "text": "Hello, world. The quick brown fox!", "phonemes": "" }
+  ]
+}
