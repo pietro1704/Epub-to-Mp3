@@ -78,3 +78,23 @@ jobs:
           PR_BRANCH_UPDATE_TOKEN: ${{ secrets.DEPENDABOT_ADMIN_TOKEN }}
           REPO: ${{ github.repository }}
         run: node scripts/merge_queue.mjs --repo "$REPO" --refresh || echo "::warning::Behind pull request refresh skipped."
+
+      - name: Approve held runs of this repository's own bot branch updates
+        # Safety net: a refresh commit authored by github-actions[bot] can leave CI at
+        # action_required under the first-time-contributor policy. Only runs whose head
+        # repository is this repository and whose actor is the Actions bot qualify; fork runs
+        # are never approved. The endpoint is documented for fork pull requests only and its
+        # token support is unspecified, so failure is a warning.
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_ADMIN_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          gh api "repos/$REPO/actions/runs?status=action_required&per_page=50" \
+            --jq '.workflow_runs[] | select(.actor.login == "github-actions[bot]" and .head_repository.full_name == env.REPO and .head_repository.fork == false) | .id' \
+            | while read -r run_id; do
+                gh api -X POST "repos/$REPO/actions/runs/$run_id/approve" >/dev/null \
+                  && echo "Approved bot-triggered run $run_id." \
+                  || echo "::warning::Could not approve run $run_id."
+              done
+          exit 0

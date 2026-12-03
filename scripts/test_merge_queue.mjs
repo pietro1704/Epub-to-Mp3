@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { areasOf, overlaps, priority, plan, testedBase, gather } from './merge_queue.mjs';
+import { areasOf, overlaps, priority, plan, testedBase, gather, invokeGh } from './merge_queue.mjs';
 
 const pr = (number, extra = {}) => ({ number, head: `${number}`.padStart(40, '0'), labels: [], files: [], green: true,
   testedBase: 'b'.repeat(40), changedSince: [], gatePending: false, ...extra });
@@ -85,4 +85,17 @@ test('gather reads files, run base and the master files since that base', () => 
   const [one] = gather({ repo: 'o/r', invoke, eligible: () => ({ eligible: true, ci_run: 77 }) });
   assert.deepEqual({ ...one }, { number: 4, head: 'h'.repeat(40), labels: ['P1'], title: 't', files: ['web/a.js'], green: true,
     testedBase: 'a'.repeat(40), changedSince: ['web/b.js'], gatePending: false });
+});
+
+test('only the update-branch call carries the update token', () => {
+  const seen = [];
+  const spawn = (_cmd, args, options) => { seen.push({ args, env: options.env }); return { status: 0, stdout: '' }; };
+  const env = { GH_TOKEN: 'actions', PR_BRANCH_UPDATE_TOKEN: 'user' };
+  invokeGh(['api', '-X', 'PUT', '-f', 'expected_head_sha=abc', 'repos/o/r/pulls/7/update-branch'], { spawn, env });
+  invokeGh(['pr', 'list', '--repo', 'o/r'], { spawn, env });
+  invokeGh(['api', 'repos/o/r/pulls/7/update-branch'], { spawn, env });
+  assert.equal(seen[0].env.GH_TOKEN, 'user');
+  assert.equal(seen[1].env.GH_TOKEN, 'actions');
+  assert.equal(seen[2].env.GH_TOKEN, 'actions');
+  for (const call of seen) assert.equal(call.env.PR_BRANCH_UPDATE_TOKEN, undefined);
 });

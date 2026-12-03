@@ -3,11 +3,13 @@
 // available here. A green PR merges at once unless master moved, since the base its
 // CI tested, in an area the PR also touches; then its branch is refreshed so CI
 // reruns on the new base. One refresh at a time. Reads metadata only.
-import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { guardedMerge } from './guarded_pr_merge.mjs';
+import { invokeGh } from './refresh_behind_pr.mjs';
+
+export { invokeGh };
 
 const SHA = /^[0-9a-f]{40}$/;
 const AREAS = ['apple', 'core', 'flutter', 'web', 'ci'];
@@ -53,11 +55,6 @@ export function plan({ prs }) {
   return { merge, refresh };
 }
 
-function invokeGh(args) {
-  const result = spawnSync('gh', args, { env: process.env, encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
-  if (result.error || result.signal || result.status !== 0) throw new Error('GitHub operation failed');
-  return result.stdout;
-}
 export function gather({ repo, invoke = invokeGh, eligible }) {
   const fields = 'number,title,labels,isDraft,baseRefName,headRefOid,mergeStateStatus,statusCheckRollup,files';
   const list = JSON.parse(invoke(['pr', 'list', '--repo', repo, '--state', 'open', '--base', 'master', '--limit', '200', '--json', fields]));

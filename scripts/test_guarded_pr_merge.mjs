@@ -18,6 +18,8 @@ for (const [state, protectionToken] of [['CLEAN', 'read-protection-fixture'], ['
         readFileSync(new URL('./guarded_pr_merge.mjs', import.meta.url)));
       writeFileSync(join(directory, 'scripts/merge_queue.mjs'),
         readFileSync(new URL('./merge_queue.mjs', import.meta.url)));
+      writeFileSync(join(directory, 'scripts/refresh_behind_pr.mjs'),
+        readFileSync(new URL('./refresh_behind_pr.mjs', import.meta.url)));
       writeFileSync(join(directory, 'scripts/pr_gate_policy.mjs'),
         readFileSync(new URL('./pr_gate_policy.mjs', import.meta.url)));
       const data = fixture();
