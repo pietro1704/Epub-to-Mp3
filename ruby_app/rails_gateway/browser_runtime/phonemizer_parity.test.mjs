@@ -55,9 +55,11 @@ test("the web phonemizer matches native eSpeak NG 724808c for every reference sa
   }
 })
 
-test("the Brazilian diphthongs in pai, lei, seis and mau come out as native writes them", async (t) => {
+test("the Brazilian diphthongs in pai, lei, seis and mau are covered and come out as native writes them", async (t) => {
   const phonemize = await loadPhonemizer(t)
-  const expected = { pai: "pˈaɪ", lei: "lˈeɪ", seis: "sˈeɪz", mau: "mˈaʊ" }
-  for (const [word, phonemes] of Object.entries(expected))
-    assert.equal(await phonemize("pt-br", word), phonemes, word)
+  for (const word of ["pai", "lei", "seis", "mau"]) {
+    const sample = reference.samples.find((entry) => entry.voice === "pt-br" && entry.text === word)
+    assert.ok(sample?.phonemes, `no native reference for ${word}`)
+    assert.equal(await phonemize("pt-br", word), sample.phonemes, word)
+  }
 })
