@@ -197,12 +197,13 @@ pub(super) fn append(
         ));
     }
     // One stream, one aggregate header: the silence is part of the segment's declared length.
-    *bytes = crate::audio::join_mp3_segments(&[bytes.as_slice(), &silence[..]]).map_err(|error| {
-        TtsFailure::new(
-            FailureKind::InvalidAudio,
-            format!("Narration pause could not join the segment: {error}"),
-        )
-    })?;
+    *bytes =
+        crate::audio::join_mp3_segments(&[bytes.as_slice(), &silence[..]]).map_err(|error| {
+            TtsFailure::new(
+                FailureKind::InvalidAudio,
+                format!("Narration pause could not join the segment: {error}"),
+            )
+        })?;
     Ok(())
 }
 
@@ -276,7 +277,10 @@ mod tests {
             .env("TEMP", &missing)
             .status()
             .unwrap();
-        assert!(status.success(), "the pause join needed a scratch directory");
+        assert!(
+            status.success(),
+            "the pause join needed a scratch directory"
+        );
     }
 
     #[test]

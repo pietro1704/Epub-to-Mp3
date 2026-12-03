@@ -391,7 +391,10 @@ mod tests {
         for parts in [vec![AUDIO, AUDIO], vec![tagged.as_slice(), AUDIO, AUDIO]] {
             std::fs::write(&path, parts.concat()).unwrap();
             assert!(finalize_mp3(&path).unwrap());
-            assert_eq!(join_mp3_segments(&parts).unwrap(), std::fs::read(&path).unwrap());
+            assert_eq!(
+                join_mp3_segments(&parts).unwrap(),
+                std::fs::read(&path).unwrap()
+            );
         }
         assert_eq!(join_mp3_segments(&[AUDIO]).unwrap(), AUDIO);
         assert_eq!(join_mp3_segments(&[b"RIFF", b"WAVE"]).unwrap(), b"RIFFWAVE");
