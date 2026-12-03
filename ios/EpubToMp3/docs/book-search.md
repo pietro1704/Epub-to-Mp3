@@ -3,7 +3,7 @@
 The iOS text reader uses the existing Find dialog and opens the first matching
 passage, beginning with the displayed chapter and wrapping once through the
 source chapter order. Queries are literal, case- and diacritic-insensitive.
-Blank input is disabled; missing matches have explicit feedback. PDF/comic
+Blank input is disabled; missing matches have explicit feedback. PDF
 surfaces report that this text search is unavailable. A prepared-only warm
 reader searches its displayed chapter and explains that scope.
 

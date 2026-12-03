@@ -22,7 +22,6 @@ final class ReaderTextPresentation {
     private let observeOpenStage: (String) -> Void
     var chromeHidden = false
     private var lastAppliedViewportConfiguration: ReaderViewportConfiguration?
-    private var lastAppliedComicLayout: Bool?
     private(set) var paginatedPageOffsets: [CGFloat] = [0]
     private(set) var paginatedLayoutResult: ReaderPaginatedTextLayout.Result?
     var forcesScrollingForOversizedFragment = false
@@ -45,7 +44,6 @@ final class ReaderTextPresentation {
     }
 
     var hasMeasuredTextLayout: Bool {
-        if composition.contentSurface.isDisplayingComic { return true }
         let height = composition.textViewport.facts.contentHeight
         return composition.textView.attributedText.length > 0
             && composition.textView.bounds.width > 1 && height > 0
@@ -89,8 +87,7 @@ final class ReaderTextPresentation {
             chromeHidden: false,
             showsPageNumbers: settings.readerShowPageNumbers
         )
-        let isDisplayingImageChapter = composition.contentSurface.isDisplayingComic
-        let allowsTextScrolling = configuration.allowsVerticalScrolling && !isDisplayingImageChapter
+        let allowsTextScrolling = configuration.allowsVerticalScrolling
         composition.scrollView.isScrollEnabled = allowsTextScrolling
         composition.scrollView.panGestureRecognizer.isEnabled = allowsTextScrolling
         composition.scrollView.alwaysBounceVertical = allowsTextScrolling
@@ -99,14 +96,12 @@ final class ReaderTextPresentation {
         composition.textView.panGestureRecognizer.isEnabled = false
         composition.pageIndicator.isHidden = chromeHidden || !configuration.showsPageIndicator
         composition.pageIndicator.alpha = composition.pageIndicator.isHidden ? 0 : 1
-        guard configuration != lastAppliedViewportConfiguration
-                || isDisplayingImageChapter != lastAppliedComicLayout else { return }
+        guard configuration != lastAppliedViewportConfiguration else { return }
         lastAppliedViewportConfiguration = configuration
-        lastAppliedComicLayout = isDisplayingImageChapter
         composition.textView.textContainer.widthTracksTextView = !configuration.usesPaginatedTextHeight
         composition.textView.textContainer.heightTracksTextView = false
-        composition.paginatedTextHeightConstraint.isActive = !isDisplayingImageChapter && configuration.usesPaginatedTextHeight
-        composition.scrollingTextHeightConstraint.isActive = !isDisplayingImageChapter && !configuration.usesPaginatedTextHeight
+        composition.paginatedTextHeightConstraint.isActive = configuration.usesPaginatedTextHeight
+        composition.scrollingTextHeightConstraint.isActive = !configuration.usesPaginatedTextHeight
         // Text container padding already provides the reading gutter. Keep
         // the scroll viewport on the safe-area edge in both chrome states so
         // the first line can never be clipped by an outer 8pt gap.
@@ -201,47 +196,31 @@ final class ReaderTextPresentation {
         player.updateReaderChapterTitle(chapter.displayTitle, for: chapter.zeroBasedEpubIndex)
         synchronizeChromeVisibility()
 
-        if chapter.isImageOnly {
-            composition.contentSurface.mount(.comic)
-            paginatedPageOffsets = [0]
-            paginatedLayoutResult = nil
-            applyReaderLayoutMode()
-            if let base64 = chapter.resources?.first?.dataBase64,
-               let data = Data(base64Encoded: base64),
-               let image = UIImage(data: data) {
-                composition.comicPageImageView.image = image
-            } else {
-                composition.comicPageImageView.image = nil
-                showError(L10n.string("reader.noReadableContent"))
-                return
-            }
+        composition.contentSurface.mount(.text)
+        applyReaderLayoutMode()
+        let rendered: NSAttributedString?
+        if let preparedRendering {
+            observeOpenStage("prepared_render_reused")
+            rendered = preparedRendering
         } else {
-            composition.contentSurface.mount(.text)
-            applyReaderLayoutMode()
-            let rendered: NSAttributedString?
-            if let preparedRendering {
-                observeOpenStage("prepared_render_reused")
-                rendered = preparedRendering
-            } else {
-                observeOpenStage("prepared_render_generated")
-                rendered = preparedRenderer.render(bookID: document.book.id, chapterIndex: index, chapter: chapter,
-                    textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.registeredFontURLs.first?.deletingLastPathComponent())
-            }
-            if let rendered, rendered.length > 0 {
-                composition.textView.attributedText = rendered
-            } else {
-                let fallbackText = chapter.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? EpubHtmlRenderer.plainText(from: chapter.html ?? "")
-                    : chapter.text
-                composition.textView.text = fallbackText
-                composition.textView.textColor = settings.readerColors.foreground
-                let font = ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original,
-                    size: settings.readerPointSize)
-                composition.textView.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
-            }
-            requestTextLayoutRefresh()
-            annotations.repaintSavedHighlights(chapterIndex: index)
+            observeOpenStage("prepared_render_generated")
+            rendered = preparedRenderer.render(bookID: document.book.id, chapterIndex: index, chapter: chapter,
+                textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.registeredFontURLs.first?.deletingLastPathComponent())
         }
+        if let rendered, rendered.length > 0 {
+            composition.textView.attributedText = rendered
+        } else {
+            let fallbackText = chapter.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? EpubHtmlRenderer.plainText(from: chapter.html ?? "")
+                : chapter.text
+            composition.textView.text = fallbackText
+            composition.textView.textColor = settings.readerColors.foreground
+            let font = ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original,
+                size: settings.readerPointSize)
+            composition.textView.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
+        }
+        requestTextLayoutRefresh()
+        annotations.repaintSavedHighlights(chapterIndex: index)
         if isUITestFixture {
             uiTestPageNumber = 1
         } else {

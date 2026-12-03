@@ -2,8 +2,7 @@ import Foundation
 
 /// Mirrors a single record returned by `GET /api/sessions`.
 ///
-/// The Python backend (see `python_app/src/session_logger.py`) writes records
-/// shaped like:
+/// The Rust runtime writes records shaped like:
 ///   { timestamp, book_title, job_id?, engine,
 ///     chapters_converted, duration_seconds, outcome, mode, ... }
 ///

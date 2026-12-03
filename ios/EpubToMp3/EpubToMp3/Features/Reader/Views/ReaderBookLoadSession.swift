@@ -101,7 +101,7 @@ final class ReaderBookLoadSession {
                     textSettings: ReaderTextSettings(settings: settings),
                     fontDirectoryURL: document.registeredFontURLs.first?.deletingLastPathComponent()
                 )
-                if chapter.isImageOnly || chapter.html?.isEmpty != false
+                if chapter.html?.isEmpty != false
                     || preparedRendering != nil {
                     preparedPresentation.displayPreparedPayload(warmPayload, loadingID: loadingID,
                                            preparedRendering: preparedRendering)

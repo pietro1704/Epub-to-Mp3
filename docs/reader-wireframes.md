@@ -71,7 +71,7 @@ Library
 │                              │
 │ Supported non-DRM formats    │
 │ EPUB · PDF · MOBI · AZW3     │
-│ FB2 · CBZ/CBR · DOCX         │
+│ FB2 · DOCX                   │
 │                              │
 │ Importing…                   │
 │ Metadata ✓  Cover ✓          │

@@ -11,7 +11,7 @@ final class PlaybackSegmentSession {
     /// Estimates are kept per chapter. A later buffered chapter must never
     /// overwrite the audible chapter's duration while it is still playing.
     /// Segment metadata is keyed by producer identity rather than arrival
-    /// order. Python callbacks may cross MainActor turns; the currently
+    /// order. Runtime callbacks may cross MainActor turns; the currently
     /// playing AVPlayerItem remains the source of truth for active state.
     private(set) var files: [SegmentBacklog.Identity: URL] = [:]
     private(set) var durations: [SegmentBacklog.Identity: TimeInterval] = [:]

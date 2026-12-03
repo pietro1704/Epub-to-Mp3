@@ -7,11 +7,10 @@ import XCTest
 
 @MainActor
 final class ReaderContentSurfaceTests: XCTestCase {
-    private func makeSurface() -> (ReaderContentSurface, UIView, UITextView, UIImageView) {
+    private func makeSurface() -> (ReaderContentSurface, UIView, UITextView) {
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let scrollView = UIScrollView(frame: container.bounds)
         let textView = UITextView()
-        let comicView = UIImageView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(scrollView)
         NSLayoutConstraint.activate([
@@ -23,23 +22,20 @@ final class ReaderContentSurfaceTests: XCTestCase {
         let surface = ReaderContentSurface(
             readerView: container,
             scrollView: scrollView,
-            textView: textView,
-            comicPageImageView: comicView
+            textView: textView
         )
         surface.install()
-        return (surface, container, textView, comicView)
+        return (surface, container, textView)
     }
 
     func testPDFSurfaceDeactivatesReaderContentAndRestoresTextWithoutCrash() throws {
-        let (surface, container, textView, comicView) = makeSurface()
+        let (surface, container, textView) = makeSurface()
 
         surface.mount(.pdf(URL(fileURLWithPath: "/tmp/reader-surface-test.pdf")))
 
         XCTAssertEqual(surface.kind, .pdf)
         XCTAssertTrue(textView.isHidden)
         XCTAssertFalse(textView.isUserInteractionEnabled)
-        XCTAssertTrue(comicView.isHidden)
-        XCTAssertFalse(comicView.isUserInteractionEnabled)
         let pdfView = try XCTUnwrap(container.subviews.compactMap { $0 as? PDFView }.first)
         XCTAssertEqual(pdfView.displayMode, .singlePageContinuous)
         XCTAssertEqual(pdfView.displayDirection, .vertical)
@@ -52,27 +48,6 @@ final class ReaderContentSurfaceTests: XCTestCase {
         XCTAssertTrue(container.subviews.compactMap { $0 as? PDFView }.isEmpty)
     }
 
-    func testComicSurfaceMakesTextInactiveAndRestoresOneActiveSurface() {
-        let (surface, container, textView, comicView) = makeSurface()
-
-        surface.mount(.comic)
-
-        XCTAssertEqual(surface.kind, .comic)
-        XCTAssertTrue(textView.isHidden)
-        XCTAssertFalse(textView.isUserInteractionEnabled)
-        XCTAssertFalse(comicView.isHidden)
-        XCTAssertTrue(comicView.isUserInteractionEnabled)
-        XCTAssertTrue(container.subviews.compactMap { $0 as? PDFView }.isEmpty)
-
-        surface.mount(.text)
-
-        XCTAssertEqual(surface.kind, .text)
-        XCTAssertFalse(textView.isHidden)
-        XCTAssertTrue(textView.isUserInteractionEnabled)
-        XCTAssertTrue(comicView.isHidden)
-        XCTAssertFalse(comicView.isUserInteractionEnabled)
-    }
-
     /// The pages must not wait for the narration map, which reads the text of every page.
     func testPDFIsShownBeforeItsNarrationMapIsReady() async throws {
         let source = try PdfFixture.createPlainText(pages: (1...80).map { "Readable passage number \($0)." })
@@ -82,7 +57,7 @@ final class ReaderContentSurfaceTests: XCTestCase {
             defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: source)
         }
-        let (surface, container, _, _) = makeSurface()
+        let (surface, container, _) = makeSurface()
         // PDFView only reports a current page once it is laid out in a window.
         let window = UIWindow(frame: container.bounds)
         let host = UIViewController()
@@ -113,7 +88,7 @@ final class ReaderContentSurfaceTests: XCTestCase {
     }
 
     func testReplacingPDFDoesNotAccumulateViews() {
-        let (surface, container, _, _) = makeSurface()
+        let (surface, container, _) = makeSurface()
 
         surface.mount(.pdf(URL(fileURLWithPath: "/tmp/reader-surface-first.pdf")))
         surface.mount(.pdf(URL(fileURLWithPath: "/tmp/reader-surface-second.pdf")))

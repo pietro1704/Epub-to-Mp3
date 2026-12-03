@@ -118,7 +118,7 @@ enum LibraryImportPreparation {
         // best-effort (`try?` swallows a parse failure and falls back to an
         // empty payload — the caller below then derives a title from the
         // filename). Formats that need dedicated metadata extraction
-        // (FB2/DOCX/CBZ title-info) can replace this fallback per-case
+        // (FB2/DOCX title-info) can replace this fallback per-case
         // later without touching the dispatch shape.
         let resolvedTitle: String?
         let resolvedAuthor: String?
@@ -141,7 +141,7 @@ enum LibraryImportPreparation {
             resolvedTitle = payload.title
             resolvedAuthor = payload.author
             resolvedCover = LibraryCoverThumbnail.downsampleCover(payload.cover)
-        case .epub, .fb2, .docx, .cbz, .cbr, .mobi, .azw3, .unsupported:
+        case .epub, .fb2, .docx, .mobi, .azw3, .unsupported:
             // Metadata is optional. A malformed container must not abort the
             // import after the app-owned copy has already been created.
             let payload = (try? EpubMetadataReader.readMetadata(from: libraryURL)) ?? .init()

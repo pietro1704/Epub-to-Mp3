@@ -238,7 +238,7 @@ final class ReaderPreparedPresentation {
     }
 
     func restorePreparedChapter(in payload: EbookFulltext) async -> NSAttributedString? {
-        guard let index = preparedChapterIndex(in: payload), !payload.chapters[index].isImageOnly else { return nil }
+        guard let index = preparedChapterIndex(in: payload) else { return nil }
         return await preparedRenderer.restore(bookID: document.book.id, chapterIndex: index, chapter: payload.chapters[index],
             currentTextSettings: { ReaderTextSettings(settings: self.settings) }, fontDirectoryURL: document.registeredFontURLs.first?.deletingLastPathComponent())
     }

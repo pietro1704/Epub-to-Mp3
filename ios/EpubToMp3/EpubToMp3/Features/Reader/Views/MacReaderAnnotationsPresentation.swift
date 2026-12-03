@@ -333,7 +333,7 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
         let origin = selectedChapter
         // The current chapter is matched against what the view shows; the
         // parser text of the others only picks candidates.
-        let sources = book.chapters.enumerated().filter { !$0.element.isImageOnly }.map {
+        let sources = book.chapters.enumerated().map {
             ReaderBookSearch.Chapter(position: $0.offset,
                                      text: $0.offset == origin ? textView.string : $0.element.text)
         }

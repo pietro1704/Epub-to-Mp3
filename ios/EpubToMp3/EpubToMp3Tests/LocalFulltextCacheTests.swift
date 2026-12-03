@@ -206,7 +206,7 @@ final class LocalFulltextCacheTests: XCTestCase {
                   charCount: chapterText.count,
                   segments: [.init(id: "sentence", text: chapterText, startMs: 0, endMs: 100)],
                   resources: [.init(href: "image.png", mediaType: "image/png", dataBase64: "AA==")],
-                  footnotes: [.init(number: "1", text: "Note")], contentKind: "text")
+                  footnotes: [.init(number: "1", text: "Note")])
         ])
     }
 

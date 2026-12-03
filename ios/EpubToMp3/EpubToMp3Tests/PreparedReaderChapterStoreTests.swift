@@ -38,7 +38,7 @@ final class PreparedReaderChapterStoreTests: XCTestCase {
                   speechText: "Speech", html: "<b>Reader</b> text", css: "b {color:red}", charCount: 11,
                   segments: [.init(id: "sentence", text: "Reader text", startMs: 0, endMs: 100)],
                   resources: [.init(href: "image.png", mediaType: "image/png", dataBase64: "AA==")],
-                  footnotes: [.init(number: "1", text: "Note")], contentKind: "text")
+                  footnotes: [.init(number: "1", text: "Note")])
         ])
     }
     private func save(_ value: EbookFulltext) throws -> Data {
@@ -108,8 +108,7 @@ final class PreparedReaderChapterStoreTests: XCTestCase {
         XCTAssertEqual(chapter.author, value.bookAuthor)
         XCTAssertEqual(chapter.chapterCount, 1)
         XCTAssertEqual(chapter.catalogChapters, [
-            .init(index: value.chapters[0].index, name: value.chapters[0].name,
-                  contentKind: value.chapters[0].contentKind)
+            .init(index: value.chapters[0].index, name: value.chapters[0].name)
         ])
         XCTAssertEqual(try Data(contentsOf: source), bytes)
         let wrong = await reopened.read(bookID: "other", chapterOrdinal: 0, fulltextURL: source)

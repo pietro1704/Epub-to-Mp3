@@ -169,7 +169,7 @@ final class ReaderLoadingSession {
               composition.scrollView.bounds.width > 1,
               composition.scrollView.bounds.height > 1,
               textPresentation.hasMeasuredTextLayout,
-              composition.textView.attributedText.length > 0 || !composition.comicPageImageView.isHidden else {
+              composition.textView.attributedText.length > 0 else {
             return
         }
         document.pendingLoadingCompletionID = nil
