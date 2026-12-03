@@ -229,7 +229,7 @@ fn queued_streaming_publishes_a_real_segment_before_chapter_completion_and_cance
 #[test]
 fn queued_streaming_applies_backpressure_to_a_slow_consumer_instead_of_failing() {
     // 200 distinct sentences, each at least one audio chunk, far above the queue capacity.
-    let text: String = (0..200)
+    let text: String = (0..3000)
         .map(|index| format!("Sentence number {index} is spoken here. "))
         .collect();
     let book = fixture_chapters_with_text(1, &text);
