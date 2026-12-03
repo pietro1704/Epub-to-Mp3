@@ -231,6 +231,9 @@ targets:
           - "Assets.xcassets"
           - "Assets.xcassets/**"
           - "Resources/**/*.lproj"
+          - "Resources/Settings.bundle"
+          - "Resources/Credits.rtf"
+          - "Resources/Settings.bundle/**"
 
 
       # Rust dylibs are generated artifacts, embedded and verified per SDK below.
@@ -241,6 +244,15 @@ targets:
         buildPhase: resources
       # Localization files are excluded from the recursive source group so
       # XcodeGen must add them explicitly to the application resource phase.
+      # iOS Settings app Acknowledgements pane (GPL-3.0 notice, eSpeak NG, source
+      # link). It is a system Settings page, not an in-app screen.
+      - path: EpubToMp3/Resources/Settings.bundle
+        buildPhase: resources
+        destinationFilters: [iOS]
+      # macOS standard About panel shows Credits.rtf (no new screen).
+      - path: EpubToMp3/Resources/Credits.rtf
+        buildPhase: resources
+        destinationFilters: [macOS]
       - path: EpubToMp3/Resources/en.lproj
         buildPhase: resources
       - path: EpubToMp3/Resources/pt-BR.lproj
