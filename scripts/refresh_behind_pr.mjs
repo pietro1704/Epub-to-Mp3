@@ -33,14 +33,14 @@ export function select(prs) {
   return { refresh: pr.number, head: pr.headRefOid };
 }
 
-function invokeGh(args) {
-  const { PR_BRANCH_UPDATE_TOKEN, ...environment } = process.env;
+export function invokeGh(args, { spawn = spawnSync, env = process.env } = {}) {
+  const { PR_BRANCH_UPDATE_TOKEN, ...environment } = env;
   // Updates pushed with GITHUB_TOKEN do not trigger CI. Confine the user
   // credential to the update-branch call so the refreshed head gets checks.
   const update = args[0] === 'api' && args.includes('PUT')
     && /^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pulls\/[1-9]\d*\/update-branch$/.test(args.at(-1) ?? '');
   if (update && PR_BRANCH_UPDATE_TOKEN) environment.GH_TOKEN = PR_BRANCH_UPDATE_TOKEN;
-  const result = spawnSync('gh', args, { env: environment, encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
+  const result = spawn('gh', args, { env: environment, encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
   if (result.error || result.signal || result.status !== 0) throw new Error('GitHub operation failed');
   return result.stdout;
 }
