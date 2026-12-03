@@ -301,8 +301,16 @@ mod tests {
 
         let phonemes =
             text_to_phonemes("Mal, papel, gentil, cidade, tarde.", "pt-br", None)?.join("");
-        for word in ["m\u{2c8}a\u{28a}", "pap\u{2c8}\u{25b}\u{28a}", "t\u{283}\u{2c8}i\u{28a}", "t\u{2c8}a\u{27e}d\u{292}\u{26a}"] {
-            assert!(phonemes.contains(word), "`{word}` missing from {phonemes:?}");
+        for word in [
+            "m\u{2c8}a\u{28a}",
+            "pap\u{2c8}\u{25b}\u{28a}",
+            "t\u{283}\u{2c8}i\u{28a}",
+            "t\u{2c8}a\u{27e}d\u{292}\u{26a}",
+        ] {
+            assert!(
+                phonemes.contains(word),
+                "`{word}` missing from {phonemes:?}"
+            );
         }
         Ok(())
     }
