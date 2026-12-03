@@ -27,7 +27,7 @@ pub struct ModelInstallFailure {
     pub available_bytes: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelInstallEvent {
     pub sequence: u64,
     pub operation_id: String,
@@ -36,6 +36,12 @@ pub struct ModelInstallEvent {
     pub artifact_index: Option<usize>,
     pub bytes_completed: u64,
     pub bytes_total: u64,
+    /// Smoothed transfer speed while downloading; `None` until a sample exists.
+    #[serde(default)]
+    pub bytes_per_second: Option<f64>,
+    /// Seconds left at the smoothed speed; `None` outside the downloading stage.
+    #[serde(default)]
+    pub eta_seconds: Option<f64>,
     pub failure: Option<ModelInstallFailure>,
 }
 
@@ -50,7 +56,7 @@ pub struct ModelInstallArtifactPlan {
     pub accepted: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelInstallPlan {
     pub version: u32,
     pub operation_id: String,

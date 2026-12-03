@@ -169,6 +169,8 @@ impl ModelInstallOperation {
                 .iter()
                 .map(|artifact| artifact.expected_bytes)
                 .sum(),
+            bytes_per_second: None,
+            eta_seconds: None,
             failure,
         };
         Ok(Self {
@@ -183,6 +185,9 @@ impl ModelInstallOperation {
             progress: vec![0; artifact_count],
             cancellation,
             event,
+            started: std::time::Instant::now(),
+            last_sample: (std::time::Duration::ZERO, 0),
+            speed: None,
         })
     }
 
