@@ -448,7 +448,8 @@ fn manual_catalog_and_targeted_probe_offer_no_removed_low_piper_voice() {
             "pt_BR-faber-medium"
         );
 
-        let targeted = read(converter_tts_catalog_probe_model_json_v3(
+        // A targeted probe of a removed voice is refused with the unknown id named.
+        let targeted = converter_tts_catalog_probe_model_json_v3(
             c"pt-BR".as_ptr(),
             c"macos".as_ptr(),
             0,
@@ -457,8 +458,14 @@ fn manual_catalog_and_targeted_probe_offer_no_removed_low_piper_voice() {
             model_root.as_ptr(),
             c"/no-phonemizer-needed".as_ptr(),
             c"pt_BR-edresson-low".as_ptr(),
-        ));
-        assert_eq!(targeted["entries"], serde_json::json!([]));
+        );
+        assert!(targeted.is_null());
+        let error = converter_last_error();
+        assert!(CStr::from_ptr(error)
+            .to_str()
+            .unwrap()
+            .contains("Unknown model: pt_BR-edresson-low"));
+        converter_string_free(error);
 
         let automatic = read(converter_tts_catalog_json_v3(
             c"pt-BR".as_ptr(),
