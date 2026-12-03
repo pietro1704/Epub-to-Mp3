@@ -47,3 +47,11 @@ kept. eSpeak's own clause limits and wrapped source lines emit no punctuation to
 long unpunctuated text is one unbroken inference. Sentence marks (`pmrk`) include the
 inserted silence. The policy is part of the Piper segment cache identity
 (`piper-punctuation-pauses-v1` in `crates/converter-core/src/worker/heading_pauses.rs`).
+
+## Text eSpeak would spell out
+
+Before phonemizing, `espeak-rs` blanks ornament glyphs (dingbats, geometric shapes, emoji)
+and lines made only of rule or asterisk characters, and writes pt-BR clock times such as
+`10h30` as `10 horas e 30`. eSpeak otherwise spells a divider glyph by glyph ("símbolo
+dois sete dois quatro", "asterisco") and reads the `h` of a clock time as a letter. Only
+the phonemizer input changes; reader text and sentence marks keep the original characters.

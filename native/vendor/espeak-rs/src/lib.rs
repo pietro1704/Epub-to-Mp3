@@ -7,6 +7,7 @@ use std::sync::{Mutex, OnceLock};
 
 mod abbreviation;
 mod clause;
+mod speech_text;
 
 pub use abbreviation::continues_after_full_stop;
 
@@ -185,6 +186,7 @@ pub fn text_to_phonemes(
         None => espeak_rs_sys::espeakINITIALIZE_PHONEME_IPA,
     } as i32;
 
+    let text = speech_text::for_speech(text);
     let mut sentences: Vec<String> = Vec::new();
     let mut current = String::new();
 
@@ -337,6 +339,28 @@ mod tests {
                 "`{word}` missing from {phonemes:?}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn dividers_ornaments_and_clock_times_are_not_spelled_out() -> ESpeakResult<()> {
+        let said = |text: &str| text_to_phonemes(text, "pt-br", None).map(|s| s.join("|"));
+        for divider in ["\u{2724}\u{2724}\u{2724}", "* * *", "***", "\u{2766}"] {
+            assert_eq!(
+                said(&format!("Ele saiu.\n{divider}\nElla voltou."))?,
+                said("Ele saiu.\nElla voltou.")?,
+                "{divider}"
+            );
+        }
+        assert_eq!(
+            said("Fim \u{2724}\u{2724} Come\u{e7}o.")?,
+            said("Fim Come\u{e7}o.")?
+        );
+        assert_eq!(
+            said("Saiu \u{e0}s 10h30.")?,
+            said("Saiu \u{e0}s 10 horas e 30.")?
+        );
+        assert_eq!(said("Voltou \u{e0}s 1h.")?, said("Voltou \u{e0}s 1 hora.")?);
         Ok(())
     }
 
