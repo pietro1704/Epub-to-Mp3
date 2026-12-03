@@ -62,8 +62,8 @@ fn model_catalog_v3_exposes_faber_identity_presentation_and_distribution() {
     assert_eq!(
         faber["identity"]["model_revision"],
         concat!(
-            "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7:",
-            "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f"
+            "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc:",
+            "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261"
         )
     );
     assert_eq!(faber["presentation"]["model_name"], "Faber");
@@ -110,8 +110,8 @@ fn model_catalog_v3_is_deterministic_and_keeps_domain_states_separate() {
     assert_eq!(
         value["default_selection"]["model_revision"],
         concat!(
-            "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7:",
-            "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f"
+            "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc:",
+            "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261"
         )
     );
     assert!(value["providers"].as_array().unwrap().len() >= 4);
@@ -150,8 +150,8 @@ fn model_catalog_v2_preserves_representative_legacy_entries() {
     assert_eq!(
         faber["revision"],
         concat!(
-            "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7:",
-            "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f"
+            "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc:",
+            "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261"
         )
     );
     assert!(faber.get("presentation").is_none());
