@@ -33,6 +33,7 @@ part 'desktop_conversion_worker.dart';
 part '../playback/desktop_platform_speech.dart';
 part 'desktop_library_metadata.dart';
 part 'desktop_chapter_names.dart';
+part 'desktop_book_structure.dart';
 part 'desktop_filename_cover.dart';
 part 'desktop_pdf_ocr.dart';
 part 'desktop_voice_audition.dart';
