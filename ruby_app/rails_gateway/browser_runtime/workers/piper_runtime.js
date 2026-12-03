@@ -50,9 +50,11 @@ export class PiperRuntime {
   /**
    * @param {string} text
    * @param {string} [requestedVoice]
+   * @param {(text: string, espeakVoice: string) => string} [phonemizerText] rewrites the text the
+   *   phonemizer reads (the shared Rust rules); the marks still match the original text
    * @returns {Promise<{samples: Float32Array, sampleRate: number, modelRevision: string, voice: string, marksRequest?: string}>}
    */
-  async synthesize(text, requestedVoice) {
+  async synthesize(text, requestedVoice, phonemizerText = (/** @type {string} */ original) => original) {
     assertSegmentLength(text)
     /** @type {unknown} */
     let phonemeIds
@@ -65,7 +67,7 @@ export class PiperRuntime {
       printErr: (/** @type {string} */ message) => { phonemeError = message },
       locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
     })
-    module.callMain([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text } ]), "--espeak_data", "/espeak-ng-data" ])
+    module.callMain([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text: phonemizerText(text, this.config.espeak.voice) } ]), "--espeak_data", "/espeak-ng-data" ])
     const ids = validatedPhonemeIds(phonemeIds, phonemeError)
     const { speaker, voice } = speakerFor(this.config, requestedVoice)
     const { noise_scale, length_scale, noise_w } = this.config.inference

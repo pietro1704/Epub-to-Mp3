@@ -55,3 +55,14 @@ and lines made only of rule or asterisk characters, and writes pt-BR clock times
 `10h30` as `10 horas e 30`. eSpeak otherwise spells a divider glyph by glyph ("símbolo
 dois sete dois quatro", "asterisco") and reads the `h` of a clock time as a letter. Only
 the phonemizer input changes; reader text and sentence marks keep the original characters.
+
+## Browser phonemizer
+
+The web client phonemizes with eSpeak NG compiled to WebAssembly together with
+piper-phonemize, so it cannot run the `espeak-rs` clause loop. `piper_phonemizer_text_v1`
+(`crates/converter-wasm/src/piper_text.rs`) rewrites the text before the phonemizer reads it,
+with the same sources as native: `speech_text.rs` (ornaments, dividers, clock times) and
+`abbreviation.rs`. A title such as "Dr." before a name loses its full stop (a Portuguese
+"Art.", "Pág.", "Núm." or "Sto." keeps it, followed by a no-break space, because the stop
+selects the abbreviation entry), so the wasm phonemizer reports no sentence end after
+"doutor". Only the phonemizer input changes; the sentence marks match the original text.

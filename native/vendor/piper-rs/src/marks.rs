@@ -2,7 +2,7 @@
 
 // The phonemizer's abbreviation rule, shared by path so wasm and core need no espeak-rs.
 #[path = "../../espeak-rs/src/abbreviation.rs"]
-mod abbreviation;
+pub(crate) mod abbreviation;
 
 use std::path::Path;
 
