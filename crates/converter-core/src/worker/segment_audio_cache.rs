@@ -1,6 +1,7 @@
 //! Immutable content-addressed segments. This cache never owns chapter artifacts.
 use crate::{
     cache,
+    pcm::ValidatedMp3,
     speech_alignment::SentenceMark,
     tts_session::{AudioFormat, ResolvedIdentity, MAX_SEGMENT_BYTES},
 };
@@ -64,7 +65,9 @@ impl SegmentAudioCache {
             .then(|| self.root.join(key))
     }
 
-    pub fn load(&self, key: &str) -> Option<(Vec<u8>, Vec<SentenceMark>)> {
+    /// A hit is trusted by its digest: [`Self::store`] accepts only validated bytes and
+    /// records their SHA-256, so matching bytes need no second decode.
+    pub fn load(&self, key: &str) -> Option<(ValidatedMp3, Vec<SentenceMark>)> {
         if !self.safe_root() {
             return None;
         }
@@ -88,20 +91,30 @@ impl SegmentAudioCache {
         if receipt.key != key
             || receipt.bytes != bytes.len()
             || receipt.sha256 != cache::sha256_bytes(&bytes)
-            || crate::pcm::validate_mp3(&bytes).is_err()
         {
             return None;
         }
-        Some((bytes, receipt.marks))
+        Some((ValidatedMp3::digest_verified(bytes), receipt.marks))
+    }
+
+    /// Whether `directory` already holds these exact bytes, judged by their receipt
+    /// and size alone (no audio read or decode).
+    fn holds(&self, directory: &Path, key: &str, sha256: &str, length: usize) -> bool {
+        let audio = directory.join("audio.mp3");
+        fs::symlink_metadata(directory).is_ok_and(|metadata| metadata.file_type().is_dir())
+            && fs::symlink_metadata(&audio).is_ok_and(|metadata| {
+                metadata.file_type().is_file() && metadata.len() == length as u64
+            })
+            && cache::read_json::<Receipt>(directory.join("receipt.json")).is_ok_and(|receipt| {
+                receipt.key == key && receipt.bytes == length && receipt.sha256 == sha256
+            })
     }
 
     /// Best-effort cache failures never fail a conversion. Publication is called
     /// under the worker's generation lease, after validated synthesis completes.
-    pub fn store(&self, key: &str, bytes: &[u8], marks: &[SentenceMark]) -> io::Result<()> {
-        if bytes.is_empty()
-            || bytes.len() > MAX_SEGMENT_BYTES
-            || crate::pcm::validate_mp3(bytes).is_err()
-        {
+    pub fn store(&self, key: &str, audio: &ValidatedMp3, marks: &[SentenceMark]) -> io::Result<()> {
+        let bytes = audio.as_bytes();
+        if bytes.is_empty() || bytes.len() > MAX_SEGMENT_BYTES {
             return Err(io::Error::other("Invalid cached segment"));
         }
         fs::create_dir_all(&self.root)?;
@@ -111,7 +124,8 @@ impl SegmentAudioCache {
         let directory = self
             .directory(key)
             .ok_or_else(|| io::Error::other("Invalid segment key"))?;
-        if self.load(key).is_some() {
+        let sha256 = cache::sha256_bytes(bytes);
+        if self.holds(&directory, key, &sha256, bytes.len()) {
             return Ok(());
         }
         if fs::symlink_metadata(&directory).is_ok_and(|metadata| metadata.file_type().is_dir()) {
@@ -128,7 +142,7 @@ impl SegmentAudioCache {
             staging.path().join("receipt.json"),
             &Receipt {
                 key: key.to_owned(),
-                sha256: cache::sha256_bytes(bytes),
+                sha256,
                 bytes: bytes.len(),
                 marks: marks.to_vec(),
             },
@@ -176,7 +190,9 @@ mod tests {
         let samples: Vec<f32> = (0..8000)
             .map(|index| (index as f32 * 0.1).sin() * 0.2)
             .collect();
-        let bytes = crate::tts_session::encode_pcm_f32(&samples, 16000).unwrap();
+        let bytes =
+            ValidatedMp3::decode(crate::tts_session::encode_pcm_f32(&samples, 16000).unwrap())
+                .unwrap();
         cache.store(&key, &bytes, &[]).unwrap();
         assert_eq!(
             SegmentAudioCache::new(root.path()).load(&key),
@@ -189,7 +205,8 @@ mod tests {
         .unwrap();
         assert!(cache.load(&key).is_none());
         assert!(cache.load("../foreign").is_none());
-        assert!(cache.store(&key, b"not audio", &[]).is_err());
+        // Unvalidated bytes cannot reach the cache: they never become `ValidatedMp3`.
+        assert!(ValidatedMp3::decode(b"not audio".to_vec()).is_err());
     }
 
     #[test]
