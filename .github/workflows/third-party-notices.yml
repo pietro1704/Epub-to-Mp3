@@ -1,0 +1,65 @@
+name: Third-party notices
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - about.toml
+      - about.hbs
+      - Cargo.lock
+      - ruby_app/rails_gateway/browser_runtime/package-lock.json
+      - .github/workflows/third-party-notices.yml
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MISE_ENABLE_TOOLS: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - name: Install Rust toolchain
+        run: mise install
+      # The digest is the sha256 of the release asset, re-computed from the download.
+      - name: Install checksum-pinned notice generator
+        run: |
+          set -euo pipefail
+          version=0.9.3
+          asset="cargo-about-$version-x86_64-unknown-linux-musl.tar.gz"
+          sha256=3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+          curl --fail --location --retry 5 --retry-delay 10 --retry-all-errors --max-time 120 \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/$version/$asset" -o "$RUNNER_TEMP/$asset"
+          printf '%s  %s\n' "$sha256" "$RUNNER_TEMP/$asset" | sha256sum --check --status
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$HOME/.cargo/bin" --strip-components=1 "${asset%.tar.gz}/cargo-about"
+      - name: Generate Rust notices
+        run: |
+          mkdir -p notices
+          mise exec -- "$HOME/.cargo/bin/cargo-about" generate --locked --fail --all-features about.hbs -o notices/THIRD_PARTY_RUST.txt
+      - name: Generate npm notices
+        run: |
+          node -e '
+            const lock = require("./ruby_app/rails_gateway/browser_runtime/package-lock.json");
+            const rows = Object.entries(lock.packages || {}).filter(([k]) => k).map(([k, v]) =>
+              `${k.replace(/^.*node_modules\//, "")} ${v.version || ""} ${v.license || "UNKNOWN"}`);
+            require("fs").writeFileSync("notices/THIRD_PARTY_NPM.txt", rows.sort().join("\n") + "\n");
+          '
+      - name: Retain notices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices-${{ github.sha }}
+          path: notices/
+          if-no-files-found: error
+          retention-days: 30

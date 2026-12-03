@@ -11,16 +11,16 @@ documented separately in native/THIRD_PARTY_NOTICES.md.
 Licenses used
 -------------
 {{#each overview}}
-* {{name}} ({{count}} crates)
+* {{{name}}} ({{count}} crates)
 {{/each}}
 
 {{#each licenses}}
 ================================================================================
-{{name}}
+{{{name}}}
 {{#each used_by}}
   - {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
 {{/each}}
 --------------------------------------------------------------------------------
-{{text}}
+{{{text}}}
 
 {{/each}}

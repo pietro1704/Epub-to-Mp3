@@ -20,5 +20,3 @@ accepted = [
 ]
 # Workspace crates are the project's own MIT code (see LICENSE).
 private = { ignore = true }
-workarounds = []
-all-features = true
