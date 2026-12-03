@@ -123,3 +123,5 @@ mod lifecycle;
 mod outputs;
 #[path = "http_progress_contract_tests.rs"]
 mod progress;
+#[path = "http_upload_contract_tests.rs"]
+mod upload;
