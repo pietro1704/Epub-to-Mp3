@@ -184,6 +184,8 @@ pub struct ExecutionOptions {
 pub struct ConversionWorker {
     language_overrides: Vec<crate::language::LanguageOverride>,
     source_identity: Mutex<Option<String>>,
+    /// The parsed source the next run reuses while its file is unchanged.
+    book_source: Mutex<Option<Arc<crate::book_source::BookSource>>>,
     /// Set while repairing a job's own output in place.
     repairing: std::sync::atomic::AtomicBool,
     expected_source_sha256: Mutex<Option<String>>,
@@ -226,6 +228,7 @@ impl ConversionWorker {
         Ok(Self {
             language_overrides: Vec::new(),
             source_identity: Mutex::new(None),
+            book_source: Mutex::new(None),
             repairing: Default::default(),
             expected_source_sha256: Mutex::new(None),
             pronunciation: Default::default(),
@@ -360,6 +363,7 @@ pub mod background_pacing;
 mod heading_pauses;
 mod interrupted_jobs;
 mod job_lifecycle;
+mod language_analysis_cache;
 mod language_routing;
 mod native_tts_adapters;
 mod playback_chunk_delivery;

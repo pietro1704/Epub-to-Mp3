@@ -57,6 +57,12 @@ pub enum EpubError {
     },
     #[error("Unsafe reader document structure in {path}: {reason}")]
     ReaderStructure { path: String, reason: &'static str },
+    #[error(
+        "EPUB exceeds the {} MiB input limit ({} MiB); split the book or remove large media from it, then import it again",
+        .limit >> 20,
+        .size.div_ceil(1 << 20)
+    )]
+    SourceTooLarge { size: u64, limit: u64 },
 }
 
 /// Limits decompressed bytes read, including metadata, navigation and cover.

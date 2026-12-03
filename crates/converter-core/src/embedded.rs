@@ -1,13 +1,17 @@
 //! API for embedding the conversion core directly into application clients.
 
 use crate::{
+    book_source::BookSource,
     config::AppConfig,
     epub::Book,
     jobs::JobError,
     structure::StructureVerification,
     worker::{ConversionRequest, ConversionWorker, ExecutionOptions, OutputManifest, WorkerError},
 };
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, OnceLock},
+};
 use thiserror::Error;
 
 /// Explicit options for an embedded conversion.
@@ -144,13 +148,16 @@ impl EmbeddedConversionError {
     }
 }
 
-/// A local-file conversion session independent of HTTP or server types.
+/// A local-file conversion session independent of HTTP or server types. It parses its book
+/// once; conversions it starts reuse that parse while the file is unchanged.
 #[derive(Debug, Clone)]
 pub struct EmbeddedConversionSession {
     input: PathBuf,
     expected_source_sha256: Option<String>,
     options: EmbeddedConversionOptions,
-    metadata: EmbeddedBookMetadata,
+    source: Arc<BookSource>,
+    /// Built on first request: it copies every chapter's text, which most callers never read.
+    metadata: OnceLock<EmbeddedBookMetadata>,
     structure: StructureVerification,
     config: AppConfig,
     chapter_per_file: bool,
@@ -188,21 +195,20 @@ impl EmbeddedConversionSession {
                 path: input.clone(),
                 source,
             })?;
-        let book = crate::book_input::parse_reader_with_layout(
-            &input,
-            std::io::BufReader::new(file),
-            chapter_per_file,
-        )
-        .map_err(|source| EmbeddedConversionError::ParseInput {
-            path: input.clone(),
-            source,
-        })?;
-        let structure = crate::book_input::verify_book_source(&input, &book);
+        let source =
+            BookSource::parse(&input, file, chapter_per_file, &|| false).map_err(|source| {
+                EmbeddedConversionError::ParseInput {
+                    path: input.clone(),
+                    source,
+                }
+            })?;
+        let structure = crate::book_input::verify_book_source(&input, source.book());
         Ok(Self {
             input,
             expected_source_sha256: None,
             options,
-            metadata: metadata_from_book(&book),
+            source: Arc::new(source),
+            metadata: OnceLock::new(),
             structure,
             config,
             chapter_per_file,
@@ -223,7 +229,18 @@ impl EmbeddedConversionSession {
     }
 
     pub fn metadata(&self) -> &EmbeddedBookMetadata {
-        &self.metadata
+        self.metadata
+            .get_or_init(|| metadata_from_book(self.source.book()))
+    }
+
+    /// Chapters this session lists, without building its metadata.
+    pub fn chapter_count(&self) -> usize {
+        self.source.book().chapters.len()
+    }
+
+    /// The parsed source, for a worker that converts this session's book.
+    pub fn book_source(&self) -> Arc<BookSource> {
+        Arc::clone(&self.source)
     }
 
     /// Return TOC/source-structure verification for every client adapter.
@@ -324,7 +341,8 @@ impl EmbeddedConversionSession {
     fn worker(&self) -> Result<ConversionWorker, EmbeddedConversionError> {
         let worker = ConversionWorker::new(self.config.clone())?
             .with_execution_options(self.options.execution_options)
-            .with_expected_source_sha256(self.expected_source_sha256.clone());
+            .with_expected_source_sha256(self.expected_source_sha256.clone())
+            .with_book_source(self.book_source());
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         let worker = {
             // Adapter presence also affects legacy Edge routing; require an explicit selection.
@@ -390,6 +408,10 @@ fn metadata_from_book(book: &Book) -> EmbeddedBookMetadata {
         toc: toc_entries(&book.toc, &book.chapters),
     }
 }
+
+#[cfg(test)]
+#[path = "embedded_source_tests.rs"]
+mod source_tests;
 
 #[cfg(test)]
 mod tests {
