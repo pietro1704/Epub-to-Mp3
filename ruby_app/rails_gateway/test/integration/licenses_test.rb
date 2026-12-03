@@ -39,7 +39,7 @@ class LicensesTest < ActionDispatch::IntegrationTest
     get "/licenses/GPL-3.0.txt"
 
     native = Rails.root.join("../../native/licenses/espeak-ng-GPL-3.0.txt")
-    assert_equal native.read, response.body
+    assert_equal native.binread, response.body.b
     assert_includes response.body, "GNU GENERAL PUBLIC LICENSE"
   end
 
