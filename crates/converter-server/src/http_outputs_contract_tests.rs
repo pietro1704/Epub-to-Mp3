@@ -347,3 +347,60 @@ async fn output_rejects_job_ids_that_escape_the_output_root() {
     .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
+
+use crate::http_output_routes::fulltext;
+
+#[path = "../../converter-core/tests/support/pdf_fixture.rs"]
+mod pdf_fixture;
+
+/// Registers a finished job whose uploaded input is `file_name` with `bytes`.
+async fn finished_job_with_input(
+    state: &AppState,
+    job_id: &str,
+    file_name: &str,
+    bytes: &[u8],
+) {
+    let mut snapshot = initial_job(job_id.into(), &CreateJob::default());
+    snapshot.state = JobPhase::Finished;
+    let (events, _) = broadcast::channel(8);
+    state.jobs.write().await.insert(
+        job_id.into(),
+        Job {
+            snapshot,
+            events,
+            cancellation: Default::default(),
+            worker_active: false,
+        },
+    );
+    let directory = state.config.paths.job_inputs_dir.join(job_id);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join(file_name), bytes).unwrap();
+}
+
+#[tokio::test]
+async fn fulltext_serves_the_text_of_a_pdf_job() {
+    let root = TestRoot::new();
+    let state = root.state();
+    let pdf = pdf_fixture::pdf(
+        false,
+        &[
+            "First page of the scanned manual.",
+            "Second page continues here.",
+            "Third page ends the manual.",
+        ],
+    );
+    finished_job_with_input(&state, "pdf-job", "manual.pdf", &pdf).await;
+    let response = fulltext(AxumPath("pdf-job".into()), State(state)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let text: String = json["chapters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|chapter| chapter["text"].as_str().unwrap())
+        .collect();
+    assert!(text.contains("Second page continues here."), "{text}");
+}
