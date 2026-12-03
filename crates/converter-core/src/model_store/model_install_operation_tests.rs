@@ -516,9 +516,7 @@ fn download_progress_reports_smoothed_speed_and_eta() {
     let inst = 3_000_000.0 / 2.0;
     let expected = 0.5 * inst + 0.5 * 1_000_000.0;
     assert!((event.bytes_per_second.unwrap() - expected).abs() < 1.0);
-    assert!(
-        (event.eta_seconds.unwrap() - (total - 4_000_000.0) / expected).abs() < 1e-3
-    );
+    assert!((event.eta_seconds.unwrap() - (total - 4_000_000.0) / expected).abs() < 1e-3);
 
     // Verification is no longer a download: no speed or ETA is shown.
     let path = place_download(&operation, 0, &first);

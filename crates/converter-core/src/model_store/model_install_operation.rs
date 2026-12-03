@@ -317,12 +317,15 @@ impl ModelInstallOperation {
     fn apply_speed(&mut self) {
         let downloading = self.event.stage == ModelInstallStage::Downloading;
         self.event.bytes_per_second = self.speed.filter(|_| downloading);
-        self.event.eta_seconds = self
-            .speed
-            .filter(|speed| downloading && *speed > 0.0)
-            .map(|speed| {
-                self.event.bytes_total.saturating_sub(self.event.bytes_completed) as f64 / speed
-            });
+        self.event.eta_seconds =
+            self.speed
+                .filter(|speed| downloading && *speed > 0.0)
+                .map(|speed| {
+                    self.event
+                        .bytes_total
+                        .saturating_sub(self.event.bytes_completed) as f64
+                        / speed
+                });
     }
 
     fn advance(
