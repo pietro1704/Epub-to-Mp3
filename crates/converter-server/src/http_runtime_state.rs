@@ -4,7 +4,7 @@ use converter_core::model_store::ModelStoreError;
 use converter_core::tts_preferences::TtsPreferences;
 use serde::Deserialize;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::future::Future;
 use std::path::PathBuf;
@@ -37,6 +37,22 @@ pub(super) struct Job {
 pub(super) enum SseMessage {
     Snapshot(JobSnapshot),
     Chapter(JobSnapshot),
+    /// A per-segment progress step: counters and the new line, never the logs.
+    Progress(ProgressDelta),
+}
+
+/// What one progress event changed. Subscribers get the full snapshot when they
+/// subscribe and on every state change; between those, only this.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProgressDelta {
+    pub(super) job_id: String,
+    pub(super) state: JobPhase,
+    pub(super) chapters_total: u32,
+    pub(super) chapters_completed: u32,
+    pub(super) progress_percent: f64,
+    pub(super) engine: Option<String>,
+    pub(super) line: String,
 }
 
 /// HTTP lifecycle of a job, serialized as the strings existing clients and
@@ -71,8 +87,8 @@ impl JobPhase {
 pub(super) struct JobSnapshot {
     pub(super) job_id: String,
     pub(super) state: JobPhase,
-    pub(super) events: Vec<String>,
-    pub(super) raw_log: Vec<String>,
+    pub(super) events: VecDeque<String>,
+    pub(super) raw_log: VecDeque<String>,
     pub(super) chapters_total: u32,
     pub(super) chapters_completed: u32,
     pub(super) progress_percent: f64,
@@ -97,11 +113,11 @@ pub(super) struct JobSnapshot {
 /// an unbounded log would grow each message with the length of the book.
 pub(super) const MAX_LOG_LINES: usize = 500;
 
-fn push_bounded(lines: &mut Vec<String>, line: String) {
-    if lines.len() >= MAX_LOG_LINES {
-        lines.drain(..=lines.len() - MAX_LOG_LINES);
+fn push_bounded(lines: &mut VecDeque<String>, line: String) {
+    while lines.len() >= MAX_LOG_LINES {
+        lines.pop_front();
     }
-    lines.push(line);
+    lines.push_back(line);
 }
 
 impl JobSnapshot {
@@ -209,8 +225,8 @@ pub(super) fn initial_job(id: String, f: &CreateJob) -> JobSnapshot {
     JobSnapshot {
         job_id: id,
         state: JobPhase::Queued,
-        events: vec!["Conversion queued".into()],
-        raw_log: Vec::new(),
+        events: VecDeque::from(["Conversion queued".to_owned()]),
+        raw_log: VecDeque::new(),
         chapters_total: 0,
         chapters_completed: 0,
         progress_percent: 0.0,
