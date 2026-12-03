@@ -66,7 +66,10 @@ pub(crate) fn plan(tokens: &[(char, i64)], pauses: PunctuationPauses) -> Vec<Chu
         };
         let mut silence_ms = first;
         let mut end = index + 1;
-        while let Some(ms) = tokens.get(end).and_then(|(symbol, _)| pauses.after(*symbol)) {
+        while let Some(ms) = tokens
+            .get(end)
+            .and_then(|(symbol, _)| pauses.after(*symbol))
+        {
             silence_ms = silence_ms.max(ms);
             end += 1;
         }

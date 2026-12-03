@@ -367,8 +367,14 @@ mod tests {
     fn piper_audio_with_punctuation_silence_never_reuses_older_cached_audio() {
         let legacy = serde_json::to_string(&("Oi, mundo.", "Oi, mundo.")).unwrap();
         // Punctuated Piper speech changed; other engines and unpunctuated text did not.
-        assert_ne!(speech_identity("Oi, mundo.", "Oi, mundo.", 0, "piper"), legacy);
-        assert_eq!(speech_identity("Oi, mundo.", "Oi, mundo.", 0, "system"), legacy);
+        assert_ne!(
+            speech_identity("Oi, mundo.", "Oi, mundo.", 0, "piper"),
+            legacy
+        );
+        assert_eq!(
+            speech_identity("Oi, mundo.", "Oi, mundo.", 0, "system"),
+            legacy
+        );
         assert_eq!(
             speech_identity("Oi mundo", "Oi mundo", 0, "piper"),
             serde_json::to_string(&("Oi mundo", "Oi mundo")).unwrap()

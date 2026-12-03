@@ -542,10 +542,14 @@ mod tests {
         let short = exact.iter().filter(|(a, b)| b - a >= 0.14).count();
         let mut failures = Vec::new();
         if long < 2 {
-            failures.push(format!("expected 2 sentence-end silences of 300 ms, got {exact:?}"));
+            failures.push(format!(
+                "expected 2 sentence-end silences of 300 ms, got {exact:?}"
+            ));
         }
         if short < 3 {
-            failures.push(format!("expected comma and sentence silences, got {exact:?}"));
+            failures.push(format!(
+                "expected comma and sentence silences, got {exact:?}"
+            ));
         }
         failures
     }
@@ -600,7 +604,9 @@ mod tests {
             }
             let ratio = samples.len() as f64 / flat_samples.len() as f64;
             if !(0.93..1.07).contains(&ratio) {
-                failures.push(format!("{name}: duration ratio {ratio} to the one-line audio"));
+                failures.push(format!(
+                    "{name}: duration ratio {ratio} to the one-line audio"
+                ));
             }
         }
         failures
