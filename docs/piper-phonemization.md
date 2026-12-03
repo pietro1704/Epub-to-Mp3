@@ -35,3 +35,15 @@ These tests establish punctuation reaching Piper's input, not audible quality.
 Acceptance still requires listening to the same Portuguese prose/dialogue on
 the native app, checking pauses, expression and chunk continuity. Device and
 audible acceptance are deferred to the final iPhone validation campaign.
+
+## Silence after punctuation
+
+Piper's own prosody leaves little audible pause at punctuation. `piper-rs` therefore
+splits the phoneme sequence after real punctuation phonemes (the ones restored above),
+synthesizes each piece and inserts digital silence: 150 ms after `, ; :` and 300 ms
+after `. ! ? …` that has more speech after it, never after the final piece. The
+punctuation phonemes stay in the stream, so question and exclamation intonation is
+kept. eSpeak's own clause limits and wrapped source lines emit no punctuation token, so
+long unpunctuated text is one unbroken inference. Sentence marks (`pmrk`) include the
+inserted silence. The policy is part of the Piper segment cache identity
+(`piper-punctuation-pauses-v1` in `crates/converter-core/src/worker/heading_pauses.rs`).

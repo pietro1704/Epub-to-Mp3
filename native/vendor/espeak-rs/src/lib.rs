@@ -216,12 +216,16 @@ pub fn text_to_phonemes(
 
             if clause::append_terminator(&mut current, terminator) {
                 sentences.push(mem::take(&mut current));
+            } else if !current.ends_with(' ') {
+                // A clause eSpeak cut itself (full buffer) carries no punctuation, but its
+                // last word must not fuse with the first word of the next clause.
+                current.push(' ');
             }
         }
 
         // Flush any trailing content that didn't end with sentence punctuation.
         if !current.is_empty() {
-            sentences.push(mem::take(&mut current));
+            sentences.push(mem::take(&mut current).trim_end().to_owned());
         }
     }
 

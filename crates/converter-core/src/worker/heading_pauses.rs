@@ -3,23 +3,28 @@
 //! A pause is an explicit segment of digital silence appended to the audio of the segment
 //! that ends a structural unit. Sentences keep the voice's own pacing; paragraphs, headings
 //! and the end of a chapter get a measured pause. The policy (and its constants) is part of
-//! the cache identity (`narration-pause-v1`) so audio made without it is never reused.
+//! the cache identity (`narration-pause-v2`) so audio made without it is never reused.
 use crate::{cache, tts_session::*};
 
 /// Silence after a heading, on top of the voice's own trailing silence.
-pub(super) const HEADING_MILLIS: u32 = 800;
+pub(super) const HEADING_MILLIS: u32 = 1_000;
 /// Total gap wanted between two paragraphs (measured: Piper 0.14 s and the system voice
-/// 0.30 s natural gap, so the explicit silence is the difference).
-pub(super) const PARAGRAPH_TOTAL_PIPER_MILLIS: u32 = 450;
-pub(super) const PARAGRAPH_TOTAL_SYSTEM_MILLIS: u32 = 550;
+/// 0.30 s natural gap, so the explicit silence is the difference). Longer than the 0.3 s
+/// Piper leaves after a sentence end inside a paragraph (see `PIPER_PUNCTUATION_POLICY`).
+pub(super) const PARAGRAPH_TOTAL_PIPER_MILLIS: u32 = 800;
+pub(super) const PARAGRAPH_TOTAL_SYSTEM_MILLIS: u32 = 900;
 /// Total silence wanted at the end of a chapter.
-pub(super) const CHAPTER_END_TOTAL_MILLIS: u32 = 1_000;
+pub(super) const CHAPTER_END_TOTAL_MILLIS: u32 = 1_400;
 /// Total silence around a narrated footnote (before its start marker and after its end marker).
 pub(super) const NOTE_TOTAL_MILLIS: u32 = 500;
 /// Natural gap the voices leave on their own, measured with `ffmpeg silencedetect`.
 const NATURAL_PIPER_MILLIS: u32 = 140;
 const NATURAL_SYSTEM_MILLIS: u32 = 300;
-const POLICY: &str = "narration-pause-v1";
+const POLICY: &str = "narration-pause-v2";
+/// Piper itself inserts digital silence after punctuation inside a segment (150 ms after
+/// `, ; :`, 300 ms after `. ! ? …` with speech after it; see `native/vendor/piper-rs`). It
+/// is part of the audio, so Piper segments that contain punctuation carry it in their identity.
+const PIPER_PUNCTUATION_POLICY: &str = "piper-punctuation-pauses-v1-150-300";
 
 /// The structural boundary a segment ends on, strongest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +74,7 @@ pub(super) fn request_key(base: &str, structure: &Structure<'_>) -> String {
         PARAGRAPH_TOTAL_PIPER_MILLIS,
         PARAGRAPH_TOTAL_SYSTEM_MILLIS,
         CHAPTER_END_TOTAL_MILLIS,
+        PIPER_PUNCTUATION_POLICY,
         structure.heading_ends,
     );
     // Chapters without narrated footnotes keep their previous identity (and their audio).
@@ -142,11 +148,24 @@ pub(super) fn pause_millis(boundary: Boundary, engine: &str) -> u32 {
     }
 }
 
-pub(super) fn speech_identity(source: &str, spoken: &str, pause_millis: u32) -> String {
-    if pause_millis > 0 {
-        serde_json::to_string(&(source, spoken, POLICY, pause_millis))
-    } else {
-        serde_json::to_string(&(source, spoken))
+pub(super) fn speech_identity(
+    source: &str,
+    spoken: &str,
+    pause_millis: u32,
+    engine: &str,
+) -> String {
+    let punctuated = engine == "piper" && spoken.contains([',', ';', ':', '.', '!', '?', '…']);
+    match (pause_millis > 0, punctuated) {
+        (true, true) => serde_json::to_string(&(
+            source,
+            spoken,
+            POLICY,
+            pause_millis,
+            PIPER_PUNCTUATION_POLICY,
+        )),
+        (true, false) => serde_json::to_string(&(source, spoken, POLICY, pause_millis)),
+        (false, true) => serde_json::to_string(&(source, spoken, PIPER_PUNCTUATION_POLICY)),
+        (false, false) => serde_json::to_string(&(source, spoken)),
     }
     .expect("speech text identity")
 }
@@ -236,7 +255,7 @@ mod tests {
         append(&mut headed, HEADING_MILLIS, &context()).unwrap();
         let added = crate::pcm::mp3_duration_seconds(&headed).unwrap()
             - crate::pcm::mp3_duration_seconds(&original).unwrap();
-        assert!((0.8..0.95).contains(&added), "encoded pause: {added}");
+        assert!((1.0..1.15).contains(&added), "encoded pause: {added}");
         // The aggregate header replaces the first frame; the speech frames stay untouched.
         let header = rusty_mp3::header::FrameHeader::parse(original[..4].try_into().unwrap())
             .unwrap()
@@ -276,20 +295,26 @@ mod tests {
 
     #[test]
     fn pause_lengths_follow_the_approved_policy_per_engine() {
-        // Totals: paragraph 0.45 s (Piper) / 0.55 s (system); chapter end 1.0 s; heading 0.8 s.
+        // Totals: paragraph 0.8 s (Piper) / 0.9 s (system); chapter end 1.4 s; heading 1.0 s
+        // on top of the voice's own tail, so both stay longer than a paragraph.
         assert_eq!(pause_millis(Boundary::None, "piper"), 0);
-        assert_eq!(pause_millis(Boundary::Paragraph, "piper"), 450 - 140);
-        assert_eq!(pause_millis(Boundary::Paragraph, "system"), 550 - 300);
-        assert_eq!(pause_millis(Boundary::ChapterEnd, "piper"), 1_000 - 140);
-        assert_eq!(pause_millis(Boundary::ChapterEnd, "system"), 1_000 - 300);
-        assert_eq!(pause_millis(Boundary::Heading, "piper"), 800);
-        assert_eq!(pause_millis(Boundary::Heading, "system"), 800);
+        assert_eq!(pause_millis(Boundary::Paragraph, "piper"), 800 - 140);
+        assert_eq!(pause_millis(Boundary::Paragraph, "system"), 900 - 300);
+        assert_eq!(pause_millis(Boundary::ChapterEnd, "piper"), 1_400 - 140);
+        assert_eq!(pause_millis(Boundary::ChapterEnd, "system"), 1_400 - 300);
+        assert_eq!(pause_millis(Boundary::Heading, "piper"), 1_000);
+        assert_eq!(pause_millis(Boundary::Heading, "system"), 1_000);
+        for engine in ["piper", "system"] {
+            let total = |boundary| pause_millis(boundary, engine);
+            assert!(total(Boundary::Heading) > total(Boundary::Paragraph));
+            assert!(total(Boundary::ChapterEnd) > total(Boundary::Paragraph));
+        }
         // A narrated footnote is set off by 0.5 s in total on both sides; a paragraph end that
         // is also a note edge keeps the larger of the two totals.
         assert_eq!(pause_millis(Boundary::Note, "piper"), 500 - 140);
         assert_eq!(pause_millis(Boundary::Note, "system"), 500 - 300);
-        assert_eq!(pause_millis(Boundary::NoteParagraph, "piper"), 500 - 140);
-        assert_eq!(pause_millis(Boundary::NoteParagraph, "system"), 550 - 300);
+        assert_eq!(pause_millis(Boundary::NoteParagraph, "piper"), 800 - 140);
+        assert_eq!(pause_millis(Boundary::NoteParagraph, "system"), 900 - 300);
     }
 
     #[test]
@@ -325,16 +350,38 @@ mod tests {
             request_key("legacy", &headed)
         );
         assert_eq!(
-            speech_identity("Title", "Title", 0),
+            speech_identity("Title", "Title", 0, "piper"),
             serde_json::to_string(&("Title", "Title")).unwrap()
         );
         assert_ne!(
-            speech_identity("Title", "Title", 0),
-            speech_identity("Title", "Title", 800)
+            speech_identity("Title", "Title", 0, "piper"),
+            speech_identity("Title", "Title", 800, "piper")
         );
         assert_ne!(
-            speech_identity("Title", "Title", 310),
-            speech_identity("Title", "Title", 250)
+            speech_identity("Title", "Title", 310, "piper"),
+            speech_identity("Title", "Title", 250, "piper")
+        );
+    }
+
+    #[test]
+    fn piper_audio_with_punctuation_silence_never_reuses_older_cached_audio() {
+        let legacy = serde_json::to_string(&("Oi, mundo.", "Oi, mundo.")).unwrap();
+        // Punctuated Piper speech changed; other engines and unpunctuated text did not.
+        assert_ne!(
+            speech_identity("Oi, mundo.", "Oi, mundo.", 0, "piper"),
+            legacy
+        );
+        assert_eq!(
+            speech_identity("Oi, mundo.", "Oi, mundo.", 0, "system"),
+            legacy
+        );
+        assert_eq!(
+            speech_identity("Oi mundo", "Oi mundo", 0, "piper"),
+            serde_json::to_string(&("Oi mundo", "Oi mundo")).unwrap()
+        );
+        assert_ne!(
+            speech_identity("Oi.", "Oi.", 660, "piper"),
+            speech_identity("Oi.", "Oi.", 660, "system")
         );
     }
 

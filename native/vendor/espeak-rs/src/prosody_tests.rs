@@ -82,3 +82,45 @@ fn concurrent_requests_preserve_each_voice_and_its_clause_buffer() {
         }
     });
 }
+
+/// eSpeak splits long clauses and the loop splits lines on its own; neither is punctuation,
+/// so no punctuation token (which Piper turns into a pause) may appear in their phonemes.
+#[test]
+fn long_unpunctuated_text_and_wrapped_lines_never_gain_punctuation() {
+    let long = "the old keeper of the lighthouse walked slowly down the winding stairs of the tower \
+                while the storm that had been gathering over the grey sea for most of the afternoon \
+                finally broke across the rocks and the harbour wall and the small fishing boats \
+                tied up beside the quay";
+    let wrapped = long.replace(" the ", "\nthe ");
+    for (voice, text) in [("en-US", long), ("en-US", wrapped.as_str())] {
+        let phonemes = text_to_phonemes(text, voice, None).unwrap().join(" ");
+        assert!(
+            !phonemes.contains(['.', ',', '?', '!', ':', ';']),
+            "{phonemes:?}"
+        );
+    }
+    let pt = "o velho guardião do farol desceu devagar a escada em caracol da torre enquanto a \
+              tempestade que se acumulava sobre o mar cinzento durante quase toda a tarde \
+              finalmente desabou sobre as rochas e o muro do porto";
+    let phonemes = text_to_phonemes(&pt.replace(" a ", "\na "), "pt-br", None)
+        .unwrap()
+        .join(" ");
+    assert!(
+        !phonemes.contains(['.', ',', '?', '!', ':', ';']),
+        "{phonemes:?}"
+    );
+}
+
+/// eSpeak ends a clause that fills its buffer (about 725 bytes) with no punctuation at all.
+/// That is not a pause: the words on both sides must stay separate phoneme words.
+#[test]
+fn a_clause_cut_by_the_buffer_keeps_its_word_separator() {
+    let text = "keeper walked slowly ".repeat(60);
+    let sentences = text_to_phonemes(&text, "en-US", None).unwrap();
+    let phonemes = sentences.join(" ");
+    assert!(
+        !phonemes.contains(['.', ',', '?', '!', ':', ';']),
+        "{phonemes:?}"
+    );
+    assert_eq!(phonemes.split_whitespace().count(), 180, "{phonemes:?}");
+}
