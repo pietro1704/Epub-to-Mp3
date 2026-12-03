@@ -354,12 +354,7 @@ use crate::http_output_routes::fulltext;
 mod pdf_fixture;
 
 /// Registers a finished job whose uploaded input is `file_name` with `bytes`.
-async fn finished_job_with_input(
-    state: &AppState,
-    job_id: &str,
-    file_name: &str,
-    bytes: &[u8],
-) {
+async fn finished_job_with_input(state: &AppState, job_id: &str, file_name: &str, bytes: &[u8]) {
     let mut snapshot = initial_job(job_id.into(), &CreateJob::default());
     snapshot.state = JobPhase::Finished;
     let (events, _) = broadcast::channel(8);
