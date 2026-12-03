@@ -78,6 +78,7 @@ PDFPlayFromHereTests
 PDFReaderParityTests
 PDFReadingAudioMapInputsTests
 PDFRunningLinesAnchorTests
+PDFStreamedNarrationTests
 PdfOcrPreparerTests
 PhysicalStreamingControlsTests
 PlatformSettingsCellTests
