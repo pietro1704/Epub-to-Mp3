@@ -29,12 +29,14 @@ async function loadPhonemizer(t) {
     return new Response(await readFile(path), { headers: { "content-type": type } })
   }
   t.after(() => { globalThis.fetch = nodeFetch })
+  // A Node-aware Emscripten build reads its siblings with fs instead of fetching them.
   globalThis.require ??= createRequire(import.meta.url)
+  globalThis.__dirname = root
   const { default: create } = await import(pathToFileURL(join(root, "piper_phonemize.mjs")).href)
   return (voice, text) => new Promise(async (resolve, reject) => {
     let result
     const module = await create({
-      locateFile: (name) => pathToFileURL(join(root, name)).href,
+      locateFile: (name) => join(root, name),
       print: (line) => { result = JSON.parse(line) },
       printErr: () => {},
     })
