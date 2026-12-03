@@ -554,9 +554,14 @@ mod tests {
         failures
     }
 
-    /// The sentence onset after inserted silence moves by that silence.
+    /// The sentence onset after inserted silence moves by that silence: the mark lands after
+    /// the 300 ms silence ends (an unshifted mark would fall inside or before it), within the
+    /// voice's own lead-in (retrained voices keep up to ~170 ms of space phoneme before the
+    /// first letter), and shortly before audible speech starts (a stop's closure is quiet).
     #[cfg(feature = "heavy-runtime-tests")]
     fn marks_after_silence_failures(english: bool, output: &std::path::Path) -> Vec<String> {
+        const MAX_LEAD_IN: f64 = 0.25;
+        const MAX_TO_SPEECH: f64 = 0.2;
         let text = if english {
             "Alpha walked home. Beta slept late."
         } else {
@@ -569,11 +574,15 @@ mod tests {
         };
         let silence = quiet_runs(&samples, rate, 0, 290)
             .into_iter()
-            .find(|(_, end)| *end <= start + 0.001 && start - end < 0.08);
+            .find(|(_, end)| *end <= start + 0.001 && start - end < MAX_LEAD_IN);
+        let speech = quiet_runs(&samples, rate, 64, 20)
+            .into_iter()
+            .find(|(begin, end)| *begin <= start && start <= *end)
+            .map_or(start, |(_, end)| end);
         let mut failures = Vec::new();
-        if silence.is_none() || start >= seconds {
+        if silence.is_none() || start >= seconds || speech - start > MAX_TO_SPEECH {
             failures.push(format!(
-                "mark {start} s must follow a 300 ms silence within {seconds} s"
+                "mark {start} s must follow a 300 ms silence within {seconds} s and precede speech at {speech} s"
             ));
         }
         failures
