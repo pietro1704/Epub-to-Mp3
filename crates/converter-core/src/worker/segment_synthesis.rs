@@ -114,7 +114,7 @@ impl SegmentSynthesis<'_> {
             {
                 context.check()?;
                 let marks = rebase_marks(&marks, &spoken, segment, 0);
-                return Ok((bytes, true, marks));
+                return Ok((bytes.into_bytes(), true, marks));
             }
         }
         let format = descriptor
@@ -147,7 +147,7 @@ impl SegmentSynthesis<'_> {
             context.check()?;
             let before = crate::pcm::audio_frames_seconds(&encoded);
             let (bytes, passage_marks) = sink.into_marked_mp3()?;
-            encoded.extend(bytes);
+            encoded.extend(bytes.into_bytes());
             if let Some(at) = place {
                 searched = at + passage.len();
                 let base = rendered[..at].chars().count();
@@ -166,6 +166,8 @@ impl SegmentSynthesis<'_> {
         }
         super::heading_pauses::append(&mut encoded, pause, &context)?;
         context.check()?;
+        // Validated passages plus encoded silence: no part needs another decode.
+        let encoded = crate::pcm::ValidatedMp3::encoded(encoded);
         if let Some(key) = segment_key {
             let _lease = self
                 .worker
@@ -177,6 +179,6 @@ impl SegmentSynthesis<'_> {
             let _ = self.segment_cache.store(&key, &encoded, &marks);
         }
         let marks = rebase_marks(&marks, &rendered, segment, 0);
-        Ok((encoded, false, marks))
+        Ok((encoded.into_bytes(), false, marks))
     }
 }

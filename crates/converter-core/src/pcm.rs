@@ -243,8 +243,9 @@ fn encode_wav_mp3_at_rate(
         .push_pcm_s16le(normalized, channels, target_rate)
         .map_err(|error| error.to_string())?;
     encoder.finish();
+    // `collect_rusty_mp3_output` already bound-checks every frame and the Info/Xing
+    // counts of our own encoder; decoding its output again would add nothing.
     let encoded = collect_rusty_mp3_output(&mut encoder)?;
-    validate_mp3(&encoded)?;
     for mark in &mut marks {
         mark.audio_start = encoded_stream_seconds(mark.audio_start, target_rate);
     }
@@ -257,11 +258,57 @@ fn encode_wav_mp3_at_rate(
     }
 }
 
+/// MP3 bytes this process has already checked, so later stages never decode them again.
+///
+/// Only three origins build one: a full decode at a trust boundary ([`Self::decode`],
+/// for bytes from a provider or from disk), this crate's encoder whose frames are
+/// bound-checked while collected ([`Self::encoded`], also for concatenations of
+/// validated parts), and a cache file whose SHA-256 matches the receipt written when
+/// the validated bytes were stored ([`Self::digest_verified`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedMp3(Vec<u8>);
+
+impl ValidatedMp3 {
+    /// The trust boundary: a full decode of bytes this process did not produce.
+    pub fn decode(bytes: Vec<u8>) -> Result<Self, String> {
+        validate_mp3(&bytes)?;
+        Ok(Self(bytes))
+    }
+
+    /// Output of this crate's encoder, or a concatenation of already validated parts.
+    pub(crate) fn encoded(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    /// Bytes whose digest matched the receipt stored with validated bytes.
+    pub(crate) fn digest_verified(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
+}
+
+impl std::ops::Deref for ValidatedMp3 {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 pub fn validate_mp3(bytes: &[u8]) -> Result<(), String> {
     mp3_duration_seconds(bytes).map(|_| ())
 }
 
 pub fn mp3_duration_seconds(bytes: &[u8]) -> Result<f64, String> {
+    #[cfg(test)]
+    note_audio_decode();
     let mut decoder = rusty_mp3::Mp3Decoder::new();
     decoder.push(bytes);
     decoder.flush();
@@ -351,6 +398,22 @@ pub(crate) fn trim_edge_trailing_silence(bytes: &mut Vec<u8>) {
     if let Some((end, _)) = frames.into_iter().find(|(_, count)| *count >= keep) {
         bytes.truncate(end);
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static AUDIO_DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts full audio decodes on this thread, so tests can pin how often audio is decoded.
+#[cfg(test)]
+pub(crate) fn note_audio_decode() {
+    AUDIO_DECODES.with(|count| count.set(count.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn audio_decodes() -> usize {
+    AUDIO_DECODES.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]
