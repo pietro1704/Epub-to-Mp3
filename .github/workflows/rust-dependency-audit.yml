@@ -57,6 +57,22 @@ jobs:
           mkdir -p "$HOME/.cargo/bin"
           tar -xzf "$RUNNER_TEMP/$asset" -C "$HOME/.cargo/bin" --strip-components=1 "${asset%.tgz}/cargo-audit"
           mise exec -- cargo audit --version
+      # License gate (deny.toml). The digest is the release asset's published .sha256,
+      # re-computed from the downloaded file.
+      - name: Install checksum-pinned license checker
+        run: |
+          set -euo pipefail
+          version=0.22.2
+          asset="cargo-deny-$version-x86_64-unknown-linux-musl.tar.gz"
+          sha256=9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf
+          curl --fail --location --retry 5 --retry-delay 10 --retry-all-errors --max-time 120 \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/$asset" -o "$RUNNER_TEMP/$asset"
+          printf '%s  %s\n' "$sha256" "$RUNNER_TEMP/$asset" | sha256sum --check --status
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$HOME/.cargo/bin" --strip-components=1 "${asset%.tar.gz}/cargo-deny"
+          "$HOME/.cargo/bin/cargo-deny" --version
+      - name: Check dependency licenses against deny.toml
+        run: mise exec -- "$HOME/.cargo/bin/cargo-deny" --locked check licenses
       - name: Audit exact checked-out lockfile
         id: audit
         run: |
