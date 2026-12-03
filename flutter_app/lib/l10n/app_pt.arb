@@ -205,7 +205,7 @@
   "ttsSystemOffline": "Voz do sistema · Alternativa offline",
   "ttsUseRecommendedDefaults": "Usar Piper no idioma do livro com voz do sistema como alternativa",
   "ttsAllowOnlineSecondary": "Permitir reserva online",
-  "ttsOnlineSecondaryDescription": "Envie os trechos que falharem ao Edge somente quando esta opção estiver ativada.",
+  "ttsOnlineSecondaryDescription": "Envie os trechos que falharem ao Edge somente quando esta opção estiver ativada. O Edge usa um endpoint não oficial da Microsoft que pode deixar de funcionar; valem os termos da Microsoft.",
   "ttsAutomaticSystemFallback": "Voz do sistema como alternativa automática",
   "ttsAutomaticSystemFallbackDescription": "Se as vozes selecionadas falharem, tente uma voz instalada do sistema. Desative para usar apenas as vozes selecionadas.",
   "ttsFootnoteNarration": "Ler notas de rodapé no texto",

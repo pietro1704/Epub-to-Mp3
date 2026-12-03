@@ -443,7 +443,7 @@
 "conversion.profileMissingVoices" = "This book also has passages in %@. No voice is installed for them, so the main voice reads them. You can install one in Models.";
 
 "settings.onlineFallback" = "Allow online fallback";
-"settings.onlineFallbackDescription" = "Permit sending failed segments to an online voice.";
+"settings.onlineFallbackDescription" = "Permit sending failed segments to an online voice. It uses an unofficial Microsoft Edge endpoint that may stop working; Microsoft's terms apply.";
 "convert.usePreferences" = "Use preferences";
 "convert.allowSecondary" = "Allow secondary voice";
 "convert.allowSecondaryDescription" = "Applies to this conversion when choosing a voice.";
@@ -475,7 +475,7 @@
 "settings.downloadListFailed" = "Could not load downloaded books";
 
 "settings.automaticSystemFallback" = "Automatic system voice fallback";
-"settings.automaticSystemFallbackDescription" = "If selected voices fail, try an installed system voice. Turn off to use only your selected voices.";
+"settings.automaticSystemFallbackDescription" = "If selected voices fail, try an installed system voice. Turn off to use only your selected voices. MP3 files exported with Apple system voices are for personal use.";
 "settings.footnoteNarration" = "Read footnotes in the text";
 "settings.footnoteNarrationDescription" = "Each note is read where it is referenced, between \"Footnote N\" markers. Turn off to skip the notes.";
 "silenceTrim.title" = "Silence trimming";

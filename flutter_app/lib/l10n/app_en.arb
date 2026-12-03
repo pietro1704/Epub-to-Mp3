@@ -209,7 +209,7 @@
   "ttsSystemOffline": "System voice · Offline fallback",
   "ttsUseRecommendedDefaults": "Use book-language Piper with system voice fallback",
   "ttsAllowOnlineSecondary": "Allow online fallback",
-  "ttsOnlineSecondaryDescription": "Send failed segments to Edge only when enabled.",
+  "ttsOnlineSecondaryDescription": "Send failed segments to Edge only when enabled. Edge uses an unofficial Microsoft endpoint that may stop working; Microsoft's terms apply.",
   "ttsAutomaticSystemFallback": "Automatic system voice fallback",
   "ttsAutomaticSystemFallbackDescription": "If selected voices fail, try an installed system voice. Turn off to use only your selected voices.",
   "ttsFootnoteNarration": "Read footnotes in the text",
