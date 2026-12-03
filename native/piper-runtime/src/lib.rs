@@ -8,6 +8,11 @@ mod ffi_boundary;
 #[allow(dead_code)]
 #[path = "../../vendor/piper-rs/src/pauses.rs"]
 mod punctuation_pauses;
+/// Likewise the silent-edge trimming that keeps a piece's own padding out of the pauses.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../vendor/piper-rs/src/edges.rs"]
+mod silent_edges;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

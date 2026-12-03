@@ -13,8 +13,10 @@ use std::ops::Range;
 pub struct PunctuationPauses {
     /// After `,` `;` `:`.
     pub clause_ms: u32,
-    /// After `.` `!` `?` `…` that has more speech after it.
+    /// After `.` `!` `?` that has more speech after it.
     pub sentence_ms: u32,
+    /// After `…` (from "..." or "…"), which the voice cannot pronounce or phonemize.
+    pub ellipsis_ms: u32,
 }
 
 impl PunctuationPauses {
@@ -22,10 +24,12 @@ impl PunctuationPauses {
     pub const DEFAULT: Self = Self {
         clause_ms: 150,
         sentence_ms: 300,
+        ellipsis_ms: 450,
     };
     pub const NONE: Self = Self {
         clause_ms: 0,
         sentence_ms: 0,
+        ellipsis_ms: 0,
     };
 
     fn after(self, phoneme: char) -> Option<u32> {
@@ -150,10 +154,34 @@ mod tests {
     }
 
     #[test]
+    fn an_ellipsis_takes_its_own_longer_silence() {
+        assert_eq!(
+            split("ab… cd. ef", PunctuationPauses::DEFAULT),
+            [
+                ("ab…".to_owned(), 450),
+                ("cd.".to_owned(), 300),
+                ("ef".to_owned(), 0)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_ellipsis_run_with_a_question_takes_the_longest_pause_and_keeps_the_mark() {
+        assert_eq!(
+            split("ab…? cd", PunctuationPauses::DEFAULT),
+            [("ab…?".to_owned(), 450), ("cd".to_owned(), 0)]
+        );
+        assert_eq!(
+            split("ab?… cd", PunctuationPauses::DEFAULT),
+            [("ab?…".to_owned(), 450), ("cd".to_owned(), 0)]
+        );
+    }
+
+    #[test]
     fn disabled_pauses_keep_a_single_chunk() {
         assert_eq!(
-            split("ab, cd. ef", PunctuationPauses::NONE),
-            [("ab, cd. ef".to_owned(), 0)]
+            split("ab, cd… ef", PunctuationPauses::NONE),
+            [("ab, cd… ef".to_owned(), 0)]
         );
     }
 }
