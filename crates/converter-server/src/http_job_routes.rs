@@ -259,5 +259,9 @@ pub(super) fn snapshot_event(snapshot: &JobSnapshot, chapter: bool) -> Event {
 }
 
 fn join_lines(lines: &std::collections::VecDeque<String>) -> String {
-    lines.iter().map(String::as_str).collect::<Vec<_>>().join("\n")
+    lines
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -75,7 +75,9 @@ async fn an_unchanged_input_is_not_parsed_again_for_the_next_fulltext_request() 
 
     let first = fulltext(AxumPath("reload-job".into()), State(state.clone())).await;
     assert_eq!(first.status(), StatusCode::OK);
-    let first = axum::body::to_bytes(first.into_body(), usize::MAX).await.unwrap();
+    let first = axum::body::to_bytes(first.into_body(), usize::MAX)
+        .await
+        .unwrap();
 
     // Same size and modification time: the identity of the input did not change, so
     // a parse of these bytes would now fail while a cached result still answers.
@@ -88,6 +90,8 @@ async fn an_unchanged_input_is_not_parsed_again_for_the_next_fulltext_request() 
         .unwrap();
     let second = fulltext(AxumPath("reload-job".into()), State(state)).await;
     assert_eq!(second.status(), StatusCode::OK);
-    let second = axum::body::to_bytes(second.into_body(), usize::MAX).await.unwrap();
+    let second = axum::body::to_bytes(second.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(first, second);
 }

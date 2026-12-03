@@ -154,7 +154,11 @@ static FULLTEXT_CACHE: std::sync::Mutex<Vec<(FulltextIdentity, Arc<[u8]>)>> =
 
 async fn fulltext_identity(input: &Path) -> Option<FulltextIdentity> {
     let metadata = tokio::fs::metadata(input).await.ok()?;
-    Some((input.to_path_buf(), metadata.len(), metadata.modified().ok()?))
+    Some((
+        input.to_path_buf(),
+        metadata.len(),
+        metadata.modified().ok()?,
+    ))
 }
 
 fn cached_fulltext(identity: &FulltextIdentity) -> Option<Arc<[u8]>> {
