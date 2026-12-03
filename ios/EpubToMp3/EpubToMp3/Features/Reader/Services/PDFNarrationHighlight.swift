@@ -26,6 +26,11 @@ final class PDFNarrationHighlight {
     private let sync = SyncEngine()
     private var timingIdentity: (chapter: Int, duration: Double)?
     private var sentenceRanges: [String: NSRange] = [:]
+    /// The streamed chunk being spoken, found once in its chapter's text.
+    private var anchoredChunk: (chapter: Int, anchor: SpeechAudioAlignment.ChunkAnchor,
+                                timeline: ReaderSpokenTextResolver.ChunkTimeline?)?
+    /// The sentence last found for that chunk: kept while the narration is still inside it.
+    private var anchoredSentence: NSRange?
     private var latestAudio: PlaybackAudioOutput.Position?
     private var audioObservedAt: TimeInterval = 0
     /// The last narrated passage, shown again while paused to mark where narration resumes.
@@ -90,6 +95,8 @@ final class PDFNarrationHighlight {
         searchScan = nil
         latestAudio = nil
         timingIdentity = nil
+        anchoredChunk = nil
+        anchoredSentence = nil
     }
 
     /// A search result stays painted until narration paints over it.
@@ -144,6 +151,8 @@ final class PDFNarrationHighlight {
         let chapterIndex: Int
         let range: NSRange?
         var measuredWord = false
+        /// Chapter offset being spoken, when the audio says it: picks the page of a passage that crosses pages.
+        var spokenAt: Int?
         if player.isUsingSpeechFallback, let spoken = player.speechOutput.spokenWord,
            let index = spoken.chapterIndex, map.chapters.indices.contains(index) {
             chapterIndex = index
@@ -167,12 +176,16 @@ final class PDFNarrationHighlight {
                map.displayRange(chapter: chapterIndex, range: word) != nil {
                 measuredWord = true
                 range = word
+            } else if let spoken = sentenceOfChunk(position, map: map) {
+                // As in the EPUB reader, a streamed chunk without measured words marks its sentence.
+                range = spoken.sentence
+                spokenAt = spoken.location
             } else {
-                // As in the EPUB reader, a word that cannot be located falls back to its sentence.
+                // Only the chapter clock is left: an estimate of the sentence.
                 range = approximateSentence(position, map: map)
             }
         } else { paintPausedPassage(); return }
-        guard let range, let match = map.displayRange(chapter: chapterIndex, range: range),
+        guard let range, let match = map.displayRange(chapter: chapterIndex, range: range, spokenAt: spokenAt),
               let page = view.document?.page(at: match.page) else {
             paintPausedPassage(); return
         }
@@ -254,16 +267,43 @@ final class PDFNarrationHighlight {
     private typealias PlatformColor = NSColor
     #endif
 
-    private func approximateSentence(_ position: PlaybackAudioOutput.Position, map: PDFReadingAudioMap) -> NSRange? {
+    /// The sentence a streamed chunk is speaking and the chapter offset it has reached. The chunk's anchor says
+    /// where in the chapter it starts and its own audio time how far it got, so the place does not depend on the
+    /// chapter clock, which a listening started in the middle of a chapter counts from that start.
+    private func sentenceOfChunk(_ position: PlaybackAudioOutput.Position,
+                                 map: PDFReadingAudioMap) -> (sentence: NSRange, location: Int)? {
+        guard let anchor = position.alignment?.chunk else { return nil }
         let index = position.chapterIndex
-        if timingIdentity?.chapter != index || timingIdentity?.duration != position.duration {
-            let source = map.chapters[index]
-            let chapter = EbookFulltext.Chapter(index: index + 1, name: source.name, text: source.text,
-                html: nil, css: nil, charCount: source.text.count, segments: nil)
-            sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
-            sentenceRanges = ReaderAudioHighlightPresentation.sentenceRanges(spans: sync.spans, in: source.text as NSString)
-            timingIdentity = (index, position.duration)
+        if anchoredChunk?.chapter != index || anchoredChunk?.anchor != anchor {
+            let text = map.chapters[index].text
+            anchoredChunk = (index, anchor, ReaderSpokenTextResolver.chunkTimeline(anchor, chapterText: text, renderedText: text))
+            anchoredSentence = nil
         }
+        guard let timeline = anchoredChunk?.timeline,
+              let location = timeline.location(itemSeconds: position.itemSeconds, itemDuration: position.itemDuration)
+        else { return nil }
+        if let anchoredSentence, NSLocationInRange(location, anchoredSentence) { return (anchoredSentence, location) }
+        // Sentence ranges are the chapter's own: another clock duration does not change them.
+        if timingIdentity?.chapter != index { loadSentences(position, map: map) }
+        anchoredSentence = sentenceRanges.values
+            .filter { $0.location <= location && NSMaxRange($0) > timeline.range.location }
+            .max { $0.location < $1.location }
+        return (anchoredSentence ?? timeline.range, location)
+    }
+
+    private func loadSentences(_ position: PlaybackAudioOutput.Position, map: PDFReadingAudioMap) {
+        let index = position.chapterIndex
+        guard timingIdentity?.chapter != index || timingIdentity?.duration != position.duration else { return }
+        let source = map.chapters[index]
+        let chapter = EbookFulltext.Chapter(index: index + 1, name: source.name, text: source.text,
+            html: nil, css: nil, charCount: source.text.count, segments: nil)
+        sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
+        sentenceRanges = ReaderAudioHighlightPresentation.sentenceRanges(spans: sync.spans, in: source.text as NSString)
+        timingIdentity = (index, position.duration)
+    }
+
+    private func approximateSentence(_ position: PlaybackAudioOutput.Position, map: PDFReadingAudioMap) -> NSRange? {
+        loadSentences(position, map: map)
         let entry = sync.timing.first {
             if let id = position.sentenceID { return sync.readerSentenceID(forTimingID: $0.id) == sync.readerSentenceID(forTimingID: id) }
             return position.seconds * 1000 >= Double($0.startMs) && position.seconds * 1000 < Double($0.endMs)

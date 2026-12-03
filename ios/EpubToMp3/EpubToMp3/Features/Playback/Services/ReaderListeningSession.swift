@@ -326,6 +326,10 @@ final class ReaderListeningSession {
                 player.isConverting = true
                 if let carriedSeek { player.restoreListeningSeek(carriedSeek, jobID: jobID) }
                 else if voiceChange?.autoplay != false { player.resume() }
+                // A listening the user starts places the narration (play-from-here, or a seek or skip that
+                // restarts it), so readers follow it again. A voice change continues the same narration and
+                // keeps a page the user turned to.
+                if voiceChange == nil { player.narrationJumps.send() }
                 let chunkDelivery = StreamingPlaybackChunkDelivery(player: player)
                 let result = try await conversionExecutor(
                     url, jobID, chapterStart, chapterEnd, playbackControl,

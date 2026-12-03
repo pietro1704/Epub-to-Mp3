@@ -20,6 +20,11 @@ final class ReaderPDFPresentation {
     private var viewportWidth: CGFloat = 0
     private var requestedLayout: ReaderLayout = .scrolling
     private var isViewportTransitioning = false
+    /// Set while the reader moves itself, so its own page change is not taken for one the user made.
+    private var isMovingItself = false
+    /// The pages on screen after the last move that was accounted for.
+    private var settledPages: [Int] = []
+    private let narratedPlace = PDFNarratedPlace()
     private(set) var audioMap: PDFReadingAudioMap?
     private(set) var isMappingNarration = false
     /// Listen pressed while the narration map was pending; runs when the map arrives.
@@ -36,7 +41,10 @@ final class ReaderPDFPresentation {
         self.settings = settings
         self.player = player
         view.autoScales = true
-        view.onViewportResize = { [weak self] page in self?.configureDisplay(returningTo: page) }
+        view.onViewportResize = { [weak self] page in
+            self?.configureDisplay(returningTo: page)
+            self?.settleShownPages()
+        }
         view.onReaderTap = { [weak self] point in self?.tap(at: point) }
         view.onReaderLongPress = { [weak self] point in self?.showActions(at: point) }
         for name in [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
@@ -106,6 +114,7 @@ final class ReaderPDFPresentation {
         isMappingNarration = mapsNarration
         pendingListen = nil
         highlight?.forget()
+        narratedPlace.forget()
         toldSkippedPages = false
         view.document = document
         if let document, let saved = ReaderProgressStore.savedPDFPosition(bookId: bookID, defaults: defaults),
@@ -115,6 +124,7 @@ final class ReaderPDFPresentation {
             else { view.go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y))) }
         }
         hasLoaded = true
+        settleShownPages()
         publishPosition()
     }
 
@@ -168,6 +178,7 @@ final class ReaderPDFPresentation {
         }
         viewportPage = nil
         viewportOffset = nil
+        settleShownPages()
         isViewportTransitioning = false
         publishPosition()
     }
@@ -189,16 +200,18 @@ final class ReaderPDFPresentation {
         guard view.isUsingPageViewController != (mode == .paginated) || view.displayDirection != direction
             || (mode == .scrolling && view.displayMode != targetMode) else { return }
         let wasPaginated = view.isUsingPageViewController
-        view.usePageViewController(false, withViewOptions: nil)
-        view.displayMode = targetMode
-        view.displayDirection = direction
-        view.usePageViewController(mode == .paginated, withViewOptions: nil)
-        view.autoScales = true
-        view.layoutIfNeeded()
-        // A paginated page is shown whole, and restoring its destination in the
-        // continuous layout can land on the next page: return to the page itself.
-        if mode == .paginated || wasPaginated || resizedPage != nil, let sourcePage { view.go(to: sourcePage) }
-        else if let destination { view.go(to: destination) }
+        moveItself {
+            view.usePageViewController(false, withViewOptions: nil)
+            view.displayMode = targetMode
+            view.displayDirection = direction
+            view.usePageViewController(mode == .paginated, withViewOptions: nil)
+            view.autoScales = true
+            view.layoutIfNeeded()
+            // A paginated page is shown whole, and restoring its destination in the
+            // continuous layout can land on the next page: return to the page itself.
+            if mode == .paginated || wasPaginated || resizedPage != nil, let sourcePage { view.go(to: sourcePage) }
+            else if let destination { view.go(to: destination) }
+        }
         publishPosition()
     }
 
@@ -260,12 +273,33 @@ final class ReaderPDFPresentation {
     }
 
     /// Any page change that the reader did not make itself came from the user (page turn, scroll, contents).
-    /// PDFKit may post a late notification for the reader's own move: landing on the narrated page is never a
-    /// reason to stop following, so a paired page is ignored.
+    /// PDFKit also posts these notifications when the same pages are laid out again (a resize, the player
+    /// bar), which is not a page turn. It may post a late one for the reader's own move: landing on the
+    /// narrated page is never a reason to stop following, so a paired page is ignored.
     private func noteViewportMove() {
-        guard hasLoaded, !isViewportTransitioning, let player, !computePaired(player) else { return }
+        guard hasLoaded, !isViewportTransitioning, !isMovingItself, !view.isLayingOutResize else { return }
+        let pages = shownPages
+        guard pages != settledPages else { return }
+        settledPages = pages
+        guard let player, !computePaired(player) else { return }
         follower?.userTurnedThePage()
     }
+
+    /// The current page, then every visible page.
+    private var shownPages: [Int] {
+        guard let document = view.document else { return [] }
+        return ([view.currentPage].compactMap { $0 } + view.visiblePages)
+            .map { document.index(for: $0) }.filter { $0 != NSNotFound }
+    }
+
+    private func moveItself(_ move: () -> Void) {
+        isMovingItself = true
+        move()
+        isMovingItself = false
+        settleShownPages()
+    }
+
+    private func settleShownPages() { settledPages = shownPages }
 
     var currentPageNumber: Int? { currentPage.map { $0 + 1 } }
 
@@ -288,18 +322,17 @@ final class ReaderPDFPresentation {
             guard self?.settings?.readerAutoScroll != false else { return }
             self?.revealPlaybackLocation(location)
         }
-        follower.start { [weak self] in self?.refreshPairing() }
+        follower.start { [weak self] in
+            self?.narratedPlace.forget()
+            self?.refreshPairing()
+        }
         follower.onSuspensionChange = { [weak self] in self?.onFollowPauseChanged?() }
         self.follower = follower
     }
 
     private func spokenPage(_ player: AudioPlayer) -> Int? {
-        guard hasLoaded, player.isPlaybackForReaderBook(bookID), let map = audioMap,
-              let location = ReaderPlaybackLocation(player: player),
-              map.chapters.indices.contains(location.chapterIndex) else { return nil }
-        let text = map.chapters[location.chapterIndex].text
-        let offset = location.characterOffset(chapterText: text, renderedText: text)
-        return map.displayLocation(chapter: location.chapterIndex, character: offset)?.page
+        guard hasLoaded, player.isPlaybackForReaderBook(bookID), let map = audioMap else { return nil }
+        return narratedPlace.resolve(player: player, map: map)?.page
     }
 
     private func computePaired(_ player: AudioPlayer) -> Bool {
@@ -409,23 +442,39 @@ final class ReaderPDFPresentation {
     }
 
     func revealPlaybackLocation(_ location: ReaderPlaybackLocation) {
-        if follower?.isRevealing != true { follower?.userAskedToGoToReading() }
+        let isFollowing = follower?.isRevealing == true
+        if !isFollowing { follower?.userAskedToGoToReading() }
         let index = location.chapterIndex
         guard let map = audioMap, map.chapters.indices.contains(index) else { return }
         let text = map.chapters[index].text
-        let offset = location.characterOffset(chapterText: text, renderedText: text)
-        guard let match = map.displayLocation(chapter: index, character: offset),
-              let page = view.document?.page(at: match.page) else {
-            goToChapter(index)
+        let confirmed = location.confirmedCharacterOffset(chapterText: text, renderedText: text)
+        let narrated = player.flatMap { $0.isPlaybackForReaderBook(bookID) ? narratedPlace.resolve(player: $0, map: map) : nil }
+        let match: PDFNarratedPlace.Place?
+        if isFollowing {
+            // Following goes to the page pairing is judged by, and waits while a streamed listening has not
+            // reported where it is: the chapter clock would name a page near the start of the chapter.
+            if narrated == nil, !location.playsWholeChapterFile { return }
+            match = narrated
+        } else if let confirmed {
+            match = map.displayLocation(chapter: index, character: confirmed)
+        } else {
+            // "Go to reading" always goes somewhere: the last heard place or, failing that, the clock's estimate.
+            match = narrated ?? map.displayLocation(chapter: index,
+                character: location.characterOffset(chapterText: text, renderedText: text))
+        }
+        guard let match, let page = view.document?.page(at: match.page) else {
+            moveItself { goToChapter(index) }
             return
         }
-        if !view.isUsingPageViewController,
-           let text = page.string, match.character < text.utf16.count,
-           let selection = page.selection(for: (text as NSString).rangeOfComposedCharacterSequence(at: match.character)) {
-            let bounds = selection.bounds(for: page)
-            view.go(to: PDFDestination(page: page, at: CGPoint(x: bounds.minX, y: bounds.maxY)))
-        } else {
-            view.go(to: page)
+        moveItself {
+            if !view.isUsingPageViewController,
+               let text = page.string, match.character < text.utf16.count,
+               let selection = page.selection(for: (text as NSString).rangeOfComposedCharacterSequence(at: match.character)) {
+                let bounds = selection.bounds(for: page)
+                view.go(to: PDFDestination(page: page, at: CGPoint(x: bounds.minX, y: bounds.maxY)))
+            } else {
+                view.go(to: page)
+            }
         }
         publishPosition()
     }

@@ -9,6 +9,9 @@ struct ReaderPlaybackLocation {
     let textOffset: Int
     let audio: PlaybackAudioOutput.Position?
     let spoken: SpeechFallbackPlayer.SpokenWord?
+    /// True when the chapter clock counts from the start of a whole chapter file. A streamed listening counts
+    /// from where it was started, so its clock alone does not say where in the chapter the narration is.
+    let playsWholeChapterFile: Bool
 
     init?(player: AudioPlayer) {
         let transport = player.captureTransportSample()
@@ -30,6 +33,7 @@ struct ReaderPlaybackLocation {
         textOffset = state.usesSegmentQueue ? 0 : max(0, queueChapter?.textOffset ?? 0)
         self.audio = audio
         self.spoken = spoken
+        playsWholeChapterFile = !state.usesSegmentQueue && queueChapter?.downloadUrl != nil
     }
 
     /// Segment playback reports a reader index; a whole-file queue reports a snapshot index.
@@ -38,6 +42,15 @@ struct ReaderPlaybackLocation {
     }
 
     func characterOffset(chapterText: String, renderedText: String) -> Int {
+        confirmedCharacterOffset(chapterText: chapterText, renderedText: renderedText)
+            ?? Self.estimatedOffset(seconds: seconds, duration: duration,
+                                    textOffset: textOffset, sourceCount: chapterText.unicodeScalars.count,
+                                    renderedCount: (renderedText as NSString).length)
+    }
+
+    /// The narrated character as the audio itself reports it (a measured word, the streamed chunk's anchor or
+    /// the system voice's word); nil when only the chapter clock could estimate it.
+    func confirmedCharacterOffset(chapterText: String, renderedText: String) -> Int? {
         // What the audio itself says comes before any chapter-wide estimate, which can run pages ahead.
         if let audio, let alignment = audio.alignment {
             if let heard = alignment.startedWord(by: audio.itemSeconds),
@@ -60,9 +73,7 @@ struct ReaderPlaybackLocation {
                 return occurrence.location + spoken.range.location
             }
         }
-        return Self.estimatedOffset(seconds: seconds, duration: duration,
-                                    textOffset: textOffset, sourceCount: chapterText.unicodeScalars.count,
-                                    renderedCount: rendered.length)
+        return nil
     }
 
     static func estimatedOffset(seconds: Double, duration: Double, textOffset: Int,

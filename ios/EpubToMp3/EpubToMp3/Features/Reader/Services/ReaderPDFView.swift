@@ -9,6 +9,8 @@ final class ReaderPDFView: PDFView {
     var onReaderLongPress: ((CGPoint) -> Void)?
     /// Called after a layout at a new size, with the page shown before it.
     var onViewportResize: ((PDFPage?) -> Void)?
+    /// True while the pages are laid out at a new size: a page change then is not one the user made.
+    private(set) var isLayingOutResize = false
     private var laidOutSize = CGSize.zero
     private lazy var readerGestureDelegate = ReaderPDFGestureDelegate(view: self)
     private lazy var readerTap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
@@ -46,7 +48,9 @@ final class ReaderPDFView: PDFView {
         let resized = bounds.size != laidOutSize
         let pageBeforeLayout = resized ? currentPage : nil
         laidOutSize = bounds.size
+        isLayingOutResize = resized
         super.layoutSubviews()
+        isLayingOutResize = false
         if resized { onViewportResize?(pageBeforeLayout) }
         prepareForReaderInteraction()
         if currentSelection != nil { clearSelection() }
