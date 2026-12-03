@@ -11,6 +11,9 @@ import AppKit
 @MainActor
 final class NowPlayingPublication {
     private let location: ReaderLocation
+    /// Destination of the system Now Playing dictionary; tests inject a recorder
+    /// because the singleton does not round-trip reads in a headless host.
+    var write: ([String: Any]?) -> Void = { MPNowPlayingInfoCenter.default().nowPlayingInfo = $0 }
 
     init(location: ReaderLocation = .standard) {
         self.location = location
@@ -42,7 +45,7 @@ final class NowPlayingPublication {
     /// Both native shells call this as their library and playback pointers
     /// refresh, keeping macOS and iOS Now Playing metadata in sync.
     func publish(_ state: PlaybackTransportState.Sample) {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = makeInfo(state)
+        write(makeInfo(state))
         syncWidgetNowPlaying(state)
     }
     func makeInfo(_ state: PlaybackTransportState.Sample) -> [String: Any] {
