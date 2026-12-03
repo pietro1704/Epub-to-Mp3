@@ -121,8 +121,8 @@ impl MpegFrameCount {
     }
 }
 
-pub(super) fn mpeg_info_counts(
-    file: &mut File,
+pub(super) fn mpeg_info_counts<R: Read + Seek>(
+    file: &mut R,
     offset: u64,
     length: u64,
     bits: u32,
@@ -174,8 +174,10 @@ pub(super) fn mpeg_info_counts(
     Ok(None)
 }
 
-pub(super) fn validate_mpeg_bounds(file: &mut File) -> Result<Vec<MpegSegment>, AudioError> {
-    let mut end = file.metadata()?.len();
+pub(super) fn validate_mpeg_bounds<R: Read + Seek>(
+    file: &mut R,
+) -> Result<Vec<MpegSegment>, AudioError> {
+    let mut end = file.seek(SeekFrom::End(0))?;
     if end >= 128 {
         file.seek(SeekFrom::Start(end - 128))?;
         let mut tag = [0u8; 3];

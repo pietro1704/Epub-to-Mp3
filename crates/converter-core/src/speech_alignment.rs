@@ -230,8 +230,8 @@ fn bind(bytes: Vec<u8>, text: &str, apply: impl FnOnce(&mut Passage)) -> Vec<u8>
 
 /// Aggregate metadata before the MPEG assembler removes internal ID3 headers.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn collect(file: &mut std::fs::File) -> Result<Vec<Passage>, std::io::Error> {
-    let end = file.metadata()?.len();
+pub(crate) fn collect<R: Read + Seek>(file: &mut R) -> Result<Vec<Passage>, std::io::Error> {
+    let end = file.seek(SeekFrom::End(0))?;
     let mut offset = 0;
     let mut seconds = 0.0;
     let mut passages = Vec::new();
