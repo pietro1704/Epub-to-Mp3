@@ -1,0 +1,46 @@
+Third-party software served by the web client
+=============================================
+
+The web client downloads the libraries below into the visitor's browser. Each
+keeps its own license. This file does not change any of them.
+
+eSpeak NG phonemizer  (GPL-3.0-or-later)
+  Files: piper_phonemize.wasm, piper_phonemize.data (espeak-ng-data), piper_phonemize.js
+  Origin: npm package @diffusionstudio/piper-wasm 1.0.0 (package metadata says MIT for
+          the packaging; the compiled content below is GPL-3.0-or-later).
+  Content: eSpeak NG (https://github.com/espeak-ng/espeak-ng) compiled to WebAssembly
+           together with piper-phonemize, plus the eSpeak NG voice and dictionary data.
+           eSpeak NG copyright holders include Jonathan Duddington and Reece H. Dunn;
+           it also contains NV Speech Player (NV Access Limited) and ucd-tools, both
+           GPL-3.0-or-later.
+  License text: GPL-3.0.txt
+  Corresponding Source:
+    - eSpeak NG fork used for the build: https://github.com/rhasspy/espeak-ng
+    - piper-phonemize fork used for the build: https://github.com/wide-video/piper-phonemize
+    - build recipe (Emscripten): https://github.com/diffusion-studio/piper-wasm (README)
+    - the published package, which carries the exact bytes we serve:
+      https://registry.npmjs.org/@diffusionstudio/piper-wasm/-/piper-wasm-1.0.0.tgz
+  Written offer: for three years from the date you received this software, we will
+  give any third party, on request, a copy of the Corresponding Source for the
+  eSpeak NG components above, for no more than the cost of performing the
+  distribution. Request it by opening an issue at https://github.com/pietro1704/Epub-to-Mp3/issues
+
+ONNX Runtime Web 1.31.1  (MIT)
+  Files: ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+  License text: onnxruntime-web-MIT.txt
+  Source: https://github.com/microsoft/onnxruntime
+
+tesseract.js 7.0.0 and tesseract.js-core 7.0.0  (Apache-2.0)
+  Files: ocr/tesseract.esm.min.js, ocr/worker.min.js, ocr/tesseract-core-*-lstm.wasm.js
+  Content: Tesseract OCR engine (Apache-2.0) and bundled Leptonica (BSD-2-Clause) compiled
+           to WebAssembly. Language data (tessdata_fast, Apache-2.0) is downloaded on demand.
+  License text: tesseract.js-Apache-2.0.txt (tesseract.js-core is Apache-2.0 as well)
+  Source: https://github.com/naptha/tesseract.js and https://github.com/naptha/tesseract.js-core
+
+pdf.js  (Apache-2.0)
+  Files: pdf.min.js, pdf.worker.min.js (vendored in the application assets)
+  License text: pdf.js-Apache-2.0.txt
+  Source: https://github.com/mozilla/pdf.js
+
+Speech models (Piper voices) are separate downloads with their own model cards
+and licenses, shown where each model is offered.
