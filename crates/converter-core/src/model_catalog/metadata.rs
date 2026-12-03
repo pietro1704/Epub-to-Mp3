@@ -83,29 +83,10 @@ static FABER_VOICES: &[VoiceDescriptor] = &[VoiceDescriptor {
     voice_id: None,
     name: "Faber",
 }];
-static EDRESSON_VOICES: &[VoiceDescriptor] = &[VoiceDescriptor {
-    voice_id: None,
-    name: "Edresson",
-}];
-static LESSAC_VOICES: &[VoiceDescriptor] = &[VoiceDescriptor {
-    voice_id: None,
-    name: "Lessac",
-}];
-
 static PIPER_FABER_LANGUAGES: &[ExactLanguageDescriptor] = &[ExactLanguageDescriptor {
     tag: "pt-BR",
     frontend: Some("espeak-ng:pt-br"),
     validation: LanguageValidation::RuntimeValidated,
-}];
-static PIPER_EDRESSON_LANGUAGES: &[ExactLanguageDescriptor] = &[ExactLanguageDescriptor {
-    tag: "pt-BR",
-    frontend: Some("espeak-ng:pt-br"),
-    validation: LanguageValidation::ArtifactDeclared,
-}];
-static PIPER_LESSAC_LANGUAGES: &[ExactLanguageDescriptor] = &[ExactLanguageDescriptor {
-    tag: "en-US",
-    frontend: Some("espeak-ng:en-us"),
-    validation: LanguageValidation::ArtifactDeclared,
 }];
 pub(super) static PIPER_FABER_METADATA: ModelMetadata = ModelMetadata {
     presentation: ModelPresentationDescriptor {
@@ -120,46 +101,6 @@ pub(super) static PIPER_FABER_METADATA: ModelMetadata = ModelMetadata {
         category: LicenceCategory::Dataset,
         evidence_url: Some(
             "https://huggingface.co/rhasspy/piper-voices/blob/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/MODEL_CARD",
-        ),
-        terms_fingerprint: None,
-        requires_acceptance: false,
-        validation: LicenceValidation::Partial,
-    },
-};
-
-pub(super) static PIPER_EDRESSON_METADATA: ModelMetadata = ModelMetadata {
-    presentation: ModelPresentationDescriptor {
-        model_name: "Edresson",
-        family_name: "Piper",
-        quality: QualityTier::Low,
-        voice_choices: EDRESSON_VOICES,
-    },
-    exact_languages: PIPER_EDRESSON_LANGUAGES,
-    licence: LicenceDescriptor {
-        id: Some("CC-BY-4.0"),
-        category: LicenceCategory::Dataset,
-        evidence_url: Some(
-            "https://huggingface.co/rhasspy/piper-voices/blob/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/edresson/low/MODEL_CARD",
-        ),
-        terms_fingerprint: None,
-        requires_acceptance: false,
-        validation: LicenceValidation::Partial,
-    },
-};
-
-pub(super) static PIPER_LESSAC_METADATA: ModelMetadata = ModelMetadata {
-    presentation: ModelPresentationDescriptor {
-        model_name: "Lessac",
-        family_name: "Piper",
-        quality: QualityTier::Low,
-        voice_choices: LESSAC_VOICES,
-    },
-    exact_languages: PIPER_LESSAC_LANGUAGES,
-    licence: LicenceDescriptor {
-        id: Some("LicenseRef-Blizzard-2013-Lessac-Research"),
-        category: LicenceCategory::Dataset,
-        evidence_url: Some(
-            "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
         ),
         terms_fingerprint: None,
         requires_acceptance: false,

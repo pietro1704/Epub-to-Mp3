@@ -147,7 +147,7 @@ void main() {
   test('choices keep the active manual model and hide Edge without consent', () {
     const manual = TtsSelection(
       engine: 'piper',
-      modelId: 'pt_BR-edresson-low',
+      modelId: 'pt_BR-custom-low',
       manualModel: true,
     );
     final choices = readerNarrationChoices(
@@ -156,7 +156,7 @@ void main() {
       catalog: null,
       installedModelIds: const {},
     );
-    expect(choices.first.modelId, 'pt_BR-edresson-low');
+    expect(choices.first.modelId, 'pt_BR-custom-low');
     expect(choices.any((choice) => choice.engine == 'edge'), isFalse);
     expect(
       choices.where((choice) => choice.representsSameRequest(manual)),

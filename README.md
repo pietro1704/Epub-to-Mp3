@@ -249,7 +249,6 @@ for listening only and cannot be used to claim an MP3 export succeeded.
 
 ### Piper (local, pt-BR)
 - `pt_BR-faber-medium` (recommended)
-- `pt_BR-edresson-low`
 
 ---
 

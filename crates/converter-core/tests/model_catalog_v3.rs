@@ -293,6 +293,6 @@ fn manual_v2_catalog_marks_only_low_models_manual_and_keeps_faber_default() {
             }
         })
         .collect::<Vec<_>>();
-    assert_eq!(manual_only_ids, ["pt_BR-edresson-low", "en_US-lessac-low"]);
+    assert!(manual_only_ids.is_empty(), "{manual_only_ids:?}");
     assert_eq!(automatic["default_selection"], manual["default_selection"]);
 }

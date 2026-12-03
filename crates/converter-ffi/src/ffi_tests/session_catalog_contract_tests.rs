@@ -418,7 +418,7 @@ fn versioned_conversion_rejects_missing_capture_before_creating_a_job() {
 }
 
 #[test]
-fn manual_catalog_and_targeted_probe_expose_low_piper_only_by_opt_in() {
+fn manual_catalog_and_targeted_probe_offer_no_removed_low_piper_voice() {
     let root = tempfile::tempdir().unwrap();
     let model_root = CString::new(root.path().to_str().unwrap()).unwrap();
     let read = |result: *mut c_char| unsafe {
@@ -437,22 +437,19 @@ fn manual_catalog_and_targeted_probe_expose_low_piper_only_by_opt_in() {
             c"".as_ptr(),
             model_root.as_ptr(),
         ));
-        let entry = manual["entries"]
+        // The research-licence low voices were removed; nothing low remains to opt into.
+        assert!(manual["entries"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|entry| entry["identity"]["model_id"] == "pt_BR-edresson-low")
-            .unwrap();
-        assert_eq!(entry["presentation"]["quality"], "low");
-        assert_eq!(entry["distribution"]["installable"], true);
-        assert_eq!(entry["installation"]["state"], "missing");
-        assert_eq!(entry["selection"]["selectable"], false);
+            .all(|entry| entry["presentation"]["quality"] != "low"));
         assert_eq!(
             manual["default_selection"]["model_id"],
             "pt_BR-faber-medium"
         );
 
-        let targeted = read(converter_tts_catalog_probe_model_json_v3(
+        // A targeted probe of a removed voice is refused with the unknown id named.
+        let targeted = converter_tts_catalog_probe_model_json_v3(
             c"pt-BR".as_ptr(),
             c"macos".as_ptr(),
             0,
@@ -461,8 +458,14 @@ fn manual_catalog_and_targeted_probe_expose_low_piper_only_by_opt_in() {
             model_root.as_ptr(),
             c"/no-phonemizer-needed".as_ptr(),
             c"pt_BR-edresson-low".as_ptr(),
-        ));
-        assert_eq!(targeted["entries"], serde_json::json!([entry]));
+        );
+        assert!(targeted.is_null());
+        let error = converter_last_error();
+        assert!(CStr::from_ptr(error)
+            .to_str()
+            .unwrap()
+            .contains("Unknown model: pt_BR-edresson-low"));
+        converter_string_free(error);
 
         let automatic = read(converter_tts_catalog_json_v3(
             c"pt-BR".as_ptr(),

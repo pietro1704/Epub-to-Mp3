@@ -260,7 +260,7 @@ async fn models_are_listed_without_installing_and_unknown_models_are_refused() {
     assert_eq!(faber["engine"], "piper");
     assert!(faber["downloadBytes"].as_u64().unwrap() > 0);
     // A voice the conversion refuses must be neither offered nor installable.
-    let refused = "pt_BR-edresson-low";
+    let refused = "pt_BR-custom-low";
     assert!(body["models"]
         .as_array()
         .unwrap()

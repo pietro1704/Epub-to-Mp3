@@ -244,14 +244,14 @@ fn omitted_and_auto_ffi_options_capture_offline_piper_default() {
 #[test]
 fn piper_requires_an_installed_model_and_voice_config() {
     let root = tempfile::tempdir().unwrap();
-    let model_dir = root.path().join("pt_BR-edresson-low");
+    let model_dir = root.path().join("pt_BR-custom-voice");
     std::fs::create_dir_all(&model_dir).unwrap();
     let model = model_dir.join("model.onnx");
     std::fs::write(&model, b"fixture").unwrap();
     let options = EmbeddedConversionOptionsV1 {
         engine: Some("piper".to_owned()),
         models_root: Some(root.path().to_string_lossy().into_owned()),
-        model_id: Some("pt_BR-edresson-low".to_owned()),
+        model_id: Some("pt_BR-custom-voice".to_owned()),
         ..EmbeddedConversionOptionsV1::default()
     };
     assert!(resolve_piper_model_paths(&options).is_err());

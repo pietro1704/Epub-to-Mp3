@@ -11,7 +11,7 @@ void main() {
         'version': 2,
         'provider': 'piper',
         'runtime': 'piper',
-        'model_id': 'en_US-lessac-low',
+        'model_id': 'en_US-custom-low',
         'model_revision': 'old',
       },
       'providers': [
@@ -23,7 +23,7 @@ void main() {
         },
       ],
       'entries': [
-        _entry('en_US-lessac-low', 'piper', 'piper', 'old'),
+        _entry('en_US-custom-low', 'piper', 'piper', 'old'),
         _entry('custom_x_low', 'piper', 'piper', 'old'),
         {
           ..._entry('legacy-id', 'piper', 'piper', 'old'),
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('manual Piper models require a ready probe for the requested revision', () {
-    const id = 'en_US-lessac-low';
+    const id = 'en_US-custom-low';
     const revision = 'catalog-revision';
     final listed = _entry(id, 'piper', 'piper', revision);
     final ready = {

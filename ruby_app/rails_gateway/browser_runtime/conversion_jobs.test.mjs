@@ -137,9 +137,9 @@ test("an unavailable selection is rejected before queuing; the saved default is 
   const { client, runtime, calls, setSaved } = fixture()
   runtime.validateSelection = async (selection) => { if (selection.model_id === "unavailable") throw new Error("Runtime unavailable") }
   await assert.rejects(client.submit({ document: book(), preferences: { ...strict(), primary: { ...faber, model_id: "unavailable" } } }), /Runtime unavailable/)
-  setSaved({ ...strict(), primary: { ...faber, model_id: "pt_BR-edresson-low" } })
+  setSaved({ ...strict(), primary: { ...faber, model_id: "pt_BR-custom-low" } })
   const { jobId } = await client.submit({ document: book() })
-  assert.equal((await client.fetch(jobId)).voice, "pt_BR-edresson-low")
+  assert.equal((await client.fetch(jobId)).voice, "pt_BR-custom-low")
   await poll(client, jobId)
   assert.equal(calls.created.length, 1)
 })
@@ -147,7 +147,7 @@ test("an unavailable selection is rejected before queuing; the saved default is 
 test("a failing primary with a model secondary continues and logs the secondary voice", async () => {
   let attempts = 0
   const { client, calls } = fixture({ synthesize: async () => { if (attempts++ === 0) throw new Error("Faber failed"); return new Uint8Array([ 5 ]) } })
-  const preferences = { policy_version: 2, primary: { ...faber }, secondary: { engine: "piper", model_id: "pt_BR-edresson-low", voice: null }, allow_online_fallback: false }
+  const preferences = { policy_version: 2, primary: { ...faber }, secondary: { engine: "piper", model_id: "pt_BR-custom-low", voice: null }, allow_online_fallback: false }
   const result = await poll(client, (await client.submit({ document: book(1), preferences })).jobId)
   assert.equal(result.state, "finished")
   assert.equal(calls.providerFailed, 1)
@@ -166,7 +166,7 @@ test("a recovered provider failure does not label a later audio commit failure a
     if (++attempts === 1) throw new Error("Primary failed")
     return new Uint8Array([ 5 ])
   } })
-  const preferences = { ...strict(), policy_version: 2, secondary: { ...faber, model_id: "pt_BR-edresson-low" } }
+  const preferences = { ...strict(), policy_version: 2, secondary: { ...faber, model_id: "pt_BR-custom-low" } }
   const { jobId } = await client.submit({ document: book(1), preferences })
   const result = await poll(client, jobId)
   assert.equal(calls.providerFailed, 1)
