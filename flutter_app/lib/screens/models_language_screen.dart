@@ -5,7 +5,6 @@ import '../features/models/model_detail_presentation.dart';
 import '../l10n/app_localizations.dart';
 import '../models/language_model_choices.dart';
 import '../models/language_names.dart';
-import '../models/tts_catalog.dart';
 import '../models/tts_preferences.dart';
 import '../services/conversion/model_install/model_install_models.dart';
 import '../services/conversion/voice_audition.dart';
