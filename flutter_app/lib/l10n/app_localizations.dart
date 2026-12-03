@@ -1111,7 +1111,7 @@ abstract class AppLocalizations {
   /// No description provided for @ttsOnlineSecondaryDescription.
   ///
   /// In en, this message translates to:
-  /// **'Send failed segments to Edge only when enabled.'**
+  /// **'Send failed segments to Edge only when enabled. Edge uses an unofficial Microsoft endpoint that may stop working; Microsoft\'s terms apply.'**
   String get ttsOnlineSecondaryDescription;
 
   /// No description provided for @ttsAutomaticSystemFallback.
@@ -2145,6 +2145,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading · {percent}%'**
   String modelInstallDownloading(int percent);
+
+  /// No description provided for @modelInstallDownloadingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading · {percent}% · {speed}/s · {eta} left'**
+  String modelInstallDownloadingDetail(int percent, String speed, String eta);
 
   /// No description provided for @modelInstallVerifying.
   ///
