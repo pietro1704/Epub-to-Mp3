@@ -96,6 +96,7 @@ pub extern "C" fn converter_job_control_create() -> *mut ConverterJobControl {
         Box::into_raw(Box::new(ConverterJobControl {
             control: ConversionControl::new(),
             audio_chunks: Default::default(),
+            audio_space: Default::default(),
         }))
     })
 }
@@ -122,8 +123,8 @@ pub unsafe extern "C" fn converter_job_control_enable_audio_chunks(
 }
 
 /// Nonblocking poll. Returns an owned JSON string, or null when no event is ready.
-/// Payload is {chapterIndex,chunkIndex,path}; an overflow returns {error} and
-/// cancels conversion. Release each string with converter_string_free.
+/// Payload is {chapterIndex,chunkIndex,path}; a publication failure returns {error} and
+/// cancels conversion. A full queue blocks the producer until polling frees room. Release each string with converter_string_free.
 #[no_mangle]
 pub unsafe extern "C" fn converter_job_control_take_audio_chunk_json(
     control: *const ConverterJobControl,
@@ -158,6 +159,8 @@ pub unsafe extern "C" fn converter_job_control_take_audio_chunk_json(
                     }
                     None
                 });
+            // Room was freed (or the queue was retired): wake a blocked producer.
+            control.audio_space.notify_all();
             event
                 .and_then(|event| CString::new(event.to_string()).ok())
                 .map_or(ptr::null_mut(), CString::into_raw)

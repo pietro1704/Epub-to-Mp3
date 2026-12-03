@@ -226,6 +226,130 @@ fn queued_streaming_publishes_a_real_segment_before_chapter_completion_and_cance
     }
 }
 
+/// Synthesizes a tenth of a second per call, so segments arrive much faster than a slow
+/// consumer can take them.
+unsafe extern "C" fn brief_test_speech(
+    _text: *const c_char,
+    _language: *const c_char,
+    output: *const c_char,
+    cancelled: ConverterPlatformCancelled,
+    cancel_context: *const c_void,
+    _error: *mut c_char,
+    _error_length: u32,
+    _context: *mut c_void,
+) -> bool {
+    if cancelled(cancel_context) {
+        return false;
+    }
+    let rate = 22_050u32;
+    let pcm: Vec<u8> = (0..rate / 10)
+        .flat_map(|i| {
+            let phase = i as f32 * 440.0 * std::f32::consts::TAU / rate as f32;
+            ((phase.sin() * 8_000.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut wav = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(&pcm);
+    std::fs::write(CStr::from_ptr(output).to_str().unwrap(), wav).is_ok()
+}
+
+#[test]
+fn queued_streaming_applies_backpressure_to_a_slow_consumer_instead_of_failing() {
+    // 200 distinct sentences, each at least one audio chunk, far above the queue capacity.
+    let text: String = (0..3000)
+        .map(|index| format!("Sentence number {index} is spoken here. "))
+        .collect();
+    let book = fixture_chapters_with_text(1, &text);
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("backpressure");
+    let input = CString::new(book.path().to_str().unwrap()).unwrap();
+    let output = CString::new(directory.to_str().unwrap()).unwrap();
+    let job = CString::new("backpressure").unwrap();
+    let options = CString::new(r#"{"language":"pt-BR","tts_preferences":{"primary":{"engine":"system","model_id":null,"voice":null}}}"#).unwrap();
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    unsafe {
+        let session = converter_session_open(input.as_ptr());
+        assert!(!session.is_null());
+        assert!(converter_session_set_platform_tts_v1(
+            session,
+            Some(brief_test_speech),
+            (&calls as *const std::sync::atomic::AtomicUsize)
+                .cast_mut()
+                .cast()
+        ));
+        let control = converter_job_control_create();
+        assert!(converter_job_control_enable_audio_chunks(control));
+        let session_address = session as usize;
+        let control_address = control as usize;
+        let mut delivered = 0usize;
+        let mut failure = None;
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(move || {
+                let result = converter_session_convert_streaming_job_options_json_v1(
+                    session_address as *const ConverterSession,
+                    output.as_ptr(),
+                    job.as_ptr(),
+                    options.as_ptr(),
+                    0,
+                    0,
+                    None,
+                    None,
+                    None,
+                    ptr::null_mut(),
+                    control_address as *const ConverterJobControl,
+                );
+                let completed = !result.is_null();
+                converter_string_free(result);
+                completed
+            });
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+            while std::time::Instant::now() < deadline {
+                let event = converter_job_control_take_audio_chunk_json(control);
+                if event.is_null() {
+                    if worker.is_finished() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    continue;
+                }
+                let value: serde_json::Value =
+                    serde_json::from_str(CStr::from_ptr(event).to_str().unwrap()).unwrap();
+                converter_string_free(event);
+                if let Some(error) = value["error"].as_str() {
+                    failure = Some(error.to_owned());
+                    break;
+                }
+                delivered += 1;
+                // A consumer that awaits per-chunk work for 50 ms.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if failure.is_some() {
+                converter_job_control_cancel(control);
+            }
+            assert!(worker.join().unwrap() || failure.is_some());
+        });
+        assert_eq!(failure, None, "a slow consumer must slow the producer, not fail the job");
+        assert!(
+            delivered > 64,
+            "all chunks beyond the queue capacity must still be delivered, got {delivered}"
+        );
+        converter_session_free(session);
+        converter_job_control_free(control);
+    }
+}
+
 #[test]
 fn a_fresh_job_control_preempts_nothing() {
     // The preemption itself (attach, take, prioritize while streaming) is covered in

@@ -45,6 +45,7 @@ pub unsafe extern "C" fn converter_session_convert_streaming_job_options_json_v1
                 chunk_callback,
                 EmbeddedConversionOptionsV1 {
                     audio_chunks: Some(control.audio_chunks.clone()),
+                    audio_space: Some(control.audio_space.clone()),
                     ..options
                 },
             )

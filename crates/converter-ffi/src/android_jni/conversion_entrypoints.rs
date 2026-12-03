@@ -190,6 +190,7 @@ fn convert_android(
     let control = ConverterJobControl {
         control,
         audio_chunks: Default::default(),
+        audio_space: Default::default(),
     };
     let result = unsafe {
         convert_job_json(
