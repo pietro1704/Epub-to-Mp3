@@ -85,3 +85,30 @@ Windows, Linux and Android. The directory includes `SOURCE.md` and links to
 the source archive at that specific revision. Verify the contents of each
 published artifact, including artifacts made before this step was added. Other
 distribution paths require their own checks for notices and source delivery.
+
+## Windows audio engine: libmpv and FFmpeg (LGPL)
+
+The Flutter Windows app plays audio through `media_kit` and downloads the
+prebuilt `libmpv-2.dll` shipped by `media_kit_libs_windows_audio` 1.0.9
+(`windows/CMakeLists.txt` fetches the
+[`2023-09-24` release](https://github.com/media-kit/libmpv-win32-audio-build/releases/tag/2023-09-24)
+of `media-kit/libmpv-win32-audio-build`, MD5-pinned, mpv commit
+[`652a1dd`](https://github.com/mpv-player/mpv/commit/652a1dd90711839acdccc08004056d25514ef2d8)).
+
+| Component | License | Evidence |
+| --- | --- | --- |
+| libmpv (mpv built with `-Dgpl=false`) | LGPL-2.1-or-later | `packages/mpv.cmake` of the build recipe |
+| FFmpeg libraries statically inside `libmpv-2.dll` (`--disable-gpl --disable-nonfree --enable-version3`) | LGPL-3.0-or-later | `packages/ffmpeg.cmake` of the build recipe |
+| `media_kit`, `media_kit_libs_windows_audio` | MIT | their `LICENSE` files |
+
+`libmpv-2.dll` is a separate shared library placed next to the executable, not
+linked into it, so a user can replace it with another build of libmpv (the
+LGPL relinking right). Sources: [mpv](https://github.com/mpv-player/mpv),
+[FFmpeg](https://ffmpeg.org/download.html) and the
+[build recipe](https://github.com/media-kit/libmpv-win32-audio-build) that
+produces the DLL; the LGPL texts are at
+<https://www.gnu.org/licenses/lgpl-2.1.txt> and
+<https://www.gnu.org/licenses/lgpl-3.0.txt>. The recipe flags above were read
+from the recipe's default branch; the release tag was not rebuilt to confirm
+them. Linux builds use the system `libmpv` and bundle nothing. `pdfrx` brings
+PDFium (BSD-3-Clause / Apache-2.0) under its own notices.
