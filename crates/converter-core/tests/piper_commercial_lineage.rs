@@ -186,6 +186,7 @@ fn hifi_tts_derived_voices_carry_the_cc_by_credit() {
         "en_GB-cori-medium",
         "fr_FR-siwis-medium",
         "hu_HU-anna-medium",
+        "pt_PT-tugão-medium",
         "it_IT-paola-medium",
         "nl_BE-nathalie-medium",
         "sk_SK-lili-medium",

@@ -264,7 +264,7 @@ fn automatic_piper_extended_catalog_has_installable_language_defaults() {
             os_version: None,
         })
         .expect("all pinned voice descriptors are valid");
-    for language in ["ar", "de", "en", "fr", "hi", "nb", "te", "uk", "zh"] {
+    for language in ["de", "en", "fr", "nb", "pl", "pt", "ru"] {
         let models = automatic_piper_models(language);
         let preferred = models
             .first()

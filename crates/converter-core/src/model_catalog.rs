@@ -306,6 +306,7 @@ pub fn attribution(model_id: &str) -> Option<&'static str> {
         "en_GB-cori-medium",
         "fr_FR-siwis-medium",
         "hu_HU-anna-medium",
+        "pt_PT-tugão-medium",
         "it_IT-paola-medium",
         "nl_BE-nathalie-medium",
         "sk_SK-lili-medium",
