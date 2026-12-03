@@ -18,10 +18,12 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertEqual(player.currentChapterIndex, 1)
             XCTAssertEqual(player.services.segments.activeIdentity?.segmentIndex, 0)
             XCTAssertFalse(player.isPlaying)
+            // Chapter 0 was played: its retained audio is released, so going back waits for the
+            // listening job to restart there (ReaderListeningReleasedChapterJumpTests covers the restart).
             player.previousChapter()
-            try await self.waitForNavigation(player)
-            XCTAssertEqual(player.currentChapterIndex, 0)
-            XCTAssertEqual(player.services.segments.activeIdentity?.segmentIndex, 0)
+            XCTAssertTrue(player.services.segments.isReleased(chapter: 0))
+            XCTAssertEqual(player.pendingNavigation?.chapterIndex, 0)
+            XCTAssertTrue(player.isSeeking)
             XCTAssertFalse(player.isPlaying)
             XCTAssertLessThanOrEqual(player.services.segments.deferredCount, 12)
         }

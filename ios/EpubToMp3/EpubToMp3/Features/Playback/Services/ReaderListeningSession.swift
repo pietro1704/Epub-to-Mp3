@@ -143,6 +143,13 @@ final class ReaderListeningSession {
                     }
                     return
                 }
+                // A chapter before the audible one no longer has retained audio: the listening job
+                // restarts there (the core never re-delivers a finished chapter).
+                if case .chapterTime = navigation.target, request.approximateRatio == nil,
+                   self.player.services.segments.isReleased(chapter: navigation.chapterIndex) {
+                    self.restartListening?(navigation.chapterIndex, 0, request)
+                    return
+                }
                 guard let control = self.listeningPlaybackControl else { return }
                 switch navigation.target {
                 case .readerPage(let ratio):
