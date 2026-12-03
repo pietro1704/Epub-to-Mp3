@@ -226,6 +226,33 @@ mod tests {
         crate::audio::validate_audio(&path, 1).unwrap();
     }
 
+    /// Every paused segment used to round-trip through a scratch file with two fsyncs.
+    /// The join is in memory now, so a pause must work with no writable temp directory.
+    /// The check runs in a child test process because the temp directory is process state.
+    #[test]
+    fn a_pause_is_joined_without_any_scratch_file() {
+        const CHILD: &str = "EPUB_TO_MP3_PAUSE_JOIN_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let mut paused = encode_pcm_f32(&vec![0.1; 2_400], 24_000).unwrap();
+            append(&mut paused, HEADING_MILLIS, &context()).unwrap();
+            return;
+        }
+        let missing = tempfile::tempdir().unwrap().path().join("missing");
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "worker::heading_pauses::tests::a_pause_is_joined_without_any_scratch_file",
+                "--test-threads=1",
+            ])
+            .env(CHILD, "1")
+            .env("TMPDIR", &missing)
+            .env("TMP", &missing)
+            .env("TEMP", &missing)
+            .status()
+            .unwrap();
+        assert!(status.success(), "the pause join needed a scratch directory");
+    }
+
     #[test]
     fn pause_is_encoded_audio_and_ordinary_text_is_unchanged() {
         let original = encode_pcm_f32(&vec![0.1; 2_400], 24_000).unwrap();
