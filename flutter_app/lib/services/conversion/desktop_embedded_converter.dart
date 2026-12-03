@@ -315,15 +315,24 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
       controlAddress: control.address,
     );
     Timer? polling;
-    Future<void>? currentDrain;
+    var pollingStopped = false;
+    var idlePolls = 0;
+    Future<bool>? currentDrain;
     Object? chunkFailure;
-    Future<void> drainChunks() async {
-      if (onChunk == null || chunkFailure != null) return;
+    // Resolved once per conversion, not on every poll.
+    final take = onChunk == null
+        ? null
+        : _library
+              .lookupFunction<_ControlChunkTakeNative, _ControlChunkTakeDart>(
+                'converter_job_control_take_audio_chunk_json',
+              );
+    // Returns whether at least one chunk was delivered.
+    Future<bool> drainChunks() async {
+      if (onChunk == null || take == null || chunkFailure != null) {
+        return false;
+      }
+      var delivered = false;
       try {
-        final take = _library
-            .lookupFunction<_ControlChunkTakeNative, _ControlChunkTakeDart>(
-              'converter_job_control_take_audio_chunk_json',
-            );
         while (true) {
           final pointer = take(control);
           if (pointer == ffi.nullptr) break;
@@ -337,11 +346,28 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
             );
           }
           await onChunk(event);
+          delivered = true;
         }
       } catch (error) {
         chunkFailure = error;
         await cancelConversion(outputPath: output);
       }
+      return delivered;
+    }
+
+    void schedulePoll() {
+      if (pollingStopped) return;
+      // 20 ms while chunks flow; back off while the queue stays empty.
+      final delay = idlePolls < 3 ? 20 : (idlePolls < 10 ? 50 : 100);
+      polling = Timer(Duration(milliseconds: delay), () async {
+        // One timer is outstanding at a time, so drains never overlap.
+        final drain = drainChunks();
+        currentDrain = drain;
+        final delivered = await drain;
+        currentDrain = null;
+        idlePolls = delivered ? 0 : idlePolls + 1;
+        schedulePoll();
+      });
     }
 
     try {
@@ -356,11 +382,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
             'Rust audio chunk queue could not be enabled',
           );
         }
-        polling = Timer.periodic(const Duration(milliseconds: 20), (_) {
-          currentDrain ??= drainChunks().whenComplete(
-            () => currentDrain = null,
-          );
-        });
+        schedulePoll();
       }
     } catch (_) {
       _controls.remove(output);
@@ -370,12 +392,14 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     final result = _enqueueWorker(() => runDesktopConversionWorker(request));
     try {
       final raw = await result;
+      pollingStopped = true;
       polling?.cancel();
       await currentDrain;
       await drainChunks();
       if (chunkFailure != null) throw chunkFailure!;
       return raw;
     } finally {
+      pollingStopped = true;
       polling?.cancel();
       await currentDrain;
       _controls.remove(output);
