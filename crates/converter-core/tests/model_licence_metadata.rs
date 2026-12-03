@@ -54,12 +54,23 @@ fn unavailable_engines_carry_their_verified_upstream_licences() {
 }
 
 #[test]
-fn only_the_deliberately_unresolved_default_stays_unknown() {
-    // "piper-default" is a family entry without artifacts; its voices carry their own licences.
+fn only_piper_voices_and_the_family_default_may_stay_unknown() {
+    // "piper-default" is a family entry without artifacts. Piper voice ids look like
+    // "ar_JO-kareem-medium"; their licences come from the voice repin and stay unknown
+    // (never guessed) until that data is verified. Every other model must be resolved.
+    let is_piper_voice = |id: &str| {
+        let mut parts = id.splitn(2, '-');
+        let locale = parts.next().unwrap_or("");
+        parts.next().is_some()
+            && locale.len() == 5
+            && locale.as_bytes()[2] == b'_'
+            && locale[..2].chars().all(|c| c.is_ascii_lowercase())
+    };
     let unknown: Vec<_> = converter_core::model_catalog::MODELS
         .iter()
         .filter(|model| model.metadata.licence.id.is_none())
         .map(|model| model.id)
+        .filter(|id| *id != "piper-default" && !is_piper_voice(id))
         .collect();
-    assert_eq!(unknown, ["piper-default"]);
+    assert!(unknown.is_empty(), "models without a licence: {unknown:?}");
 }
