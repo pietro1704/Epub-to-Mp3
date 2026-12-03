@@ -276,20 +276,26 @@ mod tests {
 
     #[test]
     fn pause_lengths_follow_the_approved_policy_per_engine() {
-        // Totals: paragraph 0.45 s (Piper) / 0.55 s (system); chapter end 1.0 s; heading 0.8 s.
+        // Totals: paragraph 0.8 s (Piper) / 0.9 s (system); chapter end 1.4 s; heading 1.0 s
+        // on top of the voice's own tail, so both stay longer than a paragraph.
         assert_eq!(pause_millis(Boundary::None, "piper"), 0);
-        assert_eq!(pause_millis(Boundary::Paragraph, "piper"), 450 - 140);
-        assert_eq!(pause_millis(Boundary::Paragraph, "system"), 550 - 300);
-        assert_eq!(pause_millis(Boundary::ChapterEnd, "piper"), 1_000 - 140);
-        assert_eq!(pause_millis(Boundary::ChapterEnd, "system"), 1_000 - 300);
-        assert_eq!(pause_millis(Boundary::Heading, "piper"), 800);
-        assert_eq!(pause_millis(Boundary::Heading, "system"), 800);
+        assert_eq!(pause_millis(Boundary::Paragraph, "piper"), 800 - 140);
+        assert_eq!(pause_millis(Boundary::Paragraph, "system"), 900 - 300);
+        assert_eq!(pause_millis(Boundary::ChapterEnd, "piper"), 1_400 - 140);
+        assert_eq!(pause_millis(Boundary::ChapterEnd, "system"), 1_400 - 300);
+        assert_eq!(pause_millis(Boundary::Heading, "piper"), 1_000);
+        assert_eq!(pause_millis(Boundary::Heading, "system"), 1_000);
+        for engine in ["piper", "system"] {
+            let total = |boundary| pause_millis(boundary, engine);
+            assert!(total(Boundary::Heading) > total(Boundary::Paragraph));
+            assert!(total(Boundary::ChapterEnd) > total(Boundary::Paragraph));
+        }
         // A narrated footnote is set off by 0.5 s in total on both sides; a paragraph end that
         // is also a note edge keeps the larger of the two totals.
         assert_eq!(pause_millis(Boundary::Note, "piper"), 500 - 140);
         assert_eq!(pause_millis(Boundary::Note, "system"), 500 - 300);
-        assert_eq!(pause_millis(Boundary::NoteParagraph, "piper"), 500 - 140);
-        assert_eq!(pause_millis(Boundary::NoteParagraph, "system"), 550 - 300);
+        assert_eq!(pause_millis(Boundary::NoteParagraph, "piper"), 800 - 140);
+        assert_eq!(pause_millis(Boundary::NoteParagraph, "system"), 900 - 300);
     }
 
     #[test]

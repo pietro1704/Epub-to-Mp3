@@ -396,6 +396,16 @@ mod tests {
         assert_eq!(&wav[8..12], b"WAVE");
         assert_predicts_sentence_marks(&model, &output);
         assert_loads_voice_without_duration_node(&config);
+        let english = model
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("en_"));
+        let failures: Vec<String> = [
+            punctuation_silence_failures(english, &output),
+            marks_after_silence_failures(english, &output),
+            unpunctuated_text_failures(english, &output),
+        ]
+        .concat();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
         let cancelled_output = output.with_extension("cancelled.wav");
         let checks = std::sync::atomic::AtomicUsize::new(0);
         let result = super::synthesize_cancellable(
@@ -444,6 +454,149 @@ mod tests {
             std::fs::read(model).unwrap() == before,
             "The voice changed on disk"
         );
+    }
+
+    /// Decoded WAV: samples, rate and the `pmrk` `(text offset, audio seconds)` entries.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn decode(path: &std::path::Path) -> (Vec<i16>, u32, Vec<(u64, f64)>) {
+        let wav = std::fs::read(path).unwrap();
+        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+        let length = u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize;
+        let samples = wav[44..44 + length]
+            .chunks_exact(2)
+            .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let marks = wav[44 + length..]
+            .windows(4)
+            .position(|bytes| bytes == b"pmrk")
+            .map(|at| {
+                let at = 44 + length + at;
+                let size = u32::from_le_bytes(wav[at + 4..at + 8].try_into().unwrap()) as usize;
+                let json: serde_json::Value =
+                    serde_json::from_slice(&wav[at + 8..at + 8 + size]).unwrap();
+                json.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|mark| {
+                        (
+                            mark["textOffset"].as_u64().unwrap(),
+                            mark["audioStart"].as_f64().unwrap(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        (samples, rate, marks)
+    }
+
+    /// `(start seconds, end seconds)` of each run of samples with magnitude up to `floor`
+    /// that lasts at least `min_ms`.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn quiet_runs(samples: &[i16], rate: u32, floor: u16, min_ms: u32) -> Vec<(f64, f64)> {
+        let min = (rate as usize * min_ms as usize) / 1_000;
+        let mut runs = Vec::new();
+        let mut start = None;
+        for (index, sample) in samples.iter().chain(&[i16::MAX]).enumerate() {
+            match (sample.unsigned_abs() <= floor, start) {
+                (true, None) => start = Some(index),
+                (false, Some(begin)) => {
+                    if index - begin >= min {
+                        runs.push((
+                            begin as f64 / f64::from(rate),
+                            index as f64 / f64::from(rate),
+                        ));
+                    }
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        runs
+    }
+
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn synthesize_to(text: &str, output: &std::path::Path) -> (Vec<i16>, u32, Vec<(u64, f64)>) {
+        super::synthesize_cancellable(text, output, &|| false).unwrap();
+        decode(output)
+    }
+
+    /// Digital silence is inserted after commas (150 ms) and inside-text sentence ends (300 ms);
+    /// the model's own pauses are never exactly zero for that long.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn punctuation_silence_failures(english: bool, output: &std::path::Path) -> Vec<String> {
+        let text = if english {
+            "Alpha walked home, then Beta slept. Gamma woke up? Delta smiled."
+        } else {
+            "Ana voltou para casa, depois Beto dormiu. Carla acordou? Dora sorriu."
+        };
+        let (samples, rate, _) = synthesize_to(text, output);
+        let exact = quiet_runs(&samples, rate, 0, 140);
+        let long = exact.iter().filter(|(a, b)| b - a >= 0.29).count();
+        let short = exact.iter().filter(|(a, b)| b - a >= 0.14).count();
+        let mut failures = Vec::new();
+        if long < 2 {
+            failures.push(format!("expected 2 sentence-end silences of 300 ms, got {exact:?}"));
+        }
+        if short < 3 {
+            failures.push(format!("expected comma and sentence silences, got {exact:?}"));
+        }
+        failures
+    }
+
+    /// The sentence onset after inserted silence moves by that silence.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn marks_after_silence_failures(english: bool, output: &std::path::Path) -> Vec<String> {
+        let text = if english {
+            "Alpha walked home. Beta slept late."
+        } else {
+            "Ana voltou para casa. Beto dormiu tarde."
+        };
+        let (samples, rate, marks) = synthesize_to(text, output);
+        let seconds = samples.len() as f64 / f64::from(rate);
+        let Some(&(_, start)) = marks.first() else {
+            return vec!["no sentence mark".into()];
+        };
+        let silence = quiet_runs(&samples, rate, 0, 290)
+            .into_iter()
+            .find(|(_, end)| *end <= start + 0.001 && start - end < 0.08);
+        let mut failures = Vec::new();
+        if silence.is_none() || start >= seconds {
+            failures.push(format!(
+                "mark {start} s must follow a 300 ms silence within {seconds} s"
+            ));
+        }
+        failures
+    }
+
+    /// Long text without punctuation, wrapped across lines, stays one unbroken utterance:
+    /// no silence from clause limits or line breaks, and no sentence split.
+    #[cfg(feature = "heavy-runtime-tests")]
+    fn unpunctuated_text_failures(english: bool, output: &std::path::Path) -> Vec<String> {
+        let line = if english {
+            "the old keeper of the lighthouse walked slowly down the winding stairs of the tower while the storm that had been gathering over the grey sea for most of the afternoon finally broke across the rocks and the harbour wall and the small fishing boats tied up beside the quay"
+        } else {
+            "o velho guardião do farol desceu devagar a escada em caracol da torre enquanto a tempestade que se acumulava sobre o mar cinzento durante quase toda a tarde finalmente desabou sobre as rochas e o muro do porto e os pequenos barcos de pesca amarrados ao lado do cais"
+        };
+        let wrapped = line.replace(" the ", "\nthe ").replace(" o ", "\no ");
+        let mut failures = Vec::new();
+        let (flat_samples, rate, _) = synthesize_to(line, output);
+        for (name, text) in [("one line", line), ("wrapped lines", wrapped.as_str())] {
+            let (samples, _, marks) = synthesize_to(text, output);
+            let edge = rate as usize * 3 / 10;
+            let inner = &samples[edge.min(samples.len())..samples.len().saturating_sub(edge)];
+            let runs = quiet_runs(inner, rate, 64, 250);
+            if !runs.is_empty() {
+                failures.push(format!("{name}: internal pause {runs:?}"));
+            }
+            if !marks.is_empty() {
+                failures.push(format!("{name}: sentence split {marks:?}"));
+            }
+            let ratio = samples.len() as f64 / flat_samples.len() as f64;
+            if !(0.93..1.07).contains(&ratio) {
+                failures.push(format!("{name}: duration ratio {ratio} to the one-line audio"));
+            }
+        }
+        failures
     }
 
     /// A one-node Identity graph has no `/Ceil_output_0`: it must load as it always did.
