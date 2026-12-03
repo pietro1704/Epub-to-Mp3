@@ -135,7 +135,16 @@ pub(super) static PIPER_EDRESSON_METADATA: ModelMetadata = ModelMetadata {
         voice_choices: EDRESSON_VOICES,
     },
     exact_languages: PIPER_EDRESSON_LANGUAGES,
-    licence: UNKNOWN_LICENCE,
+    licence: LicenceDescriptor {
+        id: Some("CC-BY-4.0"),
+        category: LicenceCategory::Dataset,
+        evidence_url: Some(
+            "https://huggingface.co/rhasspy/piper-voices/blob/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/edresson/low/MODEL_CARD",
+        ),
+        terms_fingerprint: None,
+        requires_acceptance: false,
+        validation: LicenceValidation::Partial,
+    },
 };
 
 pub(super) static PIPER_LESSAC_METADATA: ModelMetadata = ModelMetadata {
@@ -146,7 +155,16 @@ pub(super) static PIPER_LESSAC_METADATA: ModelMetadata = ModelMetadata {
         voice_choices: LESSAC_VOICES,
     },
     exact_languages: PIPER_LESSAC_LANGUAGES,
-    licence: UNKNOWN_LICENCE,
+    licence: LicenceDescriptor {
+        id: Some("LicenseRef-Blizzard-2013-Lessac-Research"),
+        category: LicenceCategory::Dataset,
+        evidence_url: Some(
+            "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+        ),
+        terms_fingerprint: None,
+        requires_acceptance: false,
+        validation: LicenceValidation::Partial,
+    },
 };
 
 pub(super) static PIPER_DEFAULT_METADATA: ModelMetadata = ModelMetadata {
@@ -168,7 +186,16 @@ pub(super) static MELOTTS_METADATA: ModelMetadata = ModelMetadata {
         voice_choices: &[],
     },
     exact_languages: &[],
-    licence: UNKNOWN_LICENCE,
+    licence: LicenceDescriptor {
+        id: Some("MIT"),
+        category: LicenceCategory::ModelWeights,
+        evidence_url: Some(
+            "https://huggingface.co/myshell-ai/MeloTTS-English/tree/bb4fb7346d566d277ba8c8c7dbfdf6786139b8ef",
+        ),
+        terms_fingerprint: None,
+        requires_acceptance: false,
+        validation: LicenceValidation::CreatorDeclared,
+    },
 };
 
 pub(super) static QWEN3_METADATA: ModelMetadata = ModelMetadata {
@@ -179,5 +206,14 @@ pub(super) static QWEN3_METADATA: ModelMetadata = ModelMetadata {
         voice_choices: &[],
     },
     exact_languages: &[],
-    licence: UNKNOWN_LICENCE,
+    licence: LicenceDescriptor {
+        id: Some("Apache-2.0"),
+        category: LicenceCategory::ModelWeights,
+        evidence_url: Some(
+            "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base/tree/5d83992436eae1d760afd27aff78a71d676296fc",
+        ),
+        terms_fingerprint: None,
+        requires_acceptance: false,
+        validation: LicenceValidation::CreatorDeclared,
+    },
 };
