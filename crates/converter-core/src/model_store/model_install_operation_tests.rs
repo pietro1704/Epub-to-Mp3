@@ -478,3 +478,50 @@ fn reconstructed_ranges_require_the_full_manifest_hash_including_the_saved_prefi
         }
     }
 }
+
+#[test]
+fn download_progress_reports_smoothed_speed_and_eta() {
+    use std::time::Duration;
+    let root = tempfile::tempdir().unwrap();
+    let first = vec![7u8; 10_000_000];
+    let second = b"cfg";
+    let mut operation = operation(
+        root.path(),
+        &first,
+        second,
+        u64::MAX,
+        Arc::new(AtomicBool::new(false)),
+    );
+    assert_eq!(operation.event().bytes_per_second, None);
+    assert_eq!(operation.event().eta_seconds, None);
+    let total = 10_000_003.0;
+
+    let event = operation
+        .record_download_progress_at(0, 1_000_000, Duration::from_secs(1))
+        .unwrap();
+    assert_eq!(event.bytes_per_second, Some(1_000_000.0));
+    assert!((event.eta_seconds.unwrap() - (total - 1_000_000.0) / 1_000_000.0).abs() < 1e-6);
+
+    // A sample closer than the sampling window keeps the previous estimate.
+    let event = operation
+        .record_download_progress_at(0, 1_100_000, Duration::from_millis(1_100))
+        .unwrap();
+    assert_eq!(event.bytes_per_second, Some(1_000_000.0));
+
+    // 2.9 MB in the next 1.9 s after the 1.1 s sample: instantaneous 1.526 MB/s is
+    // averaged with the previous estimate.
+    let event = operation
+        .record_download_progress_at(0, 4_000_000, Duration::from_secs(3))
+        .unwrap();
+    let inst = 2_900_000.0 / 1.9;
+    let expected = 0.5 * inst + 0.5 * 1_000_000.0;
+    assert!((event.bytes_per_second.unwrap() - expected).abs() < 1.0);
+    assert!(
+        (event.eta_seconds.unwrap() - (total - 4_000_000.0) / expected).abs() < 1e-3
+    );
+
+    // Verification is no longer a download: no speed or ETA is shown.
+    let path = place_download(&operation, 0, &first);
+    operation.accept_download(0, &path).unwrap();
+    assert_eq!(operation.event().eta_seconds, None);
+}
