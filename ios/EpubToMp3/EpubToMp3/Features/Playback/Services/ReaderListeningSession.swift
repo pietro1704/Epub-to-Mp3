@@ -158,6 +158,13 @@ final class ReaderListeningSession {
                     }
                 case .chapterTime:
                     if request.approximateRatio != nil { return }
+                    // Played audio of earlier chapters is released, and the core
+                    // never re-delivers a chapter it already finished: playing
+                    // from one restarts the stream at that chapter.
+                    if self.player.services.segments.isReleased(chapter: navigation.chapterIndex) {
+                        self.restartListening?(navigation.chapterIndex, 0, request)
+                        return
+                    }
                     // A text suffix has no measured absolute audio-time origin.
                     // Resolve a timeline seek from chapter start, carrying its
                     // exact seconds and current pause intent into the new job.
