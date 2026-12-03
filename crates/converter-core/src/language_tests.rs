@@ -229,17 +229,15 @@ fn automatic_piper_ranks_eligible_voices_and_preserves_explicit_choices() {
         selected("en", |_| false).model_id.as_deref(),
         Some("en_US-ljspeech-high")
     );
-    assert_eq!(
-        selected("ar", |_| false).model_id.as_deref(),
-        Some("ar_JO-kareem-medium")
-    );
+    // No commercially usable Arabic voice is catalogued, so narration falls back to system.
+    assert_eq!(selected("ar", |_| false).engine, "system");
     assert_eq!(
         selected("pt-PT", |_| true).model_id.as_deref(),
         Some("pt_PT-tugão-medium")
     );
     assert_eq!(
         selected("de-DE", |_| true).model_id.as_deref(),
-        Some("de_DE-thorsten-high")
+        Some("de_DE-thorsten-medium")
     );
     assert_eq!(
         selected("fr-FR", |_| true).model_id.as_deref(),

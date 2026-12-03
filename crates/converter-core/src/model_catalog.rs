@@ -292,7 +292,35 @@ pub static MODELS: &[TtsModelDescriptor] = &{
 /// requires attribution (CC BY). Licence ids and evidence links live in the
 /// model metadata; this is the author/work/licence line the licence asks for.
 pub fn attribution(model_id: &str) -> Option<&'static str> {
+    // Piper voices fine-tuned from `en_US-hifi_tts_92-medium` inherit the CC BY 4.0 credit
+    // for its Hi-Fi TTS recordings (Piper docs/COMMERCIAL_USE.md).
+    const HIFI_TTS_CREDIT: &str =
+        "Fine-tuned from the Piper en_US-hifi_tts_92-medium voice, trained on \
+        reader 92 (Cori Samuel, LibriVox) of the Hi-Fi Multi-Speaker English TTS Dataset by \
+        Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), licensed CC BY 4.0 \
+        (https://www.openslr.org/109/).";
+    const HIFI_TTS_DERIVED: &[&str] = &[
+        "pt_BR-faber-medium",
+        "ca_ES-upc_ona-medium",
+        "cs_CZ-jirka-medium",
+        "en_GB-cori-medium",
+        "fr_FR-siwis-medium",
+        "hu_HU-anna-medium",
+        "it_IT-paola-medium",
+        "nl_BE-nathalie-medium",
+        "sk_SK-lili-medium",
+        "vi_VN-vais1000-medium",
+    ];
+    if HIFI_TTS_DERIVED.contains(&model_id) {
+        return Some(HIFI_TTS_CREDIT);
+    }
     match model_id {
+        "eu_ES-antton-medium" => Some(
+            "Trained on the Itzune antton dataset (CC BY 4.0, \
+             https://huggingface.co/datasets/itzune/antton-dataset): synthetic speech generated \
+             with the HiTZ (Aholab) Antton TTS model (Apache 2.0), whose voice recordings are \
+             credited CC BY 4.0. Fine-tuned from the Piper nl_BE-rdh-medium voice (CC0).",
+        ),
         "pt_BR-edresson-low" => Some(
             "Voice trained on the TTS-Portuguese-Corpus by Edresson Casanova et al. \
              (https://github.com/Edresson/TTS-Portuguese-Corpus), licensed CC BY 4.0 \

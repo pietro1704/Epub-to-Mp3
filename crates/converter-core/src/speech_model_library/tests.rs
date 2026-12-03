@@ -283,7 +283,7 @@ fn selection_requires_both_verified_installation_and_ready_runtime() {
     faber.installation = InstallationStatus {
         state: InstallationState::Installed,
         verified_revision: faber.identity.model_revision.clone(),
-        installed_bytes: Some(63_206_149),
+        installed_bytes: Some(63_228_241),
     };
     faber.readiness = ReadinessStatus {
         state: ReadinessState::Ready,

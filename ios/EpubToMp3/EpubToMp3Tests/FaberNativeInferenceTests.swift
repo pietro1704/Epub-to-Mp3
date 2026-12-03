@@ -41,8 +41,8 @@ final class FaberNativeInferenceTests: XCTestCase {
         try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let artifacts = [
-            (source: "pt_BR-faber-medium.onnx", target: "model.onnx", bytes: 63_201_294, hash: "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7"),
-            (source: "pt_BR-faber-medium.onnx.json", target: "model.onnx.json", bytes: 4_855, hash: "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f"),
+            (source: "pt_BR-faber-medium.onnx", target: "model.onnx", bytes: 63_221_984, hash: "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc"),
+            (source: "pt_BR-faber-medium.onnx.json", target: "model.onnx.json", bytes: 6_257, hash: "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261"),
         ]
         for artifact in artifacts {
             let source = fixtureRoot.appendingPathComponent(artifact.source)

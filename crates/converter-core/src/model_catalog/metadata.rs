@@ -119,7 +119,7 @@ pub(super) static PIPER_FABER_METADATA: ModelMetadata = ModelMetadata {
         id: Some("CC0-1.0"),
         category: LicenceCategory::Dataset,
         evidence_url: Some(
-            "https://huggingface.co/rhasspy/piper-voices/blob/c10ece1aade47bb51c153c893d14e5bf8e5b7117/pt/pt_BR/faber/medium/MODEL_CARD",
+            "https://huggingface.co/rhasspy/piper-voices/blob/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/pt/pt_BR/faber/medium/MODEL_CARD",
         ),
         terms_fingerprint: None,
         requires_acceptance: false,

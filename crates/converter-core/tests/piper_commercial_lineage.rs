@@ -4,6 +4,8 @@
 use converter_core::model_catalog::{
     attribution, candidates, manual_models, model_by_id, ModelPlatform, MODELS,
 };
+use converter_core::model_store::ModelStore;
+use converter_core::speech_model_library::{CatalogQuery, SpeechModelLibrary};
 
 const RETRAINED_REV: &str = "670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05";
 const LESSAC_LINEAGE_REV: &str = "c10ece1aade47bb51c153c893d14e5bf8e5b7117";
@@ -199,4 +201,40 @@ fn hifi_tts_derived_voices_carry_the_cc_by_credit() {
     }
     let antton = attribution("eu_ES-antton-medium").expect("synthetic CC BY dataset credit");
     assert!(antton.contains("Itzune") && antton.contains("HiTZ"));
+}
+
+#[test]
+fn installed_files_of_a_removed_catalog_voice_are_preserved() {
+    // Removing a voice from the catalog must never delete a user's installed copy:
+    // the library lists only catalog entries and never sweeps the models root.
+    let root = tempfile::tempdir().unwrap();
+    let kept = root.path().join("tr_TR-dfki-medium");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("model.onnx"), b"user installed weights").unwrap();
+    std::fs::write(kept.join("model.onnx.json"), b"{}").unwrap();
+    let store = ModelStore::new(root.path());
+    for language in ["tr-TR", "pt-BR"] {
+        let snapshot = SpeechModelLibrary
+            .snapshot_with_inspection(
+                CatalogQuery {
+                    language: language.into(),
+                    platform: ModelPlatform::Macos,
+                    android_api: None,
+                    architecture: "x86_64".into(),
+                    os_version: Some("12.0".into()),
+                },
+                &store,
+                &[],
+            )
+            .unwrap();
+        assert!(snapshot
+            .entries
+            .iter()
+            .all(|entry| entry.identity.model_id != "tr_TR-dfki-medium"));
+    }
+    assert_eq!(
+        std::fs::read(kept.join("model.onnx")).unwrap(),
+        b"user installed weights"
+    );
+    assert!(kept.join("model.onnx.json").exists());
 }

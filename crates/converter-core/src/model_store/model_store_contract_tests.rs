@@ -208,11 +208,12 @@ fn builds_verified_manifest_from_catalog() {
 
 #[test]
 fn piper_catalog_manifests_use_one_immutable_snapshot() {
-    let snapshot = "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/";
-    for (model_id, folder) in [
-        ("pt_BR-faber-medium", "pt/pt_BR/faber/medium"),
-        ("pt_BR-cadu-medium", "pt/pt_BR/cadu/medium"),
-        ("en_US-ljspeech-high", "en/en_US/ljspeech/high"),
+    let retrained = "https://huggingface.co/rhasspy/piper-voices/resolve/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/";
+    let unchanged = "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/";
+    for (model_id, folder, snapshot) in [
+        ("pt_BR-faber-medium", "pt/pt_BR/faber/medium", retrained),
+        ("pt_BR-cadu-medium", "pt/pt_BR/cadu/medium", retrained),
+        ("en_US-ljspeech-high", "en/en_US/ljspeech/high", unchanged),
     ] {
         let manifest = ModelStore::catalog_manifest(model_id).unwrap();
         assert_eq!(manifest.model_id, model_id);
@@ -241,12 +242,12 @@ fn pinned_faber_manifest_preserves_verified_voice_identity() {
     let descriptor = MODELS.iter().find(|model| model.id == model_id).unwrap();
     let expected = [
         (
-            63_201_294,
-            "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7",
+            63_221_984,
+            "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc",
         ),
         (
-            4_855,
-            "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f",
+            6_257,
+            "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261",
         ),
     ];
     assert_eq!(manifest.artifacts.len(), expected.len());

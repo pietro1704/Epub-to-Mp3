@@ -8,9 +8,9 @@ require 'yaml'
 class FaberTestModelActionTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   ACTION = './.github/actions/faber-test-model'
-  ONNX = '858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7'
-  CONFIG = '7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f'
-  REVISION = 'c10ece1aade47bb51c153c893d14e5bf8e5b7117'
+  ONNX = '75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc'
+  CONFIG = '6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261'
+  REVISION = '670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05'
 
   def action
     YAML.load_file(File.join(ROOT, '.github/actions/faber-test-model/action.yml'))

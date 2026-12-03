@@ -33,8 +33,8 @@ class RealBrowserModelTest < ApplicationSystemTestCase
       }
       hashes().then(done, error => done(String(error)))
     JS
-    assert_equal [ 63_201_294, 4_855 ], artifacts.pluck("bytes")
-    assert_equal %w[858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7 7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f], artifacts.pluck("sha256")
+    assert_equal [ 63_221_984, 6_257 ], artifacts.pluck("bytes")
+    assert_equal %w[75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc 6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261], artifacts.pluck("sha256")
     visit root_path
     assert_selector "[data-install-state=installed]", wait: 25
     click_button "Use sample book"

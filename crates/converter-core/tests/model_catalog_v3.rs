@@ -74,10 +74,10 @@ fn model_catalog_v3_exposes_faber_identity_presentation_and_distribution() {
         serde_json::Value::Null
     );
     assert_eq!(faber["presentation"]["voice_choices"][0]["name"], "Faber");
-    assert_eq!(faber["distribution"]["download_bytes"], 63_206_149);
+    assert_eq!(faber["distribution"]["download_bytes"], 63_228_241);
     assert_eq!(
         faber["distribution"]["installed_bytes"],
-        serde_json::json!(63_206_149)
+        serde_json::json!(63_228_241)
     );
     assert_eq!(
         faber["distribution"]["artifacts"].as_array().unwrap().len(),
@@ -145,7 +145,7 @@ fn model_catalog_v2_preserves_representative_legacy_entries() {
     assert_eq!(faber["languages"], serde_json::json!(["pt"]));
     assert_eq!(faber["runtime"], "piper");
     assert_eq!(faber["runtime_available"], true);
-    assert_eq!(faber["download_bytes"], 63_206_149);
+    assert_eq!(faber["download_bytes"], 63_228_241);
     assert_eq!(faber["artifacts"].as_array().unwrap().len(), 2);
     assert_eq!(
         faber["revision"],
