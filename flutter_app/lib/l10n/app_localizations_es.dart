@@ -1215,6 +1215,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String modelInstallDownloadingDetail(int percent, String speed, String eta) {
+    return 'Descargando · $percent% · $speed/s · faltan $eta';
+  }
+
+  @override
   String get modelInstallVerifying => 'Verificando descarga';
 
   @override

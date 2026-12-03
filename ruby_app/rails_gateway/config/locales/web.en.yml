@@ -76,6 +76,8 @@ en:
       install: Install selected model
       installed: Selected model installed
       installing: Installing…
+      installingProgress: "Downloading… {percent}% · {speed}/s · {eta} left"
+      installingMeasuring: "Downloading… {percent}%"
       system: System TTS — listening only; MP3 requires Piper
       nativeNotice: Piper unavailable. System narration is for listening only; MP3 export requires Piper.
       nativeListen: Listen with installed system voice

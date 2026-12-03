@@ -2,6 +2,7 @@
 // Copies of the original files remain readable during rollback (OPFS File snapshots do not).
 import { browserArtifacts, browserSelections } from "runtime/tts_catalog"
 import { loadTtsCatalog } from "runtime/converter_runtime"
+import { createDownloadMeter } from "runtime/download_progress"
 
 async function openModels(create) {
   if (!navigator.storage?.getDirectory) throw new DOMException("Origin-private file system unavailable", "NotSupportedError")
@@ -44,9 +45,29 @@ export async function installedModel(model, directory) {
   return true
 }
 
-export async function installArtifacts(model, directory, download = fetch) {
+/** Reads a body chunk by chunk so the page can show progress; falls back to one blob. */
+async function receive(response, onChunk) {
+  if (!response.body?.getReader) {
+    const blob = await response.blob()
+    onChunk(blob.size)
+    return blob
+  }
+  const reader = response.body.getReader()
+  const parts = []
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    onChunk(value.byteLength)
+  }
+  return new Blob(parts)
+}
+
+export async function installArtifacts(model, directory, download = fetch, { onProgress, now = () => performance.now() } = {}) {
   if (await installedModel(model, directory)) return
   const artifacts = browserArtifacts(model)
+  const meter = createDownloadMeter(artifacts.reduce((sum, artifact) => sum + artifact.bytes, 0), now())
+  let loaded = 0
   const prefix = ".install-" + crypto.randomUUID()
   const stage = name => prefix + "-new-" + name
   const backup = name => prefix + "-old-" + name
@@ -57,7 +78,7 @@ export async function installArtifacts(model, directory, download = fetch) {
     for (const artifact of artifacts) {
       const response = await download(artifact.url)
       if (!response.ok) throw new Error("Model download failed: HTTP " + response.status)
-      const blob = await response.blob()
+      const blob = await receive(response, size => { loaded += size; onProgress?.(meter.record(loaded, now())) })
       if (!await matches(blob, artifact)) throw new Error("Model checksum validation failed: " + artifact.name)
       await write(directory, stage(artifact.name), blob)
       const old = await read(directory, artifact.name)
@@ -104,7 +125,7 @@ export function removeModel(model) {
 let active
 export const pendingModelInstallation = modelId => active?.modelId === modelId ? active?.promise : undefined
 
-export function installModel(modelId) {
+export function installModel(modelId, onProgress) {
   if (active) {
     if (active.modelId === modelId) return active.promise
     return Promise.reject(new Error("Another model installation is active."))
@@ -115,7 +136,7 @@ export function installModel(modelId) {
       throw new Error("No compatible browser runtime for the selected model.")
     }
     const model = catalog.models.find(candidate => candidate.id === modelId)
-    await installArtifacts(model, await openModels(true))
+    await installArtifacts(model, await openModels(true), fetch, { onProgress })
   }
   const promise = navigator.locks.request("ebook-tts:install-model", install).finally(() => { active = undefined; announce() })
   active = { modelId, promise }

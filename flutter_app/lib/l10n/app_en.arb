@@ -414,6 +414,8 @@
   "modelInstallPreparing": "Preparing download",
   "modelInstallDownloading": "Downloading · {percent}%",
   "@modelInstallDownloading": {"placeholders": {"percent": {"type": "int"}}},
+  "modelInstallDownloadingDetail": "Downloading · {percent}% · {speed}/s · {eta} left",
+  "@modelInstallDownloadingDetail": {"placeholders": {"percent": {"type": "int"}, "speed": {"type": "String"}, "eta": {"type": "String"}}},
   "modelInstallVerifying": "Verifying download",
   "modelInstallPublishing": "Installing verified model",
   "modelInstallCompleted": "Installation completed",

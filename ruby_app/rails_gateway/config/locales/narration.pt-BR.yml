@@ -14,6 +14,8 @@ pt-BR:
       listeningOnly: "Somente audição"
       unavailable: "Indisponível neste navegador"
       installing: "Baixando…"
+      installingProgress: "Baixando… {percent}% · {speed}/s · faltam {eta}"
+      installingMeasuring: "Baixando… {percent}%"
       installed: "Instalado"
       remove: "Remover"
       removeTitle: "Remover {model}?"

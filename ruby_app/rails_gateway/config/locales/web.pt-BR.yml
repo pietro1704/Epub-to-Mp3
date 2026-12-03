@@ -76,6 +76,8 @@ pt-BR:
       install: Instalar modelo selecionado
       installed: Modelo selecionado instalado
       installing: Instalando…
+      installingProgress: "Baixando… {percent}% · {speed}/s · faltam {eta}"
+      installingMeasuring: "Baixando… {percent}%"
       system: TTS do sistema — só para ouvir; MP3 exige Piper
       nativeNotice: Piper indisponível. A voz do sistema serve apenas para ouvir; exportar MP3 exige Piper.
       nativeListen: Ouvir com voz instalada do sistema
