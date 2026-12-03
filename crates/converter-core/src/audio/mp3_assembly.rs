@@ -338,6 +338,59 @@ mod tests {
     use super::*;
     const AUDIO: &[u8] = include_bytes!("../../../../tests/fixtures/audio/mono-24000-48k-info.mp3");
 
+    /// Counts the reads and seeks that reach the underlying file.
+    struct CountingReader {
+        inner: std::io::Cursor<Vec<u8>>,
+        calls: usize,
+    }
+
+    impl Read for CountingReader {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.calls += 1;
+            self.inner.read(buf)
+        }
+    }
+
+    impl Seek for CountingReader {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.calls += 1;
+            self.inner.seek(position)
+        }
+    }
+
+    /// A one-hour chapter has about 150 000 frames: walking them must not cost
+    /// a seek and a read per header on the file itself.
+    #[test]
+    fn frame_walks_read_the_file_in_blocks() {
+        let data = AUDIO.repeat(40);
+        let header = rusty_mp3::header::FrameHeader::parse(AUDIO[..4].try_into().unwrap()).unwrap();
+        let frames = data.len() / header.frame_size();
+        let mut file = CountingReader {
+            inner: std::io::Cursor::new(data),
+            calls: 0,
+        };
+        assert_eq!(validate_mpeg_bounds(&mut file).unwrap().len(), 40);
+        assert!(
+            file.calls * 20 < frames,
+            "validating {frames} frames made {} file calls",
+            file.calls
+        );
+        file.calls = 0;
+        let assembly = plan_assembly(&mut file).unwrap().unwrap();
+        assert!(
+            file.calls * 20 < frames,
+            "planning {frames} frames made {} file calls",
+            file.calls
+        );
+        file.calls = 0;
+        write_assembly(&mut file, &assembly, &mut Vec::new()).unwrap();
+        assert!(
+            file.calls * 20 < frames,
+            "writing {frames} frames made {} file calls",
+            file.calls
+        );
+    }
+
     /// A streamed chunk is one piece of a longer stream. Its own Info/Xing frame declares only
     /// that piece's frame count, which makes Android's ExoPlayer end playback after the first
     /// chunk (the A8 "stuck in state=2" defect).
