@@ -37,7 +37,7 @@ The repository has two native client codebases plus a separate browser/HF
 surface. `CONTEXT.md` defines the required local shared-Rust architecture;
 source presence is not proof that migration is complete. Check
 `mise run migration:product-boundary-audit` for Web/Flutter and
-`mise run check:rust-migration` for packaging readiness before claiming a
+the relevant runtime checks before claiming a
 surface has cut over.
 
 | Surface | Platforms | Where | Status |

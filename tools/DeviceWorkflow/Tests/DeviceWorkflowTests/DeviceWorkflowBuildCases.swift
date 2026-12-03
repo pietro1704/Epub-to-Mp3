@@ -91,7 +91,6 @@ extension DeviceWorkflowTests {
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
         let executed = phases as? [String] ?? []
         XCTAssertTrue(executed.contains("build"))
-        XCTAssertTrue(executed.contains("diskGuard"))
         XCTAssertTrue(executed.contains("projectGeneration"))
         XCTAssertFalse(executed.contains("install"))
         XCTAssertFalse(executed.contains("transfer"))

@@ -61,7 +61,7 @@ class VersionSourceTest < Minitest::Test
         FileUtils.mkdir_p(File.join(directory, File.dirname(path)))
         FileUtils.cp(File.join(ROOT, path), File.join(directory, path))
       end
-      Dir.chdir(ROOT) { Dir['{crates,benches,native}/**/Cargo.toml'] }.each do |path|
+      Dir.chdir(ROOT) { Dir['{crates,native}/**/Cargo.toml'] }.each do |path|
         next if path.include?('/vendor/') && !File.read(File.join(ROOT, path)).include?('version.workspace')
 
         FileUtils.mkdir_p(File.join(directory, File.dirname(path)))
@@ -88,11 +88,11 @@ class VersionSourceTest < Minitest::Test
       assert_includes committed, 'ios/EpubToMp3/project.yml'
       assert_includes committed, 'flutter_app/pubspec.yaml'
       lock = File.read(File.join(directory, 'Cargo.lock'))
-      %w[converter-core converter-ffi converter-server converter-cli converter-wasm rust-migration-bench].each do |name|
+      %w[converter-core converter-ffi converter-server converter-cli converter-wasm].each do |name|
         assert_includes lock, %(name = "#{name}"\nversion = "9.8.7"\n), name
       end
       changed = lock.lines - before.lines
-      assert_equal 6, changed.count { |line| line.start_with?('version = ') }, "only workspace members change (was #{current})"
+      assert_equal 5, changed.count { |line| line.start_with?('version = ') }, "only workspace members change (was #{current})"
       tags, = git.call('tag', '--list')
       assert_equal "v9.8.7\n", tags
     end

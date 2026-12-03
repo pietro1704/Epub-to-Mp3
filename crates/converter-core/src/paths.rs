@@ -1,4 +1,4 @@
-//! Persistent directory resolution matching `python_app/src/paths.py`.
+//! Persistent directory resolution for local and Hugging Face Space profiles.
 //!
 //! Resolution is intentionally explicit and side-effect free: callers may create
 //! the returned directories when they begin using them. Environment variables
@@ -63,10 +63,10 @@ impl Paths {
 
 /// Resolve paths using the current process environment.
 ///
-/// Semantics mirror Python: `SPACE_ID` selects `/data/epub-to-mp3` unless
+/// `SPACE_ID` selects `/data/epub-to-mp3` unless
 /// `PERSISTENT_ROOT` is supplied; local defaults use the project root. Explicit
 /// `CACHE_DIR` and `OUTPUT_DIR` always win. `JOBS_DIR` and `UPLOADS_DIR` are
-/// persistent-root children, matching the Python implementation.
+/// persistent-root children.
 pub fn resolve_paths() -> Paths {
     resolve_paths_from(env::vars_os(), detect_project_root())
 }
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn local_defaults_match_python() {
+    fn local_defaults() {
         let paths = resolve_paths_with_env(&env(&[]), PathBuf::from("/project"));
         assert_eq!(paths.persistent_root, PathBuf::from("/project"));
         assert_eq!(paths.cache_dir, PathBuf::from("/project/.cache"));
@@ -200,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn hf_profile_and_override_semantics_match_python() {
+    fn hf_profile_and_override_semantics() {
         let hf = resolve_paths_with_env(
             &env(&[("SPACE_ID", "owner/space")]),
             PathBuf::from("/project"),

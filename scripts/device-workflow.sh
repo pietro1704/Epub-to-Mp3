@@ -7,7 +7,6 @@ BINARY="$CACHE/debug/device-workflow"
 ACTION="${1:-status}"
 [[ "$#" -eq 0 ]] || shift
 export DEVICE_WORKFLOW_ROOT="$ROOT" DEVICE_WORKFLOW_CACHE="$CACHE"
-export IOS_DISK_GUARD_ACTIVE_BUILD_DIR="$ROOT/ios/EpubToMp3/.build"
 
 # Passive verification uses an already installed interpreter, never a launcher.
 RECEIPT_RUBY="${DEVICE_WORKFLOW_RUBY:-$(command -v ruby || true)}"

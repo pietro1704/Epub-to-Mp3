@@ -18,7 +18,7 @@ ARG RUST_VERSION=1.99.1
 ARG NODE_VERSION=26.13.1
 
 # Stage 1: Rust/WASM bindings. The workspace manifest lists every member, so
-# the crates, native and benches trees are all needed to resolve it.
+# the crates and native trees are both needed to resolve it.
 FROM docker.io/library/rust:${RUST_VERSION}-slim AS wasm
 WORKDIR /workspace
 RUN rustup target add wasm32-unknown-unknown
@@ -29,7 +29,6 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { found=1; next } found && /^versi
     cargo install wasm-bindgen-cli --version "$version" --locked
 COPY crates crates
 COPY native native
-COPY benches benches
 COPY ruby_app/rails_gateway/bin/build-runtime-wasm ruby_app/rails_gateway/bin/build-runtime-wasm
 RUN CONVERTER_WASM_BUILD_JOBS="$(nproc)" bash ruby_app/rails_gateway/bin/build-runtime-wasm /runtime/wasm
 
