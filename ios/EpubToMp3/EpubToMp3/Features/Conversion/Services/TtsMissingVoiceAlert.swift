@@ -79,14 +79,21 @@ enum TtsMissingVoiceAlert {
                 acceptedTermsFingerprint: entry.licence.requiresAcceptance ? entry.licence.termsFingerprint : nil,
                 language: language)
         }
-        let progress = UIAlertController(title: L10n.string("tts.missingVoice.downloading"),
-                                         message: entry.presentation.modelName, preferredStyle: .alert)
-        progress.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel) { _ in
+        let progress = DownloadProgressAlert(modelName: entry.presentation.modelName)
+        progress.alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel) { _ in
             installation.cancel()
         })
+        let alert = progress.alert
+        let watcher = Task {
+            for await event in await client.watchInstall(modelID: entry.identity.modelID) {
+                progress.apply(event)
+                if event.stage.isFinished { break }
+            }
+        }
+        defer { watcher.cancel() }
         // A fast failure must not dismiss the alert in the middle of its presentation.
         await withCheckedContinuation { continuation in
-            controller.present(progress, animated: true) { continuation.resume() }
+            controller.present(alert, animated: true) { continuation.resume() }
         }
         do {
             _ = try await installation.value
@@ -126,6 +133,38 @@ enum TtsMissingVoiceAlert {
         destination.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "settings.voiceModels.done"
         navigation.view.accessibilityIdentifier = "tts.missingVoice.voiceModels"
         controller.present(navigation, animated: true)
+    }
+
+    /// The download alert: model name, a progress bar and one status line (percentage,
+    /// speed and time left) that follow the Rust install events.
+    @MainActor
+    final class DownloadProgressAlert {
+        let alert: UIAlertController
+        private let modelName: String
+        private let bar = UIProgressView(progressViewStyle: .default)
+
+        init(modelName: String) {
+            self.modelName = modelName
+            alert = UIAlertController(title: L10n.string("tts.missingVoice.downloading"), message: nil, preferredStyle: .alert)
+            bar.translatesAutoresizingMaskIntoConstraints = false
+            bar.accessibilityIdentifier = "tts.missingVoice.progressBar"
+            alert.view.addSubview(bar)
+            // The message reserves two blank lines; the bar sits in them, above the buttons.
+            NSLayoutConstraint.activate([
+                bar.leadingAnchor.constraint(equalTo: alert.view.leadingAnchor, constant: 24),
+                bar.trailingAnchor.constraint(equalTo: alert.view.trailingAnchor, constant: -24),
+                bar.bottomAnchor.constraint(equalTo: alert.view.bottomAnchor, constant: -72),
+            ])
+            alert.view.accessibilityIdentifier = "tts.missingVoice.progressAlert"
+            apply(nil)
+        }
+
+        func apply(_ event: SpeechModelInstallEvent?) {
+            let value = ModelDownloadProgressPresentation(event: event)
+            bar.setProgress(value.fraction, animated: false)
+            alert.message = modelName + "\n" + value.status + "\n\n"
+            bar.accessibilityLabel = value.status
+        }
     }
 
     private static func dismissAlert(on controller: UIViewController) async {

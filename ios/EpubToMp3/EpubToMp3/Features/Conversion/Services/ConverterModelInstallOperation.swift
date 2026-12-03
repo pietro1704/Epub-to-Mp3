@@ -50,6 +50,8 @@ struct SpeechModelInstallPlan: Decodable, Sendable {
 struct SpeechModelInstallEvent: Decodable, Sendable, Equatable {
     enum Stage: String, Decodable, Sendable {
         case preflight, downloading, verifying, publishing, completed, cancelled, failed
+
+        var isFinished: Bool { self == .completed || self == .cancelled || self == .failed }
     }
 
     struct Failure: Decodable, Sendable, Equatable {
@@ -73,9 +75,14 @@ struct SpeechModelInstallEvent: Decodable, Sendable, Equatable {
     let bytesCompleted: UInt64
     let bytesTotal: UInt64
     let failure: Failure?
+    /// Smoothed speed and time left, measured by Rust while downloading.
+    var bytesPerSecond: Double? = nil
+    var etaSeconds: Double? = nil
 
     enum CodingKeys: String, CodingKey {
         case sequence, stage, failure
+        case bytesPerSecond = "bytes_per_second"
+        case etaSeconds = "eta_seconds"
         case operationID = "operation_id"
         case modelID = "model_id"
         case artifactIndex = "artifact_index"
