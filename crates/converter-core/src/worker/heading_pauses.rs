@@ -5,6 +5,10 @@
 //! and the end of a chapter get a measured pause. The policy (and its constants) is part of
 //! the cache identity (`narration-pause-v1`) so audio made without it is never reused.
 use crate::{cache, tts_session::*};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 /// Silence after a heading, on top of the voice's own trailing silence.
 pub(super) const HEADING_MILLIS: u32 = 800;
@@ -151,6 +155,30 @@ pub(super) fn speech_identity(source: &str, spoken: &str, pause_millis: u32) -> 
     .expect("speech text identity")
 }
 
+/// Native sessions normalize segments to 24 kHz MP3. The silence uses the same
+/// encoder/rate and is retained in streamed and final chapter artifacts. The pause
+/// lengths are a handful of policy constants, so each is encoded once per process.
+fn silence(pause_millis: u32) -> Result<Arc<[u8]>, TtsFailure> {
+    static ENCODED: OnceLock<Mutex<HashMap<u32, Arc<[u8]>>>> = OnceLock::new();
+    let encoded = ENCODED.get_or_init(Default::default);
+    let cached = encoded
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get(&pause_millis)
+        .cloned();
+    if let Some(silence) = cached {
+        return Ok(silence);
+    }
+    let silence: Arc<[u8]> =
+        encode_pcm_f32(&vec![0.0; 24_000 * pause_millis as usize / 1_000], 24_000)?.into();
+    Ok(encoded
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .entry(pause_millis)
+        .or_insert(silence)
+        .clone())
+}
+
 pub(super) fn append(
     bytes: &mut Vec<u8>,
     pause_millis: u32,
@@ -160,9 +188,7 @@ pub(super) fn append(
     if pause_millis == 0 {
         return Ok(());
     }
-    // Native sessions normalize segments to 24 kHz MP3. The silence uses the
-    // same encoder/rate and is retained in streamed and final chapter artifacts.
-    let silence = encode_pcm_f32(&vec![0.0; 24_000 * pause_millis as usize / 1_000], 24_000)?;
+    let silence = silence(pause_millis)?;
     context.check()?;
     if bytes.len().saturating_add(silence.len()) > MAX_SEGMENT_BYTES {
         return Err(TtsFailure::new(
@@ -171,7 +197,7 @@ pub(super) fn append(
         ));
     }
     // One stream, one aggregate header: the silence is part of the segment's declared length.
-    *bytes = crate::audio::join_mp3_segments(&[bytes.as_slice(), &silence]).map_err(|error| {
+    *bytes = crate::audio::join_mp3_segments(&[bytes.as_slice(), &silence[..]]).map_err(|error| {
         TtsFailure::new(
             FailureKind::InvalidAudio,
             format!("Narration pause could not join the segment: {error}"),

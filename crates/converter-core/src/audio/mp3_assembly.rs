@@ -1,13 +1,13 @@
 //! Finalize independently encoded MPEG segments as one seekable stream.
 use super::{
     audio_validation::invalid_audio,
-    mpeg_frame_validation::{mpeg_info_counts, validate_mpeg_bounds},
+    mpeg_frame_validation::{mpeg_info_counts, validate_mpeg_bounds, MpegSegment},
     AudioError,
 };
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom, Write},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 /// A bounded header check avoids rescanning every healthy chapter on queue
@@ -118,15 +118,65 @@ pub fn finalize_mp3(path: &Path) -> Result<bool, AudioError> {
         return Ok(false);
     }
     let mut input = File::open(path)?;
+    let Some(assembly) = plan_assembly(&mut input)? else {
+        return Ok(false);
+    };
+    let mut pending = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
+    write_assembly(&mut input, &assembly, &mut pending)?;
+    pending.as_file_mut().sync_all()?;
+    validate_mpeg_bounds(pending.as_file_mut())?;
+    pending
+        .as_file()
+        .set_permissions(input.metadata()?.permissions())?;
+    // Windows cannot replace the destination while this reader holds it open.
+    drop(input);
+    pending.persist(path).map_err(|error| error.error)?;
+    Ok(true)
+}
+
+/// Join independently encoded MPEG segments into ONE stream whose aggregate Info/Xing
+/// header declares every frame. Streamed chunks are decoded on their own, and Apple
+/// decoders take the length from the first header, so a second header-bearing stream
+/// would play past the declared length.
+///
+/// The join runs over the given buffers: no scratch file, no fsync and no read-back.
+/// A narration pause is joined to every paused segment, so this is on the synthesis
+/// hot path, and some app sandboxes (Android under ABI translation) have no writable
+/// system temp directory at all.
+pub fn join_mp3_segments(parts: &[&[u8]]) -> Result<Vec<u8>, AudioError> {
+    if parts.len() < 2 {
+        return Ok(parts.concat());
+    }
+    let mut input = Slices::new(parts);
+    let Some(assembly) = plan_assembly(&mut input)? else {
+        return Ok(parts.concat()); // Not MPEG assembly (as `finalize_mp3` leaves it).
+    };
+    let mut joined = Vec::with_capacity(usize::try_from(input.len).unwrap_or_default());
+    write_assembly(&mut input, &assembly, &mut joined)?;
+    validate_mpeg_bounds(&mut std::io::Cursor::new(joined.as_slice()))?;
+    Ok(joined)
+}
+
+/// Where the audio frames are and the aggregate header that replaces the per-segment ones.
+struct Assembly {
+    segments: Vec<MpegSegment>,
+    alignment: Vec<crate::speech_alignment::Passage>,
+    frames: Vec<(u64, usize)>,
+    metadata: Vec<u8>,
+}
+
+/// `None` when the input is not a multi-segment MPEG stream and stays as it is.
+fn plan_assembly<R: Read + Seek>(input: &mut R) -> Result<Option<Assembly>, AudioError> {
+    input.seek(SeekFrom::Start(0))?;
     let mut signature = [0; 3];
     if input.read(&mut signature)? < 3 || (signature != *b"ID3" && signature[0] != 0xff) {
-        return Ok(false); // Other supported audio formats are not MPEG assembly.
+        return Ok(None); // Other supported audio formats are not MPEG assembly.
     }
-    let segments = validate_mpeg_bounds(&mut input)?;
+    let segments = validate_mpeg_bounds(input)?;
     if segments.len() == 1 {
-        return Ok(false);
+        return Ok(None);
     }
-    let alignment = crate::speech_alignment::collect(&mut input)?;
+    let alignment = crate::speech_alignment::collect(input)?;
     let mut frames = Vec::new();
     let mut format = None;
     let mut prototype = None;
@@ -194,115 +244,93 @@ pub fn finalize_mp3(path: &Path) -> Result<bool, AudioError> {
         }
         offset += *length as u64;
     }
-    let mut pending = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
+    Ok(Some(Assembly {
+        segments,
+        alignment,
+        frames,
+        metadata,
+    }))
+}
+
+fn write_assembly<R: Read + Seek, W: Write>(
+    input: &mut R,
+    assembly: &Assembly,
+    output: &mut W,
+) -> Result<(), AudioError> {
+    let segments = &assembly.segments;
     input.seek(SeekFrom::Start(0))?;
-    if alignment.is_empty() {
-        std::io::copy(&mut (&mut input).take(segments[0].start), &mut pending)?;
+    if assembly.alignment.is_empty() {
+        std::io::copy(&mut (&mut *input).take(segments[0].start), output)?;
     } else {
         if segments[0].start > 32 * 1024 * 1024 {
             return Err(invalid_audio("Outer metadata exceeds its budget"));
         }
         let mut leading = vec![0; segments[0].start as usize];
         input.read_exact(&mut leading)?;
-        pending.write_all(
-            &crate::speech_alignment::merge_tag(&alignment, &leading).map_err(invalid_audio)?,
+        output.write_all(
+            &crate::speech_alignment::merge_tag(&assembly.alignment, &leading)
+                .map_err(invalid_audio)?,
         )?;
     }
-    pending.write_all(&metadata)?;
-    for (position, length) in frames {
-        input.seek(SeekFrom::Start(position))?;
-        std::io::copy(&mut (&mut input).take(length as u64), &mut pending)?;
+    output.write_all(&assembly.metadata)?;
+    for (position, length) in &assembly.frames {
+        input.seek(SeekFrom::Start(*position))?;
+        std::io::copy(&mut (&mut *input).take(*length as u64), output)?;
     }
     let last = segments.last().unwrap();
     input.seek(SeekFrom::Start(last.start + last.length))?;
-    std::io::copy(&mut input, &mut pending)?;
-    pending.as_file_mut().sync_all()?;
-    validate_mpeg_bounds(pending.as_file_mut())?;
-    pending
-        .as_file()
-        .set_permissions(input.metadata()?.permissions())?;
-    // Windows cannot replace the destination while this reader holds it open.
-    drop(input);
-    pending.persist(path).map_err(|error| error.error)?;
-    Ok(true)
+    std::io::copy(input, output)?;
+    Ok(())
 }
 
-/// Join independently encoded MPEG segments into ONE stream whose aggregate Info/Xing
-/// header declares every frame. Streamed chunks are decoded on their own, and Apple
-/// decoders take the length from the first header, so a second header-bearing stream
-/// would play past the declared length.
-pub fn join_mp3_segments(parts: &[&[u8]]) -> Result<Vec<u8>, AudioError> {
-    join_mp3_segments_with(parts, finalize_mp3)
+/// The parts read as one seekable stream, without concatenating them first.
+struct Slices<'a> {
+    parts: &'a [&'a [u8]],
+    len: u64,
+    position: u64,
 }
 
-fn join_mp3_segments_with(
-    parts: &[&[u8]],
-    finalize: impl FnOnce(&Path) -> Result<bool, AudioError>,
-) -> Result<Vec<u8>, AudioError> {
-    join_mp3_segments_in(parts, &scratch_directories(), finalize)
-}
-
-/// Directories the join may keep its scratch file in, best first. The system one is not always
-/// writable: Android's default (`/data/local/tmp`) is closed to app UIDs, and under ABI
-/// translation the app's `TMPDIR` does not reach the translated libc. On Android the app's own
-/// cache directory (named by the process, which is the package name) is the fallback.
-fn scratch_directories() -> Vec<PathBuf> {
-    let mut directories = vec![std::env::temp_dir()];
-    #[cfg(target_os = "android")]
-    if let Ok(cmdline) = std::fs::read("/proc/self/cmdline") {
-        let name = cmdline.split(|byte| *byte == 0).next().unwrap_or_default();
-        // A secondary process is named `package:suffix`.
-        let name = String::from_utf8_lossy(name);
-        let package = name.split(':').next().unwrap_or_default();
-        if !package.is_empty() {
-            directories.push(PathBuf::from(format!("/data/user/0/{package}/cache")));
-            directories.push(PathBuf::from(format!("/data/data/{package}/cache")));
+impl<'a> Slices<'a> {
+    fn new(parts: &'a [&'a [u8]]) -> Self {
+        let len = parts.iter().map(|part| part.len() as u64).sum();
+        Self {
+            parts,
+            len,
+            position: 0,
         }
     }
-    directories
 }
 
-fn join_mp3_segments_in(
-    parts: &[&[u8]],
-    directories: &[PathBuf],
-    finalize: impl FnOnce(&Path) -> Result<bool, AudioError>,
-) -> Result<Vec<u8>, AudioError> {
-    if let [only] = parts {
-        return Ok(only.to_vec());
-    }
-    let mut failure = None;
-    let mut scratch = None;
-    for directory in directories {
-        match tempfile::Builder::new().tempfile_in(directory) {
-            Ok(file) => {
-                scratch = Some(file);
-                break;
+impl Read for Slices<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let mut start = 0;
+        for part in self.parts {
+            let end = start + part.len() as u64;
+            if self.position < end {
+                let from = (self.position - start) as usize;
+                let count = buffer.len().min(part.len() - from);
+                buffer[..count].copy_from_slice(&part[from..from + count]);
+                self.position += count as u64;
+                return Ok(count);
             }
-            Err(error) => failure = Some(error),
+            start = end;
         }
+        Ok(0)
     }
-    let mut joined = match scratch {
-        Some(file) => file,
-        None => {
-            return Err(failure
-                .unwrap_or_else(|| std::io::Error::other("no scratch directory"))
-                .into())
-        }
-    };
-    // The handle is closed (`into_temp_path`) BEFORE `finalize` replaces the file by an atomic
-    // rename: Windows refuses to rename over, or delete, a file that still has an open handle
-    // (`Access is denied`, os error 5). The path still deletes the file when it is dropped.
-    let path = {
-        for part in parts {
-            joined.write_all(part)?;
-        }
-        joined.as_file_mut().sync_all()?;
-        joined.into_temp_path()
-    };
-    finalize(&path)?;
-    let mut bytes = Vec::new();
-    File::open(&path)?.read_to_end(&mut bytes)?;
-    Ok(bytes)
+}
+
+impl Seek for Slices<'_> {
+    fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
+        let target = match from {
+            SeekFrom::Start(offset) => Some(offset),
+            SeekFrom::End(delta) => self.len.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.position.checked_add_signed(delta),
+        };
+        self.position = target.ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "seek before start")
+        })?;
+        Ok(self.position)
+    }
 }
 
 #[cfg(test)]
@@ -354,62 +382,19 @@ mod tests {
         }
     }
 
-    /// Windows refuses to replace or rename a file that still has an open handle in this process
-    /// (`Access is denied`, os error 5): `finalize_mp3` replaces the file it is given by an atomic
-    /// rename, so the join must have closed every handle of its own on it by then. Linux does not
-    /// refuse, so the open descriptors of this process are inspected instead.
-    #[cfg(target_os = "linux")]
+    /// The in-memory join and the file finalizer share one assembly: same bytes out.
     #[test]
-    fn joining_never_holds_the_file_open_while_it_is_replaced() {
-        let held = std::cell::Cell::new(None);
-        let joined = join_mp3_segments_with(&[AUDIO, AUDIO], |path| {
-            let open = std::fs::read_dir("/proc/self/fd")
-                .unwrap()
-                .filter_map(|entry| std::fs::read_link(entry.ok()?.path()).ok())
-                .any(|target| target == path);
-            held.set(Some(open));
-            finalize_mp3(path)
-        })
-        .unwrap();
-        assert_eq!(
-            held.get(),
-            Some(false),
-            "the temporary file must be closed before it is replaced (Windows os error 5)"
-        );
-        assert!(joined.len() > AUDIO.len());
-    }
-
-    /// Android's native temporary directory (`/data/local/tmp`) is not writable by an app, and
-    /// under ABI translation the app's `TMPDIR` does not reach the translated libc: the narration
-    /// pause join failed there with `Permission denied (os error 13)`. The join tries the next
-    /// scratch directory instead of failing.
-    #[test]
-    fn joining_falls_back_to_a_writable_scratch_directory() {
+    fn joining_in_memory_matches_finalizing_the_concatenated_file() {
         let root = tempfile::tempdir().unwrap();
-        let unusable = root.path().join("missing").join("tmp");
-        let joined = join_mp3_segments_in(
-            &[AUDIO, AUDIO],
-            &[unusable, root.path().to_path_buf()],
-            finalize_mp3,
-        )
-        .unwrap();
-        assert!(joined.len() > AUDIO.len());
-        assert!(
-            std::fs::read_dir(root.path()).unwrap().next().is_none(),
-            "the scratch file is removed once the join is done"
-        );
-    }
-
-    #[test]
-    fn joining_reports_the_failure_when_no_scratch_directory_is_writable() {
-        let root = tempfile::tempdir().unwrap();
-        let error = join_mp3_segments_in(
-            &[AUDIO, AUDIO],
-            &[root.path().join("a"), root.path().join("b")],
-            finalize_mp3,
-        )
-        .unwrap_err();
-        assert!(matches!(error, AudioError::Io(_)), "{error}");
+        let path = root.path().join("chapter.mp3");
+        let tagged = [b"ID3\x03\0\0\0\0\0\x04".as_slice(), b"tag!", AUDIO].concat();
+        for parts in [vec![AUDIO, AUDIO], vec![tagged.as_slice(), AUDIO, AUDIO]] {
+            std::fs::write(&path, parts.concat()).unwrap();
+            assert!(finalize_mp3(&path).unwrap());
+            assert_eq!(join_mp3_segments(&parts).unwrap(), std::fs::read(&path).unwrap());
+        }
+        assert_eq!(join_mp3_segments(&[AUDIO]).unwrap(), AUDIO);
+        assert_eq!(join_mp3_segments(&[b"RIFF", b"WAVE"]).unwrap(), b"RIFFWAVE");
     }
 
     #[test]
