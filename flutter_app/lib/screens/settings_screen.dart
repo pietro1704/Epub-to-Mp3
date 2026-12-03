@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
+import '../services/legal/third_party_licenses.dart';
 import '../state/providers.dart';
 
 part 'voice_selection_settings.dart';
@@ -147,6 +148,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: Icon(
+                    Icons.description_outlined,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    MaterialLocalizations.of(context).viewLicensesButtonLabel,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'EpubToMp3',
+                    applicationLegalese: appLegalese,
+                  ),
+                ),
               ],
             ),
           ),

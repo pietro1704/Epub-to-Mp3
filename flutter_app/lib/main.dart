@@ -1,6 +1,7 @@
 import 'design_system/app_theme.dart';
 import 'services/playback/background_audio_config.dart';
 import 'services/ui_trace.dart';
+import 'services/legal/third_party_licenses.dart';
 import 'models/fallback_chapter_name.dart';
 
 import 'dart:async';
@@ -50,6 +51,7 @@ Future<void> main() async {
   }
   // Render the shell before any disk/plugin initialization. Android 9 devices
   // must not remain on the launch window while SharedPreferences is opening.
+  registerBundledNativeLicenses();
   runApp(const _StartupShell());
   final prefs = await SharedPreferences.getInstance();
 
