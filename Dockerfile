@@ -38,6 +38,8 @@ WORKDIR /browser_runtime
 COPY ruby_app/rails_gateway/browser_runtime/package.json ruby_app/rails_gateway/browser_runtime/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY ruby_app/rails_gateway/browser_runtime/prepare_tts_runtime.mjs ./
+# The eSpeak NG phonemizer is built from source by scripts/build_web_phonemizer.rb and committed.
+COPY ruby_app/rails_gateway/browser_runtime/phonemizer ./phonemizer
 RUN node prepare_tts_runtime.mjs /runtime/tts
 
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim AS base
