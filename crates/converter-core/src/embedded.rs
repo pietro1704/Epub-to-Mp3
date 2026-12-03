@@ -443,10 +443,9 @@ mod tests {
 
     #[test]
     fn opens_existing_fixture_pattern_and_exposes_chapter_metadata() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.hermes-run/lotr.epub");
-        if !path.is_file() {
-            return;
-        }
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/epubs/test_multifeature.epub");
+        assert!(path.is_file(), "missing fixture {}", path.display());
         let session = EmbeddedConversionSession::open(path, Default::default(), test_config())
             .expect("fixture should parse");
         assert!(!session.metadata().chapters.is_empty());
