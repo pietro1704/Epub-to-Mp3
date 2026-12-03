@@ -189,6 +189,7 @@ pub struct ConversionWorker {
     expected_source_sha256: Mutex<Option<String>>,
     pronunciation: crate::pronunciation::PronunciationDictionary,
     render_progress: Mutex<render_progress::RenderProgress>,
+    progress_throttle: Mutex<progress_throttle::ProgressThrottle>,
     pub config: AppConfig,
     pub jobs: ConversionJobStore,
     pub cancel: CancellationToken,
@@ -229,6 +230,7 @@ impl ConversionWorker {
             expected_source_sha256: Mutex::new(None),
             pronunciation: Default::default(),
             render_progress: Default::default(),
+            progress_throttle: Default::default(),
             config,
             jobs,
             cancel: CancellationToken::default(),
@@ -325,7 +327,14 @@ impl ConversionWorker {
             }
         }
         if let Some(sink) = &self.progress {
-            sink(event)
+            let admitted = self
+                .progress_throttle
+                .lock()
+                .expect("progress throttle lock")
+                .admit(&event, std::time::Instant::now());
+            if admitted {
+                sink(event)
+            }
         }
     }
 }
@@ -336,6 +345,7 @@ pub use chapter_audio_receipt::{prepare_retained_audio, retained_chapter_audio_i
 mod chapter_audio_recovery;
 mod chapter_execution;
 mod chapter_range_selection;
+mod progress_throttle;
 pub use chapter_range_selection::{chapter_range_positions, ChapterRangeError};
 mod conversion_input_policy;
 use conversion_input_policy::chapter_selection_matches;
