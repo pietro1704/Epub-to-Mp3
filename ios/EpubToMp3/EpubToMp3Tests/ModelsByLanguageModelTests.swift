@@ -97,13 +97,14 @@ final class ModelsByLanguageModelTests: XCTestCase {
         }
 
         func emit(_ modelID: String, _ stage: SpeechModelInstallEvent.Stage, done: UInt64 = 0, total: UInt64 = 100,
-                  markInstalled: Bool = false) {
+                  markInstalled: Bool = false, speed: Double? = nil, eta: Double? = nil) {
             lock.lock()
             if markInstalled { installed.insert(modelID) }
             let continuation = continuations[modelID]
             lock.unlock()
             continuation?.yield(SpeechModelInstallEvent(sequence: 1, operationID: "op", modelID: modelID, stage: stage,
-                                                        artifactIndex: nil, bytesCompleted: done, bytesTotal: total, failure: nil))
+                                                        artifactIndex: nil, bytesCompleted: done, bytesTotal: total, failure: nil,
+                                                        bytesPerSecond: speed, etaSeconds: eta))
         }
 
         static func entry(id: String, installed: Bool, requiresTerms: Bool, tag: String,
@@ -132,6 +133,11 @@ final class ModelsByLanguageModelTests: XCTestCase {
     }
 
     private func settle() async { for _ in 0..<20 { await Task.yield() } }
+
+    /// Waits for an event the watcher task applies; a fixed number of yields is not enough on a loaded runner.
+    private func eventually(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(nanoseconds: 10_000_000) }
+    }
 
     /// Holds the Portuguese snapshot back, like a cold scan of a long catalogue.
     final class GatedSource: FakeSource, @unchecked Sendable {
@@ -206,6 +212,26 @@ final class ModelsByLanguageModelTests: XCTestCase {
         XCTAssertNil(model.state.sections[0].chosen)
     }
 
+    func testDownloadingRowShowsSpeedAndEtaFromRustAndClearsWhenDone() async throws {
+        let source = FakeSource()
+        let (model, _, defaults, name) = try make(source)
+        defer { defaults.removePersistentDomain(forName: name) }
+        await model.load()
+        let cadu = try XCTUnwrap(model.state.sections[0].rows.first { $0.id == "piper:pt_BR-cadu-medium" })
+        await model.download(cadu, in: "pt")
+        XCTAssertEqual(model.downloadStatus[cadu.id], L10n.string("tts.missingVoice.progress.preparing"))
+        source.emit("pt_BR-cadu-medium", .downloading, done: 40, speed: 2_000_000, eta: 75)
+        await settle()
+        let expected = ModelDownloadProgressPresentation(event: SpeechModelInstallEvent(
+            sequence: 1, operationID: "op", modelID: "pt_BR-cadu-medium", stage: .downloading, artifactIndex: nil,
+            bytesCompleted: 40, bytesTotal: 100, failure: nil, bytesPerSecond: 2_000_000, etaSeconds: 75)).status
+        XCTAssertEqual(model.downloadStatus[cadu.id], expected)
+        XCTAssertTrue(expected.contains("/s"))
+        source.emit("pt_BR-cadu-medium", .completed, done: 100, markInstalled: true)
+        await settle()
+        XCTAssertNil(model.downloadStatus[cadu.id])
+    }
+
     func testTappingADimmedRowDownloadsItAndItBecomesSelectable() async throws {
         let source = FakeSource()
         let (model, _, defaults, name) = try make(source)
@@ -217,12 +243,12 @@ final class ModelsByLanguageModelTests: XCTestCase {
         XCTAssertEqual(source.installs.map(\.model), ["pt_BR-cadu-medium"])
         XCTAssertEqual(model.progress[cadu.id], 0)
         source.emit("pt_BR-cadu-medium", .downloading, done: 40)
-        await settle()
+        await eventually { model.progress[cadu.id] == 0.4 }
         XCTAssertEqual(model.progress[cadu.id] ?? -1, 0.4, accuracy: 0.001)
         await model.download(cadu, in: "pt")
         XCTAssertEqual(source.installs.count, 1, "A second tap while downloading is ignored.")
         source.emit("pt_BR-cadu-medium", .completed, done: 100, markInstalled: true)
-        await settle()
+        await eventually { model.progress[cadu.id] == nil && model.state.sections[0].rows.first { $0.id == cadu.id }?.availability == .ready }
         XCTAssertNil(model.progress[cadu.id])
         let refreshed = try XCTUnwrap(model.state.sections[0].rows.first { $0.id == cadu.id })
         XCTAssertEqual(refreshed.availability, .ready)

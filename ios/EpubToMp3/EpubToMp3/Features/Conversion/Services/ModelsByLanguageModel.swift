@@ -83,6 +83,8 @@ final class ModelsByLanguageModel: ObservableObject {
     @Published private(set) var state = ModelsByLanguageViewState(sections: [])
     /// Download progress 0...1 per row id while a download is active.
     @Published private(set) var progress: [String: Double] = [:]
+    /// `NN% · speed · time left` per row id, formatted from the Rust install event.
+    @Published private(set) var downloadStatus: [String: String] = [:]
     @Published private(set) var failures: [String: String] = [:]
     @Published private(set) var isLoading = false
     /// Piper Low voices are explicit-only: hidden until the listener asks to see them. Revealing a voice,
@@ -312,7 +314,7 @@ final class ModelsByLanguageModel: ObservableObject {
         } else {
             try await source.remove(modelID: modelID, configuredSelections: protectedSelections)
         }
-        progress[row.id] = nil
+        progress[row.id] = nil; downloadStatus[row.id] = nil
         await refresh(language)
     }
 
@@ -333,6 +335,7 @@ final class ModelsByLanguageModel: ObservableObject {
         guard let modelID = row.selection.modelID else { return }
         failures[row.id] = nil
         progress[row.id] = 0
+        downloadStatus[row.id] = ModelDownloadProgressPresentation(event: nil).status
         let stream = await source.watchInstall(modelID: modelID)
         watchers[row.id] = Task { [weak self] in
             for await event in stream {
@@ -349,7 +352,7 @@ final class ModelsByLanguageModel: ObservableObject {
             }
         } catch {
             failures[row.id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            progress[row.id] = nil
+            progress[row.id] = nil; downloadStatus[row.id] = nil
             watchers.removeValue(forKey: row.id)?.cancel()
         }
     }
@@ -357,20 +360,21 @@ final class ModelsByLanguageModel: ObservableObject {
     private func apply(_ event: SpeechModelInstallEvent, row: ModelsByLanguageViewState.Row, language: String) async {
         switch event.stage {
         case .completed:
-            progress[row.id] = nil
+            progress[row.id] = nil; downloadStatus[row.id] = nil
             watchers[row.id] = nil
             // The installed model becomes selectable: refresh its language only.
             await refresh(language)
         case .cancelled:
-            progress[row.id] = nil
+            progress[row.id] = nil; downloadStatus[row.id] = nil
             watchers[row.id] = nil
         case .failed:
-            progress[row.id] = nil
+            progress[row.id] = nil; downloadStatus[row.id] = nil
             watchers[row.id] = nil
             failures[row.id] = event.failure.map(SpeechModelLibraryViewState.installFailureMessage)
                 ?? L10n.string("settings.modelInstall.downloadFailed")
         case .preflight, .downloading, .verifying, .publishing:
             progress[row.id] = event.bytesTotal > 0 ? min(1, Double(event.bytesCompleted) / Double(event.bytesTotal)) : 0
+            downloadStatus[row.id] = ModelDownloadProgressPresentation(event: event).status
         }
     }
 
