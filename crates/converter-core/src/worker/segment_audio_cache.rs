@@ -43,6 +43,9 @@ pub(super) fn key(
 
 pub(super) struct SegmentAudioCache {
     root: PathBuf,
+    /// Bytes the cache held after the last scan plus what this handle stored since.
+    /// Other writers make it approximate; the next scan past the budget corrects it.
+    total: std::sync::Mutex<Option<u64>>,
     #[cfg(test)]
     scans: std::sync::atomic::AtomicUsize,
 }
@@ -51,6 +54,7 @@ impl SegmentAudioCache {
     pub fn new(cache_root: &Path) -> Self {
         Self {
             root: cache_root.join("speech-segments-v1"),
+            total: Default::default(),
             #[cfg(test)]
             scans: Default::default(),
         }
@@ -155,9 +159,23 @@ impl SegmentAudioCache {
         fs::rename(staging.path(), directory)
     }
 
+    /// Scan and evict only when the running total would cross the budget.
     fn trim(&self, incoming: u64) -> io::Result<()> {
+        let mut known = self
+            .total
+            .lock()
+            .map_err(|_| io::Error::other("segment cache total lock poisoned"))?;
+        if let Some(current) = *known {
+            let next = current.saturating_add(incoming);
+            if next <= BUDGET_BYTES {
+                *known = Some(next);
+                return Ok(());
+            }
+        }
+        *known = None;
         #[cfg(test)]
-        self.scans.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.scans
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut entries = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
@@ -181,6 +199,7 @@ impl SegmentAudioCache {
             fs::remove_dir_all(path)?;
             total = total.saturating_sub(bytes);
         }
+        *known = Some(total);
         Ok(())
     }
 }
