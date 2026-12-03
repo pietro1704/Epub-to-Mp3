@@ -64,7 +64,7 @@ en:
       storageRemoveDownloadBlocked: "This book's conversion is still tracked. Start another conversion or reload the page before removing the audio."
       storageRemoveDownloadFailed: "Could not finish removing audio. Retry to remove the remaining downloads."
       onlineFallback: "Allow online fallback"
-      onlineFallbackDescription: "Allows failed passages to be sent to an online voice."
+      onlineFallbackDescription: "Allows failed passages to be sent to an online voice. It uses an unofficial Microsoft Edge endpoint that may stop working; Microsoft's terms apply."
       automaticSystemFallback: "System voice as automatic fallback"
       automaticSystemFallbackDescription: "If the selected voices fail, try an installed system voice. Turn off to use only the selected voices."
       footnoteNarration: "Read footnotes in the text"

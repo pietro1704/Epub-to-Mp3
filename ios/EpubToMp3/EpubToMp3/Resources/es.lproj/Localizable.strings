@@ -443,7 +443,7 @@
 "conversion.profileMissingVoices" = "Este libro también tiene pasajes en %@. No hay voz instalada para ellos, así que la voz principal los leerá. Puedes instalar una en Modelos.";
 
 "settings.onlineFallback" = "Permitir respaldo en línea";
-"settings.onlineFallbackDescription" = "Permite enviar segmentos fallidos a una voz en línea.";
+"settings.onlineFallbackDescription" = "Permite enviar segmentos fallidos a una voz en línea. Usa un endpoint no oficial de Microsoft Edge que puede dejar de funcionar; se aplican los términos de Microsoft.";
 "convert.usePreferences" = "Usar preferencias";
 "convert.allowSecondary" = "Permitir voz secundaria";
 "convert.allowSecondaryDescription" = "Se aplica a esta conversión al elegir una voz.";
@@ -475,7 +475,7 @@
 "settings.downloadListFailed" = "No se pudieron cargar los libros descargados";
 
 "settings.automaticSystemFallback" = "Voz del sistema como alternativa automática";
-"settings.automaticSystemFallbackDescription" = "Si fallan las voces seleccionadas, intenta una voz instalada del sistema. Desactiva para usar solo las voces seleccionadas.";
+"settings.automaticSystemFallbackDescription" = "Si fallan las voces seleccionadas, intenta una voz instalada del sistema. Desactiva para usar solo las voces seleccionadas. Los archivos MP3 exportados con voces del sistema de Apple son para uso personal.";
 "settings.footnoteNarration" = "Leer las notas al pie en el texto";
 "settings.footnoteNarrationDescription" = "Cada nota se lee donde se cita, entre los avisos \"Nota al pie N\". Desactiva para omitir las notas.";
 "silenceTrim.title" = "Recorte de silencio";

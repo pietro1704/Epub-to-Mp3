@@ -64,7 +64,7 @@ pt-BR:
       storageRemoveDownloadBlocked: "A conversão deste livro ainda está selecionada. Inicie outra conversão ou recarregue a página antes de remover o áudio."
       storageRemoveDownloadFailed: "Não foi possível concluir a remoção dos áudios. Tente novamente para remover os downloads restantes."
       onlineFallback: "Permitir reserva online"
-      onlineFallbackDescription: "Permite enviar trechos com falha para uma voz online."
+      onlineFallbackDescription: "Permite enviar trechos com falha para uma voz online. Usa um endpoint não oficial do Microsoft Edge que pode deixar de funcionar; valem os termos da Microsoft."
       automaticSystemFallback: "Voz do sistema como alternativa automática"
       automaticSystemFallbackDescription: "Se as vozes selecionadas falharem, tente uma voz instalada do sistema. Desative para usar apenas as vozes selecionadas."
       footnoteNarration: "Ler as notas de rodapé no texto"

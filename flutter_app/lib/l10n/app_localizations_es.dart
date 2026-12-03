@@ -562,7 +562,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ttsOnlineSecondaryDescription =>
-      'Envía los fragmentos que fallen a Edge solo cuando esta opción esté activada.';
+      'Envía los fragmentos que fallen a Edge solo cuando esta opción esté activada. Edge usa un endpoint no oficial de Microsoft que puede dejar de funcionar; se aplican los términos de Microsoft.';
 
   @override
   String get ttsAutomaticSystemFallback =>

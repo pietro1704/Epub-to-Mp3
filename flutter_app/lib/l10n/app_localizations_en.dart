@@ -562,7 +562,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsOnlineSecondaryDescription =>
-      'Send failed segments to Edge only when enabled.';
+      'Send failed segments to Edge only when enabled. Edge uses an unofficial Microsoft endpoint that may stop working; Microsoft\'s terms apply.';
 
   @override
   String get ttsAutomaticSystemFallback => 'Automatic system voice fallback';

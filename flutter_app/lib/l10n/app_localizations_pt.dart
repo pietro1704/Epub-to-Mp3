@@ -562,7 +562,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ttsOnlineSecondaryDescription =>
-      'Envie os trechos que falharem ao Edge somente quando esta opção estiver ativada.';
+      'Envie os trechos que falharem ao Edge somente quando esta opção estiver ativada. O Edge usa um endpoint não oficial da Microsoft que pode deixar de funcionar; valem os termos da Microsoft.';
 
   @override
   String get ttsAutomaticSystemFallback =>
