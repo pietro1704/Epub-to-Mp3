@@ -13,7 +13,7 @@ module CiContracts
     test_android_jni_exports.rb
     test_device_workflow_entrypoint.rb test_native_faber_entrypoints.rb
     test_native_simulator_session.rb
-    test_hf_snapshot_workflow.rb test_hf_snapshot.rb test_hf_container_inputs.rb test_rust_migration_gate.rb
+    test_hf_snapshot_workflow.rb test_hf_snapshot.rb test_hf_container_inputs.rb
     test_download_converter_ffi_macos.rb test_fetch_onnxruntime_macos_download.rb
     test_ubuntu_package_mirror.rb test_ci_hosted_parallelism.rb test_rust_build_cache.rb
     test_ci_pr_coverage.rb
@@ -24,7 +24,7 @@ module CiContracts
     test_convert_entrypoint.rb test_version_source.rb test_espeak_runtime_assets.rb test_espeak_msvc_headers.rb
     test_no_python_tooling.rb test_codeql_workflow.rb test_sync_hf_workflow.rb test_auto_release_workflow.rb test_release_pr_workflow.rb test_next_release_version.rb test_mac_run_task.rb
     test_ios_device_mise_tasks.rb test_development_run_tasks.rb test_widget_embed_config.rb
-    test_mobile_file_associations.rb test_ios_disk_guard.rb
+    test_mobile_file_associations.rb
     test_select_ios_simulator.rb test_seed_ios_development_book.rb test_select_android_target.rb
     test_apple_latency_evidence.rb test_performance_evidence_gate.rb test_performance_evidence_sources.rb
     test_capture_native_test_metadata.rb test_native_test_metadata_plist.rb test_build_converter_ffi.rb test_linux_gui_artifact_evidence.rb

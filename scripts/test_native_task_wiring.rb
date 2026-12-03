@@ -45,7 +45,7 @@ class NativeTaskWiringTest < Minitest::Test
     packaging = File.join(@dir, "scripts/test_converter_ffi_ios_packaging.sh")
     File.write(packaging, "#!/bin/bash\necho packaging >> \"$FIXTURE_EVENTS\"\n")
     File.chmod(0o755, packaging)
-    %w[ios_disk_guard.sh verify_widget_embedded.sh].each do |file|
+    %w[verify_widget_embedded.sh].each do |file|
       path = File.join(@dir, "scripts", file)
       File.write(path, "#!/bin/bash\nexit 0\n")
       File.chmod(0o755, path)

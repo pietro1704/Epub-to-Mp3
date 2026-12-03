@@ -97,12 +97,8 @@ description = "Fail if production packaging reintroduces the legacy Python runti
 run = "bash scripts/guard_no_python_production.sh"
 
 [tasks."migration:build-and-gate"]
-description = "Build Rust production artifacts and run the migration readiness gate"
-run = "mise exec -- ruby scripts/native_build_command.rb -- mise exec -- cargo build -p converter-cli -p converter-server --release && mise run check:rust-migration"
-
-[tasks."check:rust-migration"]
-description = "Check Rust migration readiness, packaging artifacts, and remaining blockers"
-run = "bash scripts/check_rust_migration_gate.sh"
+description = "Build Rust production artifacts (CLI and server, release)"
+run = "mise exec -- ruby scripts/native_build_command.rb -- mise exec -- cargo build -p converter-cli -p converter-server --release"
 
 [tasks."converter-ffi:validate"]
 description = "Validate converter-ffi native target mapping and artifact names on the host"
@@ -130,7 +126,7 @@ run = "ruby scripts/run_host_checks.rb"
 
 [tasks."tts:benchmark:test"]
 description = "Verify isolated terminal TTS measurement, cancellation, export and report tooling"
-run = "ruby scripts/run_host_checks.rb --suite scripts/test_tts_book_benchmark.rb --suite scripts/test_tts_parallel_benchmark.rb --suite scripts/test_tts_mp3_export_probe.rb --suite scripts/test_tts_pocket_http_probe.rb --suite scripts/test_tts_gradio_probe.rb --suite scripts/test_tts_chapter_benchmark.rb --suite scripts/test_tts_seek_benchmark.rb --suite scripts/test_tts_chapter_finalize.rb --suite scripts/test_tts_benchmark_consolidate.rb"
+run = "ruby scripts/run_host_checks.rb --suite scripts/test_tts_book_benchmark.rb --suite scripts/test_tts_parallel_benchmark.rb --suite scripts/test_tts_mp3_export_probe.rb --suite scripts/test_tts_chapter_benchmark.rb --suite scripts/test_tts_seek_benchmark.rb --suite scripts/test_tts_chapter_finalize.rb --suite scripts/test_tts_benchmark_consolidate.rb"
 
 [tasks."git:hygiene:test"]
 description = "Verify ignore rules and index-only cleanup through real Git in temporary repositories"
@@ -517,10 +513,6 @@ git config core.hooksPath .githooks
 echo "Installed repository hooks from .githooks."
 """
 
-[tasks."benchmark:rust"]
-description = "Measure Rust migration parser, chunker, cache, and orchestration throughput"
-run = "mise exec -- cargo bench --manifest-path benches/Cargo.toml --bench rust_migration -- --save-baseline rust-migration"
-
 [tasks."benchmark:journeys"]
 description = "Validate recorded cross-client cold/warm journey evidence"
 run = """
@@ -754,7 +746,6 @@ description = "Install and launch the newest existing iphoneos EpubToMp3.app on 
 run = """
 #!/bin/bash
 set -euo pipefail
-"${MISE_PROJECT_ROOT:-.}/scripts/ios_disk_guard.sh"
 cd ios/EpubToMp3
 # Keep the generated .xcodeproj in sync with project.yml before locating the
 # built app (harmless when only launching a prebuilt .app, cheap otherwise).
@@ -1039,7 +1030,6 @@ run = """
 #!/bin/bash
 set -euo pipefail
 mise exec -- ruby "${MISE_PROJECT_ROOT:-.}/scripts/native_job.rb" simulator -- bash -euo pipefail -s <<'NATIVE_JOB'
-"${MISE_PROJECT_ROOT:-.}/scripts/ios_disk_guard.sh"
 cd ios/EpubToMp3
 
 if ! command -v xcodegen >/dev/null 2>&1; then

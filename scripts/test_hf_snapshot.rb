@@ -28,7 +28,7 @@ class HfSnapshotTest < Minitest::Test
       'web/public/image with spaces.png' => "\x89PNG\0image".b,
       'native/vendor/espeak-rs-sys/espeak-ng/phsource/a.wav' => "RIFF\0WAVE".b,
       'native/vendor/piper-rs/Cargo.toml' => '[package]',
-      'native/piper-runtime/Cargo.toml' => '[package]', 'benches/Cargo.toml' => '[package]'
+      'native/piper-runtime/Cargo.toml' => '[package]'
     }
     @inputs.each { |path, bytes| write(path, bytes) }
     write('.env', 'must-not-upload')

@@ -57,7 +57,7 @@ path has no direct production import.
 | --- | --- | --- |
 | `scripts/` (202) | Host tooling; mise tasks, CI, native packaging and verification invoke script entrypoints and executable regressions | Keep paths; audit affected tool behavior with its host suite |
 | `tools/` (14) | Native device tooling; `DeviceWorkflow/Package.swift` selects library, CLI and tests consumed by `scripts/device-workflow.sh` | Keep; host tests cannot replace device acceptance |
-| `tests/` (13), `benches/` (2) | Shared audio/parity fixtures and the Cargo benchmark; runtime tests and performance comparisons consume them | Preserve fixture identity |
+| `tests/` (13) | Shared audio/parity fixtures; runtime tests and performance comparisons consume them | Preserve fixture identity |
 | `config/` (1), `.cargo/` (1) | Mac storage guard and Cargo configuration; native supervisor and workspace commands consume them | Preserve enforcement; inspect before build changes |
 | `.github/` (65), `.githooks/` (2) | CI, artifact production, protected delivery and local Git gates | Keep existing exact-head merge mechanism; workflow presence is not a passing check |
 | `.agents/` (23), `.claude/` (61), `.codex/` (1), `.hermes/` (3) | Harness routing, shared skills, hooks and specialist locators; Hermes paths alias `.agents/skills/` | Preserve aliases; configuration maintenance has its own routing |

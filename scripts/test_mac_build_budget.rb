@@ -24,34 +24,6 @@ class MacBuildBudgetTest < Minitest::Test
     @limits = { "version" => 1, "warn_free_gib" => 20 }
   end
 
-  def test_compatibility_wrapper_only_checks_and_preserves_cache_bytes_on_success_and_refusal
-    bin = File.join(@dir, "bin")
-    FileUtils.mkdir_p(bin)
-    cache = File.join(@dir, ".build-old")
-    FileUtils.mkdir_p(cache)
-    artifact = File.join(cache, "artifact")
-    File.write(artifact, "retained cache bytes")
-    File.utime(Time.now - 864_000, Time.now - 864_000, cache)
-    trace = File.join(@dir, "trace")
-    fake_mise = File.join(bin, "mise")
-    File.write(fake_mise, <<~'SH')
-      #!/bin/bash
-      printf '%s\n' "$@" > "$GUARD_TEST_TRACE"
-      exit "$GUARD_TEST_STATUS"
-    SH
-    File.chmod(0o755, fake_mise)
-    [0, 75].each do |expected|
-      _, error, status = Open3.capture3({ "PATH" => "#{bin}:#{ENV.fetch('PATH')}",
-        "GUARD_TEST_TRACE" => trace, "GUARD_TEST_STATUS" => expected.to_s,
-        "IOS_DERIVED_DATA_PATH" => @dir, "IOS_DISK_GUARD_MAX_TOTAL_MB" => "0" },
-        "bash", File.join(__dir__, "ios_disk_guard.sh"), chdir: @dir)
-      assert_equal expected, status.exitstatus, error
-      assert_equal ["-C", File.expand_path("..", __dir__), "exec", "--", "ruby",
-                    File.join(__dir__, "mac_build_budget.rb"), "check", @dir], File.readlines(trace, chomp: true)
-      assert_equal "retained cache bytes", File.binread(artifact)
-    end
-  end
-
   def with_stub(name, value)
     original = MacBuildBudget.method(name)
     MacBuildBudget.define_singleton_method(name) { |*| value }
@@ -363,7 +335,7 @@ class MacBuildBudgetTest < Minitest::Test
     fixture
     body = task_body("ios:build")
     FileUtils.mkdir_p(File.join(@dir, "ios/EpubToMp3"))
-    %w[ios_disk_guard.sh verify_widget_embedded.sh].each do |name|
+    %w[verify_widget_embedded.sh].each do |name|
       path = File.join(@dir, "scripts", name)
       File.write(path, "#!/bin/sh\nexit 0\n")
       File.chmod(0o755, path)

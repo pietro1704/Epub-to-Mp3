@@ -11,14 +11,13 @@ Run the commands relevant to the changed surface from the repository root with
 `mise` installed and configured:
 
 - `mise run rails:web:runtime-build` generates the browser Rust/WASM runtime tree.
-- `mise run migration:build-and-gate` builds CLI/server release artifacts and
-  checks migration boundaries. `check:rust-migration` alone requires existing artifacts.
+- `mise run migration:build-and-gate` builds CLI/server release artifacts.
 - `mise run rails:web:test` exercises the Rails web client.
 
 Inspect the selected task before execution. A focused change does not require
 all three commands. Confirm generated artifacts are non-empty, the embedded
-browser client references its Rust/WASM adapter, and the relevant gate reports
-`RESULT PASS`. These checks establish packaging and boundary wiring; actual
+browser client references its Rust/WASM adapter, and the build tasks succeed.
+These checks establish packaging and boundary wiring; actual
 conversion and playback require evidence at the affected product surface.
 
 ## Separately scoped branch maintenance

@@ -5,7 +5,6 @@
 !Cargo.lock
 !crates
 !native
-!benches
 !ruby_app/rails_gateway
 
 **/target

@@ -53,7 +53,7 @@ updated = ENV.fetch("NEW")
 manifest = File.read("Cargo.toml")
 section = manifest[/^\[workspace\.package\][^\[]*/m] or abort("Cargo.toml has no [workspace.package]")
 File.write("Cargo.toml", manifest.sub(section, section.sub(/^version = "#{Regexp.escape(current)}"$/, %(version = "#{updated}"))))
-members = Dir["{crates,benches,native}/**/Cargo.toml"].filter_map do |path|
+members = Dir["{crates,native}/**/Cargo.toml"].filter_map do |path|
   text = File.read(path)
   text[/^name = "([^"]+)"/, 1] if text.match?(/^version\.workspace = true$/)
 end
