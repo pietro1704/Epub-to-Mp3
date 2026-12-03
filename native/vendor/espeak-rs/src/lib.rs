@@ -285,6 +285,28 @@ mod tests {
         Ok(())
     }
 
+    /// Piper 1.5 voices (for example the retrained pt_BR-faber-medium) learned the
+    /// phonemes of eSpeak NG 724808c. The expected strings are piper-tts 1.5.0 and
+    /// 1.8.0 `EspeakPhonemizer().phonemize("pt-br", ...)` output, joined per sentence.
+    #[test]
+    fn test_pt_br_matches_piper_15_phonemizer() -> ESpeakResult<()> {
+        let phonemes =
+            text_to_phonemes("Há maior mal do que a deificação do prazer?", "pt-br", None)?
+                .join("");
+        assert_eq!(
+            phonemes,
+            "a ma\u{26a}\u{2b2}\u{2c8}\u{254}\u{27e} m\u{2c8}a\u{28a} d\u{28a} k\u{26a}\u{2b2} a \
+             d\u{2cc}e\u{26a}fikas\u{2c8}\u{250}\u{303}\u{28a}\u{303} d\u{28a} p\u{27e}az\u{2c8}e\u{27e}?"
+        );
+
+        let phonemes =
+            text_to_phonemes("Mal, papel, gentil, cidade, tarde.", "pt-br", None)?.join("");
+        for word in ["m\u{2c8}a\u{28a}", "pap\u{2c8}\u{25b}\u{28a}", "t\u{283}\u{2c8}i\u{28a}", "t\u{2c8}a\u{27e}d\u{292}\u{26a}"] {
+            assert!(phonemes.contains(word), "`{word}` missing from {phonemes:?}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn test_line_splitting() -> ESpeakResult<()> {
         let phonemes = text_to_phonemes("Hello\nThere\nAnd\nWelcome", "en-US", None)?;
