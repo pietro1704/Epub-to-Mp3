@@ -124,3 +124,86 @@ fn a_clause_cut_by_the_buffer_keeps_its_word_separator() {
     );
     assert_eq!(phonemes.split_whitespace().count(), 180, "{phonemes:?}");
 }
+
+/// eSpeak drops "..." and "…" without a trace in the IPA. Piper's phoneme alphabet has no
+/// ellipsis either, so the phonemizer must leave a marker for the pause planner.
+#[test]
+fn three_dots_and_the_ellipsis_character_leave_a_pause_marker() {
+    for (voice, text) in [
+        ("pt-br", "Ele hesitou... depois falou baixinho."),
+        ("pt-br", "Ele hesitou… depois falou baixinho."),
+        ("pt-br", "Ele hesitou.... depois falou baixinho."),
+        ("en-US", "He hesitated... then spoke softly."),
+        ("en-US", "He hesitated… then spoke softly."),
+    ] {
+        let sentences = text_to_phonemes(text, voice, None).unwrap();
+        assert_eq!(sentences.len(), 1, "{text:?}: {sentences:?}");
+        let phonemes = &sentences[0];
+        assert_eq!(phonemes.matches('…').count(), 1, "{text:?}: {phonemes:?}");
+        assert!(phonemes.ends_with('.'), "{text:?}: {phonemes:?}");
+        let (before, after) = phonemes.split_once('…').unwrap();
+        assert!(
+            !before.is_empty() && !before.ends_with(' ') && after.starts_with(' '),
+            "{text:?}: {phonemes:?}"
+        );
+    }
+}
+
+#[test]
+fn an_ellipsis_before_a_new_sentence_and_a_question_keeps_both_marks() {
+    let sentences = text_to_phonemes("Espera... Quem está aí?", "pt-br", None).unwrap();
+    let phonemes = sentences.join(" ");
+    assert!(phonemes.contains('…'), "{phonemes:?}");
+    assert!(phonemes.ends_with('?'), "{phonemes:?}");
+}
+
+/// An abbreviation's full stop is not a sentence end: eSpeak reports one anyway when a
+/// capital follows, which would split the sentence and add a pause after "Sr.".
+#[test]
+fn an_abbreviation_before_a_name_does_not_end_the_sentence() {
+    for (voice, text) in [
+        ("pt-br", "Ele chamou o Sr. Silva depois do almoço."),
+        ("pt-br", "A Dra. Lima saiu cedo."),
+        ("pt-br", "O Prof. Alves chegou."),
+        ("pt-br", "Foi J. Silva quem chegou."),
+        ("pt-br", "Veja a Fig. 3 e o Art. 5 da lei."),
+        ("en-US", "He called Mr. Smith after lunch."),
+        ("en-US", "Dr. Jones left early."),
+    ] {
+        let sentences = text_to_phonemes(text, voice, None).unwrap();
+        assert_eq!(sentences.len(), 1, "{text:?}: {sentences:?}");
+        let phonemes = &sentences[0];
+        assert!(phonemes.ends_with('.'), "{text:?}: {phonemes:?}");
+        assert!(
+            !phonemes[..phonemes.len() - 1].contains('.'),
+            "{text:?}: {phonemes:?}"
+        );
+        assert!(!phonemes.contains("  "), "{text:?}: {phonemes:?}");
+    }
+}
+
+#[test]
+fn a_word_that_is_not_an_abbreviation_still_ends_its_sentence() {
+    for (voice, text) in [
+        ("pt-br", "Ele saiu. Silva ficou."),
+        ("pt-br", "Ele viu o senhor. Silva ficou."),
+        ("en-US", "He left the room. Smith stayed."),
+    ] {
+        let sentences = text_to_phonemes(text, voice, None).unwrap();
+        assert_eq!(sentences.len(), 2, "{text:?}: {sentences:?}");
+    }
+}
+
+/// Piper takes the question intonation from the "?" phoneme, so it must reach the model
+/// at the end of its own sentence and clause, quoted or after a dialogue dash.
+#[test]
+fn question_marks_survive_quotes_dashes_and_following_speech_tags() {
+    for text in [
+        "Será que ele vem? Não sei.",
+        "\"Vamos agora?\" disse ele.",
+        "— Quem é você? — perguntou ela.",
+    ] {
+        let sentences = text_to_phonemes(text, "pt-br", None).unwrap();
+        assert!(sentences.join(" ").contains('?'), "{text:?}: {sentences:?}");
+    }
+}
