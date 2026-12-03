@@ -43,12 +43,20 @@ pub(super) fn key(
 
 pub(super) struct SegmentAudioCache {
     root: PathBuf,
+    /// Bytes the cache held after the last scan plus what this handle stored since.
+    /// Other writers make it approximate; the next scan past the budget corrects it.
+    total: std::sync::Mutex<Option<u64>>,
+    #[cfg(test)]
+    scans: std::sync::atomic::AtomicUsize,
 }
 
 impl SegmentAudioCache {
     pub fn new(cache_root: &Path) -> Self {
         Self {
             root: cache_root.join("speech-segments-v1"),
+            total: Default::default(),
+            #[cfg(test)]
+            scans: Default::default(),
         }
     }
 
@@ -151,7 +159,23 @@ impl SegmentAudioCache {
         fs::rename(staging.path(), directory)
     }
 
+    /// Scan and evict only when the running total would cross the budget.
     fn trim(&self, incoming: u64) -> io::Result<()> {
+        let mut known = self
+            .total
+            .lock()
+            .map_err(|_| io::Error::other("segment cache total lock poisoned"))?;
+        if let Some(current) = *known {
+            let next = current.saturating_add(incoming);
+            if next <= BUDGET_BYTES {
+                *known = Some(next);
+                return Ok(());
+            }
+        }
+        *known = None;
+        #[cfg(test)]
+        self.scans
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut entries = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
@@ -175,6 +199,7 @@ impl SegmentAudioCache {
             fs::remove_dir_all(path)?;
             total = total.saturating_sub(bytes);
         }
+        *known = Some(total);
         Ok(())
     }
 }
@@ -240,5 +265,27 @@ mod tests {
             0,
             "a cache hit whose digest matches its receipt needs no decode"
         );
+    }
+
+    #[test]
+    fn storing_many_segments_under_budget_scans_the_directory_at_most_once() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = SegmentAudioCache::new(root.path());
+        let samples: Vec<f32> = (0..800)
+            .map(|index| (index as f32 * 0.1).sin() * 0.2)
+            .collect();
+        let audio =
+            ValidatedMp3::decode(crate::tts_session::encode_pcm_f32(&samples, 16000).unwrap())
+                .unwrap();
+        for index in 0..100 {
+            let key = format!("{index:064x}");
+            cache.store(&key, &audio, &[]).unwrap();
+        }
+        assert!(
+            cache.scans.load(std::sync::atomic::Ordering::Relaxed) <= 1,
+            "100 stores scanned the cache directory {} times",
+            cache.scans.load(std::sync::atomic::Ordering::Relaxed)
+        );
+        assert!(cache.load(&format!("{:064x}", 99)).is_some());
     }
 }
