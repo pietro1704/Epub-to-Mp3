@@ -139,6 +139,7 @@ fn force_and_clear_apply_only_to_selected_chapter_through_actual_worker() {
                 clear_cache: enabled,
                 force_reprocess: enabled,
                 max_performance: true,
+                archive: true,
             });
         let result = worker
             .run(ConversionRequest {
@@ -306,7 +307,12 @@ fn cancellation_from_final_chapter_completion_preserves_resumable_audio() {
         .path()
         .extension()
         .is_some_and(|extension| extension == "zip")));
-    let resumed_worker = ConversionWorker::new(AppConfig::from_paths(paths)).unwrap();
+    let resumed_worker = ConversionWorker::new(AppConfig::from_paths(paths))
+        .unwrap()
+        .with_execution_options(ExecutionOptions {
+            archive: true,
+            ..Default::default()
+        });
     let resumed = resumed_worker.resume(request).unwrap();
     assert_eq!(
         resumed_worker.jobs.load(job).unwrap().state,

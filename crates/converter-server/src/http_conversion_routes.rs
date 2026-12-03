@@ -12,9 +12,9 @@ use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::Json;
 use converter_core::worker::ConversionRequest;
-use converter_core::worker::ConversionWorker;
 use converter_core::worker::OutputManifest;
 use converter_core::worker::ProgressEvent;
+use converter_core::worker::{ConversionWorker, ExecutionOptions, WorkerError};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -72,7 +72,7 @@ pub(super) async fn create_job(
     snapshot.record_selection(&plan.preferences);
     // Publish the job only once its worker exists and its state is durable;
     // otherwise a queued job would remain visible with nothing to run it.
-    let prepared = ConversionWorker::new(state.config.clone())
+    let prepared = archiving_worker(state.config.clone())
         .map_err(|error| format!("Could not prepare the conversion: {error}"))
         .and_then(|worker| {
             persist_snapshot(&state.config, &snapshot)
@@ -309,4 +309,16 @@ pub(super) fn apply_manifest(
         }
     }
     snapshot.push_event("Conversion finished".into());
+}
+
+/// HTTP clients download the book ZIP, so server jobs always publish one.
+pub(crate) fn archiving_worker(
+    config: converter_core::config::AppConfig,
+) -> Result<ConversionWorker, WorkerError> {
+    Ok(
+        ConversionWorker::new(config)?.with_execution_options(ExecutionOptions {
+            archive: true,
+            ..Default::default()
+        }),
+    )
 }

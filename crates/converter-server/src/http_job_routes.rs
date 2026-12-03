@@ -16,7 +16,6 @@ use axum::response::sse::Sse;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::Json;
-use converter_core::worker::ConversionWorker;
 use futures_util::stream::{self, StreamExt};
 use std::convert::Infallible;
 use std::time::Duration;
@@ -169,7 +168,7 @@ pub(super) async fn resume_job(
         Ok(plan) => plan,
         Err(error) => return error.into_response(),
     };
-    let worker = match ConversionWorker::new(state.config.clone()) {
+    let worker = match crate::http_conversion_routes::archiving_worker(state.config.clone()) {
         Ok(worker) => worker,
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };

@@ -126,6 +126,8 @@ pub(super) fn run_cli_command(raw: Vec<String>) -> Result<i32, String> {
                 no_parallel: options.no_parallel,
                 execution_options: converter_core::worker::ExecutionOptions {
                     force_reprocess: options.force_reprocess,
+                    // The CLI reports and verifies the book ZIP.
+                    archive: true,
                     ..Default::default()
                 },
             },

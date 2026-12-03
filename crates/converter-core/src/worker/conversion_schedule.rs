@@ -134,10 +134,19 @@ impl ConversionWorker {
         let results = Mutex::new(Vec::with_capacity(total));
         let completed = AtomicUsize::new(0);
         let recovery_jobs = self.recovery_candidates(&request.job_id, &book_key);
+        let cover_art = if cfg!(target_os = "android") {
+            None
+        } else {
+            book.cover
+                .clone()
+                .map(audio::CoverArt::prepare)
+                .transpose()?
+        };
         let chapter_context = ChapterExecutionContext {
             recovery_jobs: &recovery_jobs,
             request: request,
             book,
+            cover: cover_art.as_ref(),
             cache_dir: &cache_dir,
             output_dir: &output_dir,
             book_key: &book_key,
@@ -209,25 +218,32 @@ impl ConversionWorker {
                 })
                 .flatten()
         };
-        if let Some(cover_name) = &cover {
-            let cover_path = output_dir.join(cover_name);
+        if let (Some(art), Some(_)) = (&cover_art, &cover) {
+            // Chapters synthesized by this job already carry the cover. Only audio
+            // reused from earlier jobs or caches may lack it.
             for (_, path, _, _) in &results {
-                audio::embed_cover(path, &cover_path)?;
-                refresh_chapter_audio_receipt(path)?;
+                if !art.is_embedded_in(path) {
+                    audio::embed_cover_art(path, art)?;
+                    refresh_chapter_audio_receipt(path)?;
+                }
             }
         }
-        let archive = output_dir.join(format!("{}.zip", sanitize(&book.title)));
-        let archive_files = files
-            .iter()
-            .cloned()
-            .chain(
-                cover
-                    .as_ref()
-                    .map(|name| (output_dir.join(name), name.clone())),
-            )
-            .collect::<Vec<_>>();
-        audio::create_archive(&archive, &archive_files)?;
-        let output_name = archive.file_name().unwrap().to_string_lossy().to_string();
+        let output_name = if self.execution_options.archive {
+            let archive = output_dir.join(format!("{}.zip", sanitize(&book.title)));
+            let archive_files = files
+                .iter()
+                .cloned()
+                .chain(
+                    cover
+                        .as_ref()
+                        .map(|name| (output_dir.join(name), name.clone())),
+                )
+                .collect::<Vec<_>>();
+            audio::create_archive(&archive, &archive_files)?;
+            archive.file_name().unwrap().to_string_lossy().to_string()
+        } else {
+            String::new()
+        };
         let mut used_selections = Vec::new();
         let mut synthesis_sessions = Vec::new();
         let mut fallback_used = false;

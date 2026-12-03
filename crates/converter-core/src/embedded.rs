@@ -267,11 +267,16 @@ impl EmbeddedConversionSession {
         if request.job_id != job_id {
             return Err(WorkerError::Job(JobError::InvalidJobId).into());
         }
-        let expected_source_sha256 = crate::cache::read_json::<OutputManifest>(
+        let retained = crate::cache::read_json::<OutputManifest>(
             config.paths.output_dir.join(job_id).join("manifest.json"),
         )
-        .ok()
-        .and_then(|manifest| manifest.source_sha256);
+        .ok();
+        // A repair republishes the artifacts the job had: its book ZIP only when
+        // the original run archived (CLI and server), never for embedded jobs.
+        let archive = retained
+            .as_ref()
+            .is_some_and(|manifest| !manifest.archive.is_empty());
+        let expected_source_sha256 = retained.and_then(|manifest| manifest.source_sha256);
         let mut session = Self::open_with(
             input,
             EmbeddedConversionOptions {
@@ -285,7 +290,10 @@ impl EmbeddedConversionSession {
                 language: request.language,
                 chapter_indices: request.chapter_indices,
                 no_parallel: request.no_parallel,
-                execution_options: ExecutionOptions::default(),
+                execution_options: ExecutionOptions {
+                    archive,
+                    ..Default::default()
+                },
             },
             config,
             request.chapter_per_file,

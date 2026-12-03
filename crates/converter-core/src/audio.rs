@@ -15,7 +15,9 @@ pub use mp3_assembly::{
     finalize_mp3, join_mp3_files, join_mp3_segments, mp3_needs_finalization, strip_duration_header,
 };
 pub use mp3_export::{export_mp3, ExportBook, ExportChapter, ExportFormat, ExportLayout};
-pub use mp3_metadata::{embed_cover, ChapterMetadata};
+pub use mp3_metadata::{
+    embed_cover, embed_cover_art, embed_cover_in_staged_audio, ChapterMetadata, CoverArt,
+};
 
 use std::io;
 use thiserror::Error;

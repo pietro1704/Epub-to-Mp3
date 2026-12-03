@@ -8,7 +8,7 @@ use converter_core::{
     tts_preferences::TtsPreferences,
 };
 use std::{fs, io::Write, path::Path, process::Command};
-use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+use zip::{write::SimpleFileOptions, ZipWriter};
 
 fn session(
     root: &Path,
@@ -99,12 +99,13 @@ fn installed_native_speech_produces_valid_audio_through_embedded_fallback() {
     assert_eq!(manifest.chapters.len(), 2);
     assert_eq!(manifest.chapters[0].source_index, 0);
     assert_eq!(manifest.chapters[1].source_index, 1);
-    let mut archive =
-        ZipArchive::new(fs::File::open(output.join(&manifest.archive)).unwrap()).unwrap();
+    assert!(
+        manifest.archive.is_empty(),
+        "an embedded job publishes no ZIP"
+    );
     for chapter in &manifest.chapters {
         let audio = output.join(&chapter.filename);
         assert!(fs::metadata(&audio).unwrap().len() > 0);
-        assert!(archive.by_name(&chapter.filename).unwrap().size() > 0);
         let receipt: serde_json::Value =
             serde_json::from_slice(&fs::read(audio.with_extension("mp3.complete.json")).unwrap())
                 .unwrap();
