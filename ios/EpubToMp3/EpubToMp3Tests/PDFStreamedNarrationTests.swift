@@ -54,6 +54,15 @@ final class PDFStreamedNarrationTests: XCTestCase {
             return (start.location, NSMaxRange(end) - start.location)
         }
 
+        /// Source offsets of the text from `first` through `last` in `chapter`: one streamed chunk.
+        func chunk(chapter: Int, from first: String, through last: String) throws -> (offset: Int, length: Int) {
+            let text = map.chapters[chapter].text as NSString
+            let start = try XCTUnwrap(Range(text.range(of: first)), "\(first) is not in the chapter")
+            let end = try XCTUnwrap(Range(text.range(of: last,
+                range: NSRange(location: start.lowerBound, length: text.length - start.lowerBound))), "\(last) is not in the chapter")
+            return (start.lowerBound, end.upperBound - start.lowerBound)
+        }
+
         /// Confirmed output of one streamed chunk, `itemSeconds` into its nine seconds. The chapter clock
         /// counts from the start of the listening, not from the start of the chapter.
         func hear(_ item: NSObject, chunk: (offset: Int, length: Int), chapter: Int, itemSeconds: Double) {
@@ -115,10 +124,11 @@ final class PDFStreamedNarrationTests: XCTestCase {
         }
     }
 
-    private func makeRig(layout: ReaderLayout = .paginated) throws -> Rig {
+    /// `source` replaces the long generated book.
+    private func makeRig(layout: ReaderLayout = .paginated, source: Data? = nil) throws -> Rig {
         let bookID = "pdf-streamed-\(UUID().uuidString)"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(bookID).pdf")
-        try UITestGeneratedPDF.data(pages: Self.pages).write(to: url)
+        try (source ?? UITestGeneratedPDF.data(pages: Self.pages)).write(to: url)
         let document = try XCTUnwrap(PDFDocument(url: url))
         let metadata = try ConverterFFIAdapter().openBook(at: url).metadataJSON
         let suite = bookID
@@ -145,9 +155,11 @@ final class PDFStreamedNarrationTests: XCTestCase {
         let map = try XCTUnwrap(pdf.audioMap, "The synthetic PDF must have a narration map")
         let rig = Rig(bookID: bookID, url: url, document: document, view: view, pdf: pdf, map: map, window: window,
                       previousWindow: previousWindow, player: player, defaults: defaults, suite: suite)
-        // The journey needs a chapter that starts pages before the narrated one.
-        let chapter = try rig.chapter(of: Self.narratedPage)
-        XCTAssertEqual(map.pages[Self.narratedPage - 5]?.chapterIndex, chapter, "The chapter must span several pages")
+        if source == nil {
+            // The journey needs a chapter that starts pages before the narrated one.
+            let chapter = try rig.chapter(of: Self.narratedPage)
+            XCTAssertEqual(map.pages[Self.narratedPage - 5]?.chapterIndex, chapter, "The chapter must span several pages")
+        }
         return rig
     }
 
@@ -212,6 +224,39 @@ final class PDFStreamedNarrationTests: XCTestCase {
 
     func testStreamedChunkMarksTheSpokenSentenceOnTheNarratedPageWhenScrolling() async throws {
         try await assertMarksTheSpokenSentence(layout: .scrolling)
+    }
+
+    /// A sentence that starts on one page and ends on the next is marked where it is being spoken: the reader
+    /// has already turned to that page.
+    func testASentenceCrossingPagesIsMarkedOnThePageThatIsBeingSpoken() async throws {
+        var texts = (1...14).map { "Quiet passage number \($0) of the harbour log." }
+        texts[2] = "Before the storm the keeper counted seven grey boats while"
+        texts[3] = "the tide kept rising under the old pier. Afterwards the harbour slept."
+        let source = try PdfFixture.createPlainText(pages: texts)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let rig = try makeRig(source: Data(contentsOf: source))
+        defer { rig.teardown() }
+        let chapter = try rig.chapter(of: 3)
+        XCTAssertEqual(try rig.chapter(of: 2), chapter, "Both halves of the sentence belong to one chapter")
+        let chunk = try rig.chunk(chapter: chapter, from: "Before the storm", through: "old pier.")
+
+        try narrate(rig, chapter: chapter)
+        let item = NSObject()
+        var step = 0
+        // The last quarter of the chunk is on the second of the two pages.
+        let feed = {
+            step += 1
+            rig.hear(item, chunk: chunk, chapter: chapter, itemSeconds: 7 + Double(step) * 0.02)
+        }
+        let marked = await eventually(rig, feeding: feed) {
+            rig.pdf.currentPage == 3 && rig.highlightedPages == [3] && rig.markedPixels() > 40
+        }
+        XCTAssertEqual(rig.pdf.currentPage, 3, "The reader shows the page that is being spoken")
+        XCTAssertEqual(rig.highlightedPages, [3], "The mark belongs on the page being spoken, got: \(rig.highlightedText)")
+        XCTAssertTrue(rig.highlightedText.contains("the tide kept rising under the old pier"), rig.highlightedText)
+        XCTAssertFalse(rig.highlightedText.contains("Afterwards"), rig.highlightedText)
+        XCTAssertGreaterThan(rig.markedPixels(), 40, "The mark must be drawn over the sentence on the visible page")
+        XCTAssertTrue(marked)
     }
 
     /// Pages turned by hand before anything is narrated, then Listen on the visible page: the reader follows
