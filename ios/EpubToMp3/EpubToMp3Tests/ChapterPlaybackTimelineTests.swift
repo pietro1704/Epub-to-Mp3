@@ -6,10 +6,9 @@ import XCTest
 #endif
 
 final class ChapterPlaybackTimelineTests: XCTestCase {
-    private func chapter(index: Int = 1, words: Int, speech: String? = nil, kind: String? = nil) throws -> EbookFulltext.Chapter {
+    private func chapter(index: Int = 1, words: Int, speech: String? = nil) throws -> EbookFulltext.Chapter {
         var object: [String: Any] = ["index": index, "text": Array(repeating: "palavra", count: words).joined(separator: " ")]
         object["speechText"] = speech
-        object["contentKind"] = kind
         return try JSONDecoder().decode(EbookFulltext.Chapter.self,
             from: JSONSerialization.data(withJSONObject: object))
     }
@@ -24,9 +23,8 @@ final class ChapterPlaybackTimelineTests: XCTestCase {
         XCTAssertEqual(ChapterPlaybackTimeline.estimate(for: value), 0.9, accuracy: 0.001)
     }
 
-    func testEmptyTextAndImageChaptersHaveNoInventedDuration() throws {
+    func testEmptyTextChapterHasNoInventedDuration() throws {
         XCTAssertEqual(ChapterPlaybackTimeline.estimate(for: try chapter(words: 0)), 0)
-        XCTAssertEqual(ChapterPlaybackTimeline.estimate(for: try chapter(words: 100, kind: "images")), 0)
     }
 
     func testIncompleteChapterKeepsItsWholeChapterEstimate() {

@@ -31,8 +31,7 @@ enum PdfFixture {
     }
 
     /// Build a multi-page PDF where each page has its own heading + body
-    /// text. Used by `PdfTextExtractorTests` to verify the heading
-    /// heuristic groups pages into chapters.
+    /// text, so a test can build a document with distinct pages.
     static func createMultiPage(
         title: String = title,
         author: String = author,
@@ -101,8 +100,7 @@ enum PdfFixture {
     private static let pageSize = CGSize(width: 612, height: 792) // US Letter
 
     /// Draw a "heading + body" page via the platform's PDF renderer.
-    /// Headings use 28pt bold so the `PdfTextExtractor` heading-
-    /// heuristic threshold (≥ 1.4× body avg of 12pt = 16.8pt) trips.
+    /// Headings use 28pt bold so they stand apart from the 12pt body.
     private static func renderPage(heading: String, body: String) -> PDFPage {
         #if canImport(UIKit)
         let format = UIGraphicsPDFRendererFormat()
@@ -135,9 +133,8 @@ enum PdfFixture {
         #elseif canImport(AppKit)
         // Draw into a real PDF `CGContext` — NOT an NSImage bitmap.
         // `PDFPage(image:)` produces a raster page with no extractable
-        // text, so `PdfTextExtractor` would throw `noTextRecovered`.
-        // A CG PDF context keeps the glyphs as selectable text, which
-        // is what the extractor (and PDFKit `page.string`) needs.
+        // text. A CG PDF context keeps the glyphs as selectable text, which
+        // PDFKit `page.string` needs.
         let data = NSMutableData()
         guard let consumer = CGDataConsumer(data: data as CFMutableData) else {
             return PDFPage()

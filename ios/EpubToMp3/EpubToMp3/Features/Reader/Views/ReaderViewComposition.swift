@@ -29,12 +29,10 @@ final class ReaderViewComposition {
     private let onPDFPageReady: (Bool) -> Void
     let loading = ReaderLoadingPresentation()
     let textView = ReaderTextViewFactory.make()
-    let comicPageImageView = UIImageView()
     lazy var contentSurface = ReaderContentSurface(
         readerView: view,
         scrollView: scrollView,
-        textView: textView,
-        comicPageImageView: comicPageImageView
+        textView: textView
     )
     let scrollView = UIScrollView()
     let pageIndicator = ReaderPageIndicatorLabel()

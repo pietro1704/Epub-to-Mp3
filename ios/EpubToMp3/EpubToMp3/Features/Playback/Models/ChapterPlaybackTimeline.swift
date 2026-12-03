@@ -16,7 +16,6 @@ struct ChapterPlaybackTimeline: Equatable {
     }
 
     static func estimate(for chapter: EbookFulltext.Chapter) -> TimeInterval {
-        guard !chapter.isImageOnly else { return 0 }
         return estimate(text: chapter.speechText ?? chapter.text)
     }
 

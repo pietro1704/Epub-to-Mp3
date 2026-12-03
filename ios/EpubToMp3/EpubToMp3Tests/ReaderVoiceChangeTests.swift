@@ -67,10 +67,10 @@ final class ReaderVoiceChangeTests: XCTestCase {
         picker.choose(represented)
     }
 
-    func testComicCanChoosePreferenceWithoutProducingAListeningRequest() {
+    func testUnsupportedBookCanChoosePreferenceWithoutProducingAListeningRequest() {
         let player = AudioPlayer()
         let comic = BookEntity(id: "comic", title: "Comic", bookmark: Data([1]),
-            displayFilename: "comic.cbz", addedAt: Date(), fileType: .cbz)
+            displayFilename: "book.txt", addedAt: Date(), fileType: .unsupported)
         let starting = ReaderVoiceChange(chapter: 1, pageRatio: 0.5, seek: nil, autoplay: true)
         var selected: TtsSelection?
         let picker = ReaderVoicePicker(selection: .defaultPiper) { selected = $0 }

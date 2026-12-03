@@ -92,7 +92,7 @@ final class PreparedChapterReaderIntegrationTests: XCTestCase {
             html: "<p>Hydrated body</p>", css: nil, charCount: nil, segments: nil)
         document.activePreparedChapter = .init(bookID: id, title: book.title, author: nil, chapterOrdinal: 0,
             chapterCount: 1, chapter: chapter, toc: nil,
-            catalogChapters: [.init(index: chapter.index, name: chapter.name, contentKind: chapter.contentKind)])
+            catalogChapters: [.init(index: chapter.index, name: chapter.name)])
         let presentation = ReaderPreparedPresentation(document: document, settings: AppSettings(defaults: defaults),
             renderer: .shared, store: .shared, stageObserver: nil, viewportIsCommitted: { true },
             textIsLaidOut: { true }, send: { _ in XCTFail("Colliding content must be rendered again before publication") })

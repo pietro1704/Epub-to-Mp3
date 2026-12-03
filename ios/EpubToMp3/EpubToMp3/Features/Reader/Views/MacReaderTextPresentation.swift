@@ -57,7 +57,6 @@ final class MacReaderTextPresentation {
     var onPlayPDF: ((PDFReadingAudioMap.Anchor) -> Void)?
     private var pageIndicator: NSTextField { composition.pageIndicator }
     private var textView: MacReaderTextView { composition.textView }
-    private var comicPageImageView: NSImageView { composition.comicPageImageView }
     private var contentScrollView: NSScrollView { composition.contentScrollView }
     private var toolbar: NSStackView { composition.toolbar }
     private var bookTitleLabel: NSTextField { composition.bookTitleLabel }
@@ -239,7 +238,7 @@ final class MacReaderTextPresentation {
     }
 
     func restoreSelectedChapter(bookID: String) async {
-        guard let chapter = chapter(at: selectedChapter), !chapter.isImageOnly else { return }
+        guard let chapter = chapter(at: selectedChapter) else { return }
         observeOpenStage("selected_chapter_restore_started")
         _ = await preparedRenderer.restore(bookID: bookID, chapterIndex: selectedChapter,
                                            chapter: chapter, currentTextSettings: { ReaderTextSettings(settings: self.settings) },
@@ -252,43 +251,33 @@ final class MacReaderTextPresentation {
         presentationGeneration = UUID()
         chapterTitleLabel.stringValue = chapter.name ?? ""
 
-        composition.setPageIndicatorShown(!chapter.isImageOnly && settings.readerLayout == .paginated && settings.readerShowPageNumbers)
+        composition.setPageIndicatorShown(settings.readerLayout == .paginated && settings.readerShowPageNumbers)
         // Like the iPhone, pages have no scroll bar. Set before the text is measured: a bar can take width.
         contentScrollView.hasVerticalScroller = settings.readerLayout == .scrolling
         view.layoutSubtreeIfNeeded()
         pageIndicator.textColor = settings.readerColors.foreground
 
-        if chapter.isImageOnly {
-            if let base64 = chapter.resources?.first?.dataBase64, let data = Data(base64Encoded: base64) {
-                comicPageImageView.image = NSImage(data: data)
-            } else {
-                comicPageImageView.image = nil
-            }
-            comicPageImageView.imageScaling = .scaleProportionallyUpOrDown
-            contentScrollView.documentView = comicPageImageView
+        contentScrollView.documentView = textView
+        if let bookID = currentBookId,
+           let rendered = preparedRenderer.render(
+               bookID: bookID, chapterIndex: index, chapter: chapter,
+               textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.fontDirectoryURL
+           ) {
+            textView.textStorage?.setAttributedString(NSAttributedString(attributedString: rendered))
         } else {
-            contentScrollView.documentView = textView
-            if let bookID = currentBookId,
-               let rendered = preparedRenderer.render(
-                   bookID: bookID, chapterIndex: index, chapter: chapter,
-                   textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.fontDirectoryURL
-               ) {
-                textView.textStorage?.setAttributedString(NSAttributedString(attributedString: rendered))
-            } else {
-                textView.string = chapter.text
-                textView.font = ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original, size: settings.readerPointSize)
-                textView.textColor = settings.readerColors.foreground
-            }
-            MacReaderTextLayout.fit(textView, in: contentScrollView, columns: settings.readerColumns,
-                                    paginated: settings.readerLayout == .paginated)
-            repaintSavedHighlights(index)
-            // NSTextView's responder actions need not move this read-only
-            // viewport. Commit its measured destination directly.
-            let clipView = contentScrollView.contentView
-            let end = pageStarts()?.last ?? max(0, textView.frame.height - clipView.bounds.height)
-            clipView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? end : 0))
-            contentScrollView.reflectScrolledClipView(clipView)
+            textView.string = chapter.text
+            textView.font = ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original, size: settings.readerPointSize)
+            textView.textColor = settings.readerColors.foreground
         }
+        MacReaderTextLayout.fit(textView, in: contentScrollView, columns: settings.readerColumns,
+                                paginated: settings.readerLayout == .paginated)
+        repaintSavedHighlights(index)
+        // NSTextView's responder actions need not move this read-only
+        // viewport. Commit its measured destination directly.
+        let clipView = contentScrollView.contentView
+        let end = pageStarts()?.last ?? max(0, textView.frame.height - clipView.bounds.height)
+        clipView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? end : 0))
+        contentScrollView.reflectScrolledClipView(clipView)
         updatePageIndicator()
         composition.setFootnotesAvailable(chapter.footnotes?.isEmpty == false)
         ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: 0, defaults: location.defaults)

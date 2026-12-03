@@ -1,10 +1,8 @@
 import Foundation
 
-/// Mirrors the JSON contract emitted by the Python backend's
-/// `GET /api/jobs/{id}` and `GET /api/jobs/{id}/stream` (SSE) endpoints.
-///
-/// Source of truth: `python_app/server.py` — `class JobStatus(BaseModel)`
-/// (around line 2170) plus `_job_status_payload` (around line 1244).
+/// Mirrors the job-status JSON contract of the Rust runtime (`converter-core` job
+/// snapshots, served by `converter-server` as `GET /api/jobs/{id}` and
+/// `GET /api/jobs/{id}/stream` (SSE)).
 ///
 /// IMPORTANT: the backend already serialises in **camelCase** at the JSON
 /// layer (`jobId`, `chapterProgress`, `bookTitle`, …) — it is *not*
@@ -16,9 +14,8 @@ import Foundation
 /// ignores unknown JSON keys.
 struct JobSnapshot: Codable, Equatable, Identifiable {
 
-    /// One entry from `chapterProgress[]`. Backend writes these in
-    /// `_server_conversion_helpers.py::advance_chapter_progress` and the
-    /// recovery path in `server.py::_restore_job_from_outputs`.
+    /// One entry from `chapterProgress[]`. The runtime writes these as chapters finish, and when it restores
+    /// a job from its output directory.
     struct Chapter: Codable, Equatable, Hashable, Identifiable {
         let index: Int
         var name: String?
@@ -45,8 +42,8 @@ struct JobSnapshot: Codable, Equatable, Identifiable {
     }
 
     /// One entry from `outputs[]` — top-level files produced by the job
-    /// (full ZIP, conversion.log, plus per-chapter MP3s on the recovery
-    /// path). Schema: `_asset_entry()` in `server.py`.
+    /// (archive, conversion log, plus per-chapter MP3s on the recovery
+    /// path).
     struct OutputAsset: Codable, Equatable, Hashable, Identifiable {
         let name: String
         let url: String

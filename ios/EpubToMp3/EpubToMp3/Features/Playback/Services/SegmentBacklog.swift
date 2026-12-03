@@ -9,7 +9,7 @@ import Foundation
 /// `AudioPlayer` successfully inserts them into AVQueuePlayer or tears the
 /// entire playback session down.
 struct SegmentBacklog {
-    /// Stable producer identity. Python emits zero-based indexes within a
+    /// Stable producer identity. The Rust runtime emits zero-based indexes within a
     /// chapter, and the embedded coordinator emits chapters in EPUB order.
     /// Sorting by this identity makes deferred insertion deterministic even
     /// when MainActor deliveries arrive in a different turn.

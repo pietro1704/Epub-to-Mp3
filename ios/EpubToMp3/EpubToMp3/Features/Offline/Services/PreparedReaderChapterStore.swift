@@ -29,7 +29,6 @@ actor PreparedReaderChapterStore {
         struct CatalogChapter: Codable, Equatable, Sendable {
             let index: Int
             let name: String?
-            let contentKind: String?
         }
 
         let bookID: String
@@ -74,7 +73,7 @@ actor PreparedReaderChapterStore {
             chapterOrdinal: chapterOrdinal, chapterCount: payload.chapters.count,
             chapter: payload.chapters[chapterOrdinal], toc: payload.toc,
             catalogChapters: payload.chapters.map {
-                Snapshot.CatalogChapter(index: $0.index, name: $0.name, contentKind: $0.contentKind)
+                Snapshot.CatalogChapter(index: $0.index, name: $0.name)
             }, sourceIdentity: binding.identity, sourceSignature: binding.signature)
         guard valid(snapshot) else { throw PreparedChapterArchiveStore.StoreError.invalidKey }
         let encoder = PropertyListEncoder()
