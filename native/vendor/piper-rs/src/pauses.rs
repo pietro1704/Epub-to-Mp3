@@ -35,7 +35,8 @@ impl PunctuationPauses {
     fn after(self, phoneme: char) -> Option<u32> {
         match phoneme {
             ',' | ';' | ':' => Some(self.clause_ms),
-            '.' | '!' | '?' | '…' => Some(self.sentence_ms),
+            '.' | '!' | '?' => Some(self.sentence_ms),
+            '…' => Some(self.ellipsis_ms),
             _ => None,
         }
     }

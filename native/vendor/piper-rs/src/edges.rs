@@ -17,7 +17,41 @@ pub(crate) fn trim_edges(
     lead: bool,
     tail: bool,
 ) {
-    let _ = (samples, durations, hop, lead, tail);
+    let frames = samples.len().checked_div(hop).unwrap_or(0);
+    let silent = |frame: usize| {
+        let frame = &samples[frame * hop..(frame + 1) * hop];
+        let energy = frame.iter().map(|x| x * x).sum::<f32>() / hop as f32;
+        energy.sqrt() < SILENT_RMS
+    };
+    let Some(first) = (0..frames).find(|&frame| !silent(frame)) else {
+        return;
+    };
+    let last = (0..frames)
+        .rfind(|&frame| !silent(frame))
+        .unwrap_or(first);
+    let cut_lead = if lead { first.saturating_sub(1) } else { 0 };
+    let after_speech = samples.len() - (last + 1) * hop;
+    let cut_tail = if tail {
+        (after_speech / hop).saturating_sub(1)
+    } else {
+        0
+    };
+    samples.truncate(samples.len() - cut_tail * hop);
+    samples.drain(..cut_lead * hop);
+    take_frames(durations.iter_mut(), cut_lead);
+    take_frames(durations.iter_mut().rev(), cut_tail);
+}
+
+/// Removes `frames` from the entries in iteration order, emptying one before the next.
+fn take_frames<'a>(entries: impl Iterator<Item = &'a mut f32>, mut frames: usize) {
+    for entry in entries {
+        if frames == 0 {
+            break;
+        }
+        let taken = (*entry as usize).min(frames);
+        *entry -= taken as f32;
+        frames -= taken;
+    }
 }
 
 #[cfg(test)]

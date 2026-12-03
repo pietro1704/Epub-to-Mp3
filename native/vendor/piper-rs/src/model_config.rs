@@ -97,7 +97,12 @@ impl TryFrom<ModelConfigFields> for ModelConfig {
     }
 }
 
-/// `(first codepoint, id)` of each phoneme the voice knows, in input order. With
+/// Id of a token that only plans a pause: the ellipsis, which the voice has no phoneme for.
+/// Pause planning reads it; inference never sees it.
+pub const PAUSE_ONLY: i64 = -1;
+const ELLIPSIS: char = '…';
+
+/// `(first codepoint, id)` of each phoneme the voice knows, plus a [`PAUSE_ONLY`] ellipsis, in input order. With
 /// `vowel_clusters`, adjacent codepoints forming a cluster become one phoneme
 /// (longest match first, as in Piper 1.5); unknown phonemes are skipped.
 pub fn phoneme_tokens(config: &ModelConfig, phonemes: &str) -> Vec<(char, i64)> {
@@ -107,6 +112,7 @@ pub fn phoneme_tokens(config: &ModelConfig, phonemes: &str) -> Vec<(char, i64)> 
             .get(ch)
             .and_then(|v| v.first())
             .copied()
+            .or_else(|| (*ch == ELLIPSIS).then_some(PAUSE_ONLY))
     };
     if config.vowel_clusters.is_empty() {
         return phonemes
@@ -270,6 +276,23 @@ mod tests {
         assert_eq!(
             phoneme_tokens(&voice, "aɪ.aɪə"),
             [('a', 161), ('.', 10), ('a', 200)]
+        );
+    }
+
+    #[test]
+    fn the_ellipsis_is_a_pause_only_token_the_voice_never_hears() {
+        let source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
+        let config = config(source);
+        let tokens = phoneme_tokens(&config, "p…p");
+        assert_eq!(
+            tokens.iter().map(|(c, _)| *c).collect::<String>(),
+            "p…p"
+        );
+        assert_eq!(tokens[1].1, PAUSE_ONLY);
+        // BOS, p, PAD, p, PAD, EOS: no id for the ellipsis.
+        assert_eq!(
+            crate::model::ids_for_tokens(&config, &tokens),
+            [1, 28, 0, 28, 0, 2]
         );
     }
 }

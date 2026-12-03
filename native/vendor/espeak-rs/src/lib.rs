@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::{Mutex, OnceLock};
 
+mod abbreviation;
 mod clause;
+
+pub use abbreviation::continues_after_full_stop;
 
 #[cfg(test)]
 mod prosody_tests;
@@ -190,7 +193,9 @@ pub fn text_to_phonemes(
             CString::new(line).map_err(|_| ESpeakError("Text contains a null byte".into()))?;
 
         // espeak advances this pointer clause by clause, setting it to null when done.
-        let mut text_ptr: *const c_char = text_cstr.as_ptr();
+        let base = text_cstr.as_ptr();
+        let mut text_ptr: *const c_char = base;
+        let mut clause_start = 0;
 
         while !text_ptr.is_null() {
             let mut terminator = 0;
@@ -213,6 +218,22 @@ pub fn text_to_phonemes(
             }
 
             current.push_str(&clause);
+
+            let clause_end = if text_ptr.is_null() {
+                line.len()
+            } else {
+                (text_ptr as usize).saturating_sub(base as usize)
+            };
+            let source = line.get(clause_start..clause_end).unwrap_or_default();
+            let rest = line.get(clause_end..).unwrap_or_default();
+            clause_start = clause_end;
+            // "Sr." before a name is a full stop eSpeak reports as a sentence end.
+            if terminator & 0x000f_ffff == clause::PERIOD
+                && abbreviation::continues_after_full_stop(source, rest)
+            {
+                current.push(' ');
+                continue;
+            }
 
             if clause::append_terminator(&mut current, terminator) {
                 sentences.push(mem::take(&mut current));

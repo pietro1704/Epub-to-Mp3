@@ -43,14 +43,19 @@ fn text_starts(text: &str) -> Vec<(usize, char, f64)> {
     let length = text.chars().count().max(1) as f64;
     let mut starts = Vec::new();
     let (mut ended, mut spaced) = (None, false);
-    for (offset, c) in text.chars().enumerate() {
+    for (offset, (byte, c)) in text.char_indices().enumerate() {
         if is_terminal(c) {
-            (ended, spaced) = (Some(c), false);
+            (ended, spaced) = (Some((c, byte)), false);
         } else if ended.is_some() && c.is_whitespace() {
             spaced = true;
         } else if !(ended.is_some() && !spaced && "\"'”’»)]".contains(c)) {
-            if let (Some(mark), true) = (ended, spaced) {
-                starts.push((offset, mark, offset as f64 / length));
+            if let (Some((mark, stop)), true) = (ended, spaced) {
+                // The phonemizer does not end a sentence at "Sr." before a name.
+                let abbreviation = mark == '.'
+                    && espeak_rs::continues_after_full_stop(&text[..=stop], &text[byte..]);
+                if !abbreviation {
+                    starts.push((offset, mark, offset as f64 / length));
+                }
             }
             ended = None;
         }
@@ -118,4 +123,18 @@ pub(crate) fn marks_at(
         }
     }
     marks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_abbreviation_before_a_name_starts_no_sentence() {
+        let starts = text_starts("O Sr. Silva saiu. Depois voltou. Dra. Lima ficou.");
+        assert_eq!(
+            starts.iter().map(|(offset, ..)| *offset).collect::<Vec<_>>(),
+            [18, 33]
+        );
+    }
 }

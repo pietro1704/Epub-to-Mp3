@@ -1,3 +1,4 @@
+mod edges;
 mod marks;
 mod model;
 mod model_config;
@@ -191,35 +192,47 @@ impl Piper {
         let mut symbols: Vec<char> = Vec::new();
         let mut positions: Vec<usize> = Vec::new();
         let mut aligned = true;
-        for chunk in pauses::plan(&tokens, self.pauses) {
+        for (index, chunk) in pauses::plan(&tokens, self.pauses).into_iter().enumerate() {
             if cancelled() {
                 return Err(PiperError::InferenceError(
                     "Piper synthesis cancelled".into(),
                 ));
             }
-            let piece = &tokens[chunk.tokens];
-            let (samples, frames) = infer(
+            // Pause-only tokens (the ellipsis) end a piece but are never spoken.
+            let piece: Vec<(char, i64)> = tokens[chunk.tokens]
+                .iter()
+                .copied()
+                .filter(|(_, id)| *id != model::PAUSE_ONLY)
+                .collect();
+            let (mut samples, frames) = infer(
                 &mut self.session,
                 &self.config,
-                model::ids_for_tokens(&self.config, piece),
+                model::ids_for_tokens(&self.config, &piece),
                 noise_scale,
                 length_scale,
                 noise_w,
                 speaker,
                 cancelled,
             )?;
+            // The padding the voice puts around each piece would stack on the inserted pause.
+            let (trim_lead, trim_tail) = (index > 0, chunk.silence_ms > 0);
             let mut frame_hop = None;
             match frames {
-                Some(frames) if frames.len() == 2 * piece.len() + 2 => {
+                Some(mut frames) if frames.len() == 2 * piece.len() + 2 => {
                     let total: usize = frames.iter().map(|frames| *frames as usize).sum();
                     if total > 0 && samples.len() % total == 0 {
-                        frame_hop = Some(samples.len() / total);
+                        let hop = samples.len() / total;
+                        frame_hop = Some(hop);
+                        edges::trim_edges(&mut samples, &mut frames, hop, trim_lead, trim_tail);
                     }
                     positions.extend((0..piece.len()).map(|at| durations.len() + 1 + 2 * at));
                     symbols.extend(piece.iter().map(|(symbol, _)| *symbol));
                     durations.extend(frames);
                 }
-                _ => aligned = false,
+                _ => {
+                    aligned = false;
+                    edges::trim_edges(&mut samples, &mut [], 256, trim_lead, trim_tail);
+                }
             }
             audio.extend(samples);
             if chunk.silence_ms > 0 {

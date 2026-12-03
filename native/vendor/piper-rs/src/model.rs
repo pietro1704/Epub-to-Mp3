@@ -9,7 +9,7 @@ pub const BOS: char = '^';
 pub const EOS: char = '$';
 pub const PAD: char = '_';
 
-pub use crate::model_config::{phoneme_tokens, ModelConfig};
+pub use crate::model_config::{phoneme_tokens, ModelConfig, PAUSE_ONLY};
 
 /// BOS, then each token's id and PAD, then EOS.
 pub fn ids_for_tokens(config: &ModelConfig, tokens: &[(char, i64)]) -> Vec<i64> {
@@ -20,7 +20,7 @@ pub fn ids_for_tokens(config: &ModelConfig, tokens: &[(char, i64)]) -> Vec<i64> 
 
     let mut ids = Vec::with_capacity((tokens.len() + 1) * 2);
     ids.push(bos_id);
-    for (_, id) in tokens {
+    for (_, id) in tokens.iter().filter(|(_, id)| *id != PAUSE_ONLY) {
         ids.push(*id);
         ids.push(pad_id);
     }
