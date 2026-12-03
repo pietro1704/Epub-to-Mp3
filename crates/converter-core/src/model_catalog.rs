@@ -288,6 +288,21 @@ pub static MODELS: &[TtsModelDescriptor] = &{
 
 /// Looks up an exact model ID for direct installation or a captured selection.
 /// Enumeration and recommendations use `MODELS` instead.
+/// Credit text a client must show where a model is offered, when its licence
+/// requires attribution (CC BY). Licence ids and evidence links live in the
+/// model metadata; this is the author/work/licence line the licence asks for.
+pub fn attribution(model_id: &str) -> Option<&'static str> {
+    match model_id {
+        "pt_BR-edresson-low" => Some(
+            "Voice trained on the TTS-Portuguese-Corpus by Edresson Casanova et al. \
+             (https://github.com/Edresson/TTS-Portuguese-Corpus), licensed CC BY 4.0 \
+             (https://creativecommons.org/licenses/by/4.0/). Fine-tuned from the Piper \
+             Ryan voice, whose dataset is CC BY-NC-SA 4.0 (non-commercial).",
+        ),
+        _ => None,
+    }
+}
+
 pub fn model_by_id(id: &str) -> Option<&'static TtsModelDescriptor> {
     manual_models().find(|model| model.id == id)
 }
