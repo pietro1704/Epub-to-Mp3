@@ -598,6 +598,9 @@
 "tts.missingVoice.system" = "Escuchar con la voz del sistema";
 "tts.missingVoice.acceptDownload" = "Aceptar condiciones y descargar";
 "tts.missingVoice.downloading" = "Descargando modelo recomendado";
+"tts.missingVoice.progress.preparing" = "Preparando descarga";
+"tts.missingVoice.progress" = "%d%% · %@/s · faltan %@";
+"tts.missingVoice.progress.measuring" = "%d%% · midiendo velocidad";
 
 "reader.resumeFollowing" = "Volver al seguimiento";
 "reader.pdf.audioUnavailable" = "No se pudo vincular esta página con el texto de narración. Un PDF escaneado necesita OCR verificado antes de generar audio.";

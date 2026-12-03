@@ -7,6 +7,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
+    time::{Duration, Instant},
 };
 
 #[path = "model_install_operation_types.rs"]
@@ -39,7 +40,13 @@ pub struct ModelInstallOperation {
     progress: Vec<u64>,
     cancellation: Arc<AtomicBool>,
     event: ModelInstallEvent,
+    started: Instant,
+    last_sample: (Duration, u64),
+    speed: Option<f64>,
 }
+
+const SPEED_SAMPLE_WINDOW: Duration = Duration::from_millis(250);
+const SPEED_SMOOTHING: f64 = 0.5;
 
 impl ModelInstallOperation {
     pub fn plan(&self) -> ModelInstallPlan {
@@ -65,6 +72,18 @@ impl ModelInstallOperation {
         artifact_index: usize,
         reported_bytes: u64,
     ) -> Result<&ModelInstallEvent, ModelStoreError> {
+        let elapsed = self.started.elapsed();
+        self.record_download_progress_at(artifact_index, reported_bytes, elapsed)
+    }
+
+    /// Records progress observed `elapsed` after the operation began. The speed is an
+    /// exponential average of samples at least [`SPEED_SAMPLE_WINDOW`] apart.
+    pub fn record_download_progress_at(
+        &mut self,
+        artifact_index: usize,
+        reported_bytes: u64,
+        elapsed: Duration,
+    ) -> Result<&ModelInstallEvent, ModelStoreError> {
         self.ensure_active()?;
         let artifact = self
             .artifacts
@@ -79,6 +98,7 @@ impl ModelInstallOperation {
         }
         self.progress[artifact_index] = reported_bytes.min(artifact.expected_bytes);
         self.advance(ModelInstallStage::Downloading, Some(artifact_index), None);
+        self.sample_speed(elapsed);
         Ok(&self.event)
     }
 
@@ -277,6 +297,37 @@ impl ModelInstallOperation {
         }
     }
 
+    fn sample_speed(&mut self, elapsed: Duration) {
+        if self.event.stage != ModelInstallStage::Downloading {
+            return;
+        }
+        let (last_at, last_bytes) = self.last_sample;
+        let window = elapsed.saturating_sub(last_at);
+        if window >= SPEED_SAMPLE_WINDOW {
+            let bytes = self.event.bytes_completed.saturating_sub(last_bytes);
+            let instant = bytes as f64 / window.as_secs_f64();
+            self.speed = Some(self.speed.map_or(instant, |previous| {
+                SPEED_SMOOTHING * instant + (1.0 - SPEED_SMOOTHING) * previous
+            }));
+            self.last_sample = (elapsed, self.event.bytes_completed);
+        }
+        self.apply_speed();
+    }
+
+    fn apply_speed(&mut self) {
+        let downloading = self.event.stage == ModelInstallStage::Downloading;
+        self.event.bytes_per_second = self.speed.filter(|_| downloading);
+        self.event.eta_seconds =
+            self.speed
+                .filter(|speed| downloading && *speed > 0.0)
+                .map(|speed| {
+                    self.event
+                        .bytes_total
+                        .saturating_sub(self.event.bytes_completed) as f64
+                        / speed
+                });
+    }
+
     fn advance(
         &mut self,
         stage: ModelInstallStage,
@@ -311,6 +362,7 @@ impl ModelInstallOperation {
             })
             .sum();
         self.event.failure = failure;
+        self.apply_speed();
     }
 }
 
