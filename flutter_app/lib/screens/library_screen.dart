@@ -95,6 +95,8 @@ final libraryStoreProvider = ChangeNotifierProvider<LibraryStore>((ref) {
   unawaited(
     getApplicationSupportDirectory().then(
       (support) => store.useCoverDirectory(Directory('${support.path}/library-covers')),
+      // Without a platform directory the covers simply stay in preferences.
+      onError: (Object _) {},
     ),
   );
   unawaited(store.refreshShelf());
