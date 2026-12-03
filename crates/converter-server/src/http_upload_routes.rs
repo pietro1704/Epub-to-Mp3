@@ -12,12 +12,34 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::path::PathBuf;
 
+/// Book formats the upload routes accept. Comic archives (CBZ/CBR) are not books the
+/// converter can narrate and are refused.
+const ACCEPTED_EXTENSIONS: &[&str] = &[
+    "epub", "pdf", "fb2", "docx", "mobi", "prc", "azw", "azw3",
+];
+const REFUSED_EXTENSIONS: &[&str] = &["cbz", "cbr"];
+
+fn extension_of(path: &Path) -> Option<String> {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase)
+}
+
+/// Actionable refusal naming the rejected extension and the accepted ones.
+fn unsupported_format(extension: Option<&str>) -> Response {
+    let found = extension.map_or_else(|| "a file without an extension".to_owned(), |ext| format!(".{ext}"));
+    let detail = format!(
+        "Unsupported format: {found}. Choose a book in one of these formats: {}.",
+        ACCEPTED_EXTENSIONS.join(", ")
+    );
+    (
+        StatusCode::UNSUPPORTED_MEDIA_TYPE,
+        Json(serde_json::json!({ "detail": detail })),
+    )
+        .into_response()
+}
+
 pub(super) async fn upload(State(state): State<AppState>, mut multipart: Multipart) -> Response {
-    let id = uuid();
-    let directory = state.config.paths.uploads_dir.join(&id);
-    if tokio::fs::create_dir_all(&directory).await.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
     let Some(field) = (match multipart.next_field().await {
         Ok(field) => field,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
@@ -32,6 +54,18 @@ pub(super) async fn upload(State(state): State<AppState>, mut multipart: Multipa
         .filter(|value| !value.is_empty())
         .unwrap_or("source.epub")
         .to_owned();
+    let extension = extension_of(Path::new(&filename));
+    if extension
+        .as_deref()
+        .is_some_and(|ext| REFUSED_EXTENSIONS.contains(&ext))
+    {
+        return unsupported_format(extension.as_deref());
+    }
+    let id = uuid();
+    let directory = state.config.paths.uploads_dir.join(&id);
+    if tokio::fs::create_dir_all(&directory).await.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     let bytes = match field.bytes().await {
         Ok(bytes) => bytes,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
@@ -74,11 +108,12 @@ pub(super) async fn local_upload(
     if !source.is_file() || !is_allowed_local_source(&source) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    if !matches!(
-        source.extension().and_then(|value| value.to_str()),
-        Some("epub" | "pdf" | "fb2" | "docx" | "cbz" | "cbr" | "mobi" | "prc" | "azw" | "azw3")
-    ) {
-        return StatusCode::BAD_REQUEST.into_response();
+    let extension = extension_of(&source);
+    if !extension
+        .as_deref()
+        .is_some_and(|ext| ACCEPTED_EXTENSIONS.contains(&ext))
+    {
+        return unsupported_format(extension.as_deref());
     }
     let filename = source
         .file_name()
