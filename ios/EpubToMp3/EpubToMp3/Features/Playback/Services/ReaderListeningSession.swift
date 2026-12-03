@@ -143,6 +143,13 @@ final class ReaderListeningSession {
                     }
                     return
                 }
+                // A chapter before the audible one no longer has retained audio: the listening job
+                // restarts there (the core never re-delivers a finished chapter).
+                if case .chapterTime = navigation.target, request.approximateRatio == nil,
+                   self.player.services.segments.isReleased(chapter: navigation.chapterIndex) {
+                    self.restartListening?(navigation.chapterIndex, 0, request)
+                    return
+                }
                 guard let control = self.listeningPlaybackControl else { return }
                 switch navigation.target {
                 case .readerPage(let ratio):
@@ -158,13 +165,6 @@ final class ReaderListeningSession {
                     }
                 case .chapterTime:
                     if request.approximateRatio != nil { return }
-                    // Played audio of earlier chapters is released, and the core
-                    // never re-delivers a chapter it already finished: playing
-                    // from one restarts the stream at that chapter.
-                    if self.player.services.segments.isReleased(chapter: navigation.chapterIndex) {
-                        self.restartListening?(navigation.chapterIndex, 0, request)
-                        return
-                    }
                     // A text suffix has no measured absolute audio-time origin.
                     // Resolve a timeline seek from chapter start, carrying its
                     // exact seconds and current pause intent into the new job.
