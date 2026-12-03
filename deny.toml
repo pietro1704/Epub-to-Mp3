@@ -1,0 +1,35 @@
+# cargo-deny license gate (licensing plan L11). Run by .github/workflows/rust-dependency-audit.yml.
+# Only licenses are checked here: advisories are covered by cargo-audit in the same workflow.
+
+# Known, documented exception: the vendored eSpeak NG sources behind the
+# espeak-rs-sys / espeak-rs wrapper crates (native/vendor) are GPL-3.0-or-later,
+# although the wrapper manifests declare MIT. cargo-deny reads only the manifest,
+# so the gate cannot see them; native/THIRD_PARTY_NOTICES.md and the README record
+# the GPL-3.0 status of binaries that embed them (Pietro's decision L2-A/L3-A).
+# Any other copyleft (GPL, LGPL, AGPL) or unknown license fails the gate.
+
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "bzip2-1.0.6",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "allow"
