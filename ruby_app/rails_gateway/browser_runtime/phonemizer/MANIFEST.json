@@ -1,0 +1,16 @@
+{
+  "description": "eSpeak NG compiled to WebAssembly with piper-phonemize (GPL-3.0-or-later)",
+  "espeak_ng_commit": "724808c5a83f9ef95fdd0db886ba7ba537ff224a",
+  "espeak_ng_source": "native/vendor/espeak-rs-sys/espeak-ng (this repository; see UPSTREAM.md there)",
+  "piper_phonemize": {
+    "url": "https://github.com/wide-video/piper-phonemize",
+    "commit": "cfff8e52ebaea37c7e953ae2d06b174acb827ac4"
+  },
+  "emscripten": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.1 (ac0578743420bcbe9a4f77d0b6599c25f8d43702)",
+  "build_script": "scripts/build_web_phonemizer.rb",
+  "sha256": {
+    "piper_phonemize.js": "6d7eea5f30f26029d6682c4d398bb4d4b5757ed48aa5dd2aa2aa6aacf54142f0",
+    "piper_phonemize.wasm": "69519616328118d30dafa6ae9ff8bfc03905a2246c659dbd48c1eaadcb537409",
+    "piper_phonemize.data": "293b1807542bf87351889ae42933fb022a4f76a857ffb9e8aacb09d82ff30150"
+  }
+}

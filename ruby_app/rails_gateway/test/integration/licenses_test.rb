@@ -12,6 +12,8 @@ class LicensesTest < ActionDispatch::IntegrationTest
     pdf.js-Apache-2.0.txt
   ].freeze
 
+  ESPEAK_SNAPSHOT = "724808c5a83f9ef95fdd0db886ba7ba537ff224a".freeze
+
   test "serves an index that names eSpeak NG, its license and where its source is" do
     get "/licenses/"
 
@@ -19,9 +21,12 @@ class LicensesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "eSpeak NG"
     assert_includes response.body, "GPL-3.0-or-later"
     assert_includes response.body, "piper_phonemize.wasm"
-    assert_includes response.body, "https://github.com/rhasspy/espeak-ng"
+    assert_includes response.body, ESPEAK_SNAPSHOT
+    assert_includes response.body, "native/vendor/espeak-rs-sys"
     assert_includes response.body, "https://github.com/wide-video/piper-phonemize"
-    assert_includes response.body, "https://github.com/diffusion-studio/piper-wasm"
+    assert_includes response.body, "scripts/build_web_phonemizer.rb"
+    refute_includes response.body, "rhasspy/espeak-ng"
+    refute_includes response.body, "diffusion-studio"
     NOTICE_FILES.each { |name| assert_includes response.body, %(href="#{name}"), "index does not link #{name}" }
   end
 
@@ -46,8 +51,17 @@ class LicensesTest < ActionDispatch::IntegrationTest
   test "names every runtime library the web build serves" do
     get "/licenses/THIRD-PARTY-NOTICES.txt"
 
-    [ "onnxruntime-web", "tesseract.js", "tesseract.js-core", "pdf.js", "@diffusionstudio/piper-wasm", "espeak-ng-data" ].each do |library|
+    [ "onnxruntime-web", "tesseract.js", "tesseract.js-core", "pdf.js", "espeak-ng-data", ESPEAK_SNAPSHOT ].each do |library|
       assert_includes response.body, library
     end
+    refute_includes response.body, "@diffusionstudio/piper-wasm"
+  end
+
+  test "names the same eSpeak NG snapshot the native clients vendor and the web build manifest records" do
+    vendored = Rails.root.join("../../native/vendor/espeak-rs-sys/UPSTREAM.md").read
+    manifest = JSON.parse(Rails.root.join("browser_runtime/phonemizer/MANIFEST.json").read)
+
+    assert_includes vendored, ESPEAK_SNAPSHOT
+    assert_equal ESPEAK_SNAPSHOT, manifest.fetch("espeak_ng_commit")
   end
 end

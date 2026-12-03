@@ -6,20 +6,25 @@ keeps its own license. This file does not change any of them.
 
 eSpeak NG phonemizer  (GPL-3.0-or-later)
   Files: piper_phonemize.wasm, piper_phonemize.data (espeak-ng-data), piper_phonemize.js
-  Origin: npm package @diffusionstudio/piper-wasm 1.0.0 (package metadata says MIT for
-          the packaging; the compiled content below is GPL-3.0-or-later).
-  Content: eSpeak NG (https://github.com/espeak-ng/espeak-ng) compiled to WebAssembly
-           together with piper-phonemize, plus the eSpeak NG voice and dictionary data.
+  Origin: built from this repository by scripts/build_web_phonemizer.rb (Emscripten).
+          Only the piper_phonemize fork below is third-party source outside eSpeak NG.
+  Content: eSpeak NG snapshot 724808c5a83f9ef95fdd0db886ba7ba537ff224a
+           (https://github.com/espeak-ng/espeak-ng) compiled to WebAssembly together
+           with piper-phonemize, plus the eSpeak NG voice and dictionary data compiled
+           from that snapshot. It is the snapshot Piper 1.5 voices were trained with.
            eSpeak NG copyright holders include Jonathan Duddington and Reece H. Dunn;
            it also contains NV Speech Player (NV Access Limited) and ucd-tools, both
            GPL-3.0-or-later.
   License text: GPL-3.0.txt
   Corresponding Source:
-    - eSpeak NG fork used for the build: https://github.com/rhasspy/espeak-ng
-    - piper-phonemize fork used for the build: https://github.com/wide-video/piper-phonemize
-    - build recipe (Emscripten): https://github.com/diffusion-studio/piper-wasm (README)
-    - the published package, which carries the exact bytes we serve:
-      https://registry.npmjs.org/@diffusionstudio/piper-wasm/-/piper-wasm-1.0.0.tgz
+    - eSpeak NG snapshot used for the build, with the local changes listed in UPSTREAM.md:
+      https://github.com/pietro1704/Epub-to-Mp3/tree/master/native/vendor/espeak-rs-sys
+      (upstream commit https://github.com/espeak-ng/espeak-ng/commit/724808c5a83f9ef95fdd0db886ba7ba537ff224a)
+    - piper-phonemize fork used for the build, at commit cfff8e52ebaea37c7e953ae2d06b174acb827ac4:
+      https://github.com/wide-video/piper-phonemize
+    - build recipe and exact tool versions (Emscripten, checksums of the served files):
+      https://github.com/pietro1704/Epub-to-Mp3/blob/master/scripts/build_web_phonemizer.rb and
+      https://github.com/pietro1704/Epub-to-Mp3/blob/master/ruby_app/rails_gateway/browser_runtime/phonemizer/MANIFEST.json
   Written offer: for three years from the date you received this software, we will
   give any third party, on request, a copy of the Corresponding Source for the
   eSpeak NG components above, for no more than the cost of performing the

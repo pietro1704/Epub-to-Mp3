@@ -446,10 +446,14 @@ Build, without committing generated files:
   remains `web/src/wasm` until React is deleted). The existing
   `wasm-bindgen`-version check against `Cargo.lock` is kept.
 - A small `browser_runtime/package.json` with lockfile inside the gateway
-  pins exactly the two browser packages React pins today
-  (`onnxruntime-web` 1.31.1, `@diffusionstudio/piper-wasm` 1.0.0); a build
+  pins the browser packages (`onnxruntime-web` 1.31.1, tesseract.js); a build
   script copies the needed files into the tree, as
-  `prepare-tts-runtime.mjs` does now.
+  `prepare-tts-runtime.mjs` does now. The eSpeak NG phonemizer is not an npm
+  package: `browser_runtime/phonemizer/` holds the WebAssembly build of the
+  eSpeak NG snapshot vendored for the native clients (724808c, the one Piper
+  1.5 voices were trained with), produced by `scripts/build_web_phonemizer.rb`
+  and recorded in its `MANIFEST.json`. `phonemizer_parity.test.mjs` compares its
+  output with a native build of the same snapshot.
 - **CI:** a new `rails-web` job in `ci.yml` installs the pinned tools with
   mise, adds the `wasm32-unknown-unknown` target, builds the runtime tree and
   runs the tests in 3.9. A new `rails` change scope (paths `ruby_app/`,
