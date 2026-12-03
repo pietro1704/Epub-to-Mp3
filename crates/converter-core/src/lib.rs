@@ -11,6 +11,8 @@ pub(crate) use diagnostic;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod book_input;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod book_source;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod adaptive;

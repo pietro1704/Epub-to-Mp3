@@ -269,6 +269,10 @@ pub fn analyze_book_file_with_profile(
     Ok((analysis, profile))
 }
 
+/// Names the sampling and detector behind a [`BookLanguageAnalysis`]; stored analyses made
+/// by another one are recomputed.
+pub(crate) const BOOK_ANALYSIS_DETECTOR: &str = "whatlang-0.18/book-consensus-v1";
+
 #[cfg(test)]
 thread_local! {
     static BOOK_ANALYSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -326,7 +330,7 @@ pub fn analyze_book<'a>(
     }
     let mut result = BookLanguageAnalysis {
         declared: declared.map(str::to_owned),
-        detector: "whatlang-0.18/book-consensus-v1".into(),
+        detector: BOOK_ANALYSIS_DETECTOR.into(),
         ..Default::default()
     };
     let mut examined = BTreeSet::new();

@@ -141,7 +141,10 @@ pub(super) unsafe fn convert_job_json(
         let Ok(json) = CString::new(json) else { return };
         unsafe { callback(json.as_ptr(), context_address as *mut c_void) };
     }));
-    let worker = worker.with_tts_policy_state(options.tts_policy_state.clone().unwrap_or_default());
+    let worker = worker
+        .with_tts_policy_state(options.tts_policy_state.clone().unwrap_or_default())
+        // The session's parse serves the conversion while the source file is unchanged.
+        .with_book_source(session.session.book_source());
     let chunk_context_address = context as usize;
     let worker = if let Some(provider) = session.platform_tts.clone() {
         worker.with_platform_tts(provider)
@@ -293,7 +296,7 @@ pub(super) fn positional_chapter_selection(
         return None;
     }
     let start = chapter_start as usize;
-    let chapter_count = session.session.metadata().chapters.len();
+    let chapter_count = session.session.chapter_count();
     let end = if chapter_end < 0 {
         chapter_count.saturating_sub(1)
     } else if chapter_end >= chapter_start {
