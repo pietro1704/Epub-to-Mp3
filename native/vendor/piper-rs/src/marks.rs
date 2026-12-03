@@ -1,4 +1,9 @@
 //! Sentence onsets from the voice's own per-phoneme durations.
+
+// The phonemizer's abbreviation rule, shared by path so wasm and core need no espeak-rs.
+#[path = "../../espeak-rs/src/abbreviation.rs"]
+mod abbreviation;
+
 use std::path::Path;
 
 /// The VITS node holding frames per input id. Voices exported without it get no marks.
@@ -52,7 +57,7 @@ fn text_starts(text: &str) -> Vec<(usize, char, f64)> {
             if let (Some((mark, stop)), true) = (ended, spaced) {
                 // The phonemizer does not end a sentence at "Sr." before a name.
                 let abbreviation = mark == '.'
-                    && espeak_rs::continues_after_full_stop(&text[..=stop], &text[byte..]);
+                    && abbreviation::continues_after_full_stop(&text[..=stop], &text[byte..]);
                 if !abbreviation {
                     starts.push((offset, mark, offset as f64 / length));
                 }
