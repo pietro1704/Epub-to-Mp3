@@ -87,9 +87,6 @@ final class ModelsByLanguageModel: ObservableObject {
     @Published private(set) var downloadStatus: [String: String] = [:]
     @Published private(set) var failures: [String: String] = [:]
     @Published private(set) var isLoading = false
-    /// Piper Low voices are explicit-only: hidden until the listener asks to see them. Revealing a voice,
-    /// installing it and choosing it are three separate actions; hiding keeps an active explicit choice.
-    @Published private(set) var showLowQuality = false
     @Published private(set) var loadFailure: String?
     /// The catalog's languages with their shared popularity rank, as the language screen needs them.
     @Published private(set) var catalogLanguages: [CatalogLanguage] = []
@@ -146,7 +143,7 @@ final class ModelsByLanguageModel: ObservableObject {
             lowLanguages = []
             let catalogOrder = languages.map(\.tag)
             for tag in loadOrder(catalogOrder) {
-                let includeLow = showLowQuality || hasExplicitLowChoice(in: tag)
+                let includeLow = hasExplicitLowChoice(in: tag)
                 snapshots.append((tag, try await fetch(tag, includeLow: includeLow)))
                 // Fetch order follows what the listener looks at; the list keeps catalog order.
                 snapshots.sort { (catalogOrder.firstIndex(of: $0.tag) ?? 0) < (catalogOrder.firstIndex(of: $1.tag) ?? 0) }
@@ -196,22 +193,6 @@ final class ModelsByLanguageModel: ObservableObject {
             failures[row.id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return false
         }
-    }
-
-    /// Shows or hides the Low voices. Showing loads the install browser for every language; hiding only filters
-    /// (an explicit choice that is a Low voice stays visible and chosen).
-    func setShowLowQuality(_ value: Bool) async {
-        guard showLowQuality != value else { return }
-        showLowQuality = value
-        guard value else { rebuild(); return }
-        for index in snapshots.indices where !lowLanguages.contains(snapshots[index].tag) {
-            let tag = snapshots[index].tag
-            if let fresh = try? await fetch(tag, includeLow: true),
-               let current = snapshots.firstIndex(where: { $0.tag == tag }) {
-                snapshots[current] = (tag, fresh)
-            }
-        }
-        rebuild()
     }
 
     private func fetch(_ language: String, includeLow: Bool) async throws -> SpeechModelSnapshot {
@@ -403,8 +384,7 @@ final class ModelsByLanguageModel: ObservableObject {
             languages: snapshots.map { .init(tag: $0.tag, snapshot: $0.snapshot) },
             choices: settings.languageModelChoices,
             allowOnlineFallback: settings.allowOnlineAudioFallback,
-            systemVoiceLanguages: systemVoiceLanguages(),
-            showLowQuality: showLowQuality)
+            systemVoiceLanguages: systemVoiceLanguages())
         guard let focus = priorityLanguage.map(SpeechPreferences.languageKey),
               let index = made.sections.firstIndex(where: { $0.language == focus }), index > 0 else {
             state = made

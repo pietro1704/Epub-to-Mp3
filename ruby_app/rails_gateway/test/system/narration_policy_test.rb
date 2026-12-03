@@ -38,13 +38,23 @@ class NarrationPolicyTest < ApplicationSystemTestCase
     assert_empty page.evaluate_script("performance.getEntriesByType('resource').filter(e => e.name.includes('huggingface.co'))")
   end
 
+  test "there is no low-quality voices option in the Models section or the downloads" do
+    skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
+    visit root_path
+    assert_runtime_ready
+    find("summary", text: "Models").click
+    find("summary", text: "Model downloads").click
+    assert_no_field "Show low-quality models"
+    assert_no_selector "[data-models-target=includeLow], [data-model-install-target=includeLow]", visible: :all
+  end
+
   test "starting another conversion restores the saved voice independently of the download target" do
     skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
     visit root_path
     assert_runtime_ready
     assert_select "Primary voice", selected: "Faber medium"
     find("summary", text: "Model downloads").click
-    assert_unchecked_field "Show low-quality models"
+    assert_no_field "Show low-quality models"
     assert_select "Model to download", selected: "Faber medium"
     uncheck "Use preferences"
     select "pt_BR-cadu-medium", from: "Voice for this conversion"
@@ -59,54 +69,6 @@ class NarrationPolicyTest < ApplicationSystemTestCase
     assert_no_select "Voice for this conversion"
     assert_select "Primary voice", selected: "Faber medium"
     assert_select "Model to download", selected: "Faber medium"
-  end
-
-  test "a locally installed Low voice remains an explicit primary after closing the filter and reloading" do
-    skip "exercises local browser installation with the test catalog and fixture artifacts" if RuntimeFixture.built_runtime?
-    model_id = "pt_BR-fixture-low"
-    download_option = "[data-model-install-target=model] option[value='#{model_id}']"
-    primary_option = "[data-narration-policy-target=primary] option[value='#{model_id}']"
-    secondary_option = "[data-narration-policy-target=secondary] option[value='#{model_id}']"
-
-    visit root_path
-    assert_runtime_ready
-    find("summary", text: "Model downloads").click
-    assert_unchecked_field "Show low-quality models"
-    assert_no_selector download_option, visible: :all
-    assert_no_selector primary_option, visible: :all
-    check "Show low-quality models"
-    select model_id, from: "Model to download"
-    assert_select "Primary voice", selected: "Faber medium"
-    assert_no_selector primary_option, visible: :all
-    assert_empty page.evaluate_script("performance.getEntriesByType('resource').filter(entry => /low-model\.(data|json)$/.test(entry.name))")
-
-    click_button "Install selected model"
-    assert_text "Selected model installed"
-    assert_selector primary_option, visible: :all
-    assert_select "Primary voice", selected: "Faber medium"
-    assert_no_selector secondary_option, visible: :all
-    select model_id, from: "Primary voice"
-
-    revision = page.evaluate_script("JSON.parse(localStorage.getItem('ebook-tts.preferences.v1')).primary.session.model_revision")
-    artifact_directory = Rails.root.join("test/fixtures/converter_runtime/wasm")
-    assert_equal %w[low-model.data low-model.json].map { |file| Digest::SHA256.file(artifact_directory.join(file)).hexdigest }.join(":"), revision
-    resources = page.evaluate_script("performance.getEntriesByType('resource').map(entry => entry.name)")
-    assert_equal %w[low-model.data low-model.json], resources.grep(/low-model\.(data|json)$/).map { |url| File.basename(url) }.sort
-    assert_empty resources.grep(/huggingface\.co/)
-
-    uncheck "Show low-quality models"
-    assert_no_selector download_option, visible: :all
-    assert_select "Primary voice", selected: model_id
-    assert_no_selector secondary_option, visible: :all
-
-    visit root_path
-    assert_runtime_ready
-    assert_select "Primary voice", selected: model_id
-    assert_no_selector secondary_option, visible: :all
-    find("summary", text: "Model downloads").click
-    assert_unchecked_field "Show low-quality models"
-    assert_no_selector download_option, visible: :all
-    assert_empty page.evaluate_script("performance.getEntriesByType('resource').filter(entry => /low-model\.(data|json)$/.test(entry.name))")
   end
 
   test "blocked browser storage reports how to open the Space directly without downloading" do

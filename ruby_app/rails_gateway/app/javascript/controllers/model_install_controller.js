@@ -5,12 +5,11 @@ import { installedModel, installModel } from "runtime/model_installation"
 import { browserDownloadSelections, languageOptions } from "runtime/tts_catalog"
 
 export default class extends Controller {
-  static targets = [ "button", "status", "model", "includeLow", "bar" ]
+  static targets = [ "button", "status", "model", "bar" ]
   static values = { strings: Object }
 
   connect() {
     this.lifecycle = {}
-    this.includeLowTarget.checked = false
     this.refreshModels()
   }
 
@@ -22,14 +21,13 @@ export default class extends Controller {
   async refreshModels() {
     const lifecycle = this.lifecycle
     const refresh = this.refreshing = {}
-    const includeLow = this.includeLowTarget.checked
     this.modelTarget.disabled = true
     this.buttonTarget.disabled = true
     try {
-      const catalog = await loadTtsCatalog(includeLow)
+      const catalog = await loadTtsCatalog()
       if (this.lifecycle !== lifecycle || this.refreshing !== refresh) return
       const selected = this.modelTarget.value
-      const choices = browserDownloadSelections(catalog, includeLow)
+      const choices = browserDownloadSelections(catalog)
       this.models = catalog.models
       const options = languageOptions(choices, catalog.models, ({ model_id }) => new Option(
         model_id === "pt_BR-faber-medium" ? "Faber medium" : model_id, model_id

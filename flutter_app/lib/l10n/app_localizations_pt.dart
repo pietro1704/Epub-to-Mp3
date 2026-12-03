@@ -683,9 +683,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get ttsShowLowQuality => 'Mostrar qualidade baixa';
-
-  @override
   String get ttsManualModelUnavailable =>
       'Não foi possível preparar este modelo de narração.';
 
@@ -847,9 +844,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get modelsFallbackSection => 'Vozes de reserva';
-
-  @override
-  String get modelsLowQualitySection => 'Piper · baixa qualidade';
 
   @override
   String get modelsAutomatic => 'Automático';

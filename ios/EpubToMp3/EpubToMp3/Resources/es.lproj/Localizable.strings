@@ -614,8 +614,6 @@
 "models.languages.modelCount.one" = "%d modelo";
 "models.section.local" = "%@ · Local";
 "models.section.online" = "%@ · En línea";
-"models.showLowQuality" = "Mostrar calidad baja";
-"models.showLowQualityDescription" = "Las voces de calidad baja nunca se eligen automáticamente, ni se sugieren ni se usan como reserva. Mostrar, descargar y elegir una voz son pasos separados.";
 "models.engine.system" = "Sistema";
 "models.engine.systemDetail" = "Luciana cuando esté disponible";
 "models.engine.noPiperVoice" = "Ningún modelo Piper descargado";

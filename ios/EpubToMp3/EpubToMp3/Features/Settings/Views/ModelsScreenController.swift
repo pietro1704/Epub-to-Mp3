@@ -90,10 +90,10 @@ final class ModelsScreenController: UITableViewController {
 
     // MARK: data source
 
-    /// Section 0 of the root holds the fallback switches, the quality filter and the
+    /// Section 0 of the root holds the fallback switches and the
     /// language list entry; one section with the voice for each language follows. On the language page
     /// section 0 holds the Automatic row and the voice groups follow.
-    private enum NarrationRow: Int, CaseIterable { case automaticSystemFallback, onlineFallback, footnotes, silenceTrim, showLowQuality, languages }
+    private enum NarrationRow: Int, CaseIterable { case automaticSystemFallback, onlineFallback, footnotes, silenceTrim, languages }
 
     override func numberOfSections(in tableView: UITableView) -> Int { onlyLanguage == nil ? 2 : groups.count + 1 }
 
@@ -230,13 +230,6 @@ final class ModelsScreenController: UITableViewController {
             let cell = tableView.dequeueReusableCell(withIdentifier: "SilenceTrim", for: indexPath)
             SilenceTrimControl.configure(cell, level: model.silenceTrim,
                                          accessibilityIdentifier: "settings.tts.silenceTrim")
-            return cell
-        case .showLowQuality:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "Switch", for: indexPath) as! IOSSwitchCell
-            cell.configure(title: L10n.string("models.showLowQuality"),
-                           subtitle: L10n.string("models.showLowQualityDescription"),
-                           isOn: model.showLowQuality, accessibilityIdentifier: "models.showLowQuality")
-            cell.onValueChanged = { [weak self] show in Task { await self?.model.setShowLowQuality(show) } }
             return cell
         case .languages:
             let cell = tableView.dequeueReusableCell(withIdentifier: "Narration", for: indexPath)

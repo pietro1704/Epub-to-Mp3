@@ -379,99 +379,26 @@ final class ModelsByLanguageModelTests: XCTestCase {
         model.state.sections.first { $0.language == "pt" }?.rows.first { $0.selection.modelID == FakeSource.lowID }
     }
 
-    func testLowVoicesAreHiddenByDefaultAndTheInstallBrowserIsNotLoaded() async throws {
+    func testLowVoicesAreHiddenAndTheInstallBrowserIsNotLoaded() async throws {
         let source = FakeSource()
         let (model, _, defaults, name) = try make(source)
         defer { defaults.removePersistentDomain(forName: name) }
         await model.load()
-        XCTAssertFalse(model.showLowQuality)
-        XCTAssertNil(lowRow(model), "Low voices are never listed until the listener asks")
+        XCTAssertNil(lowRow(model), "There is no option to list Low voices")
         XCTAssertTrue(source.includeLowRequests.isEmpty)
     }
 
-    func testShowingLowVoicesListsThemLastAndNeverAsADefaultOrReserveVoice() async throws {
-        let source = FakeSource()
-        let (model, _, defaults, name) = try make(source)
-        defer { defaults.removePersistentDomain(forName: name) }
-        await model.load()
-        await model.setShowLowQuality(true)
-        XCTAssertEqual(Set(source.includeLowRequests), ["pt", "en"])
-        let low = try XCTUnwrap(lowRow(model))
-        XCTAssertTrue(low.isExplicitOnly)
-        XCTAssertEqual(low.detail, "low")
-        guard case .downloadable = low.availability else { return XCTFail("Not downloaded: dimmed and downloadable") }
-        XCTAssertEqual(model.state.sections.first { $0.language == "pt" }?.local.last?.selection.modelID, FakeSource.lowID,
-                       "Low is ranked after the other voices")
-        await model.setShowLowQuality(false)
-        XCTAssertNil(lowRow(model), "Hiding the filter hides the voice again")
-    }
-
-    func testRevealingInstallingAndChoosingALowVoiceAreSeparateExplicitSteps() async throws {
+    func testAnExplicitLowChoiceStaysListedAndLoadsTheInstallBrowserForThatLanguageOnly() async throws {
         let source = FakeSource()
         let (model, settings, defaults, name) = try make(source)
         defer { defaults.removePersistentDomain(forName: name) }
+        settings.selectLanguageModel(TtsSelection(engine: "piper", modelID: FakeSource.lowID, voice: nil), for: "pt")
         await model.load()
-        await model.setShowLowQuality(true)
-        var low = try XCTUnwrap(lowRow(model))
-        // Showing it did not install or choose anything.
-        XCTAssertTrue(source.installs.isEmpty)
-        XCTAssertTrue(settings.languageModelChoices.isEmpty)
-        await model.download(low, in: "pt")
-        XCTAssertEqual(source.explicitInstalls, [FakeSource.lowID], "Low installs through the install browser")
-        source.emit(FakeSource.lowID, .completed, markInstalled: true)
-        await settle()
-        low = try XCTUnwrap(lowRow(model))
-        XCTAssertEqual(low.availability, .ready)
-        // Installing did not choose it, and the plain choice never saves a bare Low voice.
-        XCTAssertTrue(settings.languageModelChoices.isEmpty)
-        XCTAssertFalse(model.choose(low, in: "pt"))
-        XCTAssertTrue(settings.languageModelChoices.isEmpty)
-        let chosen = await model.chooseExplicit(low, in: "pt")
-        XCTAssertTrue(chosen)
-        let saved = try XCTUnwrap(settings.languageModelChoices["pt"])
-        XCTAssertEqual(saved.modelID, FakeSource.lowID)
-        XCTAssertEqual(saved.session?.modelRevision, "fixture", "The explicit choice pins the catalogue revision")
-        await settle()
-        XCTAssertTrue(try XCTUnwrap(lowRow(model)).isChosen)
-    }
-
-    func testHidingTheFilterKeepsAnExplicitLowChoiceVisibleAndActive() async throws {
-        let source = FakeSource()
-        let (model, settings, defaults, name) = try make(source)
-        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertTrue(try XCTUnwrap(lowRow(model), "The chosen Low voice stays listed").isChosen)
+        XCTAssertEqual(source.includeLowRequests, ["pt"])
+        // Clearing the choice hides it again.
+        model.clearChoice(in: "pt")
         await model.load()
-        await model.setShowLowQuality(true)
-        await model.download(try XCTUnwrap(lowRow(model)), in: "pt")
-        source.emit(FakeSource.lowID, .completed, markInstalled: true)
-        await settle()
-        _ = await model.chooseExplicit(try XCTUnwrap(lowRow(model)), in: "pt")
-        await model.setShowLowQuality(false)
-        let kept = try XCTUnwrap(lowRow(model), "The chosen Low voice stays listed")
-        XCTAssertTrue(kept.isChosen)
-        // A new screen with the filter off (the default) loads the install browser for that language only.
-        let again = ModelsByLanguageModel(source: source, settings: settings,
-                                          terms: SpeechModelTermsAcceptanceStore(defaults: defaults), systemVoiceLanguages: { [] })
-        let before = source.includeLowRequests.count
-        await again.load()
-        XCTAssertTrue(try XCTUnwrap(lowRow(again)).isChosen)
-        XCTAssertEqual(Array(source.includeLowRequests.dropFirst(before)), ["pt"])
-        // Clearing the choice hides it again while the filter is off.
-        again.clearChoice(in: "pt")
-        await again.load()
-        XCTAssertNil(lowRow(again))
-    }
-
-    func testRemovingAnInstalledLowVoiceUsesTheInstallBrowser() async throws {
-        let source = FakeSource()
-        let (model, _, defaults, name) = try make(source)
-        defer { defaults.removePersistentDomain(forName: name) }
-        await model.load()
-        await model.setShowLowQuality(true)
-        await model.download(try XCTUnwrap(lowRow(model)), in: "pt")
-        source.emit(FakeSource.lowID, .completed, markInstalled: true)
-        await settle()
-        try await model.remove(try XCTUnwrap(lowRow(model)), in: "pt")
-        XCTAssertEqual(source.explicitRemovals, [FakeSource.lowID])
-        guard case .downloadable = try XCTUnwrap(lowRow(model)).availability else { return XCTFail("Removed: downloadable again") }
+        XCTAssertNil(lowRow(model))
     }
 }

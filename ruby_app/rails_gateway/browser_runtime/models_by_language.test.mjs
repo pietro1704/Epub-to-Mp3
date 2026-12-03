@@ -18,7 +18,7 @@ const catalog = {
 }
 const make = options => modelSections({
   catalog, languages: [ "en", "pt", "ru" ], installed: new Set(), choices: {}, systemLanguages: new Set([ "ru" ]),
-  allowOnlineFallback: false, showLowQuality: false, ...options,
+  allowOnlineFallback: false, ...options,
 })
 const rows = (sections, language) => sections.find(section => section.language === language).rows.map(row => row.id)
 
@@ -41,8 +41,8 @@ test("system and Edge cannot be chosen for conversion in the browser", () => {
   assert.deepEqual(ru.rows.map(row => row.availability), [ "listeningOnly", "unavailable" ])
 })
 
-test("Low voices appear on request or when chosen", () => {
-  assert.ok(rows(make({ showLowQuality: true }), "en").includes("piper:en-low"))
+test("Low voices appear only when chosen; there is no option to reveal them", () => {
+  assert.ok(!rows(make({ showLowQuality: true }), "en").includes("piper:en-low"))
   const chosen = make({ choices: { en: { engine: "piper", model_id: "en-low" } } })
   assert.ok(rows(chosen, "en").includes("piper:en-low"))
 })
