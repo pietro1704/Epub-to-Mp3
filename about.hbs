@@ -1,0 +1,26 @@
+Third-party Rust crates
+=======================
+
+This product includes the open source crates below. Each is used under the
+license shown. MPL-2.0 crates are used unmodified from crates.io; their source
+is available at the crates.io page and repository listed for each crate.
+
+The eSpeak NG engine vendored under native/vendor is GPL-3.0-or-later and is
+documented separately in native/THIRD_PARTY_NOTICES.md.
+
+Licenses used
+-------------
+{{#each overview}}
+* {{name}} ({{count}} crates)
+{{/each}}
+
+{{#each licenses}}
+================================================================================
+{{name}}
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
+{{/each}}
+--------------------------------------------------------------------------------
+{{text}}
+
+{{/each}}
