@@ -226,6 +226,45 @@ fn queued_streaming_publishes_a_real_segment_before_chapter_completion_and_cance
     }
 }
 
+/// Synthesizes a tenth of a second per call, so segments arrive much faster than a slow
+/// consumer can take them.
+unsafe extern "C" fn brief_test_speech(
+    _text: *const c_char,
+    _language: *const c_char,
+    output: *const c_char,
+    cancelled: ConverterPlatformCancelled,
+    cancel_context: *const c_void,
+    _error: *mut c_char,
+    _error_length: u32,
+    _context: *mut c_void,
+) -> bool {
+    if cancelled(cancel_context) {
+        return false;
+    }
+    let rate = 22_050u32;
+    let pcm: Vec<u8> = (0..rate / 10)
+        .flat_map(|i| {
+            let phase = i as f32 * 440.0 * std::f32::consts::TAU / rate as f32;
+            ((phase.sin() * 8_000.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut wav = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(&pcm);
+    std::fs::write(CStr::from_ptr(output).to_str().unwrap(), wav).is_ok()
+}
+
 #[test]
 fn queued_streaming_applies_backpressure_to_a_slow_consumer_instead_of_failing() {
     // 200 distinct sentences, each at least one audio chunk, far above the queue capacity.
@@ -245,7 +284,7 @@ fn queued_streaming_applies_backpressure_to_a_slow_consumer_instead_of_failing()
         assert!(!session.is_null());
         assert!(converter_session_set_platform_tts_v1(
             session,
-            Some(platform_test_speech),
+            Some(brief_test_speech),
             (&calls as *const std::sync::atomic::AtomicUsize)
                 .cast_mut()
                 .cast()
