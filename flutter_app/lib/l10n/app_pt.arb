@@ -389,6 +389,7 @@
   "playerPreparingAudio": "Preparando áudio…",
   "modelInstallPreparing": "Preparando download",
   "modelInstallDownloading": "Baixando · {percent}%",
+  "modelInstallDownloadingDetail": "Baixando · {percent}% · {speed}/s · faltam {eta}",
   "modelInstallVerifying": "Verificando download",
   "modelInstallPublishing": "Instalando modelo verificado",
   "modelInstallCompleted": "Instalação concluída",
