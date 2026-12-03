@@ -26,9 +26,7 @@ pub(crate) fn trim_edges(
     let Some(first) = (0..frames).find(|&frame| !silent(frame)) else {
         return;
     };
-    let last = (0..frames)
-        .rfind(|&frame| !silent(frame))
-        .unwrap_or(first);
+    let last = (0..frames).rfind(|&frame| !silent(frame)).unwrap_or(first);
     let cut_lead = if lead { first.saturating_sub(1) } else { 0 };
     let after_speech = samples.len() - (last + 1) * hop;
     let cut_tail = if tail {

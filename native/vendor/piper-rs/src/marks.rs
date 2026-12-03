@@ -133,7 +133,10 @@ mod tests {
     fn an_abbreviation_before_a_name_starts_no_sentence() {
         let starts = text_starts("O Sr. Silva saiu. Depois voltou. Dra. Lima ficou.");
         assert_eq!(
-            starts.iter().map(|(offset, ..)| *offset).collect::<Vec<_>>(),
+            starts
+                .iter()
+                .map(|(offset, ..)| *offset)
+                .collect::<Vec<_>>(),
             [18, 33]
         );
     }

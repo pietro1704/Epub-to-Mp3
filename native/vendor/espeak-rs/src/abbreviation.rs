@@ -26,7 +26,11 @@ pub fn continues_after_full_stop(source: &str, rest: &str) -> bool {
     if after.chars().filter(|c| !c.is_whitespace()).count() > 1 {
         return false;
     }
-    let Some(next) = after.chars().chain(rest.chars()).find(|c| !c.is_whitespace()) else {
+    let Some(next) = after
+        .chars()
+        .chain(rest.chars())
+        .find(|c| !c.is_whitespace())
+    else {
         return false;
     };
     if !(next.is_uppercase() || next.is_ascii_digit()) {

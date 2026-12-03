@@ -284,10 +284,7 @@ mod tests {
         let source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
         let config = config(source);
         let tokens = phoneme_tokens(&config, "p…p");
-        assert_eq!(
-            tokens.iter().map(|(c, _)| *c).collect::<String>(),
-            "p…p"
-        );
+        assert_eq!(tokens.iter().map(|(c, _)| *c).collect::<String>(), "p…p");
         assert_eq!(tokens[1].1, PAUSE_ONLY);
         // BOS, p, PAD, p, PAD, EOS: no id for the ellipsis.
         assert_eq!(
