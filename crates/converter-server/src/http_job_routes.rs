@@ -53,6 +53,12 @@ pub(super) async fn stream_job(
                     let terminal = snapshot.state.is_terminal();
                     Some((Ok(snapshot_event(&snapshot, false)), (receiver, terminal)))
                 }
+                Ok(SseMessage::Progress(delta)) => Some((
+                    Ok(Event::default()
+                        .event("progress_update")
+                        .data(serde_json::to_string(&delta).unwrap_or_default())),
+                    (receiver, false),
+                )),
                 Ok(SseMessage::Chapter(snapshot)) => {
                     let terminal = snapshot.state.is_terminal();
                     Some((Ok(snapshot_event(&snapshot, true)), (receiver, terminal)))
@@ -201,9 +207,9 @@ pub(super) async fn log(AxumPath(id): AxumPath<String>, State(state): State<AppS
         return StatusCode::NOT_FOUND.into_response();
     };
     let body = if job.snapshot.raw_log.is_empty() {
-        job.snapshot.events.join("\n")
+        join_lines(&job.snapshot.events)
     } else {
-        job.snapshot.raw_log.join("\n")
+        join_lines(&job.snapshot.raw_log)
     };
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -250,4 +256,8 @@ pub(super) fn snapshot_event(snapshot: &JobSnapshot, chapter: bool) -> Event {
     } else {
         event
     }
+}
+
+fn join_lines(lines: &std::collections::VecDeque<String>) -> String {
+    lines.iter().map(String::as_str).collect::<Vec<_>>().join("\n")
 }
