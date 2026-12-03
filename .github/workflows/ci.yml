@@ -443,6 +443,9 @@ jobs:
         working-directory: flutter_app
         run: mise exec -- flutter pub get
 
+      - name: Check Flutter dependency licenses
+        run: mise exec -- ruby scripts/check_flutter_licenses.rb flutter_app
+
       - name: Save Pub downloads on master
         if: github.ref == 'refs/heads/master' && steps.pub-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
