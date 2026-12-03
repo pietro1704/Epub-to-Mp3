@@ -290,11 +290,89 @@ class LibraryStore extends ChangeNotifier {
 
   /// Keeps covers in files under [directory] instead of in the preference string, so the
   /// index (and every save of it) stays small however large the covers are.
-  void useCoverDirectory(Directory directory) {}
+  void useCoverDirectory(Directory directory) {
+    _coverDirectory = directory;
+    var loaded = false;
+    for (final book in _books) {
+      if (book.coverBase64 != null) continue;
+      final cover = _readCover(book.id);
+      if (cover == null) continue;
+      book.coverBase64 = cover;
+      _coversOnDisk[book.id] = cover;
+      loaded = true;
+    }
+    // Covers that were stored inline move to files on this save.
+    _persist();
+    if (loaded) notifyListeners();
+  }
+
+  Directory? _coverDirectory;
+
+  /// The cover text last written for each book, so an unchanged cover is not written again.
+  final Map<String, String> _coversOnDisk = {};
+
+  File _coverFile(String bookId) =>
+      File('${_coverDirectory!.path}${Platform.pathSeparator}$bookId.cover');
+
+  String? _readCover(String bookId) {
+    try {
+      final file = _coverFile(bookId);
+      return file.existsSync() ? file.readAsStringSync() : null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// Writes the covers that changed; returns the ids whose cover is safely on disk.
+  Set<String> _syncCovers() {
+    final directory = _coverDirectory;
+    if (directory == null) return const {};
+    final stored = <String>{};
+    try {
+      directory.createSync(recursive: true);
+    } on FileSystemException {
+      return stored;
+    }
+    for (final book in _books) {
+      final cover = book.coverBase64;
+      if (cover == null) continue;
+      if (_coversOnDisk[book.id] != cover) {
+        try {
+          final target = _coverFile(book.id);
+          final temp = File('${target.path}.tmp')..writeAsStringSync(cover);
+          temp.renameSync(target.path);
+          _coversOnDisk[book.id] = cover;
+        } on FileSystemException {
+          continue;
+        }
+      }
+      stored.add(book.id);
+    }
+    final ids = _books.map((b) => b.id).toSet();
+    for (final id in _coversOnDisk.keys.toList()) {
+      if (ids.contains(id) && _books.firstWhere((b) => b.id == id).coverBase64 != null) {
+        continue;
+      }
+      _coversOnDisk.remove(id);
+      try {
+        final file = _coverFile(id);
+        if (file.existsSync()) file.deleteSync();
+      } on FileSystemException {
+        // A stale cover file is harmless.
+      }
+    }
+    return stored;
+  }
 
   void _persist() {
-    final encoded =
-        jsonEncode(_books.map((b) => b.toJson()).toList(growable: false));
+    final onDisk = _syncCovers();
+    final encoded = jsonEncode(
+      _books.map((b) {
+        final json = b.toJson();
+        if (onDisk.contains(b.id)) json.remove('coverBase64');
+        return json;
+      }).toList(growable: false),
+    );
     _prefs.setString(defaultsKey, encoded);
   }
 

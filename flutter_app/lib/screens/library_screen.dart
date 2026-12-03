@@ -92,6 +92,11 @@ final libraryStoreProvider = ChangeNotifierProvider<LibraryStore>((ref) {
     metadataReader: readEpubMetadata,
     shelfReader: readLibraryShelf,
   );
+  unawaited(
+    getApplicationSupportDirectory().then(
+      (support) => store.useCoverDirectory(Directory('${support.path}/library-covers')),
+    ),
+  );
   unawaited(store.refreshShelf());
   return store;
 });
