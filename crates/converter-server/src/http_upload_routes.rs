@@ -14,9 +14,7 @@ use std::path::PathBuf;
 
 /// Book formats the upload routes accept. Comic archives (CBZ/CBR) are not books the
 /// converter can narrate and are refused.
-const ACCEPTED_EXTENSIONS: &[&str] = &[
-    "epub", "pdf", "fb2", "docx", "mobi", "prc", "azw", "azw3",
-];
+const ACCEPTED_EXTENSIONS: &[&str] = &["epub", "pdf", "fb2", "docx", "mobi", "prc", "azw", "azw3"];
 const REFUSED_EXTENSIONS: &[&str] = &["cbz", "cbr"];
 
 fn extension_of(path: &Path) -> Option<String> {
@@ -27,7 +25,10 @@ fn extension_of(path: &Path) -> Option<String> {
 
 /// Actionable refusal naming the rejected extension and the accepted ones.
 fn unsupported_format(extension: Option<&str>) -> Response {
-    let found = extension.map_or_else(|| "a file without an extension".to_owned(), |ext| format!(".{ext}"));
+    let found = extension.map_or_else(
+        || "a file without an extension".to_owned(),
+        |ext| format!(".{ext}"),
+    );
     let detail = format!(
         "Unsupported format: {found}. Choose a book in one of these formats: {}.",
         ACCEPTED_EXTENSIONS.join(", ")

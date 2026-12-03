@@ -36,7 +36,10 @@ async fn local_comic_archives_are_rejected_as_an_unsupported_format() {
         let (status, body) = upload_local_file(state.clone(), &source).await;
         assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{name}: {body}");
         assert!(body.contains("Unsupported format"), "{name}: {body}");
-        assert!(body.contains("epub"), "{name} must list what is accepted: {body}");
+        assert!(
+            body.contains("epub"),
+            "{name} must list what is accepted: {body}"
+        );
         assert!(uploads_are_empty(&state), "{name} must not be stored");
     }
 }
@@ -65,11 +68,11 @@ async fn multipart_comic_archives_are_rejected_as_an_unsupported_format() {
             body.len()
         );
         let response = http_fixture_request(state.config.clone(), request.as_bytes()).await;
+        assert!(response.starts_with("HTTP/1.1 415"), "{name}: {response}");
         assert!(
-            response.starts_with("HTTP/1.1 415"),
+            response.contains("Unsupported format"),
             "{name}: {response}"
         );
-        assert!(response.contains("Unsupported format"), "{name}: {response}");
         assert!(uploads_are_empty(&state), "{name} must not be stored");
     }
 }
