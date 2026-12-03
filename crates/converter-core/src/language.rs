@@ -269,6 +269,17 @@ pub fn analyze_book_file_with_profile(
     Ok((analysis, profile))
 }
 
+#[cfg(test)]
+thread_local! {
+    static BOOK_ANALYSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Book analyses run on the calling thread, for tests that bound them per source.
+#[cfg(test)]
+pub(crate) fn book_analyses_on_this_thread() -> usize {
+    BOOK_ANALYSES.with(std::cell::Cell::get)
+}
+
 /// Expand evenly distributed samples instead of repeatedly testing the opening.
 /// Unknown content is never turned into a definite language by its metadata alone.
 pub fn analyze_book<'a>(
@@ -276,6 +287,8 @@ pub fn analyze_book<'a>(
     declared: Option<&str>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<BookLanguageAnalysis, ()> {
+    #[cfg(test)]
+    BOOK_ANALYSES.with(|analyses| analyses.set(analyses.get() + 1));
     let mut candidates = Vec::new();
     for text in texts {
         if cancelled() {

@@ -392,6 +392,10 @@ fn metadata_from_book(book: &Book) -> EmbeddedBookMetadata {
 }
 
 #[cfg(test)]
+#[path = "embedded_source_tests.rs"]
+mod source_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::paths::resolve_paths_from;

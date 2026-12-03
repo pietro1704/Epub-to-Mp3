@@ -35,6 +35,22 @@ pub fn parse_book_source_with_cancel(
     parse_source_with_layout(path, source, false, cancelled)
 }
 
+#[cfg(test)]
+thread_local! {
+    static SOURCE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Books parsed on the calling thread, for tests that bound parses per request.
+#[cfg(test)]
+pub(crate) fn source_parses_on_this_thread() -> usize {
+    SOURCE_PARSES.with(std::cell::Cell::get)
+}
+
+fn count_source_parse() {
+    #[cfg(test)]
+    SOURCE_PARSES.with(|parses| parses.set(parses.get() + 1));
+}
+
 /// `chapter_per_file` keeps one chapter per EPUB file; PDFs are unaffected.
 pub(crate) fn parse_source_with_layout(
     path: &Path,
@@ -42,6 +58,7 @@ pub(crate) fn parse_source_with_layout(
     chapter_per_file: bool,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Book, BookInputError> {
+    count_source_parse();
     let mut book = if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
@@ -191,6 +208,7 @@ pub(crate) fn parse_reader_with_layout<R: std::io::Read + std::io::Seek>(
     reader: R,
     chapter_per_file: bool,
 ) -> Result<Book, BookInputError> {
+    count_source_parse();
     let mut book = if is_pdf(path) {
         let source = read_pdf_source(reader)?;
         let ocr = recognised_pages(path)?;
