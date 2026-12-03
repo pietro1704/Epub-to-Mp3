@@ -61,13 +61,17 @@ final class NowPlayingPublication {
         // available. Falling back to the book title keeps older backend
         // snapshots useful without emitting an empty artist field.
         info[MPMediaItemPropertyArtist] = state.content.job?.bookAuthor ?? bookTitle
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = state.clock.positionSeconds
-        info[MPMediaItemPropertyPlaybackDuration] = state.clock.durationSeconds > 0 ? state.clock.durationSeconds : 0
-        // Rate = 0 when paused; actual rate when playing. The system uses
-        // this to animate the scrubber in real time on the lock screen.
-        info[MPNowPlayingInfoPropertyPlaybackRate] = state.content.isPlaying ? state.content.rate.rawValue : 0.0
-        // Default rate tells the lock-screen widget what "1x" means so
-        // the rate indicator renders correctly at non-standard speeds.
+        // The lock screen shows elapsed and remaining time as `duration - elapsed`
+        // and extrapolates the bar at PlaybackRate. Publish the speed-adjusted
+        // timeline (the same clock the app and widget show, see
+        // `PlaybackChapterQueue.rateAdjustedDuration`) and let it advance at wall
+        // pace: rate 1 while playing, 0 when paused. Publishing audio seconds with
+        // the speed as rate would leave the remaining time at the old duration.
+        // A speed change republishes through `setRate` (player menus, the remote
+        // change-rate command and the macOS settings binding all end there).
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = state.playbackPositionSeconds
+        info[MPMediaItemPropertyPlaybackDuration] = state.playbackDurationSeconds
+        info[MPNowPlayingInfoPropertyPlaybackRate] = state.content.isPlaying ? 1.0 : 0.0
         info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = Float(1.0)
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
 
