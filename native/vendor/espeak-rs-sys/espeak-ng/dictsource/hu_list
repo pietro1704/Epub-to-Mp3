@@ -389,6 +389,42 @@ elején	$alt $unstressend
 folyamán	$alt
 úton	$alt
 lts	$alt
+reggelén $alt3
+legkínosabb $alt3
+legyen $alt3
+hétfőtől $alt3
+keddtől $alt3
+szerdától $alt3
+csütörtöktől $alt3
+péntektől $alt3
+szombattól $alt3
+vasárnaptól $alt3
+alkalmából $alt3
+alkalmával $alt3
+reggeltől $alt3
+reggelig $alt3
+reggelétől $alt3
+reggeléig $alt3
+késő $alt3
+mérlege $alt3
+előestéjén $alt3
+sorozatban $alt3
+éjszakája $alt3
+hajnalán $alt3
+hajnalát $alt3
+sorsáról	$alt3
+hivatalos	$alt3
+szellemiségében	$alt3
+szellemiségégbe	$alt3
+szellemiségével	$alt3
+éjfélkor	$alt3
+akárcsak	$alt3
+szintén	$alt3
+ami	$alt3
+éppen	$alt3
+nagypéntek	$alt3
+presztízsharc $alt3
+
 // accent names
 _lig	ligAtu:R2A
 _acu	e:lES
@@ -572,7 +608,8 @@ mögé	$unstressend
 
 kívül	$unstressend
 után	$unstressend $alt3    // after
-
+történetében $alt3
+várhat	$alt3
 alól	$unstressend
 alá	$unstressend
 alatt	$unstressend    // below
@@ -748,7 +785,7 @@ nap	$unstressend
 név	$unstressend
 lány	$unstressend
 lányt	$unstressend
-vár	$unstressend
+vár	$alt3 $unstressend
 várt	$unstressend
 ért	$unstressend
 ér	$unstressend
@@ -760,7 +797,7 @@ baj	$unstressend
 csak	$unstressend
 vált	$unstressend
 jut	$unstressend
-legyen	$unstressend
+legyen	$unstressend $alt3
 azt	$unstressend
 ezt	$unstressend
 út	$alt $unstressend
@@ -1035,6 +1072,8 @@ repült	$unstressend
 gyújt	$unstressend
 hajt	$unstressend
 köp	$unstressend
+(nem azt látni)	$unstressend
+(azt látni)	$unstressend
 látni	$unstressend
 sült	$unstressend
 roncs	$unstressend
@@ -1161,7 +1200,8 @@ vizsgált	$unstressend
 javult	$unstressend
 része	$unstressend
 írni	$unstressend
-téren	$unstressend
+téren	$alt3 $unstressend
+térre $alt3 $unstressend
 terén	$unstressend
 menni	$unstressend
 fogja	$unstressend
@@ -1336,7 +1376,7 @@ célok	$unstressend
 növelése	$unstressend
 oldal	$unstressend
 cégek	$unstressend
-fontos	$unstressend
+fontos	$unstressend $alt3
 halasztott	$unstressend
 érdekében	$unstressend
 érdek	$unstressend
@@ -1899,7 +1939,7 @@ felülvizsgált	$unstressend
 készülékkel	$unstressend
 országban	$unstressend
 állítását	$unstressend
-közötti	$unstressend
+közötti	$alt3 $unstressend
 keres	$unstressend
 megye	$unstressend
 alattiak	$unstressend
@@ -2746,7 +2786,6 @@ gyötörte	$unstressend
 ismerve	$unstressend
 fognia	$unstressend
 (mint azt látni)	$unstressend
-(azt látni)	$unstressend
 fontosak	$unstressend
 futni	$unstressend
 például	$unstressend $alt3
@@ -4766,7 +4805,7 @@ azután	$unstressend
 vitába	$unstressend
 múltról	$unstressend
 munkahely	$unstressend
-pedig	$unstressend
+pedig	$unstressend $alt3
 vitában	$unstressend
 (ki kell mondani) ki_||kEl:_||mondAni	$unstressend
 (lehet venni) lEhEt_'||vEn:i	$unstressend
@@ -4906,7 +4945,9 @@ bankja	$unstressend
 banknak	$unstressend
 kérdését	$unstressend
 várják	$unstressend
-történetében	$unstressend
+történetében	$alt3 $unstressend
+hajnaláig	$alt3 $unstressend
+továbbra	$alt3
 kormánynak	$unstressend
 legfeltűnőbb	$unstressend
 körülmény	$unstressend
@@ -5379,8 +5420,8 @@ _…	pontpontpont
 
 _•	liStAjEl
 _|	fyg:Y:lEgESvonAl
-_>	nAJob
-_<	kiSSEb
+_>	nAJob:
+_<	kiSSEb:
 _¤	pe:nznEmjEl
 ®	bEjEJzEt:
 ™	ve:djEJ
@@ -5408,7 +5449,7 @@ _′	ApostR2o:f
 _″	duplA|ApostR2o:f
 ©	tsopiR2ight-jEl
 °	fok
-−	minus
+−	m'inus
 ±	plusminus
 µ	my:
 ¼	nEJEd

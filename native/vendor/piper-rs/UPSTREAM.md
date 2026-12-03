@@ -50,3 +50,11 @@ codepoints that form a cluster before lookup, longest match first, as
 `libpiper` and Python Piper 1.5 do (OHF-Voice/piper1-gpl `libpiper/src/piper.cpp`).
 Voices without `vowel_clusters` keep per-codepoint lookup unchanged. Sentence
 marks take the same tokens, so durations stay aligned with the input ids.
+
+Local change: `create_marked` splits the phoneme sequence after punctuation phonemes
+(`src/pauses.rs`, like the `phoneme_silence` of Piper's C++ runtime), synthesizes each piece
+and inserts digital silence between them: 150 ms after `, ; :` and 300 ms after `. ! ? …`
+that has more speech after it, never after the final piece. The punctuation phonemes stay in
+the stream, so the model keeps its question/exclamation intonation. Silence lengths are whole
+model frames, and sentence marks count the inserted silence as its own duration entry.
+`Piper::with_punctuation_pauses` overrides the defaults.

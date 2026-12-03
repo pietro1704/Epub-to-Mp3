@@ -1,3 +1,31 @@
+# Vendored eSpeak NG snapshot
+
+`espeak-ng/` is upstream espeak-ng commit
+`724808c5a83f9ef95fdd0db886ba7ba537ff224a` (2026-04-03), the commit Piper 1.5
+(`OHF-Voice/piper1-gpl` `CMakeLists.txt`) builds against. Voices trained with
+Piper 1.5 learned this snapshot's phoneme output (for example the retrained
+`pt_BR-faber-medium`), so the runtime must phonemize with the same data.
+The previous snapshot was `d7b26b545cef4b1e7cac8923af2e560cbd7c93e2`
+(2024-12-16, via `espeak-rs-sys` 0.2.0).
+
+Local changes on top of upstream, all build-only:
+
+- `cmake/deps.cmake`: `ESPEAK_USE_BUNDLED_SONIC` and the offline Sonic copy in
+  `src/sonic/` replace the `FetchContent` Git download.
+- `CMakeLists.txt`: `ENABLE_TESTS` defaults to off; upstream `tests/` is not vendored.
+- `src/CMakeLists.txt`: no `espeak-ng-bin` install on iOS.
+- `src/include/compat/{endian,getopt,unistd}.h`: MSVC-safe `__has_include_next`
+  (upstream 021e465) and Apple/Android `le16toh`/`le32toh`.
+- `src/libespeak-ng/spect.c`: includes the compat `endian.h`.
+- `src/libespeak-ng/speech.h`: 1024-byte data path on non-Linux POSIX
+  (app container paths exceed 160).
+- `src/include/espeak/speak_lib.h`: regular file instead of upstream's symlink.
+- The clause bridge below.
+
+Omitted upstream paths: `tests/`, `src/windows/`, `docs/`, `android/`,
+`emscripten/`, `fastlane/`, `tools/`, `data/`, `dictsource/extra`, autotools files
+and the agent instruction file.
+
 # Vendored eSpeak clause bridge
 
 The local `piper_phonemes.c`/`piper_phonemes.h` compatibility bridge exposes

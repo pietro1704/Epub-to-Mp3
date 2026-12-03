@@ -46,10 +46,14 @@ Structural pauses are explicit segments of digital silence appended by the Rust 
 (`worker/heading_pauses.rs`) to the segment that ends the structural unit, never part of
 the reader's text axis. Approved by Pietro (2026-11-23), totals measured with
 `ffmpeg silencedetect` (`scripts/verify_narration_pauses.rb`): a paragraph boundary is
-0.45 s with Piper and 0.55 s with the system voice (the explicit silence is the
-difference to the voice's natural gap, 0.14 s / 0.30 s); a heading keeps 0.8 s; the end
-of a chapter is 1.0 s; sentences keep the voice's own pacing. Each paragraph is its own
-segment. The policy is part of the cache identity (`narration-pause-v1`), so audio made
+0.8 s with Piper and 0.9 s with the system voice (the explicit silence is the
+difference to the voice's natural gap, 0.14 s / 0.30 s); a heading gets 1.0 s of explicit
+silence; the end of a chapter is 1.4 s (raised on 2026-12-02 after a listening test asked
+for more emphasis). Inside a paragraph Piper itself inserts digital
+silence after punctuation (150 ms after `, ; :`, 300 ms after `. ! ? …`; see
+`docs/piper-phonemization.md`); system voices keep their engine's own pauses. Each
+paragraph is its own segment. The policy is part of the cache identity
+(`narration-pause-v2`, `piper-punctuation-pauses-v1-150-300`), so audio made
 without it is never reused. A narrated footnote gets 0.5 s (total) before its start marker
 and after its end marker (see "Footnote narration").
 

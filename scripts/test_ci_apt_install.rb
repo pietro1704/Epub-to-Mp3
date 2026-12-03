@@ -11,7 +11,7 @@ class CiAptInstallTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   SCRIPT = File.join(ROOT, 'scripts/ci_apt_install.sh')
   CALLERS = {
-    'ci.yml' => 'espeak-ng-data', 'cli-faber-golden.yml' => 'ffmpeg', 'faber-integration.yml' => 'clang',
+    'cli-faber-golden.yml' => 'ffmpeg', 'faber-integration.yml' => 'clang',
     'linux-gui-artifact.yml' => 'libgtk-3-dev', 'native-fallback.yml' => 'espeak-ng ffmpeg',
     'flutter-rust-faber.yml' => 'ffmpeg', 'codeql.yml' => 'clang libclang-dev'
   }.freeze
