@@ -38,13 +38,23 @@ class NarrationPolicyTest < ApplicationSystemTestCase
     assert_empty page.evaluate_script("performance.getEntriesByType('resource').filter(e => e.name.includes('huggingface.co'))")
   end
 
+  test "there is no low-quality voices option in the Models section or the downloads" do
+    skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
+    visit root_path
+    assert_runtime_ready
+    find("summary", text: "Models").click
+    find("summary", text: "Model downloads").click
+    assert_no_field "Show low-quality models"
+    assert_no_selector "[data-models-target=includeLow], [data-model-install-target=includeLow]", visible: :all
+  end
+
   test "starting another conversion restores the saved voice independently of the download target" do
     skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
     visit root_path
     assert_runtime_ready
     assert_select "Primary voice", selected: "Faber medium"
     find("summary", text: "Model downloads").click
-    assert_unchecked_field "Show low-quality models"
+    assert_no_field "Show low-quality models"
     assert_select "Model to download", selected: "Faber medium"
     uncheck "Use preferences"
     select "pt_BR-cadu-medium", from: "Voice for this conversion"

@@ -5,7 +5,7 @@ import XCTest
 
 /// MAC-MODELS-BY-LANGUAGE: the iPhone 16e is the base. Its Models root shows the narration options as
 /// switches with their description under the title, in the order automatic system voice, online voices,
-/// footnotes, low-quality voices, then a "Languages" row with a globe and a disclosure chevron; every
+/// footnotes, then a "Languages" row with a globe and a disclosure chevron; every
 /// language in the language list opens with a chevron too. The Mac mirrors that content and order.
 @MainActor
 final class MacModelsLike16eTests: XCTestCase {
@@ -41,8 +41,8 @@ final class MacModelsLike16eTests: XCTestCase {
 
         let options = [("settings.tts.automaticSystemFallback", "settings.automaticSystemFallbackDescription"),
                        ("settings.tts.onlineConsent", "settings.onlineFallbackDescription"),
-                       ("settings.tts.footnoteNarration", "settings.footnoteNarrationDescription"),
-                       ("models.showLowQuality", "models.showLowQualityDescription")]
+                       ("settings.tts.footnoteNarration", "settings.footnoteNarrationDescription")]
+        XCTAssertNil(visible(controller.view, identifier: "models.showLowQuality"), "No Low-quality voices option")
         var tops: [CGFloat] = []
         for (identifier, descriptionKey) in options {
             let control = try XCTUnwrap(visible(controller.view, identifier: identifier), identifier)

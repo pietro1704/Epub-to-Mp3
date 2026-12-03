@@ -70,6 +70,22 @@ final class ModelsRootViewTests: XCTestCase {
         UIView.performWithoutAnimation { controller.tableView(table, didSelectRowAt: first) }
         try await waitUntil { navigation.viewControllers.count == 2 }
     }
+    func testTheRootHasNoLowQualityVoicesToggle() async throws {
+        let (settings, defaults, suite) = try makeLoadedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let controller = ModelsScreenController(settings: settings, source: ModelsByLanguageModelTests.FakeSource(),
+            termsAcceptance: SpeechModelTermsAcceptanceStore(defaults: defaults), focusLanguage: "fr",
+            bookLanguages: { ["fr"] })
+        controller.loadViewIfNeeded()
+        let table = try XCTUnwrap(controller.tableView)
+        let count = controller.tableView(table, numberOfRowsInSection: 0)
+        let identifiers = (0..<count).map {
+            controller.tableView(table, cellForRowAt: IndexPath(row: $0, section: 0)).accessibilityIdentifier
+        }
+        XCTAssertFalse(identifiers.contains("models.showLowQuality"), "No Low-quality voices option")
+        XCTAssertEqual(count, 5, "Automatic system voice, online voices, footnotes, silence trim, Languages")
+        XCTAssertEqual(identifiers.last, "models.languages")
+    }
 #else
     func testTheRootListsALanguageRowPerLanguageAndNoVoiceModels() async throws {
         let (settings, defaults, suite) = try makeLoadedDefaults()
@@ -87,6 +103,8 @@ final class ModelsRootViewTests: XCTestCase {
         }
         try await waitUntil { identifiers().first == "models.language.fr" }
         XCTAssertFalse(identifiers().contains { $0.hasPrefix("models.row.") })
+        XCTAssertNil(descendants(controller.view).first { $0.accessibilityIdentifier() == "models.showLowQuality" },
+                     "No Low-quality voices option")
         controller.view.layoutSubtreeIfNeeded()
         if let rep = controller.view.bitmapImageRepForCachingDisplay(in: controller.view.bounds) {
             controller.view.cacheDisplay(in: controller.view.bounds, to: rep)
