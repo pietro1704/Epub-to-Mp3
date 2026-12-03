@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadConverterRuntime, loadTtsCatalog } from "runtime/converter_runtime"
+import { describeProgress } from "runtime/download_progress"
 import { installedModel, installModel, removeModel } from "runtime/model_installation"
 import { bookFocus, canRemove, focusFirst, isConfigured, languageOrder, modelSections, relevantSections } from "runtime/models_by_language"
 import { bookQueue } from "runtime/workspace_store"
@@ -8,7 +9,7 @@ import { isRoboticVoice } from "runtime/native_speech"
 
 /** Voices grouped by book language, with one default voice per language. */
 export default class extends Controller {
-  static targets = [ "focus", "all", "includeLow", "status" ]
+  static targets = [ "focus", "all", "includeLow", "status", "bar" ]
   static values = { strings: Object }
 
   async connect() {
@@ -139,7 +140,16 @@ export default class extends Controller {
       if (row.availability === "downloadable") {
         this.installing = true
         this.statusTarget.textContent = this.stringsValue.installing
-        await installModel(row.model.id)
+        this.barTarget.hidden = false
+        this.barTarget.value = 0
+        try {
+          await installModel(row.model.id, progress => {
+            this.barTarget.value = progress.fraction
+            this.statusTarget.textContent = describeProgress(progress, {
+              progress: this.stringsValue.installingProgress, measuring: this.stringsValue.installingMeasuring,
+            })
+          })
+        } finally { this.barTarget.hidden = true }
         this.statusTarget.textContent = this.stringsValue.installed
         this.dispatch("installed")
       } else {

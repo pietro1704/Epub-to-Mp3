@@ -1,10 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
+import { describeProgress } from "runtime/download_progress"
 import { installedModel, installModel } from "runtime/model_installation"
 import { browserDownloadSelections, languageOptions } from "runtime/tts_catalog"
 
 export default class extends Controller {
-  static targets = [ "button", "status", "model", "includeLow" ]
+  static targets = [ "button", "status", "model", "includeLow", "bar" ]
   static values = { strings: Object }
 
   connect() {
@@ -74,7 +75,7 @@ export default class extends Controller {
     this.buttonTarget.disabled = true
     this.show("installing")
     try {
-      await installModel(modelId)
+      await installModel(modelId, progress => this.showProgress(progress))
       if (this.lifecycle) this.dispatch("installed")
       if (this.lifecycle && this.modelTarget.value === modelId) this.show("installed")
     } catch (error) {
@@ -93,7 +94,16 @@ export default class extends Controller {
     return String(error.message ?? error)
   }
 
+  showProgress(progress) {
+    this.barTarget.hidden = false
+    this.barTarget.value = progress.fraction
+    this.statusTarget.textContent = describeProgress(progress, {
+      progress: this.stringsValue.installingProgress, measuring: this.stringsValue.installingMeasuring,
+    })
+  }
+
   show(state, error) {
+    this.barTarget.hidden = state !== "installing"
     this.element.dataset.installState = state
     this.statusTarget.textContent = error ?? this.stringsValue[state] ?? ""
   }

@@ -14,6 +14,8 @@ en:
       listeningOnly: "Listening only"
       unavailable: "Unavailable in this browser"
       installing: "Downloading…"
+      installingProgress: "Downloading… {percent}% · {speed}/s · {eta} left"
+      installingMeasuring: "Downloading… {percent}%"
       installed: "Installed"
       remove: "Remove"
       removeTitle: "Remove {model}?"
