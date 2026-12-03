@@ -117,6 +117,8 @@ pub(super) fn native_audio_info(path: &Path) -> Result<Option<NativeAudioInfo>, 
 fn decode_native_audio(
     source: Box<dyn symphonia::core::io::MediaSource>,
 ) -> Result<Option<NativeAudioInfo>, AudioError> {
+    #[cfg(test)]
+    crate::pcm::note_audio_decode();
     use symphonia::core::{
         codecs::DecoderOptions,
         errors::Error,

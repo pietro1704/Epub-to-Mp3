@@ -262,6 +262,8 @@ pub fn validate_mp3(bytes: &[u8]) -> Result<(), String> {
 }
 
 pub fn mp3_duration_seconds(bytes: &[u8]) -> Result<f64, String> {
+    #[cfg(test)]
+    note_audio_decode();
     let mut decoder = rusty_mp3::Mp3Decoder::new();
     decoder.push(bytes);
     decoder.flush();
@@ -351,6 +353,22 @@ pub(crate) fn trim_edge_trailing_silence(bytes: &mut Vec<u8>) {
     if let Some((end, _)) = frames.into_iter().find(|(_, count)| *count >= keep) {
         bytes.truncate(end);
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static AUDIO_DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts full audio decodes on this thread, so tests can pin how often audio is decoded.
+#[cfg(test)]
+pub(crate) fn note_audio_decode() {
+    AUDIO_DECODES.with(|count| count.set(count.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn audio_decodes() -> usize {
+    AUDIO_DECODES.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

@@ -191,4 +191,37 @@ mod tests {
         assert!(cache.load("../foreign").is_none());
         assert!(cache.store(&key, b"not audio", &[]).is_err());
     }
+
+    #[test]
+    fn a_new_segment_decodes_at_most_once_and_a_digest_verified_hit_never() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = SegmentAudioCache::new(root.path());
+        let key = "b".repeat(64);
+        let pcm: Vec<u8> = (0..16_000)
+            .flat_map(|index| (((index as f32 * 0.05).sin() * 8000.0) as i16).to_le_bytes())
+            .collect();
+        let before = crate::pcm::audio_decodes();
+        let mut sink = crate::tts_session::AudioSink::new(
+            AudioFormat::Pcm16 {
+                sample_rate: 16_000,
+                channels: 1,
+            },
+            MAX_SEGMENT_BYTES,
+        );
+        sink.write(&pcm).unwrap();
+        let (audio, _) = sink.into_marked_mp3().unwrap();
+        cache.store(&key, &audio, &[]).unwrap();
+        let decodes = crate::pcm::audio_decodes() - before;
+        assert!(
+            decodes <= 1,
+            "a new segment was fully decoded {decodes} times between encode and cache store"
+        );
+        let before = crate::pcm::audio_decodes();
+        assert!(SegmentAudioCache::new(root.path()).load(&key).is_some());
+        assert_eq!(
+            crate::pcm::audio_decodes() - before,
+            0,
+            "a cache hit whose digest matches its receipt needs no decode"
+        );
+    }
 }
