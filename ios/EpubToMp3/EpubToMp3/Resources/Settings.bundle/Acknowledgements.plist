@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>StringsTable</key>
+	<string>Acknowledgements</string>
+	<key>Title</key>
+	<string>Acknowledgements</string>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>EpubToMp3</string>
+			<key>FooterText</key>
+			<string>The EpubToMp3 source code is MIT licensed. This app bundles eSpeak NG, which is licensed under the GNU General Public License, version 3 or (at your option) any later version, so the app binary is distributed under GPL-3.0-or-later. Corresponding source code: https://github.com/pietro1704/Epub-to-Mp3</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>GNU General Public License v3.0</string>
+			<key>FooterText</key>
+			<string>Full license text: https://www.gnu.org/licenses/gpl-3.0.txt</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>eSpeak NG</string>
+			<key>FooterText</key>
+			<string>Copyright the eSpeak NG authors. GPL-3.0-or-later. https://github.com/espeak-ng/espeak-ng</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Other third-party software</string>
+			<key>FooterText</key>
+			<string>Rust crates, Piper voice models and other components are listed with their licenses in native/THIRD_PARTY_NOTICES.md and in the Third-party notices release artifact of the source repository.</string>
+		</dict>
+	</array>
+</dict>
+</plist>
