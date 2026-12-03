@@ -134,6 +134,11 @@ final class ModelsByLanguageModelTests: XCTestCase {
 
     private func settle() async { for _ in 0..<20 { await Task.yield() } }
 
+    /// Waits for an event the watcher task applies; a fixed number of yields is not enough on a loaded runner.
+    private func eventually(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
     /// Holds the Portuguese snapshot back, like a cold scan of a long catalogue.
     final class GatedSource: FakeSource, @unchecked Sendable {
         private let gate = AsyncStream<Void>.makeStream()
@@ -238,12 +243,12 @@ final class ModelsByLanguageModelTests: XCTestCase {
         XCTAssertEqual(source.installs.map(\.model), ["pt_BR-cadu-medium"])
         XCTAssertEqual(model.progress[cadu.id], 0)
         source.emit("pt_BR-cadu-medium", .downloading, done: 40)
-        await settle()
+        await eventually { model.progress[cadu.id] == 0.4 }
         XCTAssertEqual(model.progress[cadu.id] ?? -1, 0.4, accuracy: 0.001)
         await model.download(cadu, in: "pt")
         XCTAssertEqual(source.installs.count, 1, "A second tap while downloading is ignored.")
         source.emit("pt_BR-cadu-medium", .completed, done: 100, markInstalled: true)
-        await settle()
+        await eventually { model.progress[cadu.id] == nil && model.state.sections[0].rows.first { $0.id == cadu.id }?.availability == .ready }
         XCTAssertNil(model.progress[cadu.id])
         let refreshed = try XCTUnwrap(model.state.sections[0].rows.first { $0.id == cadu.id })
         XCTAssertEqual(refreshed.availability, .ready)
