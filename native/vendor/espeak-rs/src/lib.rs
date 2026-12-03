@@ -227,9 +227,14 @@ pub fn text_to_phonemes(
             let source = line.get(clause_start..clause_end).unwrap_or_default();
             let rest = line.get(clause_end..).unwrap_or_default();
             clause_start = clause_end;
-            // "Sr." before a name is a full stop eSpeak reports as a sentence end.
+            // "Sr." before a name is a full stop eSpeak reports as a sentence end. The clause
+            // starts one character late (eSpeak reads ahead), so the word before the full stop
+            // is read from the whole line, not from this clause alone.
             if terminator & 0x000f_ffff == clause::PERIOD
-                && abbreviation::continues_after_full_stop(source, rest)
+                && abbreviation::continues_after_full_stop(
+                    line.get(..clause_end).unwrap_or(source),
+                    rest,
+                )
             {
                 current.push(' ');
                 continue;
@@ -337,6 +342,17 @@ mod tests {
                 "`{word}` missing from {phonemes:?}"
             );
         }
+        Ok(())
+    }
+
+    /// eSpeak reads one character past each clause, so after a comma or an earlier
+    /// sentence the abbreviation itself is split between two clauses ("D" | "r. P").
+    #[test]
+    fn abbreviation_after_a_comma_or_a_sentence_does_not_end_the_sentence() -> ESpeakResult<()> {
+        let one = text_to_phonemes("Ontem, Dr. Pedro chegou.", "pt-br", None)?;
+        assert_eq!(one.len(), 1, "{one:?}");
+        let two = text_to_phonemes("Dra. Ana saiu. Prof. Lima ficou.", "pt-br", None)?;
+        assert_eq!(two.len(), 2, "{two:?}");
         Ok(())
     }
 
