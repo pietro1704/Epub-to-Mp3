@@ -1,6 +1,13 @@
 use std::ffi::c_char;
 
 mod ffi_boundary;
+
+/// The punctuation-silence planner is self-contained; compiling it here runs its unit tests
+/// with the workspace (the vendored `piper-rs` package is not a workspace member).
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../vendor/piper-rs/src/pauses.rs"]
+mod punctuation_pauses;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

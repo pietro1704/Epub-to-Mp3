@@ -107,3 +107,14 @@ fn long_unpunctuated_text_and_wrapped_lines_never_gain_punctuation() {
         .join(" ");
     assert!(!phonemes.contains(['.', ',', '?', '!', ':', ';']), "{phonemes:?}");
 }
+
+/// eSpeak ends a clause that fills its buffer (about 725 bytes) with no punctuation at all.
+/// That is not a pause: the words on both sides must stay separate phoneme words.
+#[test]
+fn a_clause_cut_by_the_buffer_keeps_its_word_separator() {
+    let text = "keeper walked slowly ".repeat(60);
+    let sentences = text_to_phonemes(&text, "en-US", None).unwrap();
+    let phonemes = sentences.join(" ");
+    assert!(!phonemes.contains(['.', ',', '?', '!', ':', ';']), "{phonemes:?}");
+    assert_eq!(phonemes.split_whitespace().count(), 180, "{phonemes:?}");
+}
