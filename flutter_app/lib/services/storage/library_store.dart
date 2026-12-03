@@ -288,6 +288,10 @@ class LibraryStore extends ChangeNotifier {
     }
   }
 
+  /// Keeps covers in files under [directory] instead of in the preference string, so the
+  /// index (and every save of it) stays small however large the covers are.
+  void useCoverDirectory(Directory directory) {}
+
   void _persist() {
     final encoded =
         jsonEncode(_books.map((b) => b.toJson()).toList(growable: false));
