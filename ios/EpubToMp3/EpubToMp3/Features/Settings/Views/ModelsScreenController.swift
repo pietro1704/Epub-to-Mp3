@@ -182,7 +182,7 @@ final class ModelsScreenController: UITableViewController {
     private func subtitle(for row: ModelsByLanguageViewState.Row) -> String {
         var parts = [qualityTitle(row.detail)].compactMap { $0 }
         if let value = model.progress[row.id] {
-            parts.append(L10n.string("models.downloading", Int((value * 100).rounded())))
+            parts.append(model.downloadStatus[row.id] ?? L10n.string("models.downloading", Int((value * 100).rounded())))
         } else if let failure = model.failures[row.id] {
             parts.append(failure)
         } else {

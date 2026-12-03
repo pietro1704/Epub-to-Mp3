@@ -327,7 +327,7 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         var parts: [String] = []
         if !row.detail.isEmpty, row.detail != "unspecified" { parts.append(L10n.string("settings.modelQuality.\(row.detail)")) }
         if let value = model.progress[row.id] {
-            parts.append(L10n.string("models.downloading", Int((value * 100).rounded())))
+            parts.append(model.downloadStatus[row.id] ?? L10n.string("models.downloading", Int((value * 100).rounded())))
         } else if let failure = model.failures[row.id] {
             parts.append(failure)
         } else {
