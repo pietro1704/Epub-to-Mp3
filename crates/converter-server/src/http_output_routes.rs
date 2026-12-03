@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::Json;
-use converter_core::epub::parse_epub;
+use converter_core::book_input::{parse_book_source_with_cancel, read_book_source};
 use converter_core::worker::OutputManifest;
 use std::path::Path;
 use std::path::PathBuf;
@@ -102,8 +102,10 @@ pub(super) async fn fulltext(
     };
     // Parsing a whole book is blocking work; keep it off the async runtime.
     let parsed = tokio::task::spawn_blocking(move || {
-        let file = std::fs::File::open(input).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        parse_epub(std::io::BufReader::new(file)).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)
+        // The same format-aware entry the worker uses, so a PDF job has text too.
+        let source = read_book_source(&input).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        parse_book_source_with_cancel(&input, &source, &|| false)
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)
     })
     .await;
     let book = match parsed {
