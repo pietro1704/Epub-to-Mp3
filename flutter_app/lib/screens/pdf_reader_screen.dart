@@ -328,6 +328,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   int? _narratedPage;
   int? _lastNarrationPairRequest;
 
+  /// The listening the reader asked for and its audio has not reached yet: the page it starts on
+  /// and the page shown when it was asked.
+  ({int narrated, int shown})? _askedListening;
+
   @override
   void initState() {
     super.initState();
@@ -386,6 +390,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       _controller.invalidate();
     }
     if (page == null) return;
+    final asked = _askedListening;
+    if (asked != null && page == asked.narrated) {
+      // The listening the reader asked for has arrived: it is followed, whatever page was
+      // turned before it. A page turned since the request still stays.
+      _askedListening = null;
+      if (_page == asked.shown) {
+        _pairing.resume();
+        _narratedPage = null;
+      }
+    }
     // Off the page that was narrated: the reader turned it, and stays there.
     if (_narratedPage != null && _page - 1 != _narratedPage) {
       _pairing.suspendAfterManualTurn();
@@ -628,6 +642,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   /// Starts listening and, once per reader, says how many pages the narration leaves out.
   Future<void> _listenAt(ReaderListeningPosition position) async {
     final skipped = _narration?.skippedPages ?? 0;
+    final starts = _narration?.pageAt(
+      chapterPosition: position.chapterIndex,
+      scalarOffset: position.textOffset,
+    );
+    _askedListening = starts == null ? null : (narrated: starts, shown: _page);
     await widget.onListenFrom?.call(position);
     if (!mounted || _skippedAnnounced || skipped == 0) return;
     _skippedAnnounced = true;
