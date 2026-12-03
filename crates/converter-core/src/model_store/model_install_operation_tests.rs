@@ -508,12 +508,12 @@ fn download_progress_reports_smoothed_speed_and_eta() {
         .unwrap();
     assert_eq!(event.bytes_per_second, Some(1_000_000.0));
 
-    // 2.9 MB in the next 1.9 s after the 1.1 s sample: instantaneous 1.526 MB/s is
+    // 3 MB since the last accepted sample, 2 s earlier: instantaneous 1.5 MB/s is
     // averaged with the previous estimate.
     let event = operation
         .record_download_progress_at(0, 4_000_000, Duration::from_secs(3))
         .unwrap();
-    let inst = 2_900_000.0 / 1.9;
+    let inst = 3_000_000.0 / 2.0;
     let expected = 0.5 * inst + 0.5 * 1_000_000.0;
     assert!((event.bytes_per_second.unwrap() - expected).abs() < 1.0);
     assert!(
