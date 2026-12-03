@@ -68,6 +68,7 @@ pub(super) unsafe fn convert_job_json(
         piper_runtime_register_unavailable();
     }
     let queued_audio = options.audio_chunks.clone();
+    let audio_space = options.audio_space.clone().unwrap_or_default();
     let pronunciation = options.pronunciation.clone();
     let language_overrides = options.language_overrides.clone();
     let control = if let Some(predecessor) = options.recovery_job_id.as_deref() {
@@ -200,13 +201,20 @@ pub(super) unsafe fn convert_job_json(
                 let _ = std::fs::remove_file(&path);
                 return false;
             }
-            if queue.events.len() >= AUDIO_CHUNK_QUEUE_CAPACITY {
-                queue.error = Some("Streaming audio queue capacity exceeded".into());
-                if let Some(control) = queue_control.as_ref() {
-                    control.cancel();
+            // Backpressure: a consumer slower than synthesis (for example a burst of
+            // cached segments) holds the producer here instead of failing the job.
+            while queue.events.len() >= AUDIO_CHUNK_QUEUE_CAPACITY {
+                queue = match audio_space.wait_timeout(queue, std::time::Duration::from_millis(50)) {
+                    Ok((queue, _)) => queue,
+                    Err(_) => return false,
+                };
+                if queue_control
+                    .as_ref()
+                    .is_some_and(|control| control.cancellation_token().is_cancelled())
+                {
+                    let _ = std::fs::remove_file(&path);
+                    return false;
                 }
-                let _ = std::fs::remove_file(&path);
-                return false;
             }
             queue.events.push_back(
                 json!({"version":2,"generation":generation,"format":{"encoding":"mp3"},"chapterIndex":chapter_index,"chunkIndex":chunk_index,"path":path}),

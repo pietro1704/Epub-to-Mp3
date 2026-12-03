@@ -8,6 +8,8 @@ pub(super) struct EmbeddedConversionOptionsV1 {
     pub(super) pronunciation: converter_core::pronunciation::PronunciationDictionary,
     #[serde(skip)]
     pub(super) audio_chunks: Option<Arc<std::sync::Mutex<AudioChunkQueue>>>,
+    #[serde(skip)]
+    pub(super) audio_space: Option<Arc<std::sync::Condvar>>,
     pub(super) tts_policy_state: Option<converter_core::tts_preferences::SegmentPolicy>,
     pub(super) tts_preferences: Option<converter_core::tts_preferences::TtsPreferences>,
     pub(super) engine: Option<String>,

@@ -57,6 +57,8 @@ pub type ConverterPlatformTtsCallback = Option<
 pub struct ConverterJobControl {
     control: ConversionControl,
     audio_chunks: Arc<std::sync::Mutex<AudioChunkQueue>>,
+    /// Signalled when the consumer frees queue room; the producer blocks on it.
+    audio_space: Arc<std::sync::Condvar>,
 }
 
 #[derive(Default)]
