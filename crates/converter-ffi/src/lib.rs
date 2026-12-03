@@ -3,6 +3,7 @@
 //! Ownership contract:
 //! - `converter_session_open` returns an owned opaque handle, or null on error.
 //! - `converter_session_metadata_json` returns an owned UTF-8 string, or null on error.
+//! - `converter_session_structure_json` returns the chapter list without text, owned, or null.
 //! - `converter_session_free` and `converter_string_free` accept null and are no-ops.
 //! - `converter_last_error` returns an owned UTF-8 error string, or null when no error exists.
 //! - Every returned string must be released with `converter_string_free`.
