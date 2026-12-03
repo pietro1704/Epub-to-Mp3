@@ -84,7 +84,8 @@ module NativeJobHostFixture
              "FIXTURE_LIMITS" => JSON.generate(LIMITS), "FIXTURE_FLIGHT" => JSON.generate(FLIGHT), "FIXTURE_SAMPLES" => @samples,
              "FIXTURE_LEASE_RETRY" => nil, "FIXTURE_NICE" => nil, "FIXTURE_SAMPLE_DELAY" => nil, "FIXTURE_FAST_SAMPLES" => nil,
              FLIGHT_DIR_ENV => @flight, NativeJob::FD_ENV => nil, NativeJob::PATH_ENV => nil, NativeJob::WAIT_ENV => nil,
-             "MISE_TASK_NAME" => nil, "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil, "ImageOS" => nil }
+             "MISE_TASK_NAME" => nil, "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil, "ImageOS" => nil,
+             NativeJob::BUILD_JOBS_ENV => nil }
     # The session that runs this suite must not name itself in a fixture record.
     NativeJob::SESSION_KEYS.each_value { |key| @env[key] = nil }
     samples(IDLE)
