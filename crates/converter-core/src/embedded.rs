@@ -14,6 +14,10 @@ use std::{
 };
 use thiserror::Error;
 
+#[path = "embedded_book_structure.rs"]
+mod book_structure;
+pub use book_structure::{EmbeddedBookStructure, EmbeddedChapterStructure};
+
 /// Explicit options for an embedded conversion.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EmbeddedConversionOptions {
@@ -236,6 +240,11 @@ impl EmbeddedConversionSession {
     /// Chapters this session lists, without building its metadata.
     pub fn chapter_count(&self) -> usize {
         self.source.book().chapters.len()
+    }
+
+    /// Titles, depth and lengths of the listed chapters, without copying their text.
+    pub fn structure(&self) -> EmbeddedBookStructure {
+        book_structure::structure_from_book(self.source.book())
     }
 
     /// The parsed source, for a worker that converts this session's book.

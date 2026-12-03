@@ -82,3 +82,38 @@ pub unsafe extern "C" fn converter_session_metadata_json(
         },
     )
 }
+
+/// Returns the chapter list without chapter text as an owned UTF-8 JSON string, or null for an
+/// invalid handle: `{"title", "chapters": [{"index", "name", "sourcePath", "level",
+/// "textChars"}]}`. Its size follows the chapter count, not the book's text.
+#[no_mangle]
+pub unsafe extern "C" fn converter_session_structure_json(
+    handle: *const ConverterSession,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_session_structure_json",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            let session = match handle.as_ref() {
+                Some(handle) => handle,
+                None => return fail("invalid null session handle".to_owned()),
+            };
+            let structure = session.session.structure();
+            let value = json!({
+                "title": structure.title,
+                "chapters": structure.chapters.iter().map(|chapter| json!({
+                    "index": chapter.index,
+                    "name": chapter.name,
+                    "sourcePath": chapter.source_path,
+                    "level": chapter.level,
+                    "textChars": chapter.text_chars,
+                })).collect::<Vec<_>>(),
+            });
+            match CString::new(value.to_string()) {
+                Ok(value) => value.into_raw(),
+                Err(error) => fail(format!("structure contains an interior NUL byte: {error}")),
+            }
+        },
+    )
+}
