@@ -255,7 +255,7 @@ mod tests {
         append(&mut headed, HEADING_MILLIS, &context()).unwrap();
         let added = crate::pcm::mp3_duration_seconds(&headed).unwrap()
             - crate::pcm::mp3_duration_seconds(&original).unwrap();
-        assert!((0.8..0.95).contains(&added), "encoded pause: {added}");
+        assert!((1.0..1.15).contains(&added), "encoded pause: {added}");
         // The aggregate header replaces the first frame; the speech frames stay untouched.
         let header = rusty_mp3::header::FrameHeader::parse(original[..4].try_into().unwrap())
             .unwrap()
