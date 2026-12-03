@@ -5,7 +5,7 @@ colorFrom: blue
 colorTo: purple
 sdk: docker
 pinned: false
-license: mit
+license: gpl-3.0
 ---
 
 # EPUB to MP3 Converter
@@ -289,4 +289,13 @@ With a persistent mount, `/data/epub-to-mp3/` survives restarts of a `converter-
 
 ## License
 
-MIT
+The source code written for this project is MIT licensed (see [`LICENSE`](LICENSE)).
+
+Binaries that embed eSpeak NG (the Piper runtime in the iOS, macOS, Linux, Windows
+and Android apps, the CLI and server, and the web client's `piper_phonemize.wasm`)
+are combined works and are distributed under the GNU General Public License,
+version 3 or later ([text](native/licenses/espeak-ng-GPL-3.0.txt)). The source for
+any such binary is this repository at the release tag, plus the vendored eSpeak NG
+tree described in [`native/THIRD_PARTY_NOTICES.md`](native/THIRD_PARTY_NOTICES.md).
+Other third-party components keep their own licenses; the web build lists them at
+`/licenses`.
