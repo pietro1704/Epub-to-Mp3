@@ -1,6 +1,7 @@
 mod marks;
 mod model;
 mod model_config;
+mod pauses;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -12,6 +13,7 @@ use serde_json;
 
 use model::infer;
 pub use model::ModelConfig;
+pub use pauses::PunctuationPauses;
 
 #[derive(Debug)]
 pub enum PiperError {
@@ -63,6 +65,7 @@ fn load_session(model_path: &Path) -> PiperResult<Session> {
 pub struct Piper {
     config: ModelConfig,
     session: Session,
+    pauses: PunctuationPauses,
 }
 
 impl Piper {
@@ -78,11 +81,21 @@ impl Piper {
             PiperError::FailedToLoadResource(format!("Failed to parse config: {}", e))
         })?;
         let session = load_session(model_path)?;
-        Ok(Self { config, session })
+        Ok(Self::from_session(session, config))
     }
 
     pub fn from_session(session: Session, config: ModelConfig) -> Self {
-        Self { session, config }
+        Self {
+            session,
+            config,
+            pauses: PunctuationPauses::DEFAULT,
+        }
+    }
+
+    /// Silence inserted after punctuation. Defaults to [`PunctuationPauses::DEFAULT`].
+    pub fn with_punctuation_pauses(mut self, pauses: PunctuationPauses) -> Self {
+        self.pauses = pauses;
+        self
     }
 
     /// Synthesize speech from text or phonemes.
@@ -163,32 +176,67 @@ impl Piper {
         }
 
         let inf = &self.config.inference;
-        let (samples, durations) = infer(
-            &mut self.session,
-            &self.config,
-            &phonemes,
+        let (noise_scale, length_scale, noise_w, speaker) = (
             noise_scale.unwrap_or(inf.noise_scale),
             length_scale.unwrap_or(inf.length_scale),
             noise_w.unwrap_or(inf.noise_w),
             speaker_id.unwrap_or(0),
-            cancelled,
-        )?;
-
+        );
         let rate = self.config.audio.sample_rate;
-        let marks = match durations {
-            Some(durations) if !is_phonemes => marks::sentence_marks(
-                text,
-                &model::phoneme_tokens(&self.config, &phonemes)
-                    .into_iter()
-                    .map(|(symbol, _)| symbol)
-                    .collect::<Vec<_>>(),
-                &durations,
-                samples.len(),
-                rate,
-            ),
-            _ => Vec::new(),
+        let tokens = model::phoneme_tokens(&self.config, &phonemes);
+        // Each chunk is its own inference; durations of all chunks and of the inserted silence
+        // form one layout so sentence marks move by the silence before them.
+        let mut audio: Vec<f32> = Vec::new();
+        let mut durations: Vec<f32> = Vec::new();
+        let mut symbols: Vec<char> = Vec::new();
+        let mut positions: Vec<usize> = Vec::new();
+        let mut aligned = true;
+        for chunk in pauses::plan(&tokens, self.pauses) {
+            if cancelled() {
+                return Err(PiperError::InferenceError(
+                    "Piper synthesis cancelled".into(),
+                ));
+            }
+            let piece = &tokens[chunk.tokens];
+            let (samples, frames) = infer(
+                &mut self.session,
+                &self.config,
+                model::ids_for_tokens(&self.config, piece),
+                noise_scale,
+                length_scale,
+                noise_w,
+                speaker,
+                cancelled,
+            )?;
+            let mut frame_hop = None;
+            match frames {
+                Some(frames) if frames.len() == 2 * piece.len() + 2 => {
+                    let total: usize = frames.iter().map(|frames| *frames as usize).sum();
+                    if total > 0 && samples.len() % total == 0 {
+                        frame_hop = Some(samples.len() / total);
+                    }
+                    positions.extend((0..piece.len()).map(|at| durations.len() + 1 + 2 * at));
+                    symbols.extend(piece.iter().map(|(symbol, _)| *symbol));
+                    durations.extend(frames);
+                }
+                _ => aligned = false,
+            }
+            audio.extend(samples);
+            if chunk.silence_ms > 0 {
+                let wanted = (rate as usize * chunk.silence_ms as usize).div_ceil(1_000);
+                // Whole model frames keep samples a multiple of the frame count.
+                let hop = frame_hop.unwrap_or(1);
+                let frames = wanted.div_ceil(hop);
+                audio.resize(audio.len() + frames * hop, 0.0);
+                durations.push(frames as f32);
+            }
+        }
+        let marks = if aligned && !is_phonemes {
+            marks::marks_at(text, &symbols, &positions, &durations, audio.len(), rate)
+        } else {
+            Vec::new()
         };
-        Ok((samples, rate, marks))
+        Ok((audio, rate, marks))
     }
 
     /// Returns the speaker name→id map, or `None` for single-speaker models.

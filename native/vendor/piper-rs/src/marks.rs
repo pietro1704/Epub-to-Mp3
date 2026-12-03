@@ -75,23 +75,10 @@ fn phoneme_starts(symbols: &[char]) -> Vec<(usize, char, f64)> {
 }
 
 /// Text offsets and audio seconds of later sentences. `durations` holds frames per input id
-/// (BOS, then symbol and PAD per mapped phoneme, then EOS). Counts that disagree between text
-/// and phonemes (decimals, ellipses) match only the same punctuation at a close position.
-pub(crate) fn sentence_marks(
-    text: &str,
-    symbols: &[char],
-    durations: &[f32],
-    samples: usize,
-    sample_rate: u32,
-) -> Vec<(usize, f64)> {
-    if durations.len() != 2 * symbols.len() + 2 {
-        return Vec::new();
-    }
-    let positions: Vec<usize> = (0..symbols.len()).map(|index| 1 + 2 * index).collect();
-    marks_at(text, symbols, &positions, durations, samples, sample_rate)
-}
-
-/// [`sentence_marks`] for any id layout: `positions[i]` is the input id of `symbols[i]`.
+/// and `positions[i]` is the input id of `symbols[i]`; silence inserted between chunks is a
+/// duration entry no symbol points at, so later sentences move by it. Counts that disagree
+/// between text and phonemes (decimals, ellipses) match only the same punctuation at a close
+/// position.
 pub(crate) fn marks_at(
     text: &str,
     symbols: &[char],

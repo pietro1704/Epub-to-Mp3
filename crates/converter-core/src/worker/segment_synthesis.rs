@@ -96,7 +96,7 @@ impl SegmentSynthesis<'_> {
         }
         let segment_key = self.book_identity.and_then(|book| {
             // Only rules that change this block invalidate its inner cache.
-            let speech_identity = super::heading_pauses::speech_identity(segment, &spoken, pause);
+            let speech_identity = super::heading_pauses::speech_identity(segment, &spoken, pause, &selection.engine);
             super::segment_audio_cache::key(
                 book,
                 context.language,
