@@ -24,11 +24,18 @@ endif()
 if(NOT WIN32)
   string(APPEND _converter_rustflags " -C link-arg=-Wl,-rpath,$ORIGIN")
 endif()
+# scripts/build_flutter_desktop.rb passes NativeJob's host default (three on a
+# local Linux host, one on hosted Linux runners and on Windows). A direct CMake
+# run without it, or with an invalid value, stays serial.
+set(_converter_build_jobs 1)
+if("$ENV{CONVERTER_RUNTIME_BUILD_JOBS}" MATCHES "^[1-9][0-9]*$")
+  set(_converter_build_jobs "$ENV{CONVERTER_RUNTIME_BUILD_JOBS}")
+endif()
 add_custom_target(converter_ffi_runtime ALL
-  COMMAND "${CMAKE_COMMAND}" -E env CARGO_BUILD_JOBS=1 CMAKE_BUILD_PARALLEL_LEVEL=1
+  COMMAND "${CMAKE_COMMAND}" -E env "CARGO_BUILD_JOBS=${_converter_build_jobs}" "CMAKE_BUILD_PARALLEL_LEVEL=${_converter_build_jobs}"
     "ORT_PREFER_DYNAMIC_LINK=${_converter_ort_dynamic}" ESPEAK_BUILD_SHARED_LIBS=0 "RUSTFLAGS=${_converter_rustflags}"
     "${CONVERTER_CARGO_EXECUTABLE}" build --locked --release -p converter-ffi
-    --features piper-runtime --jobs 1
+    --features piper-runtime --jobs "${_converter_build_jobs}"
     --manifest-path "${CONVERTER_RUST_ROOT}/Cargo.toml"
     --target-dir "${CONVERTER_CARGO_TARGET_DIR}"
   COMMAND "${CMAKE_COMMAND}"

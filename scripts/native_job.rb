@@ -34,14 +34,20 @@ module NativeJob
   PHASES = %w[build simulator heavy].freeze
   SESSION_KEYS = { "claude" => "CLAUDE_CODE_SESSION_ID", "herdr" => "HERDR_PANE_ID", "agent" => "AI_AGENT" }.freeze
   # GitHub-hosted runners are disposable VMs; the owner approved parallel
-  # Cargo/CMake there (2026-11-19). Every other host, including this Mac,
-  # defaults to one compiler job. This is a default only: an explicit -j flag
-  # is never refused.
-  # Environment variables alone can be copied into a local shell, so the hosted
-  # runner's account home is also required. A lower CARGO_BUILD_JOBS set by the
-  # caller (for example a workflow that pins 1) is honored.
+  # Cargo/CMake there (2026-11-19). Environment variables alone can be copied
+  # into a local shell, so the hosted runner's account home is also required. A
+  # lower CARGO_BUILD_JOBS set by the caller (for example a workflow that pins 1)
+  # is honored.
   HOSTED_BUILD_JOBS_CAP = 4
   HOSTED_RUNNER_HOMES = %w[/Users/runner /home/runner].freeze
+  # The one source of truth for local compiler jobs inside the single heavy job
+  # per host. A local Linux host (the Arch workstation: 2 cores, 4 threads,
+  # 7.6 GiB) gets three: it built the Flutter Linux bundle that way with 4.9 GiB
+  # still free (2026-12-03). The 8 GiB Intel Mac and any self-hosted or copied CI
+  # environment keep one. These are defaults only: an explicit -j flag is never
+  # refused, and EPUB_NATIVE_BUILD_JOBS overrides the default off hosted runners.
+  LOCAL_LINUX_BUILD_JOBS = 3
+  BUILD_JOBS_ENV = "EPUB_NATIVE_BUILD_JOBS"
 
   class Busy < RuntimeError; end
 
@@ -56,12 +62,29 @@ module NativeJob
       !environment["ImageOS"].to_s.empty? && HOSTED_RUNNER_HOMES.include?(home)
   end
 
-  def self.build_jobs(environment = ENV, processors: Etc.nprocessors, home: account_home)
-    return 1 unless hosted_runner?(environment, home: home)
+  def self.build_jobs(environment = ENV, processors: Etc.nprocessors, home: account_home, host: RbConfig::CONFIG["host_os"])
+    if hosted_runner?(environment, home: home)
+      allowance = Integer(processors).clamp(1, HOSTED_BUILD_JOBS_CAP)
+      requested = environment["CARGO_BUILD_JOBS"].to_s
+      return requested.match?(/\A[1-9]\d*\z/) ? [allowance, Integer(requested, 10)].min : allowance
+    end
 
-    allowance = Integer(processors).clamp(1, HOSTED_BUILD_JOBS_CAP)
-    requested = environment["CARGO_BUILD_JOBS"].to_s
-    requested.match?(/\A[1-9]\d*\z/) ? [allowance, Integer(requested, 10)].min : allowance
+    explicit = environment[BUILD_JOBS_ENV].to_s
+    unless explicit.empty?
+      raise ArgumentError, "#{BUILD_JOBS_ENV} must be a positive integer" unless explicit.match?(/\A[1-9]\d*\z/)
+
+      return Integer(explicit, 10)
+    end
+    return 1 if environment["GITHUB_ACTIONS"] == "true"
+
+    host.to_s.include?("linux") ? LOCAL_LINUX_BUILD_JOBS : 1
+  end
+
+  # Drivers that pinned one job on hosted runners (the Linux Flutter desktop
+  # bundle and the Android JNI library) keep that pin there and take the host
+  # default everywhere else.
+  def self.local_build_jobs(environment = ENV, home: account_home, **options)
+    hosted_runner?(environment, home: home) ? 1 : build_jobs(environment, home: home, **options)
   end
 
   def self.host_services?(path, host: RUBY_PLATFORM)

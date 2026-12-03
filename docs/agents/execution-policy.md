@@ -88,7 +88,10 @@ or device stays idle.
     below 1.5 GiB. `CARGO_BUILD_JOBS=3` has no effect through
     `scripts/native_job.rb`, which overrides it (see
     [Native safety](#native-safety)).
-  - Arch (i5-5200U: 2 cores, 4 threads, 7 GiB): `CARGO_BUILD_JOBS=2`, Gradle
+  - Arch (i5-5200U: 2 cores, 4 threads, 7.6 GiB): 3 compiler jobs, the default
+    `scripts/native_job.rb` gives any local Linux host (Pietro, 2026-12-03; the
+    Flutter Linux build left 4.9 GiB free). The Flutter desktop, Android JNI and
+    CMake runtime drivers take it from `NativeJob.local_build_jobs`. Gradle
     `--max-workers=2`, `flutter test --concurrency=2`.
   Hyperthreads and a second heavy job lose more to swap and context switches
   than they gain.
@@ -176,9 +179,13 @@ What remains is correctness, not host protection:
 
 - Every Mac compiler invocation still goes through `scripts/native_job.rb build`
   (or the task wrapper that calls it). Off GitHub-hosted runners the wrapper sets
-  `CARGO_BUILD_JOBS` and `CMAKE_BUILD_PARALLEL_LEVEL` to 1, replacing the
-  caller's values. An explicit `-j`/`--jobs` flag is not refused; use it for the
-  job count in [Throughput and scheduling](#throughput-and-scheduling).
+  `CARGO_BUILD_JOBS` and `CMAKE_BUILD_PARALLEL_LEVEL` to the host default,
+  replacing the caller's values: 1 on the Mac and in self-hosted or copied CI
+  environments, 3 on a local Linux host (Arch). `EPUB_NATIVE_BUILD_JOBS=<n>`
+  overrides that default off hosted runners, and an explicit `-j`/`--jobs` flag
+  is not refused; use either for the job count in
+  [Throughput and scheduling](#throughput-and-scheduling). Hosted runners keep
+  their allowance (up to 4, or a lower `CARGO_BUILD_JOBS`).
 - One host lease, `/tmp/epub2mp3.heavy-job.lock`, serializes jobs that write the
   same DerivedData, Cargo target, `.build` and ONNX Runtime trees for all
   worktrees and sessions: compiler, Simulator and heavy host-suite jobs. It stays
