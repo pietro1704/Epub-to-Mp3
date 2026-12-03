@@ -94,6 +94,7 @@ pub(super) unsafe fn convert_job_json(
         no_parallel: chapter_start >= 0 || control.is_some(),
     };
     let progress_log = output_dir.join("conversion.log");
+    let progress_log_file = std::sync::Mutex::new(None::<std::fs::File>);
     let system_voice_used = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let used_system = Arc::clone(&system_voice_used);
     let context_address = context as usize;
@@ -110,11 +111,18 @@ pub(super) unsafe fn convert_job_json(
         }
         use std::io::Write;
         let line = progress_log_line(&event, conversion_started, &previous_event);
-        if let Ok(mut file) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&progress_log)
-        {
+        // One append handle per job instead of an open and close per event.
+        let mut log = progress_log_file
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if log.is_none() {
+            *log = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&progress_log)
+                .ok();
+        }
+        if let Some(file) = log.as_mut() {
             let _ = file.write_all(line.as_bytes());
         }
         if let Some(callback) = progress_callback {
@@ -133,7 +141,10 @@ pub(super) unsafe fn convert_job_json(
         let Ok(json) = CString::new(json) else { return };
         unsafe { callback(json.as_ptr(), context_address as *mut c_void) };
     }));
-    let worker = worker.with_tts_policy_state(options.tts_policy_state.clone().unwrap_or_default());
+    let worker = worker
+        .with_tts_policy_state(options.tts_policy_state.clone().unwrap_or_default())
+        // The session's parse serves the conversion while the source file is unchanged.
+        .with_book_source(session.session.book_source());
     let chunk_context_address = context as usize;
     let worker = if let Some(provider) = session.platform_tts.clone() {
         worker.with_platform_tts(provider)
@@ -285,7 +296,7 @@ pub(super) fn positional_chapter_selection(
         return None;
     }
     let start = chapter_start as usize;
-    let chapter_count = session.session.metadata().chapters.len();
+    let chapter_count = session.session.chapter_count();
     let end = if chapter_end < 0 {
         chapter_count.saturating_sub(1)
     } else if chapter_end >= chapter_start {

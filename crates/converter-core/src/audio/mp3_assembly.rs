@@ -1,7 +1,9 @@
 //! Finalize independently encoded MPEG segments as one seekable stream.
 use super::{
     audio_validation::invalid_audio,
-    mpeg_frame_validation::{mpeg_info_counts, validate_mpeg_bounds, MpegSegment},
+    mpeg_frame_validation::{
+        mpeg_info_counts, validate_mpeg_bounds, walk_mpeg_bounds, FrameWalk, MpegSegment,
+    },
     AudioError,
 };
 use std::{
@@ -157,6 +159,23 @@ pub fn join_mp3_segments(parts: &[&[u8]]) -> Result<Vec<u8>, AudioError> {
     Ok(joined)
 }
 
+/// [`join_mp3_segments`] over files, streamed into `output`: only frame offsets are
+/// held in memory, never the audio, so exporting a whole book stays bounded.
+pub fn join_mp3_files<W: Write>(paths: &[&Path], output: &mut W) -> Result<(), AudioError> {
+    let mut input = Files::open(paths)?;
+    match paths.len() {
+        0 | 1 => {}
+        _ => {
+            if let Some(assembly) = plan_assembly(&mut input)? {
+                return write_assembly(&mut input, &assembly, output);
+            }
+        }
+    }
+    input.seek(SeekFrom::Start(0))?;
+    std::io::copy(&mut input, output)?;
+    Ok(())
+}
+
 /// Where the audio frames are and the aggregate header that replaces the per-segment ones.
 struct Assembly {
     segments: Vec<MpegSegment>,
@@ -172,7 +191,8 @@ fn plan_assembly<R: Read + Seek>(input: &mut R) -> Result<Option<Assembly>, Audi
     if input.read(&mut signature)? < 3 || (signature != *b"ID3" && signature[0] != 0xff) {
         return Ok(None); // Other supported audio formats are not MPEG assembly.
     }
-    let segments = validate_mpeg_bounds(input)?;
+    let input = &mut FrameWalk::new(input)?;
+    let segments = walk_mpeg_bounds(input)?;
     if segments.len() == 1 {
         return Ok(None);
     }
@@ -258,6 +278,7 @@ fn write_assembly<R: Read + Seek, W: Write>(
     output: &mut W,
 ) -> Result<(), AudioError> {
     let segments = &assembly.segments;
+    let input = &mut FrameWalk::new(input)?;
     input.seek(SeekFrom::Start(0))?;
     if assembly.alignment.is_empty() {
         std::io::copy(&mut (&mut *input).take(segments[0].start), output)?;
@@ -281,6 +302,68 @@ fn write_assembly<R: Read + Seek, W: Write>(
     input.seek(SeekFrom::Start(last.start + last.length))?;
     std::io::copy(input, output)?;
     Ok(())
+}
+
+/// Files read as one seekable stream. Each part remembers its own cursor, so a
+/// forward read within the part costs no extra seek.
+struct Files {
+    parts: Vec<(File, u64, u64)>,
+    cursors: Vec<u64>,
+    len: u64,
+    position: u64,
+}
+
+impl Files {
+    fn open(paths: &[&Path]) -> std::io::Result<Self> {
+        let mut parts = Vec::with_capacity(paths.len());
+        let mut start = 0;
+        for path in paths {
+            let file = File::open(path)?;
+            let length = file.metadata()?.len();
+            parts.push((file, start, length));
+            start += length;
+        }
+        Ok(Self {
+            cursors: vec![0; parts.len()],
+            parts,
+            len: start,
+            position: 0,
+        })
+    }
+}
+
+impl Read for Files {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let index = self
+            .parts
+            .partition_point(|(_, start, length)| start + length <= self.position);
+        let Some((file, start, length)) = self.parts.get_mut(index) else {
+            return Ok(0);
+        };
+        let offset = self.position - *start;
+        if self.cursors[index] != offset {
+            file.seek(SeekFrom::Start(offset))?;
+        }
+        let limit = buffer.len().min((*length - offset) as usize);
+        let count = file.read(&mut buffer[..limit])?;
+        self.cursors[index] = offset + count as u64;
+        self.position += count as u64;
+        Ok(count)
+    }
+}
+
+impl Seek for Files {
+    fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
+        let target = match from {
+            SeekFrom::Start(offset) => Some(offset),
+            SeekFrom::End(delta) => self.len.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.position.checked_add_signed(delta),
+        };
+        self.position = target.ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "seek before start")
+        })?;
+        Ok(self.position)
+    }
 }
 
 /// The parts read as one seekable stream, without concatenating them first.
@@ -337,6 +420,59 @@ impl Seek for Slices<'_> {
 mod tests {
     use super::*;
     const AUDIO: &[u8] = include_bytes!("../../../../tests/fixtures/audio/mono-24000-48k-info.mp3");
+
+    /// Counts the reads and seeks that reach the underlying file.
+    struct CountingReader {
+        inner: std::io::Cursor<Vec<u8>>,
+        calls: usize,
+    }
+
+    impl Read for CountingReader {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.calls += 1;
+            self.inner.read(buf)
+        }
+    }
+
+    impl Seek for CountingReader {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.calls += 1;
+            self.inner.seek(position)
+        }
+    }
+
+    /// A one-hour chapter has about 150 000 frames: walking them must not cost
+    /// a seek and a read per header on the file itself.
+    #[test]
+    fn frame_walks_read_the_file_in_blocks() {
+        let data = AUDIO.repeat(40);
+        let header = rusty_mp3::header::FrameHeader::parse(AUDIO[..4].try_into().unwrap()).unwrap();
+        let frames = data.len() / header.frame_size();
+        let mut file = CountingReader {
+            inner: std::io::Cursor::new(data),
+            calls: 0,
+        };
+        assert_eq!(validate_mpeg_bounds(&mut file).unwrap().len(), 40);
+        assert!(
+            file.calls * 20 < frames,
+            "validating {frames} frames made {} file calls",
+            file.calls
+        );
+        file.calls = 0;
+        let assembly = plan_assembly(&mut file).unwrap().unwrap();
+        assert!(
+            file.calls * 20 < frames,
+            "planning {frames} frames made {} file calls",
+            file.calls
+        );
+        file.calls = 0;
+        write_assembly(&mut file, &assembly, &mut Vec::new()).unwrap();
+        assert!(
+            file.calls * 20 < frames,
+            "writing {frames} frames made {} file calls",
+            file.calls
+        );
+    }
 
     /// A streamed chunk is one piece of a longer stream. Its own Info/Xing frame declares only
     /// that piece's frame count, which makes Android's ExoPlayer end playback after the first
@@ -398,6 +534,33 @@ mod tests {
         }
         assert_eq!(join_mp3_segments(&[AUDIO]).unwrap(), AUDIO);
         assert_eq!(join_mp3_segments(&[b"RIFF", b"WAVE"]).unwrap(), b"RIFFWAVE");
+    }
+
+    /// Streaming the join from files writes the same bytes as joining buffers.
+    #[test]
+    fn joining_files_matches_joining_buffers() {
+        let root = tempfile::tempdir().unwrap();
+        let tagged = [b"ID3\x03\0\0\0\0\0\x04".as_slice(), b"tag!", AUDIO].concat();
+        for parts in [
+            vec![AUDIO],
+            vec![AUDIO, AUDIO, AUDIO],
+            vec![tagged.as_slice(), AUDIO],
+            vec![b"RIFF".as_slice(), b"WAVE".as_slice()],
+        ] {
+            let paths: Vec<_> = parts
+                .iter()
+                .enumerate()
+                .map(|(index, part)| {
+                    let path = root.path().join(format!("{index}.mp3"));
+                    std::fs::write(&path, part).unwrap();
+                    path
+                })
+                .collect();
+            let paths: Vec<&Path> = paths.iter().map(|path| path.as_path()).collect();
+            let mut streamed = Vec::new();
+            join_mp3_files(&paths, &mut streamed).unwrap();
+            assert_eq!(streamed, join_mp3_segments(&parts).unwrap());
+        }
     }
 
     #[test]

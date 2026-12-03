@@ -15,7 +15,7 @@ geometry; [execution policy](agents/execution-policy.md) governs validation.
 
 Design a high-performance native book reader for iOS and macOS, later
 derivable to Android, Windows, Linux, and web. It must support EPUB, PDF,
-MOBI, AZW/AZW3, FB2, CBZ/CBR, and DOCX when the file is not protected by DRM.
+MOBI, AZW/AZW3, FB2, and DOCX when the file is not protected by DRM.
 The reading experience should follow Apple Books, while audio playback should
 behave like Spotify: a persistent player, background playback, system media
 controls, and playback that survives navigation across the app.
@@ -198,7 +198,7 @@ annotations, and progress restoration.
 ## 9. Testing and acceptance criteria
 
 - Unit tests for each use case, parser adapter, repository, and state machine.
-- Format fixtures for EPUB2/EPUB3, PDF, MOBI/AZW, FB2, CBZ/CBR, and DOCX.
+- Format fixtures for EPUB2/EPUB3, PDF, MOBI/AZW, FB2, and DOCX.
 - Regression fixtures for footnotes, typography changes, nested TOCs, shared
   anchors, empty chapters, oversized chapters, tables, and duplicate content.
 - Integration tests for import → library → reader → annotation → conversion →

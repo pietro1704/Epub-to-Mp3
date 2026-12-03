@@ -42,6 +42,9 @@ final class PlaybackServices {
         retention = PlaybackArtifactRetention(artifactStore: configuration.artifacts)
         speech = configuration.speech ?? SpeechFallbackPlayer()
         sleep = SleepPlaybackTimer(clock: configuration.clock)
+        // Played chapters release their temporary MP3s through the same writer
+        // that owns every other segment file.
+        segments.discardFiles = { [persistence] urls in urls.forEach(persistence.remove) }
     }
 
     lazy var system: PlaybackSystemSession = PlaybackSystemSession(actions: .init(

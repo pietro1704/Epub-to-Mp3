@@ -52,7 +52,6 @@ final class MacReaderViewController: NSViewController {
 
     private var chaptersTable: NSTableView { composition.chaptersTable }
     private var textView: MacReaderTextView { composition.textView }
-    private var comicPageImageView: NSImageView { composition.comicPageImageView }
     private var contentScrollView: NSScrollView { composition.contentScrollView }
     private var bookTitleLabel: NSTextField { composition.bookTitleLabel }
     private var chapterTitleLabel: NSTextField { composition.chapterTitleLabel }
@@ -250,7 +249,6 @@ final class MacReaderViewController: NSViewController {
             chaptersTable.reloadData()
         case let .clearForLoad(book):
             textView.string = ""
-            comicPageImageView.image = nil
             chaptersTable.reloadData()
             bookTitleLabel.stringValue = book.resolvedTitle
             chapterTitleLabel.stringValue = ""

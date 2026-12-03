@@ -5,18 +5,16 @@ import UIKit
 /// Owns which native content surface is mounted in the reader.
 ///
 /// TextKit layout, delegates, and reading interactions remain with the book
-/// flow. This module only makes the mutually exclusive text, comic, and PDF
+/// flow. This module only makes the mutually exclusive text and PDF
 /// mounting rules explicit so an import can safely switch surfaces.
 @MainActor
 final class ReaderContentSurface {
     enum Kind: Equatable {
         case text
-        case comic
         case pdf
     }
 
     private let textView: UITextView
-    private let comicPageImageView: UIImageView
     private let readerView: UIView
     private let scrollView: UIScrollView
     private var pdfView: PDFView?
@@ -45,34 +43,25 @@ final class ReaderContentSurface {
     private(set) var paginatedTextHeightConstraint: NSLayoutConstraint!
     private(set) var scrollingTextHeightConstraint: NSLayoutConstraint!
     private var textConstraints: [NSLayoutConstraint] = []
-    private var comicConstraints: [NSLayoutConstraint] = []
 
     private(set) var kind: Kind = .text
 
     var isDisplayingText: Bool { kind == .text }
-    var isDisplayingComic: Bool { kind == .comic }
     var onPDFPageReady: ((Bool) -> Void)?
 
     init(
         readerView: UIView,
         scrollView: UIScrollView,
-        textView: UITextView,
-        comicPageImageView: UIImageView
+        textView: UITextView
     ) {
         self.readerView = readerView
         self.scrollView = scrollView
         self.textView = textView
-        self.comicPageImageView = comicPageImageView
     }
 
     func install() {
         textView.translatesAutoresizingMaskIntoConstraints = false
-        comicPageImageView.translatesAutoresizingMaskIntoConstraints = false
-        comicPageImageView.contentMode = .scaleAspectFit
-        comicPageImageView.clipsToBounds = true
-        comicPageImageView.backgroundColor = .clear
         scrollView.addSubview(textView)
-        scrollView.addSubview(comicPageImageView)
 
         textLeadingConstraint = textView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor)
         textTrailingConstraint = textView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor)
@@ -84,14 +73,6 @@ final class ReaderContentSurface {
             textView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             textWidthConstraint,
         ]
-        comicConstraints = [
-            comicPageImageView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
-            comicPageImageView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
-            comicPageImageView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
-            comicPageImageView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
-            comicPageImageView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            comicPageImageView.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
-        ]
         NSLayoutConstraint.activate(textConstraints)
         paginatedTextHeightConstraint = textView.heightAnchor.constraint(equalToConstant: 1)
         scrollingTextHeightConstraint = textView.heightAnchor.constraint(equalToConstant: 1)
@@ -102,8 +83,6 @@ final class ReaderContentSurface {
         switch source {
         case .text:
             mountText()
-        case .comic:
-            mountComic()
         case let .pdf(url):
             mountPDF(at: url)
         }
@@ -111,7 +90,6 @@ final class ReaderContentSurface {
 
     enum Source {
         case text
-        case comic
         case pdf(URL)
     }
 
@@ -123,37 +101,20 @@ final class ReaderContentSurface {
 
     private func mountText() {
         removePDFIfNeeded()
-        NSLayoutConstraint.deactivate(comicConstraints)
         NSLayoutConstraint.activate(textConstraints)
-        comicPageImageView.isHidden = true
-        comicPageImageView.isUserInteractionEnabled = false
         scrollView.isHidden = false
         textView.isHidden = false
         textView.isUserInteractionEnabled = true
         kind = .text
     }
 
-    private func mountComic() {
-        removePDFIfNeeded()
-        NSLayoutConstraint.deactivate(textConstraints)
-        NSLayoutConstraint.activate(comicConstraints)
-        scrollView.isHidden = false
-        comicPageImageView.isHidden = false
-        comicPageImageView.isUserInteractionEnabled = true
-        textView.isHidden = true
-        textView.isUserInteractionEnabled = false
-        kind = .comic
-    }
-
     private func mountPDF(at url: URL) {
         removePDFIfNeeded()
         pdfMountGeneration &+= 1
         let generation = pdfMountGeneration
-        NSLayoutConstraint.deactivate(textConstraints + comicConstraints)
+        NSLayoutConstraint.deactivate(textConstraints)
         textView.isHidden = true
         textView.isUserInteractionEnabled = false
-        comicPageImageView.isHidden = true
-        comicPageImageView.isUserInteractionEnabled = false
         scrollView.isHidden = true
         let pdfView = ReaderPDFView(frame: .zero)
         let presentation = ReaderPDFPresentation(view: pdfView, bookID: pdfContext?.bookID ?? url.lastPathComponent,

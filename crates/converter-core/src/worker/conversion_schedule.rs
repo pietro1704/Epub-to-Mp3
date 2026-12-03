@@ -40,19 +40,13 @@ impl ConversionWorker {
         if ext != "epub" && ext != "pdf" {
             return Err(WorkerError::Unsupported(ext));
         }
-        // Read the immutable source once: parsing the ZIP and hashing it from
-        // separate file handles doubled disk I/O for every conversion.
-        let source = crate::book_input::read_book_source(&request.input)?;
-        let book_key = cache::sha256_bytes(&source);
+        // One parse and one streamed hash per request: the session that listed the book
+        // hands its parse over, and the source bytes are never held in memory.
+        let source = self.book_source_for(request)?;
+        let book_key = source.sha256()?.to_owned();
         self.validate_source_identity(&book_key)?;
         *self.source_identity.lock().expect("source identity lock") = Some(book_key.clone());
-        let book = crate::book_input::parse_source_with_layout(
-            &request.input,
-            &source,
-            request.chapter_per_file,
-            &|| self.cancel.is_cancelled(),
-        )
-        .map_err(WorkerError::from)?;
+        let book = source.book();
         let source_chapters_total = book.chapters.len();
         let cache_dir = self.config.paths.cache_dir.join(&book_key);
         let output_dir = self.config.paths.output_dir.join(&request.job_id);
@@ -101,16 +95,14 @@ impl ConversionWorker {
                 .attach(&chapters.iter().map(|(index, _)| *index).collect::<Vec<_>>())
                 .map_err(WorkerError::Control)?;
         }
-        let language_analysis = crate::language::analyze_book(
-            book.chapters.iter().map(|chapter| chapter.text.as_str()),
-            book.language.as_deref(),
+        let language_analysis = super::language_analysis_cache::load_or_analyze(
+            &cache_dir,
+            &book_key,
+            request.chapter_per_file,
+            book,
             &|| self.cancel.is_cancelled(),
         )
         .map_err(|_| WorkerError::Cancelled)?;
-        cache::atomic_write_json(
-            cache_dir.join("language-analysis-v1.json"),
-            &language_analysis,
-        )?;
         // The whole book is read once and classified (cached by book identity): a monolingual book
         // is narrated in its main language whatever quotations it contains.
         let language_profile = crate::language::profile::load_or_compute(
@@ -145,7 +137,7 @@ impl ConversionWorker {
         let chapter_context = ChapterExecutionContext {
             recovery_jobs: &recovery_jobs,
             request: request,
-            book: &book,
+            book,
             cache_dir: &cache_dir,
             output_dir: &output_dir,
             book_key: &book_key,
@@ -273,8 +265,8 @@ impl ConversionWorker {
             tts_policy_state: Some(policy),
 
             job_id: request.job_id.clone(),
-            title: book.title,
-            author: book.author,
+            title: book.title.clone(),
+            author: book.author.clone(),
             chapters: manifest,
             archive: output_name,
             cover,

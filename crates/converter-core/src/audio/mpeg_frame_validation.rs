@@ -174,7 +174,67 @@ pub(super) fn mpeg_info_counts<R: Read + Seek>(
     Ok(None)
 }
 
+/// A buffered reader for frame walks. Header reads and seeks that land inside
+/// the current block are served from memory, so walking about 150 000 frames
+/// of a one-hour chapter costs a few hundred file reads instead of a seek and
+/// a read per header. `BufReader::seek` would discard its block every time.
+pub(super) struct FrameWalk<R> {
+    inner: io::BufReader<R>,
+    position: u64,
+}
+
+impl<R: Read + Seek> FrameWalk<R> {
+    pub(super) fn new(mut inner: R) -> io::Result<Self> {
+        let position = inner.stream_position()?;
+        Ok(Self {
+            inner: io::BufReader::with_capacity(64 * 1024, inner),
+            position,
+        })
+    }
+}
+
+impl<R: Read> Read for FrameWalk<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let count = self.inner.read(buf)?;
+        self.position += count as u64;
+        Ok(count)
+    }
+}
+
+impl<R: Seek> Seek for FrameWalk<R> {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        let target = match position {
+            SeekFrom::Start(target) => target,
+            SeekFrom::Current(delta) => {
+                self.position.checked_add_signed(delta).ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidInput, "seek before the start")
+                })?
+            }
+            SeekFrom::End(_) => {
+                self.position = self.inner.seek(position)?;
+                return Ok(self.position);
+            }
+        };
+        let delta = i64::try_from(i128::from(target) - i128::from(self.position))
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "seek out of range"))?;
+        self.inner.seek_relative(delta)?;
+        self.position = target;
+        Ok(target)
+    }
+
+    fn stream_position(&mut self) -> io::Result<u64> {
+        Ok(self.position)
+    }
+}
+
 pub(super) fn validate_mpeg_bounds<R: Read + Seek>(
+    file: &mut R,
+) -> Result<Vec<MpegSegment>, AudioError> {
+    walk_mpeg_bounds(&mut FrameWalk::new(file)?)
+}
+
+/// `validate_mpeg_bounds` over a reader that is already buffered.
+pub(super) fn walk_mpeg_bounds<R: Read + Seek>(
     file: &mut R,
 ) -> Result<Vec<MpegSegment>, AudioError> {
     let mut end = file.seek(SeekFrom::End(0))?;

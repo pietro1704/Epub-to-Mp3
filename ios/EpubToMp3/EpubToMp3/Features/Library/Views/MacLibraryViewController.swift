@@ -542,7 +542,7 @@ private final class MacBookCollectionItem: NSCollectionViewItem {
         view.setAccessibilityRole(.group)
         view.setAccessibilityEnabled(true)
         view.setAccessibilityLabel(book.resolvedTitle)
-        // Comics have no text to convert, so they offer no conversion control.
+        // A book this build cannot read offers no conversion control.
         convertButton.isHidden = !book.fileType.supportsAudioConversion
         view.setAccessibilityChildren(book.fileType.supportsAudioConversion ? [openButton, convertButton] : [openButton])
         view.setAccessibilityIdentifier("library.book.\(book.id)")

@@ -65,9 +65,48 @@ impl ConversionWorker {
             .map_err(|_| io::Error::other("source identity lock poisoned"))?
             .is_some()
         {
-            self.validate_source_identity(&cache::sha256_file(&request.input)?)?;
+            // A prepared parse keeps the hash it computes here for the run itself.
+            match self.prepared_book_source(request) {
+                Some(source) => self.validate_source_identity(source.sha256()?)?,
+                None => self.validate_source_identity(&cache::sha256_file(&request.input)?)?,
+            }
         }
         Ok(())
+    }
+
+    /// Reuse a parse made by the session that started this request (or by an earlier run of
+    /// this worker) when it describes the same file and chapter layout.
+    pub fn with_book_source(self, source: Arc<crate::book_source::BookSource>) -> Self {
+        *self.book_source.lock().expect("book source lock") = Some(source);
+        self
+    }
+
+    fn prepared_book_source(
+        &self,
+        request: &ConversionRequest,
+    ) -> Option<Arc<crate::book_source::BookSource>> {
+        self.book_source
+            .lock()
+            .expect("book source lock")
+            .clone()
+            .filter(|source| source.serves(&request.input, request.chapter_per_file))
+    }
+
+    /// The parsed source of `request`: the prepared one, else a fresh parse kept for reuse.
+    pub(super) fn book_source_for(
+        &self,
+        request: &ConversionRequest,
+    ) -> Result<Arc<crate::book_source::BookSource>, WorkerError> {
+        if let Some(source) = self.prepared_book_source(request) {
+            return Ok(source);
+        }
+        let source = Arc::new(crate::book_source::BookSource::open(
+            &request.input,
+            request.chapter_per_file,
+            &|| self.cancel.is_cancelled(),
+        )?);
+        *self.book_source.lock().expect("book source lock") = Some(Arc::clone(&source));
+        Ok(source)
     }
 
     pub fn run(&self, request: ConversionRequest) -> Result<OutputManifest, WorkerError> {

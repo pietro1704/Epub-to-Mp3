@@ -141,7 +141,7 @@ final class MacReaderBookLoad {
                 send(.selectRow(row))
             }
             if let chapter = warmPayload.chapters[safe: selectedChapter],
-               chapter.isImageOnly || preparedRenderer.cached(
+               preparedRenderer.cached(
                    bookID: book.id, chapterIndex: selectedChapter, chapter: chapter,
                    textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.fontDirectoryURL) != nil {
                 presentLoadedChapter(bookID: book.id)

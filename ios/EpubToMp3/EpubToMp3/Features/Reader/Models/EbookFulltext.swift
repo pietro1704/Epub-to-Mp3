@@ -1,15 +1,12 @@
 import Foundation
 
-/// Mirrors the JSON contract emitted by `GET /api/jobs/{id}/fulltext`.
-///
-/// Source of truth: `python_app/server.py::get_job_fulltext` (around line 2769)
-/// and `_build_fulltext_chapters_from_cache` (around line 2755).
-///
-/// ## Wire format
+/// The book payload the reader renders: one entry per chapter with its reader text,
+/// optional HTML/CSS, speech text and resources. The runtime prepares it; the app
+/// decodes and caches it. A chapter is identified by `index`, its title is `name`,
+/// and `id` is `String(index)` for native list identity.
 ///
 /// ```json
 /// {
-///   "jobId": "abc-123",
 ///   "bookTitle": "Foundation",
 ///   "bookAuthor": "Asimov",
 ///   "chapters": [
@@ -19,26 +16,8 @@ import Foundation
 /// }
 /// ```
 ///
-/// ## Contract differences vs slice-3 brief
-///
-/// The brief assumed each chapter exposes `id` / `title` / optional
-/// `segments[]`. The actual server payload uses **`index` + `name`** (no
-/// stable string id, no per-sentence segment table). We map them here:
-///
-        /// - `id` is computed as `String(index)` for native list identity.
-/// - `title` is the `name` field.
-/// - `segments` is **not present in the response today** — `SyncEngine`
-///   falls back to WPM estimation. Decoding `segments` is wired up so
-///   that if the backend later adds `chapter.segments[]`, no model
-///   change is needed.
-///
-/// The endpoint follows the retry contract documented in memory
-/// `project_reader_fulltext.md`:
-///
-/// - 503 → transient (still extracting / source not yet on disk) → retry.
-/// - 404 → permanent (job gone or terminal failed with no source).
-/// - 422 → empty parse (parsed cleanly but produced zero chapters).
-/// - 200 → chapters available.
+/// `segments` is optional and absent from current payloads; `SyncEngine` then
+/// falls back to WPM estimation.
 struct EbookFulltext: Codable, Equatable, Sendable {
 
     /// One sentence-level segment with millisecond timestamps relative to
@@ -86,27 +65,19 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         let segments: [Segment]?
         let resources: [Resource]?
         let footnotes: [Footnote]?
-        /// `"images"` for CBZ (one page image per chapter, `text` is
-        /// intentionally empty); `"text"` (or absent, for older cached
-        /// payloads) for every other format. Used to render an image page
-        /// instead of text, and to disable TTS conversion for comics.
-        let contentKind: String?
         /// The reader's own name for this chapter. Left out of the coding keys, so it is
         /// never written into prepared book text.
         var customName: String? = nil
 
         private enum CodingKeys: String, CodingKey {
             case index, name, sourcePath, text, speechText, html, css, charCount, segments
-            case resources, footnotes, contentKind
+            case resources, footnotes
         }
 
-        var isImageOnly: Bool { contentKind == "images" }
-
         /// A cached chapter is usable only when it contains something the
-        /// native reader can render (or an image page). This rejects stale
+        /// native reader can render. This rejects stale
         /// parser caches that contain titles but no body payload.
         var hasReadableContent: Bool {
-            if isImageOnly { return true }
             return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || !(html?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
         }
@@ -122,8 +93,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             charCount: Int?,
             segments: [Segment]?,
             resources: [Resource]? = nil,
-            footnotes: [Footnote]? = nil,
-            contentKind: String? = nil
+            footnotes: [Footnote]? = nil
         ) {
             self.index = index
             self.name = name
@@ -136,7 +106,6 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             self.segments = segments
             self.resources = resources
             self.footnotes = footnotes
-            self.contentKind = contentKind
         }
 
         var id: String { String(index) }

@@ -11,13 +11,22 @@ final class PlaybackSegmentSession {
     /// Estimates are kept per chapter. A later buffered chapter must never
     /// overwrite the audible chapter's duration while it is still playing.
     /// Segment metadata is keyed by producer identity rather than arrival
-    /// order. Python callbacks may cross MainActor turns; the currently
+    /// order. Runtime callbacks may cross MainActor turns; the currently
     /// playing AVPlayerItem remains the source of truth for active state.
     private(set) var files: [SegmentBacklog.Identity: URL] = [:]
     private(set) var durations: [SegmentBacklog.Identity: TimeInterval] = [:]
     private(set) var sentenceIDs: [SegmentBacklog.Identity: String] = [:]
     private(set) var estimatedDurations: [Int: TimeInterval] = [:]
     private var startingPositions: [Int: TimeInterval] = [:]
+    /// Retained segment ordinals per chapter, kept sorted by `register`/`remove`
+    /// so `confirmedEnd` never scans every retained key on a time sample.
+    private var segmentIndexesByChapter: [Int: [Int]] = [:]
+    /// Chapters whose played audio was released after the listener moved on.
+    /// Their identities are not re-admitted by late producer retries; jumping
+    /// into one restarts the producer (new session) and clears this set.
+    private(set) var releasedChapters: Set<Int> = []
+    /// Deletes released temporary files. Wired to the segment persistence writer.
+    var discardFiles: @MainActor ([URL]) -> Void = { _ in }
     private(set) var chapterIndex = -1
     private(set) var cumulativeBase: TimeInterval = 0
     private(set) var chapterDuration: TimeInterval = 0
@@ -37,17 +46,53 @@ final class PlaybackSegmentSession {
     var capacityWaiterCount: Int { segmentCapacityWaiters.count }
 
     func register(_ file: URL, identity: SegmentBacklog.Identity, sentenceID: String?) {
-        files[identity] = file
+        if files.updateValue(file, forKey: identity) == nil {
+            var ordinals = segmentIndexesByChapter[identity.chapterIndex] ?? []
+            let position = ordinals.lowerBound(of: identity.segmentIndex)
+            ordinals.insert(identity.segmentIndex, at: position)
+            segmentIndexesByChapter[identity.chapterIndex] = ordinals
+        }
         if let sentenceID { sentenceIDs[identity] = sentenceID }
     }
     func remove(_ identity: SegmentBacklog.Identity) {
-        files.removeValue(forKey: identity)
+        if files.removeValue(forKey: identity) != nil,
+           var ordinals = segmentIndexesByChapter[identity.chapterIndex] {
+            let position = ordinals.lowerBound(of: identity.segmentIndex)
+            if position < ordinals.count, ordinals[position] == identity.segmentIndex { ordinals.remove(at: position) }
+            segmentIndexesByChapter[identity.chapterIndex] = ordinals.isEmpty ? nil : ordinals
+        }
         sentenceIDs.removeValue(forKey: identity)
+    }
+    /// True when the producer already delivered this identity: it is retained,
+    /// or its chapter's played audio was released. Retries must not replay it.
+    func hasAdmitted(_ identity: SegmentBacklog.Identity) -> Bool {
+        files[identity] != nil || releasedChapters.contains(identity.chapterIndex)
+    }
+    func isReleased(chapter: Int) -> Bool { releasedChapters.contains(chapter) }
+    /// Release the played audio of chapters before `chapter`: the listener can
+    /// only seek back inside the audible chapter. Files still queued in
+    /// `protectedURLs` or waiting in the deferred backlog are never discarded.
+    /// Estimates and starting positions stay, so relative skips keep working.
+    func releasePlayedChapters(before chapter: Int, protecting protectedURLs: Set<URL>) {
+        let deferred = Set(backlog.entries.map(\.url))
+        var discarded: [URL] = []
+        for (identity, url) in files where identity.chapterIndex < chapter {
+            guard !protectedURLs.contains(url), !deferred.contains(url) else { continue }
+            discarded.append(url)
+            durations.removeValue(forKey: identity)
+            remove(identity)
+            releasedChapters.insert(identity.chapterIndex)
+        }
+        let stale = durations.keys.filter { $0.chapterIndex < chapter && files[$0] == nil }
+        for identity in stale { durations.removeValue(forKey: identity) }
+        if !discarded.isEmpty { discardFiles(discarded) }
     }
     func resetMetadata() {
         files.removeAll()
         durations.removeAll()
         sentenceIDs.removeAll()
+        segmentIndexesByChapter.removeAll()
+        releasedChapters.removeAll()
         estimatedDurations.removeAll()
         startingPositions.removeAll()
         resetCursor()
@@ -152,12 +197,12 @@ final class PlaybackSegmentSession {
               }),
               chapter.status == "completed" || snapshot.state == "finished" else { return nil }
         if let duration = chapter.durationSeconds, duration.isFinite, duration > 0 { return duration }
-        let retained = files.keys.filter { $0.chapterIndex == chapterIndex }.sorted()
-        guard !retained.isEmpty else { return nil }
+        guard let retained = segmentIndexesByChapter[chapterIndex], !retained.isEmpty else { return nil }
         var duration: TimeInterval = 0
-        for (ordinal, identity) in retained.enumerated() {
-            guard identity.segmentIndex == ordinal,
-                  let value = durations[identity], value.isFinite, value > 0 else { return nil }
+        for (ordinal, segmentIndex) in retained.enumerated() {
+            guard segmentIndex == ordinal,
+                  let value = durations[.init(chapterIndex: chapterIndex, segmentIndex: segmentIndex)],
+                  value.isFinite, value > 0 else { return nil }
             duration += value
         }
         return duration.isFinite && duration > 0 ? duration : nil
@@ -280,7 +325,7 @@ final class PlaybackSegmentSession {
 
         // Retried callbacks must not overwrite a URL that AVFoundation may
         // already be reading, nor enqueue a spoken passage twice.
-        guard files[identity] == nil else {
+        guard !hasAdmitted(identity) else {
             log.notice("[enqueueSegment] duplicate ignored ch=\(chapterIndex) seg=\(segmentIndex)")
             return .ignored
         }
@@ -327,4 +372,16 @@ final class PlaybackSegmentSession {
         return chapterDuration
     }
 
+}
+
+private extension Array where Element == Int {
+    /// First index whose element is not below `value` in a sorted array.
+    func lowerBound(of value: Int) -> Int {
+        var low = 0, high = count
+        while low < high {
+            let mid = (low + high) / 2
+            if self[mid] >= value { high = mid } else { low = mid + 1 }
+        }
+        return low
+    }
 }

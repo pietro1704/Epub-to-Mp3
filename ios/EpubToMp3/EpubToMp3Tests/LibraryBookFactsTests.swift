@@ -46,10 +46,10 @@ final class LibraryBookFactsTests: XCTestCase {
         XCTAssertEqual(try lines(LibraryBookFacts(book: book(.epub))), ["EPUB", "Added 1/1/26"])
     }
 
-    func testComicsHaveNoAudioLine() throws {
-        var facts = LibraryBookFacts(book: book(.cbz))
+    func testUnsupportedBooksHaveNoAudioLine() throws {
+        var facts = LibraryBookFacts(book: book(.unsupported))
         facts.audio = .notConverted
-        XCTAssertEqual(try lines(facts), ["CBZ", "Added 1/1/26"])
+        XCTAssertEqual(try lines(facts), ["UNSUPPORTED", "Added 1/1/26"])
     }
 
     func testAudioIsCompleteOnlyAgainstAKnownTotal() throws {

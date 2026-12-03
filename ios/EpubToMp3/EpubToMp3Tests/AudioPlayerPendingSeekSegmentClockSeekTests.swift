@@ -63,11 +63,11 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertEqual(player.currentChapterIndex, 1)
             XCTAssertEqual(player.positionSeconds, 10, accuracy: 0.15)
             XCTAssertFalse(player.isPlaying)
+            // The played chapter 0 is released: going back waits for the listening job to restart there.
             player.skipBackward(seconds: 15)
-            try await self.waitForNavigation(player)
-            XCTAssertEqual(player.currentChapterIndex, 0)
-            XCTAssertEqual(player.positionSeconds, 10, accuracy: 0.15)
-            XCTAssertEqual(try XCTUnwrap(player.services.queue.player?.currentItem).currentTime().seconds, 10, accuracy: 0.15)
+            XCTAssertTrue(player.services.segments.isReleased(chapter: 0))
+            XCTAssertEqual(player.pendingNavigation?.chapterIndex, 0)
+            XCTAssertTrue(player.isSeeking)
             XCTAssertFalse(player.isPlaying)
         }
     }

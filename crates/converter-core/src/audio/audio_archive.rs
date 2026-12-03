@@ -63,7 +63,9 @@ pub fn create_archive(
     let file = File::create(&temp)?;
     let mut archive = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    let mut buffer = [0u8; 1024 * 1024];
+    // On the heap: a 1 MiB stack array can overflow the smaller stacks of
+    // client worker threads (512 KiB on Apple secondary threads).
+    let mut buffer = vec![0u8; 1024 * 1024];
     for (source, name) in files {
         archive.start_file(name, options)?;
         let mut input = File::open(source)?;

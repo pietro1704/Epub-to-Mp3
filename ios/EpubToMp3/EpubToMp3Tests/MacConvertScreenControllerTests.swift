@@ -387,10 +387,10 @@ final class MacConvertScreenControllerTests: XCTestCase {
         await pending.value
     }
 
-    func testComicLibraryBookIsRefusedWithoutStartingAConversion() async throws {
+    func testUnsupportedLibraryBookIsRefusedWithoutStartingAConversion() async throws {
         let fixture = try fixture()
         let comic = BookEntity(id: "comic-book", title: "Comic", bookmark: Data([1]), displayFilename: "Comic.cbz",
-                               addedAt: .distantPast, lastJobId: nil, fileType: .cbz)
+                               addedAt: .distantPast, lastJobId: nil, fileType: .unsupported)
         try fixture.defaults.set(JSONEncoder().encode([comic]), forKey: "library")
         let library = LibraryStore(defaults: fixture.defaults, defaultsKey: "library")
         var resolved = 0

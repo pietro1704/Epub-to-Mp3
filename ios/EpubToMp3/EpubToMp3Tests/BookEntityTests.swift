@@ -64,8 +64,6 @@ final class BookFileTypeTests: XCTestCase {
         XCTAssertEqual(detect("book.pdf"), .pdf)
         XCTAssertEqual(detect("book.fb2"), .fb2)
         XCTAssertEqual(detect("book.docx"), .docx)
-        XCTAssertEqual(detect("book.cbz"), .cbz)
-        XCTAssertEqual(detect("book.cbr"), .cbr)
         XCTAssertEqual(detect("book.mobi"), .mobi)
         XCTAssertEqual(detect("book.azw3"), .azw3)
         XCTAssertEqual(detect("book.azw"), .azw3)
@@ -73,7 +71,7 @@ final class BookFileTypeTests: XCTestCase {
 
     func testDetectionIsCaseInsensitive() {
         XCTAssertEqual(detect("book.EPUB"), .epub)
-        XCTAssertEqual(detect("book.CBZ"), .cbz)
+        XCTAssertEqual(detect("book.PDF"), .pdf)
     }
 
     func testUnknownExtensionIsExplicitlyUnsupportedNotSilentlyEpub() {
@@ -81,9 +79,19 @@ final class BookFileTypeTests: XCTestCase {
         XCTAssertEqual(detect("book"), .unsupported)
     }
 
-    func testOnlyComicsAreExcludedFromAudioConversion() {
+    func testComicArchivesAreUnsupported() {
+        XCTAssertEqual(detect("book.cbz"), .unsupported)
+        XCTAssertEqual(detect("book.CBR"), .unsupported)
+    }
+
+    func testLibraryEntrySavedAsComicStillDecodesAsUnsupported() throws {
+        let decoded = try JSONDecoder().decode([BookFileType].self, from: Data(#"["epub","cbz","cbr"]"#.utf8))
+        XCTAssertEqual(decoded, [.epub, .unsupported, .unsupported])
+    }
+
+    func testOnlyUnsupportedBooksAreExcludedFromAudioConversion() {
         for type in BookFileType.allCases {
-            let expected = (type != .cbz && type != .cbr && type != .unsupported)
+            let expected = (type != .unsupported)
             XCTAssertEqual(
                 type.supportsAudioConversion, expected,
                 "\(type) supportsAudioConversion mismatch"

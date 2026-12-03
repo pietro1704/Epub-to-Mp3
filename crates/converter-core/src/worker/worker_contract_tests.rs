@@ -177,3 +177,4 @@ fn progress_during_synthesis_reports_the_chapters_already_completed() {
 }
 #[path = "sentence_mark_tests.rs"]
 mod sentence_mark_tests;
+include!("progress_throttle_tests.rs");

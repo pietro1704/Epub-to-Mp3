@@ -35,6 +35,22 @@ pub fn parse_book_source_with_cancel(
     parse_source_with_layout(path, source, false, cancelled)
 }
 
+#[cfg(test)]
+thread_local! {
+    static SOURCE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Books parsed on the calling thread, for tests that bound parses per request.
+#[cfg(test)]
+pub(crate) fn source_parses_on_this_thread() -> usize {
+    SOURCE_PARSES.with(std::cell::Cell::get)
+}
+
+fn count_source_parse() {
+    #[cfg(test)]
+    SOURCE_PARSES.with(|parses| parses.set(parses.get() + 1));
+}
+
 /// `chapter_per_file` keeps one chapter per EPUB file; PDFs are unaffected.
 pub(crate) fn parse_source_with_layout(
     path: &Path,
@@ -42,6 +58,7 @@ pub(crate) fn parse_source_with_layout(
     chapter_per_file: bool,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Book, BookInputError> {
+    count_source_parse();
     let mut book = if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
@@ -53,10 +70,13 @@ pub(crate) fn parse_source_with_layout(
             cancelled,
             ocr.as_ref().map(|pages| pages as &dyn PageOcr),
         )?
-    } else if chapter_per_file {
-        epub::parse_epub_per_file(std::io::Cursor::new(source))?
     } else {
-        epub::parse_epub(std::io::Cursor::new(source))?
+        ensure_epub_within_limit(source.len() as u64)?;
+        if chapter_per_file {
+            epub::parse_epub_per_file(std::io::Cursor::new(source))?
+        } else {
+            epub::parse_epub(std::io::Cursor::new(source))?
+        }
     };
     resolve_language(&mut book, cancelled);
     if is_pdf(path) {
@@ -183,42 +203,72 @@ pub fn parse_book_reader<R: std::io::Read + std::io::Seek>(
     path: &Path,
     reader: R,
 ) -> Result<Book, BookInputError> {
-    parse_reader_with_layout(path, reader, false)
+    parse_reader_with_layout(path, reader, false, &|| false)
 }
 
+/// Streams an EPUB from `reader`; a PDF is read into memory within its bound and the
+/// bytes are dropped once its text is extracted.
 pub(crate) fn parse_reader_with_layout<R: std::io::Read + std::io::Seek>(
     path: &Path,
-    reader: R,
+    mut reader: R,
     chapter_per_file: bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<Book, BookInputError> {
+    count_source_parse();
     let mut book = if is_pdf(path) {
         let source = read_pdf_source(reader)?;
         let ocr = recognised_pages(path)?;
         PdfTextIngestion::from_bytes_with_ocr(
             path,
             &source,
-            &|| false,
+            cancelled,
             ocr.as_ref().map(|pages| pages as &dyn PageOcr),
         )?
-    } else if chapter_per_file {
-        epub::parse_epub_per_file(reader)?
     } else {
-        epub::parse_epub(reader)?
+        use std::io::SeekFrom;
+        ensure_epub_within_limit(reader.seek(SeekFrom::End(0))?)?;
+        reader.seek(SeekFrom::Start(0))?;
+        if chapter_per_file {
+            epub::parse_epub_per_file(reader)?
+        } else {
+            epub::parse_epub(reader)?
+        }
     };
-    resolve_language(&mut book, &|| false);
+    resolve_language(&mut book, cancelled);
     if is_pdf(path) {
         localize_front_matter(&mut book);
     }
     Ok(book)
 }
 
-/// Conversion hashes the immutable source bytes; PDF reads remain bounded.
+/// The whole source in memory, bounded like every book input.
 pub fn read_book_source(path: &Path) -> Result<Vec<u8>, BookInputError> {
     if is_pdf(path) {
         read_pdf_source(std::fs::File::open(path)?)
     } else {
-        Ok(std::fs::read(path)?)
+        use std::io::Read;
+        let file = std::fs::File::open(path)?;
+        ensure_epub_within_limit(file.metadata()?.len())?;
+        let mut source = Vec::new();
+        file.take(MAX_EPUB_SOURCE_BYTES + 1)
+            .read_to_end(&mut source)?;
+        ensure_epub_within_limit(source.len() as u64)?;
+        Ok(source)
     }
+}
+
+/// EPUB sources share the PDF input bound.
+const MAX_EPUB_SOURCE_BYTES: u64 = crate::ingestion::pdf_text::MAX_SOURCE_BYTES as u64;
+
+/// Refuses an EPUB larger than the input bound before any of it is read.
+fn ensure_epub_within_limit(size: u64) -> Result<(), BookInputError> {
+    if size > MAX_EPUB_SOURCE_BYTES {
+        return Err(BookInputError::Epub(epub::EpubError::SourceTooLarge {
+            size,
+            limit: MAX_EPUB_SOURCE_BYTES,
+        }));
+    }
+    Ok(())
 }
 
 fn is_pdf(path: &Path) -> bool {

@@ -3,7 +3,7 @@ use super::http_input_paths::{safe_leaf, uploaded_file, uuid};
 use super::http_model_routes::install_serialized;
 use super::http_runtime_state::{
     initial_job, persist_snapshot, AppState, ChapterProgress, CreateJob, Job, JobPhase,
-    JobSnapshot, OutputAsset, SseMessage,
+    JobSnapshot, OutputAsset, ProgressDelta, SseMessage,
 };
 use super::http_speech_selection::{conversion_request, SelectionPlan, SpeechSelection};
 use axum::extract::State;
@@ -125,6 +125,7 @@ pub(super) fn record_progress(
     let Some(job) = guard.get_mut(&event.job_id) else {
         return;
     };
+    let previous = job.snapshot.state;
     // Segments already synthesizing still report after a cancellation request.
     if job.snapshot.state != JobPhase::Cancelling {
         job.snapshot.state = JobPhase::Running;
@@ -133,8 +134,23 @@ pub(super) fn record_progress(
     job.snapshot.chapters_completed = event.chapters_completed as u32;
     job.snapshot.progress_percent = event.percent;
     job.snapshot.engine = event.engine;
-    job.snapshot.push_progress(event.message);
-    let _ = sender.send(SseMessage::Chapter(job.snapshot.clone()));
+    job.snapshot.push_progress(event.message.clone());
+    // A state change carries the whole snapshot; every other step only its delta,
+    // so a long job does not resend its logs with each segment.
+    let message = if previous == job.snapshot.state {
+        SseMessage::Progress(ProgressDelta {
+            job_id: job.snapshot.job_id.clone(),
+            state: job.snapshot.state,
+            chapters_total: job.snapshot.chapters_total,
+            chapters_completed: job.snapshot.chapters_completed,
+            progress_percent: job.snapshot.progress_percent,
+            engine: job.snapshot.engine.clone(),
+            line: event.message,
+        })
+    } else {
+        SseMessage::Chapter(job.snapshot.clone())
+    };
+    let _ = sender.send(message);
 }
 
 /// Everything a queued job needs once its voices are available.

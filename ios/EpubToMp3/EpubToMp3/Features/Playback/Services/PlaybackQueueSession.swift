@@ -46,7 +46,10 @@ final class PlaybackQueueSession: ObservableObject {
     nonisolated(unsafe) private var outputObserver: NSKeyValueObservation?
     private var itemObservationCancellables = Set<AnyCancellable>()
     /// Outlives the current item: AVQueuePlayer drops a failed item, which clears the per-item sinks above.
-    private var failureCancellables: Set<AnyCancellable> = []
+    /// Keyed by item identity so `finish` can drop the sink (and the item the KVO
+    /// publisher retains) as soon as the item leaves playback.
+    private struct FailureSink { let cancellable: AnyCancellable; weak var item: AVPlayerItem? }
+    private var failureSinks: [ObjectIdentifier: FailureSink] = [:]
     /// AVQueuePlayer removes a finished item before it posts the end
     /// notification. Keep the identities registered at insertion time so the
     /// end handler can filter unrelated players without missing our own
@@ -85,7 +88,7 @@ final class PlaybackQueueSession: ObservableObject {
         currentItemObserver?.invalidate()
         currentItemObserver = nil
         itemObservationCancellables.removeAll()
-        failureCancellables.removeAll()
+        failureSinks.removeAll()
         player?.pause()
         player = nil
         ownedPlayerItemIDs.removeAll()
@@ -139,15 +142,22 @@ final class PlaybackQueueSession: ObservableObject {
     private func bindDuration(to item: AVPlayerItem, in player: AVQueuePlayer, changed: @escaping @MainActor @Sendable (TimeInterval) -> Void,
                               failed: @escaping @MainActor @Sendable (Bool) -> Void) {
         itemObservationCancellables.removeAll()
-        item.publisher(for: \.status)
-            .filter { $0 == .failed }
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self, weak player] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let player, self.player === player else { return }
-                    failed(player.items().count <= 1)
+        pruneFailureSinks(in: player)
+        let itemID = ObjectIdentifier(item)
+        if failureSinks[itemID] == nil {
+            let sink = item.publisher(for: \.status)
+                .filter { $0 == .failed }
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self, weak player] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let player, self.player === player else { return }
+                        // A failed item reports once; its sink is spent.
+                        self.failureSinks.removeValue(forKey: itemID)
+                        failed(player.items().count <= 1)
+                    }
                 }
-            }.store(in: &failureCancellables)
+            failureSinks[itemID] = FailureSink(cancellable: sink, item: item)
+        }
         item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak item, weak player] status in
@@ -171,12 +181,25 @@ final class PlaybackQueueSession: ObservableObject {
                 }
             }.store(in: &itemObservationCancellables)
     }
+    /// Drop sinks of items that left the queue. A failed item AVQueuePlayer
+    /// already dropped keeps its sink until its failure was delivered.
+    private func pruneFailureSinks(in player: AVQueuePlayer) {
+        let queued = Set(player.items().map(ObjectIdentifier.init))
+        failureSinks = failureSinks.filter { id, sink in
+            guard let item = sink.item else { return false }
+            return queued.contains(id) || item.status == .failed
+        }
+    }
     /// Only a confirmed audible item may change the visible chapter/sentence.
     /// Buffered producer activity never calls this transition.
     @discardableResult
     func activateSegment(_ identity: SegmentBacklog.Identity, segments: PlaybackSegmentSession) -> Bool {
         let changed = segments.activate(identity)
         if changed {
+            // Seeking back is limited to the audible chapter: earlier chapters'
+            // temp files are released unless still queued or deferred.
+            let queued = Set((player?.items() ?? []).compactMap { ($0.asset as? AVURLAsset)?.url })
+            segments.releasePlayedChapters(before: identity.chapterIndex, protecting: queued)
             clock.update(positionSeconds: segments.cumulativeBase,
                 durationSeconds: max(0, segments.estimatedDurations[identity.chapterIndex] ?? 0))
             activeSentenceId = nil
@@ -226,6 +249,8 @@ final class PlaybackQueueSession: ObservableObject {
         // Items are removed before notification; retained identity, not items(),
         // establishes ownership. Notifications for another player do nothing.
         guard removeOwnership(ObjectIdentifier(item)) else { return nil }
+        // The item left playback: release its failure sink and the item it retains.
+        failureSinks.removeValue(forKey: ObjectIdentifier(item))
         let duration = item.duration.seconds
         let identity = (item.asset as? AVURLAsset).flatMap {
             PlaybackSegmentSession.segmentIdentityForSegmentItem($0.url)

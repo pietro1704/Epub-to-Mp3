@@ -184,11 +184,14 @@ pub struct ExecutionOptions {
 pub struct ConversionWorker {
     language_overrides: Vec<crate::language::LanguageOverride>,
     source_identity: Mutex<Option<String>>,
+    /// The parsed source the next run reuses while its file is unchanged.
+    book_source: Mutex<Option<Arc<crate::book_source::BookSource>>>,
     /// Set while repairing a job's own output in place.
     repairing: std::sync::atomic::AtomicBool,
     expected_source_sha256: Mutex<Option<String>>,
     pronunciation: crate::pronunciation::PronunciationDictionary,
     render_progress: Mutex<render_progress::RenderProgress>,
+    progress_throttle: Mutex<progress_throttle::ProgressThrottle>,
     pub config: AppConfig,
     pub jobs: ConversionJobStore,
     pub cancel: CancellationToken,
@@ -225,10 +228,12 @@ impl ConversionWorker {
         Ok(Self {
             language_overrides: Vec::new(),
             source_identity: Mutex::new(None),
+            book_source: Mutex::new(None),
             repairing: Default::default(),
             expected_source_sha256: Mutex::new(None),
             pronunciation: Default::default(),
             render_progress: Default::default(),
+            progress_throttle: Default::default(),
             config,
             jobs,
             cancel: CancellationToken::default(),
@@ -325,7 +330,14 @@ impl ConversionWorker {
             }
         }
         if let Some(sink) = &self.progress {
-            sink(event)
+            let admitted = self
+                .progress_throttle
+                .lock()
+                .expect("progress throttle lock")
+                .admit(&event, std::time::Instant::now());
+            if admitted {
+                sink(event)
+            }
         }
     }
 }
@@ -336,6 +348,7 @@ pub use chapter_audio_receipt::{prepare_retained_audio, retained_chapter_audio_i
 mod chapter_audio_recovery;
 mod chapter_execution;
 mod chapter_range_selection;
+mod progress_throttle;
 pub use chapter_range_selection::{chapter_range_positions, ChapterRangeError};
 mod conversion_input_policy;
 use conversion_input_policy::chapter_selection_matches;
@@ -350,6 +363,7 @@ pub mod background_pacing;
 mod heading_pauses;
 mod interrupted_jobs;
 mod job_lifecycle;
+mod language_analysis_cache;
 mod language_routing;
 mod native_tts_adapters;
 mod playback_chunk_delivery;

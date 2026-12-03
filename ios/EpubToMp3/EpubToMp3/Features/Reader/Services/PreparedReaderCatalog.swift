@@ -12,7 +12,7 @@ extension PreparedReaderChapterStore.Snapshot {
         guard let catalogChapters else { return true }
         return catalogChapters.count == payload.chapters.count
             && zip(catalogChapters, payload.chapters).allSatisfy {
-                $0.index == $1.index && $0.name == $1.name && $0.contentKind == $1.contentKind
+                $0.index == $1.index && $0.name == $1.name
             }
     }
 }

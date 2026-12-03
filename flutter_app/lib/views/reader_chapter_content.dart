@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:html/dom.dart' as dom;
@@ -8,6 +5,7 @@ import 'package:html/parser.dart' as html_parser;
 
 import '../models/app_settings.dart';
 import '../models/ebook_fulltext.dart';
+import 'page_image_bytes.dart';
 import 'reader_typography.dart';
 
 /// Link colour that meets WCAG AA (4.5:1) on [background] (Apple #1501): the system
@@ -734,12 +732,8 @@ Widget _pageFittedImage(ExtensionContext context, double maxHeight) {
   final src = attributes['src'] ?? '';
   final data = src.indexOf('base64,');
   if (!src.startsWith('data:') || data < 0) return alt;
-  final Uint8List bytes;
-  try {
-    bytes = base64Decode(src.substring(data + 'base64,'.length).trim());
-  } on FormatException {
-    return alt;
-  }
+  final bytes = pageImageBytes(src.substring(data + 'base64,'.length));
+  if (bytes == null) return alt;
   return ConstrainedBox(
     constraints: BoxConstraints(maxHeight: maxHeight),
     child: Image.memory(

@@ -121,3 +121,5 @@ mod job_creation;
 mod lifecycle;
 #[path = "http_outputs_contract_tests.rs"]
 mod outputs;
+#[path = "http_progress_contract_tests.rs"]
+mod progress;

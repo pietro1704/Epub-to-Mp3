@@ -14,8 +14,6 @@ enum BookFileType: String, Codable, Hashable, CaseIterable, Sendable {
     case pdf
     case fb2
     case docx
-    case cbz
-    case cbr
     case mobi
     case azw3
     case unsupported
@@ -26,22 +24,21 @@ enum BookFileType: String, Codable, Hashable, CaseIterable, Sendable {
         case "pdf": return .pdf
         case "fb2": return .fb2
         case "docx": return .docx
-        case "cbz": return .cbz
-        case "cbr": return .cbr
         case "mobi", "prc": return .mobi
         case "azw", "azw3": return .azw3
         default: return .unsupported
         }
     }
 
-    /// Comics are read visually — there's no text to convert to audio
-    /// without OCR (out of scope; see docs/reader-spec-comparison.md P1).
-    var supportsAudioConversion: Bool {
-        switch self {
-        case .cbz, .cbr, .unsupported: return false
-        default: return true
-        }
+    /// A library saved by an older build may hold a format this build no longer
+    /// reads (comic archives). It must still load, as an unsupported book, so
+    /// one stale entry cannot make the whole library fail to decode.
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = BookFileType(rawValue: raw) ?? .unsupported
     }
+
+    var supportsAudioConversion: Bool { self != .unsupported }
 }
 
 /// One book in the user's local library. Anchored on the EPUB file the

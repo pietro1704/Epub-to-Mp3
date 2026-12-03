@@ -24,10 +24,20 @@ abstract final class EpubReaderResources {
     if (!file.existsSync() || file.lengthSync() > 64 * 1024 * 1024) {
       return metadata;
     }
-    final archive = ZipDecoder().decodeBytes(
-      file.readAsBytesSync(),
-      verify: true,
-    );
+    // Entries are read lazily from the file, so the archive is never held whole in memory,
+    // and only the entries that are read are decompressed.
+    final input = InputFileStream(path);
+    try {
+      return _enrichFrom(metadata, ZipDecoder().decodeStream(input));
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  static Map<String, dynamic> _enrichFrom(
+    Map<String, dynamic> metadata,
+    Archive archive,
+  ) {
     var budget = 128 * 1024 * 1024;
     List<int>? read(String name) {
       if (name.startsWith('/') || name.split('/').contains('..')) return null;

@@ -1,4 +1,5 @@
 import XCTest
+import UniformTypeIdentifiers
 
 @testable import EpubToMp3
 
@@ -38,7 +39,7 @@ extension LibraryStoreTests {
         XCTAssertTrue(store.books.isEmpty)
     }
 
-    func testImportAcceptsFb2AndCbzExtensions() throws {
+    func testImportAcceptsFb2ButRejectsComicArchivesCleanly() throws {
         let (store, defaults, suite) = ephemeralStore()
         defer { defaults.removePersistentDomain(forName: suite) }
 
@@ -54,10 +55,26 @@ extension LibraryStoreTests {
         }
 
         let fb2Book = try store.importBook(from: fb2)
-        let cbzBook = try store.importBook(from: cbz)
         XCTAssertEqual(fb2Book.fileType, .fb2)
-        XCTAssertEqual(cbzBook.fileType, .cbz)
-        XCTAssertEqual(store.books.count, 2)
+        XCTAssertThrowsError(try store.importBook(from: cbz)) { error in
+            XCTAssertEqual((error as NSError).localizedDescription,
+                           L10n.string("library.unsupportedFormat", cbz.lastPathComponent))
+        }
+        XCTAssertEqual(store.books.count, 1)
+    }
+
+    func testSharedImportTypeListAcceptsSupportedDocumentsAndExpandedEpubFolders() {
+        for ext in ["epub", "pdf", "fb2", "docx", "mobi", "azw", "azw3", "prc"] {
+            if let type = UTType(filenameExtension: ext) {
+                XCTAssertTrue(SupportedImportTypes.all.contains(type), "Missing picker type: \(ext)")
+            }
+        }
+        for ext in ["cbz", "cbr"] {
+            if let type = UTType(filenameExtension: ext) {
+                XCTAssertFalse(SupportedImportTypes.all.contains(type), "Comic archives are not importable: \(ext)")
+            }
+        }
+        XCTAssertTrue(SupportedImportTypes.all.contains(.folder))
     }
 
     func testLibraryAcceptsBothEpubAndPdfInSameSession() throws {

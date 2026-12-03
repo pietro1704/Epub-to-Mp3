@@ -2,9 +2,8 @@ import AVFoundation
 import Foundation
 import os.log
 
-/// Segment-streaming ingestion point. Legacy local-stream oracle only;
-/// production audio arrives from the backend artifact stream.
-/// each TTS chunk closes, before the full chapter MP3 is written.
+/// Segment-streaming ingestion point. Admits each segment the Rust runtime emits as its TTS chunk closes,
+/// before the full chapter MP3 is written.
 ///
 /// - Parameters:
 ///   - data: Raw MP3 bytes for this segment (Edge emits ID3-less MP3
@@ -56,7 +55,7 @@ final class PlaybackStreamAdmission {
         await persistence.enqueue(data: data, identity: identity,
             validate: { [weak self] in
                 guard let self, self.actions.isCurrent(generation) else { return .invalid }
-                return self.segments.files[identity] == nil ? .current : .duplicate
+                return self.segments.hasAdmitted(identity) ? .duplicate : .current
             }, prepare: { [weak self] in
                 guard let self, self.prepare(data: data, identity: identity) else { return false }
                 return await self.segments.waitForCapacity(maximumCount: maximumDeferredSegments)

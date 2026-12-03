@@ -20,7 +20,6 @@ BookOpenLatencyObservationIntegrationTests
 BookReadingPreferencesTests
 BookVoiceOverrideTests
 BundledConverterFFISmokeTests
-ComicPageReadingWiringTests
 CompactSliderTests
 ConversionOptionsInteropTests
 ConversionSettingsAccessibilityTests
@@ -80,7 +79,6 @@ PDFReaderParityTests
 PDFReadingAudioMapInputsTests
 PDFRunningLinesAnchorTests
 PdfOcrPreparerTests
-PdfTextExtractorTests
 PhysicalStreamingControlsTests
 PlatformSettingsCellTests
 PlaybackAnchorWithoutReaderTests
