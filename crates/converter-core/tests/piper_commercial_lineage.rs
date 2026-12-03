@@ -12,7 +12,10 @@ const LESSAC_LINEAGE_REV: &str = "c10ece1aade47bb51c153c893d14e5bf8e5b7117";
 
 /// Voices removed from the catalog: their training chain includes a lessac/ryan base,
 /// a non-commercial dataset, or a licence/lineage that the model card does not document.
+/// Edresson and Lessac low were manual-only research voices until 2026-12-03.
 const REMOVED_VOICES: &[&str] = &[
+    "pt_BR-edresson-low",
+    "en_US-lessac-low",
     "ar_JO-kareem-medium",
     "cy_GB-gwryw_gogleddol-medium",
     "da_DK-talesyntese-medium",
@@ -40,10 +43,6 @@ const REMOVED_VOICES: &[&str] = &[
     "ur_PK-fasih-medium",
     "zh_CN-huayan-medium",
 ];
-
-/// Explicit, manual-only low-quality voices that stay installable on request. They are
-/// never defaults or fallbacks (see `public_catalogs_exclude_piper_low_voices`).
-const EXPLICIT_RESEARCH_VOICES: &[&str] = &["pt_BR-edresson-low", "en_US-lessac-low"];
 
 /// (id, model sha256, model bytes, config sha256, config bytes)
 const RELICENSED: &[(&str, &str, u64, &str, u64)] = &[
@@ -133,28 +132,10 @@ fn research_only_and_undocumented_lineage_voices_are_not_in_the_catalog() {
 }
 
 #[test]
-fn research_lineage_voices_stay_manual_only_and_never_become_defaults() {
-    for id in EXPLICIT_RESEARCH_VOICES {
-        assert!(
-            MODELS.iter().all(|model| model.id != *id),
-            "{id} must not be in the enumerated catalog"
-        );
-        assert!(manual_models().any(|model| model.id == *id), "{id}");
-    }
-    for language in ["pt", "en", "es", "de", "fr", "it"] {
-        for platform in [
-            ModelPlatform::Macos,
-            ModelPlatform::Ios,
-            ModelPlatform::Linux,
-        ] {
-            for model in candidates(language, platform, None) {
-                assert!(
-                    !EXPLICIT_RESEARCH_VOICES.contains(&model.id),
-                    "{} is a default candidate for {language}",
-                    model.id
-                );
-            }
-        }
+fn no_research_voice_remains_installable_by_id() {
+    for id in REMOVED_VOICES {
+        assert!(manual_models().all(|model| model.id != *id), "{id}");
+        assert!(ModelStore::catalog_manifest(id).is_err(), "{id} must not install");
     }
     assert_eq!(
         candidates("pt", ModelPlatform::Macos, None)[0].id,
@@ -208,13 +189,23 @@ fn hifi_tts_derived_voices_carry_the_cc_by_credit() {
 fn installed_files_of_a_removed_catalog_voice_are_preserved() {
     // Removing a voice from the catalog must never delete a user's installed copy:
     // the library lists only catalog entries and never sweeps the models root.
+    for (id, language) in [
+        ("tr_TR-dfki-medium", "tr-TR"),
+        ("pt_BR-edresson-low", "pt-BR"),
+        ("en_US-lessac-low", "en-US"),
+    ] {
+        assert_installed_copy_survives(id, language);
+    }
+}
+
+fn assert_installed_copy_survives(id: &str, book_language: &str) {
     let root = tempfile::tempdir().unwrap();
-    let kept = root.path().join("tr_TR-dfki-medium");
+    let kept = root.path().join(id);
     std::fs::create_dir_all(&kept).unwrap();
     std::fs::write(kept.join("model.onnx"), b"user installed weights").unwrap();
     std::fs::write(kept.join("model.onnx.json"), b"{}").unwrap();
     let store = ModelStore::new(root.path());
-    for language in ["tr-TR", "pt-BR"] {
+    for language in [book_language, "pt-BR"] {
         let snapshot = SpeechModelLibrary
             .snapshot_with_inspection(
                 CatalogQuery {
@@ -231,7 +222,7 @@ fn installed_files_of_a_removed_catalog_voice_are_preserved() {
         assert!(snapshot
             .entries
             .iter()
-            .all(|entry| entry.identity.model_id != "tr_TR-dfki-medium"));
+            .all(|entry| entry.identity.model_id != id));
     }
     assert_eq!(
         std::fs::read(kept.join("model.onnx")).unwrap(),
