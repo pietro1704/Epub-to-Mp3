@@ -525,6 +525,17 @@ class AudioPlayerService extends AudioPlayerInterface
     return copy;
   }
 
+  /// Removes a snapshot nothing plays any more; each one is a full copy of the chapter so far.
+  void _discardProduced(AudioSource copy) {
+    _producedAudio.remove(copy);
+    if (copy is! UriAudioSource) return;
+    try {
+      File.fromUri(copy.uri).parent.deleteSync(recursive: true);
+    } on FileSystemException {
+      // The directory is removed with the rest in dispose().
+    }
+  }
+
   Future<bool> _replaceSource(
     AudioSource from,
     AudioSource to,
@@ -557,11 +568,13 @@ class AudioPlayerService extends AudioPlayerInterface
       if (live.hasFailed) return;
       final path = live.completedPath;
       if (path != null) {
-        await _replaceSource(
+        if (await _replaceSource(
           copy,
           AudioSource.uri(Uri.file(path)),
           _player.position,
-        );
+        )) {
+          _discardProduced(copy);
+        }
         return;
       }
       if (live.isComplete) return;
@@ -569,7 +582,11 @@ class AudioPlayerService extends AudioPlayerInterface
       if (ranOut && live.chunkCount > entry.chunks) {
         final end = _player.duration ?? _player.position;
         final longer = await _produced(live);
-        if (!await _replaceSource(copy, longer, end)) return;
+        if (!await _replaceSource(copy, longer, end)) {
+          _discardProduced(longer);
+          return;
+        }
+        _discardProduced(copy);
         copy = longer;
         continue;
       }

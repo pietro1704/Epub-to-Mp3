@@ -7,10 +7,11 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::Json;
-use converter_core::epub::parse_epub;
+use converter_core::book_input::{parse_book_source_with_cancel, read_book_source};
 use converter_core::worker::OutputManifest;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tower_http::services::ServeFile;
 
 pub(super) async fn resolved_output_path(
@@ -100,10 +101,18 @@ pub(super) async fn fulltext(
         }
         .into_response();
     };
+    // A reader reload asks again for the same book: answer from the last parse
+    // while the input's identity (path, size, modification time) is unchanged.
+    let identity = fulltext_identity(&input).await;
+    if let Some(body) = identity.as_ref().and_then(cached_fulltext) {
+        return fulltext_response(body);
+    }
     // Parsing a whole book is blocking work; keep it off the async runtime.
     let parsed = tokio::task::spawn_blocking(move || {
-        let file = std::fs::File::open(input).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        parse_epub(std::io::BufReader::new(file)).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)
+        // The same format-aware entry the worker uses, so a PDF job has text too.
+        let source = read_book_source(&input).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        parse_book_source_with_cancel(&input, &source, &|| false)
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)
     })
     .await;
     let book = match parsed {
@@ -123,14 +132,61 @@ pub(super) async fn fulltext(
             text: chapter.text,
         })
         .collect();
+    let Ok(body) = serde_json::to_vec(&FulltextResponse {
+        job_id: id,
+        book_title: book.title,
+        book_author: book.author,
+        chapters,
+    }) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let body: Arc<[u8]> = body.into();
+    if let Some(identity) = identity {
+        remember_fulltext(identity, body.clone());
+    }
+    fulltext_response(body)
+}
+
+type FulltextIdentity = (PathBuf, u64, std::time::SystemTime);
+/// Parsed books kept for repeat requests. Each entry holds a whole book's text,
+/// so only the most recent few stay.
+const FULLTEXT_CACHE_ENTRIES: usize = 2;
+static FULLTEXT_CACHE: std::sync::Mutex<Vec<(FulltextIdentity, Arc<[u8]>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+async fn fulltext_identity(input: &Path) -> Option<FulltextIdentity> {
+    let metadata = tokio::fs::metadata(input).await.ok()?;
+    Some((
+        input.to_path_buf(),
+        metadata.len(),
+        metadata.modified().ok()?,
+    ))
+}
+
+fn cached_fulltext(identity: &FulltextIdentity) -> Option<Arc<[u8]>> {
+    let cache = FULLTEXT_CACHE.lock().ok()?;
+    cache
+        .iter()
+        .find(|(key, _)| key == identity)
+        .map(|(_, body)| body.clone())
+}
+
+fn remember_fulltext(identity: FulltextIdentity, body: Arc<[u8]>) {
+    let Ok(mut cache) = FULLTEXT_CACHE.lock() else {
+        return;
+    };
+    cache.retain(|(key, _)| key != &identity);
+    if cache.len() >= FULLTEXT_CACHE_ENTRIES {
+        cache.remove(0);
+    }
+    cache.push((identity, body));
+}
+
+fn fulltext_response(body: Arc<[u8]>) -> Response {
     (
         StatusCode::OK,
-        Json(FulltextResponse {
-            job_id: id,
-            book_title: book.title,
-            book_author: book.author,
-            chapters,
-        }),
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        body.to_vec(),
     )
         .into_response()
 }

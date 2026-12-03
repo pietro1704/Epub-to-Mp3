@@ -56,7 +56,7 @@ final class PlaybackStreamAdmission {
         await persistence.enqueue(data: data, identity: identity,
             validate: { [weak self] in
                 guard let self, self.actions.isCurrent(generation) else { return .invalid }
-                return self.segments.files[identity] == nil ? .current : .duplicate
+                return self.segments.hasAdmitted(identity) ? .duplicate : .current
             }, prepare: { [weak self] in
                 guard let self, self.prepare(data: data, identity: identity) else { return false }
                 return await self.segments.waitForCapacity(maximumCount: maximumDeferredSegments)

@@ -157,6 +157,23 @@ pub fn join_mp3_segments(parts: &[&[u8]]) -> Result<Vec<u8>, AudioError> {
     Ok(joined)
 }
 
+/// [`join_mp3_segments`] over files, streamed into `output`: only frame offsets are
+/// held in memory, never the audio, so exporting a whole book stays bounded.
+pub fn join_mp3_files<W: Write>(paths: &[&Path], output: &mut W) -> Result<(), AudioError> {
+    let mut input = Files::open(paths)?;
+    match paths.len() {
+        0 | 1 => {}
+        _ => {
+            if let Some(assembly) = plan_assembly(&mut input)? {
+                return write_assembly(&mut input, &assembly, output);
+            }
+        }
+    }
+    input.seek(SeekFrom::Start(0))?;
+    std::io::copy(&mut input, output)?;
+    Ok(())
+}
+
 /// Where the audio frames are and the aggregate header that replaces the per-segment ones.
 struct Assembly {
     segments: Vec<MpegSegment>,
@@ -283,6 +300,68 @@ fn write_assembly<R: Read + Seek, W: Write>(
     Ok(())
 }
 
+/// Files read as one seekable stream. Each part remembers its own cursor, so a
+/// forward read within the part costs no extra seek.
+struct Files {
+    parts: Vec<(File, u64, u64)>,
+    cursors: Vec<u64>,
+    len: u64,
+    position: u64,
+}
+
+impl Files {
+    fn open(paths: &[&Path]) -> std::io::Result<Self> {
+        let mut parts = Vec::with_capacity(paths.len());
+        let mut start = 0;
+        for path in paths {
+            let file = File::open(path)?;
+            let length = file.metadata()?.len();
+            parts.push((file, start, length));
+            start += length;
+        }
+        Ok(Self {
+            cursors: vec![0; parts.len()],
+            parts,
+            len: start,
+            position: 0,
+        })
+    }
+}
+
+impl Read for Files {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let index = self
+            .parts
+            .partition_point(|(_, start, length)| start + length <= self.position);
+        let Some((file, start, length)) = self.parts.get_mut(index) else {
+            return Ok(0);
+        };
+        let offset = self.position - *start;
+        if self.cursors[index] != offset {
+            file.seek(SeekFrom::Start(offset))?;
+        }
+        let limit = buffer.len().min((*length - offset) as usize);
+        let count = file.read(&mut buffer[..limit])?;
+        self.cursors[index] = offset + count as u64;
+        self.position += count as u64;
+        Ok(count)
+    }
+}
+
+impl Seek for Files {
+    fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
+        let target = match from {
+            SeekFrom::Start(offset) => Some(offset),
+            SeekFrom::End(delta) => self.len.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.position.checked_add_signed(delta),
+        };
+        self.position = target.ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "seek before start")
+        })?;
+        Ok(self.position)
+    }
+}
+
 /// The parts read as one seekable stream, without concatenating them first.
 struct Slices<'a> {
     parts: &'a [&'a [u8]],
@@ -398,6 +477,33 @@ mod tests {
         }
         assert_eq!(join_mp3_segments(&[AUDIO]).unwrap(), AUDIO);
         assert_eq!(join_mp3_segments(&[b"RIFF", b"WAVE"]).unwrap(), b"RIFFWAVE");
+    }
+
+    /// Streaming the join from files writes the same bytes as joining buffers.
+    #[test]
+    fn joining_files_matches_joining_buffers() {
+        let root = tempfile::tempdir().unwrap();
+        let tagged = [b"ID3\x03\0\0\0\0\0\x04".as_slice(), b"tag!", AUDIO].concat();
+        for parts in [
+            vec![AUDIO],
+            vec![AUDIO, AUDIO, AUDIO],
+            vec![tagged.as_slice(), AUDIO],
+            vec![b"RIFF".as_slice(), b"WAVE".as_slice()],
+        ] {
+            let paths: Vec<_> = parts
+                .iter()
+                .enumerate()
+                .map(|(index, part)| {
+                    let path = root.path().join(format!("{index}.mp3"));
+                    std::fs::write(&path, part).unwrap();
+                    path
+                })
+                .collect();
+            let paths: Vec<&Path> = paths.iter().map(|path| path.as_path()).collect();
+            let mut streamed = Vec::new();
+            join_mp3_files(&paths, &mut streamed).unwrap();
+            assert_eq!(streamed, join_mp3_segments(&parts).unwrap());
+        }
     }
 
     #[test]

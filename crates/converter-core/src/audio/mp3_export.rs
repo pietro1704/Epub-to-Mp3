@@ -2,9 +2,9 @@
 //!
 //! Rust exports MP3 only. The format is part of the API so a client with a native encoder
 //! (Apple AVFoundation AAC) can own M4A itself; asking Rust for it is a typed refusal.
-use super::{audio_validation::validate_audio, embed_cover, join_mp3_segments, AudioError};
+use super::{audio_validation::validate_audio, embed_cover, join_mp3_files, AudioError};
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,17 +56,16 @@ pub fn export_mp3(
     let width = chapters.len().to_string().len().max(2);
     match layout {
         ExportLayout::SingleFile => {
-            let bytes = chapters
+            // Streamed from the chapter files: a whole book never sits in memory.
+            let paths: Vec<&Path> = chapters
                 .iter()
-                .map(|chapter| fs::read(&chapter.path))
-                .collect::<Result<Vec<_>, _>>()?;
-            let parts: Vec<&[u8]> = bytes.iter().map(Vec::as_slice).collect();
-            let joined = join_mp3_segments(&parts)?;
+                .map(|chapter| chapter.path.as_path())
+                .collect();
             let name = format!("{}.mp3", sanitize(book.title, "Audiobook"));
             Ok(vec![publish(
                 destination,
                 &name,
-                &joined,
+                |staged| join_mp3_files(&paths, staged),
                 book,
                 book.title,
                 None,
@@ -81,11 +80,10 @@ pub fn export_mp3(
                     "{number:0width$} - {}.mp3",
                     sanitize(&chapter.title, "Chapter")
                 );
-                let bytes = fs::read(&chapter.path)?;
                 publish(
                     destination,
                     &name,
-                    &bytes,
+                    |staged| join_mp3_files(&[chapter.path.as_path()], staged),
                     book,
                     &chapter.title,
                     Some(number as u32),
@@ -98,14 +96,18 @@ pub fn export_mp3(
 fn publish(
     destination: &Path,
     name: &str,
-    bytes: &[u8],
+    fill: impl FnOnce(&mut io::BufWriter<&mut fs::File>) -> Result<(), AudioError>,
     book: &ExportBook<'_>,
     title: &str,
     track: Option<u32>,
 ) -> Result<PathBuf, AudioError> {
     use id3::{Tag, TagLike, Version};
     let mut staged = tempfile::NamedTempFile::new_in(destination)?;
-    staged.write_all(bytes)?;
+    {
+        let mut writer = io::BufWriter::new(staged.as_file_mut());
+        fill(&mut writer)?;
+        writer.flush()?;
+    }
     staged.as_file().sync_all()?;
     let mut tag = Tag::new();
     tag.set_album(book.title);

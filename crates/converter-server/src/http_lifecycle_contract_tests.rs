@@ -330,11 +330,11 @@ fn progress_log_keeps_only_the_most_recent_lines() {
     assert_eq!(snapshot.raw_log.len(), MAX_LOG_LINES);
     assert_eq!(snapshot.events.len(), MAX_LOG_LINES);
     assert_eq!(
-        snapshot.raw_log.first().unwrap(),
+        snapshot.raw_log.front().unwrap(),
         &format!("line {}", total - MAX_LOG_LINES)
     );
     assert_eq!(
-        snapshot.raw_log.last().unwrap(),
+        snapshot.raw_log.back().unwrap(),
         &format!("line {}", total - 1)
     );
 }

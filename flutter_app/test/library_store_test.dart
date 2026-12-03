@@ -16,6 +16,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  coverFileTests();
 
   test('contentHash is stable & 32 hex chars', () async {
     final f = await _tempEpub('a.epub', List.filled(100, 0x42));
@@ -99,5 +100,62 @@ void main() {
     expect(repaired, endsWith('.epub'));
     expect(await File(repaired).exists(), isTrue);
     expect(book.filePath, repaired);
+  });
+}
+
+void coverFileTests() {
+  group('covers kept as files', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<LibraryStore> storeWithBook(
+      SharedPreferences prefs,
+      Directory covers,
+      String cover,
+    ) async {
+      final store = LibraryStore(
+        prefs: prefs,
+        metadataReader: (_) async => EpubMetadata(coverBase64: cover),
+      )..useCoverDirectory(covers);
+      final file = await _tempEpub('c.epub', [9, 8, 7, 6, 5, 4]);
+      await store.importBook(file.path);
+      return store;
+    }
+
+    test('the stored index does not grow with the cover size', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final covers = await Directory.systemTemp.createTemp('covers_');
+      await storeWithBook(prefs, covers, 'A' * 10);
+      final small = prefs.getString('library.books.v1')!.length;
+
+      SharedPreferences.setMockInitialValues({});
+      final bigPrefs = await SharedPreferences.getInstance();
+      await storeWithBook(bigPrefs, await Directory.systemTemp.createTemp('covers_'), 'A' * 500000);
+      final big = bigPrefs.getString('library.books.v1')!.length;
+
+      expect(big, small);
+    });
+
+    test('a cover survives a restart and an old inline cover migrates', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final covers = await Directory.systemTemp.createTemp('covers_');
+      final first = await storeWithBook(prefs, covers, 'QUJD');
+      final id = first.books.single.id;
+
+      final reopened = LibraryStore(prefs: prefs)..useCoverDirectory(covers);
+      expect(reopened.books.single.coverBase64, 'QUJD');
+
+      SharedPreferences.setMockInitialValues({});
+      final legacy = await SharedPreferences.getInstance();
+      final plain = LibraryStore(
+        prefs: legacy,
+        metadataReader: (_) async => const EpubMetadata(coverBase64: 'REVG'),
+      );
+      await plain.importBook((await _tempEpub('d.epub', [1, 1, 2, 3])).path);
+      final target = await Directory.systemTemp.createTemp('covers_');
+      final upgraded = LibraryStore(prefs: legacy)..useCoverDirectory(target);
+      expect(upgraded.books.single.coverBase64, 'REVG');
+      expect(legacy.getString('library.books.v1'), isNot(contains('REVG')));
+      expect(id, isNotEmpty);
+    });
   });
 }
