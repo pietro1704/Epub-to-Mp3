@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 /// The native engine's own source, so both clients match sentences the same way.
 #[allow(dead_code)]
 #[path = "../../../native/vendor/piper-rs/src/marks.rs"]
-mod rules;
+pub(crate) mod rules;
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

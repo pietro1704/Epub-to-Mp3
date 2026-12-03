@@ -18,8 +18,9 @@ port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
       prepared = { key, runtime: await PiperRuntime.prepare(data.modelId, data.modelRevision) }
       await previous?.runtime.dispose()
     }
-    const audio = await prepared.runtime.synthesize(data.text, data.voice)
     await initConverter()
+    if (typeof converter.piper_phonemizer_text_v1 !== "function") throw new Error("The embedded converter does not support phonemizer text")
+    const audio = await prepared.runtime.synthesize(data.text, data.voice, converter.piper_phonemizer_text_v1)
     if (typeof converter.encode_pcm_f32_mp3 !== "function") throw new Error("The embedded converter does not support float PCM")
     const mp3 = converter.encode_pcm_f32_mp3(audio.samples, audio.sampleRate)
     if (!(mp3 instanceof Uint8Array)) throw new Error("The embedded converter returned invalid MP3")

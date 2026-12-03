@@ -19,22 +19,24 @@ const ABBREVIATIONS: &[&str] = &[
 /// a number rather than a lowercase word. eSpeak reads one character past the full stop, so
 /// `source` may end with the first letter of the next word.
 pub fn continues_after_full_stop(source: &str, rest: &str) -> bool {
-    let Some(dot) = source.rfind('.') else {
-        return false;
-    };
+    continuing_word(source, rest).is_some()
+}
+
+/// The abbreviation or initial, as written, whose full stop `continues_after_full_stop`
+/// accepts. For clients that rewrite the text before phonemizing instead of steering eSpeak's
+/// clause loop.
+pub fn continuing_word(source: &str, rest: &str) -> Option<String> {
+    let dot = source.rfind('.')?;
     let (head, after) = (&source[..dot], &source[dot + 1..]);
     if after.chars().filter(|c| !c.is_whitespace()).count() > 1 {
-        return false;
+        return None;
     }
-    let Some(next) = after
+    let next = after
         .chars()
         .chain(rest.chars())
-        .find(|c| !c.is_whitespace())
-    else {
-        return false;
-    };
+        .find(|c| !c.is_whitespace())?;
     if !(next.is_uppercase() || next.is_ascii_digit()) {
-        return false;
+        return None;
     }
     let word: String = head
         .chars()
@@ -45,11 +47,12 @@ pub fn continues_after_full_stop(source: &str, rest: &str) -> bool {
         .rev()
         .collect();
     let mut letters = word.chars();
-    match (letters.next(), letters.next()) {
+    let accepted = match (letters.next(), letters.next()) {
         (None, _) => false,
         (Some(initial), None) => initial.is_uppercase(),
         _ => ABBREVIATIONS.contains(&word.to_lowercase().as_str()),
-    }
+    };
+    accepted.then_some(word)
 }
 
 #[cfg(test)]
