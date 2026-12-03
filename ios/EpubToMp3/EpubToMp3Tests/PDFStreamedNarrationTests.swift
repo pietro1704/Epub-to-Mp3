@@ -84,6 +84,12 @@ final class PDFStreamedNarrationTests: XCTestCase {
                          UInt8((n >> 7) & 127), UInt8(n & 127)]) + frame
         }
 
+        /// A scrolling reader shows several pages at once, and its current page is the one at mid-height:
+        /// the narrated page is shown when it is the current page or one of the visible ones.
+        func shows(_ page: Int) -> Bool {
+            pdf.currentPage == page || view.visiblePages.contains { document.index(for: $0) == page }
+        }
+
         var highlighted: [PDFSelection] { view.highlightedSelections ?? [] }
         var highlightedText: String { highlighted.compactMap(\.string).joined(separator: " | ") }
         var highlightedPages: Set<Int> {
@@ -206,9 +212,9 @@ final class PDFStreamedNarrationTests: XCTestCase {
         }
         let spoken = "Line 12 of page \(page + 1) "
         let marked = await eventually(rig, feeding: feed) {
-            rig.pdf.currentPage == page && rig.highlightedText.contains(spoken) && rig.markedPixels() > 40
+            rig.shows(page) && rig.highlightedText.contains(spoken) && rig.markedPixels() > 40
         }
-        XCTAssertEqual(rig.pdf.currentPage, page, "The reader shows the narrated page")
+        XCTAssertTrue(rig.shows(page), "The reader shows the narrated page, not page \(String(describing: rig.pdf.currentPage))")
         XCTAssertEqual(rig.highlightedPages, [page], "The mark belongs on the narrated page, got: \(rig.highlightedText)")
         XCTAssertTrue(rig.highlightedText.contains(spoken), "The spoken sentence must be marked, got: \(rig.highlightedText)")
         XCTAssertFalse(rig.highlightedText.contains("Line 11 of page"), rig.highlightedText)
