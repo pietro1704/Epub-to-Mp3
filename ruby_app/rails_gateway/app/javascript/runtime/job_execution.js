@@ -158,7 +158,9 @@ export class JobExecution {
         if (receipt) {
           if (!job.session.accept_audio_v2) throw new Error("The embedded converter lacks version 2 audio receipts")
           complete = job.session.accept_audio_v2(mp3, JSON.stringify(receipt))
-          receipts.set(segment.chapter, [ ...(receipts.get(segment.chapter) ?? []), receipt ])
+          const chapterReceipts = receipts.get(segment.chapter) ?? []
+          chapterReceipts.push(receipt)
+          receipts.set(segment.chapter, chapterReceipts)
         } else {
           complete = job.session.accept_audio(mp3)
         }
@@ -196,6 +198,7 @@ export class JobExecution {
         const audio = job.session.chapter_audio()
         const blob = new Blob([ audio.slice().buffer ], { type: "audio/mpeg" })
         const name = `chapter-${segment.chapter + 1}.mp3`
+        releaseSegmentUrls(manifest, chapterRanges, blob, audio.length)
         /** @type {StoredAudio} */
         const artifact = {
           chunks: structuredClone(chapterRanges),
@@ -355,6 +358,25 @@ export class JobExecution {
     await this.repository.persist(job)
     this.enqueue(job)
     return { status: "queued" }
+  }
+}
+
+/**
+ * Once the chapter blob exists, each segment is served as a slice of it and its own
+ * object URL is released, so a chapter holds one blob instead of one per segment.
+ * Left alone when the recorded ranges do not tile the chapter bytes.
+ * @param {import("./job_repository.js").ChapterStreamManifest} manifest
+ * @param {AudioRange[]} ranges
+ * @param {Blob} chapterBlob
+ * @param {number} byteLength
+ */
+function releaseSegmentUrls(manifest, ranges, chapterBlob, byteLength) {
+  const last = ranges.at(-1)
+  if (!last || last.byteOffset + last.byteLength !== byteLength || ranges.length !== manifest.chunks.length) return
+  for (const range of ranges) {
+    const chunk = manifest.chunks[range.index]
+    URL.revokeObjectURL(chunk.url)
+    chunk.url = URL.createObjectURL(chapterBlob.slice(range.byteOffset, range.byteOffset + range.byteLength, "audio/mpeg"))
   }
 }
 

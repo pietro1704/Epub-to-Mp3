@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { IndexedDBJobStore, MemoryJobStore, JOB_DATABASE, JOB_DATABASE_VERSION, JOB_OBJECT_STORE } from "../app/javascript/runtime/job_store.js"
+import { IndexedDBJobStore, MemoryJobStore, JOB_DATABASE, JOB_DATABASE_VERSION, JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE } from "../app/javascript/runtime/job_store.js"
 import { audioSeals, storedAudioUse } from "../app/javascript/runtime/audio_identity.js"
 import { JobRepository } from "../app/javascript/runtime/job_repository.js"
 
@@ -40,37 +40,64 @@ function sealedFixture() {
   return { source, audio }
 }
 
+// IDBKeyRange is a browser global; the fake only needs its bounds.
+globalThis.IDBKeyRange ??= { bound: (lower, upper) => ({ lower, upper }) }
+
 /**
- * The smallest IndexedDB that drives the store's event contract. `failPut`
- * aborts write transactions with the given DOMException name; `blocked`
- * reports another tab holding an older connection.
+ * The smallest IndexedDB that drives the store's event contract: named object
+ * stores, key paths (single or compound) and range deletes. `failPut` aborts
+ * write transactions with the given DOMException name; `blocked` reports another
+ * tab holding an older connection.
  */
 function fakeIndexedDB({ failPut, blocked } = {}) {
   const opened = []
-  const rows = new Map()
+  const stores = new Map()
   const created = []
+  const keyOf = (name, value) => {
+    const path = created.find((store) => store.name === name).options.keyPath
+    return JSON.stringify(Array.isArray(path) ? path.map((part) => value[part]) : value[path])
+  }
+  const inRange = (key, range) => {
+    const [ job, index ] = JSON.parse(key)
+    return job === range.lower[0] && index >= range.lower[1] && index <= range.upper[1]
+  }
   const database = {
     objectStoreNames: { contains: (name) => created.some((store) => store.name === name) },
-    createObjectStore: (name, options) => created.push({ name, options }),
+    createObjectStore: (name, options) => { created.push({ name, options }); stores.set(name, new Map()) },
     close() {},
-    transaction(_name, mode) {
+    transaction(names, mode) {
       const transaction = { error: null }
-      const finish = (request, value, apply) => queueMicrotask(() => {
-        if (mode === "readwrite" && failPut) {
-          transaction.error = new DOMException("full", failPut)
-          transaction.onabort?.()
-          return
+      let pending = 0
+      const finish = (request, value, apply) => {
+        pending++
+        queueMicrotask(() => {
+          if (mode === "readwrite" && failPut) {
+            transaction.error = new DOMException("full", failPut)
+            transaction.onabort?.()
+            return
+          }
+          apply?.()
+          request.result = value
+          request.onsuccess?.()
+          if (--pending === 0) queueMicrotask(() => transaction.oncomplete?.())
+        })
+      }
+      transaction.objectStore = (name) => {
+        assert.ok([ names ].flat().includes(name), `store ${name} is outside the transaction`)
+        const rows = stores.get(name)
+        return {
+          getAll() { const request = {}; finish(request, [ ...rows.values() ]); return request },
+          put(value) { const request = {}; const key = keyOf(name, value); finish(request, key, () => rows.set(key, value)); return request },
+          delete(target) {
+            const request = {}
+            finish(request, undefined, () => {
+              if (target?.lower === undefined) rows.delete(JSON.stringify(target))
+              else for (const key of [ ...rows.keys() ]) if (inRange(key, target)) rows.delete(key)
+            })
+            return request
+          },
         }
-        apply?.()
-        request.result = value
-        request.onsuccess?.()
-        transaction.oncomplete?.()
-      })
-      transaction.objectStore = () => ({
-        getAll() { const request = {}; finish(request, [ ...rows.values() ]); return request },
-        put(value) { const request = {}; finish(request, value.jobId, () => rows.set(value.jobId, value)); return request },
-        delete(key) { const request = {}; finish(request, undefined, () => rows.delete(key)); return request },
-      })
+      }
       return transaction
     },
   }
@@ -86,7 +113,7 @@ function fakeIndexedDB({ failPut, blocked } = {}) {
       return request
     },
   }
-  return { factory, opened, created, rows }
+  return { factory, opened, created, stores }
 }
 
 test("memory store copies mutable state and shares immutable audio blobs", async () => {
@@ -114,9 +141,12 @@ test("IndexedDB store keeps the React database identity and commits through tran
   const store = new IndexedDBJobStore(indexedDB.factory)
   await store.save({ ...storedJob(), bookId: "library-book" })
   assert.deepEqual(indexedDB.opened, [ { name: JOB_DATABASE, version: JOB_DATABASE_VERSION } ])
-  assert.deepEqual([ JOB_DATABASE, JOB_DATABASE_VERSION ], [ "ebook-tts.jobs.v1", 1 ])
-  assert.deepEqual(indexedDB.created, [ { name: JOB_OBJECT_STORE, options: { keyPath: "jobId" } } ])
-  assert.equal(JOB_OBJECT_STORE, "jobs")
+  assert.deepEqual([ JOB_DATABASE, JOB_DATABASE_VERSION ], [ "ebook-tts.jobs.v1", 2 ])
+  assert.deepEqual(indexedDB.created, [
+    { name: JOB_OBJECT_STORE, options: { keyPath: "jobId" } },
+    { name: CHAPTER_OBJECT_STORE, options: { keyPath: [ "jobId", "chapterIndex" ] } },
+  ])
+  assert.deepEqual([ JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE ], [ "jobs", "chapters" ])
   const [ restored ] = await store.list()
   assert.equal(restored.jobId, "book")
   assert.equal(restored.bookId, "library-book")
