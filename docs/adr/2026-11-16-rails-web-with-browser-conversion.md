@@ -495,13 +495,29 @@ data during the transition and after a rollback):
 
 | Store | Name | Content |
 | --- | --- | --- |
-| IndexedDB | database `ebook-tts.jobs.v1`, version 1, store `jobs`, key `jobId` | job snapshot, document, preferences, policy state, listening position, audio blobs with ranges, receipts and cache identity |
+| IndexedDB | database `ebook-tts.jobs.v1`, version 2, stores `jobs` (key `jobId`) and `chapters` (key `[jobId, chapterIndex]`) | `jobs`: job snapshot, document, preferences, policy state, listening position. `chapters`: one record per finished chapter with its audio blob, ranges, receipts and cache identity |
 | OPFS | directory `piper/` | `<model>.onnx`, `<model>.onnx.json` |
 | localStorage | `ebook-tts.preferences.v1`, `epub-to-mp3:reader-prefs`, `epub-to-mp3:player-speed`, `epub-to-mp3:player-pos:<jobId>`, `ebook-tts-hidden-recent`, `ebook-tts-hidden-resumable`, `ebook-tts-pending-batch`, `ebook-tts-cache:<jobId>` | preferences, hidden ids, pending batch, per-job resume cache |
 | Cookies (new) | `locale`, `theme` | lets Rails render the right language and theme on the first byte; seeded once from `ebook-tts-locale` / `ebook-tts-theme` |
 | Memory | `rt:workspace_store`, selected-book map, latency observations | lost on reload, as today |
 
-The IndexedDB version is **not** bumped while React can still be deployed.
+The IndexedDB version was kept at 1 while React could still be deployed, because
+a React build cannot open a database whose version is newer. React has been
+removed, so audit item M-08 raised it to 2 (approved 2026-12-03):
+
+- The `jobs` record keeps its name, key and fields, but its `audio` array is
+  empty. Each finished chapter is its own `chapters` record, written once. Before
+  this, every save re-put the whole job with every earlier chapter blob, so the
+  bytes written over a book grew with the square of its chapter count.
+- Jobs stored by version 1 (audio inline in the `jobs` record) are read as
+  before and move to `chapters` in the same transaction as their next save. No
+  separate migration step runs, so an old job never has to be opened to stay valid.
+- A save writes only chapters that changed since the last commit and deletes
+  retired ones; removing a job deletes its `chapters` range in the same transaction.
+- Once a chapter blob exists, the per-segment object URLs are revoked and the
+  player's chunks become slices of the chapter blob.
+- Rolling back to a build that only knows version 1 is not possible after a
+  browser has upgraded; no such build is deployed.
 
 ### 3.5 Model installation (D19)
 
@@ -627,7 +643,7 @@ mounted inside the reader, as in `EbookReaderPanelView.tsx`.
    on `master`, or explicitly rejected by ID.
 2. Every N-row is confirmed by ID.
 3. Storage compatibility is demonstrated in both directions (P-23) and the
-   IndexedDB version is still 1.
+   IndexedDB version is the one in 3.4 (2 since M-08; it was 1 at the cutover).
 4. The real-model browser workflow and the `ruby_app/rails_gateway/Dockerfile` image regression
    have passed in post-merge validation on the commit PR-H is based on.
 5. The open questions in 3.15 are answered.
