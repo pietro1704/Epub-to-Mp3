@@ -182,8 +182,9 @@ class MacBuildBudgetTest < Minitest::Test
     end
     @env = { "PATH" => "#{bin}:#{ENV.fetch('PATH')}", "BUDGET_FIXTURE_ROOT" => @dir,
              "BUDGET_FREE_STATE" => @free, "BUDGET_TRACE" => @trace, "EPUB_NATIVE_LEASE_FD" => nil, "EPUB_NATIVE_LEASE_PATH" => nil,
-             # The local one-job contract; the hosted-runner allowance is tested in test_native_job.rb.
-             "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil }
+             # The local host default (1 on the Mac, 3 on local Linux); the hosted-runner
+             # allowance and the override are tested in test_native_job.rb.
+             "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil, "EPUB_NATIVE_BUILD_JOBS" => nil }
     @command = [RbConfig.ruby, File.join(scripts, "native_job.rb"), "--lock-path", File.join(@dir, "lease"),
                 "build", "--", RbConfig.ruby, "-e"]
   end
@@ -230,7 +231,8 @@ class MacBuildBudgetTest < Minitest::Test
     _, error, status = Open3.capture3(@env.merge("CARGO_BUILD_JOBS" => "64"), *@command,
                                      'File.write(ARGV.fetch(0), [ENV.fetch("CARGO_BUILD_JOBS"), ENV.fetch("CMAKE_BUILD_PARALLEL_LEVEL")].join(","))', @marker)
     assert status.success?, error
-    assert_equal "1,1", File.read(@marker)
+    jobs = RbConfig::CONFIG["host_os"].include?("linux") ? "3" : "1"
+    assert_equal "#{jobs},#{jobs}", File.read(@marker)
   end
 
   def test_nothing_stops_a_running_child_when_the_disk_floor_is_crossed
@@ -316,7 +318,7 @@ class MacBuildBudgetTest < Minitest::Test
       body = task_body(name)
       assert_match(/(?:native_job\.rb["']?\s+(?:--build-dir\s+"[^"]+"\s+)*build\s+--|native_build_command\.rb["']?\s+(?:--build-dir\s+"[^"]+"\s+)*--)/, body, name)
       if name == "converter-ffi:build"
-        # Both Cargo commands take NativeJob.build_jobs, which is 1 off GitHub-hosted runners.
+        # Both Cargo commands take NativeJob.build_jobs: 1 on the Mac, 3 on local Linux.
         cargo = body.lines.grep(/\[\s*"cargo",/)
         assert_equal 2, cargo.size, body
         cargo.each { |line| assert_match(/"--jobs", NativeJob\.build_jobs\.to_s\]/, line) }

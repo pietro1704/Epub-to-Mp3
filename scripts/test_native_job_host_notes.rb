@@ -170,12 +170,15 @@ class NativeJobHostNotesTest < Minitest::Test
     assert_equal [143], events.select { |event| event["event"] == "end" }.map { |event| event["exit_status"] }
   end
 
-  def test_build_and_heavy_phases_both_run_one_job_by_default
+  # The fixture clears the CI variables, so every phase gets the local host
+  # default: one job on the Mac, three on a local Linux host.
+  def test_build_and_heavy_phases_both_run_the_local_host_default_jobs
     child = [RUBY, "-e", "File.write(ARGV[0], ENV.fetch('CARGO_BUILD_JOBS'))", @marker]
+    expected = RbConfig::CONFIG["host_os"].include?("linux") ? "3" : "1"
     %w[build heavy simulator].each do |phase|
       _, error, status = job(phase: phase, child: child)
       assert status.success?, "#{phase}: #{error}"
-      assert_equal "1", File.read(@marker)
+      assert_equal expected, File.read(@marker)
       File.delete(@marker)
     end
     assert_released

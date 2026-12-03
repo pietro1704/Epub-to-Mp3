@@ -70,7 +70,8 @@ class NativeFaberEntrypointsTest < Minitest::Test
         exit 97 if file.flock(File::LOCK_EX | File::LOCK_NB)
       end
       File.open(ENV.fetch('FIXTURE_EVENTS'), 'a') do |file|
-        file.puts(JSON.generate({ argv: ARGV, cwd: Dir.pwd }))
+        jobs = %w[CARGO_BUILD_JOBS CMAKE_BUILD_PARALLEL_LEVEL CONVERTER_RUNTIME_BUILD_JOBS].map { |name| ENV[name] }
+        file.puts(JSON.generate({ argv: ARGV, cwd: Dir.pwd, jobs: jobs }))
       end
       exit Integer(ENV.fetch('FIXTURE_CHILD_EXIT', '23'))
     RUBY
@@ -171,6 +172,21 @@ class NativeFaberEntrypointsTest < Minitest::Test
     event = JSON.parse(File.read(@events))
     assert_equal %w[flutter build linux --release], event.fetch('argv')
     assert_equal File.join(@directory, 'flutter_app'), event.fetch('cwd')
+  end
+
+  # The Linux desktop bundle compiles the Rust runtime through CMake; every
+  # compiler level follows the host default (3 on a local Linux host, 1 on the
+  # Mac), and the explicit override wins.
+  def test_desktop_build_passes_the_host_default_jobs_and_the_override_to_cmake_and_cargo
+    local = { 'GITHUB_ACTIONS' => nil, 'RUNNER_ENVIRONMENT' => nil, 'ImageOS' => nil, 'CARGO_BUILD_JOBS' => nil,
+              'EPUB_NATIVE_BUILD_JOBS' => nil }
+    expected = RbConfig::CONFIG['host_os'].include?('linux') ? '3' : '1'
+    { local => expected, local.merge('EPUB_NATIVE_BUILD_JOBS' => '2') => '2' }.each do |environment, jobs|
+      File.unlink(@events) if File.exist?(@events)
+      output, error, status = invoke('build_flutter_desktop.rb', environment)
+      assert_equal 23, status.exitstatus, "#{output}#{error}"
+      assert_equal [jobs, jobs, jobs], JSON.parse(File.read(@events)).fetch('jobs')
+    end
   end
 
   def test_authenticated_parent_lease_does_not_trigger_a_second_lock

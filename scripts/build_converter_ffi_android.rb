@@ -30,7 +30,9 @@ abort 'Could not resolve the project Rust compiler' unless $?.success? && File.e
 # Host tools create architecture-independent phonemizer data; never run target ELF tools on the Mac.
 data_env = %w[SDKROOT CC CXX AR CFLAGS CXXFLAGS CMAKE_TOOLCHAIN_FILE CMAKE_GENERATOR CMAKE_MAKE_PROGRAM ORT_LIB_LOCATION ORT_IOS_LINK BINDGEN_EXTRA_CLANG_ARGS CARGO_ENCODED_RUSTFLAGS].to_h { |key| [key, nil] }
 data_env['RUSTC'] = File.join(sysroot, 'bin', 'rustc')
-exit($?.exitstatus || 1) unless system(data_env, 'mise', 'exec', '--', 'cargo', 'build', '-p', 'espeak-rs-sys', '--features', 'compile-espeak-intonations', '--target-dir', data_root, '--jobs', '1', **NativeJob.child_options)
+# Three jobs on a local Linux host, one on the Mac and on hosted runners.
+jobs = NativeJob.local_build_jobs.to_s
+exit($?.exitstatus || 1) unless system(data_env, 'mise', 'exec', '--', 'cargo', 'build', '-p', 'espeak-rs-sys', '--features', 'compile-espeak-intonations', '--target-dir', data_root, '--jobs', jobs, **NativeJob.child_options)
 environment = data_env.merge(
   'ANDROID_NDK_HOME' => ndk, 'ANDROID_NDK_ROOT' => ndk,
   'PATH' => "#{File.join(toolchain, 'bin')}:#{ENV.fetch('PATH')}",
@@ -50,7 +52,7 @@ environment = data_env.merge(
   'ORT_SKIP_DOWNLOAD' => '1',
   'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS' => '-C link-arg=-Wl,-z,defs'
 )
-command = ['mise', 'exec', '--', 'cargo', 'build', '-p', 'converter-ffi', '--features', 'android-jni,piper-runtime', '--release', '--target', target, '--target-dir', build_root, '--jobs', '1']
+command = ['mise', 'exec', '--', 'cargo', 'build', '-p', 'converter-ffi', '--features', 'android-jni,piper-runtime', '--release', '--target', target, '--target-dir', build_root, '--jobs', jobs]
 exit($?.exitstatus || 1) unless system(environment, *command, **NativeJob.child_options)
 library = File.join(build_root, target, 'release', 'libconverter_ffi.so')
 abort 'Cargo did not produce the Android converter library' unless File.file?(library)

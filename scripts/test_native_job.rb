@@ -71,34 +71,77 @@ class NativeJobIntegrationTest < Minitest::Test
     assert_unlocked
   end
 
-  LOCAL = { "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil, "ImageOS" => nil, "CARGO_BUILD_JOBS" => nil }.freeze
-  HOSTED = { "GITHUB_ACTIONS" => "true", "RUNNER_ENVIRONMENT" => "github-hosted", "ImageOS" => "macos15", "CARGO_BUILD_JOBS" => nil }.freeze
+  LOCAL = { "GITHUB_ACTIONS" => nil, "RUNNER_ENVIRONMENT" => nil, "ImageOS" => nil, "CARGO_BUILD_JOBS" => nil,
+            "EPUB_NATIVE_BUILD_JOBS" => nil }.freeze
+  HOSTED = { "GITHUB_ACTIONS" => "true", "RUNNER_ENVIRONMENT" => "github-hosted", "ImageOS" => "macos15", "CARGO_BUILD_JOBS" => nil,
+             "EPUB_NATIVE_BUILD_JOBS" => nil }.freeze
+  MAC = "darwin24"
+  LINUX = "linux-gnu"
 
-  def test_build_jobs_are_one_except_on_github_hosted_runners_where_they_follow_the_cpus_with_a_cap
+  def test_build_jobs_on_github_hosted_runners_follow_the_cpus_with_a_cap_and_stay_one_on_the_mac
     runner = "/Users/runner"
-    assert_equal 1, NativeJob.build_jobs({}, processors: 8, home: runner)
-    assert_equal 1, NativeJob.build_jobs(HOSTED.merge("RUNNER_ENVIRONMENT" => "self-hosted"), processors: 8, home: runner)
-    %w[GITHUB_ACTIONS RUNNER_ENVIRONMENT ImageOS].each { |key| assert_equal 1, NativeJob.build_jobs(HOSTED.merge(key => nil), processors: 8, home: runner), key }
-    assert_equal 1, NativeJob.build_jobs(HOSTED, processors: 8, home: "/Users/pips"), 'Copied variables on another account stay serial'
-    assert_equal 1, NativeJob.build_jobs(HOSTED, processors: 8, home: nil)
+    assert_equal 1, NativeJob.build_jobs({}, processors: 8, home: runner, host: MAC)
+    assert_equal 1, NativeJob.build_jobs(HOSTED.merge("RUNNER_ENVIRONMENT" => "self-hosted"), processors: 8, home: runner, host: MAC)
+    %w[GITHUB_ACTIONS RUNNER_ENVIRONMENT ImageOS].each { |key| assert_equal 1, NativeJob.build_jobs(HOSTED.merge(key => nil), processors: 8, home: runner, host: MAC), key }
+    assert_equal 1, NativeJob.build_jobs(HOSTED, processors: 8, home: "/Users/pips", host: MAC), 'Copied variables on another account stay serial'
+    assert_equal 1, NativeJob.build_jobs(HOSTED, processors: 8, home: nil, host: MAC)
     { 1 => 1, 3 => 3, 4 => 4, 16 => NativeJob::HOSTED_BUILD_JOBS_CAP }.each do |cpus, jobs|
-      assert_equal jobs, NativeJob.build_jobs(HOSTED, processors: cpus, home: runner)
-      assert_equal jobs, NativeJob.build_jobs(HOSTED, processors: cpus, home: "/home/runner")
+      assert_equal jobs, NativeJob.build_jobs(HOSTED, processors: cpus, home: runner, host: MAC)
+      assert_equal jobs, NativeJob.build_jobs(HOSTED.merge("ImageOS" => "ubuntu24"), processors: cpus, home: "/home/runner", host: LINUX)
     end
-    assert_equal 1, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "1"), processors: 3, home: runner), 'A pinned 1 is honored'
-    assert_equal 2, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "2"), processors: 3, home: runner)
-    assert_equal 3, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "64"), processors: 3, home: runner)
-    assert_equal 3, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "0"), processors: 3, home: runner)
+    assert_equal 1, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "1"), processors: 3, home: runner, host: MAC), 'A pinned 1 is honored'
+    assert_equal 2, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "2"), processors: 3, home: runner, host: MAC)
+    assert_equal 3, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "64"), processors: 3, home: runner, host: MAC)
+    assert_equal 3, NativeJob.build_jobs(HOSTED.merge("CARGO_BUILD_JOBS" => "0"), processors: 3, home: runner, host: MAC)
   end
 
-  def test_child_receives_one_job_locally_even_with_copied_hosted_variables
+  # Arch (2 cores, 4 threads, 7.6 GiB) built the Flutter Linux bundle with three
+  # compiler jobs and 4.9 GiB still free (2026-12-03); one heavy job per host
+  # still applies. The 8 GiB Intel Mac keeps one.
+  def test_local_linux_defaults_to_three_jobs_and_the_mac_keeps_one
+    assert_equal 3, NativeJob.build_jobs(LOCAL, processors: 4, home: "/home/pips", host: LINUX)
+    assert_equal 3, NativeJob.build_jobs(LOCAL.merge("CARGO_BUILD_JOBS" => "1"), processors: 4, home: "/home/pips", host: LINUX),
+                 'CARGO_BUILD_JOBS stays an output of the supervisor, not a local input'
+    assert_equal 1, NativeJob.build_jobs(LOCAL, processors: 8, home: "/Users/pips", host: MAC)
+    # Copied or self-hosted CI variables never pick up the workstation default.
+    assert_equal 1, NativeJob.build_jobs(HOSTED.merge("RUNNER_ENVIRONMENT" => "self-hosted"), processors: 4, home: "/home/pips", host: LINUX)
+    assert_equal 1, NativeJob.build_jobs(HOSTED, processors: 4, home: "/home/pips", host: LINUX)
+  end
+
+  def test_explicit_job_override_wins_locally_but_never_on_a_hosted_runner
+    override = ->(value) { LOCAL.merge("EPUB_NATIVE_BUILD_JOBS" => value) }
+    assert_equal 2, NativeJob.build_jobs(override.("2"), processors: 4, home: "/home/pips", host: LINUX)
+    assert_equal 1, NativeJob.build_jobs(override.("1"), processors: 4, home: "/home/pips", host: LINUX)
+    assert_equal 3, NativeJob.build_jobs(override.("3"), processors: 8, home: "/Users/pips", host: MAC)
+    assert_equal 3, NativeJob.build_jobs(LOCAL.merge("EPUB_NATIVE_BUILD_JOBS" => ""), processors: 4, home: "/home/pips", host: LINUX)
+    %w[0 -1 three 2.5].each do |value|
+      assert_raises(ArgumentError, value) { NativeJob.build_jobs(override.(value), processors: 4, home: "/home/pips", host: LINUX) }
+    end
+    hosted = HOSTED.merge("EPUB_NATIVE_BUILD_JOBS" => "1")
+    assert_equal 3, NativeJob.build_jobs(hosted, processors: 3, home: "/Users/runner", host: MAC)
+  end
+
+  # Drivers that pinned one job on hosted runners keep that pin there and take
+  # the host default everywhere else.
+  def test_local_build_jobs_keep_hosted_runners_serial
+    assert_equal 1, NativeJob.local_build_jobs(HOSTED.merge("ImageOS" => "ubuntu24"), processors: 4, home: "/home/runner", host: LINUX)
+    assert_equal 3, NativeJob.local_build_jobs(LOCAL, processors: 4, home: "/home/pips", host: LINUX)
+    assert_equal 1, NativeJob.local_build_jobs(LOCAL, processors: 8, home: "/Users/pips", host: MAC)
+    assert_equal 2, NativeJob.local_build_jobs(LOCAL.merge("EPUB_NATIVE_BUILD_JOBS" => "2"), processors: 4, home: "/home/pips", host: LINUX)
+  end
+
+  def test_child_receives_the_host_default_even_with_copied_hosted_variables_and_the_override_wins
     program = ["-e", 'File.write(ARGV[0], [ENV["CARGO_BUILD_JOBS"], ENV["CMAKE_BUILD_PARALLEL_LEVEL"]].join(","))', @marker]
+    local = RbConfig::CONFIG["host_os"].include?("linux") ? "3" : "1"
     _, error, status = run_job("build", RUBY, *program, env: LOCAL.merge("CARGO_BUILD_JOBS" => "64"))
     assert status.success?, error
-    assert_equal "1,1", File.read(@marker)
+    assert_equal "#{local},#{local}", File.read(@marker)
+    _, error, status = run_job("build", RUBY, *program, env: LOCAL.merge("EPUB_NATIVE_BUILD_JOBS" => "2"))
+    assert status.success?, error
+    assert_equal "2,2", File.read(@marker)
     _, error, status = run_job("build", RUBY, *program, env: HOSTED.merge("CARGO_BUILD_JOBS" => "64"))
     assert status.success?, error
-    # On an actual hosted runner the account home matches; anywhere else it stays 1.
+    # On an actual hosted runner the account home matches; anywhere else the host default applies.
     hosted = NativeJob::HOSTED_RUNNER_HOMES.include?(NativeJob.account_home)
     expected = hosted ? Etc.nprocessors.clamp(1, NativeJob::HOSTED_BUILD_JOBS_CAP).to_s : "1"
     assert_equal "#{expected},#{expected}", File.read(@marker)
