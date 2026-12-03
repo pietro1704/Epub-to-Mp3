@@ -25,7 +25,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
     private let onlineFallbackButton = NSSwitch()
     private let footnotesButton = NSSwitch()
     private let silenceTrimPopup = NSPopUpButton()
-    private let lowQualityButton = NSSwitch()
     private let bookLanguages: () -> [String]
     private var items: [Item] = []
     private var observations: Set<AnyCancellable> = []
@@ -92,8 +91,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
              "settings.tts.onlineConsent", #selector(onlineFallbackChanged)),
             (footnotesButton, "settings.footnoteNarration", "settings.footnoteNarrationDescription",
              "settings.tts.footnoteNarration", #selector(footnotesChanged)),
-            (lowQualityButton, "models.showLowQuality", "models.showLowQualityDescription",
-             "models.showLowQuality", #selector(lowQualityChanged)),
         ]
         var rows: [NSView] = options.map { toggle, titleKey, descriptionKey, identifier, action in
             toggle.target = self
@@ -187,7 +184,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         onlineFallbackButton.state = model.allowOnlineFallback ? .on : .off
         footnotesButton.state = model.narratesFootnotes ? .on : .off
         silenceTrimPopup.selectItem(at: SilenceTrim.allCases.firstIndex(of: model.silenceTrim) ?? 0)
-        lowQualityButton.state = model.showLowQuality ? .on : .off
     }
 
     @objc private func automaticFallbackChanged() { model.allowAutomaticSystemVoiceFallback = automaticFallbackButton.state == .on }
@@ -196,10 +192,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         model.silenceTrim = SilenceTrim.allCases[silenceTrimPopup.indexOfSelectedItem]
     }
     @objc private func onlineFallbackChanged() { model.allowOnlineFallback = onlineFallbackButton.state == .on }
-    @objc private func lowQualityChanged() {
-        let show = lowQualityButton.state == .on
-        Task { [weak self] in await self?.model.setShowLowQuality(show) }
-    }
 
     // MARK: table
 

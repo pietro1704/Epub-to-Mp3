@@ -9,7 +9,7 @@ import { isRoboticVoice } from "runtime/native_speech"
 
 /** Voices grouped by book language, with one default voice per language. */
 export default class extends Controller {
-  static targets = [ "focus", "all", "includeLow", "status", "bar" ]
+  static targets = [ "focus", "all", "status", "bar" ]
   static values = { strings: Object }
 
   async connect() {
@@ -49,8 +49,6 @@ export default class extends Controller {
     this.render()
   }
 
-  toggleLow() { this.render() }
-
   render() {
     if (!this.installed) return
     const preferred = Array.from(navigator.languages ?? [ navigator.language ])
@@ -62,7 +60,6 @@ export default class extends Controller {
       choices: this.preferences().languages ?? {},
       systemLanguages: new Set((window.speechSynthesis?.getVoices() ?? [])
         .filter(voice => !isRoboticVoice(voice)).map(voice => languageKey(voice.lang))),
-      showLowQuality: this.includeLowTarget.checked,
     }), book)
     const focus = relevantSections(sections, book, preferred)
     this.names = new Intl.DisplayNames([ document.documentElement.lang || "en" ], { type: "language" })

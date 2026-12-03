@@ -257,28 +257,22 @@ final class ModelsByLanguageTests: XCTestCase {
 
     // MARK: Piper Low voices
 
-    func testLowVoicesAreListedOnlyOnRequestOrWhenChosen() throws {
+    func testLowVoicesAreListedOnlyWhileChosen() throws {
         let pt = try snapshot([
             entry(id: "pt_BR-faber-medium", name: "Faber", installed: true),
             entry(id: "pt_BR-custom-low", name: "Custom", quality: .low, installed: true),
         ], language: "pt")
-        func rows(show: Bool, choices: [String: TtsSelection] = [:]) -> [String] {
+        func rows(choices: [String: TtsSelection] = [:]) -> [String] {
             ModelsByLanguageViewState.make(languages: [.init(tag: "pt", snapshot: pt)], choices: choices,
-                                           allowOnlineFallback: false, systemVoiceLanguages: [], showLowQuality: show)
+                                           allowOnlineFallback: false, systemVoiceLanguages: [])
                 .sections[0].local.map(\.title)
         }
-        XCTAssertEqual(rows(show: false), ["Faber"], "Hidden by default")
-        XCTAssertEqual(rows(show: true), ["Faber", "Custom"], "Shown last when asked")
+        XCTAssertEqual(rows(), ["Faber"], "Hidden: there is no option to reveal them")
         let chosen = TtsSelection(engine: "piper", modelID: "pt_BR-custom-low", voice: nil)
-        XCTAssertEqual(rows(show: false, choices: ["pt": chosen]), ["Faber", "Custom"],
-                       "An explicit active choice stays visible with the filter off")
+        XCTAssertEqual(rows(choices: ["pt": chosen]), ["Faber", "Custom"], "An explicit active choice stays visible")
         let low = try XCTUnwrap(ModelsByLanguageViewState.make(
             languages: [.init(tag: "pt", snapshot: pt)], choices: ["pt": chosen], allowOnlineFallback: false,
-            systemVoiceLanguages: [], showLowQuality: false).sections[0].chosen)
+            systemVoiceLanguages: []).sections[0].chosen)
         XCTAssertTrue(low.isExplicitOnly)
-        XCTAssertFalse(try XCTUnwrap(
-            ModelsByLanguageViewState.make(languages: [.init(tag: "pt", snapshot: pt)], choices: [:], allowOnlineFallback: false,
-                                           systemVoiceLanguages: [], showLowQuality: true).sections[0].rows
-                .first { $0.title == "Faber" }).isExplicitOnly)
     }
 }

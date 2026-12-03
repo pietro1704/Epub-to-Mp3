@@ -59,8 +59,7 @@ struct ModelsByLanguageViewState: Sendable, Equatable {
         languages: [Language],
         choices: [String: TtsSelection],
         allowOnlineFallback: Bool,
-        systemVoiceLanguages: Set<String>,
-        showLowQuality: Bool = false
+        systemVoiceLanguages: Set<String>
     ) -> Self {
         let systemLanguages = Set(systemVoiceLanguages.map(SpeechPreferences.languageKey))
         let sections = languages.map { language -> Section in
@@ -75,8 +74,8 @@ struct ModelsByLanguageViewState: Sendable, Equatable {
                 // The app ships no phoneme data for these; an installed one stays listed so it can be removed.
                 .filter { !$0.compatibility.reasons.contains("missing_phoneme_data") || $0.installation.state == .installed }
             var rows = entries.compactMap { row(for: $0, chosen: chosen, allowOnlineFallback: allowOnlineFallback) }
-                // Low voices appear only on request; hiding never drops the voice the listener chose.
-                .filter { showLowQuality || !$0.isExplicitOnly || $0.isChosen }
+                // A Low voice is listed only while it is the listener's explicit choice.
+                .filter { !$0.isExplicitOnly || $0.isChosen }
             if systemLanguages.contains(key) {
                 let selection = TtsSelection.systemDefault
                 rows.append(Row(

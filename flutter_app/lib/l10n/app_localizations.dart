@@ -1306,12 +1306,6 @@ abstract class AppLocalizations {
   /// **'Chapter {number}'**
   String fallbackChapterName(int number);
 
-  /// No description provided for @ttsShowLowQuality.
-  ///
-  /// In en, this message translates to:
-  /// **'Show low-quality models'**
-  String get ttsShowLowQuality;
-
   /// No description provided for @ttsManualModelUnavailable.
   ///
   /// In en, this message translates to:
@@ -1575,12 +1569,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fallback voices'**
   String get modelsFallbackSection;
-
-  /// No description provided for @modelsLowQualitySection.
-  ///
-  /// In en, this message translates to:
-  /// **'Piper · low quality'**
-  String get modelsLowQualitySection;
 
   /// No description provided for @modelsAutomatic.
   ///

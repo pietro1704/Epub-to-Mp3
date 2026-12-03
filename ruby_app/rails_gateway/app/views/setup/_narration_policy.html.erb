@@ -22,7 +22,6 @@
            data-model-install-strings-value="<%= t("form.ttsPreferences").slice(:installing, :installed, :installingProgress, :installingMeasuring).merge(storageBlocked: t("narration.storageBlocked")).to_json %>"
            data-action="reset@document->model-install#onFormReset">
     <summary><%= t("form.ttsPreferences.downloads") %></summary>
-    <label><input type="checkbox" data-model-install-target="includeLow" data-action="model-install#refreshModels"><%= t("form.ttsPreferences.showLowQuality") %></label>
     <label><%= t("form.ttsPreferences.downloadModel") %> <select disabled data-model-install-target="model" data-action="model-install#check"></select></label>
     <button type="button" disabled data-model-install-target="button" data-action="model-install#install"><%= t("form.ttsPreferences.install") %></button>
     <progress hidden data-model-install-target="bar" max="1"></progress>

@@ -43,7 +43,6 @@ class _InstalledNarrationModelsCardState
   }
 
   void _refresh() {
-    ref.invalidate(manualLowCatalogProvider);
     // An install or removal changes what the reader menu and playback see.
     ref.invalidate(installedNarrationModelIdsProvider);
     final catalog = _loadCatalog();
@@ -168,10 +167,6 @@ class _InstalledNarrationModelsCardState
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final showLowQuality = ref.watch(showLowQualityModelsProvider);
-    final manualCatalog = showLowQuality
-        ? ref.watch(manualLowCatalogProvider)
-        : null;
     return Card(
       child: Column(
         children: [
@@ -185,32 +180,6 @@ class _InstalledNarrationModelsCardState
               onPressed: _refresh,
             ),
           ),
-          SwitchListTile(
-            title: Text(t.ttsShowLowQuality),
-            value: showLowQuality,
-            onChanged: (value) =>
-                ref.read(showLowQualityModelsProvider.notifier).state = value,
-          ),
-          if (manualCatalog != null)
-            manualCatalog.when(
-              skipLoadingOnRefresh: false,
-              loading: () =>
-                  const ListTile(leading: CircularProgressIndicator()),
-              error: (_, _) =>
-                  ListTile(subtitle: Text(t.ttsManualModelUnavailable)),
-              data: (catalog) => catalog == null
-                  ? ListTile(subtitle: Text(t.ttsManualModelUnavailable))
-                  : Column(
-                      children: [
-                        for (final model in catalog.lowDownloadModels)
-                          _modelTile(
-                            model,
-                            installed: _isVerifiedInstallation(model),
-                            t: t,
-                          ),
-                      ],
-                    ),
-            ),
           FutureBuilder<List<_NarrationModelRow>>(
             future: _catalog,
             builder: (context, snapshot) {
@@ -232,13 +201,5 @@ class _InstalledNarrationModelsCardState
         ],
       ),
     );
-  }
-
-  bool _isVerifiedInstallation(Map<String, dynamic> model) {
-    final installation = model['installation'];
-    return installation is Map &&
-        installation['state'] == 'installed' &&
-        model['revision'] != null &&
-        installation['verified_revision'] == model['revision'];
   }
 }

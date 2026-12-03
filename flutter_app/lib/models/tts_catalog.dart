@@ -123,22 +123,6 @@ class TtsCatalog {
         .toList(growable: false);
   }
 
-  List<Map<String, dynamic>> get lowDownloadModels {
-    final supported = manualModels().map((identity) => identity.modelId).toSet();
-    return models.where((entry) =>
-        entry['low'] == true &&
-        entry['installable'] == true &&
-        supported.contains(entry['id'])).toList(growable: false);
-  }
-
-  List<TtsSessionSelection> installedLowModels() => manualModels().where((identity) {
-    final entry = _manualEntry(identity);
-    final installation = entry['installation'];
-    return entry['low'] == true && installation is Map &&
-        installation['state'] == 'installed' &&
-        installation['verified_revision'] == identity.modelRevision;
-  }).toList(growable: false);
-
   String manualModelLanguage(TtsSessionSelection identity) {
     final languages = _manualEntry(identity)['languages'];
     if (languages is List) {

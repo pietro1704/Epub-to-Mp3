@@ -16,7 +16,7 @@ export function languageOrder(catalogLanguages, preferred) {
   return [ ...catalogLanguages ].sort((a, b) => rank(a) - rank(b) || a.tag.localeCompare(b.tag)).map(({ tag }) => tag)
 }
 
-export function modelSections({ catalog, languages, installed, choices, systemLanguages, showLowQuality }) {
+export function modelSections({ catalog, languages, installed, choices, systemLanguages }) {
   const selections = new Map(browserSelections(catalog).map(selection => [ selection.model_id, selection ]))
   const sections = languages.map(language => {
     const chosen = choices[language]
@@ -35,7 +35,8 @@ export function modelSections({ catalog, languages, installed, choices, systemLa
           chosen: chosen?.model_id === model.id,
         }
       })
-      .filter(row => showLowQuality || row.quality !== "low" || row.chosen)
+      // Low voices are listed only while chosen.
+      .filter(row => row.quality !== "low" || row.chosen)
     // The browser's own voice only plays; MP3 export needs Piper. Edge does not run here.
     if (systemLanguages.has(language))
       rows.push({ id: `system:${language}`, kind: "local", selection: system, quality: "", availability: "listeningOnly", chosen: false })
