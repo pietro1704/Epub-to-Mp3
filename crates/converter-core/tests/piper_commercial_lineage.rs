@@ -135,7 +135,10 @@ fn research_only_and_undocumented_lineage_voices_are_not_in_the_catalog() {
 fn no_research_voice_remains_installable_by_id() {
     for id in REMOVED_VOICES {
         assert!(manual_models().all(|model| model.id != *id), "{id}");
-        assert!(ModelStore::catalog_manifest(id).is_err(), "{id} must not install");
+        assert!(
+            ModelStore::catalog_manifest(id).is_err(),
+            "{id} must not install"
+        );
     }
     assert_eq!(
         candidates("pt", ModelPlatform::Macos, None)[0].id,

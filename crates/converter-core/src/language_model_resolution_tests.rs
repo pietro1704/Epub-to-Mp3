@@ -285,10 +285,7 @@ fn removed_low_choice() -> TtsSelection {
 
 #[test]
 fn an_installed_low_voice_is_never_picked_automatically_nor_suggested() {
-    for (language, low) in [
-        ("pt-BR", "pt_BR-custom-low"),
-        ("en-US", "en_US-custom-low"),
-    ] {
+    for (language, low) in [("pt-BR", "pt_BR-custom-low"), ("en-US", "en_US-custom-low")] {
         // Only the Low voice installed and nothing chosen: no automatic pick, a missing-model result.
         let mut only_low = request(language, &[low]);
         only_low.allow_automatic_system_voice_fallback = false;
