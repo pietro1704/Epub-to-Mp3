@@ -36,7 +36,7 @@ test("descriptor-driven selection admits compatible models and keeps runtime and
 })
 
 test("manual Piper selection requires a captured revision and checks its installed artifacts", async () => {
-  const low = model("pt_BR-edresson-low", { manual_only: true })
+  const low = model("pt_BR-custom-low", { manual_only: true })
   const all = catalog([ ...catalog().models, low ])
   const installed = []
   const { prepare } = createPiperPreparation({
@@ -52,26 +52,26 @@ test("manual Piper selection requires a captured revision and checks its install
 })
 
 test("download filter is opt-in and expanding it never selects an uninstalled or corrupt Low voice", async () => {
-  const edresson = model("pt_BR-edresson-low", { manual_only: true })
-  const lessac = model("en_US-lessac-low", { manual_only: true })
-  const all = catalog([ catalog().models[0], edresson, lessac ])
+  const lowPt = model("pt_BR-custom-low", { manual_only: true })
+  const lowEn = model("en_US-custom-low", { manual_only: true })
+  const all = catalog([ catalog().models[0], lowPt, lowEn ])
   assert.deepEqual(browserDownloadSelections(all).map(choice => choice.model_id), [ faber.model_id ])
-  assert.deepEqual(browserDownloadSelections(all, true).map(choice => choice.model_id), [ faber.model_id, edresson.id, lessac.id ])
+  assert.deepEqual(browserDownloadSelections(all, true).map(choice => choice.model_id), [ faber.model_id, lowPt.id, lowEn.id ])
   assert.deepEqual(await installedManualBrowserSelections(all, async () => false), [])
   const checked = []
   const installed = await installedManualBrowserSelections(all, async candidate => {
     checked.push(candidate.id)
-    if (candidate.id === lessac.id) throw new Error("storage error")
-    return candidate.id === edresson.id
+    if (candidate.id === lowEn.id) throw new Error("storage error")
+    return candidate.id === lowPt.id
   })
-  assert.deepEqual(checked, [ edresson.id, lessac.id ])
-  assert.deepEqual(installed.map(choice => choice.model_id), [ edresson.id ])
-  assert.equal(installed[0].session.model_revision, edresson.revision)
+  assert.deepEqual(checked, [ lowPt.id, lowEn.id ])
+  assert.deepEqual(installed.map(choice => choice.model_id), [ lowPt.id ])
+  assert.equal(installed[0].session.model_revision, lowPt.revision)
   assert.deepEqual(browserDownloadSelections(all).map(choice => choice.model_id), [ faber.model_id ])
 })
 
 test("explicit Low primaries survive a saved policy while Low reserves are discarded", () => {
-  const low = browserSelections(catalog([ model("pt_BR-edresson-low", { manual_only: true }) ]))[0]
+  const low = browserSelections(catalog([ model("pt_BR-custom-low", { manual_only: true }) ]))[0]
   const saved = { primary: low, secondary: system, allow_online_fallback: false }
   const fallback = { primary: faber, secondary: low, allow_online_fallback: false }
   const storage = memoryStorage()

@@ -165,7 +165,7 @@ final class ConvertViewModelTests: XCTestCase {
     @MainActor
     func testInheritedExplicitModelRemainsCapturedWhenPreferencesChangeDuringJob() async {
         let selected = TtsPreferences(
-            primary: TtsSelection(engine: "piper", modelID: "pt_BR-edresson-low", voice: "speaker-0"),
+            primary: TtsSelection(engine: "piper", modelID: "pt_BR-cadu-medium", voice: "speaker-0"),
             secondary: nil, allowOnlineFallback: false
         )
         var captured: ConversionOptions?
@@ -197,7 +197,7 @@ final class ConvertViewModelTests: XCTestCase {
         await pending.value
         var expected = ConversionOptions(
             engine: "piper", voice: "speaker-0", language: "pt-BR",
-            modelsRoot: "/owned-fixture-models", modelID: "pt_BR-edresson-low",
+            modelsRoot: "/owned-fixture-models", modelID: "pt_BR-cadu-medium",
             espeakDataDirectory: Bundle.main.resourceURL?.path
         )
         expected.ttsPreferences = selected

@@ -28,7 +28,7 @@ final class ModelsByLanguageModelTests: XCTestCase {
         private(set) var includeLowRequests: [String] = []
         private(set) var explicitInstalls: [String] = []
         private(set) var explicitRemovals: [String] = []
-        static let lowID = "pt_BR-edresson-low"
+        static let lowID = "pt_BR-custom-low"
 
         func snapshot(language: String, includeLow: Bool) async throws -> SpeechModelSnapshot {
             var ids = language == "pt" ? ["pt_BR-faber-medium", "pt_BR-cadu-medium"] : ["en_US-ljspeech-high"]

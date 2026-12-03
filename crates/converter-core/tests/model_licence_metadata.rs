@@ -1,40 +1,10 @@
-use converter_core::model_catalog::{attribution, model_by_id, LicenceCategory, LicenceValidation};
+use converter_core::model_catalog::{model_by_id, LicenceCategory, LicenceValidation};
 
 fn licence(id: &str) -> converter_core::model_catalog::LicenceDescriptor {
     model_by_id(id)
         .unwrap_or_else(|| panic!("missing {id}"))
         .metadata
         .licence
-}
-
-#[test]
-fn edresson_is_cc_by_with_attribution_and_the_non_commercial_base_disclosed() {
-    let licence = licence("pt_BR-edresson-low");
-    assert_eq!(licence.id, Some("CC-BY-4.0"));
-    assert_eq!(licence.category, LicenceCategory::Dataset);
-    assert!(licence
-        .evidence_url
-        .unwrap()
-        .ends_with("/pt/pt_BR/edresson/low/MODEL_CARD"));
-    let credit = attribution("pt_BR-edresson-low").expect("CC BY needs a credit line");
-    for needle in [
-        "Edresson Casanova",
-        "TTS-Portuguese-Corpus",
-        "CC BY 4.0",
-        "CC BY-NC-SA 4.0",
-    ] {
-        assert!(credit.contains(needle), "{needle} missing from {credit}");
-    }
-}
-
-#[test]
-fn lessac_records_its_research_licence_instead_of_unknown() {
-    let licence = licence("en_US-lessac-low");
-    assert_eq!(licence.id, Some("LicenseRef-Blizzard-2013-Lessac-Research"));
-    assert!(licence
-        .evidence_url
-        .unwrap()
-        .ends_with("lessac_blizzard2013/license.html"));
 }
 
 #[test]

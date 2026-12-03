@@ -260,7 +260,7 @@ final class ModelsByLanguageTests: XCTestCase {
     func testLowVoicesAreListedOnlyOnRequestOrWhenChosen() throws {
         let pt = try snapshot([
             entry(id: "pt_BR-faber-medium", name: "Faber", installed: true),
-            entry(id: "pt_BR-edresson-low", name: "Edresson", quality: .low, installed: true),
+            entry(id: "pt_BR-custom-low", name: "Custom", quality: .low, installed: true),
         ], language: "pt")
         func rows(show: Bool, choices: [String: TtsSelection] = [:]) -> [String] {
             ModelsByLanguageViewState.make(languages: [.init(tag: "pt", snapshot: pt)], choices: choices,
@@ -268,9 +268,9 @@ final class ModelsByLanguageTests: XCTestCase {
                 .sections[0].local.map(\.title)
         }
         XCTAssertEqual(rows(show: false), ["Faber"], "Hidden by default")
-        XCTAssertEqual(rows(show: true), ["Faber", "Edresson"], "Shown last when asked")
-        let chosen = TtsSelection(engine: "piper", modelID: "pt_BR-edresson-low", voice: nil)
-        XCTAssertEqual(rows(show: false, choices: ["pt": chosen]), ["Faber", "Edresson"],
+        XCTAssertEqual(rows(show: true), ["Faber", "Custom"], "Shown last when asked")
+        let chosen = TtsSelection(engine: "piper", modelID: "pt_BR-custom-low", voice: nil)
+        XCTAssertEqual(rows(show: false, choices: ["pt": chosen]), ["Faber", "Custom"],
                        "An explicit active choice stays visible with the filter off")
         let low = try XCTUnwrap(ModelsByLanguageViewState.make(
             languages: [.init(tag: "pt", snapshot: pt)], choices: ["pt": chosen], allowOnlineFallback: false,

@@ -61,29 +61,6 @@ class NarrationPolicyTest < ApplicationSystemTestCase
     assert_select "Model to download", selected: "Faber medium"
   end
 
-  test "showing Low downloads does not add an uninstalled Low narration voice" do
-    skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
-    visit root_path
-    assert_runtime_ready
-    supports_manual = page.evaluate_async_script(<<~JS)
-      const done = arguments[0]
-      import("runtime/converter_runtime")
-        .then(({ loadTtsCatalog }) => loadTtsCatalog(true))
-        .then(catalog => done(catalog.models.some(model => model.manual_only)), () => done(false))
-    JS
-    skip "needs the manual Rust model catalog" unless supports_manual
-    find("summary", text: "Model downloads").click
-    assert_no_selector "[data-model-install-target=model] option[value=pt_BR-edresson-low]", visible: :all
-    check "Show low-quality models"
-    assert_selector "[data-model-install-target=model] option[value=pt_BR-edresson-low]", visible: :all
-    select "pt_BR-edresson-low", from: "Model to download"
-    assert_select "Primary voice", selected: "Faber medium"
-    assert_no_selector "[data-narration-policy-target] option[value=pt_BR-edresson-low]", visible: :all
-    uncheck "Show low-quality models"
-    assert_no_selector "[data-model-install-target=model] option[value=pt_BR-edresson-low]", visible: :all
-    assert_empty page.evaluate_script("performance.getEntriesByType('resource').filter(e => e.name.includes('huggingface.co'))")
-  end
-
   test "a locally installed Low voice remains an explicit primary after closing the filter and reloading" do
     skip "exercises local browser installation with the test catalog and fixture artifacts" if RuntimeFixture.built_runtime?
     model_id = "pt_BR-fixture-low"

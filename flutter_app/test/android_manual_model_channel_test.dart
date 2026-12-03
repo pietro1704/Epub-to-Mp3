@@ -12,7 +12,7 @@ void main() {
     channel: channel,
   );
   const root = '/app/models';
-  const modelId = 'pt_BR-edresson-low';
+  const modelId = 'pt_BR-custom-low';
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 

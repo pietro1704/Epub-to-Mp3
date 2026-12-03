@@ -369,13 +369,13 @@ mod explicit_model_catalog_jni_tests {
         let probe = decode(explicit_android_catalog(
             35,
             target,
-            Some([c"/no-phonemizer-needed", c"en_US-lessac-low"]),
+            Some([c"/no-phonemizer-needed", c"en_US-ljspeech-medium"]),
         ));
         let entries = probe["entries"].as_array().unwrap();
         assert_eq!(entries.len(), 1);
         let entry = &entries[0];
-        assert_eq!(entry["identity"]["model_id"], "en_US-lessac-low");
-        assert_eq!(entry["presentation"]["quality"], "low");
+        assert_eq!(entry["identity"]["model_id"], "en_US-ljspeech-medium");
+        assert_eq!(entry["presentation"]["quality"], "medium");
         assert_eq!(entry["compatibility"]["compatible"], true);
         assert_eq!(entry["installation"]["state"], "missing");
         assert_eq!(entry["readiness"]["state"], "not_inspected");

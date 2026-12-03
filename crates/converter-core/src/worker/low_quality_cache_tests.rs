@@ -34,7 +34,7 @@ fn verify_rejected_legacy_low_cache(recover: bool, typed: bool) {
     let model = root.path().join(if typed {
         "custom-medium.onnx"
     } else {
-        "en_US-lessac-low.onnx"
+        "en_US-custom-low.onnx"
     });
     let voice_config = root.path().join("voice.json");
     fs::write(&model, b"preserved model").unwrap();
@@ -164,9 +164,8 @@ fn verify_rejected_legacy_low_cache(recover: bool, typed: bool) {
 }
 
 #[test]
-fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts() {
+fn an_installed_removed_low_voice_is_refused_and_its_files_are_kept() {
     use crate::{
-        model_catalog::{model_by_id, model_revision},
         tts_preferences::{TtsPreferences, TtsSelection},
         tts_session::SessionSelection,
     };
@@ -177,13 +176,14 @@ fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts(
         root.path().to_path_buf(),
     ));
     let worker = ConversionWorker::new(config).unwrap();
+    // Removed from the catalog on 2026-12-03 (research-only licence).
     let id = "en_US-lessac-low";
     let models_root = root.path().join("models");
     let namespace = models_root.join(id);
     fs::create_dir_all(&namespace).unwrap();
     let model = namespace.join("model.onnx");
     let voice_config = namespace.join("model.onnx.json");
-    fs::write(&model, b"unverified catalog bytes").unwrap();
+    fs::write(&model, b"previously installed bytes").unwrap();
     fs::write(&voice_config, br#"{"audio":{"quality":"low"}}"#).unwrap();
 
     let mut selected = TtsSelection {
@@ -191,10 +191,14 @@ fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts(
         ..TtsSelection::default()
     };
     let mut capture = SessionSelection::from_legacy(&selected).unwrap();
-    capture.model_revision = model_revision(model_by_id(id).unwrap());
+    capture.model_revision = Some(
+        "f7d01dde371555732c4c314111ac79672b1a5ce2fc19266ab42178fd8df7f375:\
+         45754dfdebb3b8661c3fc564713772deec6e064feeb5b4e9594857dc7305193a"
+            .into(),
+    );
     selected.session = Some(capture);
     let preferences = TtsPreferences {
-        primary: selected.clone(),
+        primary: selected,
         ..Default::default()
     };
     let request = ConversionRequest {
@@ -202,7 +206,7 @@ fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts(
         tts_preferences: Some(preferences.clone()),
         models_root: Some(models_root),
         input: root.path().join("unused.epub"),
-        job_id: "explicit-low".into(),
+        job_id: "removed-low".into(),
         engine: Some("piper".into()),
         voice: None,
         language: Some("en-US".into()),
@@ -211,15 +215,9 @@ fn explicit_low_piper_binds_the_installed_namespace_and_rejects_wrong_artifacts(
         chapter_indices: None,
         no_parallel: true,
     };
-    assert_eq!(
-        worker.selection_model_paths(&request, &selected),
-        (model.clone(), voice_config)
-    );
-    let error = worker
+    assert!(worker
         .typed_cache_request_key(&request, &preferences, Some("en-US"), "source")
-        .unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("does not match its catalog artifacts"));
-    assert_eq!(fs::read(model).unwrap(), b"unverified catalog bytes");
+        .is_err());
+    assert_eq!(fs::read(&model).unwrap(), b"previously installed bytes");
+    assert!(voice_config.is_file());
 }

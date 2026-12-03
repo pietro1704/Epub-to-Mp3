@@ -4,7 +4,7 @@ use crate::tts_preferences::TtsSelection;
 
 #[test]
 fn low_quality_selections_are_rejected_for_primary_secondary_and_versioned_requests() {
-    for id in ["en_US-lessac-low", "pt_BR-edresson-low", "custom-LOW"] {
+    for id in ["en_US-custom-low", "pt_BR-custom-low", "custom-LOW"] {
         let selection = TtsSelection {
             engine: "piper".into(),
             model_id: Some(id.into()),
@@ -24,7 +24,7 @@ fn low_quality_selections_are_rejected_for_primary_secondary_and_versioned_reque
 
 #[test]
 fn low_quality_models_are_never_automatic_candidates_even_when_installed_and_ready() {
-    for (language, id) in [("en", "en_US-lessac-low"), ("pt", "pt_BR-edresson-low")] {
+    for (language, id) in [("en", "en_US-custom-low"), ("pt", "pt_BR-custom-low")] {
         assert!(
             !model_catalog::candidates(language, ModelPlatform::Macos, None)
                 .iter()
@@ -49,7 +49,7 @@ fn legacy_paths_and_language_overrides_cannot_select_low_models() {
     let directory = root.path().join("disk-low");
     fs::create_dir(&directory).unwrap();
     let medium = directory.join("en_US-lessac-medium.onnx");
-    let low = root.path().join("en_US-lessac-low.onnx");
+    let low = root.path().join("en_US-custom-low.onnx");
     let config = root.path().join("voice.json");
     fs::write(&medium, b"retained medium model").unwrap();
     fs::write(&low, b"retained low model").unwrap();
@@ -149,7 +149,7 @@ fn prepared_medium_rechecks_quality_and_preserves_audio_when_config_changes_to_l
 #[test]
 fn renamed_symlink_cannot_hide_a_low_model() {
     let root = tempfile::tempdir().unwrap();
-    let low = root.path().join("en_US-lessac-low.onnx");
+    let low = root.path().join("en_US-custom-low.onnx");
     let alias = root.path().join("voice.onnx");
     fs::write(&low, b"retained model").unwrap();
     std::os::unix::fs::symlink(&low, &alias).unwrap();
@@ -159,40 +159,30 @@ fn renamed_symlink_cannot_hide_a_low_model() {
     assert!(low.is_file());
 }
 
+/// Revision the removed research-licence Edresson low voice carried in the catalog.
+const REMOVED_EDRESSON_REVISION: &str = "de4cecee38b30bb1a6378a337af605d59f0c377df702c6a6752870db8991cd84:f138992d2e777d1e3aa0bbb14c2d324307b0f342c1bcf20978765b3bea506c56";
+
 #[test]
-fn explicit_low_piper_primary_requires_its_catalog_revision() {
+fn a_saved_choice_of_a_removed_low_voice_is_refused_even_with_its_old_revision() {
     let id = "pt_BR-edresson-low";
-    let model = model_catalog::model_by_id(id).unwrap();
+    assert!(model_catalog::model_by_id(id).is_none());
     let mut selected = TtsSelection {
         model_id: Some(id.into()),
         ..TtsSelection::default()
     };
     let mut session = crate::tts_session::SessionSelection::from_legacy(&selected).unwrap();
-    session.model_revision = model_catalog::model_revision(model);
-    selected.session = Some(session.clone());
-    assert!(selected.validate(Some("pt-BR")).is_ok());
-    assert!(selected.validate(Some("en-US")).is_err());
-    let mut preferences = crate::tts_preferences::TtsPreferences {
-        primary: selected.clone(),
+    session.model_revision = Some(REMOVED_EDRESSON_REVISION.into());
+    selected.session = Some(session);
+    assert!(selected.validate(Some("pt-BR")).is_err());
+    let preferences = crate::tts_preferences::TtsPreferences {
+        primary: selected,
         ..Default::default()
     };
-    assert!(preferences.validate(Some("pt-BR")).is_ok());
-    preferences.primary = TtsSelection::default();
-    preferences.secondary = Some(selected.clone());
     assert!(preferences.validate(Some("pt-BR")).is_err());
-
-    let selection_session = selected.session.as_mut().unwrap();
-    selection_session.model_revision = Some("obsolete".into());
-    assert!(selected.validate(None).is_err());
-    session.runtime = "piper-web".into();
-    selected.session = Some(session);
-    assert!(selected.validate(Some("pt-BR")).is_ok());
-    selected.session.as_mut().unwrap().model_revision = None;
-    assert!(selected.validate(None).is_err());
 }
 
 #[test]
-fn explicit_low_piper_probe_rejects_unverified_artifacts_without_touching_them() {
+fn an_installed_copy_of_a_removed_low_voice_is_refused_without_touching_it() {
     let root = tempfile::tempdir().unwrap();
     let id = "pt_BR-edresson-low";
     let namespace = root.path().join(id);
@@ -204,12 +194,15 @@ fn explicit_low_piper_probe_rejects_unverified_artifacts_without_touching_them()
         br#"{"audio":{"quality":"low"}}"#,
     )
     .unwrap();
-    let revision = model_catalog::model_revision(model_catalog::model_by_id(id).unwrap()).unwrap();
     let runtime = Arc::new(PreparationProbe(std::sync::atomic::AtomicUsize::new(0)));
-    let result =
-        PreparedPiperModel::prepare_explicit_low(root.path(), id, &revision, runtime.clone());
+    let result = PreparedPiperModel::prepare_explicit_low(
+        root.path(),
+        id,
+        REMOVED_EDRESSON_REVISION,
+        runtime.clone(),
+    );
     assert!(
-        matches!(result, Err(PiperError::Synthesis(message)) if message.contains("catalog artifacts"))
+        matches!(result, Err(PiperError::Synthesis(message)) if message.contains("Unknown Piper catalog model"))
     );
     assert_eq!(runtime.0.load(std::sync::atomic::Ordering::SeqCst), 0);
     assert_eq!(fs::read(model).unwrap(), b"retained low model");

@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// "Show low-quality voices": with it on, the language page also lists the Piper Low voices, and
 /// choosing one stores the choice with its catalog revision (Rust accepts a Low voice only then).
-const _lowId = 'pt_BR-edresson-low';
+const _lowId = 'pt_BR-custom-low';
 const _revision = 'test-model-revision';
 
 Map<String, Object> _entry({bool ready = false}) => {

@@ -34,13 +34,13 @@ extension ConversionOptionsInteropTests {
 
     func testExplicitModelConfigurationPreservesLiteralScopedPaths() throws {
         let options = ConversionOptions(engine: "piper", modelsRoot: "/app/tts-models",
-                                        modelID: "pt_BR-edresson-low", modelPath: "model.onnx",
+                                        modelID: "pt_BR-cadu-medium", modelPath: "model.onnx",
                                         modelConfigPath: "model.onnx.json",
                                         espeakDataDirectory: "/app/Resources")
         let data = Data(try options.encodedJSON().utf8)
         let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(fields["models_root"] as? String, "/app/tts-models")
-        XCTAssertEqual(fields["model_id"] as? String, "pt_BR-edresson-low")
+        XCTAssertEqual(fields["model_id"] as? String, "pt_BR-cadu-medium")
         XCTAssertEqual(fields["model_path"] as? String, "model.onnx")
         XCTAssertEqual(fields["model_config_path"] as? String, "model.onnx.json")
         XCTAssertEqual(fields["espeak_data_directory"] as? String, "/app/Resources")

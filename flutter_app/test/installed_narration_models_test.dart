@@ -8,7 +8,7 @@ import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _lowModelId = 'pt_BR-edresson-low';
+const _lowModelId = 'pt_BR-custom-low';
 const _regularModelId = 'pt_BR-faber-medium';
 const _revision = 'fixture-revision';
 const _root = '/fixture/tts-models';
