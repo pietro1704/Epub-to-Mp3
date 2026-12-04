@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
@@ -60,6 +61,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
         ],
         preferences: [
+          // iPhone order (SettingsSection.swift): playback before the reader.
+          const PlaybackPreferences(),
+
           // ── Reader ──
           _SectionHeader(t.readerTitle),
           Card(
@@ -108,7 +112,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _FooterText(t.readerPrefsFooter),
           const SizedBox(height: 20),
 
-          const PlaybackPreferences(),
           _SectionHeader(t.storageSection),
           Card(
             child: ListTile(
@@ -163,6 +166,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     applicationLegalese: appLegalese,
                   ),
                 ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  key: const ValueKey('settings-github-row'),
+                  leading: Icon(Icons.open_in_new, color: cs.onSurfaceVariant),
+                  title: Text(t.settingsProjectOnGithub),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => launchUrl(
+                    Uri.parse(projectRepositoryUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
               ],
             ),
           ),
@@ -172,6 +186,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
+
+/// The project page the About section opens, as on the iPhone (SettingsCellPresentation.swift).
+const projectRepositoryUrl = 'https://github.com/pietro1704/Epub-to-Mp3';
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader(this.text);

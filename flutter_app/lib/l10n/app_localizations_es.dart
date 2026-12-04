@@ -1357,4 +1357,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get modelActionRevokeTerms => 'Revocar aceptación de términos';
+
+  @override
+  String get playbackFooter =>
+      'Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.';
+
+  @override
+  String get settingsProjectOnGithub => 'Proyecto en GitHub';
 }
