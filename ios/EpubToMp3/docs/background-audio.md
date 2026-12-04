@@ -92,3 +92,23 @@ Consulted on 2026-10-27; the app retains its iOS 15.5 deployment target.
 - [Configuring your app for media playback](https://developer.apple.com/documentation/avfoundation/configuring-your-app-for-media-playback): playback category and Audio, AirPlay, and Picture in Picture background capability.
 - [Playing audio — Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/playing-audio): audiobook background playback, system controls and headphone-disconnection expectations.
 - [Handling audio interruptions](https://developer.apple.com/documentation/avfaudio/handling-audio-interruptions): observe interruption notifications on supported deployment targets and reactivate/resume appropriately. Newer lifecycle APIs described for iOS 27 are not used by this iOS 15.5-compatible repair.
+
+## Background conversion is never cancelled by the system
+
+Only an explicit user action (Cancel, removing the audio, stopping the listening job) cancels a conversion.
+Backgrounding, suspension, an expired grace window, a lost audio session and memory pressure never do.
+
+- `ConversionBackgroundContinuation` (owned by `RustConversionCoordinator.convert`) holds one
+  `beginBackgroundTask` window per running conversion batch (iOS) or a `ProcessInfo` activity (macOS), and on iOS 26 a
+  `BGContinuedProcessingTask` (`BGTaskSchedulerPermittedIdentifiers` = `com.pietrocode.epubtomp3.conversion.*`).
+  When the system takes a window back it is ended and nothing else happens: the process suspends, the Rust job stays
+  where it stopped and continues when the app is active again (`appBecameActive` requests a new window).
+- If the system ends the process, `BookConversionRecoveryStore` still has the job as not finished; at the next launch
+  `InterruptedConversionResumer` continues it from Rust's verified chapter receipts (`recoveryJobID`), at most 3
+  automatic resumes per book. A cancelled or failed job always calls `finish` and is never resumed.
+- Orphaned Live Activities end as "paused", never "cancelled".
+- Chapter downloads started on the Mac keep running when another book is opened.
+
+Physical check (iPhone 16e): start a whole-book conversion, lock the phone for several minutes, unlock: the
+conversion either kept running (iOS 26 continued processing, system progress banner) or continues from the same
+chapter count; Cancel is the only way to stop it.
