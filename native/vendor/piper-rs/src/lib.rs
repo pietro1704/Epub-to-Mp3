@@ -204,10 +204,13 @@ impl Piper {
                 .copied()
                 .filter(|(_, id)| *id != model::PAUSE_ONLY)
                 .collect();
+            let ids = model::ids_for_tokens(&self.config, &piece);
+            let ids_len = ids.len();
+            let (dropped, lead) = model::lead_shape(&self.config, &piece);
             let (mut samples, frames) = infer(
                 &mut self.session,
                 &self.config,
-                model::ids_for_tokens(&self.config, &piece),
+                ids,
                 noise_scale,
                 length_scale,
                 noise_w,
@@ -218,14 +221,19 @@ impl Piper {
             let (trim_lead, trim_tail) = (index > 0, chunk.silence_ms > 0);
             let mut frame_hop = None;
             match frames {
-                Some(mut frames) if frames.len() == 2 * piece.len() + 2 => {
+                Some(mut frames) if frames.len() == ids_len => {
                     let total: usize = frames.iter().map(|frames| *frames as usize).sum();
                     if total > 0 && samples.len() % total == 0 {
                         let hop = samples.len() / total;
                         frame_hop = Some(hop);
                         edges::trim_edges(&mut samples, &mut frames, hop, trim_lead, trim_tail);
                     }
-                    positions.extend((0..piece.len()).map(|at| durations.len() + 1 + 2 * at));
+                    // A dropped leading space shares the id of the lead space after BOS.
+                    let lead_ids = if lead { 2 } else { 0 };
+                    positions.extend((0..piece.len()).map(|at| {
+                        durations.len() + 1 + lead_ids + 2 * at.saturating_sub(dropped)
+                            - if at < dropped { lead_ids } else { 0 }
+                    }));
                     symbols.extend(piece.iter().map(|(symbol, _)| *symbol));
                     durations.extend(frames);
                 }

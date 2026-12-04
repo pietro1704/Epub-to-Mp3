@@ -11,16 +11,34 @@ pub const PAD: char = '_';
 
 pub use crate::model_config::{phoneme_tokens, ModelConfig, PAUSE_ONLY};
 
-/// BOS, then each token's id and PAD, then EOS.
+/// How `ids_for_tokens` opens a piece: the leading space tokens it drops, and whether it puts one
+/// space (and its PAD) after BOS. The voice swallows the onset of a short unstressed word that
+/// opens an utterance ("na sua cinta" is heard as "a sua cinta", "no" as "o", "da" as "a"); one
+/// space between BOS and the first phoneme keeps it. A second space makes the voice add a
+/// syllable, so a piece that already opens with a space keeps just that one.
+pub fn lead_shape(config: &ModelConfig, tokens: &[(char, i64)]) -> (usize, bool) {
+    let Some(space) = config.phoneme_id_map.get(&' ').and_then(|v| v.first()).copied() else {
+        return (0, false);
+    };
+    let dropped = tokens.iter().take_while(|(_, id)| *id == space).count();
+    (dropped, dropped < tokens.len())
+}
+
+/// BOS, the lead space (see `lead_shape`), then each remaining token's id and PAD, then EOS.
 pub fn ids_for_tokens(config: &ModelConfig, tokens: &[(char, i64)]) -> Vec<i64> {
     let map = &config.phoneme_id_map;
     let pad_id = *map.get(&PAD).and_then(|v| v.first()).unwrap_or(&0);
     let bos_id = *map.get(&BOS).and_then(|v| v.first()).unwrap_or(&0);
     let eos_id = *map.get(&EOS).and_then(|v| v.first()).unwrap_or(&0);
 
-    let mut ids = Vec::with_capacity((tokens.len() + 1) * 2);
+    let (dropped, lead) = lead_shape(config, tokens);
+    let mut ids = Vec::with_capacity((tokens.len() + 2) * 2);
     ids.push(bos_id);
-    for (_, id) in tokens.iter().filter(|(_, id)| *id != PAUSE_ONLY) {
+    if lead {
+        ids.push(*map[&' '].first().unwrap_or(&0));
+        ids.push(pad_id);
+    }
+    for (_, id) in tokens.iter().skip(dropped).filter(|(_, id)| *id != PAUSE_ONLY) {
         ids.push(*id);
         ids.push(pad_id);
     }
@@ -105,4 +123,37 @@ pub fn infer(
         .map(|(_, frames)| frames.to_vec());
 
     Ok((audio.to_vec(), durations))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PIPER_15: &str = include_str!("config_fixtures/pt_BR-faber-medium-piper-1.5.json");
+
+    fn config() -> ModelConfig {
+        serde_json::from_str(PIPER_15).unwrap()
+    }
+
+    fn ids(phonemes: &str) -> Vec<i64> {
+        let config = config();
+        ids_for_tokens(&config, &phoneme_tokens(&config, phonemes))
+    }
+
+    #[test]
+    fn every_piece_starts_with_one_space_so_the_voice_keeps_a_short_first_word() {
+        // BOS, space (3), PAD, then each phoneme and PAD, then EOS.
+        assert_eq!(ids("pˈaɪ"), [1, 3, 0, 28, 0, 120, 0, 161, 0, 2]);
+        // A piece that already opens with a space keeps just that one.
+        assert_eq!(ids(" pˈaɪ"), ids("pˈaɪ"));
+        assert_eq!(ids("  pˈaɪ"), ids("pˈaɪ"));
+    }
+
+    #[test]
+    fn lead_shape_reports_what_the_alignment_must_skip() {
+        let config = config();
+        let tokens = phoneme_tokens(&config, "  pa");
+        assert_eq!(lead_shape(&config, &tokens), (2, true));
+        assert_eq!(lead_shape(&config, &[]), (0, false));
+    }
 }
