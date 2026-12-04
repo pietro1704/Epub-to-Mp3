@@ -233,6 +233,9 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         settingsPresentation.observe()
         audioHighlight.observe()
         installResumeFollowingButton()
+        narrationPairing.neighbourVisibility = { [weak self] chapter, offset in
+            self?.textPresentation.continuousNeighbourSpokenLineIsVisible(chapter: chapter, characterOffset: offset)
+        }
         narrationPairing.observe()
         interaction.onViewportChange = { [weak self] in self?.narrationPairing.refresh() }
         interaction.onUserNavigation = { [weak self] in self?.narrationPairing.userNavigated() }

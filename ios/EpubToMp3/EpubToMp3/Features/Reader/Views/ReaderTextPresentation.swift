@@ -319,6 +319,11 @@ final class ReaderTextPresentation {
         return true
     }
 
+    /// Narration follow for a mounted neighbour: nil leaves the existing active-chapter check in charge.
+    func continuousNeighbourSpokenLineIsVisible(chapter: Int, characterOffset: (String) -> Int) -> Bool? {
+        isContinuousMode ? continuous.neighbourSpokenLineIsVisible(chapter: chapter, characterOffset: characterOffset) : nil
+    }
+
     /// Every scroll tick: leaving the active chapter hands the main view to the chapter now under the viewport top.
     func continuousScrollDidScroll() { if isContinuousMode { continuous.didScroll() } }
 

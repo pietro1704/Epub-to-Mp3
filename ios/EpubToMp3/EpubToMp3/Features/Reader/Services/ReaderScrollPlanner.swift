@@ -70,6 +70,42 @@ struct ReaderScrollPlanner {
                  as: OffsetReply.self).windowOffset
     }
 
+    private struct FollowRequest: Encodable {
+        let op = "follow"
+        let chapterCount: Int
+        let window: Window
+        let heights: [Double?]
+        let estimate: Double
+        let viewport: Double
+        let windowOffset: Double
+        let playing: Position
+        let userScrolledRecently: Bool
+    }
+    private struct FollowReply: Decodable {
+        let action: String
+        let window: Window?
+        let windowOffset: Double?
+        let position: Position?
+    }
+
+    /// What narration follow should do. The user's deliberate scroll always holds; a spoken line already
+    /// inside the viewport holds too, so a visible neighbour chapter is never "followed" again.
+    enum FollowAction: Equatable {
+        case hold
+        case scrollTo(window: Window, windowOffset: Double, position: Position)
+    }
+
+    func follow(chapterCount: Int, window: Window, heights: [Double?], estimate: Double, viewport: Double,
+                windowOffset: Double, playing: Position, userScrolledRecently: Bool) throws -> FollowAction {
+        let reply = try call(FollowRequest(
+            chapterCount: chapterCount, window: window, heights: heights, estimate: estimate, viewport: viewport,
+            windowOffset: windowOffset, playing: playing, userScrolledRecently: userScrolledRecently),
+            as: FollowReply.self)
+        guard reply.action == "scroll_to", let window = reply.window, let offset = reply.windowOffset,
+              let position = reply.position else { return .hold }
+        return .scrollTo(window: window, windowOffset: offset, position: position)
+    }
+
     private func call<Request: Encodable, Reply: Decodable>(_ request: Request, as _: Reply.Type) throws -> Reply {
         try JSONDecoder().decode(Reply.self, from: transport(JSONEncoder().encode(request)))
     }
