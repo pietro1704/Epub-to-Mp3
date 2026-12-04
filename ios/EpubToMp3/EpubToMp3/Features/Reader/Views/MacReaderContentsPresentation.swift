@@ -171,7 +171,8 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
     private func prepareDownloads() {
         let candidate = makeDownloads()
         if candidate?.bookID != downloads?.bookID {
-            downloads?.cancel()
+            // Switching books must not cancel the previous book's download: it keeps running (its task owns it)
+            // and only the user's Cancel action stops it.
             downloads = candidate
             downloadedChapters = []
             candidate?.onBusyChange = { [weak self] busy in

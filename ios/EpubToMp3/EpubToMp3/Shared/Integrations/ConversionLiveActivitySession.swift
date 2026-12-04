@@ -50,6 +50,7 @@ private actor ConversionActivityStorage {
     private var state = ConversionActivityProgress(chaptersDone: 0, chaptersTotal: 0, phase: .preparing)
     private var pending: Task<Void, Never>?
     private var lastPublication = Date.distantPast
+    private var lastPublished: ConversionActivityProgress?
     private var ended = false
 
     init(jobID: String) { self.jobID = jobID }
@@ -62,7 +63,7 @@ private actor ConversionActivityStorage {
         do {
             activity = try Activity.request(
                 attributes: ConversionActivityAttributes(bookTitle: title, bookId: bookID, jobID: jobID),
-                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(300)), pushType: nil)
+                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(900)), pushType: nil)
         } catch { NSLog("[LiveActivity] Conversion activity could not start: %@", error.localizedDescription) }
     }
 
@@ -71,7 +72,12 @@ private actor ConversionActivityStorage {
         let advanced = state.phase == .preparing || (state.chaptersTotal == 0 && event.chaptersTotal > 0)
         state.chaptersDone = max(state.chaptersDone, event.chaptersCompleted)
         state.chaptersTotal = max(state.chaptersTotal, event.chaptersTotal)
-        if event.percent.isFinite { state.progressPercent = max(state.progressPercent ?? 0, min(99, max(0, event.percent))) }
+        // Rust's text-weighted fraction is smoother than the chapter count and carries the ETA.
+        let percent = event.renderProgress.map { $0.fraction * 100 } ?? event.percent
+        if percent.isFinite { state.progressPercent = max(state.progressPercent ?? 0, min(99, max(0, percent))) }
+        if let end = ConversionActivityProgress.estimatedEnd(etaSeconds: event.renderProgress?.etaSeconds, now: Date()) {
+            state.estimatedEnd = end
+        }
         if state.phase != .cancelling { state.phase = .converting }
         publish(force: advanced)
     }
@@ -96,6 +102,7 @@ private actor ConversionActivityStorage {
         guard phase.isTerminal else { publish(force: true); return }
         ended = true
         if phase == .completed { state.progressPercent = 100 }
+        state.estimatedEnd = nil
         guard let activity else { return }
         let content = ActivityContent(state: state, staleDate: nil)
         let previous = pending
@@ -109,9 +116,12 @@ private actor ConversionActivityStorage {
     }
 
     private func publish(force: Bool) {
-        guard let activity, force || Date().timeIntervalSince(lastPublication) >= 2 else { return }
+        guard let activity else { return }
+        let sinceLast = Date().timeIntervalSince(lastPublication)
+        guard force || lastPublished.map({ state.shouldPublish(after: $0, secondsSinceLast: sinceLast) }) ?? true else { return }
         lastPublication = Date()
-        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(300))
+        lastPublished = state
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(900))
         let previous = pending
         pending = Task {
             await previous?.value
@@ -125,7 +135,8 @@ private actor ConversionActivityStorage {
         Task {
             for activity in orphans {
                 var state = activity.content.state
-                if state.phase?.isTerminal != true { state.phase = .cancelled }
+                // The previous process ended without the user cancelling: the job resumes, it is not "cancelled".
+                if state.phase?.isTerminal != true { state.phase = .paused }
                 await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .immediate)
             }
         }

@@ -13,67 +13,96 @@ import WidgetKit
 struct ConversionLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ConversionActivityAttributes.self) { context in
-            // Lock screen / banner expanded view
             LockScreenLiveActivityView(context: context)
                 .activityBackgroundTint(Color(.systemBackground))
                 .widgetURL(WidgetDeepLinks.open(bookId: context.attributes.bookId))
         } dynamicIsland: { context in
             DynamicIsland {
-                // Expanded regions
                 DynamicIslandExpandedRegion(.leading) {
                     Image(systemName: "waveform.path")
                         .foregroundStyle(.tint)
                         .font(.title2)
+                        .accessibilityHidden(true)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.statusLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                    ConversionPercentText(state: context.state)
+                        .font(.title3.weight(.semibold))
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(context.state.bookTitle ?? context.attributes.bookTitle)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 4) {
-                        Text(LocalizedStringKey(context.state.statusLocalizationKey))
-                            .font(.caption2)
-                        if let chapterName = context.state.currentChapterName, !chapterName.isEmpty {
-                            Text(chapterName)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                    VStack(spacing: 6) {
                         ProgressView(value: context.state.progressFraction)
                             .tint(Color.accentColor)
+                            .accessibilityHidden(true)
+                        HStack {
+                            Text(LocalizedStringKey(context.state.statusLocalizationKey))
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            ConversionRemainingText(state: context.state)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                // Book cover placeholder (no artwork decode in widget)
                 Image(systemName: "waveform.path")
                     .foregroundStyle(.tint)
-                    .font(.caption)
+                    .accessibilityHidden(true)
             } compactTrailing: {
-                Text(context.state.statusLabel)
-                    .font(.caption2)
-                    .foregroundStyle(.primary)
-                    .monospacedDigit()
+                // Compact has room for a few characters only: the percent, never the countdown.
+                ConversionPercentText(state: context.state)
+                    .font(.caption2.weight(.semibold))
+                    .frame(maxWidth: 40)
             } minimal: {
-                // Progress ring
                 ZStack {
-                    Circle()
-                        .stroke(Color.secondary.opacity(0.3), lineWidth: 2)
+                    Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
                     Circle()
                         .trim(from: 0, to: CGFloat(context.state.progressFraction))
                         .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(String(format: NSLocalizedString("liveActivity.percentComplete", comment: ""),
+                                                context.state.percentValue)))
             }
             .widgetURL(WidgetDeepLinks.open(bookId: context.attributes.bookId))
+        }
+    }
+}
+
+// MARK: - Shared pieces
+
+/// "42%" with a spoken "42 percent complete".
+@available(iOS 16.2, *)
+private struct ConversionPercentText: View {
+    let state: ConversionActivityProgress
+
+    var body: some View {
+        Text("\(state.percentValue)%")
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityLabel(Text(String(format: NSLocalizedString("liveActivity.percentComplete", comment: ""),
+                                            state.percentValue)))
+    }
+}
+
+/// System-driven countdown to Rust's estimated end. It ticks without any update from the app, which may be
+/// suspended, and shows nothing when Rust has no estimate yet.
+@available(iOS 16.2, *)
+private struct ConversionRemainingText: View {
+    let state: ConversionActivityProgress
+
+    var body: some View {
+        if let end = state.estimatedEnd, state.remaining(at: Date()) != nil {
+            Text(timerInterval: Date()...end, pauseTime: nil, countsDown: true, showsHours: true)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel(Text("liveActivity.timeRemaining"))
         }
     }
 }
@@ -83,50 +112,44 @@ struct ConversionLiveActivityWidget: Widget {
 @available(iOS 16.2, *)
 private struct LockScreenLiveActivityView: View {
     let context: ActivityViewContext<ConversionActivityAttributes>
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 14) {
-            // Icon
-            ZStack {
-                Circle()
-                    .fill(Color.accentColor.opacity(0.15))
-                    .frame(width: 44, height: 44)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "waveform.path")
-                    .font(.title3)
                     .foregroundStyle(.tint)
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
+                    .accessibilityHidden(true)
                 Text(context.state.bookTitle ?? context.attributes.bookTitle)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-
-                if let chapterName = context.state.currentChapterName, !chapterName.isEmpty {
-                    Text(chapterName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                ProgressView(value: context.state.progressFraction)
-                    .tint(Color.accentColor)
+                Spacer(minLength: 8)
+                ConversionPercentText(state: context.state)
+                    .font(.title3.weight(.semibold))
             }
-
-            Spacer(minLength: 0)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(context.state.statusLabel)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .monospacedDigit()
-                Text(LocalizedStringKey(context.state.statusLocalizationKey))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            ProgressView(value: context.state.progressFraction)
+                .tint(Color.accentColor)
+                .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(detailLine)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                ConversionRemainingText(state: context.state)
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    /// Current chapter while converting, otherwise the phase ("Paused, resumes automatically").
+    private var detailLine: LocalizedStringKey {
+        if (context.state.phase ?? .converting) == .converting,
+           let chapter = context.state.currentChapterName, !chapter.isEmpty {
+            return LocalizedStringKey(chapter)
+        }
+        return LocalizedStringKey(context.state.statusLocalizationKey)
     }
 }
 #endif

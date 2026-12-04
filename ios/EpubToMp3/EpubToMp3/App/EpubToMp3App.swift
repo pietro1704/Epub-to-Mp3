@@ -27,6 +27,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     /// Tells the user that a document opened from outside the app was rejected.
     lazy var presentIncomingImportError: (Error) -> Void = { [weak self] in self?.showImportError($0) }
     private var libraryImportTask: Task<Void, Never>?
+    private var conversionResumeTask: Task<Void, Never>?
     private var playbackRecency: AnyCancellable?
 #if os(iOS)
     private var libraryPersistenceWindow: UIBackgroundTaskIdentifier = .invalid
@@ -175,6 +176,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         ConversionLiveActivitySession.dismissOrphans()
+        SystemConversionBackgroundPlatform.registerLaunchHandlers()
         backgroundPacing.start()
         _ = SpeechModelLibraryClient.shared
         Task { await SpeechModelLibraryClient.shared.reconnectPendingTransfers() }
@@ -307,11 +309,29 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
             ApplicationWidgetIntents.drainPending(player: player)
             AppStartupTiming.shared.measure(.widgetReloadRequest) { WidgetDataSync.reloadAll() }
             setIdleTimerDisabled(true)
+            ConversionBackgroundContinuation.shared.appBecameActive()
             guard !Self.isRunningUnderXCTest() else { return }
+            resumeInterruptedConversions()
             Self.pruneLibraryOrphans(library: library, bookmarkStore: bookmarkStore)
             // Once per launch, after the library is known; idempotent across launches.
             LegacyAudioMigrationSession.shared.startIfNeeded(books: LegacyAudioMigrationSession.books(in: library))
         }
+    }
+
+    /// A conversion the system ended with the process was never cancelled by the user: continue it from its checkpoint.
+    private func resumeInterruptedConversions() {
+        guard conversionResumeTask == nil else { return }
+        let library = self.library
+        let resumer = InterruptedConversionResumer { bookID, options in
+            guard let file = try? await library.openBookFileAsync(id: bookID) else { return }
+            let accessing = file.startAccessingSecurityScopedResource()
+            defer { if accessing { file.stopAccessingSecurityScopedResource() } }
+            if let result = try? await RustConversionCoordinator().convert(
+                bookURL: file, jobID: UUID().uuidString, options: options) {
+                library.recordConversion(jobId: result.jobID, for: bookID)
+            }
+        }
+        conversionResumeTask = Task { await resumer.resumeOnce() }
     }
 
     private func deactivateRuntime() {
