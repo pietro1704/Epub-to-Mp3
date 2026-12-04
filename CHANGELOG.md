@@ -1,29 +1,108 @@
 # Changelog
 
-## [0.25.0] — 2026-12-02
+## [0.26.0] — 2026-12-04
 
 ### Bug Fixes
 
+- Phonemize with the native title-abbreviation and symbol rules (#2293) ([91d3bd8](https://github.com/pietro1704/Epub-to-Mp3/commit/91d3bd8bce0718360e1ba5cdf491b53b9c64459c))
+- Keep a title abbreviation inside its sentence after a comma or sentence (#2290) ([06b02cf](https://github.com/pietro1704/Epub-to-Mp3/commit/06b02cfa891dc5d61bc8bd1941e1c9d910fee72b))
+- Now Playing bar follows the chosen speed (#2292) ([4b0efe6](https://github.com/pietro1704/Epub-to-Mp3/commit/4b0efe63c2323775629ad166fbdca3694ee3a0b0))
+- Do not spell out scene-break ornaments or clock times (#2291) ([60c78da](https://github.com/pietro1704/Epub-to-Mp3/commit/60c78dadf6ce09d74436551be22f0b2d5de5de3f))
+- Give local Linux builds three compiler jobs (#2288) ([d620658](https://github.com/pietro1704/Epub-to-Mp3/commit/d620658a8a9cff05b31e829b5184b6a50cde00ea))
+- Mark and follow a streamed PDF listening started from the visible page (#2286) ([b1201da](https://github.com/pietro1704/Epub-to-Mp3/commit/b1201da1a95baa85aa5206aee692e29360e04f45))
+- Follow a PDF listening started from a page reached by hand (#2287) ([862ff27](https://github.com/pietro1704/Epub-to-Mp3/commit/862ff277b96015b39ee86f1ae06d441ba9f0cb88))
+- Pause at ellipses, remove stacked padding, keep abbreviations in the sentence (#2283) ([61d7b3a](https://github.com/pietro1704/Epub-to-Mp3/commit/61d7b3a94781512b1933e075f739856cfe68e5c6))
+- Remove the research-licence Piper voices Edresson and Lessac low (#2280) ([dc34224](https://github.com/pietro1704/Epub-to-Mp3/commit/dc34224b6c87250347d673011a9c46ce15d443c7))
+- Refuse CBZ/CBR uploads as an unsupported format (#2277) ([c323618](https://github.com/pietro1704/Epub-to-Mp3/commit/c3236181f035a1b4d1e1950703accd247e84dbc1))
+- Backpressure the chunk queue instead of failing the job (B-01) (#2261) ([656e7de](https://github.com/pietro1704/Epub-to-Mp3/commit/656e7dedd5d4854ce0c60cf9fc5780b943ff8d68))
+- Release played streamed chapters; keep jumps in any direction playable (#2258) ([a4d6bb0](https://github.com/pietro1704/Epub-to-Mp3/commit/a4d6bb06e4a26e98f5ea9cc36b8b05814caf38f2))
+
+### CI
+
+- Bump ruby/setup-ruby from 1.345.0 to 1.346.0 in the actions group (#2281) ([b770d33](https://github.com/pietro1704/Epub-to-Mp3/commit/b770d33cce978f7182f2bec58da654481cc4b5a7))
+- Merge queue refresh pushes with the update token so CI runs unattended (#2276) ([1efada8](https://github.com/pietro1704/Epub-to-Mp3/commit/1efada8c3611101e1fea4c0141db57727e96cfd7))
+- Bump rack (#2272) ([2f3b033](https://github.com/pietro1704/Epub-to-Mp3/commit/2f3b033f83df85e3f3a277cf9d224d16be16e597))
+
+### Chores
+
+- Bump version to 0.26.0 ([98ec79a](https://github.com/pietro1704/Epub-to-Mp3/commit/98ec79a57fdd3443111ecd1a03d0c498f80ce81a))
+- Remove the CBZ/images reader, PdfTextExtractor and stale Python-era comments (#2268) ([cfa688b](https://github.com/pietro1704/Epub-to-Mp3/commit/cfa688ba8cb26657308c2cd5b56776f0eaef9de9))
+
+### Features
+
+- Remove the empty Show low-quality voices option on every client (#2289) ([ed8c1bb](https://github.com/pietro1704/Epub-to-Mp3/commit/ed8c1bb0031164342ec77850efc483878789b74d))
+- Speed and ETA on Models rows and the macOS recommended download (#2284) ([083773a](https://github.com/pietro1704/Epub-to-Mp3/commit/083773ab81f2dedf4206bbc870c5888b92735ef7))
+- Speed and ETA while a model downloads (#2285) ([49d8132](https://github.com/pietro1704/Epub-to-Mp3/commit/49d8132573b257658d933619bcb685eb178fd61e))
+- Progress bar, speed and ETA in the recommended-voice download alert (#2282) ([01aadd8](https://github.com/pietro1704/Epub-to-Mp3/commit/01aadd8ee2fbc5e5f8dd0a46ce1f41f873da00c3))
+- Phonemize with eSpeak NG 724808c, the snapshot Piper 1.5 trained on (#2279) ([f67ca06](https://github.com/pietro1704/Epub-to-Mp3/commit/f67ca06517837ebe490a8b865d957260cd597b77))
+- Converter_session_structure_json without chapter text (WP-2: M-05) (#2273) ([8a88f22](https://github.com/pietro1704/Epub-to-Mp3/commit/8a88f220cd897fb0f76613fa0297b8f09bf51c7c))
+- Repin Piper catalog to relicensed Piper 1.5 voices (L1) (#2275) ([df858c3](https://github.com/pietro1704/Epub-to-Mp3/commit/df858c3d6276e058c77ac179349449eb67fa86f6))
+
+### Performance
+
+- Store conversion audio per chapter in IndexedDB (M-08) (#2278) ([e501092](https://github.com/pietro1704/Epub-to-Mp3/commit/e501092f04ad7de0d959c1dd617f8e3408117e49))
+- Embed the cover at chapter finalize and archive only on request (#2259) ([faa2825](https://github.com/pietro1704/Epub-to-Mp3/commit/faa28259cd0006cd85ab24cfbbfcd3494113785a))
+- Keep a running segment cache total and scan only past budget (#2265) ([e3c7f5e](https://github.com/pietro1704/Epub-to-Mp3/commit/e3c7f5e8ea1da1a02bafcfdbe9acf2c483b9f5dc))
+- One parsed BookSource per request, stored book analysis, bounded EPUB input (WP-2: I-03, M-04, D-05) (#2271) ([f86f94e](https://github.com/pietro1704/Epub-to-Mp3/commit/f86f94edb375129e7a8ecb5c6eecc69a358d174c))
+- Walk MPEG frames through a block buffer (#2260) ([2c11bf5](https://github.com/pietro1704/Epub-to-Mp3/commit/2c11bf5b2c79b39da67d2e15418a12abe63cab3c))
+- Build symphonia with only mp3, wav and pcm (I-02) (#2270) ([70d2753](https://github.com/pietro1704/Epub-to-Mp3/commit/70d2753f12ba8e06fa227d554301645d9dee8485))
+- Stream the single-file book export from chapter files (#2256) ([225ff3d](https://github.com/pietro1704/Epub-to-Mp3/commit/225ff3dad8b29b3caceb1136271eef991f658125))
+
+### Tests
+
+- Embedded session test runs on a tracked fixture (B-04) (#2264) ([a661234](https://github.com/pietro1704/Epub-to-Mp3/commit/a6612345a9cb14e1afe54d455ff8cf1e8468d906))
+
+## [0.25.0] — 2026-12-03
+
+### Bug Fixes
+
+- Fulltext serves PDF jobs (B-02) (#2262) ([88efa70](https://github.com/pietro1704/Epub-to-Mp3/commit/88efa7079b19d05b268c1e0a481dbc6eb7f6a5ff))
+- Phonemize with the eSpeak NG snapshot Piper 1.5 voices learned (#2249) ([92fa2bb](https://github.com/pietro1704/Epub-to-Mp3/commit/92fa2bbc813bd8bf13644a6440a8e3db6103f13f))
+- Merge Piper 1.5 vowel clusters before phoneme id lookup (#2241) ([97c40c6](https://github.com/pietro1704/Epub-to-Mp3/commit/97c40c6e468f03136d9dfc7622a4ef700326c846))
 - Restore TOC download progress on reopen and share store in full-player fallback (#2236) ([fd1daf9](https://github.com/pietro1704/Epub-to-Mp3/commit/fd1daf97baad907ea3a58f42b44a6a31ce2ad57a))
 
 ### CI
 
+- Gate Flutter dependency licenses; document Windows libmpv LGPL (#2247) ([76921f0](https://github.com/pietro1704/Epub-to-Mp3/commit/76921f0f613b287d8efc545e1226808e0470906a))
+- Generate third-party notices artifact (L5) (#2251) ([9683275](https://github.com/pietro1704/Epub-to-Mp3/commit/9683275ad2b3d8410743b41e049b98fd9f0a8970))
+- Add cargo-deny and npm license gates (#2246) ([513e4a5](https://github.com/pietro1704/Epub-to-Mp3/commit/513e4a5af1815db7156dd38ace07df0dbb5bd23a))
 - Bump jdx/mise-action from 5.3.0 to 5.4.0 in the actions group (#2230) ([446cec2](https://github.com/pietro1704/Epub-to-Mp3/commit/446cec2c53cc5e39dce66f80ea17c05dd77c43e6))
 
 ### Chores
 
-- Bump version to 0.25.0 ([7475bfd](https://github.com/pietro1704/Epub-to-Mp3/commit/7475bfda330aa74fce8a59ca6ad678d3bff5015e))
+- Remove dead migration gate, TTS probes, benches crate and iOS disk guard wrapper (#2245) ([9948a92](https://github.com/pietro1704/Epub-to-Mp3/commit/9948a920a3d15b41a43986758df1095d7ed6887c))
+- V0.25.0 (#2239) ([769e390](https://github.com/pietro1704/Epub-to-Mp3/commit/769e390bad7c167e6a204a5d05c1493605fc8df1))
+
+### Documentation
+
+- Add MIT LICENSE and state that eSpeak NG binaries are GPL-3.0 (#2244) ([f7f4f0a](https://github.com/pietro1704/Epub-to-Mp3/commit/f7f4f0ac55ef2f2b575c53ec3535e35b433e8211))
 
 ### Features
 
+- Settings.bundle Acknowledgements pane and macOS About credits (L2-A, L5-A) (#2253) ([2fc5c9f](https://github.com/pietro1704/Epub-to-Mp3/commit/2fc5c9f784379d0d78cfce9b5ebfb7e2e1abf0ba))
+- Serve /licenses with eSpeak NG GPL text and source offer (L4) (#2243) ([58b12a6](https://github.com/pietro1704/Epub-to-Mp3/commit/58b12a6f23b16f2c53c9c98b6ba7ea08df83c017))
+- Verified licence metadata and Edresson CC BY attribution (L8) (#2248) ([8744792](https://github.com/pietro1704/Epub-to-Mp3/commit/874479247dc24f1243fddfe471a6dea2ccba6817))
+- Warn that Edge uses an unofficial endpoint; note system-voice MP3 personal use (#2250) ([5506a2d](https://github.com/pietro1704/Epub-to-Mp3/commit/5506a2d122d50c0e148f2ed0b6622ddf0b5dfe7a))
+- Licenses page with bundled native notices (L5-A) (#2252) ([a7484b5](https://github.com/pietro1704/Epub-to-Mp3/commit/a7484b5bfa6d526a8027a81520c7c5c55c63c0a1))
 - Model install states, terms accept/revoke and insufficient-space notice (#2235) ([8f00e95](https://github.com/pietro1704/Epub-to-Mp3/commit/8f00e956c8cfa872bd9a0f6de42a7d451f148b26))
 - Library context menu tags/cancel and live downloading state (#2238) ([0e8a9e8](https://github.com/pietro1704/Epub-to-Mp3/commit/0e8a9e81522b0ff721723f5f6218c604f2321bc8))
 - Player estimated remaining, chapter-of-N, open-reader and divergence strings (#2237) ([aad18db](https://github.com/pietro1704/Epub-to-Mp3/commit/aad18db1af5a3e997b5b9e98efc30dfb193e1e30))
 - Storage usage bar, temporary audio cleanup and full-storage alert (#2234) ([c192186](https://github.com/pietro1704/Epub-to-Mp3/commit/c192186097353537206edd8aa89bdbf693feb90b))
 - Bind chapterDownloads FFI and cover all shared golden contracts (#2232) ([fb11a2a](https://github.com/pietro1704/Epub-to-Mp3/commit/fb11a2af3e3cbb91c9f4d4867e59d87e3266b910))
 
+### Performance
+
+- Keep library covers in files (M-09) (#2267) ([e2dba08](https://github.com/pietro1704/Epub-to-Mp3/commit/e2dba0845e241bbda23225fcce602d54086c23f6))
+- Read EPUB reader resources lazily from the file (#2269) ([a8753b2](https://github.com/pietro1704/Epub-to-Mp3/commit/a8753b2b6d7f10b2d514394aa0439b0b9c7d4621))
+- Decode reader images once and drop superseded chapter snapshots (M-11) (#2266) ([92367ee](https://github.com/pietro1704/Epub-to-Mp3/commit/92367ee32118fbf75a2e09ff89a0a8f7d0708794))
+- Progress deltas, deque logs, fulltext cache (P-11) (#2263) ([33e0127](https://github.com/pietro1704/Epub-to-Mp3/commit/33e01278154fdd327fd7fc518bab1ac31cbe1fae))
+- Throttle repeated running progress and keep the FFI log open (#2257) ([33ed2e6](https://github.com/pietro1704/Epub-to-Mp3/commit/33ed2e67705a429d996f562eaa57a83d074b47ff))
+- Validate segment audio once with a ValidatedMp3 type (#2254) ([36ab78f](https://github.com/pietro1704/Epub-to-Mp3/commit/36ab78f374a43bb80108cc053a8f39c6f205b9f5))
+- Join narration pauses in memory with a cached silence (#2242) ([3bcfb8d](https://github.com/pietro1704/Epub-to-Mp3/commit/3bcfb8dd2b23f15a90ab0cbaa9a36420a9629076))
+
 ### Tests
 
+- Isolate production-env fixture seam check (#2240) ([50faf5b](https://github.com/pietro1704/Epub-to-Mp3/commit/50faf5b6d2a5a190a3ffef4983d536311cf6a0aa))
 - AuditLargeTextLayoutTests on the Simulator (#2233) ([b7324c1](https://github.com/pietro1704/Epub-to-Mp3/commit/b7324c12ef6386242f4a1a02673521e81b2087dd))
 - ReaderBarPlayTransportTests on the Simulator (#2231) ([14bc1b4](https://github.com/pietro1704/Epub-to-Mp3/commit/14bc1b4c946ec69dd79742277ffd7f7ae0b89ebc))
 
