@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.27.0] — 2026-12-04
+
+### Bug Fixes
+
+- The Models root follows the iPhone order (#2305) ([411fab6](https://github.com/pietro1704/Epub-to-Mp3/commit/411fab64ed433227b4a8b077bacb8e5b4b464d11))
+- The empty reader explains how to start, like the iPhone (#2306) ([2106a80](https://github.com/pietro1704/Epub-to-Mp3/commit/2106a80ced2e8a455f81af518fb746b5d415908e))
+- Chapter scroll turns pages by edge tap and side swipe (#2295) ([ec30d60](https://github.com/pietro1704/Epub-to-Mp3/commit/ec30d6085ba854c228dacc1bc29aebd2271e6cfd))
+- The clear-tag library filter reads "All books" like the iPhone (#2304) ([dd9cd56](https://github.com/pietro1704/Epub-to-Mp3/commit/dd9cd56aabd91a06f572c7320479cbf6707d5d2e))
+- Settings sections follow the iPhone order and About links the project (#2303) ([8a5f106](https://github.com/pietro1704/Epub-to-Mp3/commit/8a5f106fbd02404714d5cf9568997ebaaaec0c6e))
+- Never cancel a background conversion; percent and ETA in the ongoing notification (#2300) ([070b769](https://github.com/pietro1704/Epub-to-Mp3/commit/070b769b529fa9db84c604b4858cdbfa92b1af5c))
+- Use the Material 3 navigation bar on Android phones (#2298) ([1ba721e](https://github.com/pietro1704/Epub-to-Mp3/commit/1ba721ec6d8f8738627bcc88b27597ef0dbddb07))
+
+### CI
+
+- Scope the pull_request_target policy to trusted workflows (#2302) ([39c91d5](https://github.com/pietro1704/Epub-to-Mp3/commit/39c91d5ddc5ac2b4e551be09e430751791e18136))
+
+### Chores
+
+- Bump version to 0.27.0 ([e4de53a](https://github.com/pietro1704/Epub-to-Mp3/commit/e4de53a6bef14e52d65a62f8fcd7ff01c52b7001))
+
+### Features
+
+- Continuous whole-book scroll on iOS (#2308) ([ef75c3b](https://github.com/pietro1704/Epub-to-Mp3/commit/ef75c3b613ae105ec18bc1e7b76341d2e713a631))
+- Per-chapter scroll layout with edge-tap screens and chapter swipes (#2309) ([46b64df](https://github.com/pietro1704/Epub-to-Mp3/commit/46b64df67d14c441e89f46297f641a69540da0be))
+- Shared continuous-scroll model in converter-core (#2299) ([3fb6ba8](https://github.com/pietro1704/Epub-to-Mp3/commit/3fb6ba85bbf963e02c97b23907947bf7a710344b))
+
 ## [0.26.0] — 2026-12-04
 
 ### Bug Fixes
@@ -25,7 +51,7 @@
 
 ### Chores
 
-- Bump version to 0.26.0 ([98ec79a](https://github.com/pietro1704/Epub-to-Mp3/commit/98ec79a57fdd3443111ecd1a03d0c498f80ce81a))
+- V0.26.0 (#2294) ([64ca271](https://github.com/pietro1704/Epub-to-Mp3/commit/64ca271845a872962df548e9f7e679e065cb69ff))
 - Remove the CBZ/images reader, PdfTextExtractor and stale Python-era comments (#2268) ([cfa688b](https://github.com/pietro1704/Epub-to-Mp3/commit/cfa688ba8cb26657308c2cd5b56776f0eaef9de9))
 
 ### Features
