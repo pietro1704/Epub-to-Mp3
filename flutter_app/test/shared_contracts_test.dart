@@ -82,6 +82,7 @@ void main() {
         _runCases({
           'pdfReadingMap': core.pdfReadingMap,
           'chapterDownloads': core.chapterDownloads,
+          'conversionQueue': core.conversionQueue,
         }),
         greaterThan(0),
       );

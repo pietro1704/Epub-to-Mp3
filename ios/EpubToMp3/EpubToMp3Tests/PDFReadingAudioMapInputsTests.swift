@@ -56,6 +56,11 @@ final class SharedContractsTests: XCTestCase {
                     request: JSONSerialization.data(withJSONObject: input))
                 return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
             },
+            "conversionQueue": { input in
+                let output = try ConverterFFIAdapter().conversionQueueJSON(
+                    request: JSONSerialization.data(withJSONObject: input))
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+            },
             "playbackClock": { input in
                 let times = try XCTUnwrap(input["times"] as? [[String: Double]])
                 return try ["seconds": times.map { time in
