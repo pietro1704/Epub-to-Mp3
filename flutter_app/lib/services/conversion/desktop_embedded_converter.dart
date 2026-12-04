@@ -35,6 +35,7 @@ part 'desktop_library_metadata.dart';
 part 'desktop_chapter_names.dart';
 part 'desktop_book_structure.dart';
 part 'desktop_filename_cover.dart';
+part 'desktop_reader_scroll_plan.dart';
 part 'desktop_pdf_ocr.dart';
 part 'desktop_voice_audition.dart';
 part 'desktop_audio_export.dart';
