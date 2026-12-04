@@ -19,7 +19,10 @@ fn synthesis_sink_compacts_long_silence_before_encoding() {
     let mut samples = vec![4_000; rate / 2];
     samples.extend(vec![0; rate * 2]);
     samples.extend(vec![4_000; rate / 2]);
-    let mp3 = pcm_sink(&samples, rate as u32).into_mp3().unwrap();
+    let mp3 = pcm_sink(&samples, rate as u32)
+        .with_silence_trim(crate::tts_preferences::SilenceTrim::Light)
+        .into_mp3()
+        .unwrap();
     let duration = crate::pcm::mp3_duration_seconds(&mp3).unwrap();
     assert!((1.25..1.45).contains(&duration), "duration: {duration}");
 }
@@ -46,7 +49,8 @@ fn wav_provider_uses_compaction_but_preencoded_mp3_is_preserved() {
     wav.extend_from_slice(b"\x02\0\x10\0data");
     wav.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
     wav.extend_from_slice(&pcm);
-    let mut sink = AudioSink::new(AudioFormat::WavPcm16, MAX_SEGMENT_BYTES);
+    let mut sink = AudioSink::new(AudioFormat::WavPcm16, MAX_SEGMENT_BYTES)
+        .with_silence_trim(crate::tts_preferences::SilenceTrim::Light);
     sink.write(&wav).unwrap();
     let compacted = sink.into_mp3().unwrap();
     assert!(crate::pcm::mp3_duration_seconds(&compacted).unwrap() < 1.45);
@@ -62,7 +66,10 @@ fn wav_provider_uses_compaction_but_preencoded_mp3_is_preserved() {
 
 #[test]
 fn processing_profile_invalidates_both_segment_and_chapter_cache_keys() {
-    let preferences = crate::tts_preferences::TtsPreferences::default();
+    let preferences = crate::tts_preferences::TtsPreferences {
+        silence_trim: crate::tts_preferences::SilenceTrim::Light,
+        ..Default::default()
+    };
     let identity = ResolvedIdentity {
         selection: SessionSelection::from_legacy(&preferences.primary).unwrap(),
         runtime_revision: "test".into(),
@@ -74,7 +81,7 @@ fn processing_profile_invalidates_both_segment_and_chapter_cache_keys() {
         "text-v1",
         &identity,
         &AudioFormat::Mp3,
-        Default::default(),
+        crate::tts_preferences::SilenceTrim::Light,
     )
     .unwrap();
     let legacy = serde_json::to_string(&(
@@ -89,6 +96,30 @@ fn processing_profile_invalidates_both_segment_and_chapter_cache_keys() {
     let chapter = request_cache_material("book", Some("pt-BR"), &preferences, &[]).unwrap();
     assert!(segment.contains(crate::speech_silence::PROFILE));
     assert!(chapter.contains(crate::speech_silence::PROFILE));
+}
+
+/// Changing the default level must not rewrite the request identity of any level: `light`
+/// keeps its historical absent field and `off` keeps its explicit one, so chapters cached at
+/// an unchanged level stay valid while different levels still get different keys.
+#[test]
+fn request_cache_material_keeps_the_historical_shape_of_every_level() {
+    use crate::tts_preferences::SilenceTrim::{Light, Medium, Off, Strong};
+    let material = |silence_trim| {
+        let preferences = crate::tts_preferences::TtsPreferences {
+            silence_trim,
+            ..Default::default()
+        };
+        request_cache_material("book", Some("pt-BR"), &preferences, &[]).unwrap()
+    };
+    assert!(!material(Light).contains("\"silence_trim\""));
+    for (level, name) in [(Off, "off"), (Medium, "medium"), (Strong, "strong")] {
+        assert!(material(level).contains(&format!(",\"silence_trim\":\"{name}\"}}")));
+    }
+    let keys: std::collections::BTreeSet<_> = [Off, Light, Medium, Strong]
+        .into_iter()
+        .map(material)
+        .collect();
+    assert_eq!(keys.len(), 4);
 }
 
 /// 0.5 s of speech-level tone, a gap of `gap_ms` of digital zero, 0.5 s of tone again.

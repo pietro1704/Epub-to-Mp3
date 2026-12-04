@@ -25,13 +25,15 @@ final class SilenceTrimSettingTests: XCTestCase {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertNil(try sentLevel(AppSettings(defaults: defaults).ttsPreferences))
-        for level in ["off", "medium", "strong"] {
+        for level in ["light", "medium", "strong"] {
             defaults.set(level, forKey: "silenceTrim")
             XCTAssertEqual(try sentLevel(AppSettings(defaults: defaults).ttsPreferences), level)
         }
-        // `light` is the Rust default: leaving it out keeps existing cache identities.
-        defaults.set("light", forKey: "silenceTrim")
+        // `off` is the Rust default and the app default: it is left out.
+        defaults.set("off", forKey: "silenceTrim")
         XCTAssertNil(try sentLevel(AppSettings(defaults: defaults).ttsPreferences))
+        defaults.removeObject(forKey: "silenceTrim")
+        XCTAssertEqual(AppSettings(defaults: defaults).silenceTrim, .off, "Silence removal starts off.")
     }
 
     func testDecodingAndCatalogCaptureKeepTheLevel() throws {
@@ -104,11 +106,11 @@ final class SilenceTrimSettingTests: XCTestCase {
         // With an explicit engine for this conversion only.
         choose(1, in: controller.form.engine)
         await controller.submit()
-        XCTAssertEqual(try sent.map { try sentLevel($0) }, ["medium", "off", "off"])
-        // `light` must override a non-default setting too.
+        XCTAssertEqual(try sent.map { try sentLevel($0) }, ["medium", nil, nil])
+        // A level must override the saved setting too.
         choose(1, in: popup)
         await controller.submit()
-        XCTAssertNil(try sentLevel(try XCTUnwrap(sent.last)))
+        XCTAssertEqual(try sentLevel(try XCTUnwrap(sent.last)), "light")
         XCTAssertEqual(try sentLevel(settings.ttsPreferences), "medium", "The override never changes Settings.")
     }
 #else

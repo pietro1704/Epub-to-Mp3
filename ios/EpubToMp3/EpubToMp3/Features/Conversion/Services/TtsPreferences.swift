@@ -22,7 +22,7 @@ struct TtsPreferences: Codable, Sendable, Equatable {
     var policyVersion: UInt32? = nil
     /// How Rust narrates footnotes; nil is the Rust default (`inline`) and is not sent.
     var footnoteNarration: FootnoteNarration? = nil
-    /// How much silence Rust trims from new audio; nil is the Rust default (`light`) and is not sent.
+    /// How much silence Rust trims from new audio; nil is the Rust default (`off`) and is not sent.
     var silenceTrim: SilenceTrim? = nil
     enum CodingKeys: String, CodingKey {
         case primary, secondary
@@ -42,6 +42,6 @@ enum FootnoteNarration: String, Codable, Sendable, Equatable {
 enum SilenceTrim: String, Codable, Sendable, Equatable, CaseIterable {
     case off, light, medium, strong
 
-    /// What `TtsPreferences` carries: `light` is left out so saved cache identities stay valid.
-    var sentValue: Self? { self == .light ? nil : self }
+    /// What `TtsPreferences` carries: `off` is the Rust default and is left out.
+    var sentValue: Self? { self == .off ? nil : self }
 }

@@ -103,7 +103,7 @@ class TtsSelection {
 enum FootnoteNarration { inline, skip }
 
 /// How much silence the generated speech loses (decided by the shared Rust core).
-/// `light` is the historical default: a pause over 600 ms becomes 300 ms. `medium` cuts
+/// `off` is the default (the speech keeps its own pauses). `light` turns a pause over 600 ms into 300 ms. `medium` cuts
 /// pauses over 400 ms to 200 ms; `strong` cuts pauses over 250 ms to 120 ms and treats
 /// near-silence as silence. Deliberate pauses (titles, chapter ends) are never cut.
 enum SilenceTrim { off, light, medium, strong }
@@ -178,7 +178,7 @@ class TtsPreferences {
     this.allowOnlineFallback = false,
     this.policyVersion = 1,
     this.footnoteNarration = FootnoteNarration.inline,
-    this.silenceTrim = SilenceTrim.light,
+    this.silenceTrim = SilenceTrim.off,
   });
 
   /// New app preferences only; legacy jobs retain their captured strict policy.
@@ -187,7 +187,7 @@ class TtsPreferences {
       allowOnlineFallback = false,
       policyVersion = 2,
       footnoteNarration = FootnoteNarration.inline,
-      silenceTrim = SilenceTrim.light;
+      silenceTrim = SilenceTrim.off;
   final TtsSelection primary;
   final TtsSelection? secondary;
   final bool allowOnlineFallback;
@@ -201,7 +201,7 @@ class TtsPreferences {
     if (policyVersion != 1) 'policy_version': policyVersion,
     if (footnoteNarration != FootnoteNarration.inline)
       'footnote_narration': footnoteNarration.name,
-    if (silenceTrim != SilenceTrim.light) 'silence_trim': silenceTrim.name,
+    if (silenceTrim != SilenceTrim.off) 'silence_trim': silenceTrim.name,
   };
   factory TtsPreferences.fromJson(Map<String, dynamic> json) => TtsPreferences(
     primary: TtsSelection.fromJson(
@@ -219,7 +219,7 @@ class TtsPreferences {
         : FootnoteNarration.inline,
     silenceTrim: SilenceTrim.values.firstWhere(
       (level) => level.name == json['silence_trim'],
-      orElse: () => SilenceTrim.light,
+      orElse: () => SilenceTrim.off,
     ),
   );
   String optionsJson({String? modelsRoot, String? language}) => jsonEncode({

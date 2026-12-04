@@ -162,22 +162,23 @@ impl FootnoteNarration {
     }
 }
 
-/// How much silence generated speech loses before it is encoded. `Light` is the historical
-/// behaviour and the default, so saved preferences and existing cache identities do not change.
+/// How much silence generated speech loses before it is encoded. Since 2026-12-03 the default is
+/// `Off`: generated speech keeps its own pauses unless the user picks a level. A level is part of
+/// the audio cache identity, so audio made earlier with `Light` is never reused for `Off`.
 /// Deliberate pauses (headings, chapter ends, notes) are appended after trimming and are
 /// never affected, at any level.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SilenceTrim {
-    Off,
     #[default]
+    Off,
     Light,
     Medium,
     Strong,
 }
 impl SilenceTrim {
     fn is_default(&self) -> bool {
-        *self == Self::Light
+        *self == Self::Off
     }
 }
 
@@ -195,7 +196,7 @@ pub struct TtsPreferences {
     /// chapters without notes are unchanged.
     #[serde(skip_serializing_if = "FootnoteNarration::is_default")]
     pub footnote_narration: FootnoteNarration,
-    /// Additive: absent means `light`; part of the audio cache identity when not `light`.
+    /// Additive: absent means `off`; `light`, `medium` and `strong` are sent explicitly.
     #[serde(skip_serializing_if = "SilenceTrim::is_default")]
     pub silence_trim: SilenceTrim,
 }
@@ -734,5 +735,30 @@ mod footnote_narration_tests {
         assert!(serde_json::to_string(&skip)
             .unwrap()
             .contains(r#""footnote_narration":"skip""#));
+    }
+}
+
+#[cfg(test)]
+mod silence_trim_default_tests {
+    use super::*;
+
+    /// UX-REMOVE-SILENCE-DEFAULT-OFF: nothing is trimmed unless the user picks a level.
+    #[test]
+    fn silence_trim_defaults_to_off_and_other_levels_are_sent_explicitly() {
+        assert_eq!(SilenceTrim::default(), SilenceTrim::Off);
+        let saved: TtsPreferences =
+            serde_json::from_str(r#"{"allow_online_fallback":false}"#).unwrap();
+        assert_eq!(saved.silence_trim, SilenceTrim::Off);
+        assert!(!serde_json::to_string(&saved)
+            .unwrap()
+            .contains("silence_trim"));
+        for level in ["light", "medium", "strong"] {
+            let chosen: TtsPreferences =
+                serde_json::from_str(&format!(r#"{{"silence_trim":"{level}"}}"#)).unwrap();
+            assert_ne!(chosen.silence_trim, SilenceTrim::Off);
+            assert!(serde_json::to_string(&chosen)
+                .unwrap()
+                .contains(&format!(r#""silence_trim":"{level}""#)));
+        }
     }
 }

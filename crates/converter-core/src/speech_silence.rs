@@ -4,7 +4,7 @@
 use crate::tts_preferences::SilenceTrim;
 
 /// Cache/artifact identity of the light level. It keeps the pre-levels name, so audio generated
-/// before levels existed stays valid for the default.
+/// before levels existed stays valid at this level (the default was light until 2026-12-03).
 pub(crate) const PROFILE: &str = "digital-silence-v1-600ms-300ms";
 
 /// Samples at or below this magnitude count as silence at the strong level (about -60 dBFS).

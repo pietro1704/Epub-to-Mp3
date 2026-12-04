@@ -19,13 +19,14 @@ Widget _app(SharedPreferences prefs, Widget home) => ProviderScope(
 
 void main() {
   test(
-    'light is the default and is not serialized; every level round-trips',
+    'off is the default and is not serialized; every level round-trips',
     () {
       const defaults = TtsPreferences();
-      expect(defaults.silenceTrim, SilenceTrim.light);
+      expect(defaults.silenceTrim, SilenceTrim.off);
+      expect(const TtsPreferences.appDefaults().silenceTrim, SilenceTrim.off);
       expect(defaults.toJson().containsKey('silence_trim'), isFalse);
       for (final level in [
-        SilenceTrim.off,
+        SilenceTrim.light,
         SilenceTrim.medium,
         SilenceTrim.strong,
       ]) {
@@ -36,12 +37,12 @@ void main() {
       }
       expect(
         TtsPreferences.fromJson(defaults.toJson()).silenceTrim,
-        SilenceTrim.light,
+        SilenceTrim.off,
       );
       expect(
         TtsPreferences.fromJson({...defaults.toJson(), 'silence_trim': 'bogus'})
             .silenceTrim,
-        SilenceTrim.light,
+        SilenceTrim.off,
       );
     },
   );
@@ -80,7 +81,7 @@ void main() {
     const field = ValueKey('tts-silence-trim');
     await tester.scrollUntilVisible(find.byKey(field), 300);
     await tester.pumpAndSettle();
-    expect(find.text('Light'), findsWidgets);
+    expect(find.text('Off'), findsWidgets);
     await tester.tap(find.byKey(field));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Strong').last);

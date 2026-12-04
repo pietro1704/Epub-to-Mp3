@@ -63,7 +63,7 @@ fn segment_cache_key_is_byte_identical_to_the_package_version_era() {
         "pt-BR",
         "Uma frase para a identidade do cache.",
         &identity,
-        Default::default(),
+        crate::tts_preferences::SilenceTrim::Light,
     )
     .unwrap();
     assert_eq!(
@@ -91,7 +91,7 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
     // request's; the key function itself is unchanged.
     let edge = TtsPreferences {
         footnote_narration: Default::default(),
-        silence_trim: Default::default(),
+        silence_trim: crate::tts_preferences::SilenceTrim::Light,
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -104,7 +104,10 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
     };
     for (preferences, expected) in [
         (
-            TtsPreferences::default(),
+            TtsPreferences {
+                silence_trim: crate::tts_preferences::SilenceTrim::Light,
+                ..TtsPreferences::default()
+            },
             "667f5663f111e74a7cf55eb4eaa25e1f0e59d3a51e8beb508767cc5713d2de30",
         ),
         (

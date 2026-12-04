@@ -29,7 +29,7 @@ final class SpeechPreferences: ObservableObject {
         self.allowAutomaticSystemVoiceFallback =
             defaults.object(forKey: Self.automaticSystemFallbackKey) as? Bool ?? true
         self.narratesFootnotes = defaults.object(forKey: Self.narratesFootnotesKey) as? Bool ?? true
-        self.silenceTrim = defaults.string(forKey: Self.silenceTrimKey).flatMap(SilenceTrim.init) ?? .light
+        self.silenceTrim = defaults.string(forKey: Self.silenceTrimKey).flatMap(SilenceTrim.init) ?? .off
         self.languageModelChoices = Self.storedLanguageChoices(defaults)
         loadingPersistedValues = false
         migrateUnconsentedEdgePrimary()
@@ -73,7 +73,7 @@ final class SpeechPreferences: ObservableObject {
         }
     }
     /// Default silence trimming for new audio; a manual conversion may override it.
-    @Published var silenceTrim = SilenceTrim.light {
+    @Published var silenceTrim = SilenceTrim.off {
         didSet {
             guard !loadingPersistedValues else { return }
             defaults.set(silenceTrim.rawValue, forKey: Self.silenceTrimKey)
