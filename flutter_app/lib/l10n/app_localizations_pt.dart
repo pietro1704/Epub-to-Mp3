@@ -222,7 +222,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pickBookToRead => 'Escolha um livro para ler';
 
   @override
-  String get browseLibrary => 'Ver Biblioteca';
+  String get pickBookToReadDescription =>
+      'Importe um EPUB ou escolha um livro da sua biblioteca para começar a ler.';
+
+  @override
+  String get browseLibrary => 'Explorar Biblioteca';
 
   @override
   String get parsingBook => 'Abrindo livro…';

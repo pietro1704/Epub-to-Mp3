@@ -74,6 +74,7 @@
   "cancel": "Cancel",
   "remove": "Remove",
   "pickBookToRead": "Pick a book to read",
+  "pickBookToReadDescription": "Import an EPUB or pick a book from your library to start reading.",
   "browseLibrary": "Browse Library",
   "parsingBook": "Opening book…",
   "parsingFailed": "Could not open this book",
