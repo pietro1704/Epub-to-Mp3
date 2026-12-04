@@ -156,6 +156,7 @@ let tests = [
     "SettingsDefaultsSourceTests.swift",
     "BookConversionRecoveryTests.swift",
     "ConversionBackgroundContinuationTests.swift",
+    "ConversionActivityProgressTests.swift",
     "BookPronunciationTests.swift",
     "VoiceAuditionControllerTests.swift",
     "PlatformSpeechSynthesizerTests.swift",
