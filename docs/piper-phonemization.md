@@ -74,4 +74,4 @@ after a comma: "na sua cinta" was heard as "a sua cinta", "no seu" as "o seu", "
 "a sua", although the phonemes and ids were correct. `piper-rs` therefore puts one space id
 between BOS and the first phoneme of every inference piece (a piece that already opens with a
 space keeps just one; two spaces make the voice add a syllable). Checked by transcribing the
-renders with whisper.cpp `ggml-small`. The web runtime builds its own ids and is not covered.
+renders with whisper.cpp `ggml-small`. The web runtime builds its own ids; `piper_lead_space_ids_json_v1` (converter-wasm) puts the same space first in each sentence it phonemized.

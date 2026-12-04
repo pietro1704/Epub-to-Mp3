@@ -52,9 +52,11 @@ export class PiperRuntime {
    * @param {string} [requestedVoice]
    * @param {(text: string, espeakVoice: string) => string} [phonemizerText] rewrites the text the
    *   phonemizer reads (the shared Rust rules); the marks still match the original text
+   * @param {(idsJson: string, phonemeIdMapJson: string) => string} [leadSpaceIds] puts the shared
+   *   lead space first in every sentence (native piper-rs does the same)
    * @returns {Promise<{samples: Float32Array, sampleRate: number, modelRevision: string, voice: string, marksRequest?: string}>}
    */
-  async synthesize(text, requestedVoice, phonemizerText = (/** @type {string} */ original) => original) {
+  async synthesize(text, requestedVoice, phonemizerText = (/** @type {string} */ original) => original, leadSpaceIds = (/** @type {string} */ ids) => ids) {
     assertSegmentLength(text)
     /** @type {unknown} */
     let phonemeIds
@@ -68,7 +70,7 @@ export class PiperRuntime {
       locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
     })
     module.callMain([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text: phonemizerText(text, this.config.espeak.voice) } ]), "--espeak_data", "/espeak-ng-data" ])
-    const ids = validatedPhonemeIds(phonemeIds, phonemeError)
+    const ids = validatedPhonemeIds(JSON.parse(leadSpaceIds(JSON.stringify(validatedPhonemeIds(phonemeIds, phonemeError)), JSON.stringify(this.config.phoneme_id_map))), phonemeError)
     const { speaker, voice } = speakerFor(this.config, requestedVoice)
     const { noise_scale, length_scale, noise_w } = this.config.inference
     /** @type {Record<string, Tensor>} */

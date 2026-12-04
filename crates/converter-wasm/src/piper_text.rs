@@ -8,6 +8,7 @@
 //! - `abbreviation`: the full stop of "Dr." before a name must not end the sentence.
 //!   The wasm phonemizer would report a sentence end after "doutor" and Piper would give the
 //!   rest of the phrase a new, falling intonation.
+use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
 #[allow(dead_code)]
@@ -60,9 +61,70 @@ pub fn piper_phonemizer_text_v1(text: &str, voice: &str) -> String {
     phonemizer_text(text, voice)
 }
 
+/// The ids of every sentence the browser phonemizer wrote (`^ _ (symbol _)* $` each), with one
+/// space phoneme first in each, as native `piper-rs` does: the voice swallows the onset of a short
+/// unstressed word that opens an utterance ("na sua cinta" is heard as "a sua cinta"). A sentence
+/// that already opens with a space keeps just that one. Without a space id the ids stay as they are.
+fn with_lead_space(ids: &[i64], map: &HashMap<String, Vec<i64>>) -> Vec<i64> {
+    let id = |symbol: &str| map.get(symbol).and_then(|ids| ids.first()).copied();
+    let (Some(bos), Some(pad), Some(space)) = (id("^"), id("_"), id(" ")) else {
+        return ids.to_vec();
+    };
+    let mut out = Vec::with_capacity(ids.len() + 4);
+    let mut at = 0;
+    while at < ids.len() {
+        out.push(ids[at]);
+        at += 1;
+        if out.last() != Some(&bos) {
+            continue;
+        }
+        if ids.get(at) == Some(&pad) {
+            out.push(pad);
+            at += 1;
+        }
+        while ids.get(at) == Some(&space) && ids.get(at + 1) == Some(&pad) {
+            at += 2;
+        }
+        if ids.get(at).is_some_and(|next| *next != bos) {
+            out.extend([space, pad]);
+        }
+    }
+    out
+}
+
+/// The ids for the voice's `phoneme_id_map` (JSON) with the lead space, as a JSON array; the
+/// input ids unchanged when either argument is not valid JSON.
+#[wasm_bindgen]
+pub fn piper_lead_space_ids_json_v1(ids_json: &str, phoneme_id_map_json: &str) -> String {
+    let (Ok(ids), Ok(map)) = (
+        serde_json::from_str::<Vec<i64>>(ids_json),
+        serde_json::from_str::<HashMap<String, Vec<i64>>>(phoneme_id_map_json),
+    ) else {
+        return ids_json.to_string();
+    };
+    serde_json::to_string(&with_lead_space(&ids, &map)).unwrap_or_else(|_| ids_json.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn map() -> HashMap<String, Vec<i64>> {
+        serde_json::from_str(r#"{"^":[1],"_":[0],"$":[2]," ":[3],"a":[10]}"#).unwrap()
+    }
+
+    #[test]
+    fn every_sentence_starts_with_one_space_so_the_voice_keeps_a_short_first_word() {
+        let ids = [1, 0, 10, 0, 2, 1, 0, 3, 0, 10, 0, 2];
+        assert_eq!(
+            with_lead_space(&ids, &map()),
+            [1, 0, 3, 0, 10, 0, 2, 1, 0, 3, 0, 10, 0, 2]
+        );
+        assert_eq!(with_lead_space(&[], &map()), Vec::<i64>::new());
+        let mut without_space = map();
+        without_space.remove(" ");
+        assert_eq!(with_lead_space(&ids, &without_space), ids);
+    }
 
     #[test]
     fn a_title_after_a_comma_or_a_sentence_keeps_its_phrase_together() {
