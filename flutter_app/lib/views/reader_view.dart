@@ -333,7 +333,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
         ),
       );
     }
-    if (settings.readerLayout == ReaderLayout.scrolling) {
+    if (settings.readerLayout.isScrolling) {
       return _scrollingLayout(
         context,
         settings,

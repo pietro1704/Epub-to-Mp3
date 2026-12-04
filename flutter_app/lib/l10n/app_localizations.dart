@@ -178,6 +178,12 @@ abstract class AppLocalizations {
   /// **'Scrolling'**
   String get readerLayoutScrolling;
 
+  /// No description provided for @readerLayoutChapterScrolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll by chapter'**
+  String get readerLayoutChapterScrolling;
+
   /// No description provided for @readerLayoutPaginated.
   ///
   /// In en, this message translates to:

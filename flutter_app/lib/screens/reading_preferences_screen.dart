@@ -200,6 +200,10 @@ class _ReadingPreferencesScreenState
                 label: Text(t.readerLayoutScrolling),
               ),
               ButtonSegment(
+                value: ReaderLayout.chapterScrolling,
+                label: Text(t.readerLayoutChapterScrolling),
+              ),
+              ButtonSegment(
                 value: ReaderLayout.paginated,
                 label: Text(t.readerLayoutPaginated),
               ),
