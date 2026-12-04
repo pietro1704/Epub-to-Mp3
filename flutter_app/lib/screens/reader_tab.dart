@@ -51,7 +51,19 @@ class ReaderTab extends ConsumerWidget {
               t.pickBookToRead,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            // ReaderEmptyPresentation.swift: the iPhone explains how to start under the title.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(
+                t.pickBookToReadDescription,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () {
                 // Switch to library tab (index 1).

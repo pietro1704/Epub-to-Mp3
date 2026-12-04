@@ -246,6 +246,7 @@
 "theme.black" = "Black";
 "theme.custom" = "Custom";
 "layout.scrolling" = "Scrolling";
+"layout.chapterScrolling" = "Scroll by chapter";
 "layout.paginated" = "Paginated";
 "pageTurn.flip" = "Flip";
 "pageTurn.slide" = "Slide";

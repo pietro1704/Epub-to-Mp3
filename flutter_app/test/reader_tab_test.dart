@@ -32,6 +32,8 @@ void main() {
 
       expect(find.text('Pick a book to read'), findsOneWidget);
       expect(find.text('Browse Library'), findsOneWidget);
+      // ReaderEmptyPresentation.swift: the iPhone description line under the title.
+      expect(find.text('Import an EPUB or pick a book from your library to start reading.'), findsOneWidget);
       expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
     });
 

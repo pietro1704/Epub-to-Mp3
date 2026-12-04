@@ -14,7 +14,7 @@ mod session;
 mod shared_rules;
 pub use piper_marks::piper_sentence_marks_json_v1;
 pub use piper_text::{piper_lead_space_ids_json_v1, piper_phonemizer_text_v1};
-pub use reader::{reader_chapter_json_v1, reader_inspect_epub_json_v1};
+pub use reader::{reader_chapter_json_v1, reader_inspect_epub_json_v1, reader_scroll_plan_json_v1};
 pub use session::ConversionSession;
 
 #[wasm_bindgen]

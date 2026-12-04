@@ -253,7 +253,7 @@ final class MacReaderTextPresentation {
 
         composition.setPageIndicatorShown(settings.readerLayout == .paginated && settings.readerShowPageNumbers)
         // Like the iPhone, pages have no scroll bar. Set before the text is measured: a bar can take width.
-        contentScrollView.hasVerticalScroller = settings.readerLayout == .scrolling
+        contentScrollView.hasVerticalScroller = settings.readerLayout.isScrolling
         view.layoutSubtreeIfNeeded()
         pageIndicator.textColor = settings.readerColors.foreground
 

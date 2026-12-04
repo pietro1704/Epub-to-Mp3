@@ -116,6 +116,7 @@ class PlaybackPreferences extends ConsumerWidget {
             ],
           ),
         ),
+        _FooterText(t.playbackFooter),
         const SizedBox(height: 20),
       ],
     );

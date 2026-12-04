@@ -181,6 +181,11 @@ class MainActivity : AudioServiceActivity() {
 
     external fun nativeLastError(): String
 
+    override fun onResume() {
+        super.onResume()
+        conversionChannels.appBecameActive()
+    }
+
     override fun onDestroy() {
         conversionChannels.close()
         incomingDocuments.close()

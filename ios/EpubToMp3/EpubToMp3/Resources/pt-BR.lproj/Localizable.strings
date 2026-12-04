@@ -243,6 +243,7 @@
 "theme.black" = "Preto";
 "theme.custom" = "Personalizado";
 "layout.scrolling" = "Rolagem";
+"layout.chapterScrolling" = "Rolagem por capítulo";
 "layout.paginated" = "Paginado";
 "pageTurn.flip" = "Virar";
 "pageTurn.slide" = "Deslizar";

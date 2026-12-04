@@ -168,13 +168,26 @@ extension AppSettings {
 
 enum ReaderLayout: String, CaseIterable, Identifiable {
     case paginated
+    /// The whole book as one continuous scroll.
     case scrolling
+    /// One scroll per chapter (the former scrolling behaviour).
+    case chapterScrolling
 
     var id: String { rawValue }
+
+    /// Scrolling layouts that are not pages.
+    var isScrolling: Bool { self != .paginated }
+
+    /// Only the per-chapter scroll turns a "page" with an edge tap or a side swipe: one screen of scrolling, or
+    /// the neighbouring chapter at either end. The continuous scroll has no page to turn.
+    var turnsScreensOnEdgeTap: Bool { self == .chapterScrolling }
+    /// The whole book is one scroll; every other layout shows a single chapter at a time.
+    var scrollsAcrossChapters: Bool { self == .scrolling }
 
     var displayName: String {
         switch self {
         case .scrolling: return L10n.string("layout.scrolling")
+        case .chapterScrolling: return L10n.string("layout.chapterScrolling")
         case .paginated: return L10n.string("layout.paginated")
         }
     }

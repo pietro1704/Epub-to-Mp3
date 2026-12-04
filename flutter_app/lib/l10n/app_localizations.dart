@@ -178,6 +178,12 @@ abstract class AppLocalizations {
   /// **'Scrolling'**
   String get readerLayoutScrolling;
 
+  /// No description provided for @readerLayoutChapterScrolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll by chapter'**
+  String get readerLayoutChapterScrolling;
+
   /// No description provided for @readerLayoutPaginated.
   ///
   /// In en, this message translates to:
@@ -483,6 +489,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick a book to read'**
   String get pickBookToRead;
+
+  /// No description provided for @pickBookToReadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Import an EPUB or pick a book from your library to start reading.'**
+  String get pickBookToReadDescription;
 
   /// No description provided for @browseLibrary.
   ///
@@ -919,7 +931,7 @@ abstract class AppLocalizations {
   /// No description provided for @allFilter.
   ///
   /// In en, this message translates to:
-  /// **'All'**
+  /// **'All books'**
   String get allFilter;
 
   /// No description provided for @searchLibrary.
@@ -1563,12 +1575,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{size} MB'**
   String modelsSizeMb(int size);
-
-  /// No description provided for @modelsFallbackSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Fallback voices'**
-  String get modelsFallbackSection;
 
   /// No description provided for @modelsAutomatic.
   ///
@@ -2391,6 +2397,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revoke terms acceptance'**
   String get modelActionRevokeTerms;
+
+  /// No description provided for @playbackFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'These intervals apply to the mini player, the full player and the system media controls.'**
+  String get playbackFooter;
+
+  /// No description provided for @settingsProjectOnGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Project on GitHub'**
+  String get settingsProjectOnGithub;
 }
 
 class _AppLocalizationsDelegate

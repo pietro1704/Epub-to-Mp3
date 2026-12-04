@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,10 +29,15 @@ class RootScreen extends ConsumerWidget {
     final book = ref.watch(currentlyReadingBookIdProvider);
     final reader = destination == AppDestination.reader && book != null;
     final chromeVisible = !reader || ref.watch(readerChromeVisibleProvider);
-    final readerSettings = reader ? ref.watch(readerSettingsProvider(book)) : null;
+    final readerSettings = reader
+        ? ref.watch(readerSettingsProvider(book))
+        : null;
     final readerBackground = readerSettings == null
         ? null
-        : ReaderThemeColors.background(readerSettings.readerTheme, custom: readerSettings.readerCustomColors);
+        : ReaderThemeColors.background(
+            readerSettings.readerTheme,
+            custom: readerSettings.readerCustomColors,
+          );
     ref.watch(playbackResumePersistenceProvider);
     ref.watch(playbackRecencyProvider);
     ref.watch(backgroundPacingProvider);
@@ -42,6 +46,12 @@ class RootScreen extends ConsumerWidget {
     const icons = [
       Icons.library_books_outlined,
       Icons.settings_outlined,
+      Icons.auto_fix_high_outlined,
+    ];
+    // Material 3 marks the selected destination with the filled icon.
+    const selectedIcons = [
+      Icons.library_books,
+      Icons.settings,
       Icons.auto_fix_high,
     ];
     final shellIndex = selected < 0 ? 2 : selected;
@@ -72,7 +82,9 @@ class RootScreen extends ConsumerWidget {
         // page area never moves or resizes.
         // The reserved space shows the page colour, not the scaffold.
         ColoredBox(
-          color: chromeVisible ? Colors.transparent : readerBackground ?? Colors.transparent,
+          color: chromeVisible
+              ? Colors.transparent
+              : readerBackground ?? Colors.transparent,
           child: Visibility(
             visible: chromeVisible,
             maintainSize: true,
@@ -112,6 +124,7 @@ class RootScreen extends ConsumerWidget {
                       for (var i = 0; i < labels.length; i++)
                         NavigationRailDestination(
                           icon: Icon(icons[i]),
+                          selectedIcon: Icon(selectedIcons[i]),
                           label: Text(labels[i]),
                         ),
                     ],
@@ -121,14 +134,16 @@ class RootScreen extends ConsumerWidget {
             ),
             bottomNavigationBar: expanded || reader
                 ? null
-                : CupertinoTabBar(
+                // Android presents the iPhone tab bar as the Material 3 navigation bar.
+                : NavigationBar(
                     key: const ValueKey('phone-navigation'),
-                    currentIndex: shellIndex,
-                    onTap: select,
-                    items: [
+                    selectedIndex: shellIndex,
+                    onDestinationSelected: select,
+                    destinations: [
                       for (var i = 0; i < labels.length; i++)
-                        BottomNavigationBarItem(
+                        NavigationDestination(
                           icon: Icon(icons[i]),
+                          selectedIcon: Icon(selectedIcons[i]),
                           label: labels[i],
                         ),
                     ],

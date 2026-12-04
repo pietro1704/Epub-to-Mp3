@@ -187,14 +187,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   @override
   void dispose() {
     _voicePoll?.cancel();
-    final converter = _activeAndroidConverter;
-    final output = _activeNativeOutputPath;
-    if (_submitting && output != null && converter != null) {
-      unawaited(converter.cancelConversion(outputPath: output));
-    }
-    if (_submitting && output != null && _activeDesktopConverter != null) {
-      unawaited(_activeDesktopConverter!.cancelConversion(outputPath: output));
-    }
+    // Leaving this screen is not the user's consent to cancel: the conversion keeps running (Android keeps it
+    // alive with a foreground service) and its result is recorded when it finishes. Only the Cancel button cancels.
     _voiceSession.end();
     _voiceSubscription?.cancel();
     _startController.dispose();

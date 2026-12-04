@@ -1,10 +1,14 @@
 part of 'settings_screen.dart';
 
-/// The two fallbacks of narration: the installed system voice and online (Edge) speech. Which voice
+/// The first group of the Models root, in the iPhone order (ModelsScreenController.swift:96): the
+/// installed system voice fallback, online (Edge) speech, footnote narration, then [trailing]. Which voice
 /// plays each language is chosen per language, on the language's page; the global primary and
 /// reserve menus no longer exist (`migrateGlobalVoiceToLanguageChoices` moved what they held).
 class VoiceSelectionSettings extends ConsumerWidget {
-  const VoiceSelectionSettings({super.key});
+  const VoiceSelectionSettings({super.key, this.trailing = const []});
+
+  /// Rows that close the group, such as All languages.
+  final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,11 +22,20 @@ class VoiceSelectionSettings extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionHeader(t.modelsFallbackSection),
         Card(
           child: Column(
             children: [
               SwitchListTile(
+                key: const ValueKey('tts-automatic-system-fallback'),
+                title: Text(t.ttsAutomaticSystemFallback),
+                subtitle: Text(t.ttsAutomaticSystemFallbackDescription),
+                value: preferences.allowAutomaticSystemFallback,
+                onChanged: (value) => notifier.setTtsPreferences(
+                  preferences.withAutomaticSystemFallback(value),
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('tts-online-fallback'),
                 title: Text(t.ttsAllowOnlineSecondary),
                 subtitle: Text(t.ttsOnlineSecondaryDescription),
                 value: preferences.allowOnlineFallback,
@@ -45,15 +58,6 @@ class VoiceSelectionSettings extends ConsumerWidget {
                   );
                 },
               ),
-              SwitchListTile(
-                key: const ValueKey('tts-automatic-system-fallback'),
-                title: Text(t.ttsAutomaticSystemFallback),
-                subtitle: Text(t.ttsAutomaticSystemFallbackDescription),
-                value: preferences.allowAutomaticSystemFallback,
-                onChanged: (value) => notifier.setTtsPreferences(
-                  preferences.withAutomaticSystemFallback(value),
-                ),
-              ),
               // Footnotes are read inline by default (shared Rust narration); the 16e keeps this
               // row under Models.
               SwitchListTile(
@@ -67,6 +71,7 @@ class VoiceSelectionSettings extends ConsumerWidget {
                   ),
                 ),
               ),
+              ...trailing,
             ],
           ),
         ),

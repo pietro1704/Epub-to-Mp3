@@ -13,6 +13,7 @@
   "readingDefaultHint": "Los cambios valen para todo libro sin ajustes propios.",
   "readingBookHint": "Los cambios valen solo para este libro. Toca Usar el valor predeterminado para volver al predeterminado.",
   "readerLayoutScrolling": "Desplazamiento",
+  "readerLayoutChapterScrolling": "Desplazamiento por capítulo",
   "readerLayoutPaginated": "Paginado",
   "readerThemeAuto": "Automático",
   "readerThemeLight": "Claro",
@@ -70,7 +71,8 @@
   "cancel": "Cancelar",
   "remove": "Eliminar",
   "pickBookToRead": "Elige un libro para leer",
-  "browseLibrary": "Ver Biblioteca",
+  "pickBookToReadDescription": "Importa un EPUB o elige un libro de tu biblioteca para empezar a leer.",
+  "browseLibrary": "Explorar Biblioteca",
   "parsingBook": "Abriendo libro…",
   "parsingFailed": "No se pudo abrir este libro",
   "retry": "Reintentar",
@@ -166,7 +168,7 @@
   "newTagHint": "Nueva etiqueta",
   "add": "Agregar",
   "existingTags": "Etiquetas existentes",
-  "allFilter": "Todas",
+  "allFilter": "Todos los libros",
   "searchLibrary": "Buscar en la biblioteca",
 
   "bookmarksTitle": "Marcadores",
@@ -290,7 +292,6 @@
   "@modelLicenceCreatorDeclared": {"placeholders": {"licence": {"type": "String"}}},
   "@modelsSizeMb": {"placeholders": {"size": {"type": "int"}}},
   "modelsSizeMb": "{size} MB",
-  "modelsFallbackSection": "Voces de reserva",
   "modelsAutomatic": "Automático",
   "modelsAutomaticDesc": "Usa el mejor modelo instalado para el libro",
   "modelsLocalSection": "En este dispositivo",
@@ -429,5 +430,7 @@
   "modelInstallTermsRequired": "Acepta los términos actuales del modelo antes de instalarlo.",
   "modelTermsAcceptTitle": "Aceptar los términos del modelo",
   "modelTermsAccept": "Aceptar términos",
-  "modelActionRevokeTerms": "Revocar aceptación de términos"
+  "modelActionRevokeTerms": "Revocar aceptación de términos",
+  "playbackFooter": "Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.",
+  "settingsProjectOnGithub": "Proyecto en GitHub"
 }

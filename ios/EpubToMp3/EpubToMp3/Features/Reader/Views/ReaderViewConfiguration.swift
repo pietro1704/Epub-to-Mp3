@@ -24,6 +24,27 @@ enum ReaderTapAction: Equatable {
         // columns: a screen of scrolling takes the place of the page turn instead of silently doing nothing.
         return scrollsScreenOnEdgeTap ? .scrollScreen(forward: point.x >= bounds.midX) : .none
     }
+
+    /// Edge taps scroll a screen in the per-chapter scroll and in a paginated chapter that fell back to scrolling.
+    static func scrollsScreenOnEdgeTap(layout: ReaderLayout, isScrollingFallback: Bool) -> Bool {
+        isScrollingFallback || layout.turnsScreensOnEdgeTap
+    }
+}
+
+/// Arbitrates a horizontal drag against the vertical content scroll of the scrolling layouts. A drag that starts
+/// sideways is a page turn (the neighbouring chapter) and must not also scroll the content; a drag that starts
+/// vertically stays a scroll and never turns a page.
+enum ReaderSideSwipe {
+    /// The drag is steep enough to be read as sideways when it begins.
+    static func beginsAsPageTurn(velocity: CGPoint) -> Bool {
+        abs(velocity.x) > abs(velocity.y) && abs(velocity.x) > 20
+    }
+
+    /// A finished sideways drag turns the page forward (finger moved left) or back; nil when it was a scroll or a nudge.
+    static func forward(translation: CGPoint) -> Bool? {
+        guard abs(translation.x) > 56, abs(translation.x) > abs(translation.y) * 2 else { return nil }
+        return translation.x < 0
+    }
 }
 
 enum ReaderLoadingLayoutMetrics {
@@ -41,6 +62,8 @@ struct ReaderViewportConfiguration: Equatable {
     let usesPaginatedTextHeight: Bool
     let showsPageIndicator: Bool
     let usesScreenEdges: Bool
+    /// Scrolling layouts lock the drag to one axis so a sideways swipe is never also a vertical scroll.
+    let locksScrollDirection: Bool
 
     static func resolve(
         layout: ReaderLayout,
@@ -57,7 +80,8 @@ struct ReaderViewportConfiguration: Equatable {
             // Immersive mode removes reader chrome, not the system safe
             // area. Keeping text inside it prevents content from extending
             // under the status bar or home indicator during a reflow.
-            usesScreenEdges: false
+            usesScreenEdges: false,
+            locksScrollDirection: !paginated
         )
     }
 }

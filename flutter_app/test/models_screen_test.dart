@@ -437,6 +437,25 @@ void main() {
     expect(find.textContaining('MB'), findsWidgets, reason: 'the size is a subtitle of each model');
   });
 
+testWidgets('the root follows the iPhone order: fallbacks, all languages, then the voice for each language', (tester) async {
+  await _pump(tester);
+  await tester.pageBack();
+  await _settle(tester);
+  double top(Finder finder) => tester.getTopLeft(finder).dy;
+  final order = [
+    top(find.byKey(const ValueKey('tts-automatic-system-fallback'))),
+    top(find.byKey(const ValueKey('tts-online-fallback'))),
+    top(find.byKey(const ValueKey('tts-footnote-narration'))),
+    top(find.byKey(const ValueKey('models-languages-row'))),
+    top(find.text('Voice for each language')),
+    top(find.byKey(const ValueKey('models-language-pt'))),
+  ];
+  // ModelsScreenController.swift:96-107: the switches and All languages form the first group,
+  // then the header and the voice of each language.
+  expect(order, [...order]..sort());
+  expect(find.text('Fallback voices'), findsNothing, reason: 'the iPhone first group has no header');
+});
+
   testWidgets('a system voice for the language is its own section and can be chosen', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -473,7 +492,6 @@ void main() {
     expect(find.byKey(const ValueKey('narration-primary-row')), findsNothing);
     expect(find.byKey(const ValueKey('narration-secondary-row')), findsNothing);
     expect(find.byKey(const ValueKey('tts-use-recommended-defaults')), findsNothing);
-    expect(find.text('Fallback voices'), findsOneWidget);
     expect(find.byKey(const ValueKey('tts-automatic-system-fallback')), findsOneWidget);
     expect(find.textContaining('Allow online fallback'), findsWidgets);
   });
@@ -640,11 +658,12 @@ void main() {
   _languagesRowIsFirstTest();
 }
 
-// The Languages row is what this screen is for: on a phone it must be reachable without
-// scrolling past the narration settings (A8: the row sat below the fold and a tap missed it).
+// The Languages row closes the first group, as on the iPhone (ModelsScreenController.swift:96), so
+// on a small phone it can sit below the fold: it must still be built, reachable by scrolling and
+// open the languages (A8 #1441: a tap at an unbuilt row missed it).
 void _languagesRowIsFirstTest() {
   testWidgets(
-    'the Languages row is at the top of the Models screen on a phone',
+    'the Languages row is reachable on a phone and opens the languages',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -667,14 +686,9 @@ void _languagesRowIsFirstTest() {
         ),
       );
       await _settle(tester);
-      final installedLanguage = find.byKey(const ValueKey('models-language-pt'));
-      expect(installedLanguage, findsOneWidget, reason: 'a language with an installed voice has its row');
-      expect(
-        tester.getRect(installedLanguage).top,
-        lessThan(200),
-        reason: 'right under the app bar, above the voice settings',
-      );
       final row = find.byKey(const ValueKey('models-languages-row'));
+      await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+      await _settle(tester);
       expect(row, findsOneWidget);
       expect(tester.getRect(row).bottom, lessThanOrEqualTo(700));
       await tester.tap(row);
