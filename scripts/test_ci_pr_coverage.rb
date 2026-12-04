@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'json'
 require 'yaml'
 
 # Checks that used to fail only after the merge now run on the pull request when
@@ -10,6 +11,23 @@ class CiPrCoverageTest < Minitest::Test
   INTEGRATED = "inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')"
 
   def workflow(name) = YAML.load_file(File.join(ROOT, '.github/workflows', name))
+
+  def test_pull_request_target_policy_is_limited_to_the_trusted_workflows_and_their_events
+    policy = JSON.parse(File.read(File.join(ROOT, '.github/policies/pull-request-target.json')))
+    paths = %w[.github/workflows/auto-merge-dependabot.yml .github/workflows/cache-cleanup.yml]
+    assert_equal 'active', policy.fetch('enforcement')
+    assert_equal({ 'workflow_path' => { 'include' => paths, 'exclude' => [] } }, policy.fetch('conditions'))
+
+    declared_events = paths.flat_map do |path|
+      definition = workflow(File.basename(path))
+      triggers = definition.fetch('on', definition[true])
+      assert_includes triggers, 'pull_request_target', path
+      triggers.keys
+    end
+    assert_equal [
+      { 'type' => 'restrict_action_events', 'parameters' => { 'allowed_events' => declared_events.uniq.sort } }
+    ], policy.fetch('rules')
+  end
 
   def test_ci_calls_the_post_merge_workflows_on_their_scopes_and_skips_them_when_integrated
     jobs = workflow('ci.yml').fetch('jobs')

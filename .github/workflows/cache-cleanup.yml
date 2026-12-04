@@ -42,4 +42,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        run: bash scripts/ci_cache_cleanup.sh $([ "$DRY_RUN" = true ] && echo --dry-run)
+        run: |
+          args=()
+          if [[ "$DRY_RUN" == true ]]; then
+            args+=(--dry-run)
+          fi
+          bash scripts/ci_cache_cleanup.sh "${args[@]}"
