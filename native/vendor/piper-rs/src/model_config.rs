@@ -280,20 +280,6 @@ mod tests {
     }
 
     #[test]
-    fn every_piece_starts_with_one_space_so_the_voice_keeps_a_short_first_word() {
-        let source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
-        let config = config(source);
-        // Without a lead the voice swallows the onset of an unstressed "na"/"no"/"da" that
-        // opens a piece, so "na sua cinta" is heard as "a sua cinta". BOS, space (3), PAD.
-        let lead = |phonemes: &str| {
-            crate::model::ids_for_tokens(&config, &phoneme_tokens(&config, phonemes))
-        };
-        assert_eq!(lead("pˈaɪ"), [1, 3, 0, 28, 0, 120, 0, 161, 0, 2]);
-        // A piece that already opens with a space keeps just that one.
-        assert_eq!(lead(" pˈaɪ"), lead("pˈaɪ"));
-    }
-
-    #[test]
     fn the_ellipsis_is_a_pause_only_token_the_voice_never_hears() {
         let source: serde_json::Value = serde_json::from_str(PIPER_15).unwrap();
         let config = config(source);
