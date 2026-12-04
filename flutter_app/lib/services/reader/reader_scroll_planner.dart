@@ -78,9 +78,8 @@ class FollowScrollTo extends FollowAction {
 typedef ReaderScrollPlanCall = Future<String?> Function(String request);
 
 Future<String?> _androidPlan(String request) =>
-    const MethodChannel(
-      'epub_to_mp3/embedded_converter',
-    ).invokeMethod<String>('readerScrollPlan', {'request': request});
+    const MethodChannel('epub_to_mp3/embedded_converter')
+        .invokeMethod<String>('readerScrollPlan', {'request': request});
 
 class ReaderScrollPlanner {
   ReaderScrollPlanner([ReaderScrollPlanCall? call])
@@ -95,7 +94,8 @@ class ReaderScrollPlanner {
         : desktopReaderScrollPlanJson,
   );
 
-  static Future<String?> _platformCall(String request) => instance._call(request);
+  static Future<String?> _platformCall(String request) =>
+      instance._call(request);
 
   final ReaderScrollPlanCall _call;
   bool _available = true;
