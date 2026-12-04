@@ -24,6 +24,7 @@ CompactSliderTests
 ConversionActivityProgressTests
 ConversionBackgroundContinuationTests
 ConversionOptionsInteropTests
+ConversionQueueStoreTests
 ConversionSettingsAccessibilityTests
 DownloadManagerBackgroundTests
 EpubHeadingContentsTests
@@ -164,4 +165,3 @@ TtsMissingVoiceRecoveryTests
 UITestDeviceSafetyTests
 VoiceModelSettingsNavigationTests
 WCAGContrastTests
-ConversionQueueStoreTests

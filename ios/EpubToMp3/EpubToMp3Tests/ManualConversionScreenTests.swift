@@ -18,7 +18,8 @@ final class ManualConversionScreenTests: XCTestCase {
         let controller = ConvertScreenController(settings: settings, library: LibraryStore(defaults: defaults),
             player: player, playbackClock: player.playbackClock,
             preselectedFileURL: URL(fileURLWithPath: "/fixture-only/input.epub"),
-            viewModel: ConvertViewModel(session: session))
+            viewModel: ConvertViewModel(session: session),
+            queue: ConversionQueueStore(defaults: defaults))
         let navigation = UINavigationController(rootViewController: controller)
         navigation.loadViewIfNeeded()
         controller.loadViewIfNeeded()
@@ -107,23 +108,30 @@ final class ManualConversionScreenTests: XCTestCase {
         let cancelled = expectation(description: "Cancellation completed")
         let observer = session.$phase.filter { $0 == .cancelled }.first().sink { _ in cancelled.fulfill() }
         defer { observer.cancel() }
-        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 1)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 2)
+        let queueIndex = IndexPath(row: 1, section: 5)
+        let enqueue = controller.tableView(controller.tableView, cellForRowAt: queueIndex)
+        XCTAssertEqual(enqueue.accessibilityIdentifier, "convert.addToQueue")
         controller.tableView(controller.tableView, didSelectRowAt: action)
         await fulfillment(of: [entered], timeout: 1)
         await flushMainQueue()
-        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 2)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 3)
         let status = controller.tableView(controller.tableView, cellForRowAt: action)
         XCTAssertEqual(status.accessibilityLabel, L10n.string("convert.progressPercent", 50))
         XCTAssertNotNil(status.accessoryView)
         let cancelIndex = IndexPath(row: 1, section: 5)
         let cancel = controller.tableView(controller.tableView, cellForRowAt: cancelIndex)
         XCTAssertEqual(cancel.accessibilityIdentifier, "convert.cancel")
+        let enqueueWhileRunning = controller.tableView(
+            controller.tableView, cellForRowAt: IndexPath(row: 2, section: 5)
+        )
+        XCTAssertEqual(enqueueWhileRunning.accessibilityIdentifier, "convert.addToQueue")
         controller.tableView(controller.tableView, didSelectRowAt: cancelIndex)
         XCTAssertEqual(session.phase, .cancelling)
         gate.release()
         await fulfillment(of: [cancelled], timeout: 1)
         await flushMainQueue()
-        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 1)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 2)
         let restored = controller.tableView(controller.tableView, cellForRowAt: action)
         XCTAssertNil(restored.accessoryView)
         XCTAssertEqual(restored.accessibilityLabel, L10n.string("convert.startConversion"))
@@ -143,7 +151,7 @@ final class ManualConversionScreenTests: XCTestCase {
         controller.tableView(controller.tableView, didSelectRowAt: action)
         await fulfillment(of: [failed], timeout: 1)
         await flushMainQueue()
-        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 1)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 5), 2)
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 4), 1)
         XCTAssertNil(controller.tableView(controller.tableView, cellForRowAt: action).accessoryView)
         let error = controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: 0, section: 4))

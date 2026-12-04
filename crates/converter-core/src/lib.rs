@@ -22,12 +22,12 @@ pub mod audio;
 pub mod cache;
 pub mod chapter_audio_state;
 pub mod chapter_downloads;
-pub mod conversion_queue;
 pub mod chapter_names;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod config;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_control;
+pub mod conversion_queue;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_liveness;
 #[cfg(not(target_arch = "wasm32"))]

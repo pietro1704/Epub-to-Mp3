@@ -17,6 +17,11 @@ final class ConversionQueueStore {
         let progress: Double
         let jobId: String?
         let error: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case id, title, source, payload, state, progress, error
+            case jobId = "job_id"
+        }
     }
 
     struct Summary: Decodable, Equatable {

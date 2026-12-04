@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/state/conversion_providers.dart';
 import 'package:flutter_app/state/conversion_queue.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,15 +95,19 @@ void main() {
   }, skip: skip);
 
   test('one conversion runs at a time and the next waits', () {
-    final queue = ConversionQueueNotifier(ConverterCoreJson.shared.conversionQueue);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final queue = container.read(conversionQueueProvider.notifier);
     queue
       ..add('a', 'A', '/a.epub')
       ..add('b', 'B', '/b.epub')
       ..start('a');
-    expect(queue.state.current, 'a');
-    expect(queue.state.next, isNull);
+    final running = container.read(conversionQueueProvider);
+    expect(running.current, 'a');
+    expect(running.next, isNull);
     queue.complete('a', 'job-a');
-    expect(queue.state.next, 'b');
-    expect(queue.state.rows.map((e) => e['id']), ['b', 'a']);
+    final finished = container.read(conversionQueueProvider);
+    expect(finished.next, 'b');
+    expect(finished.rows.map((e) => e['id']), ['b', 'a']);
   }, skip: skip);
 }
