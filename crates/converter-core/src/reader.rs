@@ -1,5 +1,6 @@
 //! Bounded, platform-independent EPUB reader documents and presentation.
 //! Only this module produces markup that embedded clients may render.
+pub mod continuous;
 mod css;
 mod layout;
 mod markup;

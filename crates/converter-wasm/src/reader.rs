@@ -12,3 +12,9 @@ pub fn reader_chapter_json_v1(request_json: &str) -> Result<String, JsValue> {
     converter_core::reader::chapter_json(request_json)
         .map_err(|error| JsValue::from_str(&error.to_string()))
 }
+
+#[wasm_bindgen]
+pub fn reader_scroll_plan_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::reader::continuous::scroll_plan_json(request_json)
+        .map_err(|error| JsValue::from_str(&error))
+}
