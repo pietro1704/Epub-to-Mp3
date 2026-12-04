@@ -200,7 +200,7 @@ impl AudioSink {
             silence: Default::default(),
         }
     }
-    /// The silence level applied when the sink is encoded (default: light).
+    /// The silence level applied when the sink is encoded (default: off).
     pub fn with_silence_trim(mut self, silence: crate::tts_preferences::SilenceTrim) -> Self {
         self.silence = silence;
         self

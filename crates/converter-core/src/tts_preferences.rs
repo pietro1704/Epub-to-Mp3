@@ -170,15 +170,15 @@ impl FootnoteNarration {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SilenceTrim {
-    Off,
     #[default]
+    Off,
     Light,
     Medium,
     Strong,
 }
 impl SilenceTrim {
     fn is_default(&self) -> bool {
-        *self == Self::Light
+        *self == Self::Off
     }
 }
 
