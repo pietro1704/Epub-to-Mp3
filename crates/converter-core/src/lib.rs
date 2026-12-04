@@ -27,9 +27,9 @@ pub mod chapter_names;
 pub mod config;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_control;
-pub mod conversion_queue;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_liveness;
+pub mod conversion_queue;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_selection;
 #[cfg(not(target_arch = "wasm32"))]
