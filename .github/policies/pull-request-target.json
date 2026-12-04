@@ -1,0 +1,21 @@
+{
+  "name": "Allow pull_request_target for trusted maintenance workflows",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [
+        ".github/workflows/auto-merge-dependabot.yml",
+        ".github/workflows/cache-cleanup.yml"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": ["pull_request_target", "schedule", "workflow_dispatch", "workflow_run"]
+      }
+    }
+  ]
+}

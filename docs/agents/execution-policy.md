@@ -136,6 +136,28 @@ flood of one-off entries pushes the hot master caches out.
   the same by hand. It never touches master. Check usage with
   `gh api repos/<owner>/<repo>/actions/cache/usage`.
 
+### Actions event policy
+
+GitHub began blocking `pull_request_target` by default on public repositories
+on 2026-12-02. Cache cleanup and Merge eligible pull requests execute scripts
+from the trusted default branch. The active repository policy allows their
+triggers using exact workflow paths. See the
+[GitHub default policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+
+Keep the policy in repository settings in sync with
+[`pull-request-target.json`](../../.github/policies/pull-request-target.json).
+An administrator can list policies with
+`gh api repos/{owner}/{repo}/actions/policies` and create this policy when absent.
+
+```sh
+gh api --method POST 'repos/{owner}/{repo}/actions/policies' \
+  --input .github/policies/pull-request-target.json
+```
+
+To update it, use `PUT` on the same endpoint with the policy ID appended.
+Verify the active policy with the API and look for jobs on the next
+`pull_request_target` run for each workflow.
+
 ## Apple toolchain
 
 Use Xcode 26.3 for the physical iPhone 16e by default, as explicitly requested
