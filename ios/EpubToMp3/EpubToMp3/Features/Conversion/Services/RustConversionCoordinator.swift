@@ -171,7 +171,7 @@ final class RustConversionCoordinator {
                                         }
                                         guard !effectiveControl.isCancellationRequested else { return }
                                         await activity.progress(event)
-                                        await backgroundContinuation.jobProgress(
+                                        backgroundContinuation.jobProgress(
                                             jobID: jobID, fraction: event.renderProgress?.fraction ?? event.percent / 100)
                                         guard !effectiveControl.isCancellationRequested else { return }
                                         onProgress?(event)
