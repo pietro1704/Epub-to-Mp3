@@ -537,6 +537,8 @@
 // Conversion Live Activity states.
 "liveActivity.preparing" = "Preparing conversion";
 "liveActivity.converting" = "Converting";
+"liveActivity.percentComplete" = "%d percent complete";
+"liveActivity.timeRemaining" = "Time remaining";
 "liveActivity.paused" = "Paused, resumes automatically";
 "liveActivity.cancelling" = "Cancelling conversion";
 "liveActivity.completed" = "Conversion completed";
