@@ -49,10 +49,11 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(cancel);
+    await tester.pump();
+    await tester.tap(cancel.hitTestable());
+    expect(cancels, 1);
     await tester.pumpAndSettle();
 
-    expect(cancels, 1);
     expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsNothing);
     expect(find.textContaining('cancelled'), findsNothing);
     expect(
