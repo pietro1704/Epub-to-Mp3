@@ -62,8 +62,8 @@ void main() {
 
 
     for (final item in [
-      ('pt', 'Vozes de reserva', 'Permitir reserva online'),
-      ('es', 'Voces de reserva', 'Permitir respaldo en línea'),
+      ('pt', 'Voz de cada idioma', 'Permitir reserva online'),
+      ('es', 'Voz para cada idioma', 'Permitir respaldo en línea'),
     ]) {
       testWidgets('the fallback controls use ${item.$1} localization', (t) async {
         await _pump(t, models: true, locale: Locale(item.$1));

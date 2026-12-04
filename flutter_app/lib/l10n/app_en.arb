@@ -296,7 +296,6 @@
   "@modelLicenceCreatorDeclared": {"placeholders": {"licence": {"type": "String"}}},
   "@modelsSizeMb": {"placeholders": {"size": {"type": "int"}}},
   "modelsSizeMb": "{size} MB",
-  "modelsFallbackSection": "Fallback voices",
   "modelsAutomatic": "Automatic",
   "modelsAutomaticDesc": "Uses the best installed model for the book",
   "modelsLocalSection": "On this device",
