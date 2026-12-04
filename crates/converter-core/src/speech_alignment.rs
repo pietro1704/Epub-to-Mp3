@@ -380,7 +380,9 @@ mod tests {
         if json.len() % 2 != 0 {
             wav.push(0);
         }
-        let encoded = crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light).unwrap();
+        let encoded =
+            crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light)
+                .unwrap();
         crate::pcm::validate_mp3(&encoded).unwrap();
         let words = from_tag(&encoded)[0].words.clone();
         assert_eq!(words[1].location, 6);
@@ -393,7 +395,8 @@ mod tests {
             .unwrap();
         wav[version + 10] = b'9';
         let without_invalid_markers =
-            crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light).unwrap();
+            crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light)
+                .unwrap();
         crate::pcm::validate_mp3(&without_invalid_markers).unwrap();
         assert!(
             from_tag(&without_invalid_markers).is_empty(),
