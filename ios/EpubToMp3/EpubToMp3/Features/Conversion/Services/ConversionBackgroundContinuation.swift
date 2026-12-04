@@ -98,27 +98,37 @@ final class SystemConversionBackgroundPlatform: ConversionBackgroundPlatform {
     }
 
     func jobStarted(jobID: String, title: String) {
+        #if compiler(>=6.2)
         guard #available(iOS 26.0, *), UIApplication.shared.applicationState == .active else { return }
         ContinuedProcessingBridge.shared.submit(jobID: jobID, title: title)
+        #endif
     }
 
     func jobProgress(jobID: String, fraction: Double?, detail: String?) {
+        #if compiler(>=6.2)
         guard #available(iOS 26.0, *) else { return }
         ContinuedProcessingBridge.shared.update(jobID: jobID, fraction: fraction, detail: detail)
+        #endif
     }
 
     func jobFinished(jobID: String, success: Bool) {
+        #if compiler(>=6.2)
         guard #available(iOS 26.0, *) else { return }
         ContinuedProcessingBridge.shared.finish(jobID: jobID, success: success)
+        #endif
     }
 
     /// Registers the continued processing launch handler. Called once, from launch.
     static func registerLaunchHandlers() {
+        #if compiler(>=6.2)
         guard #available(iOS 26.0, *) else { return }
         ContinuedProcessingBridge.shared.register()
+        #endif
     }
 }
 
+// BGContinuedProcessingTask needs the iOS 26 SDK; the iOS 15 Simulator CI builds with Xcode 16.
+#if compiler(>=6.2)
 @available(iOS 26.0, *)
 @MainActor
 private final class ContinuedProcessingBridge {
@@ -180,6 +190,7 @@ private final class ContinuedProcessingBridge {
         task.setTaskCompleted(success: success)
     }
 }
+#endif
 #else
 /// macOS adapter: App Nap and sudden termination must not freeze or end a running conversion.
 @MainActor
