@@ -484,6 +484,12 @@ abstract class AppLocalizations {
   /// **'Pick a book to read'**
   String get pickBookToRead;
 
+  /// No description provided for @pickBookToReadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Import an EPUB or pick a book from your library to start reading.'**
+  String get pickBookToReadDescription;
+
   /// No description provided for @browseLibrary.
   ///
   /// In en, this message translates to:
