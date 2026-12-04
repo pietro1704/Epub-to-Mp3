@@ -88,7 +88,8 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
             point: pointInView,
             in: composition.view.bounds,
             isPaginated: textPresentation.isPaginatedMode,
-            scrollsScreenOnEdgeTap: textPresentation.isScrollingFallback
+            scrollsScreenOnEdgeTap: ReaderTapAction.scrollsScreenOnEdgeTap(
+                layout: settings.readerLayout, isScrollingFallback: textPresentation.isScrollingFallback)
         ) {
         case .toggleChrome:
             toggleChromeVisibility()
@@ -125,10 +126,15 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     func turnPageRight() { turnPage(forward: true) }
 
     func handleHorizontalSwipe(_ gesture: UIPanGestureRecognizer) {
-        guard canNavigateReader, gesture.state == .ended, textPresentation.isPaginatedMode else { return }
+        guard canNavigateReader, gesture.state == .ended else { return }
         let translation = gesture.translation(in: scrollView)
-        guard abs(translation.x) > 40, abs(translation.x) > abs(translation.y) else { return }
-        navigatePage(forward: translation.x < 0)
+        if textPresentation.isPaginatedMode {
+            guard abs(translation.x) > 40, abs(translation.x) > abs(translation.y) else { return }
+            navigatePage(forward: translation.x < 0)
+        } else if let forward = ReaderSideSwipe.forward(translation: translation) {
+            // The scrolling layouts turn their "page" to the neighbouring chapter.
+            navigateScrollChapter(forward: forward)
+        }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
@@ -138,6 +144,12 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         // long-press selection and link handling keep their native behavior.
         guard !(gestureRecognizer is UILongPressGestureRecognizer),
               !(otherGestureRecognizer is UILongPressGestureRecognizer) else { return false }
+        // The scroll view's own pan would otherwise claim a sideways drag and starve the page-turn recognizer
+        // (the chapter-scroll page-turn bug); both run, and the scroll view's direction lock keeps it still.
+        if gestureRecognizer === composition.scrollView.panGestureRecognizer
+            || otherGestureRecognizer === composition.scrollView.panGestureRecognizer {
+            return gestureRecognizer is UIPanGestureRecognizer && otherGestureRecognizer is UIPanGestureRecognizer
+        }
         return gestureRecognizer === composition.pageTap || otherGestureRecognizer === composition.pageTap
     }
 
@@ -175,7 +187,7 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         guard canNavigateReader else { return false }
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in: composition.view)
-        return textPresentation.isPaginatedMode && abs(velocity.x) > abs(velocity.y) && abs(velocity.x) > 20
+        return ReaderSideSwipe.beginsAsPageTurn(velocity: velocity)
     }
 
     private func isLink(at point: CGPoint) -> Bool {
