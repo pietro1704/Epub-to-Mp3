@@ -1,0 +1,121 @@
+package com.pietrocode.epubtomp3.flutter_app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import java.io.File
+
+/**
+ * Foreground service that keeps the process (and so the Rust conversion) alive while the app is in the
+ * background, with an ongoing notification showing percent and ETA. It never cancels the conversion:
+ * stopping it only ends the notification.
+ */
+class ConversionForegroundService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            update()
+            handler.postDelayed(this, 2000)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureChannel()
+        val notification = build(null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+        return START_NOT_STICKY
+    }
+
+    /** Android 15 budget for data-sync services: end the service, keep the conversion. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        keepAliveTimedOut?.invoke()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        super.onDestroy()
+    }
+
+    private fun update() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.notify(NOTIFICATION_ID, build(latestProgress()))
+    }
+
+    private fun latestProgress(): ConversionProgress? = outputRoots.toList().mapNotNull { root ->
+        val dir = File(root)
+        val logs = listOf(File(dir, "conversion.log")) +
+            (dir.listFiles { f -> f.isDirectory }?.map { File(it, "conversion.log") } ?: emptyList())
+        logs.filter { it.isFile }.maxByOrNull { it.lastModified() }?.let { runCatching { it.readText() }.getOrNull() }
+            ?.let(ConversionProgressLog::latest)
+    }.firstOrNull()
+
+    private fun build(progress: ConversionProgress?): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val text = when {
+            progress == null -> getString(R.string.conversion_notification_preparing)
+            progress.etaSeconds != null -> getString(
+                R.string.conversion_notification_percent_eta, progress.percent,
+                ConversionProgressLog.remainingMinutes(progress.etaSeconds)
+            )
+            else -> getString(R.string.conversion_notification_percent, progress.percent)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID)
+        else @Suppress("DEPRECATION") Notification.Builder(this)
+        return builder
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(getString(R.string.conversion_notification_title))
+            .setContentText(text)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setProgress(100, progress?.percent ?: 0, progress == null)
+            .build()
+    }
+
+    private fun ensureChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.conversion_notification_channel), NotificationManager.IMPORTANCE_LOW)
+        )
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "conversion_progress"
+        private const val NOTIFICATION_ID = 4107
+
+        /** Job output directories whose `conversion.log` feeds the notification. */
+        @Volatile var outputRoots: Set<String> = emptySet()
+        @Volatile var keepAliveTimedOut: (() -> Unit)? = null
+
+        fun start(context: Context) {
+            context.applicationContext.startForegroundService(Intent(context.applicationContext, ConversionForegroundService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.applicationContext.stopService(Intent(context.applicationContext, ConversionForegroundService::class.java))
+        }
+    }
+}

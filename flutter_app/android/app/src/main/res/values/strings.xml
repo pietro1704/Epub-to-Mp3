@@ -2,4 +2,9 @@
     <string name="app_name">EpubToMp3</string>
     <string name="shortcut_jobs_short">Jobs</string>
     <string name="shortcut_jobs_long">Open conversion jobs</string>
+    <string name="conversion_notification_title">Converting audiobook</string>
+    <string name="conversion_notification_channel">Conversion progress</string>
+    <string name="conversion_notification_preparing">Preparing...</string>
+    <string name="conversion_notification_percent_eta">%1$d%% · about %2$d min left</string>
+    <string name="conversion_notification_percent">%1$d%%</string>
 </resources>
