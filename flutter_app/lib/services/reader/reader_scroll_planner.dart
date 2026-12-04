@@ -181,16 +181,16 @@ class ReaderScrollPlanner {
     if (reply == null || reply['action'] != 'scroll_to') {
       return const FollowHold();
     }
-    final window = reply['window'];
-    final position = reply['position'];
+    final target = reply['window'];
+    final line = reply['position'];
     final offset = reply['windowOffset'];
-    if (window is! Map || position is! Map || offset is! num) {
+    if (target is! Map || line is! Map || offset is! num) {
       return const FollowHold();
     }
     return FollowScrollTo(
-      window: ScrollWindow.fromJson(window),
+      window: ScrollWindow.fromJson(target),
       windowOffset: offset.toDouble(),
-      position: ScrollPosition.fromJson(position),
+      position: ScrollPosition.fromJson(line),
     );
   }
 
