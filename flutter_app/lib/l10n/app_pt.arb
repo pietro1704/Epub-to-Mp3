@@ -13,6 +13,7 @@
   "readingDefaultHint": "As mudanças valem para todo livro sem ajustes próprios.",
   "readingBookHint": "As mudanças valem só para este livro. Toque em Usar o padrão para voltar ao padrão.",
   "readerLayoutScrolling": "Rolagem",
+  "readerLayoutChapterScrolling": "Rolagem por capítulo",
   "readerLayoutPaginated": "Paginado",
   "readerThemeAuto": "Automático",
   "readerThemeLight": "Claro",

@@ -13,6 +13,7 @@
   "readingDefaultHint": "Changes apply to every book without settings of its own.",
   "readingBookHint": "Changes apply only to this book. Choose Use the default to go back to the default.",
   "readerLayoutScrolling": "Scrolling",
+  "readerLayoutChapterScrolling": "Scroll by chapter",
   "readerLayoutPaginated": "Paginated",
   "readerThemeAuto": "Auto",
   "readerThemeLight": "Light",

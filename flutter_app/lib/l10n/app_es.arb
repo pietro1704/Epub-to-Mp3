@@ -13,6 +13,7 @@
   "readingDefaultHint": "Los cambios valen para todo libro sin ajustes propios.",
   "readingBookHint": "Los cambios valen solo para este libro. Toca Usar el valor predeterminado para volver al predeterminado.",
   "readerLayoutScrolling": "Desplazamiento",
+  "readerLayoutChapterScrolling": "Desplazamiento por capítulo",
   "readerLayoutPaginated": "Paginado",
   "readerThemeAuto": "Automático",
   "readerThemeLight": "Claro",

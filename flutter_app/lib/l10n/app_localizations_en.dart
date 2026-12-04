@@ -51,6 +51,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerLayoutScrolling => 'Scrolling';
 
   @override
+  String get readerLayoutChapterScrolling => 'Scroll by chapter';
+
+  @override
   String get readerLayoutPaginated => 'Paginated';
 
   @override

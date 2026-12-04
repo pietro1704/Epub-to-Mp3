@@ -236,6 +236,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   }
 
   bool get _paginated => widget.settings.readerLayout == ReaderLayout.paginated;
+  bool get _screenTurns => widget.settings.readerLayout.turnsScreensOnEdgeTap;
   List<double> get _pages => _geometry?.pageOffsets(_height) ?? const [0];
   double get _offset => _scroll.hasClients ? _scroll.offset : 0;
 
@@ -339,7 +340,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
 
   /// A single tap on the page: the centre toggles the chrome, the sides turn the page.
   void _tapAt(Offset position, double width) {
-    if (!_paginated) {
+    if (!_paginated && !_screenTurns) {
       widget.onCenterTap?.call();
       return;
     }
@@ -353,11 +354,26 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     }
   }
 
+  /// A sideways swipe turns the page when paginated; in per-chapter scrolling it goes to the neighbouring chapter.
+  void _sideSwipe(bool forward) {
+    if (_paginated) {
+      _turn(forward);
+      return;
+    }
+    _pairing.suspendAfterManualTurn();
+    if (forward) {
+      widget.onNextChapter?.call();
+    } else {
+      widget.onPreviousChapter?.call();
+    }
+    widget.onAutoHideChrome?.call();
+  }
+
   void _turn(bool forward) {
     _pairing.suspendAfterManualTurn();
     _forceFollow = false;
     final pages = _pages;
-    if (pages.isEmpty && _scroll.hasClients) {
+    if ((pages.isEmpty || !_paginated) && _scroll.hasClients) {
       // Fell back to scrolling (a fragment taller than the page, Apple #1391):
       // an edge tap moves one screen with a line of overlap; only at either
       // end does it go to the neighbouring chapter.
@@ -661,11 +677,11 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                     PointerDeviceKind.invertedStylus,
                     PointerDeviceKind.trackpad,
                   },
-                  onHorizontalDragEnd: _paginated
+                  onHorizontalDragEnd: _paginated || _screenTurns
                       ? (details) {
                           final velocity = details.primaryVelocity ?? 0;
                           if (velocity.abs() > 150) {
-                            _turn(velocity < 0);
+                            _sideSwipe(velocity < 0);
                           }
                         }
                       : null,
