@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversion_notification_title">Convirtiendo audiolibro</string>
+    <string name="conversion_notification_channel">Progreso de la conversión</string>
+    <string name="conversion_notification_preparing">Preparando...</string>
+    <string name="conversion_notification_percent_eta">%1$d%% · unos %2$d min restantes</string>
+    <string name="conversion_notification_percent">%1$d%%</string>
+</resources>
