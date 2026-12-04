@@ -70,7 +70,7 @@ export class PiperRuntime {
       locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
     })
     module.callMain([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text: phonemizerText(text, this.config.espeak.voice) } ]), "--espeak_data", "/espeak-ng-data" ])
-    const ids = validatedPhonemeIds(JSON.parse(leadSpaceIds(JSON.stringify(validatedPhonemeIds(phonemeIds, phonemeError)), JSON.stringify(this.config.phoneme_id_map))), phonemeError)
+    const ids = validatedPhonemeIds(JSON.parse(leadSpaceIds(JSON.stringify(validatedPhonemeIds(phonemeIds, phonemeError)), JSON.stringify(this.config.phoneme_id_map ?? {}))), phonemeError)
     const { speaker, voice } = speakerFor(this.config, requestedVoice)
     const { noise_scale, length_scale, noise_w } = this.config.inference
     /** @type {Record<string, Tensor>} */
