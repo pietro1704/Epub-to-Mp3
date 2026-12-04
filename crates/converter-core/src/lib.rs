@@ -28,6 +28,8 @@ pub mod config;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_control;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod conversion_liveness;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_selection;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod desktop_tts;

@@ -10,7 +10,6 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 internal class FlutterConversionChannels(private val activity: MainActivity) {
     private val methodChannels = mutableListOf<MethodChannel>()
@@ -356,23 +355,21 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                                         val value = nativeConvertWithOptions(inputPath, outputPath, chapterStart, chapterEnd, conversionOptions(call.argument<String>("optionsJson")), call.argument<Boolean>("streaming") == true, call.argument<Int>("textOffset") ?: -1, call.argument<Boolean>("perFile") == true)
                                         value to if (value == null) nativeLastError() else null
                                     }
-                                    // A complete EPUB can legitimately take several minutes on
-                                    // legacy hardware when Edge processes chapters serially. Keep
-                                    // the watchdog finite, but do not abort a valid long-running
-                                    // conversion after the old one-chapter timeout.
+                                    // A complete EPUB can take hours on legacy hardware. No timer
+                                    // cancels it: Rust reports a stall (no progress for its
+                                    // threshold) and only the user's Cancel stops the job.
+                                    val startedAtMs = System.currentTimeMillis()
                                     val (native, nativeError) = try {
-                                        NativeConversionAwait.await(nativeFuture, outputPath, ::nativeCancelConversion)
-                                    } catch (_: TimeoutException) {
-                                        Log.e(embeddedLogTag, "embedded conversion timed out after ${NativeConversionAwait.TIMEOUT_SECONDS} seconds")
-                                        runOnUiThread {
-                                            result.error(
-                                                "EMBEDDED_CONVERSION_TIMEOUT",
-                                                "Embedded conversion timed out after ${NativeConversionAwait.TIMEOUT_SECONDS} seconds",
-                                                null
-                                            )
-                                        }
-                                        return@runNative
+                                        NativeConversionAwait.await(
+                                            nativeFuture,
+                                            outputPath,
+                                            onLiveness = { liveness, stateChanged ->
+                                                if (stateChanged) Log.w(embeddedLogTag, "convert liveness output=$outputPath $liveness")
+                                                ConversionForegroundService.reportLiveness(outputPath, liveness)
+                                            },
+                                        ) { output -> nativeConversionLiveness(output, startedAtMs) }
                                     } finally {
+                                        ConversionForegroundService.reportLiveness(outputPath, null)
                                         isolatedExecutor.shutdownNow()
                                         activeConversions.remove(outputPath)
                                         ConversionForegroundService.outputRoots = activeConversions.keys.toSet()
