@@ -21,6 +21,7 @@ BookReadingPreferencesTests
 BookVoiceOverrideTests
 BundledConverterFFISmokeTests
 CompactSliderTests
+ConversionBackgroundContinuationTests
 ConversionOptionsInteropTests
 ConversionSettingsAccessibilityTests
 DownloadManagerBackgroundTests
