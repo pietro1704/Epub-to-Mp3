@@ -11,7 +11,10 @@ pub const PAD: char = '_';
 
 pub use crate::model_config::{phoneme_tokens, ModelConfig, PAUSE_ONLY};
 
-/// BOS, then each token's id and PAD, then EOS.
+/// BOS, one space, then each token's id and PAD, then EOS. The voice swallows the onset of a short
+/// unstressed word that opens an utterance ("na sua cinta" is heard as "a sua cinta", "no" as
+/// "o", "da" as "a"); one space between BOS and the first phoneme keeps it. A second space makes
+/// the voice add a syllable, so a piece that already opens with a space keeps just that one.
 pub fn ids_for_tokens(config: &ModelConfig, tokens: &[(char, i64)]) -> Vec<i64> {
     let map = &config.phoneme_id_map;
     let pad_id = *map.get(&PAD).and_then(|v| v.first()).unwrap_or(&0);
@@ -20,7 +23,14 @@ pub fn ids_for_tokens(config: &ModelConfig, tokens: &[(char, i64)]) -> Vec<i64> 
 
     let mut ids = Vec::with_capacity((tokens.len() + 1) * 2);
     ids.push(bos_id);
-    for (_, id) in tokens.iter().filter(|(_, id)| *id != PAUSE_ONLY) {
+    let space = map.get(&' ').and_then(|v| v.first()).copied();
+    let spoken = tokens.iter().filter(|(_, id)| *id != PAUSE_ONLY);
+    let mut spoken = spoken.skip_while(|(_, id)| Some(*id) == space).peekable();
+    if let (Some(space), Some(_)) = (space, spoken.peek()) {
+        ids.push(space);
+        ids.push(pad_id);
+    }
+    for (_, id) in spoken {
         ids.push(*id);
         ids.push(pad_id);
     }

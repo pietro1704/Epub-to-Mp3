@@ -66,3 +66,12 @@ with the same sources as native: `speech_text.rs` (ornaments, dividers, clock ti
 "Art.", "Pág.", "Núm." or "Sto." keeps it, followed by a no-break space, because the stop
 selects the abbreviation entry), so the wasm phonemizer reports no sentence end after
 "doutor". Only the phonemizer input changes; the sentence marks match the original text.
+
+## Leading space before the first phoneme
+
+Faber 1.5 swallows the onset of a short unstressed word that opens an utterance or a piece
+after a comma: "na sua cinta" was heard as "a sua cinta", "no seu" as "o seu", "da sua" as
+"a sua", although the phonemes and ids were correct. `piper-rs` therefore puts one space id
+between BOS and the first phoneme of every inference piece (a piece that already opens with a
+space keeps just one; two spaces make the voice add a syllable). Checked by transcribing the
+renders with whisper.cpp `ggml-small`. The web runtime builds its own ids and is not covered.
