@@ -290,7 +290,6 @@
   "@modelLicenceCreatorDeclared": {"placeholders": {"licence": {"type": "String"}}},
   "@modelsSizeMb": {"placeholders": {"size": {"type": "int"}}},
   "modelsSizeMb": "{size} MB",
-  "modelsFallbackSection": "Voces de reserva",
   "modelsAutomatic": "Automático",
   "modelsAutomaticDesc": "Usa el mejor modelo instalado para el libro",
   "modelsLocalSection": "En este dispositivo",

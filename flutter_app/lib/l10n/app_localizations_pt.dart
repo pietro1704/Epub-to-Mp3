@@ -815,7 +815,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get modelsEdgeSection => 'Edge (online)';
 
   @override
-  String get modelsVoiceForEachLanguage => 'Voz para cada idioma';
+  String get modelsVoiceForEachLanguage => 'Voz de cada idioma';
 
   @override
   String get modelsAllLanguages => 'Todos os idiomas';
@@ -841,9 +841,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String modelsSizeMb(int size) {
     return '$size MB';
   }
-
-  @override
-  String get modelsFallbackSection => 'Vozes de reserva';
 
   @override
   String get modelsAutomatic => 'Automático';

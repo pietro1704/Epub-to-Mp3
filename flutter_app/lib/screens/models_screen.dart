@@ -174,6 +174,23 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
       // even when the language catalog cannot be loaded.
       body: ListView(
         children: [
+          // The iPhone root: the fallback switches and All languages first, then the voice of each
+          // language (ModelsScreenController.swift:96-107).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: VoiceSelectionSettings(
+              trailing: [
+                ListTile(
+                  key: const ValueKey('models-languages-row'),
+                  leading: const Icon(Icons.translate),
+                  title: Text(t.modelsAllLanguages),
+                  subtitle: Text(t.modelsSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openLanguages,
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
@@ -194,22 +211,10 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                 child: Column(
                   children: [
                     for (final row in rows) _languageTile(row, choices, t),
-                    ListTile(
-                      key: const ValueKey('models-languages-row'),
-                      leading: const Icon(Icons.translate),
-                      title: Text(t.modelsAllLanguages),
-                      subtitle: Text(t.modelsSubtitle),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _openLanguages,
-                    ),
                   ],
                 ),
               );
             },
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VoiceSelectionSettings(),
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
