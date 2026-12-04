@@ -13,6 +13,7 @@
   "readingDefaultHint": "Changes apply to every book without settings of its own.",
   "readingBookHint": "Changes apply only to this book. Choose Use the default to go back to the default.",
   "readerLayoutScrolling": "Scrolling",
+  "readerLayoutChapterScrolling": "Scroll by chapter",
   "readerLayoutPaginated": "Paginated",
   "readerThemeAuto": "Auto",
   "readerThemeLight": "Light",
@@ -74,6 +75,7 @@
   "cancel": "Cancel",
   "remove": "Remove",
   "pickBookToRead": "Pick a book to read",
+  "pickBookToReadDescription": "Import an EPUB or pick a book from your library to start reading.",
   "browseLibrary": "Browse Library",
   "parsingBook": "Opening book…",
   "parsingFailed": "Could not open this book",
@@ -170,7 +172,7 @@
   "newTagHint": "New tag",
   "add": "Add",
   "existingTags": "Existing tags",
-  "allFilter": "All",
+  "allFilter": "All books",
   "searchLibrary": "Search library",
 
   "bookmarksTitle": "Bookmarks",
@@ -295,7 +297,6 @@
   "@modelLicenceCreatorDeclared": {"placeholders": {"licence": {"type": "String"}}},
   "@modelsSizeMb": {"placeholders": {"size": {"type": "int"}}},
   "modelsSizeMb": "{size} MB",
-  "modelsFallbackSection": "Fallback voices",
   "modelsAutomatic": "Automatic",
   "modelsAutomaticDesc": "Uses the best installed model for the book",
   "modelsLocalSection": "On this device",
@@ -460,5 +461,7 @@
   "modelInstallTermsRequired": "Accept the current model terms before installation.",
   "modelTermsAcceptTitle": "Accept model terms",
   "modelTermsAccept": "Accept terms",
-  "modelActionRevokeTerms": "Revoke terms acceptance"
+  "modelActionRevokeTerms": "Revoke terms acceptance",
+  "playbackFooter": "These intervals apply to the mini player, the full player and the system media controls.",
+  "settingsProjectOnGithub": "Project on GitHub"
 }

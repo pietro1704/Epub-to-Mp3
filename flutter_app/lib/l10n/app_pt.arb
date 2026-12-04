@@ -13,6 +13,7 @@
   "readingDefaultHint": "As mudanças valem para todo livro sem ajustes próprios.",
   "readingBookHint": "As mudanças valem só para este livro. Toque em Usar o padrão para voltar ao padrão.",
   "readerLayoutScrolling": "Rolagem",
+  "readerLayoutChapterScrolling": "Rolagem por capítulo",
   "readerLayoutPaginated": "Paginado",
   "readerThemeAuto": "Automático",
   "readerThemeLight": "Claro",
@@ -70,7 +71,8 @@
   "cancel": "Cancelar",
   "remove": "Remover",
   "pickBookToRead": "Escolha um livro para ler",
-  "browseLibrary": "Ver Biblioteca",
+  "pickBookToReadDescription": "Importe um EPUB ou escolha um livro da sua biblioteca para começar a ler.",
+  "browseLibrary": "Explorar Biblioteca",
   "parsingBook": "Abrindo livro…",
   "parsingFailed": "Não foi possível abrir este livro",
   "retry": "Tentar novamente",
@@ -166,7 +168,7 @@
   "newTagHint": "Nova tag",
   "add": "Adicionar",
   "existingTags": "Tags existentes",
-  "allFilter": "Todas",
+  "allFilter": "Todos os livros",
   "searchLibrary": "Buscar na biblioteca",
 
   "bookmarksTitle": "Marcadores",
@@ -280,7 +282,7 @@
   "modelsSystemVoice": "Voz do sistema",
   "modelsPiperSection": "Piper (neste dispositivo)",
   "modelsEdgeSection": "Edge (online)",
-  "modelsVoiceForEachLanguage": "Voz para cada idioma",
+  "modelsVoiceForEachLanguage": "Voz de cada idioma",
   "modelsAllLanguages": "Todos os idiomas",
   "modelsNeedsVoice": "Um livro da sua biblioteca precisa de uma voz para este idioma",
   "modelLicenceUnknown": "Licença desconhecida",
@@ -290,7 +292,6 @@
   "@modelLicenceCreatorDeclared": {"placeholders": {"licence": {"type": "String"}}},
   "@modelsSizeMb": {"placeholders": {"size": {"type": "int"}}},
   "modelsSizeMb": "{size} MB",
-  "modelsFallbackSection": "Vozes de reserva",
   "modelsAutomatic": "Automático",
   "modelsAutomaticDesc": "Usa o melhor modelo instalado para o livro",
   "modelsLocalSection": "Neste dispositivo",
@@ -429,5 +430,7 @@
   "modelInstallTermsRequired": "Aceite os termos atuais do modelo antes da instalação.",
   "modelTermsAcceptTitle": "Aceitar termos do modelo",
   "modelTermsAccept": "Aceitar termos",
-  "modelActionRevokeTerms": "Revogar aceite dos termos"
+  "modelActionRevokeTerms": "Revogar aceite dos termos",
+  "playbackFooter": "Estes intervalos valem para mini player, player completo e controles de mídia do sistema.",
+  "settingsProjectOnGithub": "Projeto no GitHub"
 }

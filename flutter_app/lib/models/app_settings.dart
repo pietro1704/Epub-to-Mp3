@@ -53,14 +53,21 @@ extension ReaderThemeX on ReaderTheme {
   );
 }
 
-enum ReaderLayout { scrolling, paginated }
+/// `scrolling` is the whole book as one continuous scroll; `chapterScrolling`
+/// keeps one scroll per chapter (the iOS raw values are the same names).
+enum ReaderLayout { scrolling, chapterScrolling, paginated }
 
 extension ReaderLayoutX on ReaderLayout {
   String get rawValue => name;
   String get displayName => switch (this) {
     ReaderLayout.scrolling => 'Scrolling',
+    ReaderLayout.chapterScrolling => 'Scroll by chapter',
     ReaderLayout.paginated => 'Paginated',
   };
+  bool get isScrolling => this != ReaderLayout.paginated;
+
+  /// A tap on a screen edge or a sideways swipe meant to turn the screen/chapter.
+  bool get turnsScreensOnEdgeTap => this == ReaderLayout.chapterScrolling;
   static ReaderLayout fromRaw(String? s) => ReaderLayout.values.firstWhere(
     (e) => e.rawValue == s,
     orElse: () => ReaderLayout.scrolling,

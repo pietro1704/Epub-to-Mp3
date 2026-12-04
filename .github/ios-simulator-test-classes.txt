@@ -103,6 +103,7 @@ ReaderChapterPositionTests
 ReaderChromeOverlayTests
 ReaderContentSurfaceTests
 ReaderContentsSheetTests
+ReaderContinuousScrollTests
 ReaderFollowNarrationReaderTests
 ReaderFollowNarrationTests
 ReaderFontCatalogTests
@@ -125,6 +126,7 @@ ReaderProgressiveListeningTests
 ReaderReadingPositionTests
 ReaderRootPresentationCoordinatorTests
 ReaderSavedHighlightsTests
+ReaderScrollPlannerTests
 ReaderSearchScopeTests
 ReaderSearchViewportTests
 ReaderSelectionWiringTests

@@ -239,6 +239,8 @@ mod book_metadata_boundary;
 mod speech_alignment_boundary;
 pub use speech_alignment_boundary::*;
 mod chapter_names_boundary;
+mod reader_scroll_boundary;
+pub use reader_scroll_boundary::*;
 mod export_boundary;
 pub use chapter_names_boundary::*;
 pub use export_boundary::*;

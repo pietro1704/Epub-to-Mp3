@@ -51,6 +51,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerLayoutScrolling => 'Scrolling';
 
   @override
+  String get readerLayoutChapterScrolling => 'Scroll by chapter';
+
+  @override
   String get readerLayoutPaginated => 'Paginated';
 
   @override
@@ -220,6 +223,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pickBookToRead => 'Pick a book to read';
+
+  @override
+  String get pickBookToReadDescription =>
+      'Import an EPUB or pick a book from your library to start reading.';
 
   @override
   String get browseLibrary => 'Browse Library';
@@ -461,7 +468,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get existingTags => 'Existing tags';
 
   @override
-  String get allFilter => 'All';
+  String get allFilter => 'All books';
 
   @override
   String get searchLibrary => 'Search library';
@@ -839,9 +846,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String modelsSizeMb(int size) {
     return '$size MB';
   }
-
-  @override
-  String get modelsFallbackSection => 'Fallback voices';
 
   @override
   String get modelsAutomatic => 'Automatic';
@@ -1352,4 +1356,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelActionRevokeTerms => 'Revoke terms acceptance';
+
+  @override
+  String get playbackFooter =>
+      'These intervals apply to the mini player, the full player and the system media controls.';
+
+  @override
+  String get settingsProjectOnGithub => 'Project on GitHub';
 }

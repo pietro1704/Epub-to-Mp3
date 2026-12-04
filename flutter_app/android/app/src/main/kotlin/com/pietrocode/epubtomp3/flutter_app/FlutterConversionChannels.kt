@@ -27,6 +27,13 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
     private var audioChunkSink: EventChannel.EventSink? = null
     internal var platformVoiceEvents: EventChannel.EventSink? = null
     private val activeConversions = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Keeps the process (and the native job) alive in the background; never cancels the job.
+    private val keepAlive = ConversionKeepAlive(
+        start = { runCatching { ConversionForegroundService.start(activity) } },
+        stop = { ConversionForegroundService.stop(activity); ConversionForegroundService.outputRoots = emptySet() }
+    ).also { alive -> ConversionForegroundService.keepAliveTimedOut = { alive.serviceTimedOut() } }
+
+    fun appBecameActive() = keepAlive.appBecameActive()
     private val models = ConversionModelChannels(activity, executor, queryExecutor)
     private val EMBEDDED_CHANNEL = "epub_to_mp3/embedded_converter"
     private val EMBEDDED_UNAVAILABLE = "EMBEDDED_CONVERTER_UNAVAILABLE"
@@ -73,7 +80,8 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                 "cancelConversion" -> {
                     val input = call.argument<String>("inputPath")
                     val output = call.argument<String>("outputPath")
-                    activeConversions.filter { (path, source) -> if (output != null) path == output else input == null || source == input }.keys.forEach { path -> activeConversions.remove(path); nativeCancelConversion(path) }
+                    // The user's Cancel is the only caller that cancels a conversion.
+                    activeConversions.filter { (path, source) -> if (output != null) path == output else input == null || source == input }.keys.forEach { path -> activeConversions.remove(path); nativeCancelConversion(path); keepAlive.jobFinished(path) }
                     result.success(null)
                 }
                 "status" -> {
@@ -307,6 +315,8 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                             result.error("BAD_ARGS", "inputPath and outputPath are required", null)
                         } else {
                             activeConversions[outputPath] = inputPath
+                            ConversionForegroundService.outputRoots = activeConversions.keys.toSet()
+                            keepAlive.jobStarted(outputPath)
                             nativePrepareConversion(outputPath)
                             runNative(result) {
                                 try {
@@ -342,6 +352,8 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                                     } finally {
                                         isolatedExecutor.shutdownNow()
                                         activeConversions.remove(outputPath)
+                                        ConversionForegroundService.outputRoots = activeConversions.keys.toSet()
+                                        keepAlive.jobFinished(outputPath)
                                     }
                                     if (native == null) {
                                         val error = nativeError ?: "converter-ffi failed without an error"
@@ -370,13 +382,14 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
         methodChannels.clear()
         eventChannels.forEach { it.setStreamHandler(null) }
         eventChannels.clear()
-        activeConversions.keys.forEach { activity.nativeCancelConversion(it) }
-        activeConversions.clear()
+        // The activity closing (task removed, back out of the app) is not the user's consent to cancel: the foreground
+        // service keeps the process alive and the native job finishes; its artifacts and checkpoints persist.
+        keepAlive.activityClosed { activity.nativeCancelConversion(it) }
         audioChunkSink = null
         platformVoiceEvents = null
         replies.close()
-        executor.shutdownNow()
-        queryExecutor.shutdownNow()
+        executor.shutdown()
+        queryExecutor.shutdown()
     }
     private fun runQuery(result: MethodChannel.Result, action: () -> Unit) = runOn(queryExecutor, result, action)
 

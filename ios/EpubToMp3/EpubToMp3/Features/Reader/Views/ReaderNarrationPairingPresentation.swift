@@ -29,6 +29,9 @@ final class ReaderNarrationPairingPresentation {
     private var observations: Set<AnyCancellable> = []
     private var isObserving = false
     private let follower: ReaderNarrationFollower
+    /// Whole-book scroll: whether the spoken character of a mounted neighbour chapter (reader position, rendered
+    /// character offset) is already on screen. nil when the neighbour is not mounted or scroll is per chapter.
+    var neighbourVisibility: ((_ readerChapter: Int, _ characterOffset: (String) -> Int) -> Bool?)?
 
     /// `reveal` moves the reader to the spoken passage (READER-FOLLOW-NARRATION).
     init(document: ReaderBookDocument, player: AudioPlayer, composition: ReaderViewComposition,
@@ -90,12 +93,24 @@ final class ReaderNarrationPairingPresentation {
         guard player.isPlaybackForReaderBook(document.book.id),
               let chapter = currentChapter,
               let location = ReaderPlaybackLocation(player: player) else { return false }
+        if location.chapterIndex != chapter.zeroBasedEpubIndex, let neighbour = neighbourPairing(for: location) {
+            return neighbour
+        }
         let textView = composition.textView
         let offset = location.chapterIndex == chapter.zeroBasedEpubIndex
             ? location.characterOffset(chapterText: chapter.text, renderedText: textView.text) : nil
         return ReaderNarrationPairing.isPaired(
             spokenChapter: location.chapterIndex, spokenOffset: offset,
             readerChapter: chapter.zeroBasedEpubIndex, visible: Self.visibleCharacterRange(in: textView, scrollView: composition.scrollView))
+    }
+
+    /// The spoken chapter may be a visible neighbour of the active one in whole-book scrolling.
+    private func neighbourPairing(for location: ReaderPlaybackLocation) -> Bool? {
+        guard let chapters = document.fulltext?.chapters,
+              let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex }),
+              let visibility = neighbourVisibility else { return nil }
+        let chapterText = chapters[index].text
+        return visibility(index) { location.characterOffset(chapterText: chapterText, renderedText: $0) }
     }
 
     private func currentPageNumber() -> Int? {

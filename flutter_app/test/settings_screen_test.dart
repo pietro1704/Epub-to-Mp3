@@ -62,8 +62,8 @@ void main() {
 
 
     for (final item in [
-      ('pt', 'Vozes de reserva', 'Permitir reserva online'),
-      ('es', 'Voces de reserva', 'Permitir respaldo en línea'),
+      ('pt', 'Voz de cada idioma', 'Permitir reserva online'),
+      ('es', 'Voz para cada idioma', 'Permitir respaldo en línea'),
     ]) {
       testWidgets('the fallback controls use ${item.$1} localization', (t) async {
         await _pump(t, models: true, locale: Locale(item.$1));
@@ -97,6 +97,19 @@ void main() {
       expect(AppSettings(prefs).ttsPreferences.secondary, isNull);
     });
 
+
+    testWidgets('sections follow the iPhone order, with the playback footer and the GitHub row', (t) async {
+      t.view.physicalSize = const Size(600, 4000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await _pump(t);
+      // SettingsSection.swift: audio engine, playback, reader, storage, about.
+      final playback = t.getTopLeft(find.text('Playback')).dy;
+      expect(playback, lessThan(t.getTopLeft(find.text('Reader')).dy));
+      expect(find.text('These intervals apply to the mini player, the full player and the system media controls.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('settings-github-row')), findsOneWidget);
+      expect(find.text('Project on GitHub'), findsOneWidget);
+    });
 
     testWidgets('shows top section headers', (t) async {
       await _pump(t);

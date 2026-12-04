@@ -34,6 +34,21 @@ final class ReaderTextPresentation {
     private struct FitKey: Equatable { let width: CGFloat; let height: CGFloat? }
     private var lastInlineImageFit: FitKey?
 
+    /// Whole-book scrolling: neighbouring chapters mounted around the active one.
+    private lazy var continuous = ReaderContinuousScroll(
+        scrollView: composition.scrollView,
+        textView: composition.textView,
+        chapterCount: { [weak self] in self?.document.fulltext?.chapters.count ?? 0 },
+        render: { [weak self] in self?.renderNeighbour($0) },
+        activated: { [weak self] in self?.continuousDidActivate($0) }
+    )
+
+    var isContinuousMode: Bool {
+        settings.readerLayout.scrollsAcrossChapters && document.fulltext != nil
+            && composition.contentSurface.kind == .text
+    }
+    var mountedContinuousChapters: [Int] { continuous.mountedChapters }
+
     var isPaginatedMode: Bool {
         settings.readerLayout == .paginated && !forcesScrollingForOversizedFragment
     }
@@ -92,6 +107,7 @@ final class ReaderTextPresentation {
         composition.scrollView.panGestureRecognizer.isEnabled = allowsTextScrolling
         composition.scrollView.alwaysBounceVertical = allowsTextScrolling
         composition.scrollView.alwaysBounceHorizontal = false
+        composition.scrollView.isDirectionalLockEnabled = configuration.locksScrollDirection
         composition.textView.isScrollEnabled = false
         composition.textView.panGestureRecognizer.isEnabled = false
         composition.pageIndicator.isHidden = chromeHidden || !configuration.showsPageIndicator
@@ -122,10 +138,12 @@ final class ReaderTextPresentation {
             NSLayoutConstraint.activate([composition.scrollTopToSafeArea,
                 configuration.showsPageIndicator ? composition.scrollBottomToPageIndicator : composition.scrollBottomToSafeArea])
         }
-        composition.forwardChapterSwipe.isEnabled = configuration.allowsChapterSwipes
-        composition.backwardChapterSwipe.isEnabled = configuration.allowsChapterSwipes
+        // The sideways pan recognizer owns the chapter swipe: a UISwipe recognizer starves behind the scroll view's pan.
+        composition.forwardChapterSwipe.isEnabled = false
+        composition.backwardChapterSwipe.isEnabled = false
         lastPaginatedViewportSize = .zero
         lastScrollingViewportSize = .zero
+        if !isContinuousMode { continuous.disable() }
     }
 
     func applyReaderMargins() {
@@ -180,6 +198,8 @@ final class ReaderTextPresentation {
     func showChapter(_ index: Int, preparedRendering: NSAttributedString? = nil) {
         guard let chapter = document.fulltext?.chapters[safe: index]
             ?? (document.activePreparedChapter?.chapterOrdinal == index ? document.activePreparedChapter?.chapter : nil) else { return }
+        // A neighbour that is already mounted becomes the active chapter in place, without a visible jump.
+        if isContinuousMode, preparedRendering == nil, continuous.activateMounted(index) { return }
         applyColors()
         readingPosition.forgetViewportOffsets()
         paginatedLayoutResult = nil
@@ -197,6 +217,7 @@ final class ReaderTextPresentation {
         synchronizeChromeVisibility()
 
         composition.contentSurface.mount(.text)
+        if isContinuousMode { continuous.begin(active: index) } else { continuous.disable() }
         applyReaderLayoutMode()
         let rendered: NSAttributedString?
         if let preparedRendering {
@@ -292,7 +313,59 @@ final class ReaderTextPresentation {
         paginatedPageOffsets = [0]
         paginatedLayoutResult = nil
         forcesScrollingForOversizedFragment = preservesOversizedFragmentFallback || facts.requiresScrollingFallback
+        if isContinuousMode {
+            continuous.refresh(activeHeight: facts.contentHeight, textWidth: composition.textView.bounds.width)
+        }
         return true
+    }
+
+    /// Narration follow for a mounted neighbour: nil leaves the existing active-chapter check in charge.
+    func continuousNeighbourSpokenLineIsVisible(chapter: Int, characterOffset: (String) -> Int) -> Bool? {
+        isContinuousMode ? continuous.neighbourSpokenLineIsVisible(chapter: chapter, characterOffset: characterOffset) : nil
+    }
+
+    /// Every scroll tick: leaving the active chapter hands the main view to the chapter now under the viewport top.
+    func continuousScrollDidScroll() { if isContinuousMode { continuous.didScroll() } }
+
+    /// Scroll end: make the chapter under the viewport the active one before the position is persisted.
+    func settleContinuousScroll() { if isContinuousMode { continuous.settle() } }
+
+    private func continuousDidActivate(_ index: Int) {
+        guard let chapter = document.fulltext?.chapters[safe: index] else { return }
+        document.selectedChapter = index
+        lastInlineImageFit = nil
+        let epubIndex = ReaderPlaybackAnchor.epubIndex(
+            forReaderPosition: index, in: document.fulltext?.chapters ?? []) ?? chapter.zeroBasedEpubIndex
+        location.setReaderAnchor(chapter: epubIndex, pageRatio: 0)
+        player.updateReaderChapterTitle(chapter.displayTitle, for: chapter.zeroBasedEpubIndex)
+        annotations.repaintSavedHighlights(chapterIndex: index)
+        onFootnotesAvailabilityChanged(chapter.footnotes?.isEmpty == false)
+        _ = updateScrollingTextHeight()
+        fitInlineImagesToTextViewport()
+    }
+
+    /// A neighbour is rendered exactly like the active chapter, at the same width.
+    private func renderNeighbour(_ index: Int) -> NSAttributedString? {
+        guard let chapter = document.fulltext?.chapters[safe: index] else { return nil }
+        let rendered = preparedRenderer.render(bookID: document.book.id, chapterIndex: index, chapter: chapter,
+            textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.registeredFontURLs.first?.deletingLastPathComponent())
+        let base: NSAttributedString
+        if let rendered, rendered.length > 0 {
+            base = rendered
+        } else {
+            let text = chapter.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? EpubHtmlRenderer.plainText(from: chapter.html ?? "") : chapter.text
+            let font = ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original,
+                size: settings.readerPointSize)
+            base = NSAttributedString(string: text, attributes: [
+                .font: UIFontMetrics(forTextStyle: .body).scaledFont(for: font),
+                .foregroundColor: settings.readerColors.foreground,
+            ])
+        }
+        let inset = composition.textView.textContainerInset
+        let width = max(1, composition.textView.bounds.width - inset.left - inset.right)
+        let scale = composition.view.window?.screen.scale ?? UIScreen.main.scale
+        return ReaderInlineImageLayout.fitting(base, maximumWidth: (width * scale).rounded() / scale, maximumHeight: nil) ?? base
     }
 
     func updateTextHeightForCurrentLayout() {

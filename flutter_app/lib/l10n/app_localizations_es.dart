@@ -51,6 +51,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get readerLayoutScrolling => 'Desplazamiento';
 
   @override
+  String get readerLayoutChapterScrolling => 'Desplazamiento por capítulo';
+
+  @override
   String get readerLayoutPaginated => 'Paginado';
 
   @override
@@ -222,7 +225,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pickBookToRead => 'Elige un libro para leer';
 
   @override
-  String get browseLibrary => 'Ver Biblioteca';
+  String get pickBookToReadDescription =>
+      'Importa un EPUB o elige un libro de tu biblioteca para empezar a leer.';
+
+  @override
+  String get browseLibrary => 'Explorar Biblioteca';
 
   @override
   String get parsingBook => 'Abriendo libro…';
@@ -461,7 +468,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get existingTags => 'Etiquetas existentes';
 
   @override
-  String get allFilter => 'Todas';
+  String get allFilter => 'Todos los libros';
 
   @override
   String get searchLibrary => 'Buscar en la biblioteca';
@@ -843,9 +850,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String modelsSizeMb(int size) {
     return '$size MB';
   }
-
-  @override
-  String get modelsFallbackSection => 'Voces de reserva';
 
   @override
   String get modelsAutomatic => 'Automático';
@@ -1357,4 +1361,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get modelActionRevokeTerms => 'Revocar aceptación de términos';
+
+  @override
+  String get playbackFooter =>
+      'Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.';
+
+  @override
+  String get settingsProjectOnGithub => 'Proyecto en GitHub';
 }

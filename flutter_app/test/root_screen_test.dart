@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/l10n/app_localizations_en.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_converter_core_json.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<SharedPreferences> _mockPrefs([Map<String, Object>? seed]) async {
@@ -42,7 +42,7 @@ void main() {
     await tester.pumpWidget(_wrap(prefs));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tablet-navigation')), findsOneWidget);
-    expect(find.byType(CupertinoTabBar), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
   });
   group('RootScreen', () {
     test(
@@ -63,7 +63,9 @@ void main() {
       await t.pumpWidget(_wrap(prefs));
       await t.pumpAndSettle();
 
-      expect(find.byType(CupertinoTabBar), findsOneWidget);
+      // Android follows Material 3: a NavigationBar, not the iOS tab bar.
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationDestination), findsNWidgets(3));
       // "Reader" appears both in the nav bar label and the AppBar title,
       // so we check at least one. Same for "Library" vs library tab content.
       expect(find.text('Library'), findsWidgets);

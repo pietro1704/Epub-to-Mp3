@@ -31,6 +31,22 @@ final class ReaderViewportConfigurationTests: XCTestCase {
         XCTAssertFalse(configuration.showsPageIndicator)
     }
 
+    func testChapterScrollingKeepsPerChapterScrollWithADirectionLock() {
+        let configuration = ReaderViewportConfiguration.resolve(
+            layout: .chapterScrolling,
+            chromeHidden: false,
+            showsPageNumbers: true
+        )
+
+        XCTAssertTrue(configuration.allowsVerticalScrolling)
+        XCTAssertFalse(configuration.usesPaginatedTextHeight)
+        XCTAssertFalse(configuration.showsPageIndicator)
+        XCTAssertTrue(configuration.locksScrollDirection, "A sideways swipe must not also scroll the content")
+        XCTAssertFalse(ReaderViewportConfiguration.resolve(
+            layout: .paginated, chromeHidden: false, showsPageNumbers: true).locksScrollDirection)
+        XCTAssertEqual(ReaderLayout.allCases, [.paginated, .scrolling, .chapterScrolling])
+    }
+
     func testHiddenChromeKeepsTheSafeReaderSurfaceAndThePageIndicator() {
         let configuration = ReaderViewportConfiguration.resolve(
             layout: .paginated,

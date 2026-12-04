@@ -100,7 +100,14 @@ void main() {
       );
       await tester.tap(modelsRow);
       await _settle(tester, 15);
-      await tester.tap(find.byKey(const ValueKey('models-languages-row')));
+      // The row closes the fallback group, as on the iPhone; a small phone scrolls to it.
+      final languagesRow = find.byKey(const ValueKey('models-languages-row'));
+      await tester.scrollUntilVisible(
+        languagesRow,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(languagesRow);
       await _settle(tester, 20);
       expect(
         find
