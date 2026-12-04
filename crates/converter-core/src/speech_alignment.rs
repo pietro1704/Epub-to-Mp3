@@ -350,7 +350,7 @@ mod tests {
         pcm.extend(vec![0; 16_000 * 2]);
         pcm.extend(vec![1; 16_000 * 2]);
         let mut value = passage();
-        value.compact(&pcm, 16_000, Default::default());
+        value.compact(&pcm, 16_000, crate::tts_preferences::SilenceTrim::Light);
         assert!((value.words[1].start - 1.3).abs() < 0.001);
         assert!((value.words[1].end - 2.3).abs() < 0.001);
         assert_eq!(value.words[1].location, 6);
@@ -380,7 +380,7 @@ mod tests {
         if json.len() % 2 != 0 {
             wav.push(0);
         }
-        let encoded = crate::pcm::encode_speech_wav_mp3(&wav, Default::default()).unwrap();
+        let encoded = crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light).unwrap();
         crate::pcm::validate_mp3(&encoded).unwrap();
         let words = from_tag(&encoded)[0].words.clone();
         assert_eq!(words[1].location, 6);
@@ -393,7 +393,7 @@ mod tests {
             .unwrap();
         wav[version + 10] = b'9';
         let without_invalid_markers =
-            crate::pcm::encode_speech_wav_mp3(&wav, Default::default()).unwrap();
+            crate::pcm::encode_speech_wav_mp3(&wav, crate::tts_preferences::SilenceTrim::Light).unwrap();
         crate::pcm::validate_mp3(&without_invalid_markers).unwrap();
         assert!(
             from_tag(&without_invalid_markers).is_empty(),

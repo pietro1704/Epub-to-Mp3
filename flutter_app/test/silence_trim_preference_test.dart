@@ -81,7 +81,7 @@ void main() {
     const field = ValueKey('tts-silence-trim');
     await tester.scrollUntilVisible(find.byKey(field), 300);
     await tester.pumpAndSettle();
-    expect(find.text('Light'), findsWidgets);
+    expect(find.text('Off'), findsWidgets);
     await tester.tap(find.byKey(field));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Strong').last);
