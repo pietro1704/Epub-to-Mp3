@@ -89,10 +89,9 @@ final class ReaderContinuousScrollTests: XCTestCase {
         XCTAssertFalse(rig.controller.activateMounted(5), "an unmounted chapter is a normal chapter change")
     }
 
-    func testDecelerationNeverSwapsTheActiveChapterUnderTheFinger() {
+    func testSettlingAtScrollEndActivatesTheChapterUnderTheViewportTop() {
         let rig = makeRig()
         rig.scrollView.contentOffset.y = 1200
-        // `isDecelerating` is false for an unattached test view, so this asserts the settle path instead.
         rig.controller.settle()
         XCTAssertEqual(rig.controller.activeChapter, 3)
     }
