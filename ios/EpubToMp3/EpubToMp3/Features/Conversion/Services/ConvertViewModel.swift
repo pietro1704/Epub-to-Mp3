@@ -20,7 +20,7 @@ final class ConvertViewModel {
     var maxPerformance = false
     /// Set only when this conversion picks its own level; Settings stays untouched.
     var silenceTrimOverride: SilenceTrim?
-    var silenceTrim: SilenceTrim { silenceTrimOverride ?? inheritedPreferences?.silenceTrim ?? .light }
+    var silenceTrim: SilenceTrim { silenceTrimOverride ?? inheritedPreferences?.silenceTrim ?? .off }
     var modelsRoot: String?
     var recoverySelection: TtsRecoveryCandidate?
     var recoveryLanguage: String?
