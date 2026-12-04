@@ -19,12 +19,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsTitle => 'Configuración';
 
   @override
-  String get wpmLabel => 'Palabras por minuto';
-
-  @override
-  String get audioRateLabel => 'Velocidad de reproducción';
-
-  @override
   String get readingPreferencesTitle => 'Preferencias de lectura';
 
   @override
@@ -453,65 +447,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tableOfContents => 'Tabla de contenidos';
 
   @override
-  String get editTags => 'Editar Etiquetas';
-
-  @override
-  String get tagsSection => 'Etiquetas';
-
-  @override
-  String get newTagHint => 'Nueva etiqueta';
-
-  @override
-  String get add => 'Agregar';
-
-  @override
-  String get existingTags => 'Etiquetas existentes';
-
-  @override
   String get allFilter => 'Todos los libros';
 
   @override
   String get searchLibrary => 'Buscar en la biblioteca';
 
   @override
-  String get bookmarksTitle => 'Marcadores';
-
-  @override
-  String get filterAll => 'Todos';
-
-  @override
-  String get filterBookmarks => 'Marcadores';
-
-  @override
-  String get filterHighlights => 'Destacados';
-
-  @override
-  String get noBookmarksYet => 'Sin marcadores aún';
-
-  @override
-  String get noBookmarksHint =>
-      'Mantén presionado un párrafo en el lector para agregar un marcador o destacado.';
-
-  @override
-  String get editNote => 'Editar Nota';
-
-  @override
   String get addNoteHint => 'Agregar nota…';
 
   @override
-  String get highlightedText => 'Texto destacado';
-
-  @override
-  String get colorLabel => 'Color';
-
-  @override
   String get save => 'Guardar';
-
-  @override
-  String get removeBookmarkTitle => 'Eliminar marcador';
-
-  @override
-  String get removeBookmarkMessage => '¿Eliminar este marcador?';
 
   @override
   String get addBookmark => 'Agregar marcador';
@@ -976,9 +921,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tocRetryFailed => 'Reintentar capítulos fallidos';
-
-  @override
-  String get tocShareAudio => 'Compartir audio disponible';
 
   @override
   String get tocRemoveDownloads => 'Quitar descargas';

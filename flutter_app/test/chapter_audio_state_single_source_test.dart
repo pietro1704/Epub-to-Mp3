@@ -77,7 +77,6 @@ void main() {
                     downloadAll: () async => downloads++,
                     cancel: () async {},
                     retryFrom: (_) async {},
-                    shareAudio: () async {},
                   ),
                 ),
               ),

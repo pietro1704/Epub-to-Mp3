@@ -24,7 +24,6 @@ import '../services/linux_book_import.dart';
 import '../services/storage/library_store.dart';
 import '../state/providers.dart';
 import 'convert_screen.dart';
-import '../views/tag_editor_sheet.dart';
 import '../services/playback/playback_recency_recorder.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -334,14 +333,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 if (choice != null) {
                   await corrections.set(choice, bookId: book.id);
                 }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.label_outline),
-              title: Text(t.editTags),
-              onTap: () {
-                Navigator.pop(context);
-                showTagEditorSheet(context: context, book: book, store: store);
               },
             ),
             ListTile(

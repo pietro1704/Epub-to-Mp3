@@ -27,7 +27,6 @@ import '../l10n/app_localizations.dart';
 import '../models/book_language_corrections.dart';
 import '../models/ebook_fulltext.dart';
 import 'book_language_picker.dart';
-import '../services/audio_share.dart';
 import '../services/conversion/desktop_embedded_converter.dart'
     show DesktopEmbeddedConverter;
 import '../services/conversion/book_language_uncertain.dart';
@@ -169,7 +168,6 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
       downloadAll: _downloadAllAudio,
       cancel: _cancelAudioDownloads,
       retryFrom: _retryFailedAudio,
-      shareAudio: _shareAudio,
     ),
   );
 }

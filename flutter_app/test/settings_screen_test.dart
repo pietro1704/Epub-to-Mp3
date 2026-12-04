@@ -45,6 +45,15 @@ void main() {
       TargetPlatform.linux: 'Linux',
       TargetPlatform.windows: 'Windows',
     };
+    testWidgets('has no playback rate or words-per-minute slider (iPhone has none)',
+        (t) async {
+      await _pump(t);
+      expect(find.text('Audio playback rate'), findsNothing);
+      expect(find.text('Words per minute'), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Skip forward'), findsWidgets);
+    });
+
     testWidgets(
       'labels the desktop host in About',
       (t) async {

@@ -19,12 +19,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
-  String get wpmLabel => 'Words per minute';
-
-  @override
-  String get audioRateLabel => 'Audio playback rate';
-
-  @override
   String get readingPreferencesTitle => 'Reading preferences';
 
   @override
@@ -453,65 +447,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tableOfContents => 'Table of contents';
 
   @override
-  String get editTags => 'Edit Tags';
-
-  @override
-  String get tagsSection => 'Tags';
-
-  @override
-  String get newTagHint => 'New tag';
-
-  @override
-  String get add => 'Add';
-
-  @override
-  String get existingTags => 'Existing tags';
-
-  @override
   String get allFilter => 'All books';
 
   @override
   String get searchLibrary => 'Search library';
 
   @override
-  String get bookmarksTitle => 'Bookmarks';
-
-  @override
-  String get filterAll => 'All';
-
-  @override
-  String get filterBookmarks => 'Bookmarks';
-
-  @override
-  String get filterHighlights => 'Highlights';
-
-  @override
-  String get noBookmarksYet => 'No bookmarks yet';
-
-  @override
-  String get noBookmarksHint =>
-      'Long-press a paragraph in the reader to add a bookmark or highlight.';
-
-  @override
-  String get editNote => 'Edit Note';
-
-  @override
   String get addNoteHint => 'Add a note…';
 
   @override
-  String get highlightedText => 'Highlighted text';
-
-  @override
-  String get colorLabel => 'Color';
-
-  @override
   String get save => 'Save';
-
-  @override
-  String get removeBookmarkTitle => 'Remove bookmark';
-
-  @override
-  String get removeBookmarkMessage => 'Remove this bookmark?';
 
   @override
   String get addBookmark => 'Add bookmark';
@@ -972,9 +917,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tocRetryFailed => 'Retry failed chapters';
-
-  @override
-  String get tocShareAudio => 'Share available audio';
 
   @override
   String get tocRemoveDownloads => 'Remove downloads';

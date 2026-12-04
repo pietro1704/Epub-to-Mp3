@@ -37,11 +37,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
         label: t.searchInBook,
         run: _showSearch,
       ),
-      ReaderTool.bookmarks => (
-        icon: Icons.bookmark_outline,
-        label: t.bookmarksTitle,
-        run: _showBookmarks,
-      ),
       ReaderTool.footnotes => (
         icon: Icons.notes,
         label: t.readerFootnotes,
@@ -560,8 +555,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
           case ContentsDownloadAction.retryFailed:
             final first = firstFailedChapter(audio);
             if (first != null) unawaited(bulk.retryFrom(first));
-          case ContentsDownloadAction.shareAudio:
-            unawaited(bulk.shareAudio());
         }
         Navigator.pop(context);
       },
@@ -573,7 +566,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
               ContentsDownloadAction.downloadAll => t.tocDownloadAll,
               ContentsDownloadAction.cancel => t.tocCancelDownloads,
               ContentsDownloadAction.retryFailed => t.tocRetryFailed,
-              ContentsDownloadAction.shareAudio => t.tocShareAudio,
             }),
           ),
       ],
@@ -653,14 +645,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
         },
         onClose: () => Navigator.pop(context),
       ),
-    );
-  }
-
-  void _showBookmarks() {
-    final bookId = widget.bookId;
-    if (bookId == null) return;
-    _showPanel(
-      BookmarksListScreen(bookId: bookId, onJumpToChapter: _jumpToChapter),
     );
   }
 

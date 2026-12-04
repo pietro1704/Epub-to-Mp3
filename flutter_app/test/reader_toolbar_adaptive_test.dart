@@ -62,7 +62,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await _pump(t, const Size(1200, 800));
     expect(find.byKey(const ValueKey('reader-recent-tool')), findsNothing);
-    expect(_barTools(), findsNWidgets(6));
+    expect(_barTools(), findsNWidgets(5));
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -81,12 +81,14 @@ void main() {
       find.byKey(const ValueKey('reader-menu-add-bookmark')),
       findsOneWidget,
     );
+    // The iPhone has no Bookmarks list screen, so neither does this reader.
+    expect(find.byKey(const ValueKey('reader-tool-bookmarks')), findsNothing);
+    expect(find.byKey(const ValueKey('reader-menu-bookmarks')), findsNothing);
     // Every tool is reachable: in the bar or in More.
     for (final name in [
       'appearance',
       'contents',
       'search',
-      'bookmarks',
       'listen',
     ]) {
       final inBar = find
