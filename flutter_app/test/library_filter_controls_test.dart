@@ -4,6 +4,29 @@ import 'package:flutter_app/screens/library_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // LibraryScreenController.swift:251: the clear-tag filter is "library.allBooks" on the iPhone.
+  for (final item in [('en', 'All books'), ('pt', 'Todos os livros'), ('es', 'Todos los libros')]) {
+    testWidgets('the clear-tag chip reads like the iPhone in ${item.$1}', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(item.$1),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LibraryFilterControls(
+              searchQuery: '',
+              selectedTag: null,
+              allTags: const ['Latin 1'],
+              onSearchChanged: (_) {},
+              onTagChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      expect(find.widgetWithText(FilterChip, item.$2), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'filter controls preserve tag identity and clear only the selected tag',
     (tester) async {

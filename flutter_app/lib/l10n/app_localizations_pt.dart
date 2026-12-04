@@ -461,7 +461,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get existingTags => 'Tags existentes';
 
   @override
-  String get allFilter => 'Todas';
+  String get allFilter => 'Todos os livros';
 
   @override
   String get searchLibrary => 'Buscar na biblioteca';
