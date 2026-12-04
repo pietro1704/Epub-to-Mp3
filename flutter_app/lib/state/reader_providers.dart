@@ -48,7 +48,7 @@ final readerLeftPlayingChapterProvider = StateProvider<bool>((ref) => false);
 final readerPairRequestProvider = StateProvider<int>((ref) => 0);
 
 /// Reader tools that can sit beside the overflow menu (Apple `ReaderTool`).
-enum ReaderTool { appearance, contents, search, bookmarks, footnotes, listen, voiceModels }
+enum ReaderTool { appearance, contents, search, footnotes, listen, voiceModels }
 
 const _recentToolKey = 'reader.recentTool.v1';
 

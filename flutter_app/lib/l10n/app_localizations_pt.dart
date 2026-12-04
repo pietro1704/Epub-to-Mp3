@@ -19,12 +19,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsTitle => 'Configurações';
 
   @override
-  String get wpmLabel => 'Palavras por minuto';
-
-  @override
-  String get audioRateLabel => 'Velocidade de reprodução';
-
-  @override
   String get readingPreferencesTitle => 'Preferências de leitura';
 
   @override
@@ -453,65 +447,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tableOfContents => 'Índice';
 
   @override
-  String get editTags => 'Editar Tags';
-
-  @override
-  String get tagsSection => 'Tags';
-
-  @override
-  String get newTagHint => 'Nova tag';
-
-  @override
-  String get add => 'Adicionar';
-
-  @override
-  String get existingTags => 'Tags existentes';
-
-  @override
   String get allFilter => 'Todos os livros';
 
   @override
   String get searchLibrary => 'Buscar na biblioteca';
 
   @override
-  String get bookmarksTitle => 'Marcadores';
-
-  @override
-  String get filterAll => 'Todos';
-
-  @override
-  String get filterBookmarks => 'Marcadores';
-
-  @override
-  String get filterHighlights => 'Destaques';
-
-  @override
-  String get noBookmarksYet => 'Nenhum marcador ainda';
-
-  @override
-  String get noBookmarksHint =>
-      'Pressione e segure um parágrafo no leitor para adicionar um marcador ou destaque.';
-
-  @override
-  String get editNote => 'Editar Nota';
-
-  @override
   String get addNoteHint => 'Adicionar nota…';
 
   @override
-  String get highlightedText => 'Texto destacado';
-
-  @override
-  String get colorLabel => 'Cor';
-
-  @override
   String get save => 'Salvar';
-
-  @override
-  String get removeBookmarkTitle => 'Remover marcador';
-
-  @override
-  String get removeBookmarkMessage => 'Remover este marcador?';
 
   @override
   String get addBookmark => 'Adicionar marcador';
@@ -974,9 +919,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get tocRetryFailed => 'Tentar novamente os capítulos com falha';
-
-  @override
-  String get tocShareAudio => 'Compartilhar áudio disponível';
 
   @override
   String get tocRemoveDownloads => 'Remover downloads';

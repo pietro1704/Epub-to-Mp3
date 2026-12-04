@@ -118,18 +118,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
-  /// No description provided for @wpmLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Words per minute'**
-  String get wpmLabel;
-
-  /// No description provided for @audioRateLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Audio playback rate'**
-  String get audioRateLabel;
-
   /// No description provided for @readingPreferencesTitle.
   ///
   /// In en, this message translates to:
@@ -898,36 +886,6 @@ abstract class AppLocalizations {
   /// **'Table of contents'**
   String get tableOfContents;
 
-  /// No description provided for @editTags.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Tags'**
-  String get editTags;
-
-  /// No description provided for @tagsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Tags'**
-  String get tagsSection;
-
-  /// No description provided for @newTagHint.
-  ///
-  /// In en, this message translates to:
-  /// **'New tag'**
-  String get newTagHint;
-
-  /// No description provided for @add.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get add;
-
-  /// No description provided for @existingTags.
-  ///
-  /// In en, this message translates to:
-  /// **'Existing tags'**
-  String get existingTags;
-
   /// No description provided for @allFilter.
   ///
   /// In en, this message translates to:
@@ -940,83 +898,17 @@ abstract class AppLocalizations {
   /// **'Search library'**
   String get searchLibrary;
 
-  /// No description provided for @bookmarksTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Bookmarks'**
-  String get bookmarksTitle;
-
-  /// No description provided for @filterAll.
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get filterAll;
-
-  /// No description provided for @filterBookmarks.
-  ///
-  /// In en, this message translates to:
-  /// **'Bookmarks'**
-  String get filterBookmarks;
-
-  /// No description provided for @filterHighlights.
-  ///
-  /// In en, this message translates to:
-  /// **'Highlights'**
-  String get filterHighlights;
-
-  /// No description provided for @noBookmarksYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No bookmarks yet'**
-  String get noBookmarksYet;
-
-  /// No description provided for @noBookmarksHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Long-press a paragraph in the reader to add a bookmark or highlight.'**
-  String get noBookmarksHint;
-
-  /// No description provided for @editNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Note'**
-  String get editNote;
-
   /// No description provided for @addNoteHint.
   ///
   /// In en, this message translates to:
   /// **'Add a note…'**
   String get addNoteHint;
 
-  /// No description provided for @highlightedText.
-  ///
-  /// In en, this message translates to:
-  /// **'Highlighted text'**
-  String get highlightedText;
-
-  /// No description provided for @colorLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get colorLabel;
-
   /// No description provided for @save.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
-
-  /// No description provided for @removeBookmarkTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove bookmark'**
-  String get removeBookmarkTitle;
-
-  /// No description provided for @removeBookmarkMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove this bookmark?'**
-  String get removeBookmarkMessage;
 
   /// No description provided for @addBookmark.
   ///
@@ -1791,12 +1683,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry failed chapters'**
   String get tocRetryFailed;
-
-  /// No description provided for @tocShareAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Share available audio'**
-  String get tocShareAudio;
 
   /// No description provided for @tocRemoveDownloads.
   ///

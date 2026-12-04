@@ -246,8 +246,8 @@ void main() {
     await tester.longPress(title);
     await tester.pumpAndSettle();
 
-    // Bottom sheet with Edit Tags + Remove from library
-    expect(find.text('Edit Tags'), findsOneWidget);
+    // Bottom sheet without tag editing (the iPhone has none) + Remove from library
+    expect(find.text('Edit Tags'), findsNothing);
     expect(find.text('Remove from library'), findsOneWidget);
   });
 
@@ -308,7 +308,7 @@ void main() {
 
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets(
-      'visible book actions open and dismiss tag editor in ${locale.languageCode}',
+      'visible book actions offer no tag editor and dismiss cleanly in ${locale.languageCode}',
       (tester) async {
         final book = BookEntity(
           id: 'tag-book',
@@ -347,7 +347,7 @@ void main() {
           expect(title.hitTestable(), findsOneWidget);
           await tester.longPress(title);
           await tester.pumpAndSettle();
-          expect(find.text(labels.editTags), findsOneWidget);
+          expect(find.text('Edit Tags'), findsNothing);
           expect(find.text(labels.removeFromLibrary), findsOneWidget);
         }
 
@@ -355,30 +355,9 @@ void main() {
         // Dismissing the action sheet must not open the reader or change books.
         await tester.tapAt(const Offset(8, 8));
         await tester.pumpAndSettle();
-        expect(find.text(labels.editTags), findsNothing);
+        expect(find.text('Edit Tags'), findsNothing);
         expect(container.read(currentlyReadingBookIdProvider), isNull);
 
-        await openActions();
-        await tester.tap(find.text(labels.editTags));
-        await tester.pumpAndSettle();
-        final editor = find.byType(DraggableScrollableSheet);
-        expect(editor, findsOneWidget);
-        expect(
-          find.descendant(of: editor, matching: find.text('Original')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: editor, matching: find.text('Other')),
-          findsOneWidget,
-        );
-        await tester.enterText(
-          find.descendant(of: editor, matching: find.byType(TextField)),
-          'Unsaved tag',
-        );
-        await tester.tap(find.text(labels.done));
-        await tester.pumpAndSettle();
-
-        expect(editor, findsNothing);
         expect(
           store.books.map((item) => item.encode()).toList(),
           equals(before),

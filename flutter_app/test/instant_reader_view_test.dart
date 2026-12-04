@@ -343,7 +343,6 @@ void main() {
         for (final tool in [
           'contents',
           'search',
-          'bookmarks',
           'add-bookmark',
         ]) {
           expect(
@@ -352,6 +351,10 @@ void main() {
             reason: tool,
           );
         }
+        expect(
+          find.byKey(const ValueKey('reader-menu-bookmarks')),
+          findsNothing,
+        );
         expect(
           find.byKey(const ValueKey('reader-menu-appearance')),
           findsOneWidget,
