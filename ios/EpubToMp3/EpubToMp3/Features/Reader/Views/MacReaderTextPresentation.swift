@@ -122,6 +122,58 @@ final class MacReaderTextPresentation {
         observeOpenStage = { stageObserver?($0, DispatchTime.now().uptimeNanoseconds) }
     }
 
+    /// Whole-book scrolling: neighbouring chapters mounted around the active one.
+    private lazy var continuous = MacReaderContinuousScroll(
+        scrollView: composition.contentScrollView,
+        textView: composition.textView,
+        chapterCount: { [weak self] in self?.document.fulltext?.chapters.count ?? 0 },
+        render: { [weak self] in self?.renderNeighbour($0) },
+        activated: { [weak self] in self?.continuousDidActivate($0) }
+    )
+
+    var isContinuousMode: Bool {
+        settings.readerLayout.scrollsAcrossChapters && fulltext != nil && settings.readerColumns == 1
+            && contentScrollView.documentView === textView
+    }
+    var mountedContinuousChapters: [Int] { continuous.mountedChapters }
+
+    /// Call after the main text view was fitted again (resize, font or margin change).
+    func continuousDidFit() {
+        if isContinuousMode {
+            continuous.refresh(activeHeight: textView.frame.height, textWidth: textView.bounds.width)
+        }
+    }
+
+    private func continuousDidActivate(_ index: Int) {
+        guard let chapter = chapter(at: index) else { return }
+        selectedChapter = index
+        heldPassage = nil
+        chapterTitleLabel.stringValue = chapter.name ?? ""
+        MacReaderTextLayout.fit(textView, in: contentScrollView, columns: settings.readerColumns, paginated: false)
+        repaintSavedHighlights(index)
+        composition.setFootnotesAvailable(chapter.footnotes?.isEmpty == false)
+        ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: 0, defaults: location.defaults)
+        if let bookID = currentBookId { prepareChapterProjection(bookID, index) }
+        selectCurrentTOCRow()
+        continuous.refresh(activeHeight: textView.frame.height, textWidth: textView.bounds.width)
+        onChapterShown()
+    }
+
+    /// A neighbour is rendered exactly like the active chapter.
+    private func renderNeighbour(_ index: Int) -> NSAttributedString? {
+        guard let chapter = chapter(at: index), let bookID = currentBookId else { return nil }
+        if let rendered = preparedRenderer.render(
+            bookID: bookID, chapterIndex: index, chapter: chapter,
+            textSettings: ReaderTextSettings(settings: settings), fontDirectoryURL: document.fontDirectoryURL) {
+            return NSAttributedString(attributedString: rendered)
+        }
+        return NSAttributedString(string: chapter.text, attributes: [
+            .font: ReaderFontCatalog.font(for: settings.readerOverrideFontFamily ? settings.readerFontFamily : .original,
+                                          size: settings.readerPointSize),
+            .foregroundColor: settings.readerColors.foreground,
+        ])
+    }
+
     private func isActiveLoad(_ id: UUID, bookID: String) -> Bool { document.isActiveLoad(id, bookID: bookID) }
 
     func observeAppearance() {
@@ -248,6 +300,8 @@ final class MacReaderTextPresentation {
 
     func showChapter(_ index: Int, scrollToEnd: Bool = false) {
         guard let chapter = chapter(at: index) else { return }
+        // A mounted neighbour becomes the active chapter in place: no re-render and no visible jump.
+        if isContinuousMode, !scrollToEnd, continuous.activateMounted(index) { return }
         presentationGeneration = UUID()
         chapterTitleLabel.stringValue = chapter.name ?? ""
 
@@ -278,6 +332,12 @@ final class MacReaderTextPresentation {
         let end = pageStarts()?.last ?? max(0, textView.frame.height - clipView.bounds.height)
         clipView.scroll(to: NSPoint(x: 0, y: scrollToEnd ? end : 0))
         contentScrollView.reflectScrolledClipView(clipView)
+        if isContinuousMode {
+            continuous.begin(active: index)
+            continuous.refresh(activeHeight: textView.frame.height, textWidth: textView.bounds.width)
+        } else {
+            continuous.disable()
+        }
         updatePageIndicator()
         composition.setFootnotesAvailable(chapter.footnotes?.isEmpty == false)
         ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: 0, defaults: location.defaults)
@@ -314,6 +374,23 @@ final class MacReaderTextPresentation {
         contentScrollView.layoutSubtreeIfNeeded()
         let clipView = contentScrollView.contentView
         let visibleBounds = clipView.bounds
+        // Whole-book scrolling: a page turn keeps going through the mounted neighbours; only at the end of the
+        // mounted range does the chapter-by-chapter logic below take over.
+        if isContinuousMode, continuous.mountedChapters.count > 1 {
+            let insets = contentScrollView.contentInsets
+            let step = Self.pageStep(viewportHeight: visibleBounds.height, columnar: false)
+            let lowest = -insets.top
+            let highest = max(0, documentView.frame.height - visibleBounds.height) + insets.bottom
+            let target = min(max(visibleBounds.origin.y + (forward ? step : -step), lowest), highest)
+            if abs(target - visibleBounds.origin.y) > 0.5 {
+                clipView.scroll(to: NSPoint(x: visibleBounds.origin.x, y: target))
+                contentScrollView.reflectScrolledClipView(clipView)
+                continuous.settle()
+                updatePageIndicator()
+                persistReadingProgress()
+                return
+            }
+        }
         let columnar = (documentView as? NSTextView).map(MacReaderTextLayout.showsColumns) ?? false
         let page = Self.pageStep(viewportHeight: visibleBounds.height, columnar: columnar)
         let maximumY = max(0, documentView.frame.height - visibleBounds.height)
@@ -510,7 +587,7 @@ final class MacReaderTextPresentation {
               let bookId = currentBookId, let documentView = contentScrollView.documentView else { return }
         let clipView = contentScrollView.contentView
         let scrollable = max(documentView.frame.height - clipView.bounds.height, 1)
-        let fraction = clipView.bounds.origin.y / scrollable
+        let fraction = min(max(clipView.bounds.origin.y / scrollable, 0), 1)
         ReaderProgressStore.save(bookId: bookId, chapterIndex: selectedChapter, offsetFraction: fraction)
         if let chapter = chapter(at: selectedChapter) {
             var playbackFraction = clipView.bounds.origin.y / max(documentView.frame.height, 1)
