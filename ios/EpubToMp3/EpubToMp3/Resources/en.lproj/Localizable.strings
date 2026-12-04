@@ -294,6 +294,13 @@
 "convert.chapterProgress" = "Chapters: %d of %d";
 "convert.currentChapter" = "Converting chapter %d";
 "convert.cancel" = "Cancel conversion";
+"convert.history" = "History";
+"convert.addToQueue" = "Add to queue";
+"convert.addToQueueHint" = "Double-tap to convert this file after the ones already waiting.";
+"convert.queue.waiting" = "Waiting";
+"convert.queue.running" = "Converting… %d%%";
+"convert.queue.failed" = "Conversion failed";
+"convert.queue.remove" = "Remove";
 "convert.cancelling" = "Cancelling conversion…";
 "convert.cancelled" = "Conversion cancelled";
 "convert.completed" = "Conversion completed";

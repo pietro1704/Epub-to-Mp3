@@ -51,6 +51,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     private var resultSnapshot: JobSnapshot?
     private var resultDirectory: URL?
     private let chooseExport: (() async -> ExportChoice?)?
+    private let queue: ConversionQueueStore
+    /// The waiting entry whose turn it is, so `submit` marks it running instead of adding another.
+    private var pendingQueueEntryID: String?
     private var deliveryMessage: String?
     private var isDelivering = false
     private(set) var selectedBookID: String?
@@ -62,7 +65,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
          resolveBookFile: ((String) async throws -> URL)? = nil,
          inboxDirectory: URL? = nil,
          presentPronunciation: ((String, NSViewController) -> Void)? = nil,
-         chooseExport: (() async -> ExportChoice?)? = nil) {
+         chooseExport: (() async -> ExportChoice?)? = nil,
+         queue: ConversionQueueStore? = nil) {
+        self.queue = queue ?? ConversionQueueStore()
         self.inboxDirectory = inboxDirectory
         self.chooseExport = chooseExport
         self.settings = settings
@@ -82,7 +87,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         for (button, action) in [(form.pickFile, #selector(pickFile)), (form.pronunciation, #selector(editPronunciation)),
-                                 (form.submit, #selector(startConversion)), (form.cancel, #selector(cancelConversion)),
+                                 (form.submit, #selector(startConversion)), (form.addToQueue, #selector(addToQueueClicked)), (form.cancel, #selector(cancelConversion)),
                                  (form.revealResult, #selector(revealResult)), (form.history, #selector(showJobs)),
                                  (form.addToLibrary, #selector(addToLibraryClicked)),
                                  (form.exportAudio, #selector(exportClicked))] {
@@ -99,6 +104,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         }
         for field in [form.voice, form.language, form.chapters] { field.delegate = self }
         updatePreferences()
+        queue.recover()
         observation = viewModel.session.objectWillChange.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refresh() }
         audioRemovalObservation = NotificationCenter.default.publisher(for: RustConversionOutputStore.willRemoveAudio)
@@ -253,7 +259,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         deliveryMessage = nil
         convertingBookID = bookID
         audioRemovedDuringConversion = false
+        let entryID = beginQueueEntry(bookID: bookID, file: file)
         await viewModel.submit()
+        finishQueueEntry(entryID)
         let audioRemoved = audioRemovedDuringConversion
         convertingBookID = nil
         audioRemovedDuringConversion = false
@@ -271,6 +279,87 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         }
         refresh()
         await recoverIfNeeded(file: file, bookID: bookID, selection: selection)
+        await advanceQueue()
+    }
+
+    // MARK: - Queue and history
+
+    private func beginQueueEntry(bookID: String, file: URL) -> String {
+        let id: String
+        if let pending = pendingQueueEntryID {
+            id = pending
+            pendingQueueEntryID = nil
+        } else {
+            id = UUID().uuidString
+            queue.add(id: id, title: queueTitle(bookID: bookID, file: file), source: bookID,
+                      payload: ["chapters": viewModel.chapters])
+        }
+        queue.start(id)
+        return id
+    }
+
+    private func queueTitle(bookID: String, file: URL) -> String {
+        library.books.first { $0.id == bookID }?.title ?? file.deletingPathExtension().lastPathComponent
+    }
+
+    private func finishQueueEntry(_ id: String) {
+        let session = viewModel.session
+        switch session.phase {
+        case .completed:
+            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID) }
+            else { queue.fail(id, error: viewModel.error ?? "") }
+        case .cancelled: queue.cancel(id)
+        default: queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "")
+        }
+    }
+
+    /// Starts the first waiting conversion when none runs.
+    func advanceQueue() async {
+        guard !viewModel.isSubmitting, !isPreparingSource, let id = queue.summary.next,
+              let entry = queue.entry(id) else { return }
+        await selectLibraryBook(entry.source, startImmediately: false)
+        guard selectedBookID == entry.source else {
+            queue.start(id)
+            queue.fail(id, error: sourceError ?? "")
+            refresh()
+            await advanceQueue()
+            return
+        }
+        form.chapters.stringValue = entry.payload?["chapters"] ?? ""
+        pendingQueueEntryID = id
+        await submit()
+    }
+
+    /// The library hands a book over: it waits behind a running conversion, else the
+    /// form shows it ready to convert. Nothing starts by itself.
+    func openLibraryBook(_ bookID: String) async {
+        guard viewModel.isSubmitting else { return await selectLibraryBook(bookID, startImmediately: false) }
+        _ = view
+        let title = library.books.first { $0.id == bookID }?.title ?? bookID
+        queue.add(title: title, source: bookID, payload: ["chapters": ""])
+        refresh()
+    }
+
+    func addToQueue() async {
+        guard !isPreparingSource, let bookID = selectedBookID, let file = viewModel.selectedFile else { return }
+        readOptions()
+        queue.add(title: queueTitle(bookID: bookID, file: file), source: bookID,
+                  payload: ["chapters": viewModel.chapters])
+        refresh()
+        await advanceQueue()
+    }
+
+    private func refreshQueue() {
+        if let id = queue.summary.current, viewModel.session.phase == .converting,
+           let percent = viewModel.session.progress?.percent, percent.isFinite {
+            queue.progress(id, ratio: min(max(percent, 0), 100) / 100)
+        }
+        form.queueTitle.isHidden = queue.rows.isEmpty
+        form.queueList.isHidden = queue.rows.isEmpty
+        form.queueList.stringValue = queue.rows.map { entry in
+            let marker = entry.id == queue.summary.current ? "\u{25B6}\u{FE0E} " : "    "
+            return marker + entry.title + " \u{2014} " + ConversionQueuePresentation.detail(for: entry)
+        }.joined(separator: "\n")
     }
 
     private func recoverIfNeeded(file: URL, bookID: String, selection: UUID) async {
@@ -352,6 +441,8 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         form.revealResult.isHidden = resultDirectory == nil
         form.silenceTrim.selectItem(at: SilenceTrim.allCases.firstIndex(of: viewModel.silenceTrim) ?? 0)
         refreshDelivery()
+        refreshQueue()
+        form.addToQueue.isEnabled = !isPreparingSource && selectedBookID != nil
         for label in [form.status, form.failure, form.result] { label.isHidden = label.stringValue.isEmpty }
     }
 
@@ -463,6 +554,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         presentPronunciation(bookID, self)
     }
 
+    @objc private func addToQueueClicked() { Task { [weak self] in await self?.addToQueue() } }
     @objc private func startConversion() { Task { [weak self] in await self?.submit() } }
     @objc private func cancelConversion() { viewModel.cancel(); refresh() }
     @objc private func revealResult() {

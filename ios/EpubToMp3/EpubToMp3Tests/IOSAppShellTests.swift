@@ -100,6 +100,26 @@ final class IOSAppShellTests: XCTestCase {
         XCTAssertTrue(navigationControllers?[2].viewControllers.first is ConvertScreenController)
     }
 
+    /// Library "convert entire book" opens the Conversion tab (the third) with the book in
+    /// its form; the conversion waits for the user.
+    @MainActor
+    func testLibraryConvertShowsTheConversionTabWithTheBookAndDoesNotStart() throws {
+        let controller = makeShellController()
+        let navigation = try XCTUnwrap(controller.viewControllers as? [UINavigationController])
+        let library = try XCTUnwrap(navigation[0].viewControllers.first as? LibraryScreenController)
+        let conversion = try XCTUnwrap(navigation[2].viewControllers.first as? ConvertScreenController)
+        let file = URL(fileURLWithPath: "/tmp/library-book.epub")
+        XCTAssertEqual(controller.selectedIndex, IOSAppShellTab.library.rawValue)
+
+        let handoff = try XCTUnwrap(library.onConvertBook, "The library must hand the book to the shell")
+        handoff(file, "book-1")
+
+        XCTAssertEqual(controller.selectedIndex, IOSAppShellTab.convert.rawValue)
+        XCTAssertEqual(conversion.selectedFileForTesting, file)
+        XCTAssertFalse(conversion.isConvertingForTesting)
+        XCTAssertEqual(navigation[0].viewControllers.count, 1, "The library does not push a conversion screen")
+    }
+
 #if compiler(>=6.2)
     @available(iOS 18.0, *)
     @MainActor

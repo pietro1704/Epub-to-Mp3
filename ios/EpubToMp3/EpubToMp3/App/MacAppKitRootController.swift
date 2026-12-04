@@ -267,7 +267,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     func showConverter(bookID: String) {
         show(.convert)
         guard let converter = controllers[.convert] as? MacConvertScreenController else { return }
-        Task { await converter.selectLibraryBook(bookID) }
+        Task { await converter.openLibraryBook(bookID) }
     }
 
     func showReader(bookID: String) {
