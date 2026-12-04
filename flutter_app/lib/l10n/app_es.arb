@@ -429,5 +429,7 @@
   "modelInstallTermsRequired": "Acepta los términos actuales del modelo antes de instalarlo.",
   "modelTermsAcceptTitle": "Aceptar los términos del modelo",
   "modelTermsAccept": "Aceptar términos",
-  "modelActionRevokeTerms": "Revocar aceptación de términos"
+  "modelActionRevokeTerms": "Revocar aceptación de términos",
+  "playbackFooter": "Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.",
+  "settingsProjectOnGithub": "Proyecto en GitHub"
 }

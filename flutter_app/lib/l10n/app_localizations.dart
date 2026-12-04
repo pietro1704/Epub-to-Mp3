@@ -2391,6 +2391,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revoke terms acceptance'**
   String get modelActionRevokeTerms;
+
+  /// No description provided for @playbackFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'These intervals apply to the mini player, the full player and the system media controls.'**
+  String get playbackFooter;
+
+  /// No description provided for @settingsProjectOnGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Project on GitHub'**
+  String get settingsProjectOnGithub;
 }
 
 class _AppLocalizationsDelegate

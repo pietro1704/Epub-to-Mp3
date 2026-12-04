@@ -460,5 +460,7 @@
   "modelInstallTermsRequired": "Accept the current model terms before installation.",
   "modelTermsAcceptTitle": "Accept model terms",
   "modelTermsAccept": "Accept terms",
-  "modelActionRevokeTerms": "Revoke terms acceptance"
+  "modelActionRevokeTerms": "Revoke terms acceptance",
+  "playbackFooter": "These intervals apply to the mini player, the full player and the system media controls.",
+  "settingsProjectOnGithub": "Project on GitHub"
 }

@@ -1352,4 +1352,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelActionRevokeTerms => 'Revoke terms acceptance';
+
+  @override
+  String get playbackFooter =>
+      'These intervals apply to the mini player, the full player and the system media controls.';
+
+  @override
+  String get settingsProjectOnGithub => 'Project on GitHub';
 }
