@@ -13,6 +13,8 @@ actor BookConversionRecoveryStore {
         var completed: Set<Int>
         var interrupted: Bool
         var ancestors: [String]? = nil
+        /// How many times a job continued this book's work; bounds automatic crash-loop resumes.
+        var resumeCount: Int? = nil
 
         var resumeOptions: ConversionOptions {
             var next = options ?? ConversionOptions()
@@ -44,7 +46,8 @@ actor BookConversionRecoveryStore {
             .filter { seen.insert($0).inserted }
         let record = Record(bookID: bookID, jobID: jobID, options: capturedOptions,
                             chaptersTotal: continuesPrevious ? previous?.chaptersTotal ?? 0 : 0,
-                            completed: [], interrupted: false, ancestors: Array(ancestors.prefix(32)))
+                            completed: [], interrupted: false, ancestors: Array(ancestors.prefix(32)),
+                            resumeCount: continuesPrevious ? (previous?.resumeCount ?? 0) + 1 : 0)
         try write(record)
         active.insert(jobID)
         return bookID
@@ -62,6 +65,19 @@ actor BookConversionRecoveryStore {
         guard var record = try read(bookID), record.jobID == jobID else { return }
         if succeeded { try FileManager.default.removeItem(at: recordURL(bookID)) }
         else { record.interrupted = true; try write(record) }
+    }
+
+    /// Books whose last job never reached `finish`: the process ended mid-conversion (system termination,
+    /// crash, relaunch). A user cancellation or a reported failure always calls `finish`, so it is never listed
+    /// here and is never resumed behind the user's back.
+    func abandonedBooks() -> [(bookID: String, resumeCount: Int)] {
+        let directory = root.appendingPathComponent(".recovery")
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.compactMap { file in
+            let bookID = file.deletingPathExtension().lastPathComponent
+            guard let record = try? read(bookID), !record.interrupted, !active.contains(record.jobID) else { return nil }
+            return (bookID, record.resumeCount ?? 0)
+        }
     }
 
     func pending(bookID: String) throws -> Record? {

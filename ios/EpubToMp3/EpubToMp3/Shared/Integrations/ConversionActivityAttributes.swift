@@ -1,7 +1,8 @@
 import Foundation
 
 public enum ConversionActivityPhase: String, Codable, Hashable, Sendable {
-    case preparing, converting, cancelling, completed, cancelled, failed
+    /// `paused`: the system ended the process mid-conversion; it resumes by itself, nothing was cancelled.
+    case preparing, converting, paused, cancelling, completed, cancelled, failed
 
     public var localizationKey: String { "liveActivity.\(rawValue)" }
     public var isTerminal: Bool { self == .completed || self == .cancelled || self == .failed }

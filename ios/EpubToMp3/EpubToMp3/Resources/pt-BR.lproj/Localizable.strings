@@ -537,6 +537,7 @@
 // Conversion Live Activity states.
 "liveActivity.preparing" = "Preparando conversão";
 "liveActivity.converting" = "Convertendo";
+"liveActivity.paused" = "Pausada, retoma automaticamente";
 "liveActivity.cancelling" = "Cancelando conversão";
 "liveActivity.completed" = "Conversão concluída";
 "liveActivity.cancelled" = "Conversão cancelada";

@@ -125,7 +125,8 @@ private actor ConversionActivityStorage {
         Task {
             for activity in orphans {
                 var state = activity.content.state
-                if state.phase?.isTerminal != true { state.phase = .cancelled }
+                // The previous process ended without the user cancelling: the job resumes, it is not "cancelled".
+                if state.phase?.isTerminal != true { state.phase = .paused }
                 await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .immediate)
             }
         }

@@ -126,6 +126,9 @@ final class RustConversionCoordinator {
 
         let events = ConversionEventDelivery()
         let activity = ConversionLiveActivitySession(jobID: jobID, isManualConversion: playbackControl == nil)
+        // Leaving the app never cancels the job: see `ConversionBackgroundContinuation`.
+        let continuation = await ConversionBackgroundContinuation.shared
+        await continuation.jobStarted(jobID: jobID, title: bookURL.deletingPathExtension().lastPathComponent)
         do {
             try Task.checkCancellation()
             await activity.start(title: bookURL.deletingPathExtension().lastPathComponent, bookID: lease.bookID)
@@ -168,6 +171,8 @@ final class RustConversionCoordinator {
                                         }
                                         guard !effectiveControl.isCancellationRequested else { return }
                                         await activity.progress(event)
+                                        await continuation.jobProgress(
+                                            jobID: jobID, fraction: event.renderProgress?.fraction ?? event.percent / 100)
                                         guard !effectiveControl.isCancellationRequested else { return }
                                         onProgress?(event)
                                     }
@@ -215,8 +220,10 @@ final class RustConversionCoordinator {
             }
             await activity.setPhase(.completed, total: finalSnapshot.chaptersTotal, completed: finalSnapshot.chaptersCompleted)
             await outputStore.finish(lease)
+            await continuation.jobFinished(jobID: jobID, success: true)
             return result
         } catch {
+            await continuation.jobFinished(jobID: jobID, success: false)
             await events.drain()
             await activity.setPhase(error is CancellationError || Task.isCancelled || effectiveControl.isCancellationRequested ? .cancelled : .failed)
             if let recoveryBookID {

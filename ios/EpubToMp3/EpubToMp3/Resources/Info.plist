@@ -5,6 +5,11 @@
 	<!-- Keep this in processed application metadata so Files exposes Documents. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- iOS 26 continued processing: a running conversion keeps going after the app leaves the screen. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pietrocode.epubtomp3.conversion.*</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
