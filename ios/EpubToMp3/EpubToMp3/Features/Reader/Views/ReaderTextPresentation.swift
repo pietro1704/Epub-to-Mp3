@@ -92,6 +92,7 @@ final class ReaderTextPresentation {
         composition.scrollView.panGestureRecognizer.isEnabled = allowsTextScrolling
         composition.scrollView.alwaysBounceVertical = allowsTextScrolling
         composition.scrollView.alwaysBounceHorizontal = false
+        composition.scrollView.isDirectionalLockEnabled = configuration.locksScrollDirection
         composition.textView.isScrollEnabled = false
         composition.textView.panGestureRecognizer.isEnabled = false
         composition.pageIndicator.isHidden = chromeHidden || !configuration.showsPageIndicator
@@ -122,8 +123,9 @@ final class ReaderTextPresentation {
             NSLayoutConstraint.activate([composition.scrollTopToSafeArea,
                 configuration.showsPageIndicator ? composition.scrollBottomToPageIndicator : composition.scrollBottomToSafeArea])
         }
-        composition.forwardChapterSwipe.isEnabled = configuration.allowsChapterSwipes
-        composition.backwardChapterSwipe.isEnabled = configuration.allowsChapterSwipes
+        // The sideways pan recognizer owns the chapter swipe: a UISwipe recognizer starves behind the scroll view's pan.
+        composition.forwardChapterSwipe.isEnabled = false
+        composition.backwardChapterSwipe.isEnabled = false
         lastPaginatedViewportSize = .zero
         lastScrollingViewportSize = .zero
     }

@@ -243,6 +243,7 @@
 "theme.black" = "Negro";
 "theme.custom" = "Personalizado";
 "layout.scrolling" = "Desplazamiento";
+"layout.chapterScrolling" = "Desplazamiento por capítulo";
 "layout.paginated" = "Paginado";
 "pageTurn.flip" = "Voltear";
 "pageTurn.slide" = "Deslizar";
