@@ -461,7 +461,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get existingTags => 'Etiquetas existentes';
 
   @override
-  String get allFilter => 'Todas';
+  String get allFilter => 'Todos los libros';
 
   @override
   String get searchLibrary => 'Buscar en la biblioteca';

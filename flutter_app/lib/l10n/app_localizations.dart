@@ -919,7 +919,7 @@ abstract class AppLocalizations {
   /// No description provided for @allFilter.
   ///
   /// In en, this message translates to:
-  /// **'All'**
+  /// **'All books'**
   String get allFilter;
 
   /// No description provided for @searchLibrary.
