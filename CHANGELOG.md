@@ -1,9 +1,27 @@
 # Changelog
 
+## [0.28.0] — 2026-12-04
+
+### Bug Fixes
+
+- Silence trim defaults to off in Rust and every client (#2314) ([4ac9310](https://github.com/pietro1704/Epub-to-Mp3/commit/4ac9310ff76d99df782a2cf7a311bfbb77c0c233))
+- Rust stall detection replaces the 3600 s conversion watchdog; never cancel (#2317) ([aaee746](https://github.com/pietro1704/Epub-to-Mp3/commit/aaee7464b4c1acbe976057ba9d11336f04a815e5))
+
+### Chores
+
+- Bump version to 0.28.0 ([46d1949](https://github.com/pietro1704/Epub-to-Mp3/commit/46d194997b2fa8a79e1104801cbc8bcc07338da5))
+- Rust 1.100.1 and Node 26.14.0 (#2316) ([e18b704](https://github.com/pietro1704/Epub-to-Mp3/commit/e18b70405caa0dbfd2df08fe0018c19ef23ace51))
+
+### Features
+
+- Remove Android-only extras the iPhone lacks (PARITY-ANDROID-EXTRAS) (#2318) ([977570d](https://github.com/pietro1704/Epub-to-Mp3/commit/977570d930e3c73b84201e822be0904342cfb543))
+
 ## [0.27.0] — 2026-12-04
 
 ### Bug Fixes
 
+- Never cancel a background conversion without the user's consent (#2296) ([32aba53](https://github.com/pietro1704/Epub-to-Mp3/commit/32aba5375b274f603878d99a37eefcd32c5905c9))
+- Keep the first short word of a piece (na, no, da were dropped) (#2301) ([9361589](https://github.com/pietro1704/Epub-to-Mp3/commit/936158910d191d6418310401ce8990ce18ed5ad5))
 - The Models root follows the iPhone order (#2305) ([411fab6](https://github.com/pietro1704/Epub-to-Mp3/commit/411fab64ed433227b4a8b077bacb8e5b4b464d11))
 - The empty reader explains how to start, like the iPhone (#2306) ([2106a80](https://github.com/pietro1704/Epub-to-Mp3/commit/2106a80ced2e8a455f81af518fb746b5d415908e))
 - Chapter scroll turns pages by edge tap and side swipe (#2295) ([ec30d60](https://github.com/pietro1704/Epub-to-Mp3/commit/ec30d6085ba854c228dacc1bc29aebd2271e6cfd))
@@ -18,10 +36,13 @@
 
 ### Chores
 
-- Bump version to 0.27.0 ([e4de53a](https://github.com/pietro1704/Epub-to-Mp3/commit/e4de53a6bef14e52d65a62f8fcd7ff01c52b7001))
+- V0.27.0 (#2313) ([8f81fff](https://github.com/pietro1704/Epub-to-Mp3/commit/8f81fffd988387eac74a16ea92317fa6c80bff59))
 
 ### Features
 
+- Dart/JNI binding of the shared continuous-scroll model (#2312) ([36198d5](https://github.com/pietro1704/Epub-to-Mp3/commit/36198d5459950c9e86bdbc421d696b865b02e719))
+- Narration follow crosses chapter boundaries in whole-book scroll (iOS) (#2310) ([d4eff37](https://github.com/pietro1704/Epub-to-Mp3/commit/d4eff37fac4e5b46e25e4a4f9884d672bf23f113))
+- Continuous whole-book scroll on macOS (#2311) ([ddacdab](https://github.com/pietro1704/Epub-to-Mp3/commit/ddacdabf60b78bc786cf90865388f6a6d6510c70))
 - Continuous whole-book scroll on iOS (#2308) ([ef75c3b](https://github.com/pietro1704/Epub-to-Mp3/commit/ef75c3b613ae105ec18bc1e7b76341d2e713a631))
 - Per-chapter scroll layout with edge-tap screens and chapter swipes (#2309) ([46b64df](https://github.com/pietro1704/Epub-to-Mp3/commit/46b64df67d14c441e89f46297f641a69540da0be))
 - Shared continuous-scroll model in converter-core (#2299) ([3fb6ba8](https://github.com/pietro1704/Epub-to-Mp3/commit/3fb6ba85bbf963e02c97b23907947bf7a710344b))
