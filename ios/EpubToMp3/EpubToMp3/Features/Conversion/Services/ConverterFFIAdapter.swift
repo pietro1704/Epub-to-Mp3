@@ -27,6 +27,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
     private var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
     /// `converter_set_background_cpu_limit_v1`: absent in older libraries (then pacing is simply unavailable).
@@ -115,6 +116,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         pdfReadingMap = symbol("converter_pdf_reading_map_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         chapterDownloads = symbol("converter_chapter_downloads_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        readerScrollPlan = symbol("converter_reader_scroll_plan_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
@@ -444,6 +447,9 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
     /// Where each PDF page sits in the narration, as the JSON of `converter_pdf_reading_map_json_v1`.
     func pdfReadingMapJSON(request: Data) throws -> Data { try callJSON(pdfReadingMap, request: request) }
+
+    /// Continuous-scroll window/position model, as the JSON of `converter_reader_scroll_plan_json_v1`.
+    func readerScrollPlanJSON(request: Data) throws -> Data { try callJSON(readerScrollPlan, request: request) }
 
     /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
     func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }

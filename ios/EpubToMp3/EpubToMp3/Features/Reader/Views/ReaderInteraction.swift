@@ -60,12 +60,14 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        textPresentation.settleContinuousScroll()
         textPresentation.updatePageIndicator()
         readingPosition.persistReadingProgress()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate {
+            textPresentation.settleContinuousScroll()
             textPresentation.updatePageIndicator()
             readingPosition.persistReadingProgress()
         }
@@ -236,6 +238,7 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         defer { onViewportChange?() }
+        textPresentation.continuousScrollDidScroll()
         readingPosition.playback.publish(facts: .init(chromeHidden: textPresentation.chromeHidden,
             isPaginated: textPresentation.isPaginatedMode, isLoading: isLoadingContent(), layoutResult: textPresentation.paginatedLayoutResult),
             isViewportTransitioning: readingPosition.isViewportTransitioning)
