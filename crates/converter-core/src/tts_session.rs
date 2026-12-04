@@ -384,10 +384,39 @@ pub fn request_cache_material(
         crate::speech_silence::profile(preferences.silence_trim),
         source,
         language,
-        preferences,
+        PreferenceIdentity::new(preferences),
         identities,
     ))
     .map_err(|error| TtsFailure::new(FailureKind::InvalidSelection, error.to_string()))
+}
+
+/// The preferences as they appear in request cache material. The wire format omits the
+/// *current* default silence level, which changed from `light` to `off` on 2026-12-03; the
+/// cache identity must not follow that, or every cached chapter of an unchanged level would be
+/// discarded. It keeps the historical shape instead: `light` is absent and every other level,
+/// `off` included, is written explicitly. Levels still produce different keys, because each
+/// level also contributes its own processing profile to the material.
+#[derive(Serialize)]
+struct PreferenceIdentity {
+    #[serde(flatten)]
+    preferences: crate::tts_preferences::TtsPreferences,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    silence_trim: Option<crate::tts_preferences::SilenceTrim>,
+}
+
+impl PreferenceIdentity {
+    fn new(preferences: &crate::tts_preferences::TtsPreferences) -> Self {
+        use crate::tts_preferences::SilenceTrim;
+        let level = preferences.silence_trim;
+        Self {
+            preferences: crate::tts_preferences::TtsPreferences {
+                // The wire default is skipped, so the level is written only below.
+                silence_trim: SilenceTrim::default(),
+                ..preferences.clone()
+            },
+            silence_trim: (level != SilenceTrim::Light).then_some(level),
+        }
+    }
 }
 
 #[cfg(test)]

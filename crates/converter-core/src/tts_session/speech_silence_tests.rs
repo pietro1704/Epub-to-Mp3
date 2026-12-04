@@ -98,6 +98,30 @@ fn processing_profile_invalidates_both_segment_and_chapter_cache_keys() {
     assert!(chapter.contains(crate::speech_silence::PROFILE));
 }
 
+/// Changing the default level must not rewrite the request identity of any level: `light`
+/// keeps its historical absent field and `off` keeps its explicit one, so chapters cached at
+/// an unchanged level stay valid while different levels still get different keys.
+#[test]
+fn request_cache_material_keeps_the_historical_shape_of_every_level() {
+    use crate::tts_preferences::SilenceTrim::{Light, Medium, Off, Strong};
+    let material = |silence_trim| {
+        let preferences = crate::tts_preferences::TtsPreferences {
+            silence_trim,
+            ..Default::default()
+        };
+        request_cache_material("book", Some("pt-BR"), &preferences, &[]).unwrap()
+    };
+    assert!(!material(Light).contains("\"silence_trim\""));
+    for (level, name) in [(Off, "off"), (Medium, "medium"), (Strong, "strong")] {
+        assert!(material(level).contains(&format!(",\"silence_trim\":\"{name}\"}}")));
+    }
+    let keys: std::collections::BTreeSet<_> = [Off, Light, Medium, Strong]
+        .into_iter()
+        .map(material)
+        .collect();
+    assert_eq!(keys.len(), 4);
+}
+
 /// 0.5 s of speech-level tone, a gap of `gap_ms` of digital zero, 0.5 s of tone again.
 fn gap_duration(level: crate::tts_preferences::SilenceTrim, gap_ms: usize) -> f64 {
     let rate = 24_000;
