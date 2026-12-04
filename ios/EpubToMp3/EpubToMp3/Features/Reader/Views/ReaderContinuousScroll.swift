@@ -124,6 +124,28 @@ final class ReaderContinuousScroll {
         return true
     }
 
+    /// Whether the spoken character of a mounted neighbour is already on screen, decided by the shared
+    /// follow rule. nil when `chapter` is not a mounted neighbour (the active chapter has its own check),
+    /// so the caller keeps its existing behaviour. `false` means the reader should move to the narration.
+    func neighbourSpokenLineIsVisible(chapter: Int, characterOffset offsetIn: (String) -> Int,
+                                      userScrolledRecently: Bool = false) -> Bool? {
+        guard let active = activeChapter, chapter != active, let view = siblings[chapter], let window,
+              window.contains(chapter), let origin = origin(of: active, in: window),
+              view.textStorage.length > 0 else { return nil }
+        let characterOffset = min(max(offsetIn(view.text), 0), view.textStorage.length - 1)
+        let manager = view.layoutManager
+        let line: CGFloat
+        let glyph = manager.glyphIndexForCharacter(at: characterOffset)
+        line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + view.textContainerInset.top
+        let action = try? planner.follow(
+            chapterCount: chapterCount(), window: window, heights: heightsArray(), estimate: estimate,
+            viewport: Double(scrollView.bounds.height),
+            windowOffset: origin + Double(scrollView.contentOffset.y),
+            playing: .init(chapter: chapter, offset: Double(line)), userScrolledRecently: userScrolledRecently)
+        guard let action else { return nil }
+        return action == .hold
+    }
+
     // MARK: Window
 
     private var estimate: Double { max(Double(scrollView.bounds.height) * 3, 1500) }

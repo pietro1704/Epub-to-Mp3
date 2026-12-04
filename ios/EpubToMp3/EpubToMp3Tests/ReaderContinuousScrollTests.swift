@@ -46,6 +46,30 @@ final class ReaderContinuousScrollTests: XCTestCase {
         return Rig(scrollView: scrollView, textView: textView, controller: controller, activations: activations)
     }
 
+    func testFollowHoldsForANeighbourLineAlreadyOnScreenAndMovesForOneFarAway() {
+        let rig = makeRig()
+        rig.scrollView.contentOffset = CGPoint(x: 0, y: 700)
+        // The start of the next chapter sits just below the active chapter: inside the 480 pt viewport.
+        XCTAssertEqual(rig.controller.neighbourSpokenLineIsVisible(chapter: 3, characterOffset: { _ in 0 }), true)
+        // A line deep in that chapter is far below the viewport: the reader must move.
+        XCTAssertEqual(rig.controller.neighbourSpokenLineIsVisible(chapter: 3, characterOffset: { $0.count - 10 }), false)
+        // A line already scrolled past above the viewport also needs a move.
+        rig.scrollView.contentOffset = CGPoint(x: 0, y: 300)
+        XCTAssertEqual(rig.controller.neighbourSpokenLineIsVisible(chapter: 1, characterOffset: { _ in 0 }), false)
+    }
+
+    func testFollowLeavesTheActiveAndUnmountedChaptersToTheExistingCheck() {
+        let rig = makeRig()
+        XCTAssertNil(rig.controller.neighbourSpokenLineIsVisible(chapter: 2, characterOffset: { _ in 0 }))
+        XCTAssertNil(rig.controller.neighbourSpokenLineIsVisible(chapter: 5, characterOffset: { _ in 0 }))
+    }
+
+    func testFollowHoldsWhileTheUserIsScrolling() {
+        let rig = makeRig()
+        XCTAssertEqual(rig.controller.neighbourSpokenLineIsVisible(
+            chapter: 3, characterOffset: { $0.count - 10 }, userScrolledRecently: true), true)
+    }
+
     func testMountsNeighboursAroundTheActiveChapterAndReservesTheirScrollRange() {
         let rig = makeRig()
         XCTAssertTrue(rig.controller.mountedChapters.contains(2))
