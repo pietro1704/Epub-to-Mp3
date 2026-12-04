@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Foreground service that keeps the process (and so the Rust conversion) alive while the app is in the
@@ -72,7 +73,10 @@ class ConversionForegroundService : Service() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val stalled = stalledLiveness.values.firstOrNull()
         val text = when {
+            // Rust reports a stall; the job keeps running and only the user may cancel it.
+            stalled != null -> getString(R.string.conversion_notification_stalled, ConversionLivenessJson.idleMinutes(stalled))
             progress == null -> getString(R.string.conversion_notification_preparing)
             progress.etaSeconds != null -> getString(
                 R.string.conversion_notification_percent_eta, progress.percent,
@@ -109,6 +113,15 @@ class ConversionForegroundService : Service() {
         /** Job output directories whose `conversion.log` feeds the notification. */
         @Volatile var outputRoots: Set<String> = emptySet()
         @Volatile var keepAliveTimedOut: (() -> Unit)? = null
+
+        /** Rust liveness JSON of each running job Rust reports as stalled, by output path. */
+        private val stalledLiveness = ConcurrentHashMap<String, String>()
+
+        /** Records the latest Rust liveness of [outputPath]; null when the job ends. Never cancels it. */
+        fun reportLiveness(outputPath: String, liveness: String?) {
+            if (liveness != null && ConversionLivenessJson.isStalled(liveness)) stalledLiveness[outputPath] = liveness
+            else stalledLiveness.remove(outputPath)
+        }
 
         fun start(context: Context) {
             context.applicationContext.startForegroundService(Intent(context.applicationContext, ConversionForegroundService::class.java))

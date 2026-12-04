@@ -7,4 +7,5 @@
     <string name="conversion_notification_preparing">Preparing...</string>
     <string name="conversion_notification_percent_eta">%1$d%% · about %2$d min left</string>
     <string name="conversion_notification_percent">%1$d%%</string>
+    <string name="conversion_notification_stalled">No progress for %1$d min · still converting</string>
 </resources>

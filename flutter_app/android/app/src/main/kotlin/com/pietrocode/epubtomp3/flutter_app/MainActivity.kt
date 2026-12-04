@@ -30,6 +30,8 @@ class MainActivity : AudioServiceActivity() {
     external fun nativePlatformSpeechCancelled(context: Long): Boolean
     external fun nativePrepareConversion(request: String)
     external fun nativeCancelConversion(request: String)
+    /** Rust liveness JSON of the conversion writing to [outputPath]; read-only, never cancels. */
+    external fun nativeConversionLiveness(outputPath: String, startedAtMs: Long): String?
 
     companion object {
         private const val CHANNEL = "epub_to_mp3/embedded_rust"
