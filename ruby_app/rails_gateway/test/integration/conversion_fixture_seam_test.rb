@@ -56,7 +56,7 @@ class ConversionFixtureSeamTest < ActionDispatch::IntegrationTest
       require File.expand_path("config/environment")
 
       abort "Expected production boot, got #{Rails.env}" unless Rails.env.production?
-      response = Rack::MockRequest.new(Rails.application).get("/")
+      response = Rack::MockRequest.new(Rails.application).get("/", "HTTP_HOST" => "localhost")
       abort "Expected HTTP 200, got #{response.status}" unless response.status == 200
       print response.body
     RUBY
