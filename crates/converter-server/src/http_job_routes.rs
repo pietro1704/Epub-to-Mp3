@@ -122,6 +122,7 @@ pub(super) async fn resume_job(
         return StatusCode::BAD_REQUEST.into_response();
     }
     let mut jobs = state.jobs.write().await;
+    let server_full = state.admission.is_full(&jobs);
     let Some(job) = jobs.get_mut(&id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -137,6 +138,9 @@ pub(super) async fn resume_job(
     }
     if job.worker_active || job.snapshot.state == JobPhase::Cancelling {
         return StatusCode::CONFLICT.into_response();
+    }
+    if server_full {
+        return state.admission.refusal();
     }
     let Ok(mut entries) = tokio::fs::read_dir(state.config.paths.job_inputs_dir.join(&id)).await
     else {

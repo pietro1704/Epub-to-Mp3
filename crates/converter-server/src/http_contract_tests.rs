@@ -104,6 +104,7 @@ impl TestRoot {
             jobs: Arc::new(RwLock::new(HashMap::new())),
             model_installs: Default::default(),
             model_installer: refusing_installer(),
+            admission: Default::default(),
         }
     }
 }
@@ -113,6 +114,8 @@ impl Drop for TestRoot {
     }
 }
 
+#[path = "http_admission_contract_tests.rs"]
+mod admission;
 #[path = "http_configuration_contract_tests.rs"]
 mod configuration;
 #[path = "http_job_creation_contract_tests.rs"]
@@ -123,5 +126,7 @@ mod lifecycle;
 mod outputs;
 #[path = "http_progress_contract_tests.rs"]
 mod progress;
+#[path = "http_request_guard_contract_tests.rs"]
+mod request_guard;
 #[path = "http_upload_contract_tests.rs"]
 mod upload;

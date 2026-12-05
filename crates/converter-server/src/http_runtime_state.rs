@@ -20,6 +20,7 @@ pub(super) struct AppState {
     /// Serializes model installations within this process.
     pub(super) model_installs: Arc<tokio::sync::Mutex<()>>,
     pub(super) model_installer: ModelInstaller,
+    pub(super) admission: super::http_job_admission::JobAdmission,
 }
 
 pub(super) type ModelInstall = Pin<Box<dyn Future<Output = Result<(), ModelStoreError>> + Send>>;
