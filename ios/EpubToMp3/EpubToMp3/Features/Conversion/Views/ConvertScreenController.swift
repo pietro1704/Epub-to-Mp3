@@ -12,6 +12,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case flags
         case result
         case action
+        case queue
     }
 
     private let miniPlayerClearance = MiniPlayerScrollClearance()
@@ -20,10 +21,13 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     private let player: AudioPlayer
     private let playbackClock: PlaybackClock
     private let preselectedFileURL: URL?
-    private let preselectedBookID: String?
+    /// The library book the form holds, so a finished conversion is linked to it.
+    private var currentBookID: String?
+    private let queue: ConversionQueueStore
+    /// The queue entry whose conversion is running now.
+    private var queueEntryID: String?
     private let viewModel: ConvertViewModel
     private var submissionObserver: AnyCancellable?
-    private var startedWholeBookConversion = false
     private var delivery = ConvertDeliveryState()
     private weak var exportPicker: UIDocumentPickerViewController?
     private var exportStaging: URL?
@@ -39,14 +43,16 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         playbackClock: PlaybackClock,
         preselectedFileURL: URL? = nil,
         preselectedBookID: String? = nil,
-        viewModel: ConvertViewModel? = nil
+        viewModel: ConvertViewModel? = nil,
+        queue: ConversionQueueStore? = nil
     ) {
         self.settings = settings
         self.library = library
         self.player = player
         self.playbackClock = playbackClock
         self.preselectedFileURL = preselectedFileURL
-        self.preselectedBookID = preselectedBookID
+        self.currentBookID = preselectedBookID
+        self.queue = queue ?? ConversionQueueStore()
         self.viewModel = viewModel ?? ConvertViewModel()
         super.init(style: .insetGrouped)
         title = L10n.string("convert.title")
@@ -85,13 +91,17 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         if let preselectedFileURL {
             viewModel.selectedFile = preselectedFileURL
         }
+        queue.recover()
         tableView.register(IOSContentCell.self, forCellReuseIdentifier: "Cell")
         tableView.register(IOSInlineTextFieldCell.self, forCellReuseIdentifier: "TextField")
         tableView.register(IOSSwitchCell.self, forCellReuseIdentifier: "Switch")
         tableView.register(IOSContentCell.self, forCellReuseIdentifier: "SilenceTrim")
         submissionObserver = viewModel.session.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.reloadData() }
+            .sink { [weak self] _ in
+                self?.syncQueueProgress()
+                self?.reloadData()
+            }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -125,7 +135,9 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .result:
             return resultRows.count
         case .action:
-            return viewModel.isSubmitting ? 2 : 1
+            return viewModel.isSubmitting ? 3 : 2
+        case .queue:
+            return queue.rows.count
         }
     }
 
@@ -139,6 +151,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .result:
             return (viewModel.submittedJobId != nil || viewModel.error != nil) ? L10n.string("jobDetail.title") : nil
         case .action: return nil
+        case .queue: return queue.rows.isEmpty ? nil : L10n.string("convert.history")
         }
     }
 
@@ -161,11 +174,16 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             cell = resultCell(for: indexPath)
         case .action:
             cell = actionCell(for: indexPath)
+        case .queue:
+            cell = queueCell(for: indexPath)
         }
         switch section {
-        case .file, .engine, .chapters, .flags:
+        case .engine, .flags:
             cell.isUserInteractionEnabled = !viewModel.isSubmitting
-        case .result, .action:
+        case .file, .chapters:
+            // The next conversion can be prepared while one runs.
+            cell.isUserInteractionEnabled = true
+        case .result, .action, .queue:
             cell.isUserInteractionEnabled = true
         }
         return cell
@@ -174,7 +192,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         defer { tableView.deselectRow(at: indexPath, animated: true) }
         guard let section = Section(rawValue: indexPath.section) else { return }
-        if viewModel.isSubmitting, section != .action, section != .result { return }
+        if viewModel.isSubmitting, section != .action, section != .result, section != .file { return }
         switch section {
         case .file:
             if indexPath.row == 1 {
@@ -189,7 +207,13 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             case .completed, .delivery, .error: break
             }
         case .action:
-            if indexPath.row == 1 { viewModel.cancel() } else { submit() }
+            switch actionRow(at: indexPath.row) {
+            case .submit: submit()
+            case .addToQueue: addToQueue()
+            case .cancel: viewModel.cancel()
+            }
+        case .queue:
+            break
         case .engine where indexPath.row == 0:
             let alert = UIAlertController(title: L10n.string("settings.audioEngineChoice"), message: nil, preferredStyle: .actionSheet)
             alert.addAction(UIAlertAction(title: L10n.string("convert.usePreferences"), style: .default) { [weak self] _ in
@@ -400,11 +424,34 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         return cell
     }
 
+    private enum ActionRow { case submit, cancel, addToQueue }
+
+    private func actionRow(at row: Int) -> ActionRow {
+        switch (row, viewModel.isSubmitting) {
+        case (0, _): return .submit
+        case (1, true): return .cancel
+        default: return .addToQueue
+        }
+    }
+
     private func actionCell(for indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
         var content = cell.defaultContentConfiguration()
         cell.accessoryView = nil
-        if indexPath.row == 1 {
+        if actionRow(at: indexPath.row) == .addToQueue {
+            let enabled = viewModel.selectedFile != nil
+            content.text = L10n.string("convert.addToQueue")
+            content.image = UIImage(systemName: "text.badge.plus")
+            content.textProperties.color = enabled ? view.tintColor : .secondaryLabel
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = "convert.addToQueue"
+            cell.accessibilityLabel = content.text
+            cell.accessibilityHint = L10n.string("convert.addToQueueHint")
+            cell.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
+            cell.selectionStyle = enabled ? .default : .none
+            return cell
+        }
+        if actionRow(at: indexPath.row) == .cancel {
             let canCancel = viewModel.isSubmitting && viewModel.session.phase != .cancelling
             content.text = L10n.string("convert.cancel")
             content.textProperties.color = canCancel ? view.tintColor : .secondaryLabel
@@ -437,6 +484,46 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             ? L10n.string("convert.pickFileFirstHint") : L10n.string("convert.startConversionHint"))
         cell.selectionStyle = (viewModel.selectedFile == nil || viewModel.isSubmitting) ? .none : .default
         return cell
+    }
+
+    private func queueCell(for indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        cell.accessoryView = nil
+        cell.accessoryType = .none
+        cell.selectionStyle = .none
+        guard queue.rows.indices.contains(indexPath.row) else { return cell }
+        let entry = queue.rows[indexPath.row]
+        let isCurrent = entry.id == queue.summary.current
+        var content = cell.defaultContentConfiguration()
+        content.text = entry.title
+        content.textProperties.font = .preferredFont(forTextStyle: .body).bold(isCurrent)
+        content.secondaryText = ConversionQueuePresentation.detail(for: entry)
+        content.secondaryTextProperties.numberOfLines = 0
+        content.image = UIImage(systemName: ConversionQueuePresentation.symbol(for: entry.state))
+        content.imageProperties.tintColor = ConversionQueuePresentation.tint(for: entry.state)
+        cell.contentConfiguration = content
+        // The conversion running now stands out from the waiting ones and the history.
+        cell.backgroundColor = isCurrent ? view.tintColor.withAlphaComponent(0.12) : .secondarySystemGroupedBackground
+        cell.accessibilityIdentifier = isCurrent ? "convert.queue.current" : "convert.queue.entry"
+        cell.accessibilityLabel = entry.title
+        cell.accessibilityValue = ConversionQueuePresentation.detail(for: entry)
+        cell.accessibilityTraits = isCurrent ? [.staticText, .selected, .updatesFrequently] : .staticText
+        return cell
+    }
+
+    override func tableView(
+        _ tableView: UITableView,
+        trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
+    ) -> UISwipeActionsConfiguration? {
+        guard Section(rawValue: indexPath.section) == .queue, queue.rows.indices.contains(indexPath.row) else { return nil }
+        let entry = queue.rows[indexPath.row]
+        guard entry.state != .running else { return nil }
+        let remove = UIContextualAction(style: .destructive, title: L10n.string("convert.queue.remove")) { [weak self] _, _, done in
+            self?.queue.remove(entry.id)
+            self?.reloadData()
+            done(true)
+        }
+        return UISwipeActionsConfiguration(actions: [remove])
     }
 
     private func presentPicker() {
@@ -563,28 +650,102 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         viewModel.recoverySelection = nil
         viewModel.recoveryLanguage = nil
         viewModel.selectedFile = url
+        currentBookID = nil
         reloadData()
     }
 
-    func startWholeBookConversion() {
-        guard !startedWholeBookConversion else { return }
-        startedWholeBookConversion = true
+    var selectedFileForTesting: URL? { viewModel.selectedFile }
+    var isConvertingForTesting: Bool { viewModel.isSubmitting || queueEntryID != nil }
+
+    /// The library hands a book over: the form shows it ready to convert. Nothing starts.
+    func loadBook(file: URL, bookID: String) {
         loadViewIfNeeded()
+        viewModel.recoverySelection = nil
+        viewModel.recoveryLanguage = nil
+        viewModel.selectedFile = file
         viewModel.chapters = ""
-        submit()
+        currentBookID = bookID
+        reloadData()
+        tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: false)
+    }
+
+    /// The form's conversion waits behind the running one, or starts when nothing runs.
+    private func addToQueue() {
+        guard enqueueForm() else { return }
+        startNextIfIdle()
+        reloadData()
+    }
+
+    @discardableResult
+    private func enqueueForm() -> Bool {
+        guard let file = viewModel.selectedFile else { return false }
+        queue.add(
+            title: queueTitle(for: file),
+            source: file.path,
+            payload: ["chapters": viewModel.chapters, "bookID": currentBookID ?? ""]
+        )
+        return true
+    }
+
+    private func queueTitle(for file: URL) -> String {
+        if let id = currentBookID, let book = library.books.first(where: { $0.id == id }) {
+            return book.title
+        }
+        return file.deletingPathExtension().lastPathComponent
+    }
+
+    private func syncQueueProgress() {
+        guard let id = queueEntryID, let percent = viewModel.session.progress?.percent, percent.isFinite,
+              viewModel.session.phase == .converting else { return }
+        queue.progress(id, ratio: min(max(percent, 0), 100) / 100)
+    }
+
+    private func finishQueueEntry(_ id: String) {
+        let session = viewModel.session
+        switch session.phase {
+        case .completed:
+            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID) }
+            else { queue.fail(id, error: viewModel.error ?? "") }
+        case .cancelled:
+            queue.cancel(id)
+        default:
+            queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "")
+        }
+    }
+
+    /// Starts the first waiting conversion when none runs; the form shows what converts.
+    private func startNextIfIdle() {
+        guard queueEntryID == nil, !viewModel.isSubmitting,
+              let id = queue.summary.next, let entry = queue.entry(id) else { return }
+        queueEntryID = id
+        viewModel.recoverySelection = nil
+        viewModel.recoveryLanguage = nil
+        viewModel.selectedFile = URL(fileURLWithPath: entry.source)
+        viewModel.chapters = entry.payload?["chapters"] ?? ""
+        currentBookID = entry.payload?["bookID"].flatMap { $0.isEmpty ? nil : $0 }
+        queue.start(id)
+        run(entryID: id)
     }
 
     private func submit() {
-        guard viewModel.selectedFile != nil, !viewModel.isSubmitting else { return }
+        guard viewModel.selectedFile != nil, !viewModel.isSubmitting, queueEntryID == nil else { return }
+        guard enqueueForm() else { return }
+        startNextIfIdle()
+        reloadData()
+    }
+
+    private func run(entryID: String) {
         view.endEditing(true)
         Task { [weak self] in
             guard let self else { return }
             let converted = self.viewModel.selectedFile
+            let bookID = self.currentBookID
             await self.viewModel.submit(
                 player: self.player
             )
-            if let jobId = self.viewModel.submittedJobId,
-               let bookID = self.preselectedBookID {
+            self.finishQueueEntry(entryID)
+            self.queueEntryID = nil
+            if let jobId = self.viewModel.submittedJobId, let bookID {
                 self.library.recordConversion(jobId: jobId, for: bookID)
             }
             self.reloadData()
@@ -615,6 +776,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
                     self.submit()
                 }
             }
+            self.startNextIfIdle()
         }
     }
 
@@ -640,6 +802,23 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
 
     private func reloadData() {
         tableView.reloadData()
+    }
+}
+extension ConversionQueuePresentation {
+    static func tint(for state: ConversionQueueStore.State) -> UIColor {
+        switch state {
+        case .queued, .cancelled: return .secondaryLabel
+        case .running: return .tintColor
+        case .completed: return .systemGreen
+        case .failed: return .systemRed
+        }
+    }
+}
+
+private extension UIFont {
+    func bold(_ isBold: Bool) -> UIFont {
+        guard isBold, let descriptor = fontDescriptor.withSymbolicTraits(.traitBold) else { return self }
+        return UIFont(descriptor: descriptor, size: 0)
     }
 }
 #endif

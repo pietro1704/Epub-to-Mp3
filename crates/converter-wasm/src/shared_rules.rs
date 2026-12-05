@@ -6,6 +6,12 @@ fn js_error(error: serde_json::Error) -> JsValue {
     JsValue::from_str(&error.to_string())
 }
 
+/// `{state?,events:[..]}` in, `{entries,summary}` out.
+#[wasm_bindgen]
+pub fn conversion_queue_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::conversion_queue::conversion_queue_json(request_json).map_err(js_error)
+}
+
 #[wasm_bindgen]
 pub fn pdf_reading_map_json_v1(request_json: &str) -> Result<String, JsValue> {
     converter_core::pdf_reading_map_json(request_json).map_err(js_error)

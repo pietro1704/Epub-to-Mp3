@@ -148,21 +148,17 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         gridController.didMove(toParent: self)
     }
 
+    /// Hands a library book to the Conversion tab (file and book id).
+    var onConvertBook: ((URL, String) -> Void)?
+
     func downloadWholeBook(_ book: BookEntity) async {
         let requestID = UUID()
         downloadRequestID = requestID
         do {
             let file = try await library.openBookFileAsync(id: book.id)
-            guard downloadRequestID == requestID,
-                  let navigationController,
-                  navigationController.topViewController === self else { return }
-            let conversion = ConvertScreenController(
-                settings: settings, library: library, player: player,
-                playbackClock: player.playbackClock,
-                preselectedFileURL: file, preselectedBookID: book.id
-            )
-            navigationController.pushViewController(conversion, animated: true)
-            conversion.startWholeBookConversion()
+            guard downloadRequestID == requestID else { return }
+            // The Conversion tab shows the book ready to convert; nothing starts.
+            onConvertBook?(file, book.id)
         } catch {
             guard downloadRequestID == requestID else { return }
             presentMessage(title: L10n.string("convert.title"),

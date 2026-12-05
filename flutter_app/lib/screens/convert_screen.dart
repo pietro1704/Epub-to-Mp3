@@ -24,6 +24,7 @@ import 'active_voice_line.dart';
 import '../widgets/silence_trim_field.dart';
 
 import '../state/providers.dart';
+import '../state/conversion_queue.dart';
 import '../l10n/app_localizations.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../models/tts_preferences.dart';
@@ -149,17 +150,47 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final requested = ref.read(manualDownloadRequestProvider);
-      if (!mounted || requested == null) return;
-      ref.read(manualDownloadRequestProvider.notifier).state = null;
-      setState(() {
-        _filePath = requested;
-        _error = null;
-        _jobId = null;
-      });
-      _refreshSkippedPages();
-      _submit();
+      if (mounted) _takeRequestedBook(ref.read(manualDownloadRequestProvider));
     });
+  }
+
+  /// "Convert entire book" in the library puts the book in this form; the conversion starts
+  /// only when the person asks for it.
+  void _takeRequestedBook(String? requested) {
+    if (requested == null) return;
+    ref.read(manualDownloadRequestProvider.notifier).state = null;
+    setState(() {
+      _filePath = requested;
+      _error = null;
+      _jobId = null;
+    });
+    _refreshSkippedPages();
+  }
+
+  String _titleOf(String path) => path.split(RegExp(r'[\\/]')).last;
+
+  /// Runs the next waiting conversion once this one is over.
+  void _startNextQueued() {
+    if (!mounted || _submitting) return;
+    final queue = ref.read(conversionQueueProvider);
+    final next = queue.next;
+    final source = next == null ? null : queue.entry(next)?['source'] as String?;
+    if (next == null || source == null) return;
+    setState(() => _filePath = source);
+    _submit(entryId: next);
+  }
+
+  /// Starts at once when idle; otherwise waits behind the running conversion.
+  void _addToQueue() {
+    final path = _filePath;
+    if (path == null) return;
+    if (!_submitting) {
+      _submit();
+      return;
+    }
+    ref
+        .read(conversionQueueProvider.notifier)
+        .add('manual-${DateTime.now().microsecondsSinceEpoch}', _titleOf(path), path);
   }
 
   /// The Rust core appends its progress to `conversion.log` in the job directory (nested under
@@ -258,7 +289,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({String? entryId}) async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
     final startText = _startController.text.trim();
@@ -299,6 +330,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         .books
         .where((book) => book.filePath == path);
     final bookId = matchingBooks.isEmpty ? path : matchingBooks.first.id;
+    final queue = ref.read(conversionQueueProvider.notifier);
+    final queued = entryId ?? 'manual-${DateTime.now().microsecondsSinceEpoch}';
+    if (entryId == null) queue.add(queued, _titleOf(path), path);
+    queue.start(queued);
     setState(() {
       _submitting = true;
       _cancelling = false;
@@ -458,6 +493,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
           ),
         );
       }
+      queue.complete(queued, jobId);
       setState(() {
         _completedBookId = bookId;
         _completedPath = path;
@@ -467,6 +503,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         _submitting = false;
       });
     } catch (e) {
+      if (_cancelling) {
+        queue.cancel(queued);
+      } else {
+        queue.fail(queued, e.toString());
+      }
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       setState(() {
@@ -478,6 +519,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       _voicePoll?.cancel();
       _voiceSession.end();
       _activeNativeOutputPath = null;
+      if (mounted && !_cancelling) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _startNextQueued());
+      }
     }
   }
 
@@ -485,6 +529,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   Widget build(BuildContext context) {
     final jobId = _jobId;
     final t = AppLocalizations.of(context)!;
+    ref.listen<String?>(
+      manualDownloadRequestProvider,
+      (_, requested) => _takeRequestedBook(requested),
+    );
+    final queue = ref.watch(conversionQueueProvider);
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -586,13 +635,69 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             icon: const Icon(Icons.play_arrow),
             label: Text(t.convertStart),
           ),
+          OutlinedButton.icon(
+            key: const ValueKey('convert-add-to-queue'),
+            onPressed: _filePath == null ? null : _addToQueue,
+            icon: const Icon(Icons.playlist_add),
+            label: Text(t.convertAddToQueue),
+          ),
           if (_submitting)
             OutlinedButton(
               onPressed: _cancelling ? null : _cancel,
               child: Text(t.cancel),
             ),
+          if (queue.rows.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(t.convertHistory, style: Theme.of(context).textTheme.titleMedium),
+            for (final entry in queue.rows)
+              _QueueRow(
+                key: ValueKey('queue-${entry['id']}'),
+                entry: entry,
+                onRemove: entry['state'] == 'running'
+                    ? null
+                    : () => ref
+                          .read(conversionQueueProvider.notifier)
+                          .remove(entry['id'] as String),
+              ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// One row of the conversion history; the running conversion is highlighted.
+class _QueueRow extends StatelessWidget {
+  const _QueueRow({super.key, required this.entry, this.onRemove});
+
+  final Map<String, dynamic> entry;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final state = entry['state'] as String;
+    final (icon, label) = switch (state) {
+      'running' => (Icons.autorenew, t.convertQueueRunning),
+      'completed' => (Icons.check_circle_outline, t.convertQueueDone),
+      'failed' => (Icons.error_outline, t.convertQueueFailed),
+      'cancelled' => (Icons.cancel_outlined, t.convertQueueCancelled),
+      _ => (Icons.schedule, t.convertQueueWaiting),
+    };
+    return ListTile(
+      selected: state == 'running',
+      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(icon),
+      title: Text(entry['title'] as String, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(label),
+      trailing: onRemove == null
+          ? null
+          : IconButton(
+              tooltip: t.remove,
+              icon: const Icon(Icons.close),
+              onPressed: onRemove,
+            ),
     );
   }
 }

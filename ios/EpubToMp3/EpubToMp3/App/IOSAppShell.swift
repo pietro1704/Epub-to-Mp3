@@ -213,17 +213,30 @@ final class IOSAppShellController: UITabBarController {
 #endif
     }
 
+    /// Opens the Conversion tab with the book loaded in its form. Nothing starts.
+    func showConversion(of file: URL, bookID: String) {
+        guard let navigation = viewControllers?[IOSAppShellTab.convert.rawValue] as? UINavigationController,
+              let conversion = navigation.viewControllers.first as? ConvertScreenController else { return }
+        navigation.popToRootViewController(animated: false)
+        conversion.loadBook(file: file, bookID: bookID)
+        selectedIndex = IOSAppShellTab.convert.rawValue
+    }
+
     private func makeNavigationController(for tab: IOSAppShellTab) -> UINavigationController {
         let rootController: UIViewController
         switch tab {
         case .library:
-            rootController = LibraryScreenController(
+            let libraryController = LibraryScreenController(
                 library: library,
                 settings: settings,
                 player: player,
                 playerPresentation: playerPresentation,
                 bookmarkStore: bookmarkStore
             )
+            libraryController.onConvertBook = { [weak self] file, bookID in
+                self?.showConversion(of: file, bookID: bookID)
+            }
+            rootController = libraryController
         case .settings:
             rootController = SettingsScreenController(
                 settings: settings,

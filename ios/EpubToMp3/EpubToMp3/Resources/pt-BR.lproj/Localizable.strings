@@ -291,6 +291,13 @@
 "convert.chapterProgress" = "Capítulos: %d de %d";
 "convert.currentChapter" = "Convertendo o capítulo %d";
 "convert.cancel" = "Cancelar conversão";
+"convert.history" = "Histórico";
+"convert.addToQueue" = "Adicionar à fila";
+"convert.addToQueueHint" = "Toque duas vezes para converter este arquivo depois dos que já esperam.";
+"convert.queue.waiting" = "Aguardando";
+"convert.queue.running" = "Convertendo… %d%%";
+"convert.queue.failed" = "A conversão falhou";
+"convert.queue.remove" = "Remover";
 "convert.cancelling" = "Cancelando conversão…";
 "convert.cancelled" = "Conversão cancelada";
 "convert.completed" = "Conversão concluída";

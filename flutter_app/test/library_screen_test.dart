@@ -3,6 +3,8 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_app/screens/library_screen.dart';
+import 'package:flutter_app/screens/root_screen.dart';
+import 'package:flutter_app/state/conversion_queue.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +17,7 @@ Future<void> _pumpLibrary(
   WidgetTester tester, {
   Map<String, Object> prefsData = const {},
   Locale locale = const Locale('en'),
+  Widget home = const LibraryScreen(),
 }) async {
   SharedPreferences.setMockInitialValues(prefsData);
   final prefs = await SharedPreferences.getInstance();
@@ -25,7 +28,7 @@ Future<void> _pumpLibrary(
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const LibraryScreen(),
+        home: home,
       ),
     ),
   );
@@ -251,9 +254,13 @@ void main() {
     expect(find.text('Remove from library'), findsOneWidget);
   });
 
-  testWidgets('Download all pushes the converter and Back returns to Library', (
+  testWidgets('Download all prepares the book on the Convert tab', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final book = BookEntity(
       id: 'abc123',
       title: 'My EPUB',
@@ -264,21 +271,27 @@ void main() {
     await _pumpLibrary(
       tester,
       prefsData: {'library.books.v1': '[${book.encode()}]'},
+      home: const RootScreen(),
     );
     await tester.longPress(find.text('My EPUB'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Download all'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byType(ConvertScreen), findsOneWidget);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(ConvertScreen)),
+    await tester.pumpAndSettle();
+    final converter = tester.element(find.byType(ConvertScreen));
+    final container = ProviderScope.containerOf(converter);
+    expect(container.read(appDestinationProvider), AppDestination.conversion);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
     );
-    expect(container.read(appDestinationProvider), AppDestination.library);
+    expect(find.text('my.epub'), findsOneWidget);
+    expect(container.read(manualDownloadRequestProvider), isNull);
+    expect(container.read(conversionQueueProvider).rows, isEmpty);
+    expect(Navigator.of(converter).canPop(), isFalse);
 
-    await tester.pageBack();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.byType(NavigationDestination).first);
+    await tester.pumpAndSettle();
+    expect(container.read(appDestinationProvider), AppDestination.library);
     expect(find.byType(ConvertScreen), findsNothing);
     expect(find.text('My EPUB'), findsOneWidget);
   });

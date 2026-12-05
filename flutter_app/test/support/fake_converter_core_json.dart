@@ -40,6 +40,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       throw UnimplementedError('Only the real library applies download events');
 
   @override
+  Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>
+      throw UnimplementedError('Only the real library applies queue events');
+
+  @override
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
     final chapters = (request['chapters'] as List).cast<Map>();
     final texts = (request['pageTexts'] as List).cast<String>();

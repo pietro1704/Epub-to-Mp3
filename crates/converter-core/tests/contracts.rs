@@ -18,6 +18,12 @@ fn run(operation: &str, input: &Value) -> Value {
             }
             json!({"chapters": board.chapters, "summary": board.summary()})
         }
+        "conversionQueue" => {
+            let output =
+                converter_core::conversion_queue::conversion_queue_json(&input.to_string())
+                    .unwrap();
+            serde_json::from_str(&output).unwrap()
+        }
         "playbackClock" => {
             let times = input["times"].as_array().unwrap().iter();
             let seconds: Vec<f64> = times

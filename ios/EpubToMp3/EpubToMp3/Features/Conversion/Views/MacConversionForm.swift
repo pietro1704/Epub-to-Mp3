@@ -17,6 +17,9 @@ final class MacConversionForm: NSView {
     let forceReprocess = NSButton(checkboxWithTitle: L10n.string("convert.forceReprocess"), target: nil, action: nil)
     let maxPerformance = NSButton(checkboxWithTitle: L10n.string("convert.maxPerformance"), target: nil, action: nil)
     let submit = NSButton()
+    let addToQueue = NSButton()
+    let queueTitle = NSTextField(labelWithString: L10n.string("convert.history"))
+    let queueList = NSTextField(wrappingLabelWithString: "")
     let cancel = NSButton()
     let status = NSTextField(wrappingLabelWithString: "")
     let failure = NSTextField(wrappingLabelWithString: "")
@@ -36,6 +39,11 @@ final class MacConversionForm: NSView {
         configure(pronunciation, key: "pronunciation.title", identifier: "convert.pronunciation")
         configure(submit, key: "convert.startConversion", identifier: "convert.submit")
         configure(cancel, key: "convert.cancel", identifier: "convert.cancel")
+        configure(addToQueue, key: "convert.addToQueue", identifier: "convert.addToQueue")
+        addToQueue.toolTip = L10n.string("convert.addToQueueHint")
+        queueTitle.font = .boldSystemFont(ofSize: 13)
+        queueList.setAccessibilityIdentifier("convert.queue")
+        queueList.setAccessibilityLabel(L10n.string("convert.history"))
         configure(revealResult, key: "convert.openResult", identifier: "convert.openResult")
         configure(addToLibrary, key: "convert.addToLibrary", identifier: "convert.addToLibrary")
         configure(exportAudio, key: "convert.export", identifier: "convert.export")
@@ -73,7 +81,7 @@ final class MacConversionForm: NSView {
         result.setAccessibilityIdentifier("convert.result")
         failure.textColor = .systemRed
         result.isSelectable = true
-        let actions = NSStackView(views: [submit, cancel])
+        let actions = NSStackView(views: [submit, addToQueue, cancel])
         actions.orientation = .horizontal
         actions.spacing = 12
         let stack = NSStackView(views: [header, fileLabel, pickFile, pronunciation,
@@ -83,12 +91,12 @@ final class MacConversionForm: NSView {
             field(L10n.string("convert.chapterRangeOptional"), chapters),
             field(L10n.string("silenceTrim.title"), silenceTrim), silenceTrimDescription,
             clearCache, forceReprocess, maxPerformance, actions, status, failure, result,
-            addToLibrary, exportAudio, delivery, revealResult])
+            queueTitle, queueList, addToLibrary, exportAudio, delivery, revealResult])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
         MacScrollableStack.install(stack, in: self)
-        for label in [header, fileLabel, silenceTrimDescription, status, failure, result, delivery] {
+        for label in [header, fileLabel, silenceTrimDescription, status, failure, result, queueList, delivery] {
             label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
     }

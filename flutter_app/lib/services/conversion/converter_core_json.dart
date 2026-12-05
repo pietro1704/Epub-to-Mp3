@@ -111,6 +111,9 @@ class ConverterCoreJson {
       _downloads = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_chapter_downloads_json_v1',
       ),
+      _queue = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_conversion_queue_json_v1',
+      ),
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -120,6 +123,7 @@ class ConverterCoreJson {
   final _JsonNative _readingMap;
   final _JsonNative _audioState;
   final _JsonNative _downloads;
+  final _JsonNative _queue;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -182,6 +186,10 @@ class ConverterCoreJson {
   /// The response of `converter_chapter_downloads_json_v1` for `{events: [...]}`.
   Map<String, dynamic> chapterDownloads(Map<String, dynamic> request) =>
       _callJson(_downloads, request, 'chapter download events');
+
+  /// The response of `converter_conversion_queue_json_v1` for `{state?, events: [...]}`.
+  Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>
+      _callJson(_queue, request, 'conversion queue events');
 
   Map<String, dynamic> _callJson(
     _JsonNative call,

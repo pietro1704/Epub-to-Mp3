@@ -24,6 +24,7 @@ CompactSliderTests
 ConversionActivityProgressTests
 ConversionBackgroundContinuationTests
 ConversionOptionsInteropTests
+ConversionQueueStoreTests
 ConversionSettingsAccessibilityTests
 DownloadManagerBackgroundTests
 EpubHeadingContentsTests

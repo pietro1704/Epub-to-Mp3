@@ -29,6 +29,7 @@ pub mod config;
 pub mod conversion_control;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_liveness;
+pub mod conversion_queue;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_selection;
 #[cfg(not(target_arch = "wasm32"))]

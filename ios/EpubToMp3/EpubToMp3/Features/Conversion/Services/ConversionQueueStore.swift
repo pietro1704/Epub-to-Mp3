@@ -1,0 +1,98 @@
+import Foundation
+
+/// The queue and history of the conversions started from the Conversion tab.
+/// Every rule (one conversion at a time, what runs next, what the history keeps,
+/// what a restart means) lives in Rust `converter-core`; this type persists the
+/// state it returns and renders it.
+@MainActor
+final class ConversionQueueStore {
+    enum State: String, Decodable { case queued, running, completed, failed, cancelled }
+
+    struct Entry: Decodable, Equatable {
+        let id: String
+        let title: String
+        let source: String
+        let payload: [String: String]?
+        let state: State
+        let progress: Double
+        let jobId: String?
+        let error: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case id, title, source, payload, state, progress, error
+            case jobId = "job_id"
+        }
+    }
+
+    struct Summary: Decodable, Equatable {
+        let current: String?
+        let next: String?
+        let queued: Int
+        let finished: Int
+        let order: [String]
+    }
+
+    private struct Response: Decodable {
+        let entries: [Entry]
+        let summary: Summary
+    }
+
+    typealias Reducer = (Data) throws -> Data
+
+    private let defaults: UserDefaults
+    private let key: String
+    private let reduce: Reducer
+    /// The entries exactly as Rust returned them, handed back on the next call.
+    private var rawEntries: [Any] = []
+    private(set) var entries: [Entry] = []
+    private(set) var summary = Summary(current: nil, next: nil, queued: 0, finished: 0, order: [])
+
+    init(
+        defaults: UserDefaults = .standard,
+        key: String = "conversionQueue.v1",
+        reduce: @escaping Reducer = { try ConverterFFIAdapter().conversionQueueJSON(request: $0) }
+    ) {
+        self.defaults = defaults
+        self.key = key
+        self.reduce = reduce
+        if let data = defaults.data(forKey: key),
+           let stored = try? JSONSerialization.jsonObject(with: data) as? [Any] {
+            rawEntries = stored
+        }
+        apply([], persist: false)
+    }
+
+    /// Entries in display order: the running one, the waiting ones, then the history.
+    var rows: [Entry] { summary.order.compactMap(entry(_:)) }
+
+    func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
+
+    func add(id: String = UUID().uuidString, title: String, source: String, payload: [String: String] = [:]) {
+        apply([["type": "add", "entry": ["id": id, "title": title, "source": source, "payload": payload]]])
+    }
+
+    func start(_ id: String) { apply([["type": "start", "id": id]]) }
+    func progress(_ id: String, ratio: Double) { apply([["type": "progress", "id": id, "ratio": ratio]], persist: false) }
+    func complete(_ id: String, jobID: String) { apply([["type": "complete", "id": id, "job_id": jobID]]) }
+    func fail(_ id: String, error: String) { apply([["type": "fail", "id": id, "error": error]]) }
+    func cancel(_ id: String) { apply([["type": "cancel", "id": id]]) }
+    func remove(_ id: String) { apply([["type": "remove", "id": id]]) }
+    func clearFinished() { apply([["type": "clear_finished"]]) }
+    /// Call once at launch: a conversion that was running did not finish.
+    func recover() { apply([["type": "recover"]]) }
+
+    private func apply(_ events: [[String: Any]], persist: Bool = true) {
+        let request: [String: Any] = ["state": ["entries": rawEntries], "events": events]
+        guard let body = try? JSONSerialization.data(withJSONObject: request),
+              let output = try? reduce(body),
+              let response = try? JSONDecoder().decode(Response.self, from: output),
+              let object = try? JSONSerialization.jsonObject(with: output) as? [String: Any],
+              let raw = object["entries"] as? [Any] else { return }
+        rawEntries = raw
+        entries = response.entries
+        summary = response.summary
+        if persist, let data = try? JSONSerialization.data(withJSONObject: raw) {
+            defaults.set(data, forKey: key)
+        }
+    }
+}

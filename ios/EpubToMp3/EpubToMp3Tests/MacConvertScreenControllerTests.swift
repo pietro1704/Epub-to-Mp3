@@ -82,6 +82,43 @@ final class MacConvertScreenControllerTests: XCTestCase {
         XCTAssertEqual(MacSidebarPresentation.Destination.convert.title, L10n.string("convert.title"))
     }
 
+    func testOpeningALibraryBookShowsItWithoutStartingAndWaitsBehindARunningConversion() async throws {
+        let fixture = try fixture()
+        var calls = 0
+        let model = ConvertViewModel(session: ManualConversionSession(executor: { _, jobID, _, _, _, _, _ in
+            calls += 1
+            return self.result(jobID: jobID, directory: fixture.directory)
+        }))
+        let queue = ConversionQueueStore(defaults: fixture.defaults)
+        let controller = MacConvertScreenController(settings: fixture.settings, library: fixture.library,
+                                                   viewModel: model, queue: queue)
+        _ = controller.view
+        await controller.openLibraryBook(fixture.book.id)
+        XCTAssertEqual(calls, 0, "Convert entire book only loads the book into the form")
+        XCTAssertEqual(controller.selectedBookID, fixture.book.id)
+        XCTAssertTrue(queue.rows.isEmpty)
+    }
+
+    func testAddToQueueRunsWhenIdleAndTheHistoryKeepsTheFinishedConversion() async throws {
+        let fixture = try fixture()
+        var calls = 0
+        let model = ConvertViewModel(session: ManualConversionSession(executor: { _, jobID, _, _, _, _, _ in
+            calls += 1
+            return self.result(jobID: jobID, directory: fixture.directory)
+        }))
+        let queue = ConversionQueueStore(defaults: fixture.defaults)
+        let controller = MacConvertScreenController(settings: fixture.settings, library: fixture.library,
+                                                   viewModel: model, queue: queue)
+        _ = controller.view
+        await controller.selectLibraryBook(fixture.book.id, startImmediately: false)
+        await controller.addToQueue()
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(queue.rows.map(\.state), [.completed])
+        XCTAssertEqual(queue.rows.first?.title, fixture.book.title)
+        XCTAssertFalse(controller.form.queueList.isHidden)
+        XCTAssertTrue(controller.form.queueList.stringValue.contains(fixture.book.title))
+    }
+
     func testPronunciationUsesSelectedContentIdentityAndManualFieldsReachSharedSession() async throws {
         let fixture = try fixture()
         var editedBook: String?
