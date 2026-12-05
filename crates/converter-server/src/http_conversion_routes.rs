@@ -2,8 +2,8 @@
 use super::http_input_paths::{safe_leaf, uploaded_file, uuid};
 use super::http_model_routes::install_serialized;
 use super::http_runtime_state::{
-    initial_job, persist_snapshot, AppState, ChapterProgress, CreateJob, Job, JobPhase,
-    JobSnapshot, OutputAsset, ProgressDelta, SseMessage,
+    initial_job, persist_snapshot, snapshot_path, AppState, ChapterProgress, CreateJob, Job,
+    JobPhase, JobSnapshot, OutputAsset, ProgressDelta, SseMessage,
 };
 use super::http_speech_selection::{conversion_request, SelectionPlan, SpeechSelection};
 use axum::extract::State;
@@ -44,6 +44,10 @@ pub(super) async fn create_job(
         Ok(plan) => plan,
         Err(error) => return error.into_response(),
     };
+    // Refuse before copying the input: a full server must not spend disk on it.
+    if state.admission.is_full(&*state.jobs.read().await) {
+        return state.admission.refusal();
+    }
     let Some(upload_id) = form.upload_id.as_deref() else {
         return (
             StatusCode::BAD_REQUEST,
@@ -89,7 +93,15 @@ pub(super) async fn create_job(
     };
     let (sender, _) = broadcast::channel(64);
     let cancellation = converter_core::piper::CancellationToken::default();
-    state.jobs.write().await.insert(
+    let mut jobs = state.jobs.write().await;
+    // Another request may have taken the last slot since the first check.
+    if state.admission.is_full(&jobs) {
+        drop(jobs);
+        let _ = tokio::fs::remove_dir_all(&job_input_dir).await;
+        let _ = std::fs::remove_file(snapshot_path(&state.config, &id));
+        return state.admission.refusal();
+    }
+    jobs.insert(
         id.clone(),
         Job {
             snapshot,
@@ -98,6 +110,7 @@ pub(super) async fn create_job(
             worker_active: true,
         },
     );
+    drop(jobs);
     let launch = Launch {
         plan,
         input: input_copy,
@@ -202,9 +215,12 @@ pub(super) fn start_worker(
     tokio::spawn(async move {
         let prepared = prepare_request(&state, launch, &sender).await;
         let jobs = state.jobs.clone();
+        // Waiting here leaves the job queued while other workers hold every slot.
+        let slot = state.admission.slots.clone().acquire_owned().await.ok();
         // A join failure means the blocking task panicked; its job state is
         // then whatever the worker last recorded.
         let _ = tokio::task::spawn_blocking(move || {
+            let _slot = slot;
             let outcome = prepared
                 .map_err(|detail| (JobPhase::Failed, detail))
                 .and_then(|request| {

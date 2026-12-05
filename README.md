@@ -282,6 +282,12 @@ Key settings `converter-server` auto-applies when `SPACE_ID` is set (the Rails S
 - `EDGE_MIN_CHARS_PER_SECOND=100`; timeout behavior is selected by the HF runtime profile
 - `COMPLETED_JOB_TTL_HOURS=48` (outputs survive overnight on `/data`)
 
+`converter-server` binds to loopback by default and has no token auth, so it defends itself against browser-driven abuse instead:
+- `Host` must be a loopback name or the configured bind address (421 otherwise, which stops DNS rebinding); extend with `CONVERTER_ALLOWED_HOSTS=name1,name2`. State-changing requests with a cross-site `Origin` get 403. A non-loopback bind prints a warning: put an authenticating proxy in front of it.
+- `CONVERTER_MAX_CONCURRENT_JOBS` (default 2) and `CONVERTER_MAX_QUEUED_JOBS` (default 8) bound running and queued jobs; beyond that new and resumed jobs get 429 with `Retry-After`.
+- Uploads are streamed to disk, limited to the supported book formats with a content-signature check (415 otherwise).
+- `/api/uploads/local` accepts loopback peers only, never behind a proxy, from `/tmp`, the working directory and `/Volumes`; add roots with `CONVERTER_LOCAL_UPLOAD_ROOTS` (PATH syntax). `$HOME` is no longer allowed by default.
+
 With a persistent mount, `/data/epub-to-mp3/` survives restarts of a `converter-server` deployment. The Rails interface needs no server state (see the ADR, section 3.7).
 
 ---

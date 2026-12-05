@@ -1,10 +1,12 @@
 //! HTTP compatibility entrypoint; Apple/Flutter/Web clients use embedded Rust.
 mod http_conversion_routes;
 mod http_input_paths;
+mod http_job_admission;
 mod http_job_routes;
 mod http_metadata_routes;
 mod http_model_routes;
 mod http_output_routes;
+mod http_request_guard;
 mod http_runtime_state;
 mod http_speech_selection;
 mod http_upload_routes;
@@ -19,19 +21,24 @@ use http_job_routes::{cancel, log, recent_jobs, resumable_jobs, resume_job, stat
 use http_metadata_routes::{contract, health, metadata};
 use http_model_routes::{catalog_installer, install_model, models};
 use http_output_routes::{chapters, fulltext, output};
+use http_request_guard::RequestGuard;
 use http_runtime_state::{load_snapshots, AppState};
-use http_upload_routes::{local_upload, upload};
+use http_upload_routes::{local_upload, upload, MAX_UPLOAD_BYTES};
 use std::ffi::OsStr;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-// Keep a concrete server-side ceiling above normal EPUB sizes while preventing unbounded request bodies.
-const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
 const API_CONTRACT_VERSION: &str = "1";
 
+/// The router with the loopback-only request guard.
+#[cfg(test)]
 fn app(config: AppConfig) -> Router {
+    app_with_guard(config, RequestGuard::loopback())
+}
+
+fn app_with_guard(config: AppConfig, guard: RequestGuard) -> Router {
     let recovered_jobs = load_snapshots(&config);
     Router::new()
         .route("/health", get(health))
@@ -61,7 +68,12 @@ fn app(config: AppConfig) -> Router {
             jobs: Arc::new(RwLock::new(recovered_jobs)),
             model_installs: Default::default(),
             model_installer: catalog_installer(),
+            admission: http_job_admission::JobAdmission::from_environment(),
         })
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::new(guard),
+            http_request_guard::enforce,
+        ))
 }
 fn server_bind_address(
     host: Option<&str>,
@@ -97,11 +109,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::fs::create_dir_all(&config.paths.uploads_dir).await?;
     tokio::fs::create_dir_all(&config.paths.job_inputs_dir).await?;
     tokio::fs::create_dir_all(&config.paths.output_dir).await?;
+    let guard = RequestGuard::for_bind(
+        address,
+        std::env::var(http_request_guard::ALLOWED_HOSTS_VARIABLE)
+            .ok()
+            .as_deref(),
+    );
+    if !address.ip().is_loopback() {
+        eprintln!(
+            "converter-server: {address} is not a loopback address and the server has no \
+             authentication. Put it behind an authenticating proxy and list the names clients \
+             use in {}.",
+            http_request_guard::ALLOWED_HOSTS_VARIABLE
+        );
+    }
     let listener = tokio::net::TcpListener::bind(address).await?;
     println!("converter-server listening on {address}");
     axum::serve(
         listener,
-        app(config).into_make_service_with_connect_info::<SocketAddr>(),
+        app_with_guard(config, guard).into_make_service_with_connect_info::<SocketAddr>(),
     )
     .await?;
     Ok(())
