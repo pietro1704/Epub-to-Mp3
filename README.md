@@ -277,6 +277,8 @@ Epub-to-Mp3/
 The Space runs the Rails web image via Docker. GitHub CI publishes a
 `scripts/hf_snapshot.rb` snapshot (`.hf-runtime` is `rails`) and HF rebuilds the image from the root `Dockerfile`.
 
+The Rails gateway enforces `config.hosts` in production: loopback names, `SPACE_HOST` and `RAILS_ALLOWED_HOSTS` (comma-separated, `.example.com` admits subdomains) only; `/up`, `/api/health` and `/health` are exempt. `force_ssl`/`assume_ssl` are on when `SPACE_HOST` is set (TLS ends at the Space proxy) and off for a local container; override with `RAILS_FORCE_SSL=1|0`.
+
 Key settings `converter-server` auto-applies when `SPACE_ID` is set (the Rails Space image does not run `converter-server`; they matter only where it is deployed):
 - `EDGE_MAX_CONCURRENCY=1`, `CHAPTER_PARALLEL_MAX=1` (shared CPU)
 - `EDGE_MIN_CHARS_PER_SECOND=100`; timeout behavior is selected by the HF runtime profile

@@ -21,6 +21,7 @@ Bundler.require(*Rails.groups)
 # Rack middleware is built once at boot, so it is required rather than autoloaded.
 require_relative "../lib/converter_runtime/file_server"
 require_relative "../lib/response_policy/immutable_assets"
+require_relative "../lib/deployment_policy/network_policy"
 
 module RailsGateway
   class Application < Rails::Application
@@ -30,7 +31,7 @@ module RailsGateway
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks converter_runtime response_policy])
+    config.autoload_lib(ignore: %w[assets tasks converter_runtime response_policy deployment_policy])
 
     # Configuration for the application, engines, and railties goes here.
     #
