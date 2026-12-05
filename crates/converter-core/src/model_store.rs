@@ -1,4 +1,5 @@
 //! Verified, atomic storage for downloadable TTS models.
+mod model_download;
 mod model_inspection;
 mod model_install_operation;
 mod model_installation;
@@ -35,6 +36,8 @@ pub enum ModelStoreError {
     MissingUrl,
     #[error("model download URL must use HTTPS")]
     InsecureUrl,
+    #[error("model download exceeds the expected size of {limit} bytes and was stopped")]
+    DownloadTooLarge { limit: u64 },
     #[error("model checksum is missing")]
     MissingChecksum,
     #[error("HTTP model download failed: {0}")]

@@ -1,9 +1,12 @@
 //! Model installation and installed-state verification share one transaction owner.
+use super::model_download::{
+    artifact_limit, download_client, download_verified, limit_for_declared_bytes,
+    UNLISTED_ARTIFACT_LIMIT,
+};
 use super::{InstalledModel, ModelArtifact, ModelManifest, ModelStoreError};
 use crate::model_catalog::TtsModelDescriptor;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use tokio::io::AsyncWriteExt;
 
 pub struct ModelStore {
     root: PathBuf,
@@ -14,7 +17,7 @@ impl ModelStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {
             root: root.into(),
-            client: reqwest::Client::new(),
+            client: download_client(),
         }
     }
 
@@ -61,19 +64,12 @@ impl ModelStore {
         tokio::fs::create_dir_all(&directory).await?;
         let temporary = directory.join("model.bin.part");
         let target = directory.join("model.bin");
-        let mut response = self.client.get(url).send().await?.error_for_status()?;
-        let mut file = tokio::fs::File::create(&temporary).await?;
-        let mut digest = Sha256::new();
-        while let Some(chunk) = response.chunk().await? {
-            digest.update(&chunk);
-            file.write_all(&chunk).await?;
-        }
-        file.flush().await?;
-        let actual = hex::encode(digest.finalize());
-        if actual != expected {
-            let _ = tokio::fs::remove_file(&temporary).await;
-            return Err(ModelStoreError::ChecksumMismatch { expected, actual });
-        }
+        let limit = if model.download_bytes > 0 {
+            limit_for_declared_bytes(model.download_bytes)
+        } else {
+            UNLISTED_ARTIFACT_LIMIT
+        };
+        let actual = download_verified(&self.client, url, &temporary, &expected, limit).await?;
         tokio::fs::rename(&temporary, &target).await?;
         tokio::fs::write(
             directory.join("metadata.json"),
@@ -131,23 +127,10 @@ impl ModelStore {
                 if !artifact.url.starts_with("https://") {
                     return Err(ModelStoreError::InsecureUrl);
                 }
-                let mut response = self
-                    .client
-                    .get(&artifact.url)
-                    .send()
-                    .await?
-                    .error_for_status()?;
-                let mut file = tokio::fs::File::create(&temporary).await?;
-                let mut digest = Sha256::new();
-                while let Some(chunk) = response.chunk().await? {
-                    digest.update(&chunk);
-                    file.write_all(&chunk).await?;
-                }
-                file.flush().await?;
-                let actual = hex::encode(digest.finalize());
-                if actual != expected {
-                    return Err(ModelStoreError::ChecksumMismatch { expected, actual });
-                }
+                let limit = artifact_limit(&manifest.model_id, &artifact.name);
+                let actual =
+                    download_verified(&self.client, &artifact.url, &temporary, &expected, limit)
+                        .await?;
                 tokio::fs::rename(&temporary, &destination).await?;
                 installed.push(InstalledModel {
                     id: manifest.model_id.clone(),
