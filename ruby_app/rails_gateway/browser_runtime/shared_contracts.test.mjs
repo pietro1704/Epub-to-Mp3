@@ -1,20 +1,10 @@
-// The shared contract cases of converter-core, through the real converter-wasm.
-// Build it with bin/build-runtime-wasm and point TTS_TEST_WASM_DIR at the output,
-// or run with CONVERTER_RUNTIME=built after bin/build-runtime (as CI does).
+// The shared contract cases of converter-core, through the real converter-wasm
+// (see converter_wasm_for_tests.mjs for how to provide it).
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
-import { join, resolve } from "node:path"
 import test from "node:test"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { loadTestWasm, withoutWasm } from "./converter_wasm_for_tests.mjs"
 
-function builtRuntimeWasm() {
-  if (process.env.CONVERTER_RUNTIME !== "built") return undefined
-  const gateway = new URL("../", import.meta.url)
-  const { runtime_id: runtimeId } = JSON.parse(readFileSync(new URL("config/runtime_manifest.json", gateway), "utf8"))
-  return fileURLToPath(new URL(`public/runtime/${runtimeId}/wasm/`, gateway))
-}
-
-const directory = process.env.TTS_TEST_WASM_DIR || builtRuntimeWasm()
 const contracts = new URL("../../../crates/converter-core/tests/contracts/", import.meta.url)
 
 function operations(wasm) {
@@ -40,10 +30,8 @@ function operations(wasm) {
   }
 }
 
-test("converter-wasm matches every contract case", { skip: !directory && "Provide a built converter-wasm directory" }, async () => {
-  const wasm = await import(pathToFileURL(resolve(directory, "converter_wasm.js")))
-  await wasm.default({ module_or_path: readFileSync(join(directory, "converter_wasm_bg.wasm")) })
-  const run = operations(wasm)
+test("converter-wasm matches every contract case", { skip: withoutWasm }, async () => {
+  const run = operations(await loadTestWasm())
   const files = readdirSync(contracts).filter((name) => name.endsWith(".json"))
   assert.ok(files.length > 0)
   for (const name of files) {

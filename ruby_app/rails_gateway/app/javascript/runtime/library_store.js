@@ -2,6 +2,14 @@
 // stored here; entries feed arrangeLibrary() for the iPhone-style sort and search.
 const KEY = "epub-to-mp3:library:v1"
 
+// Entries saved before 2026-12-06 kept one activityAt for re-adding, opening and playing. A re-add
+// is not a read, so it only keeps the book's place by its added date and never becomes a play date.
+function fromStored({ activityAt, ...book }) {
+  const entry = { tags: [], ...book }
+  if (Number.isFinite(activityAt) && activityAt > entry.addedAt && activityAt !== entry.lastOpenedAt) entry.addedAt = activityAt
+  return entry
+}
+
 export class LibraryStore {
   constructor(storage, now = Date.now) {
     this.storage = storage
@@ -15,8 +23,8 @@ export class LibraryStore {
     const metadata = { title, author, ...(fileName ? { fileName } : {}) }
     const existing = this.find(id)
     if (existing) {
-      // Adding a book again counts as recent activity, as re-importing does on the iPhone.
-      Object.assign(existing, metadata, { activityAt: this.now() })
+      // Adding a book again moves it first by its added date; it was not opened, so it gets no read date.
+      Object.assign(existing, metadata, { addedAt: this.now() })
       this.save()
       return { ...existing }
     }
@@ -26,8 +34,8 @@ export class LibraryStore {
     return { ...book }
   }
 
-  markOpened(id) { this.touch(id, book => { book.lastOpenedAt = this.now(); book.activityAt = book.lastOpenedAt }) }
-  markPlayed(id) { this.touch(id, book => { book.activityAt = this.now() }) }
+  markOpened(id) { this.touch(id, book => { book.lastOpenedAt = this.now() }) }
+  markPlayed(id) { this.touch(id, book => { book.lastPlayedAt = this.now() }) }
 
   setTags(id, tags) {
     this.touch(id, book => { book.tags = [ ...new Set(tags.map(tag => String(tag).trim()).filter(Boolean)) ] })
@@ -50,7 +58,7 @@ export class LibraryStore {
   load() {
     try {
       const parsed = JSON.parse(this.storage?.getItem(KEY) ?? "[]")
-      return Array.isArray(parsed) ? parsed.filter(book => book && typeof book.id === "string").map(book => ({ tags: [], ...book })) : []
+      return Array.isArray(parsed) ? parsed.filter(book => book && typeof book.id === "string").map(fromStored) : []
     } catch { return [] }
   }
 
