@@ -15,7 +15,8 @@ export class LibraryStore {
     const metadata = { title, author, ...(fileName ? { fileName } : {}) }
     const existing = this.find(id)
     if (existing) {
-      Object.assign(existing, metadata)
+      // Adding a book again counts as recent activity, as re-importing does on the iPhone.
+      Object.assign(existing, metadata, { activityAt: this.now() })
       this.save()
       return { ...existing }
     }

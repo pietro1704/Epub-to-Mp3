@@ -122,22 +122,21 @@ DateTime? bookActivityAt(BookEntity book) {
   return opened.isAfter(played) ? opened : played;
 }
 
-/// Orders the library by last activity: a book moves to the first place the
-/// moment it is opened (to read or to listen) or played; books never opened or
-/// played follow, newest added first.
+/// The latest of added, opened and played; mirrors `converter_core::library_order`.
+DateTime bookRecencyAt(BookEntity book) {
+  final activity = bookActivityAt(book);
+  return activity != null && activity.isAfter(book.addedAt)
+      ? activity
+      : book.addedAt;
+}
+
+/// Orders the library by recency: a book moves to the first place the moment
+/// it is added, opened (to read or to listen) or played. Ties keep the newest
+/// added first.
 List<BookEntity> sortBooksByRecentPlayback(List<BookEntity> books) =>
     List.of(books)..sort((a, b) {
-      final aActivity = bookActivityAt(a);
-      final bActivity = bookActivityAt(b);
-      if (aActivity != null && bActivity != null) {
-        final byActivity = bActivity.compareTo(aActivity);
-        if (byActivity != 0) return byActivity;
-      } else if (aActivity != null) {
-        return -1;
-      } else if (bActivity != null) {
-        return 1;
-      }
-      return b.addedAt.compareTo(a.addedAt);
+      final byRecency = bookRecencyAt(b).compareTo(bookRecencyAt(a));
+      return byRecency != 0 ? byRecency : b.addedAt.compareTo(a.addedAt);
     });
 
 /// Records playback recency for the book whose audio is audible.

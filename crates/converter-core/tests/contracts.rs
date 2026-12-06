@@ -24,6 +24,11 @@ fn run(operation: &str, input: &Value) -> Value {
                     .unwrap();
             serde_json::from_str(&output).unwrap()
         }
+        "libraryRecentOrder" => {
+            let output =
+                converter_core::library_order::recent_order_json(&input.to_string()).unwrap();
+            serde_json::from_str(&output).unwrap()
+        }
         "playbackClock" => {
             let times = input["times"].as_array().unwrap().iter();
             let seconds: Vec<f64> = times
