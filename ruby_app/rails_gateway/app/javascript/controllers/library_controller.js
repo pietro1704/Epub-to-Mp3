@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
-import { SORTS, arrangeLibrary } from "runtime/library_view"
+import { SORTS, arrangeLibrary, wasmRecentOrder } from "runtime/library_view"
+import { loadConverterRuntime } from "runtime/converter_runtime"
 import { libraryWorkspace } from "runtime/library_workspace"
 import { openLibraryBook } from "runtime/library_open"
 import { syncQueueToLibrary } from "runtime/library_sync"
@@ -13,8 +14,11 @@ export default class extends Controller {
   async connect() {
     this.sortTarget.replaceChildren(...SORTS.map(sort => new Option(this.element.dataset[`sort${sort[0].toUpperCase()}${sort.slice(1)}`] ?? sort, sort)))
     this.conversionState = null
+    // The recent order is converter-core's; the wasm bindings load asynchronously (once per page).
+    const runtime = loadConverterRuntime().then(wasmRecentOrder).catch(() => undefined)
     try {
       this.workspace = await libraryWorkspace()
+      this.recentOrder = await runtime
     } catch (error) {
       this.errorTarget.textContent = error.message
       this.errorTarget.hidden = false
@@ -68,7 +72,7 @@ export default class extends Controller {
     )
     const allBooks = this.workspace.library.list()
     const tag = this.renderTags(allBooks)
-    const books = arrangeLibrary(allBooks, { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value, tag })
+    const books = arrangeLibrary(allBooks, { sort: this.sortTarget.value || "lastPlayed", query: this.searchTarget.value, tag, recentOrder: this.recentOrder })
     this.emptyTarget.hidden = books.length > 0
     this.emptyLibraryTarget.hidden = allBooks.length > 0
     this.noResultsTarget.hidden = allBooks.length === 0
