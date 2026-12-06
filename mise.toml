@@ -37,8 +37,8 @@ APPLE_DERIVED_DATA_PATH = "{% if os() == 'macos' %}{{ exec(command='ruby scripts
 # sccache is opt-in by presence: install it per host (`mise use -g sccache@latest`); where it is
 # absent both values are empty and nothing changes. EPUB2MP3_SCCACHE=0 disables it for one command.
 # The cap is 10G on macOS and 20G elsewhere. It is never a project tool, so CI keeps compiling plainly.
-RUSTC_WRAPPER = "{{ exec(command='ruby scripts/rust_cache_env.rb wrapper') }}"
-SCCACHE_CACHE_SIZE = "{{ exec(command='ruby scripts/rust_cache_env.rb size') }}"
+RUSTC_WRAPPER = "{{ exec(command='sh scripts/rust_cache_env.sh wrapper') }}"
+SCCACHE_CACHE_SIZE = "{{ exec(command='sh scripts/rust_cache_env.sh size') }}"
 SCCACHE_IDLE_TIMEOUT = "600"
 
 [tasks."worktree:add"]
