@@ -111,6 +111,12 @@ impl piper::PiperRuntime for UnavailablePiperRuntime {
 #[no_mangle]
 pub extern "C" fn piper_runtime_register_embedded() {
     ffi_guard("piper_runtime_register_embedded", (), || {
+        // Every host (Apple, Flutter, Android, CLI, server) loads Piper with Rust's one profile.
+        let profile = converter_core::synthesis_performance::SynthesisPerformanceProfile::current();
+        piper_runtime::configure_session_performance(
+            profile.onnx_intra_op_threads.explicit_count(),
+            converter_core::synthesis_performance::apply_to_current_thread,
+        );
         piper::register_runtime(Arc::new(EmbeddedPiperRuntime));
     })
 }

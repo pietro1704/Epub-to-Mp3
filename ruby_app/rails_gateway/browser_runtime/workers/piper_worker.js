@@ -12,13 +12,16 @@ const port = /** @type {any} */ (self)
 port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
   try {
     if (data.version !== 2) throw new Error("Unsupported synthesis contract")
+    await initConverter()
     const key = JSON.stringify([ data.modelId, data.modelRevision ])
     if (prepared?.key !== key) {
+      if (typeof converter.synthesis_onnx_threads_v1 !== "function") throw new Error("The embedded converter does not support the synthesis profile")
+      // Rust's one performance profile: every core once the page is cross-origin isolated.
+      const threads = converter.synthesis_onnx_threads_v1(navigator.hardwareConcurrency || 1, self.crossOriginIsolated === true)
       const previous = prepared
-      prepared = { key, runtime: await PiperRuntime.prepare(data.modelId, data.modelRevision) }
+      prepared = { key, runtime: await PiperRuntime.prepare(data.modelId, data.modelRevision, threads) }
       await previous?.runtime.dispose()
     }
-    await initConverter()
     if (typeof converter.piper_phonemizer_text_v1 !== "function") throw new Error("The embedded converter does not support phonemizer text")
     if (typeof converter.piper_lead_space_ids_json_v1 !== "function") throw new Error("The embedded converter does not support the lead space")
     const audio = await prepared.runtime.synthesize(data.text, data.voice, converter.piper_phonemizer_text_v1, converter.piper_lead_space_ids_json_v1)

@@ -21,6 +21,11 @@ Shared state that more than one view or client shows (chapter download/conversio
 state, reading position, follow mode, playback time) also lives in `converter-core`
 first; Swift, Flutter and web only render it. A client that needs such state before
 Rust has it opens the Rust change first instead of keeping its own copy.
+Speech synthesis (Piper and every other engine, streaming or manual conversion)
+always runs at full performance on every client, Mac, iOS, Flutter, web and CLI:
+Rust's one `converter-core` synthesis performance profile picks the threads and
+priority, with no per-client switch, no artificial pacing or sleeps and no lowered
+QoS or priority. Background pacing while the app is backgrounded is a separate policy.
 
 iOS/macOS lead product development. Android/tablet and Linux/Windows (Flutter)
 must match Apple behavior and UI, each presented with its own platform's

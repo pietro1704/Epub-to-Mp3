@@ -40,6 +40,7 @@ class PiperWorkerTest < ApplicationSystemTestCase
       return {
         bytes: audio?.length ?? 0, head: audio ? Array.from(audio.slice(0, 4)) : [], revision, pinned: pinned.error ?? pinned.value.modelRevision,
         voice: pinned.value?.voice, stale: stale.error, missing: missing.error, isolated: self.crossOriginIsolated,
+        threads: await (async () => { const wasm = await import(new URL("wasm/converter_wasm.js", base).href); await wasm.default(); return [ wasm.synthesis_onnx_threads_v1(8, false), wasm.synthesis_onnx_threads_v1(8, true) ] })(),
         requests: performance.getEntriesByType("resource").map((entry) => entry.name).filter((name) => !name.startsWith(location.origin)),
       }
     }
@@ -65,6 +66,8 @@ class PiperWorkerTest < ApplicationSystemTestCase
     assert_match "Installed model revision changed before preparation", result["stale"]
     assert_match(/NotFoundError|could not be found|not found/i, result["missing"])
     assert_equal false, result["isolated"]
+    # The shared Rust profile: one wasm thread without isolation, every core with it.
+    assert_equal [ 1, 8 ], result["threads"]
     assert_empty result["requests"], "the worker must not fetch anything from another origin"
     assert_empty page.evaluate_script("window.policyViolations")
   end
