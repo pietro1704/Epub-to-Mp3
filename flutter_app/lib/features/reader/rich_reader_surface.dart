@@ -136,8 +136,11 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   TextRange? _forceFollowFrom;
   (Offset, Duration)? _tapDown;
   Timer? _mouseTap;
+  /// Runs while a press is still young enough to be a swipe rather than a held selection drag.
+  Timer? _swipeWindow;
 
   final _copySelection = ReaderCopySelectionDelegate();
+  final _selectionChild = GlobalKey();
 
   /// The chapter text made selectable, with "Play from here" on a selection.
   Widget? _selectableDocument() {
@@ -146,6 +149,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     return SelectionArea(
       contextMenuBuilder: _contextMenu,
       child: SelectionListener(
+        key: _selectionChild,
         selectionNotifier: _selection,
         child: SelectionContainer(delegate: _copySelection, child: document),
       ),
@@ -352,6 +356,35 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     } else {
       widget.onCenterTap?.call();
     }
+  }
+
+  /// Whether a finger lifted at [up] after going down at [down] was a quick sideways swipe.
+  ///
+  /// Read from raw pointers like the tap: on Android the [SelectionArea] touch recognizer
+  /// (TapAndHorizontalDrag, eager on that platform) won the horizontal drag arena, so a
+  /// drag recognizer never turned the page on the A8 (2026-12-06). A held press that then
+  /// moves (more than [kLongPressTimeout]) extends a selection instead; a mouse drag
+  /// selects text, as on macOS.
+  bool _isSwipe((Offset, Duration) down, PointerUpEvent up) {
+    if (!_paginated && !_screenTurns) return false;
+    if (up.kind == PointerDeviceKind.mouse) return false;
+    if (_swipeWindow?.isActive != true) return false;
+    final delta = up.localPosition - down.$1;
+    return delta.dx.abs() >= _swipeDistance && delta.dx.abs() > delta.dy.abs() * 1.5;
+  }
+
+  static const _swipeDistance = 40.0;
+
+  /// The text recognizer also took the swipe as a selection drag; a page turn keeps no selection.
+  void _dropSwipeSelection() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final region = _selectionChild.currentContext
+          ?.findAncestorStateOfType<SelectableRegionState>();
+      region
+        ?..clearSelection()
+        ..hideToolbar();
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// A sideways swipe turns the page when paginated; in per-chapter scrolling it goes to the neighbouring chapter.
@@ -646,6 +679,8 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                   onPointerDown: (event) {
                     // A second click of a double-click selects a word; the first one must not tap.
                     _mouseTap?.cancel();
+                    _swipeWindow?.cancel();
+                    _swipeWindow = Timer(kLongPressTimeout, () {});
                     _tapDown = event.buttons == kPrimaryButton
                         ? (event.localPosition, event.timeStamp)
                         : null;
@@ -654,6 +689,11 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                   onPointerUp: (event) {
                     final down = _tapDown;
                     _tapDown = null;
+                    if (down != null && _isSwipe(down, event)) {
+                      _sideSwipe(event.localPosition.dx < down.$1.dx);
+                      _dropSwipeSelection();
+                      return;
+                    }
                     if (down == null ||
                         (event.localPosition - down.$1).distance > kTouchSlop ||
                         event.timeStamp - down.$2 >= kLongPressTimeout) {
@@ -668,15 +708,12 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                       _tapAt(event.localPosition, constraints.maxWidth);
                     }
                   },
-                  // A swipe turns the page; a mouse drag selects text instead, as on macOS.
+                  // A touch swipe turns the page from the raw pointers (see [_isSwipe]); a trackpad
+                  // swipe arrives as pan/zoom, so it keeps a drag recognizer. A mouse drag selects
+                  // text instead, as on macOS.
                   child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  supportedDevices: const {
-                    PointerDeviceKind.touch,
-                    PointerDeviceKind.stylus,
-                    PointerDeviceKind.invertedStylus,
-                    PointerDeviceKind.trackpad,
-                  },
+                  supportedDevices: const {PointerDeviceKind.trackpad},
                   onHorizontalDragEnd: _paginated || _screenTurns
                       ? (details) {
                           final velocity = details.primaryVelocity ?? 0;
@@ -802,6 +839,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   @override
   void dispose() {
     _mouseTap?.cancel();
+    _swipeWindow?.cancel();
     _turnAnimation.dispose();
     _clearOutgoing();
     _selection.dispose();
