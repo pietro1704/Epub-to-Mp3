@@ -24,6 +24,34 @@ void main() {
     expect(kPlaybackSpeeds, _iosRates());
   });
 
+  // A8 parity (dd9aab403): the menus read "1.0x", "2.0x", "3.0x"; the 16e shows
+  // PlaybackRate.shortLabel ("1x", "2x", "3x", "0.75x").
+  test('every speed reads as the 16e shortLabel', () {
+    final source = File(
+      '../ios/EpubToMp3/EpubToMp3/Features/Playback/Services/PlaybackRate.swift',
+    ).readAsStringSync();
+    for (final speed in kPlaybackSpeeds) {
+      final name = RegExp(
+        'case (x[0-9]+) = ${RegExp.escape(speed.toString())}\\b',
+      ).firstMatch(source)!.group(1)!;
+      final label = RegExp(
+        'case \\.$name: return "([^"]+)"',
+      ).firstMatch(source)!.group(1)!;
+      expect(playbackSpeedLabel(speed), label);
+    }
+  });
+
+  test('no player shows a raw double as the speed', () {
+    for (final file in [
+      'lib/views/full_player_sheet.dart',
+      'lib/views/mini_player_bar.dart',
+    ]) {
+      final source = File(file).readAsStringSync();
+      expect(source, isNot(contains(r"'${s}x'")), reason: file);
+      expect(source, isNot(contains('speed}x')), reason: file);
+    }
+  });
+
   test('no player menu keeps its own speed list', () {
     for (final file in [
       'lib/views/full_player_sheet.dart',

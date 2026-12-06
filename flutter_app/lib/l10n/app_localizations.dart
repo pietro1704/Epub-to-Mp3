@@ -124,6 +124,12 @@ abstract class AppLocalizations {
   /// **'Reading preferences'**
   String get readingPreferencesTitle;
 
+  /// No description provided for @readerSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get readerSettingsTitle;
+
   /// No description provided for @readingModeDefault.
   ///
   /// In en, this message translates to:
@@ -181,7 +187,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerThemeAuto.
   ///
   /// In en, this message translates to:
-  /// **'Auto'**
+  /// **'Default'**
   String get readerThemeAuto;
 
   /// No description provided for @readerThemeLight.
@@ -679,8 +685,20 @@ abstract class AppLocalizations {
   /// No description provided for @removeFromLibrary.
   ///
   /// In en, this message translates to:
-  /// **'Remove from library'**
+  /// **'Remove book'**
   String get removeFromLibrary;
+
+  /// No description provided for @libraryDownloadWholeBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Download entire book'**
+  String get libraryDownloadWholeBook;
+
+  /// No description provided for @readerMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More reader options'**
+  String get readerMoreOptions;
 
   /// No description provided for @conversionFailed.
   ///
@@ -727,7 +745,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchInBook.
   ///
   /// In en, this message translates to:
-  /// **'Search in book'**
+  /// **'Search'**
   String get searchInBook;
 
   /// No description provided for @noResults.
@@ -895,7 +913,7 @@ abstract class AppLocalizations {
   /// No description provided for @tableOfContents.
   ///
   /// In en, this message translates to:
-  /// **'Table of contents'**
+  /// **'Contents'**
   String get tableOfContents;
 
   /// No description provided for @allFilter.
@@ -1093,7 +1111,7 @@ abstract class AppLocalizations {
   /// No description provided for @ttsUsePreferences.
   ///
   /// In en, this message translates to:
-  /// **'Use audio preferences'**
+  /// **'Use preferences'**
   String get ttsUsePreferences;
 
   /// No description provided for @ttsAllowJobSecondary.
@@ -1267,7 +1285,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerAppearance.
   ///
   /// In en, this message translates to:
-  /// **'Text appearance'**
+  /// **'Reader settings'**
   String get readerAppearance;
 
   /// No description provided for @readerPlayFromHere.

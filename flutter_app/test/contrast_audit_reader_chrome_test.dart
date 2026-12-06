@@ -78,10 +78,7 @@ Future<List<ContrastFinding>> _audit(
       ? find.byType(BottomSheet)
       : find.byType(Dialog);
   final t = AppLocalizations.of(tester.element(find.byType(Scaffold).first))!;
-  final more = find.byTooltip(
-    MaterialLocalizations.of(tester.element(find.byType(Scaffold).first))
-        .showMenuTooltip,
-  );
+  final more = find.byTooltip(t.readerMoreOptions);
   Finder? within;
   switch (panel) {
     case 'menu':

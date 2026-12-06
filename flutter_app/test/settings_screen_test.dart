@@ -177,7 +177,7 @@ void main() {
       expect(find.text('Line spacing'), findsNothing);
       await t.tap(row);
       await t.pumpAndSettle();
-      expect(find.text('Reading preferences'), findsWidgets);
+      expect(find.text('Reader'), findsWidgets);
       expect(find.text('Font'), findsOneWidget);
       expect(find.text('Theme'), findsOneWidget);
       expect(find.text('Layout'), findsOneWidget);

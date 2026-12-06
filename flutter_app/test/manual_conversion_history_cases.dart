@@ -158,7 +158,7 @@ void registerManualConversionHistoryCases() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Use audio preferences'));
+        await tester.tap(find.text('Use preferences'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Edge · Online').last);
         await tester.pumpAndSettle();
