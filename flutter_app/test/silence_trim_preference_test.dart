@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/screens/models_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,13 +70,13 @@ void main() {
     );
   });
 
-  testWidgets('Settings stores the default silence trim level', (tester) async {
+  testWidgets('Models stores the default silence trim level, as on the iPhone', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(_app(prefs, const SettingsScreen()));
+    await tester.pumpWidget(_app(prefs, const ModelsScreen()));
     await tester.pumpAndSettle();
     const field = ValueKey('tts-silence-trim');
     await tester.scrollUntilVisible(find.byKey(field), 300);

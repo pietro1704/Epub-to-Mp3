@@ -1,7 +1,8 @@
 part of 'settings_screen.dart';
 
 /// The first group of the Models root, in the iPhone order (ModelsScreenController.swift:96): the
-/// installed system voice fallback, online (Edge) speech, footnote narration, then [trailing]. Which voice
+/// installed system voice fallback, online (Edge) speech, footnote narration, silence trim, then
+/// [trailing]. Which voice
 /// plays each language is chosen per language, on the language's page; the global primary and
 /// reserve menus no longer exist (`migrateGlobalVoiceToLanguageChoices` moved what they held).
 class VoiceSelectionSettings extends ConsumerWidget {
@@ -68,6 +69,18 @@ class VoiceSelectionSettings extends ConsumerWidget {
                 onChanged: (value) => notifier.setTtsPreferences(
                   preferences.withFootnoteNarration(
                     value ? FootnoteNarration.inline : FootnoteNarration.skip,
+                  ),
+                ),
+              ),
+              // The default level for new audio; the 16e keeps it after footnotes
+              // (ModelsScreenController.swift NarrationRow.silenceTrim).
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: SilenceTrimField(
+                  key: const ValueKey('tts-silence-trim'),
+                  value: preferences.silenceTrim,
+                  onChanged: (level) => notifier.setTtsPreferences(
+                    preferences.withSilenceTrim(level),
                   ),
                 ),
               ),

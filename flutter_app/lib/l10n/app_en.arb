@@ -156,6 +156,8 @@
   "sortLibrary": "Sort library",
   "playbackPosition": "Playback position",
   "playbackSpeed": "Playback speed",
+  "playerPreviousChapter": "Previous chapter",
+  "playerNextChapter": "Next chapter",
   "sleepTimer": "Sleep timer",
   "sleepTimerOff": "Off",
   "sleepTimerMinutes": "{minutes} minutes",

@@ -424,6 +424,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSpeed => 'Playback speed';
 
   @override
+  String get playerPreviousChapter => 'Previous chapter';
+
+  @override
+  String get playerNextChapter => 'Next chapter';
+
+  @override
   String get sleepTimer => 'Sleep timer';
 
   @override

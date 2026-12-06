@@ -22,13 +22,13 @@ class PlayerTransportControls extends StatelessWidget {
             children: [
               // Previous chapter
               Semantics(
-                label: 'Previous chapter',
+                label: t?.playerPreviousChapter ?? 'Previous chapter',
                 button: true,
                 child: IconButton(
                   icon: const Icon(Icons.skip_previous_rounded),
                   iconSize: 32,
                   onPressed: player.previousChapter,
-                  tooltip: 'Previous chapter',
+                  tooltip: t?.playerPreviousChapter ?? 'Previous chapter',
                 ),
               ),
               const SizedBox(width: 12),
@@ -87,13 +87,13 @@ class PlayerTransportControls extends StatelessWidget {
               const SizedBox(width: 12),
               // Next chapter
               Semantics(
-                label: 'Next chapter',
+                label: t?.playerNextChapter ?? 'Next chapter',
                 button: true,
                 child: IconButton(
                   icon: const Icon(Icons.skip_next_rounded),
                   iconSize: 32,
                   onPressed: player.nextChapter,
-                  tooltip: 'Next chapter',
+                  tooltip: t?.playerNextChapter ?? 'Next chapter',
                 ),
               ),
             ],

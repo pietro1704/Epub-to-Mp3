@@ -844,6 +844,18 @@ abstract class AppLocalizations {
   /// **'Playback speed'**
   String get playbackSpeed;
 
+  /// No description provided for @playerPreviousChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chapter'**
+  String get playerPreviousChapter;
+
+  /// No description provided for @playerNextChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get playerNextChapter;
+
   /// No description provided for @sleepTimer.
   ///
   /// In en, this message translates to:

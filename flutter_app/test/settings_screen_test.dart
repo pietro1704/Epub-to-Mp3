@@ -76,6 +76,7 @@ void main() {
     ]) {
       testWidgets('the fallback controls use ${item.$1} localization', (t) async {
         await _pump(t, models: true, locale: Locale(item.$1));
+        await t.scrollUntilVisible(find.text(item.$2), 200, scrollable: find.byType(Scrollable).first);
         expect(find.text(item.$2), findsOneWidget);
         expect(find.text(item.$3), findsOneWidget);
         expect(find.text('Fallback voices'), findsNothing);

@@ -10,13 +10,11 @@ import '../state/providers.dart';
 import '../services/playback/global_voice_migration.dart';
 import 'models_language_screen.dart';
 import 'models_languages_screen.dart';
-import 'settings_screen.dart'
-    show InstalledNarrationModelsCard, VoiceSelectionSettings;
+import 'settings_screen.dart' show VoiceSelectionSettings;
 
-/// Narration settings: first the row that opens the languages (each language's model on its own
-/// route: reachable without scrolling on a phone), then the default/reserve voice and the online
-/// consent, and the installed models. Installing a
-/// model is always an explicit tap on its row.
+/// Narration settings in the iPhone order: the fallback switches, footnotes, silence trim and the
+/// row that opens all languages, then the voice of each language. Installing a model is always an
+/// explicit tap on its row of the language page.
 class ModelsScreen extends ConsumerStatefulWidget {
   const ModelsScreen({super.key, this.initialLanguage});
 
@@ -216,10 +214,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
               );
             },
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: InstalledNarrationModelsCard(),
-          ),
+          const SizedBox(height: 24),
         ],
       ),
     );
