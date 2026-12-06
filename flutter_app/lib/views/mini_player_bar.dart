@@ -289,7 +289,7 @@ class MiniPlayerBar extends ConsumerWidget {
                 // Speed picker — compact label
                 PopupMenuButton<double>(
                   onSelected: (v) => player.setSpeed(v),
-                  tooltip: 'Playback speed',
+                  tooltip: t?.playbackSpeed ?? 'Playback speed',
                   padding: EdgeInsets.zero,
                   itemBuilder: (_) => kPlaybackSpeeds
                       .map(
@@ -307,7 +307,7 @@ class MiniPlayerBar extends ConsumerWidget {
                       )
                       .toList(),
                   child: Semantics(
-                    label: 'Speed ${player.speed}x',
+                    label: '${t?.playbackSpeed ?? 'Playback speed'} ${player.speed}x',
                     button: true,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),

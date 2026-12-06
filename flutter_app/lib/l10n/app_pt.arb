@@ -152,6 +152,8 @@
   "sortLibrary": "Ordenar biblioteca",
   "playbackPosition": "Posição de reprodução",
   "playbackSpeed": "Velocidade de reprodução",
+  "playerPreviousChapter": "Capítulo anterior",
+  "playerNextChapter": "Próximo capítulo",
   "sleepTimer": "Timer de sono",
   "sleepTimerOff": "Desligado",
   "sleepTimerMinutes": "{minutes} minutos",
