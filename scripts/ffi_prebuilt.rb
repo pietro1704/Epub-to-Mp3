@@ -473,7 +473,7 @@ module FfiPrebuilt
     options
   end
 
-  def main(argv, env: ENV, client: nil)
+  def main(argv, env: ENV, client: nil, applicable: method(:host_applicable?))
     command = argv.shift
     options = parse_options(argv)
     root = options[:root] || File.expand_path('..', __dir__)
@@ -485,7 +485,7 @@ module FfiPrebuilt
       return 3 unless enabled?(env)
 
       name = argv.shift
-      unless host_applicable?(name)
+      unless applicable.call(name)
         warn "ffi-prebuilt: #{name} is not provided for this host; building locally"
         return 3
       end

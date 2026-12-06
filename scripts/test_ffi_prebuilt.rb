@@ -187,8 +187,8 @@ class FfiPrebuiltTest < Minitest::Test
 
   def test_missing_release_or_offline_falls_back_to_a_local_build_without_touching_anything
     write(@root, 'crates/converter-core/src/lib.rs', "pub fn edited() {}\n")
-    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: {}, client: @release)
-    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: {}, client: OfflineClient.new)
+    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: {}, client: @release, applicable: ->(_) { true })
+    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: {}, client: OfflineClient.new, applicable: ->(_) { true })
     refute File.exist?(File.join(@root, 'target'))
   end
 
@@ -262,7 +262,7 @@ class FfiPrebuiltTest < Minitest::Test
     assert_equal 3, P.main(%w[ensure macos-x86_64 --root] + [@root], env: { 'EPUB2MP3_FFI_PREBUILT' => '0' }, client: client)
     refute P.enabled?('EPUB2MP3_FFI_PREBUILT' => '0')
     assert P.enabled?({})
-    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: { 'CONVERTER_FFI_ENABLE_PIPER' => '0' }, client: @release)
+    assert_equal 1, P.main(%w[ensure macos-x86_64 --root] + [@root], env: { "CONVERTER_FFI_ENABLE_PIPER" => "0" }, client: @release, applicable: ->(_) { true })
     assert_equal [], Dir.glob(File.join(@root, 'target', '**', '*')).select { |path| File.file?(path) }
   end
 
