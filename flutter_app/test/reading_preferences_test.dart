@@ -285,23 +285,75 @@ void main() {
     );
   });
 
+  // A8 parity (dd9aab403): the panel showed the auto-scroll switch under
+  // Layout. The 16e ReaderSettingsScreenController.swift:14-17,123-134 shows
+  // "Follow spoken text" (readerAudioTrackingEnabled) under a Playback header;
+  // auto-scroll stays a separate Settings row (ReaderSettingsRows.swift:53).
   testWidgets(
-    'the appearance panel carries the follow-audio switch, a global setting even when opened from a book',
+    'the appearance panel carries the follow-spoken-text switch under Playback, a global setting even when opened from a book',
     (tester) async {
       final (container, prefs) = await _container();
       await _pump(tester, container, bookId: 'book-1');
-      final toggle = find.byKey(const ValueKey('reader-follow-audio'));
+      final toggle = find.byKey(const ValueKey('reader-audio-tracking'));
       await tester.scrollUntilVisible(
         toggle,
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('Playback'), findsOneWidget);
+      expect(find.text('Follow spoken text'), findsOneWidget);
+      expect(find.text('Auto-scroll'), findsNothing);
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(prefs.getBool('readerAutoScroll'), isFalse);
+      expect(prefs.getBool('readerAudioTracking'), isFalse);
+      expect(prefs.getBool('readerAutoScroll'), isNull);
     },
   );
+
+  // A8 parity: "Show page numbers" was missing in the book's own mode and came
+  // after alignment. The 16e paginated layout rows are mode, page turn, page
+  // numbers, alignment, line spacing, margin (ReaderSettingsScreenController.swift:251-273).
+  testWidgets(
+    'paginated mode lists page numbers after page turn and before alignment, in both scopes',
+    (tester) async {
+      for (final bookId in <String?>['book-1', null]) {
+        final (container, prefs) = await _container(
+          seed: {'readerLayout': 'paginated'},
+        );
+        await _pump(tester, container, bookId: bookId);
+        final toggle = find.byKey(const ValueKey('reader-show-page-numbers'));
+        await tester.scrollUntilVisible(
+          toggle,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final turn = tester.getTopLeft(
+          find.byKey(const ValueKey('reader-page-turn-style')),
+        );
+        final numbers = tester.getTopLeft(toggle);
+        final alignment = tester.getTopLeft(find.text('Justified'));
+        final spacing = tester.getTopLeft(find.text('Line spacing'));
+        expect(turn.dy, lessThan(numbers.dy), reason: '$bookId');
+        expect(numbers.dy, lessThan(alignment.dy), reason: '$bookId');
+        expect(alignment.dy, lessThan(spacing.dy), reason: '$bookId');
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(prefs.getBool('readerShowPageNumbers'), isFalse);
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
+
+  test('follow spoken text defaults on and is separate from auto-scroll', () async {
+    final (container, prefs) = await _container();
+    final settings = container.read(settingsProvider);
+    expect(settings.readerAudioTracking, isTrue);
+    await container.read(settingsProvider.notifier).setReaderAudioTracking(false);
+    expect(container.read(settingsProvider).readerAudioTracking, isFalse);
+    expect(container.read(settingsProvider).readerAutoScroll, isTrue);
+    expect(prefs.getBool('readerAudioTracking'), isFalse);
+  });
 
   testWidgets('the reader Aa opens the screen for that book, in its own mode', (
     tester,

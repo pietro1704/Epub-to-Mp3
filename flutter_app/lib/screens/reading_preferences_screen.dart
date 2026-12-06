@@ -215,6 +215,57 @@ class _ReadingPreferencesScreenState
             ),
             showSelectedIcon: false,
           ),
+          if (settings.readerLayout == ReaderLayout.paginated) ...[
+            const SizedBox(height: 8),
+            Text(
+              t.readerPageTurnStyle,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              key: const ValueKey('reader-page-turn-style'),
+              segments: [
+                ButtonSegment(value: 'flip', label: Text(t.pageTurnFlip)),
+                ButtonSegment(value: 'slide', label: Text(t.pageTurnSlide)),
+                ButtonSegment(value: 'none', label: Text(t.pageTurnNone)),
+              ],
+              selected: {settings.readerPageTurnStyle},
+              onSelectionChanged: (s) => ref
+                  .read(settingsProvider.notifier)
+                  .setReaderPageTurnStyle(s.first),
+              showSelectedIcon: false,
+            ),
+            SwitchListTile(
+              key: const ValueKey('reader-show-page-numbers'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(t.readerShowPageNumbers),
+              value: settings.readerShowPageNumbers,
+              onChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .setReaderShowPageNumbers(v),
+            ),
+          ],
+          const SizedBox(height: 4),
+          Text(t.readerAlignmentLabel, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<ReaderTextAlignment>(
+            segments: [
+              ButtonSegment(
+                value: ReaderTextAlignment.justified,
+                label: Text(t.readerAlignmentJustified),
+              ),
+              ButtonSegment(
+                value: ReaderTextAlignment.left,
+                label: Text(t.readerAlignmentLeft),
+              ),
+            ],
+            selected: {settings.readerTextAlignment},
+            onSelectionChanged: (s) => _edit(
+              forBook: (o) => o.copyWith(alignment: s.first),
+              forDefault: (n) => n.setReaderTextAlignment(s.first),
+            ),
+            showSelectedIcon: false,
+          ),
           _SliderRow(
             label: t.lineSpacingLabel,
             value: settings.readerLineSpacing,
@@ -239,57 +290,7 @@ class _ReadingPreferencesScreenState
               forDefault: (n) => n.setReaderMargin(v),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(t.readerAlignmentLabel, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<ReaderTextAlignment>(
-            segments: [
-              ButtonSegment(
-                value: ReaderTextAlignment.justified,
-                label: Text(t.readerAlignmentJustified),
-              ),
-              ButtonSegment(
-                value: ReaderTextAlignment.left,
-                label: Text(t.readerAlignmentLeft),
-              ),
-            ],
-            selected: {settings.readerTextAlignment},
-            onSelectionChanged: (s) => _edit(
-              forBook: (o) => o.copyWith(alignment: s.first),
-              forDefault: (n) => n.setReaderTextAlignment(s.first),
-            ),
-            showSelectedIcon: false,
-          ),
-          if (settings.readerLayout == ReaderLayout.paginated) ...[
-            const SizedBox(height: 8),
-            Text(
-              t.readerPageTurnStyle,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              key: const ValueKey('reader-page-turn-style'),
-              segments: [
-                ButtonSegment(value: 'flip', label: Text(t.pageTurnFlip)),
-                ButtonSegment(value: 'slide', label: Text(t.pageTurnSlide)),
-                ButtonSegment(value: 'none', label: Text(t.pageTurnNone)),
-              ],
-              selected: {settings.readerPageTurnStyle},
-              onSelectionChanged: (s) => ref
-                  .read(settingsProvider.notifier)
-                  .setReaderPageTurnStyle(s.first),
-              showSelectedIcon: false,
-            ),
-          ],
           if (!_forBook) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.readerShowPageNumbers),
-              value: settings.readerShowPageNumbers,
-              onChanged: (v) => ref
-                  .read(settingsProvider.notifier)
-                  .setReaderShowPageNumbers(v),
-            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(t.originalTypography),
@@ -297,14 +298,16 @@ class _ReadingPreferencesScreenState
               onTap: ref.read(settingsProvider.notifier).resetReaderTypography,
             ),
           ],
+          const SizedBox(height: 12),
+          Text(t.playbackSection, style: theme.textTheme.titleSmall),
           SwitchListTile(
-            key: const ValueKey('reader-follow-audio'),
+            key: const ValueKey('reader-audio-tracking'),
             contentPadding: EdgeInsets.zero,
-            title: Text(t.autoScrollLabel),
-            subtitle: Text(t.autoScrollDesc),
-            value: settings.readerAutoScroll,
+            title: Text(t.readerAudioTracking),
+            subtitle: Text(t.readerAudioTrackingDescription),
+            value: settings.readerAudioTracking,
             onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setReaderAutoScroll(v),
+                ref.read(settingsProvider.notifier).setReaderAudioTracking(v),
           ),
           _SliderRow(
             label: t.readingSpeedLabel,

@@ -168,6 +168,17 @@ void main() {
     });
 
 
+    // A8 parity: the 16e Settings reader rows end with Auto-scroll and
+    // Follow spoken text (ReaderSettingsRows.swift:53-73), two separate switches.
+    testWidgets('reader section offers follow spoken text next to auto-scroll', (t) async {
+      await _pump(t);
+      final row = find.byKey(const ValueKey('settings-audio-tracking'));
+      await t.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Follow spoken text'), findsOneWidget);
+      expect(find.text('Auto-scroll'), findsOneWidget);
+      expect(t.widget<SwitchListTile>(row).value, isTrue);
+    });
+
     testWidgets('reader section is one row that opens the reading preferences (default for all books)', (t) async {
       await _pump(t);
       final row = find.byKey(const ValueKey('settings-reading-preferences-row'));
@@ -181,6 +192,7 @@ void main() {
       expect(find.text('Font'), findsOneWidget);
       expect(find.text('Theme'), findsOneWidget);
       expect(find.text('Layout'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Line spacing'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Line spacing'), findsOneWidget);
     });
 
