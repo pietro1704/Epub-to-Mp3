@@ -12,7 +12,7 @@ class OnnxruntimeSimulatorJobsTest < Minitest::Test
 
   def tracked_texts
     Dir.glob(File.join(ROOT, "{scripts,.github/workflows}", "**", "*")).select { |p| File.file?(p) }
-       .reject { |p| p == __FILE__ } + [File.join(ROOT, "mise.toml")]
+       .reject { |p| p == File.expand_path(__FILE__) } + [File.join(ROOT, "mise.toml")]
   end
 
   def test_no_script_clones_microsoft_onnxruntime

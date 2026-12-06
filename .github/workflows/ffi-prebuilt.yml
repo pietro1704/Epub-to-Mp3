@@ -16,7 +16,7 @@ on:
       - native/**
       - mise.toml
       - scripts/apple_target_clang.sh
-      - scripts/build_onnxruntime_ios_simulator.sh
+      - scripts/fetch_onnxruntime_ios_simulator.rb
       - scripts/fetch_onnxruntime_macos.rb
       - scripts/prepare_onnxruntime_macos.rb
       - scripts/ffi_prebuilt.rb
@@ -180,8 +180,8 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-  # Best effort: the simulator ONNX Runtime is compiled from source, which can exceed
-  # the hosted budget. A failure here never blocks the other targets from publishing.
+  # Best effort: a failure here (for example an unavailable prebuilt ONNX Runtime) must not
+  # block the other targets from publishing.
   ios-simulator:
     needs: plan
     if: needs.plan.outputs.sim_debug == 'true' || needs.plan.outputs.sim_release == 'true'

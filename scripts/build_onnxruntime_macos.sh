@@ -56,9 +56,8 @@ if File.file?(target) && File.file?(manifest_path)
   end
 end
 unless File.exist?(source)
-  FileUtils.mkdir_p(File.dirname(source))
-  warn 'Fetching official ONNX Runtime v1.24.2 sources for a fresh native build'
-  abort 'Could not fetch ONNX Runtime; existing partial sources have been preserved' unless system('git', 'clone', '--depth', '1', '--branch', 'v1.24.2', 'https://github.com/microsoft/onnxruntime.git', source, out: $stderr, err: $stderr)
+  # github.com/microsoft/onnxruntime was removed upstream in 2026-11, so nothing is cloned.
+  abort "ONNX Runtime v1.24.2 sources are missing at #{source}. Install the checksum-pinned prebuilt runtime with `mise run onnxruntime:host`, or supply cached sources through ONNXRUNTIME_SOURCE_DIR"
 end
 abort 'ONNX Runtime source is incomplete or is not version 1.24.2; existing partial sources have been preserved' unless File.file?(File.join(source, 'VERSION_NUMBER')) && File.read(File.join(source, 'VERSION_NUMBER')).strip == '1.24.2'
 required_dependencies = %w[abseil_cpp date eigen3 flatbuffers gsl mp11 nlohmann_json onnx protobuf protoc_binary pytorch_cpuinfo re2 safeint]
