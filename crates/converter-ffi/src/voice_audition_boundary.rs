@@ -74,7 +74,11 @@ pub(crate) fn voice_audition_checked(
     std::thread::Builder::new()
         .name("converter-ffi-audition".into())
         .stack_size(8 * 1024 * 1024)
-        .spawn(move || synthesize_audition(options, &text, &output, &token))
+        .spawn(move || {
+            // The listener waits for the sample: same full-performance profile as conversion.
+            converter_core::synthesis_performance::apply_to_current_thread();
+            synthesize_audition(options, &text, &output, &token)
+        })
         .map_err(|error| format!("Failed to start audition thread: {error}"))?
         .join()
         .map_err(|_| "Voice audition panicked".to_owned())?

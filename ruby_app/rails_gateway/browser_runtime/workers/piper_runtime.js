@@ -31,14 +31,15 @@ export class PiperRuntime {
   /**
    * @param {string} modelId
    * @param {string} [expectedRevision] refuses a model replaced since capture
+   * @param {number} [threads] ONNX Runtime Web threads from the Rust synthesis profile
    */
-  static async prepare(modelId, expectedRevision) {
+  static async prepare(modelId, expectedRevision, threads = 1) {
     assertInstalledModelId(modelId)
     const installed = await readInstalled(modelId)
     const revision = await modelRevision(installed.model, installed.config)
     if (expectedRevision && expectedRevision !== revision) throw new Error("Installed model revision changed before preparation")
     const config = validatedConfig(JSON.parse(new TextDecoder().decode(installed.config)))
-    env.wasm.numThreads = 1
+    env.wasm.numThreads = Math.max(1, Math.floor(threads))
     env.wasm.wasmPaths = TTS_BASE
     const load = (/** @type {Uint8Array} */ bytes) => InferenceSession.create(bytes, { executionProviders: [ "wasm" ] })
     const patched = withDurationOutput(installed.model)

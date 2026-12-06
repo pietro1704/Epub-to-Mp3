@@ -138,7 +138,6 @@ fn force_and_clear_apply_only_to_selected_chapter_through_actual_worker() {
             .with_execution_options(ExecutionOptions {
                 clear_cache: enabled,
                 force_reprocess: enabled,
-                max_performance: true,
                 archive: true,
             });
         let result = worker

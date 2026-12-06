@@ -179,7 +179,6 @@ pub type VersionedStreamingChunkSink =
 pub struct ExecutionOptions {
     pub clear_cache: bool,
     pub force_reprocess: bool,
-    pub max_performance: bool,
     /// Also publish the whole book as one ZIP. Only the CLI and the HTTP server
     /// hand that file out; embedded clients read chapter files directly.
     pub archive: bool,

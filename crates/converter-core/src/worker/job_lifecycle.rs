@@ -153,6 +153,8 @@ impl ConversionWorker {
     }
 
     fn run_prepared(&self, request: ConversionRequest) -> Result<OutputManifest, WorkerError> {
+        // Listening and user-started conversion always synthesize at full performance.
+        crate::synthesis_performance::apply_to_current_thread();
         self.jobs.transition(&request.job_id, JobState::Running)?;
         let result = self.run_inner(&request);
         self.tts_sessions

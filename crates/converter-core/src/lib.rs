@@ -66,6 +66,7 @@ pub use speech_alignment::{chunk_anchor_json, speech_alignment_json};
 pub mod speech_model_library;
 mod speech_silence;
 pub mod structure;
+pub mod synthesis_performance;
 pub mod text;
 pub mod toc;
 #[cfg(not(target_arch = "wasm32"))]

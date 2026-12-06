@@ -87,6 +87,15 @@ pub fn tts_request_cache_material_v2(
     .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
+/// ONNX Runtime Web threads for the Piper worker, from the shared synthesis performance profile.
+#[wasm_bindgen]
+pub fn synthesis_onnx_threads_v1(hardware_concurrency: u32, cross_origin_isolated: bool) -> u32 {
+    converter_core::synthesis_performance::browser_onnx_threads(
+        hardware_concurrency,
+        cross_origin_isolated,
+    )
+}
+
 #[wasm_bindgen]
 pub fn encode_pcm_f32_mp3(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>, JsValue> {
     converter_core::tts_session::encode_pcm_f32(samples, sample_rate)
