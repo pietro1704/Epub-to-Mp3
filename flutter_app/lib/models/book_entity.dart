@@ -38,7 +38,10 @@ class BookEntity {
   /// Display-only filename. Use [filePath] for I/O.
   final String displayFilename;
 
-  final DateTime addedAt;
+  /// When the book was added; adding it again moves this to that moment.
+  DateTime addedAt;
+
+  /// Last moment the book was opened to read or to listen. Adding it never sets it.
   DateTime? lastOpenedAt;
 
   /// Last moment audio of this book was audible. Opening a book never sets it.

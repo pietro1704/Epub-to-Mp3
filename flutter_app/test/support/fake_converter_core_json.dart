@@ -43,9 +43,12 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library applies queue events');
 
+  /// Keeps the given order and gives no read dates: only the real library decides them.
   @override
-  Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) =>
-      throw UnimplementedError('Only the real library orders the library');
+  Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) => {
+    'ids': [for (final book in (request['books'] as List).cast<Map>()) book['id']],
+    'lastReadAt': const <String, Object>{},
+  };
 
   @override
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {

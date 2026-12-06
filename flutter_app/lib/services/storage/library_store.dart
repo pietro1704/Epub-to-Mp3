@@ -135,7 +135,8 @@ class LibraryStore extends ChangeNotifier {
     if (existingIndex >= 0) {
       final existing = _books[existingIndex];
       existing.filePath = path;
-      existing.lastOpenedAt = DateTime.now();
+      // Adding the book again moves it first; it was not opened, so it gets no read date.
+      existing.addedAt = DateTime.now();
       if ((meta.title?.isNotEmpty ?? false)) existing.title = meta.title!;
       if ((meta.author?.isNotEmpty ?? false)) existing.author = meta.author;
       existing.coverBase64 ??= meta.coverBase64;
