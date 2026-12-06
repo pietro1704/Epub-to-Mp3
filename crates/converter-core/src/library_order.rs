@@ -3,6 +3,12 @@
 //! A book's recency is the latest of when it was added, last opened (to read or to listen)
 //! and last heard. A book just added therefore comes first until another book is opened or
 //! played. Ties keep the newest added first, then the given order.
+//!
+//! Adding a book that is already in the library moves it to the top by updating its
+//! `addedAt` only. It was not read, so it gets no read date: a book's "Read {date}" is the
+//! latest of opened and played, and only books opened or played have one.
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// What the order reads of one library entry. Times are milliseconds since the Unix epoch.
@@ -20,10 +26,17 @@ pub struct LibraryEntry {
 impl LibraryEntry {
     /// The latest of added, opened and played.
     pub fn recency_at(&self) -> f64 {
+        self.last_read_at()
+            .map_or(self.added_at, |read| read.max(self.added_at))
+    }
+
+    /// The latest of opened and played: the book's read date. None when it was never opened
+    /// or played, even if it was added again later.
+    pub fn last_read_at(&self) -> Option<f64> {
         [self.last_opened_at, self.last_played_at]
             .into_iter()
             .flatten()
-            .fold(self.added_at, f64::max)
+            .reduce(f64::max)
     }
 }
 
@@ -45,15 +58,25 @@ struct Request {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Response {
     ids: Vec<String>,
+    /// Whole milliseconds, only for books opened or played.
+    last_read_at: BTreeMap<String, i64>,
 }
 
-/// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}` in, `{ids: [...]}` out.
+/// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}` in,
+/// `{ids: [...], lastReadAt: {id: millis}}` out.
 pub fn recent_order_json(request_json: &str) -> Result<String, serde_json::Error> {
     let request: Request = serde_json::from_str(request_json)?;
+    let last_read_at = request
+        .books
+        .iter()
+        .filter_map(|entry| Some((entry.id.clone(), entry.last_read_at()?.round() as i64)))
+        .collect();
     serde_json::to_string(&Response {
         ids: recent_order(&request.books),
+        last_read_at,
     })
 }
 
@@ -105,11 +128,23 @@ mod tests {
     }
 
     #[test]
+    fn a_re_added_never_opened_book_comes_first_without_a_read_date() {
+        // Adding a book again bumps only addedAt; it was never opened or played.
+        let output = recent_order_json(
+            r#"{"books":[{"id":"read","addedAt":100,"lastOpenedAt":500},{"id":"readded","addedAt":900}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            output,
+            r#"{"ids":["readded","read"],"lastReadAt":{"read":500}}"#
+        );
+    }
+    #[test]
     fn json_round_trip_accepts_missing_times() {
         let output = recent_order_json(
             r#"{"books":[{"id":"a","addedAt":1,"lastOpenedAt":5},{"id":"b","addedAt":9}]}"#,
         )
         .unwrap();
-        assert_eq!(output, r#"{"ids":["b","a"]}"#);
+        assert_eq!(output, r#"{"ids":["b","a"],"lastReadAt":{"a":5}}"#);
     }
 }

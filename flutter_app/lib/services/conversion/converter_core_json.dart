@@ -114,6 +114,9 @@ class ConverterCoreJson {
       _queue = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_conversion_queue_json_v1',
       ),
+      _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_library_recent_order_json_v1',
+      ),
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -124,6 +127,7 @@ class ConverterCoreJson {
   final _JsonNative _audioState;
   final _JsonNative _downloads;
   final _JsonNative _queue;
+  final _JsonNative _recentOrder;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -190,6 +194,11 @@ class ConverterCoreJson {
   /// The response of `converter_conversion_queue_json_v1` for `{state?, events: [...]}`.
   Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>
       _callJson(_queue, request, 'conversion queue events');
+
+  /// The response of `converter_library_recent_order_json_v1` for
+  /// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}`: `{ids, lastReadAt}`.
+  Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) =>
+      _callJson(_recentOrder, request, 'library recent order request');
 
   Map<String, dynamic> _callJson(
     _JsonNative call,

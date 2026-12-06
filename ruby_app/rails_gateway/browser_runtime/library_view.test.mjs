@@ -71,5 +71,5 @@ test("the web order matches converter-core's libraryRecentOrder contract case", 
     const touched = [ lastOpenedAt, lastPlayedAt ].filter(value => value !== undefined)
     return book(id, id, { addedAt, ...(lastOpenedAt === undefined ? {} : { lastOpenedAt }), ...(touched.length ? { activityAt: Math.max(...touched) } : {}) })
   })
-  assert.deepEqual({ ids: ids(arrangeLibrary(books)) }, contract.expected)
+  assert.deepEqual(ids(arrangeLibrary(books)), contract.expected.ids)
 })

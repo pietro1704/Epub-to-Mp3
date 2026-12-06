@@ -27,6 +27,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
@@ -121,6 +122,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         readerScrollPlan = symbol("converter_reader_scroll_plan_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         conversionQueue = symbol("converter_conversion_queue_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        libraryRecentOrder = symbol("converter_library_recent_order_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
@@ -459,6 +462,9 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
     /// Applies conversion queue events, as the JSON of `converter_conversion_queue_json_v1`.
     func conversionQueueJSON(request: Data) throws -> Data { try callJSON(conversionQueue, request: request) }
+
+    /// The library's recent order and read dates, as the JSON of `converter_library_recent_order_json_v1`.
+    func libraryRecentOrderJSON(request: Data) throws -> Data { try callJSON(libraryRecentOrder, request: request) }
 
     private func callJSON(
         _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,

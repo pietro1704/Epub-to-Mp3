@@ -9,5 +9,8 @@
       { "id": "reopened", "addedAt": 10000, "lastOpenedAt": 950000 }
     ]
   },
-  "expected": { "ids": ["reopened", "added", "played", "read", "older"] }
+  "expected": {
+    "ids": ["reopened", "added", "played", "read", "older"],
+    "lastReadAt": { "read": 500000, "played": 700000, "reopened": 950000 }
+  }
 }
