@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.29.0] — 2026-12-06
+
+### Bug Fixes
+
+- Commit the regenerated Flutter l10n for the conversion queue strings (#2329) ([dd9aab4](https://github.com/pietro1704/Epub-to-Mp3/commit/dd9aab403fffa4fa0bafcbd6d80a6c7ae805c9b4))
+- Install the iOS Simulator ONNX Runtime from a sha-pinned prebuilt (#2328) ([d3ff7a7](https://github.com/pietro1704/Epub-to-Mp3/commit/d3ff7a759230a0a42cd3e4092b4fd5f636715b5d))
+- Remove the Max performance switch that never reached Rust (#2326) ([4bf9ceb](https://github.com/pietro1704/Epub-to-Mp3/commit/4bf9ceb9bdfdae717951b2f909044a8b9b73c74c))
+- Cap model downloads by catalog size and restrict redirects to bounded HTTPS (#2321) ([7819175](https://github.com/pietro1704/Epub-to-Mp3/commit/7819175d8f0c20055231e416c8456da09e1e94b0))
+- Enforce config.hosts and env-driven force_ssl in production (#2322) ([bdfa1a2](https://github.com/pietro1704/Epub-to-Mp3/commit/bdfa1a215d82cbd5117ba717de8460b0b1417c9b))
+- Host/Origin guard, job admission limit, streamed typed uploads, no HOME local roots (#2320) ([1089b0c](https://github.com/pietro1704/Epub-to-Mp3/commit/1089b0c8fa4e3152c530ad9d593b36a06e07b7c0))
+
+### CI
+
+- Bump websocket-driver (#2327) ([a9b88b0](https://github.com/pietro1704/Epub-to-Mp3/commit/a9b88b094e7710ac315582b2850c5d18139c0150))
+
+### Changes
+
+- Prebuilt converter-ffi from CI, sccache and shared worktree target (#2324) ([8624319](https://github.com/pietro1704/Epub-to-Mp3/commit/86243194a691fc390cc9ce2078c370e753b04066))
+
+### Chores
+
+- Bump version to 0.29.0 ([f059cff](https://github.com/pietro1704/Epub-to-Mp3/commit/f059cff58d95d92bce0bdad02ea8d7f569fa29a3))
+
+### Features
+
+- Conversion tab history and queue; library convert opens the Conversion tab (#2315) ([02780e9](https://github.com/pietro1704/Epub-to-Mp3/commit/02780e94bbd0d18f9b176fdf0076728cddde0faa))
+
+### Performance
+
+- One always-on synthesis performance profile for every client (#2325) ([8660814](https://github.com/pietro1704/Epub-to-Mp3/commit/8660814ef0cea8abd2d7c41ca66d930a66a9e345))
+- Pin ONNX intra-op pool to performance cores on Apple big.LITTLE (#2323) ([36fc7dc](https://github.com/pietro1704/Epub-to-Mp3/commit/36fc7dc2502ca9ce3203a31d6072210f9f85c3fa))
+
 ## [0.28.0] — 2026-12-04
 
 ### Bug Fixes
@@ -9,7 +41,7 @@
 
 ### Chores
 
-- Bump version to 0.28.0 ([46d1949](https://github.com/pietro1704/Epub-to-Mp3/commit/46d194997b2fa8a79e1104801cbc8bcc07338da5))
+- V0.28.0 (#2319) ([05878c9](https://github.com/pietro1704/Epub-to-Mp3/commit/05878c9ffc523d09f6d09316502b377af9fe53ec))
 - Rust 1.100.1 and Node 26.14.0 (#2316) ([e18b704](https://github.com/pietro1704/Epub-to-Mp3/commit/e18b70405caa0dbfd2df08fe0018c19ef23ace51))
 
 ### Features
