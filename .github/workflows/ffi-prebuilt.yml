@@ -1,0 +1,250 @@
+name: Publish prebuilt converter FFI
+
+# Builds converter-ffi per target and publishes it to the rolling `ffi-prebuilt` release,
+# keyed by a content hash of the Rust inputs (scripts/ffi_prebuilt.rb). Local installs
+# fetch the matching asset instead of compiling and fall back to a local build on a miss.
+# Pull requests that touch this recipe build and verify but never publish.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - .cargo/**
+      - crates/**
+      - native/**
+      - mise.toml
+      - scripts/apple_target_clang.sh
+      - scripts/build_onnxruntime_ios_simulator.sh
+      - scripts/fetch_onnxruntime_macos.rb
+      - scripts/prepare_onnxruntime_macos.rb
+      - scripts/ffi_prebuilt.rb
+      - .github/workflows/ffi-prebuilt.yml
+  pull_request:
+    paths:
+      - scripts/ffi_prebuilt.rb
+      - .github/workflows/ffi-prebuilt.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffi-prebuilt-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  cancel-in-progress: false
+
+env:
+  EPUB2MP3_FFI_PREBUILT: '0'
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      macos: ${{ steps.plan.outputs.macos }}
+      device: ${{ steps.plan.outputs.device }}
+      sim_debug: ${{ steps.plan.outputs.sim_debug }}
+      sim_release: ${{ steps.plan.outputs.sim_release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '4.0.10'
+      - name: Compute missing assets
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name != 'push' }}
+        run: |
+          set -euo pipefail
+          ruby scripts/ffi_prebuilt.rb plan --json > "$RUNNER_TEMP/plan.json"
+          cat "$RUNNER_TEMP/plan.json"
+          ruby -rjson -e '
+            plan = JSON.parse(File.read(ARGV[0]))
+            force = ENV["FORCE"] == "true"
+            missing = plan["targets"].map { |t| "#{t["target"]}:#{t["profile"]}" }
+            want = lambda { |name| force || missing.include?(name) }
+            puts "macos=#{want.call("macos-x86_64:release")}"
+            puts "device=#{want.call("ios-device:release")}"
+            puts "sim_debug=#{want.call("ios-simulator-x86_64:debug")}"
+            puts "sim_release=#{want.call("ios-simulator-x86_64:release")}"
+          ' "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
+
+  intel-macos:
+    needs: plan
+    if: needs.plan.outputs.macos == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+      ORT_PREFER_DYNAMIC_LINK: '1'
+      ONNXRUNTIME_MACOS_ARCH: x86_64
+      CARGO_BUILD_JOBS: '1'
+      MISE_ENABLE_TOOLS: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '4.0.10'
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - name: Verify fixed Intel build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(xcodebuild -version | head -n 1)" = 'Xcode 16.4'
+          version="$(ruby -e 'puts File.read("mise.toml")[/^rust\s*=\s*"([^"]+)"/, 1]')"
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
+          rustup target add x86_64-apple-darwin
+      - name: Identify compatible Intel Rust cache
+        id: rust-cache-identity
+        run: ruby scripts/intel_rust_cache_identity.rb --direct
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target/release
+            target/espeak-data
+          key: ffi-prebuilt-macos-15-intel-${{ steps.rust-cache-identity.outputs.identity }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ffi-prebuilt-macos-15-intel-${{ steps.rust-cache-identity.outputs.identity }}-
+      - name: Install checksum-pinned ONNX Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime="$(ruby scripts/fetch_onnxruntime_macos.rb)"
+          test -f "$runtime/libonnxruntime.dylib"
+          echo "ORT_LIB_LOCATION=$runtime" >> "$GITHUB_ENV"
+      - name: Build eSpeak NG runtime data
+        run: ruby scripts/native_job.rb build -- cargo build --locked -p espeak-rs-sys --features compile-espeak-intonations --target-dir target/espeak-data --jobs 1
+      - name: Build Intel converter FFI with Piper
+        run: ruby scripts/native_job.rb build -- cargo build --locked -p converter-ffi --release --features piper-runtime --jobs 1
+      - name: Package library and eSpeak data
+        run: |
+          set -euo pipefail
+          ruby scripts/ffi_prebuilt.rb package macos-x86_64 --profile release --out "$RUNNER_TEMP/out"
+          ruby scripts/ffi_prebuilt.rb package-data --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffi-prebuilt-macos-x86_64
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  ios-device:
+    needs: plan
+    if: needs.plan.outputs.device == 'true'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MISE_ENABLE_TOOLS: rust,ruby
+      CARGO_BUILD_JOBS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - run: mise install
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - run: mise exec -- rustup target add aarch64-apple-ios
+      - uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: ffi-ios-device-piper
+      - name: Build physical-device runtime through the guarded task
+        run: mise run converter-ffi:ios-device
+      - name: Package library
+        run: mise exec -- ruby scripts/ffi_prebuilt.rb package ios-device --profile release --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffi-prebuilt-ios-device
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # Best effort: the simulator ONNX Runtime is compiled from source, which can exceed
+  # the hosted budget. A failure here never blocks the other targets from publishing.
+  ios-simulator:
+    needs: plan
+    if: needs.plan.outputs.sim_debug == 'true' || needs.plan.outputs.sim_release == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 240
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MISE_ENABLE_TOOLS: rust,ruby
+      CARGO_BUILD_JOBS: '1'
+      CONVERTER_FFI_BUILD_PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - run: mise install
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - run: mise exec -- rustup target add x86_64-apple-ios
+      - name: Build simulator runtime
+        if: (matrix.profile == 'debug' && needs.plan.outputs.sim_debug == 'true') || (matrix.profile == 'release' && needs.plan.outputs.sim_release == 'true')
+        run: mise run converter-ffi:ios-simulator
+      - name: Package library
+        if: (matrix.profile == 'debug' && needs.plan.outputs.sim_debug == 'true') || (matrix.profile == 'release' && needs.plan.outputs.sim_release == 'true')
+        run: mise exec -- ruby scripts/ffi_prebuilt.rb package ios-simulator-x86_64 --profile "${{ matrix.profile }}" --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: (matrix.profile == 'debug' && needs.plan.outputs.sim_debug == 'true') || (matrix.profile == 'release' && needs.plan.outputs.sim_release == 'true')
+        with:
+          name: ffi-prebuilt-ios-simulator-${{ matrix.profile }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: [plan, intel-macos, ios-device, ios-simulator]
+    if: ${{ always() && needs.plan.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && (needs.intel-macos.result == 'success' || needs.ios-device.result == 'success' || needs.ios-simulator.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '4.0.10'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ffi-prebuilt-*
+          path: ${{ runner.temp }}/assets
+          merge-multiple: true
+      - name: Publish verified assets to the rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby scripts/ffi_prebuilt.rb publish "$RUNNER_TEMP/assets"
