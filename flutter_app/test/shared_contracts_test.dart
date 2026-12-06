@@ -4,8 +4,6 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:flutter_app/models/book_entity.dart';
-import 'package:flutter_app/screens/library_screen.dart' show sortBooksByRecentPlayback;
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/playback/playback_clock.dart';
 import 'package:flutter_app/services/reader/narration_pairing.dart';
@@ -41,25 +39,6 @@ Map<String, Object?> _playbackClock(Map<String, dynamic> input) => {
   ],
 };
 
-Map<String, Object?> _libraryRecentOrder(Map<String, dynamic> input) {
-  DateTime? at(Object? millis) => millis == null
-      ? null
-      : DateTime.fromMillisecondsSinceEpoch((millis as num).toInt());
-  final books = [
-    for (final entry in (input['books'] as List).cast<Map>())
-      BookEntity(
-        id: entry['id'] as String,
-        title: '',
-        filePath: '',
-        displayFilename: '',
-        addedAt: at(entry['addedAt'])!,
-        lastOpenedAt: at(entry['lastOpenedAt']),
-        lastPlayedAt: at(entry['lastPlayedAt']),
-      ),
-  ];
-  return {'ids': sortBooksByRecentPlayback(books).map((book) => book.id).toList()};
-}
-
 Map<String, Object?> _followPairing(Map<String, dynamic> input) {
   final pairing = NarrationPairing();
   final turns = <int?>[];
@@ -91,9 +70,8 @@ void main() {
     final cases = _runCases({
       'playbackClock': _playbackClock,
       'followPairing': _followPairing,
-      'libraryRecentOrder': _libraryRecentOrder,
     });
-    expect(cases, 3);
+    expect(cases, 2);
   });
 
   test(
@@ -105,6 +83,7 @@ void main() {
           'pdfReadingMap': core.pdfReadingMap,
           'chapterDownloads': core.chapterDownloads,
           'conversionQueue': core.conversionQueue,
+          'libraryRecentOrder': core.libraryRecentOrder,
         }),
         greaterThan(0),
       );

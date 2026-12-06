@@ -37,7 +37,8 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
 }
 
 /// Runs every shared contract case of converter-core against what Apple binds over FFI
-/// (`pdfReadingMap`, `chapterDownloads`) and mirrors (`playbackClock`, `followPairing`, `libraryRecentOrder`).
+/// (`pdfReadingMap`, `chapterDownloads`, `conversionQueue`, `libraryRecentOrder`) and mirrors
+/// (`playbackClock`, `followPairing`).
 final class SharedContractsTests: XCTestCase {
     func testAppleMatchesTheContractCasesItBindsOrMirrors() throws {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
@@ -62,16 +63,9 @@ final class SharedContractsTests: XCTestCase {
                 return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
             },
             "libraryRecentOrder": { input in
-                let entries = try XCTUnwrap(input["books"] as? [[String: Any]])
-                func date(_ value: Any?) -> Date? {
-                    (value as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
-                }
-                let books = try entries.map { entry in
-                    BookEntity(id: try XCTUnwrap(entry["id"] as? String), title: "", bookmark: Data(),
-                               displayFilename: "", addedAt: try XCTUnwrap(date(entry["addedAt"])),
-                               lastOpenedAt: date(entry["lastOpenedAt"]), lastPlayedAt: date(entry["lastPlayedAt"]))
-                }
-                return ["ids": LibraryGridModel(books: books).arrangedBooks().map(\.id)]
+                let output = try ConverterFFIAdapter().libraryRecentOrderJSON(
+                    request: JSONSerialization.data(withJSONObject: input))
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
             },
             "playbackClock": { input in
                 let times = try XCTUnwrap(input["times"] as? [[String: Double]])
