@@ -8,11 +8,32 @@ mod ffi_boundary;
 #[allow(dead_code)]
 #[path = "../../vendor/piper-rs/src/pauses.rs"]
 mod punctuation_pauses;
+/// Intra-op thread choice for big.LITTLE chips, compiled here so its tests run with the workspace.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../vendor/piper-rs/src/threads.rs"]
+mod session_threads;
 /// Likewise the silent-edge trimming that keeps a piece's own padding out of the pauses.
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../../vendor/piper-rs/src/edges.rs"]
 mod silent_edges;
+#[cfg(test)]
+mod session_threads_tests {
+    use super::session_threads::intra_op_threads;
+
+    #[test]
+    fn mixed_cores_use_performance_cores_only() {
+        assert_eq!(intra_op_threads(Some(2), 6), Some(2));
+    }
+
+    #[test]
+    fn uniform_or_unknown_cores_keep_the_default() {
+        assert_eq!(intra_op_threads(Some(8), 8), None);
+        assert_eq!(intra_op_threads(None, 6), None);
+        assert_eq!(intra_op_threads(Some(0), 6), None);
+    }
+}
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
