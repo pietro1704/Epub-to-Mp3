@@ -53,6 +53,7 @@ LanguageModelPlaybackTests
 LibraryCoverThumbnailCacheTests
 LibraryGridLayoutMetricsTests
 LibraryGridViewportTests
+LibraryRecencyTests
 LocalAudioSettingsScreenControllerTests
 LocalFulltextCacheTests
 MacLibraryCollectionLayoutTests
