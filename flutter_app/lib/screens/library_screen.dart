@@ -30,6 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'library_columns.dart';
 import 'book_language_sheet.dart';
 import '../features/library/library_book_facts.dart';
+import '../features/library/library_recency.dart';
 import '../features/library/library_measurements.dart';
 import '../models/language_names.dart';
 import '../models/latin_sort_key.dart';
@@ -80,6 +81,7 @@ final libraryBookFactsProvider =
         pdfPage: pdfPage,
         languageCode: language,
         audioSeconds: audioSeconds,
+        lastReadAt: LibraryRecency.of([book]).lastReadAt(book.id),
       );
     });
 
@@ -113,31 +115,6 @@ _SortMode _savedSortMode(SharedPreferences prefs) {
   );
 }
 
-/// The moment a book last had activity: opened to read or to listen, or heard.
-DateTime? bookActivityAt(BookEntity book) {
-  final opened = book.lastOpenedAt;
-  final played = book.lastPlayedAt;
-  if (opened == null) return played;
-  if (played == null) return opened;
-  return opened.isAfter(played) ? opened : played;
-}
-
-/// The latest of added, opened and played; mirrors `converter_core::library_order`.
-DateTime bookRecencyAt(BookEntity book) {
-  final activity = bookActivityAt(book);
-  return activity != null && activity.isAfter(book.addedAt)
-      ? activity
-      : book.addedAt;
-}
-
-/// Orders the library by recency: a book moves to the first place the moment
-/// it is added, opened (to read or to listen) or played. Ties keep the newest
-/// added first.
-List<BookEntity> sortBooksByRecentPlayback(List<BookEntity> books) =>
-    List.of(books)..sort((a, b) {
-      final byRecency = bookRecencyAt(b).compareTo(bookRecencyAt(a));
-      return byRecency != 0 ? byRecency : b.addedAt.compareTo(a.addedAt);
-    });
 
 /// Records playback recency for the book whose audio is audible.
 final playbackRecencyProvider = Provider<PlaybackRecencyRecorder>((ref) {
@@ -404,7 +381,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
     switch (_sortMode) {
       case _SortMode.lastPlayed:
-        base = sortBooksByRecentPlayback(base);
+        base = LibraryRecency.of(base).order(base);
       case _SortMode.lastOpened:
         base.sort(
           (a, b) => (b.lastOpenedAt ?? b.addedAt).compareTo(

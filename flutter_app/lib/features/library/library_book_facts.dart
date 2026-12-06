@@ -77,6 +77,7 @@ class LibraryBookFacts {
     int? pdfPage,
     String? languageCode,
     double? audioSeconds,
+    DateTime? lastReadAt,
   }) {
     final isPdf = book.filePath.toLowerCase().endsWith('.pdf');
     final chapters = job?.chapters ?? const <LocalConversionChapter>[];
@@ -86,7 +87,6 @@ class LibraryBookFacts {
         : done == chapters.length
         ? LibraryAudioState.complete
         : LibraryAudioState.partial;
-    final lastRead = book.lastPlayedAt ?? book.lastOpenedAt;
     return LibraryBookFacts(
       format: isPdf ? 'PDF' : 'EPUB',
       isPdf: isPdf,
@@ -99,8 +99,8 @@ class LibraryBookFacts {
       pdfPage: pdfPage,
       languageCode: languageCode,
       audioSeconds: audioSeconds,
-      date: lastRead ?? book.addedAt,
-      dateIsLastRead: lastRead != null,
+      date: lastReadAt ?? book.addedAt,
+      dateIsLastRead: lastReadAt != null,
     );
   }
 }
