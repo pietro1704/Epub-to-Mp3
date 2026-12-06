@@ -22,6 +22,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get readingPreferencesTitle => 'Preferencias de lectura';
 
   @override
+  String get readerSettingsTitle => 'Lector';
+
+  @override
   String get readingModeDefault => 'Predeterminado para todos los libros';
 
   @override
@@ -51,7 +54,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get readerLayoutPaginated => 'Paginado';
 
   @override
-  String get readerThemeAuto => 'Automático';
+  String get readerThemeAuto => 'Predeterminado';
 
   @override
   String get readerThemeLight => 'Claro';
@@ -324,7 +327,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cachingLabel => 'Cacheando';
 
   @override
-  String get removeFromLibrary => 'Eliminar de la biblioteca';
+  String get removeFromLibrary => 'Eliminar libro';
+
+  @override
+  String get libraryDownloadWholeBook => 'Descargar libro entero';
+
+  @override
+  String get readerMoreOptions => 'Más opciones del lector';
 
   @override
   String get conversionFailed => 'Falló la conversión';
@@ -352,7 +361,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get saveForOffline => 'Guardar';
 
   @override
-  String get searchInBook => 'Buscar en el libro';
+  String get searchInBook => 'Buscar';
 
   @override
   String get noResults => 'Sin resultados';
@@ -450,7 +459,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get closePlayer => 'Cerrar reproductor';
 
   @override
-  String get tableOfContents => 'Tabla de contenidos';
+  String get tableOfContents => 'Contenido';
 
   @override
   String get allFilter => 'Todos los libros';
@@ -556,7 +565,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ttsVoiceEdge => 'Voz en línea';
 
   @override
-  String get ttsUsePreferences => 'Usar preferencias de audio';
+  String get ttsUsePreferences => 'Usar preferencias';
 
   @override
   String get ttsAllowJobSecondary =>
@@ -665,7 +674,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get goToNarratedPage => 'Ir a la lectura';
 
   @override
-  String get readerAppearance => 'Apariencia del texto';
+  String get readerAppearance => 'Ajustes de lectura';
 
   @override
   String get readerPlayFromHere => 'Reproducir desde aquí';

@@ -64,7 +64,7 @@ class _ReadingPreferencesScreenState
         !ref.watch(bookReadingOverridesProvider(bookId)).isEmpty;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.readingPreferencesTitle)),
+      appBar: AppBar(title: Text(t.readerSettingsTitle)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

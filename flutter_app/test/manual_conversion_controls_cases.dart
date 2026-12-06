@@ -53,7 +53,7 @@ void registerManualConversionControlsCases() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Usar preferências de áudio'));
+    await tester.tap(find.text('Usar preferências'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Piper · Idioma do livro').last);
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void registerManualConversionControlsCases() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Use audio preferences'));
+      await tester.tap(find.text('Use preferences'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edge · Online').last);
       await tester.pumpAndSettle();
@@ -122,7 +122,7 @@ void registerManualConversionControlsCases() {
 
     expect(find.text('Choose EPUB or PDF'), findsOneWidget);
     expect(find.text('Engine'), findsOneWidget);
-    expect(find.text('Use audio preferences'), findsOneWidget);
+    expect(find.text('Use preferences'), findsOneWidget);
     expect(find.text('Voice'), findsNothing);
     expect(find.text('Language code (e.g. en, pt) — optional'), findsOneWidget);
     expect(find.text('Chapter range'), findsOneWidget);

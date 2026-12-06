@@ -249,9 +249,9 @@ void main() {
     await tester.longPress(title);
     await tester.pumpAndSettle();
 
-    // Bottom sheet without tag editing (the iPhone has none) + Remove from library
+    // Bottom sheet without tag editing (the iPhone has none) + Remove book
     expect(find.text('Edit Tags'), findsNothing);
-    expect(find.text('Remove from library'), findsOneWidget);
+    expect(find.text('Remove book'), findsOneWidget);
   });
 
   testWidgets('Download all prepares the book on the Convert tab', (
@@ -275,7 +275,7 @@ void main() {
     );
     await tester.longPress(find.text('My EPUB'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Download all'));
+    await tester.tap(find.text('Download entire book'));
     await tester.pumpAndSettle();
     final converter = tester.element(find.byType(ConvertScreen));
     final container = ProviderScope.containerOf(converter);

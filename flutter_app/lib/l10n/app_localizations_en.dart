@@ -22,6 +22,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingPreferencesTitle => 'Reading preferences';
 
   @override
+  String get readerSettingsTitle => 'Reader';
+
+  @override
   String get readingModeDefault => 'Default for all books';
 
   @override
@@ -51,7 +54,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerLayoutPaginated => 'Paginated';
 
   @override
-  String get readerThemeAuto => 'Auto';
+  String get readerThemeAuto => 'Default';
 
   @override
   String get readerThemeLight => 'Light';
@@ -324,7 +327,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cachingLabel => 'Caching';
 
   @override
-  String get removeFromLibrary => 'Remove from library';
+  String get removeFromLibrary => 'Remove book';
+
+  @override
+  String get libraryDownloadWholeBook => 'Download entire book';
+
+  @override
+  String get readerMoreOptions => 'More reader options';
 
   @override
   String get conversionFailed => 'Conversion failed';
@@ -352,7 +361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveForOffline => 'Save';
 
   @override
-  String get searchInBook => 'Search in book';
+  String get searchInBook => 'Search';
 
   @override
   String get noResults => 'No results';
@@ -450,7 +459,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closePlayer => 'Close player';
 
   @override
-  String get tableOfContents => 'Table of contents';
+  String get tableOfContents => 'Contents';
 
   @override
   String get allFilter => 'All books';
@@ -555,7 +564,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ttsVoiceEdge => 'Online speech';
 
   @override
-  String get ttsUsePreferences => 'Use audio preferences';
+  String get ttsUsePreferences => 'Use preferences';
 
   @override
   String get ttsAllowJobSecondary =>
@@ -662,7 +671,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToNarratedPage => 'Go to reading';
 
   @override
-  String get readerAppearance => 'Text appearance';
+  String get readerAppearance => 'Reader settings';
 
   @override
   String get readerPlayFromHere => 'Play from here';

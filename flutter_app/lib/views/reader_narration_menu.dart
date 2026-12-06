@@ -213,7 +213,8 @@ class ReaderToolsMenu extends ConsumerWidget {
       PopupMenuButton<ReaderMenuEntry>(
         key: const ValueKey('reader-overflow-menu'),
         icon: Icon(Icons.more_vert, color: color),
-        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+        tooltip: AppLocalizations.of(context)?.readerMoreOptions ??
+            MaterialLocalizations.of(context).showMenuTooltip,
         onSelected: (entry) {
           final tool = entry.tool;
           if (tool != null) {
