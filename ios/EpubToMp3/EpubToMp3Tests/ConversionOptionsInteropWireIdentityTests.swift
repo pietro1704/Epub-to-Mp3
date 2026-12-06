@@ -70,15 +70,16 @@ extension ConversionOptionsInteropTests {
 
     func testOptionsEncodeExactRustKeysAndLiteralVoiceLanguage() throws {
         let options = ConversionOptions(engine: "piper", voice: "speaker-0", language: "pt-BR",
-                                        clearCache: true, forceReprocess: true, maxPerformance: true)
+                                        clearCache: true, forceReprocess: true)
         let json = try options.encodedJSON()
         let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        XCTAssertEqual(Set(fields.keys), Set(["schema_version", "engine", "voice", "language", "clear_cache", "force_reprocess", "max_performance"]))
+        XCTAssertEqual(Set(fields.keys), Set(["schema_version", "engine", "voice", "language", "clear_cache", "force_reprocess"]))
         XCTAssertEqual(fields["schema_version"] as? Int, 1)
         XCTAssertEqual(fields["voice"] as? String, "speaker-0")
         XCTAssertEqual(fields["language"] as? String, "pt-BR")
         XCTAssertEqual(fields["clear_cache"] as? Bool, true)
         XCTAssertEqual(fields["force_reprocess"] as? Bool, true)
-        XCTAssertEqual(fields["max_performance"] as? Bool, true)
+        // Synthesis speed is Rust's always-on performance profile, never a client flag.
+        XCTAssertNil(fields["max_performance"])
     }
 }

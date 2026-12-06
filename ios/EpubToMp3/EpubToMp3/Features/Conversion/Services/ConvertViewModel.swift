@@ -17,7 +17,6 @@ final class ConvertViewModel {
     var chapters = ""
     var clearCache = false
     var forceReprocess = false
-    var maxPerformance = false
     /// Set only when this conversion picks its own level; Settings stays untouched.
     var silenceTrimOverride: SilenceTrim?
     var silenceTrim: SilenceTrim { silenceTrimOverride ?? inheritedPreferences?.silenceTrim ?? .off }
@@ -69,7 +68,6 @@ final class ConvertViewModel {
                 language: language.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : language,
                 clearCache: clearCache,
                 forceReprocess: forceReprocess,
-                maxPerformance: maxPerformance,
                 modelsRoot: modelsRoot ?? LocalSpeechModelReadiness.ttsModelsRoot()?.path,
                 modelID: TtsSelection.defaultModelID(forEngine: engine),
                 espeakDataDirectory: Bundle.main.resourceURL?.path

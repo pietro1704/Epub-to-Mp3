@@ -15,7 +15,6 @@ final class MacConversionForm: NSView {
     let silenceTrim = NSPopUpButton()
     let clearCache = NSButton(checkboxWithTitle: L10n.string("convert.clearCache"), target: nil, action: nil)
     let forceReprocess = NSButton(checkboxWithTitle: L10n.string("convert.forceReprocess"), target: nil, action: nil)
-    let maxPerformance = NSButton(checkboxWithTitle: L10n.string("convert.maxPerformance"), target: nil, action: nil)
     let submit = NSButton()
     let addToQueue = NSButton()
     let queueTitle = NSTextField(labelWithString: L10n.string("convert.history"))
@@ -74,7 +73,6 @@ final class MacConversionForm: NSView {
         silenceTrimDescription.textColor = .readableSecondaryLabel
         clearCache.setAccessibilityIdentifier("convert.clearCache")
         forceReprocess.setAccessibilityIdentifier("convert.forceReprocess")
-        maxPerformance.setAccessibilityIdentifier("convert.maxPerformance")
         fileLabel.setAccessibilityIdentifier("convert.selectedFile")
         status.setAccessibilityIdentifier("convert.status")
         failure.setAccessibilityIdentifier("convert.error")
@@ -90,7 +88,7 @@ final class MacConversionForm: NSView {
             field(L10n.string("convert.languageOptional"), language),
             field(L10n.string("convert.chapterRangeOptional"), chapters),
             field(L10n.string("silenceTrim.title"), silenceTrim), silenceTrimDescription,
-            clearCache, forceReprocess, maxPerformance, actions, status, failure, result,
+            clearCache, forceReprocess, actions, status, failure, result,
             queueTitle, queueList, addToLibrary, exportAudio, delivery, revealResult])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -106,7 +104,7 @@ final class MacConversionForm: NSView {
 
     var editableControls: [NSControl] {
         [pickFile, pronunciation, engine, secondary, voice, language, chapters, silenceTrim,
-         clearCache, forceReprocess, maxPerformance]
+         clearCache, forceReprocess]
     }
 
     private func configure(_ button: NSButton, key: String, identifier: String) {

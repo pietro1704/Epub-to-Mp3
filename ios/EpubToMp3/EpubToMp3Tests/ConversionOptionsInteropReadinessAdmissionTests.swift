@@ -138,8 +138,7 @@ extension ConversionOptionsInteropTests {
             ConversionOptions(engine: "edge", voice: "pt-BR-FranciscaNeural", language: "pt-BR"),
             ConversionOptions(clearCache: true),
             ConversionOptions(forceReprocess: true),
-            ConversionOptions(maxPerformance: true),
-            ConversionOptions(clearCache: true, forceReprocess: true, maxPerformance: true),
+            ConversionOptions(clearCache: true, forceReprocess: true),
         ] {
             XCTAssertThrowsError(try adapter.convertBook(at: bookURL, outputDirectory: blocked, jobID: "blocked-output",
                                                        chapterStart: 0, chapterEnd: 0, options: options)) {

@@ -12,7 +12,6 @@ struct ConversionOptions: Codable, Sendable, Equatable {
     var languageOverrides: [PassageLanguageCorrection]? = nil
     var clearCache: Bool
     var forceReprocess: Bool
-    var maxPerformance: Bool
     var modelsRoot: String?
     var modelID: String?
     var modelPath: String?
@@ -26,7 +25,6 @@ struct ConversionOptions: Codable, Sendable, Equatable {
         language: String? = nil,
         clearCache: Bool = false,
         forceReprocess: Bool = false,
-        maxPerformance: Bool = false,
         modelsRoot: String? = nil,
         modelID: String? = nil,
         modelPath: String? = nil,
@@ -39,7 +37,6 @@ struct ConversionOptions: Codable, Sendable, Equatable {
         self.language = language
         self.clearCache = clearCache
         self.forceReprocess = forceReprocess
-        self.maxPerformance = maxPerformance
         self.modelsRoot = modelsRoot
         self.modelID = modelID
         self.modelPath = modelPath
@@ -69,7 +66,6 @@ struct ConversionOptions: Codable, Sendable, Equatable {
         case languageOverrides = "language_overrides"
         case clearCache = "clear_cache"
         case forceReprocess = "force_reprocess"
-        case maxPerformance = "max_performance"
         case modelsRoot = "models_root"
         case modelID = "model_id"
         case modelPath = "model_path"
