@@ -136,6 +136,36 @@ flood of one-off entries pushes the hot master caches out.
   the same by hand. It never touches master. Check usage with
   `gh api repos/<owner>/<repo>/actions/cache/usage`.
 
+### Rust build reuse
+
+Three layers keep a host from recompiling `converter-ffi` on every install.
+
+- **Prebuilt FFI.** `.github/workflows/ffi-prebuilt.yml` builds macOS x86_64,
+  iOS device and iOS Simulator x86_64 (best effort) and publishes them to the
+  rolling `ffi-prebuilt` release as `ffi-<target>-<profile>-<key>.tar.gz` plus a
+  `.sha256`, with the eSpeak data as `espeak-data-<key>.tar.gz`. The key hashes
+  `Cargo.*`, `.cargo`, `crates/`, `native/`, the Rust pin in `mise.toml`, the
+  recipe constants, features and profile (not docs or crate tests). The mise
+  tasks `converter-ffi:build`, `converter-ffi:ios-device` and
+  `converter-ffi:ios-simulator` (Intel) run `scripts/ffi_prebuilt.rb ensure`
+  first: it downloads with `gh`, verifies the sha256, the manifest, per-file
+  hashes and the Mach-O CPU, installs atomically and writes a `.prebuilt.json`
+  stamp. A miss, offline run or failed check exits 1 and the task compiles
+  locally as before. `EPUB2MP3_FFI_PREBUILT=0` skips it. Assets hold no secrets;
+  only master publishes. Linux and Android are not published yet.
+- **sccache.** Opt in by presence: install it per host with
+  `mise use -g sccache@latest` (not a project tool; `brew install sccache`
+  compiles Rust on the Mac). `mise.toml` sets `RUSTC_WRAPPER` and
+  `SCCACHE_CACHE_SIZE` (10G macOS, 20G elsewhere) through
+  `scripts/rust_cache_env.sh`; `EPUB2MP3_SCCACHE=0` disables it for one command
+  and a caller's own `RUSTC_WRAPPER` wins.
+- **One `target` per host.** `mise run worktree:add -- PATH BRANCH [BASE]` (or
+  `worktree:link-target` in an existing worktree) makes the worktree's `target`
+  a symlink to the primary checkout's `target`. Compilers still serialize under
+  the `native_job` lease and Cargo's own directory lock. Workspace crates may
+  rebuild per worktree; dependencies are shared. A non-empty `target` is never
+  replaced.
+
 ### Actions event policy
 
 GitHub began blocking `pull_request_target` by default on public repositories

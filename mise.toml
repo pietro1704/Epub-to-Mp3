@@ -34,6 +34,20 @@ ruby.compile = false
 DEVELOPER_DIR = "{% if os() == 'macos' %}{{ exec(command='ruby scripts/xcode_build_paths.rb developer') }}{% else %}{{ env.DEVELOPER_DIR | default(value='') }}{% endif %}"
 # Reuse the GUI workspace cache; SDK/configuration subdirectories stay isolated.
 APPLE_DERIVED_DATA_PATH = "{% if os() == 'macos' %}{{ exec(command='ruby scripts/xcode_build_paths.rb derived-data') }}{% else %}{{ config_root }}/ios/EpubToMp3/.build{% endif %}"
+# sccache is opt-in by presence: install it per host (`mise use -g sccache@latest`); where it is
+# absent both values are empty and nothing changes. EPUB2MP3_SCCACHE=0 disables it for one command.
+# The cap is 10G on macOS and 20G elsewhere. It is never a project tool, so CI keeps compiling plainly.
+RUSTC_WRAPPER = "{{ exec(command='sh scripts/rust_cache_env.sh wrapper') }}"
+SCCACHE_CACHE_SIZE = "{{ exec(command='sh scripts/rust_cache_env.sh size') }}"
+SCCACHE_IDLE_TIMEOUT = "600"
+
+[tasks."worktree:add"]
+description = "Create a worktree whose target is the host-shared Cargo target directory: mise run worktree:add -- PATH BRANCH [BASE]"
+run = "ruby scripts/link_shared_target.rb add"
+
+[tasks."worktree:link-target"]
+description = "Point this worktree's target at the host-shared Cargo target directory (never touches a target that has content)"
+run = "ruby scripts/link_shared_target.rb link"
 
 [tasks."hf:snapshot"]
 description = "Prepare an allowlisted Space snapshot with snapshot-local Git LFS"
@@ -144,6 +158,8 @@ run = "ruby scripts/run_host_checks.rb --suite scripts/test_simulator_resources.
 description = "Build the shared converter-ffi Rust library for the host"
 depends = ["onnxruntime:host"]
 run = '''
+# A verified CI-built library with the same content key replaces the compile (opt out: EPUB2MP3_FFI_PREBUILT=0).
+if [ "$(uname -s)-$(uname -m)" = "Darwin-x86_64" ]; then mise exec -- ruby scripts/ffi_prebuilt.rb ensure macos-x86_64 && exit 0; fi
 mise exec -- ruby scripts/native_build_command.rb --build-dir "${CARGO_TARGET_DIR:-${CARGO_BUILD_TARGET_DIR:-target}}" --build-dir "target/espeak-data" -- mise exec -- ruby -r ./scripts/native_job.rb -e '
 if RUBY_PLATFORM.include?("darwin")
   runtime = IO.popen(["mise", "exec", "--", "ruby", "scripts/prepare_onnxruntime_macos.rb"], NativeJob.child_options, &:read).strip
@@ -216,6 +232,8 @@ run = "mise exec -- ruby scripts/build_converter_ffi_android.rb"
 [tasks."converter-ffi:ios-device"]
 description = "Build converter-ffi for iOS device with the Xcode SDK deployment target"
 run = '''
+# A verified CI-built library with the same content key replaces the compile (opt out: EPUB2MP3_FFI_PREBUILT=0).
+mise exec -- ruby scripts/ffi_prebuilt.rb ensure ios-device && exit 0
 exec mise exec -- ruby scripts/native_job.rb --build-dir "${CARGO_TARGET_DIR:-${CARGO_BUILD_TARGET_DIR:-target}}" --build-dir "target/espeak-data" build -- bash -euo pipefail <<'NATIVE_BUILD'
 # Build architecture-independent phonemizer assets with the host SDK, before
 # configuring any device compiler variables. Preserve the device build below.
@@ -246,6 +264,8 @@ description = "Build host iOS Simulator Rust under shared lease; Debug by defaul
 run = '''
 # Xcode exports its selected iOS Simulator SDK as SDKROOT to build phases.
 # This driver is a host-side Swift script; let Swift select the macOS SDK.
+# Intel hosts try a verified CI-built library first (opt out: EPUB2MP3_FFI_PREBUILT=0).
+if [ "$(uname -m)" = "x86_64" ]; then mise exec -- ruby scripts/ffi_prebuilt.rb ensure ios-simulator-x86_64 --profile "${CONVERTER_FFI_BUILD_PROFILE:-debug}" && exit 0; fi
 mise exec -- ruby scripts/native_job.rb --build-dir "${CARGO_TARGET_DIR:-${CARGO_BUILD_TARGET_DIR:-target}}" --build-dir "target/espeak-data" build -- env -u SDKROOT xcrun swift -e '
 import Foundation
 import Darwin

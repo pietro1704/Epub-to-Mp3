@@ -195,6 +195,8 @@ ios/EpubToMp3/Vendor/python-stdlib/
 # Local Piper voice model copies for iOS
 ios/EpubToMp3/Vendor/piper-models/
 target/
+# A linked worktree's target is a symlink to the host-shared one (scripts/link_shared_target.rb).
+/target
 # Local Hermes QA artifacts
 .hermes-run/
 .qa/
