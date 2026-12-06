@@ -343,7 +343,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
         // Speed picker
         Semantics(
           label:
-              '${t?.playbackSpeed ?? 'Playback speed'}: ${widget.player.speed}x',
+              '${t?.playbackSpeed ?? 'Playback speed'}: ${playbackSpeedLabel(widget.player.speed)}',
           button: true,
           child: PopupMenuButton<double>(
             onSelected: (v) async {
@@ -354,7 +354,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
               return PopupMenuItem(
                 value: s,
                 child: Text(
-                  '${s}x',
+                  playbackSpeedLabel(s),
                   style: TextStyle(
                     fontWeight: widget.player.speed == s
                         ? FontWeight.bold
@@ -363,7 +363,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
                 ),
               );
             }).toList(),
-            child: _pill(context, '${widget.player.speed}x'),
+            child: _pill(context, playbackSpeedLabel(widget.player.speed)),
           ),
         ),
 

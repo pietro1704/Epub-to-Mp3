@@ -198,7 +198,7 @@ void main() {
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.byIcon(Icons.headphones), findsOneWidget);
       expect(find.byKey(const ValueKey('seek.forward.15')), findsOneWidget);
-      expect(find.text('1.0x'), findsOneWidget);
+      expect(find.text('1x'), findsOneWidget);
       expect(find.text('Sleep'), findsOneWidget);
       player.dispose();
     });

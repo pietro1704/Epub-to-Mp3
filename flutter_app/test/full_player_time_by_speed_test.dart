@@ -24,8 +24,8 @@ void main() {
     expect(find.text('-0:30'), findsOneWidget);
 
     // Changing the speed recalculates, even while paused.
-    await tester.ensureVisible(find.text('1.0x'));
-    await tester.tap(find.text('1.0x'));
+    await tester.ensureVisible(find.text('1x'));
+    await tester.tap(find.text('1x'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1.5x'));
     await tester.pumpAndSettle();

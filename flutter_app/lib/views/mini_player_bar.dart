@@ -296,7 +296,7 @@ class MiniPlayerBar extends ConsumerWidget {
                         (s) => PopupMenuItem(
                           value: s,
                           child: Text(
-                            '${s}x',
+                            playbackSpeedLabel(s),
                             style: TextStyle(
                               fontWeight: player.speed == s
                                   ? FontWeight.bold
@@ -307,12 +307,12 @@ class MiniPlayerBar extends ConsumerWidget {
                       )
                       .toList(),
                   child: Semantics(
-                    label: '${t?.playbackSpeed ?? 'Playback speed'} ${player.speed}x',
+                    label: '${t?.playbackSpeed ?? 'Playback speed'} ${playbackSpeedLabel(player.speed)}',
                     button: true,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
-                        '${player.speed}x',
+                        playbackSpeedLabel(player.speed),
                         style: Theme.of(context).textTheme.labelSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
