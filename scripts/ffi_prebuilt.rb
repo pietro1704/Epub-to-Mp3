@@ -45,7 +45,7 @@ module FfiPrebuilt
 
   INPUT_PATHS = %w[
     Cargo.toml Cargo.lock .cargo rust-toolchain rust-toolchain.toml crates native
-    scripts/apple_target_clang.sh scripts/build_onnxruntime_ios_simulator.sh
+    scripts/apple_target_clang.sh scripts/fetch_onnxruntime_ios_simulator.rb
     scripts/fetch_onnxruntime_macos.rb scripts/prepare_onnxruntime_macos.rb
   ].freeze
   DATA_INPUT_PATHS = %w[Cargo.toml Cargo.lock .cargo native/vendor/espeak-rs-sys native/vendor/espeak-rs].freeze

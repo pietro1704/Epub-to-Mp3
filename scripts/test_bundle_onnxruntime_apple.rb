@@ -17,7 +17,7 @@ class BundleOnnxruntimeAppleTest < Minitest::Test
     @frameworks = 'Host app.app/Contents/Frameworks'
     FileUtils.mkdir_p(File.join(@products, @frameworks))
     File.binwrite(File.join(@products, @frameworks, 'libconverter_ffi.dylib'), 'fixture converter')
-    @source = File.join(@root, 'target/onnxruntime-ios15-src/build/iOS/Release/Release-iphonesimulator/libonnxruntime.1.24.2.dylib')
+    @source = File.join(@root, 'target/onnxruntime-ios-simulator-prebuilt/x86_64/libonnxruntime.1.24.2.dylib')
     @destination = File.join(@products, @frameworks, 'libonnxruntime.1.24.2.dylib')
     @trace = File.join(@root, 'tool trace')
     tool('otool', <<~SH)

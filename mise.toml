@@ -321,19 +321,19 @@ if ProcessInfo.processInfo.environment["CONVERTER_FFI_ENABLE_PIPER"] != "0" {
     guard dataBuilder.terminationStatus == 0 else { exit(dataBuilder.terminationStatus) }
 }
 // A caller may supply an authenticated, platform-verified ONNX library.
-// Keep source compilation as the fallback when no library was supplied.
+// Otherwise install the checksum-pinned prebuilt simulator runtime.
 if target == "x86_64-apple-ios" && ProcessInfo.processInfo.environment["CONVERTER_FFI_ENABLE_PIPER"] != "0"
     && (environment["ORT_LIB_LOCATION"] ?? "").isEmpty {
     let runtimeBuilder = Process()
     runtimeBuilder.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    runtimeBuilder.arguments = ["bash", root + "/scripts/build_onnxruntime_ios_simulator.sh"]
+    runtimeBuilder.arguments = ["ruby", root + "/scripts/fetch_onnxruntime_ios_simulator.rb"]
     let runtimePipe = Pipe(); runtimeBuilder.standardOutput = runtimePipe
     try runtimeBuilder.run()
     let runtimePath = String(data: runtimePipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     runtimeBuilder.waitUntilExit()
     guard runtimeBuilder.terminationStatus == 0 && runtimePath.hasPrefix("/") else { exit(2) }
     // ort-sys rc11 expects the directory containing the shared library itself.
-    environment["ORT_LIB_LOCATION"] = runtimePath + "/Release-iphonesimulator"
+    environment["ORT_LIB_LOCATION"] = runtimePath
     environment["ORT_PREFER_DYNAMIC_LINK"] = "1"
     environment["ORT_SKIP_DOWNLOAD"] = "1"
 }

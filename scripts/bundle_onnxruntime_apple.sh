@@ -9,7 +9,7 @@ case "${PLATFORM_NAME:-}" in
     esac
     ;;
   iphonesimulator)
-    source="$root/target/onnxruntime-ios15-src/build/iOS/Release/Release-iphonesimulator/libonnxruntime.1.24.2.dylib"
+    source="$root/target/onnxruntime-ios-simulator-prebuilt/x86_64/libonnxruntime.1.24.2.dylib"
     ;;
   *) exit 0 ;;
 esac
