@@ -1666,6 +1666,48 @@ abstract class AppLocalizations {
   /// **'Start conversion'**
   String get convertStart;
 
+  /// No description provided for @convertHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get convertHistory;
+
+  /// No description provided for @convertAddToQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to queue'**
+  String get convertAddToQueue;
+
+  /// No description provided for @convertQueueWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get convertQueueWaiting;
+
+  /// No description provided for @convertQueueRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get convertQueueRunning;
+
+  /// No description provided for @convertQueueDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get convertQueueDone;
+
+  /// No description provided for @convertQueueFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get convertQueueFailed;
+
+  /// No description provided for @convertQueueCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get convertQueueCancelled;
+
   /// No description provided for @tocDownloadAll.
   ///
   /// In en, this message translates to:

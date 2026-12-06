@@ -914,6 +914,27 @@ class AppLocalizationsEs extends AppLocalizations {
   String get convertStart => 'Iniciar conversión';
 
   @override
+  String get convertHistory => 'Historial';
+
+  @override
+  String get convertAddToQueue => 'Añadir a la cola';
+
+  @override
+  String get convertQueueWaiting => 'En espera';
+
+  @override
+  String get convertQueueRunning => 'Convirtiendo';
+
+  @override
+  String get convertQueueDone => 'Completado';
+
+  @override
+  String get convertQueueFailed => 'Falló';
+
+  @override
+  String get convertQueueCancelled => 'Cancelado';
+
+  @override
   String get tocDownloadAll => 'Descargar sin conexión';
 
   @override

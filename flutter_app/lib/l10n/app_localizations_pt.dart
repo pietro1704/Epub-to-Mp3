@@ -912,6 +912,27 @@ class AppLocalizationsPt extends AppLocalizations {
   String get convertStart => 'Iniciar conversão';
 
   @override
+  String get convertHistory => 'Histórico';
+
+  @override
+  String get convertAddToQueue => 'Adicionar à fila';
+
+  @override
+  String get convertQueueWaiting => 'Aguardando';
+
+  @override
+  String get convertQueueRunning => 'Convertendo';
+
+  @override
+  String get convertQueueDone => 'Concluído';
+
+  @override
+  String get convertQueueFailed => 'Falhou';
+
+  @override
+  String get convertQueueCancelled => 'Cancelado';
+
+  @override
   String get tocDownloadAll => 'Baixar para uso offline';
 
   @override

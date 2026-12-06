@@ -910,6 +910,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get convertStart => 'Start conversion';
 
   @override
+  String get convertHistory => 'History';
+
+  @override
+  String get convertAddToQueue => 'Add to queue';
+
+  @override
+  String get convertQueueWaiting => 'Waiting';
+
+  @override
+  String get convertQueueRunning => 'Running';
+
+  @override
+  String get convertQueueDone => 'Done';
+
+  @override
+  String get convertQueueFailed => 'Failed';
+
+  @override
+  String get convertQueueCancelled => 'Cancelled';
+
+  @override
   String get tocDownloadAll => 'Download for offline';
 
   @override
