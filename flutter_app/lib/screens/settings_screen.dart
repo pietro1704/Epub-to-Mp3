@@ -88,6 +88,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   value: settings.readerAutoScroll,
                   onChanged: (v) => notifier.setReaderAutoScroll(v),
                 ),
+                const Divider(height: 1, indent: 56),
+                SwitchListTile(
+                  key: const ValueKey('settings-audio-tracking'),
+                  secondary: Icon(
+                    Icons.text_fields,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  title: Text(t.readerAudioTracking),
+                  subtitle: Text(
+                    t.readerAudioTrackingDescription,
+                    style: tt.bodySmall,
+                  ),
+                  value: settings.readerAudioTracking,
+                  onChanged: (v) => notifier.setReaderAudioTracking(v),
+                ),
               ],
             ),
           ),

@@ -95,6 +95,8 @@
   "readerAlignmentLeft": "Left",
   "autoScrollLabel": "Auto-scroll",
   "autoScrollDesc": "Scroll text to follow audio playback",
+  "readerAudioTracking": "Follow spoken text",
+  "readerAudioTrackingDescription": "Highlight the current sentence and word while audio is playing.",
   "playbackSection": "Playback",
   "aboutSection": "About",
   "platformLabel": "Platform",

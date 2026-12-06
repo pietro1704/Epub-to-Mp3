@@ -284,6 +284,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoScrollDesc => 'Scroll text to follow audio playback';
 
   @override
+  String get readerAudioTracking => 'Follow spoken text';
+
+  @override
+  String get readerAudioTrackingDescription =>
+      'Highlight the current sentence and word while audio is playing.';
+
+  @override
   String get playbackSection => 'Playback';
 
   @override

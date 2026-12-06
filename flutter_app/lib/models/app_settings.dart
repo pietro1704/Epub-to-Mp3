@@ -349,6 +349,13 @@ class MirrorAppSettings with PlaybackSettings {
   Future<void> setReaderAutoScroll(bool v) =>
       _prefs.setBool('readerAutoScroll', v);
 
+  /// Highlights the spoken sentence while audio plays, separate from
+  /// [readerAutoScroll] like the 16e `readerAudioTrackingEnabled`.
+  bool get readerAudioTracking =>
+      _prefs.getBool('readerAudioTracking') ?? true;
+  Future<void> setReaderAudioTracking(bool v) =>
+      _prefs.setBool('readerAudioTracking', v);
+
   ReaderLayout get readerLayout => ReaderLayoutX.fromRaw(
     _prefs.getString('readerLayout') ?? ReaderLayout.paginated.rawValue,
   );

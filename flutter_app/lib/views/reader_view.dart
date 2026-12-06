@@ -304,7 +304,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
         child: RichReaderSurface(
               chapter: widget.chapter,
               maxColumnWidth: settings.readerColumnWidth,
-              highlight: settings.readerAutoScroll ? _richHighlight() : null,
+              highlight: settings.readerAudioTracking ? _richHighlight() : null,
               initialSourceOffset: widget.initialSourceOffset,
               settings: settings,
               background: bg,
@@ -433,7 +433,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
                     fg: fg,
                     bodyStyle: bodyStyle,
                     header: _chapterHeader(headingStyle, fg),
-                    activeId: settings.readerAutoScroll ? activeId : null,
+                    activeId: settings.readerAudioTracking ? activeId : null,
                     spanKeys: _spanKeys,
                     onJumpToSentence: widget.onJumpToSentence,
                   ),
