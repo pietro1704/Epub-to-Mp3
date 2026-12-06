@@ -110,7 +110,9 @@ module PrebuiltIosSimulatorOnnxRuntime
     rescue StandardError => error
       warn "Preparing verified simulator runtime: #{error.message}"
     end
-    lease, inherited = NativeJob.lease(NativeJob::LOCK_PATH)
+    # Inside a guarded build task the caller already holds the lease; its descriptor is
+    # not passed to this child (the Xcode driver spawns it plainly), so do not reopen it.
+    lease, inherited = ENV[NativeJob::FD_ENV] ? [nil, true] : NativeJob.lease(NativeJob::LOCK_PATH)
     parent = File.dirname(target)
     FileUtils.mkdir_p(parent)
     archive = obtain_archive(parent, supplied, runner)

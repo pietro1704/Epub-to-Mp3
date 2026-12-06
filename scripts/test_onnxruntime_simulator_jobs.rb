@@ -42,6 +42,21 @@ class OnnxruntimeSimulatorJobsTest < Minitest::Test
     end
   end
 
+  # The Xcode driver spawns the fetcher inside the build lease without passing its descriptor.
+  def test_runs_without_reopening_a_lease_held_by_the_caller
+    Dir.mktmpdir do |root|
+      supplied = File.join(root, "supplied.zip")
+      File.write(supplied, "not the pinned archive")
+      env = { NativeJob::FD_ENV => "99", NativeJob::PATH_ENV => NativeJob::LOCK_PATH }
+      saved = env.keys.to_h { |key| [key, ENV[key]] }
+      env.each { |key, value| ENV[key] = value }
+      error = assert_raises(RuntimeError) { PrebuiltIosSimulatorOnnxRuntime.install(root: root, supplied: supplied) }
+      assert_match(/checksum/i, error.message)
+    ensure
+      saved.each { |key, value| ENV[key] = value }
+    end
+  end
+
   def test_downloaded_archive_with_wrong_checksum_is_preserved_and_rejected
     Dir.mktmpdir do |root|
       runner = lambda do |partial|
