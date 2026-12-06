@@ -46,9 +46,17 @@ fn load_session(model_path: &Path) -> PiperResult<Session> {
         ))
     };
     let builder = || {
-        Session::builder().map_err(|e| {
+        let builder = Session::builder().map_err(|e| {
             PiperError::FailedToLoadResource(format!("Failed to create session builder: {}", e))
-        })
+        })?;
+        match threads::detected_threads() {
+            // A refused setting keeps the runtime default instead of failing the load.
+            Some(count) => Ok(builder
+                .clone()
+                .with_intra_threads(count)
+                .unwrap_or(builder)),
+            None => Ok(builder),
+        }
     };
     let bytes = marks::read_model(model_path).map_err(|e| failed(e.to_string()))?;
     if marks::has_duration_node(&bytes) {
