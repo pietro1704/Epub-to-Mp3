@@ -610,6 +610,18 @@ abstract class AppLocalizations {
   /// **'Scroll text to follow audio playback'**
   String get autoScrollDesc;
 
+  /// No description provided for @readerAudioTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow spoken text'**
+  String get readerAudioTracking;
+
+  /// No description provided for @readerAudioTrackingDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight the current sentence and word while audio is playing.'**
+  String get readerAudioTrackingDescription;
+
   /// No description provided for @playbackSection.
   ///
   /// In en, this message translates to:

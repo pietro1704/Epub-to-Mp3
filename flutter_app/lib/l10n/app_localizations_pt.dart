@@ -287,6 +287,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get autoScrollDesc => 'Rolar texto para acompanhar a reprodução';
 
   @override
+  String get readerAudioTracking => 'Acompanhar leitura';
+
+  @override
+  String get readerAudioTrackingDescription =>
+      'Destacar a frase e a palavra enquanto o áudio estiver tocando.';
+
+  @override
   String get playbackSection => 'Reprodução';
 
   @override

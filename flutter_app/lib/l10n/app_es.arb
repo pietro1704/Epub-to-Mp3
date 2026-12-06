@@ -92,6 +92,8 @@
   "readerAlignmentLeft": "Izquierda",
   "autoScrollLabel": "Desplazamiento automático",
   "autoScrollDesc": "Desplazar texto para seguir la reproducción",
+  "readerAudioTracking": "Seguir la lectura",
+  "readerAudioTrackingDescription": "Resaltar la frase y la palabra mientras se reproduce el audio.",
   "playbackSection": "Reproducción",
   "aboutSection": "Acerca de",
   "platformLabel": "Plataforma",
