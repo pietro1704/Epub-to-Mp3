@@ -32,6 +32,17 @@ class OnnxruntimeSimulatorJobsTest < Minitest::Test
     refute_includes mod.source_url, "microsoft"
   end
 
+  def test_licence_and_notices_are_pinned_and_packaged
+    mod = PrebuiltIosSimulatorOnnxRuntime
+    mod::NOTICES.each do |name, digest|
+      path = File.join(mod::NOTICE_DIRECTORY, name)
+      assert File.file?(path), name
+      assert_equal digest, Digest::SHA256.file(path).hexdigest
+    end
+    assert_equal %w[LICENSE ThirdPartyNotices.txt], mod::NOTICES.keys
+    assert_includes File.read(File.join(mod::NOTICE_DIRECTORY, "LICENSE")), "MIT License"
+  end
+
   def test_checksum_mismatch_aborts_without_installing
     Dir.mktmpdir do |root|
       supplied = File.join(root, "supplied.zip")

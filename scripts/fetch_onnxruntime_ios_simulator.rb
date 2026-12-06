@@ -27,6 +27,13 @@ module PrebuiltIosSimulatorOnnxRuntime
   PREFIX = "onnxruntime-ios-shared-xcframework-#{VERSION}/onnxruntime.xcframework/ios-arm64_x86_64-simulator/onnxruntime.framework".freeze
   LIBRARY = "libonnxruntime.#{VERSION}.dylib".freeze
   INSTALL_NAME = "@rpath/#{LIBRARY}".freeze
+  # Copied unchanged from the matching macOS archive of the same release; the simulator
+  # archive ships no notices and github.com/microsoft/onnxruntime no longer exists.
+  NOTICE_DIRECTORY = File.expand_path("../native/licenses/onnxruntime-#{VERSION}", __dir__).freeze
+  NOTICES = {
+    'LICENSE' => '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c',
+    'ThirdPartyNotices.txt' => '0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2'
+  }.freeze
   ROOT = File.expand_path('..', __dir__).freeze
 
   def self.source_url
@@ -79,7 +86,9 @@ module PrebuiltIosSimulatorOnnxRuntime
     library = File.join(directory, manifest.fetch('library'))
     minimum = inspect_library(library)
     raise 'Simulator runtime metadata mismatch' unless manifest['minimum_ios'] == minimum && manifest['sha256'] == sha256(library)
-    manifest.fetch('files').each do |relative, digest|
+    files = manifest.fetch('files')
+    raise 'Simulator runtime notices are missing' unless NOTICES.all? { |name, digest| files[name] == digest }
+    files.each do |relative, digest|
       raise 'Invalid runtime manifest file path' if relative.start_with?('/') || relative.split('/').include?('..')
       file = File.join(directory, relative)
       raise "Runtime package checksum mismatch: #{relative}" unless File.file?(file) && !File.symlink?(file) && sha256(file) == digest
@@ -131,9 +140,10 @@ module PrebuiltIosSimulatorOnnxRuntime
       run('xcrun', 'install_name_tool', '-id', INSTALL_NAME, library)
       run('xcrun', 'codesign', '--force', '--sign', '-', library)
       FileUtils.cp_r(File.join(framework, 'Headers'), File.join(package, 'include'))
+      NOTICES.each_key { |name| FileUtils.cp(File.join(NOTICE_DIRECTORY, name), File.join(package, name)) }
       File.symlink(LIBRARY, File.join(package, 'libonnxruntime.dylib'))
       minimum = inspect_library(library)
-      files = Dir.glob(File.join(package, 'include', '*')).to_h { |path| [path.delete_prefix("#{package}/"), sha256(path)] }
+      files = (Dir.glob(File.join(package, 'include', '*')) + NOTICES.keys.map { |name| File.join(package, name) }).to_h { |path| [path.delete_prefix("#{package}/"), sha256(path)] }
       manifest = { 'schema_version' => 1, 'version' => VERSION, 'architecture' => 'x86_64', 'minimum_ios' => minimum, 'execution_provider' => 'CPU', 'source_url' => source_url, 'archive_sha256' => ARCHIVE_SHA256, 'binary_sha256' => BINARY_SHA256, 'sha256' => sha256(library), 'library' => LIBRARY, 'files' => files }
       File.write(File.join(package, 'runtime.json'), JSON.pretty_generate(manifest))
       validate(package)
