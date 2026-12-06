@@ -23,7 +23,7 @@ impl LibraryEntry {
         [self.last_opened_at, self.last_played_at]
             .into_iter()
             .flatten()
-            .fold(f64::NEG_INFINITY, f64::max)
+            .fold(self.added_at, f64::max)
     }
 }
 
@@ -75,7 +75,10 @@ mod tests {
         let read = entry("read", 100.0, Some(500.0), None);
         let played = entry("played", 200.0, Some(300.0), Some(700.0));
         let added = entry("added", 900.0, None, None);
-        assert_eq!(recent_order(&[read, played, added]), ["added", "played", "read"]);
+        assert_eq!(
+            recent_order(&[read, played, added]),
+            ["added", "played", "read"]
+        );
     }
 
     #[test]
@@ -95,7 +98,10 @@ mod tests {
         let first = entry("first", 100.0, Some(500.0), None);
         let second = entry("second", 200.0, Some(500.0), None);
         let third = entry("third", 200.0, None, Some(500.0));
-        assert_eq!(recent_order(&[first, second, third]), ["second", "third", "first"]);
+        assert_eq!(
+            recent_order(&[first, second, third]),
+            ["second", "third", "first"]
+        );
     }
 
     #[test]

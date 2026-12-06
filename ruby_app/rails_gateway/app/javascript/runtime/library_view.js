@@ -2,14 +2,9 @@
 export const SORTS = [ "lastPlayed", "lastOpened", "title", "dateAdded" ]
 
 const fold = value => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-const byRecentActivity = (a, b) => {
-  const left = a.activityAt ?? null
-  const right = b.activityAt ?? null
-  if (left !== null && right !== null && left !== right) return right - left
-  if (left !== null && right === null) return -1
-  if (left === null && right !== null) return 1
-  return b.addedAt - a.addedAt
-}
+// The latest of added, opened and played (activityAt); mirrors converter_core::library_order.
+const recencyAt = book => Math.max(book.addedAt, book.lastOpenedAt ?? -Infinity, book.activityAt ?? -Infinity)
+const byRecentActivity = (a, b) => recencyAt(b) - recencyAt(a) || b.addedAt - a.addedAt
 const COMPARE = {
   lastPlayed: byRecentActivity,
   lastOpened: (a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt),
