@@ -305,7 +305,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.download_for_offline_outlined),
-              title: Text(t.downloadAll),
+              title: Text(t.libraryDownloadWholeBook),
               onTap: () {
                 Navigator.of(context).pop();
                 ref.read(manualDownloadRequestProvider.notifier).state =

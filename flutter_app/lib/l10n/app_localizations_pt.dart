@@ -22,6 +22,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get readingPreferencesTitle => 'Preferências de leitura';
 
   @override
+  String get readerSettingsTitle => 'Leitor';
+
+  @override
   String get readingModeDefault => 'Padrão para todos os livros';
 
   @override
@@ -51,7 +54,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get readerLayoutPaginated => 'Paginado';
 
   @override
-  String get readerThemeAuto => 'Automático';
+  String get readerThemeAuto => 'Padrão';
 
   @override
   String get readerThemeLight => 'Claro';
@@ -248,7 +251,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get layoutLabel => 'Layout';
 
   @override
-  String get lineSpacingLabel => 'Espaçamento';
+  String get lineSpacingLabel => 'Espaçamento entre linhas';
 
   @override
   String get marginLabel => 'Margem';
@@ -324,7 +327,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get cachingLabel => 'Cacheando';
 
   @override
-  String get removeFromLibrary => 'Remover da biblioteca';
+  String get removeFromLibrary => 'Remover livro';
+
+  @override
+  String get libraryDownloadWholeBook => 'Baixar livro inteiro';
+
+  @override
+  String get readerMoreOptions => 'Mais opções do leitor';
 
   @override
   String get conversionFailed => 'Falha na conversão';
@@ -352,7 +361,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get saveForOffline => 'Salvar';
 
   @override
-  String get searchInBook => 'Buscar no livro';
+  String get searchInBook => 'Pesquisar';
 
   @override
   String get noResults => 'Nenhum resultado';
@@ -450,7 +459,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get closePlayer => 'Fechar reprodutor';
 
   @override
-  String get tableOfContents => 'Índice';
+  String get tableOfContents => 'Sumário';
 
   @override
   String get allFilter => 'Todos os livros';
@@ -556,7 +565,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ttsVoiceEdge => 'Voz online';
 
   @override
-  String get ttsUsePreferences => 'Usar preferências de áudio';
+  String get ttsUsePreferences => 'Usar preferências';
 
   @override
   String get ttsAllowJobSecondary =>
@@ -663,7 +672,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get goToNarratedPage => 'Ir para a leitura';
 
   @override
-  String get readerAppearance => 'Aparência do texto';
+  String get readerAppearance => 'Ajustes de leitura';
 
   @override
   String get readerPlayFromHere => 'Tocar daqui';
