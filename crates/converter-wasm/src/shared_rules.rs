@@ -23,6 +23,12 @@ pub fn chapter_downloads_json_v1(request_json: &str) -> Result<String, JsValue> 
     converter_core::chapter_downloads::chapter_downloads_json(request_json).map_err(js_error)
 }
 
+/// `{books:[{id,addedAt,lastOpenedAt?,lastPlayedAt?}]}` in, `{ids}` out, most recent first.
+#[wasm_bindgen]
+pub fn library_recent_order_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::library_order::recent_order_json(request_json).map_err(js_error)
+}
+
 #[wasm_bindgen]
 pub fn playback_clock_seconds_v1(audio_seconds: f64, speed: f64) -> f64 {
     converter_core::playback_clock::clock_seconds(audio_seconds, speed)

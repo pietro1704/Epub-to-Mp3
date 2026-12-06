@@ -12,6 +12,7 @@ the operations it binds: Rust `tests/contracts.rs`, Flutter
 | `pdfReadingMap` | `converter_pdf_reading_map_json_v1` |
 | `chapterDownloads` | `chapter_downloads::ChapterDownloads`; WASM binds it, FFI pending |
 | `conversionQueue` | `converter_conversion_queue_json_v1` |
+| `libraryRecentOrder` | `library_order::recent_order_json`; WASM binds it, clients mirror it |
 | `playbackClock` | `playback_clock::clock_seconds`; clients mirror it |
 | `followPairing` | `narration_pairing::NarrationPairing`; clients mirror it |
 Web runner: browser_runtime/shared_contracts.test.mjs (TTS_TEST_WASM_DIR).

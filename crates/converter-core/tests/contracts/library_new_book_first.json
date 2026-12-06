@@ -1,0 +1,13 @@
+{
+  "operation": "libraryRecentOrder",
+  "input": {
+    "books": [
+      { "id": "read", "addedAt": 100000, "lastOpenedAt": 500000 },
+      { "id": "played", "addedAt": 200000, "lastOpenedAt": 300000, "lastPlayedAt": 700000 },
+      { "id": "added", "addedAt": 900000 },
+      { "id": "older", "addedAt": 50000 },
+      { "id": "reopened", "addedAt": 10000, "lastOpenedAt": 950000 }
+    ]
+  },
+  "expected": { "ids": ["reopened", "added", "played", "read", "older"] }
+}

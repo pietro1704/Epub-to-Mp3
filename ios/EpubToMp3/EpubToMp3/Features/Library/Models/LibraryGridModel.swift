@@ -76,10 +76,10 @@ struct LibraryGridModel: Equatable {
         }
         switch sortMode {
         case .lastPlayed:
-            // "Recently read or played": opening a book to read or to listen puts it first at once, without
-            // waiting for audio; playing later moves it again. Never-touched books follow in added order.
+            // "Recently read or played": adding a book, or opening it to read or to listen, puts it first at
+            // once, without waiting for audio; playing later moves it again (converter_core::library_order).
             return base.sorted { lhs, rhs in
-                let (left, right) = (lhs.lastInteractionAt, rhs.lastInteractionAt)
+                let (left, right) = (lhs.recencyAt, rhs.recencyAt)
                 if left != right { return left > right }
                 return lhs.addedAt > rhs.addedAt
             }

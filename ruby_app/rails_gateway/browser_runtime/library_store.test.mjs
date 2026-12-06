@@ -27,6 +27,16 @@ test("adding the same id again keeps one entry and its history", () => {
   assert.equal(only.lastOpenedAt, 102)
 })
 
+test("adding a book again moves it to the front without marking it opened", () => {
+  const store = new LibraryStore(memory(), clock())
+  store.add({ id: "a", title: "A" })
+  store.add({ id: "b", title: "B" })
+  store.markOpened("b")
+  store.add({ id: "a", title: "A" })
+  assert.deepEqual(arrangeLibrary(store.list(), { sort: "lastPlayed" }).map(entry => entry.id), [ "a", "b" ])
+  assert.equal(store.list().find(entry => entry.id === "a").lastOpenedAt, undefined)
+})
+
 test("opening or playing moves a book to the front of recent activity", () => {
   const store = new LibraryStore(memory(), clock())
   store.add({ id: "a", title: "A" })

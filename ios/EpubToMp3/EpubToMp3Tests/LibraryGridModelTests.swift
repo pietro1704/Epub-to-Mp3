@@ -47,7 +47,7 @@ final class LibraryGridModelTests: XCTestCase {
         XCTAssertEqual(LibraryGridModel.SortMode.saved(in: reopened), .lastPlayed)
     }
 
-    func testDefaultSortOrdersByTheLatestOpenOrPlayAndKeepsNeverTouchedBooksLast() throws {
+    func testDefaultSortOrdersByTheLatestOfAddedOpenedOrPlayed() throws {
         var earlier = make(id: "earlier", title: "Earlier", addedAt: date(100), lastOpenedAt: date(500))
         earlier.lastPlayedAt = date(300)
         var recent = make(id: "recent", title: "Recent", addedAt: date(200))
@@ -57,9 +57,21 @@ final class LibraryGridModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode([BookEntity].self,
             from: JSONEncoder().encode([earlier, unopened, recent, readOnly]))
         XCTAssertEqual(LibraryGridModel(books: decoded).arrangedBooks().map(\.id),
-                       ["read", "recent", "earlier", "new"],
-                       "Opened-only books rank by their open time, played books by the later of open and play")
+                       ["read", "new", "recent", "earlier"],
+                       "Each book ranks by the latest of its addition, open and play")
         XCTAssertNil(decoded[1].lastPlayedAt)
+    }
+
+    /// LIB-RECENT-ADDED-FIRST (Pietro 2026-12-06): adding a book puts it first in "Recently read or played",
+    /// ahead of books read or played before, and the card does not claim it was read.
+    func testABookJustAddedSortsFirstWithoutClaimingItWasRead() {
+        var played = make(id: "played", title: "Played", addedAt: date(100), lastOpenedAt: date(300))
+        played.lastPlayedAt = date(500)
+        let read = make(id: "read", title: "Read", addedAt: date(200), lastOpenedAt: date(400))
+        let added = make(id: "added", title: "Added", addedAt: date(900))
+        XCTAssertEqual(LibraryGridModel(books: [played, read, added]).arrangedBooks().map(\.id),
+                       ["added", "played", "read"])
+        XCTAssertNil(LibraryBookFacts(book: added).lastReadAt, "A book never opened has no read date")
     }
 
     /// LIB-RECENCY-ON-OPEN: opening book B (to read or to listen) puts it first at once, with no audio played.

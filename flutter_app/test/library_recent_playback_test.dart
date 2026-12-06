@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_app/features/library/library_book_facts.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/screens/library_screen.dart' show sortBooksByRecentPlayback;
 import 'package:flutter_app/services/playback/playback_recency_recorder.dart';
@@ -46,15 +47,32 @@ void main() {
       expect(sortBooksByRecentPlayback([opened, played]).map((x) => x.id), ['opened', 'played']);
     });
 
-    test('books never opened or played keep newest-added first, after the ones with activity', () {
+    test('each book ranks by the latest of its addition, open and play', () {
       final old = _book('old', t0, played: t0.add(const Duration(days: 5)));
       final recent = _book('recent', t0.add(const Duration(days: 1)), played: t0.add(const Duration(days: 6)));
       final newUnplayed = _book('new', t0.add(const Duration(days: 8)));
       final olderUnplayed = _book('older', t0.add(const Duration(days: 2)));
       expect(
         sortBooksByRecentPlayback([olderUnplayed, old, newUnplayed, recent]).map((x) => x.id),
-        ['recent', 'old', 'new', 'older'],
+        ['new', 'recent', 'old', 'older'],
       );
+    });
+
+    // LIB-RECENT-ADDED-FIRST (Pietro 2026-12-06): adding a book puts it first, and its card
+    // does not claim it was read.
+    test('a book just added sorts first without claiming it was read', () {
+      final played = _book(
+        'played',
+        t0,
+        opened: t0.add(const Duration(days: 2)),
+        played: t0.add(const Duration(days: 4)),
+      );
+      final read = _book('read', t0.add(const Duration(days: 1)), opened: t0.add(const Duration(days: 3)));
+      final added = _book('added', t0.add(const Duration(days: 9)));
+      expect(sortBooksByRecentPlayback([played, read, added]).map((x) => x.id), ['added', 'played', 'read']);
+      final facts = LibraryBookFacts.of(added);
+      expect(facts.dateIsLastRead, isFalse);
+      expect(facts.date, added.addedAt);
     });
 
     test('lastPlayedAt survives a JSON round trip', () {
