@@ -53,7 +53,7 @@ void registerManualConversionControlsCases() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Usar preferências de áudio'));
+    await tester.tap(find.text('Usar preferências'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Piper · Idioma do livro').last);
     await tester.pumpAndSettle();
