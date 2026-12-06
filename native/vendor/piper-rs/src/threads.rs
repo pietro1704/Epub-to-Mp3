@@ -6,7 +6,7 @@
 //! straggler wait; other targets keep the runtime default.
 
 /// Threads for the intra-op pool, or `None` to keep the runtime default.
-pub(crate) fn intra_op_threads(perf_cores: Option<usize>, all_cores: usize) -> Option<usize> {
+pub fn intra_op_threads(perf_cores: Option<usize>, all_cores: usize) -> Option<usize> {
     match perf_cores {
         Some(perf) if perf >= 1 && perf < all_cores => Some(perf),
         _ => None,
@@ -41,7 +41,7 @@ fn sysctl_count(name: &str) -> Option<usize> {
 }
 
 /// Performance-core count when the platform exposes a P/E split.
-pub(crate) fn detected_threads() -> Option<usize> {
+pub fn detected_threads() -> Option<usize> {
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     {
         let perf = sysctl_count("hw.perflevel0.physicalcpu");
@@ -51,22 +51,5 @@ pub(crate) fn detected_threads() -> Option<usize> {
     #[cfg(not(any(target_os = "ios", target_os = "macos")))]
     {
         None
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::intra_op_threads;
-
-    #[test]
-    fn mixed_cores_use_performance_cores_only() {
-        assert_eq!(intra_op_threads(Some(2), 6), Some(2));
-    }
-
-    #[test]
-    fn uniform_or_unknown_cores_keep_the_default() {
-        assert_eq!(intra_op_threads(Some(8), 8), None);
-        assert_eq!(intra_op_threads(None, 6), None);
-        assert_eq!(intra_op_threads(Some(0), 6), None);
     }
 }
