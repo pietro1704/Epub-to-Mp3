@@ -8,16 +8,16 @@ mod ffi_boundary;
 #[allow(dead_code)]
 #[path = "../../vendor/piper-rs/src/pauses.rs"]
 mod punctuation_pauses;
-/// Likewise the silent-edge trimming that keeps a piece's own padding out of the pauses.
-#[cfg(test)]
-#[allow(dead_code)]
-#[path = "../../vendor/piper-rs/src/edges.rs"]
-mod silent_edges;
 /// Intra-op thread choice for big.LITTLE chips, compiled here so its tests run with the workspace.
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../../vendor/piper-rs/src/threads.rs"]
 mod session_threads;
+/// Likewise the silent-edge trimming that keeps a piece's own padding out of the pauses.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../vendor/piper-rs/src/edges.rs"]
+mod silent_edges;
 #[cfg(test)]
 mod session_threads_tests {
     use super::session_threads::intra_op_threads;
