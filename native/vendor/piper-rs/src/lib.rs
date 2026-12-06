@@ -3,6 +3,7 @@ mod marks;
 mod model;
 mod model_config;
 mod pauses;
+pub mod threads;
 
 use std::collections::HashMap;
 use std::fs::File;
