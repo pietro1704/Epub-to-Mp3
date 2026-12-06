@@ -283,7 +283,6 @@
 "convert.flags" = "Opciones";
 "convert.clearCache" = "Limpiar caché antes de ejecutar";
 "convert.forceReprocess" = "Forzar reprocesamiento";
-"convert.maxPerformance" = "Rendimiento máximo";
 "convert.recognizingPage" = "Reconociendo texto: pág. %d de %d";
 "convert.preparing" = "Preparando conversión…";
 "convert.converting" = "Convirtiendo…";

@@ -98,7 +98,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         form.engine.action = #selector(engineChanged)
         form.silenceTrim.target = self
         form.silenceTrim.action = #selector(silenceTrimChanged)
-        for button in [form.secondary, form.clearCache, form.forceReprocess, form.maxPerformance] {
+        for button in [form.secondary, form.clearCache, form.forceReprocess] {
             button.target = self
             button.action = #selector(optionsChanged)
         }
@@ -397,13 +397,12 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         viewModel.chapters = ""
         viewModel.clearCache = false
         viewModel.forceReprocess = false
-        viewModel.maxPerformance = false
         viewModel.silenceTrimOverride = nil
         updatePreferences()
         form.voice.stringValue = ""
         form.language.stringValue = ""
         form.chapters.stringValue = ""
-        for button in [form.clearCache, form.forceReprocess, form.maxPerformance] { button.state = .off }
+        for button in [form.clearCache, form.forceReprocess] { button.state = .off }
     }
 
     private func readOptions() {
@@ -412,7 +411,6 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         viewModel.chapters = form.chapters.stringValue
         viewModel.clearCache = form.clearCache.state == .on
         viewModel.forceReprocess = form.forceReprocess.state == .on
-        viewModel.maxPerformance = form.maxPerformance.state == .on
         viewModel.allowSecondary = !viewModel.usesPreferences && form.secondary.state == .on
     }
 

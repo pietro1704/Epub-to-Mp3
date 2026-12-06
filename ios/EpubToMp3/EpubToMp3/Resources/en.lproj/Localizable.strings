@@ -286,7 +286,6 @@
 "convert.flags" = "Flags";
 "convert.clearCache" = "Clear cache before run";
 "convert.forceReprocess" = "Force reprocess";
-"convert.maxPerformance" = "Max performance";
 "convert.recognizingPage" = "Recognizing text: page %d of %d";
 "convert.preparing" = "Preparing conversion…";
 "convert.converting" = "Converting…";

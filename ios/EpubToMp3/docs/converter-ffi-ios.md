@@ -63,8 +63,8 @@ Example: `{"schema_version":1,"engine":"edge","voice":"pt-BR-FranciscaNeural","l
 Schema is required, unknown fields fail, and voice/language remain literal.
 `clear_cache` refreshes only selected derived chapter text. `force_reprocess`
 regenerates only selected audio through validated same-volume staging, preserving
-prior audio on failure. `max_performance` permits parallel selected chapters
-within configured/platform resource caps. All three flags default to false.
+prior audio on failure. Both flags default to false. Synthesis speed has no flag:
+Rust always applies its one full-performance profile.
 Explicit Piper requires `models_root` (absolute), `model_id` (one namespace
 component), and relative `model_path`/`model_config_path` within that installed
 namespace. Rust rejects traversal, missing files and symlink escapes, then checks

@@ -131,7 +131,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .chapters:
             return 1
         case .flags:
-            return 4
+            return Self.silenceTrimFlagRow + 1
         case .result:
             return resultRows.count
         case .action:
@@ -233,7 +233,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             alert.popoverPresentationController?.sourceView = tableView
             alert.popoverPresentationController?.sourceRect = tableView.rectForRow(at: indexPath)
             present(alert, animated: true)
-        case .flags where indexPath.row == 3:
+        case .flags where indexPath.row == Self.silenceTrimFlagRow:
             present(SilenceTrimControl.picker(from: tableView, at: indexPath) { [weak self] level in
                 self?.viewModel.silenceTrimOverride = level
                 self?.reloadData()
@@ -336,8 +336,12 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         return cell
     }
 
+    /// Clear cache, force reprocess, then the silence-trim picker. Synthesis speed has no switch:
+    /// Rust always runs at full performance.
+    private static let silenceTrimFlagRow = 2
+
     private func flagCell(for indexPath: IndexPath) -> UITableViewCell {
-        if indexPath.row == 3 {
+        if indexPath.row == Self.silenceTrimFlagRow {
             let cell = tableView.dequeueReusableCell(withIdentifier: "SilenceTrim", for: indexPath)
             SilenceTrimControl.configure(cell, level: viewModel.silenceTrim,
                                          accessibilityIdentifier: "convert.silenceTrim")
@@ -348,12 +352,9 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case 0:
             cell.configure(title: L10n.string("convert.clearCache"), isOn: viewModel.clearCache)
             cell.onValueChanged = { [weak self] isOn in self?.viewModel.clearCache = isOn }
-        case 1:
+        default:
             cell.configure(title: L10n.string("convert.forceReprocess"), isOn: viewModel.forceReprocess)
             cell.onValueChanged = { [weak self] isOn in self?.viewModel.forceReprocess = isOn }
-        default:
-            cell.configure(title: L10n.string("convert.maxPerformance"), isOn: viewModel.maxPerformance)
-            cell.onValueChanged = { [weak self] isOn in self?.viewModel.maxPerformance = isOn }
         }
         return cell
     }

@@ -227,7 +227,6 @@ final class ConvertViewModelTests: XCTestCase {
         model.language = "pt-BR"
         model.clearCache = true
         model.forceReprocess = true
-        model.maxPerformance = true
         model.chapters = "8-9"
         let suite = "manual-conversion-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -236,7 +235,7 @@ final class ConvertViewModelTests: XCTestCase {
         let previous = player.snapshot
         await model.submit(player: player)
         var expected = ConversionOptions(engine: "piper", voice: "speaker-0", language: "pt-BR",
-                                         clearCache: true, forceReprocess: true, maxPerformance: true,
+                                         clearCache: true, forceReprocess: true,
                                          modelsRoot: modelsRoot, modelID: "pt_BR-faber-medium",
                                          espeakDataDirectory: Bundle.main.resourceURL?.path)
         expected.ttsPreferences = TtsPreferences(
