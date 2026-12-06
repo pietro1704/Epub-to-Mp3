@@ -41,7 +41,7 @@ CONVERTER_FFI_IOS_ARTIFACT="$artifact" CONVERTER_FFI_IOS_ARCH="$expected_arch" \
   CONVERTER_FFI_IOS_PLATFORM="$expected_platform" bash "$root/scripts/verify_converter_ffi_ios.sh"
 destination="${TARGET_BUILD_DIR:?}/${FRAMEWORKS_FOLDER_PATH:?}"
 mkdir -p "$destination"
-cp "$artifact" "$destination/libconverter_ffi.dylib"
+embedded="$destination/libconverter_ffi.dylib"
 identity="${EXPANDED_CODE_SIGN_IDENTITY:-}"
 if [[ "$PLATFORM_NAME" == iphonesimulator ]]; then
   identity="${identity:--}"
@@ -52,5 +52,14 @@ if [[ -z "$identity" && "${CODE_SIGNING_ALLOWED:-}" == NO ]]; then
   identity=-
 fi
 [[ -n "$identity" ]] || { echo "error: missing iOS dylib signing identity" >&2; exit 2; }
-codesign --force --sign "$identity" "$destination/libconverter_ffi.dylib"
-codesign --verify --strict "$destination/libconverter_ffi.dylib"
+# An incremental build must not rewrite an embedded dylib that is already the
+# artifact and still validly signed: the app bundle's seal covers it, and a
+# rewrite after the app was signed ("a sealed resource is missing or invalid")
+# fails the install. Replace it only when the bytes differ.
+if [[ -f "$embedded" ]] && cmp -s "$artifact" "$embedded" && codesign --verify --strict "$embedded" 2>/dev/null; then
+  echo "note: embedded converter-ffi dylib is current; left untouched"
+  exit 0
+fi
+cp "$artifact" "$embedded"
+codesign --force --sign "$identity" "$embedded"
+codesign --verify --strict "$embedded"
