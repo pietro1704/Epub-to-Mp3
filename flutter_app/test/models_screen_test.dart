@@ -456,6 +456,21 @@ testWidgets('the root follows the iPhone order: fallbacks, all languages, then t
   expect(find.text('Fallback voices'), findsNothing, reason: 'the iPhone first group has no header');
 });
 
+testWidgets('the root holds silence trim after footnotes and no raw model catalog (A8 parity)', (tester) async {
+  await _pump(tester);
+  await tester.pageBack();
+  await _settle(tester);
+  // ModelsScreenController.swift NarrationRow: fallbacks, footnotes, silence trim, All languages.
+  final trim = find.byKey(const ValueKey('tts-silence-trim'));
+  expect(trim, findsOneWidget);
+  double top(Finder finder) => tester.getTopLeft(finder).dy;
+  expect(top(trim), greaterThan(top(find.byKey(const ValueKey('tts-footnote-narration')))));
+  expect(top(trim), lessThan(top(find.byKey(const ValueKey('models-languages-row')))));
+  // The iPhone root has no card listing raw catalog ids: voices are installed on each language page.
+  expect(find.text('Download all'), findsNothing);
+  expect(find.byIcon(Icons.memory_outlined), findsNothing);
+});
+
   testWidgets('a system voice for the language is its own section and can be chosen', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

@@ -1,14 +1,9 @@
 import '../design_system/adaptive_settings_layout.dart';
 import '../features/settings/local_audio_storage_screen.dart';
 import '../models/tts_preferences.dart';
-import '../models/tts_catalog.dart';
 import '../widgets/silence_trim_field.dart';
-import '../views/reader_narration_menu.dart'
-    show installedNarrationModelIdsProvider;
 import 'models_screen.dart';
 import 'reading_preferences_screen.dart';
-import '../services/conversion/model_install/model_install_models.dart';
-import '../services/conversion/model_install/model_install_runner.dart';
 
 import 'dart:convert';
 
@@ -24,7 +19,6 @@ import '../state/providers.dart';
 
 part 'voice_selection_settings.dart';
 part 'narration_voice_picker.dart';
-part 'installed_narration_models.dart';
 part 'playback_preferences.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -93,18 +87,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: Text(t.autoScrollDesc, style: tt.bodySmall),
                   value: settings.readerAutoScroll,
                   onChanged: (v) => notifier.setReaderAutoScroll(v),
-                ),
-                const Divider(height: 1, indent: 56),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: SilenceTrimField(
-                    key: const ValueKey('tts-silence-trim'),
-                    value: settings.ttsPreferences.silenceTrim,
-                    onChanged: (level) => notifier.setTtsPreferences(
-                      settings.ttsPreferences.withSilenceTrim(level),
-                    ),
-                  ),
                 ),
               ],
             ),
