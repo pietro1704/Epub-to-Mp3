@@ -14,7 +14,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import 'seek_interval_icon.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -75,7 +74,8 @@ class MiniPlayerBar extends ConsumerWidget {
     final differentBook =
         player.currentBookId != null && player.currentBookId != playingBookId;
     if (differentBook) playback = const PlaybackSnapshot.initial();
-    final artwork = backgroundHandler != null &&
+    final artwork =
+        backgroundHandler != null &&
             !differentBook &&
             coverArt != null &&
             coverArt.isNotEmpty
@@ -199,16 +199,12 @@ class MiniPlayerBar extends ConsumerWidget {
                   ),
                 ),
 
-                // Skip -15s
                 IconButton(
-                  icon: SeekIntervalIcon(
-                    key: ValueKey('seek.backward.15'),
-                    forward: false,
-                    seconds: player.seekBackwardSeconds,
-                  ),
-                  onPressed: () => player.skipBackward(),
-                  tooltip:
-                      '${t?.seekBackwardInterval ?? 'Skip backward'} ${player.seekBackwardSeconds} s',
+                  tooltip: t?.playerPreviousChapter ?? 'Previous chapter',
+                  icon: const Icon(Icons.skip_previous_rounded),
+                  onPressed: player.hasQueuedAudio
+                      ? () => player.previousChapter()
+                      : null,
                 ),
 
                 // Play/pause or loading state. The coordinator snapshot is the
@@ -264,16 +260,12 @@ class MiniPlayerBar extends ConsumerWidget {
                     ),
                   ),
 
-                // Skip +15s
                 IconButton(
-                  icon: SeekIntervalIcon(
-                    key: ValueKey('seek.forward.15'),
-                    forward: true,
-                    seconds: player.seekForwardSeconds,
-                  ),
-                  onPressed: () => player.skipForward(),
-                  tooltip:
-                      '${t?.seekForwardInterval ?? 'Skip forward'} ${player.seekForwardSeconds} s',
+                  tooltip: t?.playerNextChapter ?? 'Next chapter',
+                  icon: const Icon(Icons.skip_next_rounded),
+                  onPressed: player.hasQueuedAudio
+                      ? () => player.nextChapter()
+                      : null,
                 ),
 
                 if (ref.watch(readerNarrationPairedProvider) == false ||
@@ -307,7 +299,8 @@ class MiniPlayerBar extends ConsumerWidget {
                       )
                       .toList(),
                   child: Semantics(
-                    label: '${t?.playbackSpeed ?? 'Playback speed'} ${playbackSpeedLabel(player.speed)}',
+                    label:
+                        '${t?.playbackSpeed ?? 'Playback speed'} ${playbackSpeedLabel(player.speed)}',
                     button: true,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -316,17 +309,6 @@ class MiniPlayerBar extends ConsumerWidget {
                         style: Theme.of(context).textTheme.labelSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                    ),
-                  ),
-                ),
-
-                PlayerSleepPresetMenu(
-                  player: player,
-                  button: (context, remaining) => SizedBox.square(
-                    dimension: 48,
-                    child: Icon(
-                      remaining > 0 ? Icons.nightlight : Icons.nightlight_outlined,
-                      size: 20,
                     ),
                   ),
                 ),

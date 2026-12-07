@@ -309,18 +309,6 @@ class _ReadingPreferencesScreenState
             onChanged: (v) =>
                 ref.read(settingsProvider.notifier).setReaderAudioTracking(v),
           ),
-          _SliderRow(
-            label: t.readingSpeedLabel,
-            value: settings.audioRate.clamp(0.5, 3.0).toDouble(),
-            min: 0.5,
-            max: 3.0,
-            divisions: 25,
-            display: '${settings.audioRate.toStringAsFixed(2)}x',
-            onChanged: (v) => _edit(
-              forBook: (o) => o.copyWith(audioRate: v),
-              forDefault: (n) => n.setAudioRate(v),
-            ),
-          ),
         ],
       ),
     );
