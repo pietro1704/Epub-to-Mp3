@@ -63,7 +63,12 @@ final class LocalFulltextResourceStorageTests: XCTestCase {
         let url = try XCTUnwrap(LocalFulltextCache.storageURL(bookId: id))
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        try encoder.encode(payload(id, images: 3, size: size)).write(to: url)
+        // Mark the heading-contents checks done so the read is not rejected as stale for another reason.
+        var old = payload(id, images: 3, size: size)
+        old.headingContentsChecked = true
+        old.splitContentsChecked = true
+        old.unplacedRowsChecked = true
+        try encoder.encode(old).write(to: url)
         let oldSize = try XCTUnwrap(url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
         XCTAssertGreaterThan(oldSize, 3 * size, "fixture must be an old inline payload")
 
