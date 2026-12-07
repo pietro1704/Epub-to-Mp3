@@ -35,8 +35,7 @@ enum EpubResourcePresentation {
             let source = String(result[srcRange])
             guard !source.lowercased().hasPrefix("data:") else { continue }
             guard let resource = byHref[normalisedResourceHref(source)],
-                  let encoded = resource.dataBase64,
-                  let data = Data(base64Encoded: encoded),
+                  let data = resource.imageData(),
                   !data.isEmpty else { continue }
             let mediaType = resource.mediaType ?? mimeType(for: source)
             let dataURI = "data:\(mediaType);base64,\(data.base64EncodedString())"
