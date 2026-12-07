@@ -101,6 +101,7 @@
   "readerAudioTrackingDescription": "Highlight the current sentence and word while audio is playing.",
   "playbackSection": "Playback",
   "aboutSection": "About",
+  "bundleIdentifierLabel": "Bundle identifier",
   "platformLabel": "Platform",
   "readerPrefsFooter": "These preferences apply to every book in your library.",
   "nOfSteps": "{n} of {total}",

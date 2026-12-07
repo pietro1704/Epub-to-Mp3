@@ -97,6 +97,7 @@
   "readerAudioTrackingDescription": "Resaltar la frase y la palabra mientras se reproduce el audio.",
   "playbackSection": "Reproducción",
   "aboutSection": "Acerca de",
+  "bundleIdentifierLabel": "Identificador del paquete",
   "platformLabel": "Plataforma",
   "readerPrefsFooter": "Estas preferencias se aplican a todos los libros de tu biblioteca.",
   "nOfSteps": "{n} de {total}",

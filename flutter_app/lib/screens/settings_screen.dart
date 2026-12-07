@@ -1,4 +1,5 @@
 import '../design_system/adaptive_settings_layout.dart';
+import '../features/settings/local_audio_storage.dart';
 import '../features/settings/local_audio_storage_screen.dart';
 import '../models/tts_preferences.dart';
 import '../widgets/silence_trim_field.dart';
@@ -22,7 +23,10 @@ part 'narration_voice_picker.dart';
 part 'playback_preferences.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.storageOverride});
+
+  /// Test seam for the storage rows.
+  final LocalAudioStorage? storageOverride;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -110,6 +114,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           _SectionHeader(t.storageSection),
+          LocalAudioStorageScreen(
+            embedded: true,
+            storageOverride: widget.storageOverride,
+          ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.download_for_offline_outlined),
@@ -130,6 +138,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  key: const ValueKey('settings-bundle-id-row'),
+                  leading: Icon(
+                    Icons.badge_outlined,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  title: Text(t.bundleIdentifierLabel),
+                  subtitle: Text(
+                    'com.pietrocode.epubtomp3',
+                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+                const Divider(height: 1, indent: 56),
                 ListTile(
                   leading: Icon(Icons.info_outline, color: cs.onSurfaceVariant),
                   title: Text(t.platformLabel),

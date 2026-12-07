@@ -303,6 +303,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aboutSection => 'Acerca de';
 
   @override
+  String get bundleIdentifierLabel => 'Identificador del paquete';
+
+  @override
   String get platformLabel => 'Plataforma';
 
   @override

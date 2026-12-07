@@ -19,9 +19,17 @@ class _StorageScreenSnapshot {
 }
 
 class LocalAudioStorageScreen extends ConsumerStatefulWidget {
-  const LocalAudioStorageScreen({super.key, this.storageOverride});
+  const LocalAudioStorageScreen({
+    super.key,
+    this.storageOverride,
+    this.embedded = false,
+  });
 
   final LocalAudioStorage? storageOverride;
+
+  /// The storage rows of the Settings screen, as on the iPhone (usage, manage, refresh and the two
+  /// clear actions). Otherwise the screen lists the downloaded books to remove one by one.
+  final bool embedded;
 
   @override
   ConsumerState<LocalAudioStorageScreen> createState() =>
@@ -97,14 +105,17 @@ class _LocalAudioStorageState extends ConsumerState<LocalAudioStorageScreen> {
       entry.id;
 
   Future<Set<String>> _activeIds() async {
-    final history = await ref.read(localConversionJobStoreProvider).loadHistory();
+    final history = await ref
+        .read(localConversionJobStoreProvider)
+        .loadHistory();
     final player = ref.read(globalAudioPlayerProvider);
     return {
       if (player.currentBookId != null) player.currentBookId!,
-      for (final book in ref
-          .read(libraryStoreProvider)
-          .books
-          .where((book) => book.id == player.currentBookId))
+      for (final book
+          in ref
+              .read(libraryStoreProvider)
+              .books
+              .where((book) => book.id == player.currentBookId))
         if (book.lastJobId != null) book.lastJobId!,
       for (final job in history.jobs.where(
         (job) => ![
@@ -269,6 +280,7 @@ class _LocalAudioStorageState extends ConsumerState<LocalAudioStorageScreen> {
     final books = ref.watch(libraryStoreProvider).books;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    if (widget.embedded) return _overview(context, t, cs, tt);
     return Scaffold(
       appBar: AppBar(
         title: Text(t.storageSection),
@@ -289,99 +301,16 @@ class _LocalAudioStorageState extends ConsumerState<LocalAudioStorageScreen> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final data = snapshot.data!;
-          final usage = data.usage;
-          final entries = data.entries;
+          final entries = snapshot.data!.entries;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ListTile(
-                      leading: Icon(Icons.storage_outlined, color: cs.onSurfaceVariant),
-                      title: Text(t.storageUsage),
-                      trailing: Text(_formatBytes(usage.totalBytes)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Semantics(
-                        label: t.storageUsage,
-                        child: LinearProgressIndicator(
-                          key: const ValueKey('storage-usage-bar'),
-                          value: usage.fractionOf(kDefaultOfflineCacheBudgetBytes),
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      title: Text(t.storageOfflineAudio),
-                      trailing: Text(_formatBytes(usage.downloadedBytes)),
-                    ),
-                    ListTile(
-                      title: Text(t.storageTemporaryAudio),
-                      trailing: Text(_formatBytes(usage.temporaryBytes)),
-                    ),
-                    ListTile(
-                      title: Text(t.storageTotal),
-                      trailing: Text(_formatBytes(usage.totalBytes)),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
-                child: Text(
-                  t.storageFooter,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(Icons.refresh, color: cs.onSurfaceVariant),
-                      title: Text(t.storageRefresh),
-                      onTap: _refresh,
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    ListTile(
-                      leading: Icon(Icons.delete_sweep_outlined, color: cs.error),
-                      title: Text(
-                        t.clearTemporaryAudio,
-                        style: TextStyle(color: cs.error),
-                      ),
-                      onTap: _clearTemporary,
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    ListTile(
-                      leading: Icon(Icons.delete_outline, color: cs.error),
-                      title: Text(
-                        t.clearAllDownloads,
-                        style: TextStyle(color: cs.error),
-                      ),
-                      onTap: _clearAll,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  t.manageDownloads,
-                  style: tt.titleSmall?.copyWith(
-                    color: cs.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
               if (entries.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
                   child: Text(t.noDownloadedBooks),
                 ),
               for (final entry in entries)
@@ -410,6 +339,107 @@ class _LocalAudioStorageState extends ConsumerState<LocalAudioStorageScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _overview(
+    BuildContext context,
+    AppLocalizations t,
+    ColorScheme cs,
+    TextTheme tt,
+  ) {
+    return FutureBuilder<_StorageScreenSnapshot>(
+      future: _snapshot,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const SizedBox.shrink();
+        }
+        if (!snapshot.hasData) return const SizedBox(height: 120);
+        final usage = snapshot.data!.usage;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      Icons.storage_outlined,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    title: Text(t.storageUsage),
+                    trailing: Text(_formatBytes(usage.totalBytes)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Semantics(
+                      label: t.storageUsage,
+                      child: LinearProgressIndicator(
+                        key: const ValueKey('storage-usage-bar'),
+                        value: usage.fractionOf(
+                          kDefaultOfflineCacheBudgetBytes,
+                        ),
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(t.storageOfflineAudio),
+                    trailing: Text(_formatBytes(usage.downloadedBytes)),
+                  ),
+                  ListTile(
+                    title: Text(t.storageTemporaryAudio),
+                    trailing: Text(_formatBytes(usage.temporaryBytes)),
+                  ),
+                  ListTile(
+                    title: Text(t.storageTotal),
+                    trailing: Text(_formatBytes(usage.totalBytes)),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
+              child: Text(
+                t.storageFooter,
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.refresh, color: cs.onSurfaceVariant),
+                    title: Text(t.storageRefresh),
+                    onTap: _refresh,
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.delete_sweep_outlined, color: cs.error),
+                    title: Text(
+                      t.clearTemporaryAudio,
+                      style: TextStyle(color: cs.error),
+                    ),
+                    onTap: _clearTemporary,
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.delete_outline, color: cs.error),
+                    title: Text(
+                      t.clearAllDownloads,
+                      style: TextStyle(color: cs.error),
+                    ),
+                    onTap: _clearAll,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

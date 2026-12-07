@@ -640,6 +640,12 @@ abstract class AppLocalizations {
   /// **'About'**
   String get aboutSection;
 
+  /// No description provided for @bundleIdentifierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundle identifier'**
+  String get bundleIdentifierLabel;
+
   /// No description provided for @platformLabel.
   ///
   /// In en, this message translates to:
