@@ -360,9 +360,19 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         tocPopover.behavior = .transient
     }
 
+    /// How far into the shown chapter the top of the visible text sits; `nil` for a PDF or an empty page.
+    private func readingFraction() -> Double? {
+        guard pdfView == nil, !composition.textView.string.isEmpty else { return nil }
+        let top = composition.contentScrollView.contentView.bounds.minY
+        let point = NSPoint(x: composition.textView.bounds.midX, y: top + composition.textView.textContainerOrigin.y)
+        let length = (composition.textView.string as NSString).length
+        return min(max(Double(composition.textView.characterIndexForInsertion(at: point)) / Double(length), 0), 1)
+    }
+
     func selectCurrentTOCRow() {
         let current = pdfView == nil ? selectedChapter : pdfView?.currentChapter
-        guard let row = current.flatMap({ ReaderTocFlattener.currentRow(of: $0, in: tocRows) }) else { return }
+        guard let row = current.flatMap({ ReaderTocFlattener.currentRow(of: $0, fraction: readingFraction(), in: tocRows) })
+        else { return }
         // Updating the TOC highlight is not a request to reopen the chapter.
         isSynchronizingTOCSelection = true
         defer { isSynchronizingTOCSelection = false }
