@@ -8,6 +8,7 @@ import 'reading_preferences_screen.dart';
 
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
+import '../services/latency_observation.dart';
 import '../services/legal/third_party_licenses.dart';
 import '../state/providers.dart';
 
@@ -33,6 +35,43 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _exportingDiagnostics = false;
+
+  Future<void> _exportPerformanceDiagnostics() async {
+    if (_exportingDiagnostics) return;
+    final t = AppLocalizations.of(context)!;
+    setState(() => _exportingDiagnostics = true);
+    try {
+      await FilePicker.saveFile(
+        fileName: 'performance-diagnostics.json',
+        bytes: Uint8List.fromList(
+          utf8.encode(latencyObservations.exportJson()),
+        ),
+        mimeType: 'application/json',
+        dialogTitle: t.exportPerformanceDiagnostics,
+      );
+    } on Object {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(t.exportPerformanceDiagnostics),
+          content: Text(t.exportPerformanceDiagnosticsError),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                MaterialLocalizations.of(dialogContext).okButtonLabel,
+              ),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingDiagnostics = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -129,6 +168,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   builder: (_) => const LocalAudioStorageScreen(),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          _SectionHeader(t.settingsAdvancedSection),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.ios_share, color: cs.onSurfaceVariant),
+              title: Text(t.exportPerformanceDiagnostics),
+              subtitle: Text(
+                t.exportPerformanceDiagnosticsDescription,
+                style: tt.bodySmall,
+              ),
+              onTap: _exportingDiagnostics
+                  ? null
+                  : _exportPerformanceDiagnostics,
             ),
           ),
           const SizedBox(height: 20),

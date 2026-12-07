@@ -306,6 +306,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get playbackSection => 'Reprodução';
 
   @override
+  String get settingsAdvancedSection => 'Avançado';
+
+  @override
+  String get exportPerformanceDiagnostics =>
+      'Exportar diagnósticos de desempenho';
+
+  @override
+  String get exportPerformanceDiagnosticsDescription =>
+      'Compartilhe observações locais e privadas de tempo para suporte.';
+
+  @override
+  String get exportPerformanceDiagnosticsError =>
+      'Não foi possível exportar os diagnósticos de desempenho.';
+
+  @override
   String get aboutSection => 'Sobre';
 
   @override
