@@ -1861,7 +1861,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryMetaAudioComplete.
   ///
   /// In en, this message translates to:
-  /// **'Audio complete'**
+  /// **'Complete audio'**
   String get libraryMetaAudioComplete;
 
   /// No description provided for @libraryMetaPages.

@@ -84,8 +84,8 @@ void main() {
         added,
         lastReadAt: LibraryRecency.of([played, read, added]).lastReadAt('added'),
       );
-      expect(facts.dateIsLastRead, isFalse);
-      expect(facts.date, added.addedAt);
+      expect(facts.lastReadAt, isNull);
+      expect(facts.addedAt, added.addedAt);
     });
 
     test('openBookFile puts the book first right away, before any audio; playing keeps it there', () async {
@@ -163,8 +163,11 @@ void main() {
     expect(recency.lastReadAt(b.id), isNotNull);
     final again = store.books.firstWhere((book) => book.id == a.id);
     final facts = LibraryBookFacts.of(again, lastReadAt: recency.lastReadAt(a.id));
-    expect(facts.dateIsLastRead, isFalse, reason: 'the card says Added, never Read today');
-    expect(facts.date, again.addedAt);
+    expect(facts.lastReadAt, isNull, reason: 'a re-add is never a read');
+    expect(facts.addedAt, again.addedAt);
+    final read = LibraryBookFacts.of(again, lastReadAt: DateTime(2026, 12, 1));
+    expect(read.addedAt, again.addedAt, reason: 'the card keeps Added beside Read, like the 16e');
+    expect(read.lastReadAt, DateTime(2026, 12, 1));
   });
 
   group('PlaybackRecencyRecorder', () {

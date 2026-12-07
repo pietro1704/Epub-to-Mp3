@@ -15,8 +15,8 @@ class LibraryBookFacts {
     this.audioState = LibraryAudioState.notConverted,
     this.audioDone = 0,
     this.audioTotal = 0,
-    this.date,
-    this.dateIsLastRead = false,
+    this.addedAt,
+    this.lastReadAt,
     this.pageCount,
     this.pdfPage,
     this.languageCode,
@@ -47,8 +47,9 @@ class LibraryBookFacts {
   final LibraryAudioState audioState;
   final int audioDone;
   final int audioTotal;
-  final DateTime? date;
-  final bool dateIsLastRead;
+  /// Both dates are shown, like the 16e: when the book was added and when it was last read.
+  final DateTime? addedAt;
+  final DateTime? lastReadAt;
 
   /// How many pages (PDF) or chapters the book has, when known.
   int? get unitCount => isPdf ? pageCount : chapterCount;
@@ -99,8 +100,8 @@ class LibraryBookFacts {
       pdfPage: pdfPage,
       languageCode: languageCode,
       audioSeconds: audioSeconds,
-      date: lastReadAt ?? book.addedAt,
-      dateIsLastRead: lastReadAt != null,
+      addedAt: book.addedAt,
+      lastReadAt: lastReadAt,
     );
   }
 }
