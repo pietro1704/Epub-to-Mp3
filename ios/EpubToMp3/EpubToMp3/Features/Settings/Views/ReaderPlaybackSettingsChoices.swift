@@ -19,6 +19,26 @@ final class ReaderPlaybackSettingsChoices {
     }
 
     func handlePlaybackSelection(row: Int) {
+        if row >= 3 {
+            let long = row == 4
+            let choices = PlaybackResumeRewind.embedded.options
+            guard !choices.isEmpty else { return }
+            SettingsChoicePresentation.present(
+                controller: controller,
+                title: L10n.string(long ? "settings.resumeRewindLong" : "settings.resumeRewindShort"),
+                options: choices.map { (PlaybackResumeRewind.label(seconds: $0), $0) },
+                currentValue: settings.resumeRewindSeconds(long: long)
+            ) { [weak self] value in
+                guard let self else { return }
+                if long {
+                    self.settings.resumeRewindLongSeconds = value
+                } else {
+                    self.settings.resumeRewindShortSeconds = value
+                }
+                self.controller?.tableView.reloadSections(IndexSet(integer: self.playbackSection), with: .none)
+            }
+            return
+        }
         if row == 2 {
             SettingsChoicePresentation.present(
                 controller: controller,

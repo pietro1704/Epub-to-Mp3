@@ -131,9 +131,14 @@ final class PlaybackChapterExecution {
 
         // Restore prior position for this chapter, if any.
         let resumeMarker = resumePersistence.marker(jobId: snapshot.jobId, chapterIndex: currentChapterIndex)
+        let startsPlaying = wasPlaying || pendingAutoPlay || (restoreAutoplay && resumeMarker?.wasPlaying == true)
         if let marker = resumeMarker,
            marker.positionSeconds > 1.0 {
-            queue.seek(to: CMTime(seconds: marker.positionSeconds, preferredTimescale: 600))
+            // RESUME-REWIND-AFTER-PAUSE: playing a paused book straight from its marker (no paused queue for
+            // `resume()` to rewind) steps back too. Moving on to a chapter while listening is not a resume.
+            let rewind = startsPlaying && !wasPlaying ? resumePersistence.rewindOnResume(
+                jobId: snapshot.jobId, chapterIndex: currentChapterIndex, positionSeconds: marker.positionSeconds) : 0
+            queue.seek(to: CMTime(seconds: marker.positionSeconds - rewind, preferredTimescale: 600))
         }
 
         // Queue is paused at rate 0 (default). Lock-screen / widget / in-app
@@ -143,7 +148,7 @@ final class PlaybackChapterExecution {
         // If the previous snapshot was already playing (e.g. user jumped to a
         // new chapter while listening), or the user tapped Play while waiting
         // for the first streamed MP3 URL, preserve that intent.
-        if wasPlaying || pendingAutoPlay || (restoreAutoplay && resumeMarker?.wasPlaying == true) {
+        if startsPlaying {
             actions.activate(queue)
         }
         // Re-register for remote-control events so the lock-screen play

@@ -442,6 +442,10 @@
 "settings.skipForward" = "Avançar";
 "settings.skipBackward" = "Voltar";
 "settings.seconds" = "%d segundos";
+"settings.resumeRewindShort" = "Voltar após pausa curta";
+"settings.resumeRewindLong" = "Voltar após pausa longa";
+"settings.resumeRewindOff" = "Desligado";
+"settings.resumeRewindFooter" = "Ao retomar um livro pausado por 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. Cada livro guarda o próprio momento da pausa.";
 "settings.remoteButtons" = "Botões do fone e do carro";
 "settings.remoteButtons.chapter" = "Capítulo seguinte / anterior";
 "settings.remoteButtons.skip" = "Avançar / voltar em segundos";
