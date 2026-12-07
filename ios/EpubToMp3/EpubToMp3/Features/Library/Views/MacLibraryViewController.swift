@@ -212,6 +212,13 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
     }
 
     @objc private func showMore() {
+        let menu = makeMoreMenu()
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: moreButton.bounds.maxY), in: moreButton)
+    }
+
+    var arrangedBookIDs: [String] { books.map(\.id) }
+
+    func makeMoreMenu() -> NSMenu {
         let menu = NSMenu()
         let columnMenu = NSMenu()
         for count in LibraryColumnPreference.choices {
@@ -233,7 +240,27 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
             item.state = mode == sortMode ? .on : .off
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: moreButton.bounds.maxY), in: moreButton)
+        // Same tag filter as the iPhone menu: All Books, then one choice per tag.
+        menu.addItem(.separator())
+        let all = NSMenuItem(title: L10n.string("library.allBooks"), action: #selector(changeTag(_:)),
+                             keyEquivalent: "")
+        all.target = self
+        all.state = selectedTag == nil ? .on : .off
+        menu.addItem(all)
+        for tag in library.allTags {
+            let item = NSMenuItem(title: tag, action: #selector(changeTag(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = tag
+            item.state = selectedTag == tag ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func changeTag(_ sender: NSMenuItem) {
+        let tag = sender.representedObject as? String
+        selectedTag = tag == selectedTag ? nil : tag
+        reload()
     }
 
     @objc private func changeSort(_ sender: NSMenuItem) {
