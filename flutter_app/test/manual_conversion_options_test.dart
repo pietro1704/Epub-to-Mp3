@@ -137,8 +137,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'From'), '5');
-    await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Chapter range (e.g. 3-7) — optional'),
+      '5-6',
+    );
     await tester.scrollUntilVisible(
       find.text('Start conversion'),
       200,
@@ -208,8 +210,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.enterText(find.widgetWithText(TextField, 'From'), '5');
-        await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Chapter range (e.g. 3-7) — optional'),
+          '5-6',
+        );
         await tester.scrollUntilVisible(
           find.text('Start conversion'),
           200,

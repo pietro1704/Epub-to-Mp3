@@ -88,8 +88,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   bool _allowSecondary = false;
   String _voice = 'pt-BR-AntonioNeural';
   String _language = '';
-  final _startController = TextEditingController();
-  final _endController = TextEditingController();
+  final _rangeController = TextEditingController();
   bool _includeCover = true;
   bool _normalizeAudio = true;
   bool _clearCache = false;
@@ -234,8 +233,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     // alive with a foreground service) and its result is recorded when it finishes. Only the Cancel button cancels.
     _voiceSession.end();
     _voiceSubscription?.cancel();
-    _startController.dispose();
-    _endController.dispose();
+    _rangeController.dispose();
     super.dispose();
   }
 
@@ -304,8 +302,13 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   Future<void> _submit({String? entryId}) async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
-    final startText = _startController.text.trim();
-    final endText = _endController.text.trim();
+    // "5" is one chapter, "3-7" a range; anything else is reported as invalid.
+    final rangeMatch = RegExp(r'^([^-]*?)\s*(?:-\s*([^-]*?))?$')
+        .firstMatch(_rangeController.text.trim());
+    final startText = rangeMatch == null
+        ? _rangeController.text.trim()
+        : rangeMatch.group(1)!;
+    final endText = rangeMatch?.group(2) ?? '';
     final start = int.tryParse(startText);
     final end = int.tryParse(endText);
     bool validPosition(String text, int? position) =>
@@ -362,7 +365,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       final manualPrimary = switch (engine) {
         'piper' => TtsSelection.automaticPiper,
         'system' => TtsSelection.system,
-        _ => TtsSelection(engine: 'edge', voice: voice),
+        _ => TtsSelection(
+          engine: 'edge',
+          voice: voice.isEmpty ? 'pt-BR-AntonioNeural' : voice,
+        ),
       };
       final selected =
           (engine == 'preferences'
@@ -610,8 +616,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             allowSecondary: _allowSecondary,
             voice: _voice,
             language: _language,
-            startController: _startController,
-            endController: _endController,
+            rangeController: _rangeController,
             includeCover: _includeCover,
             normalizeAudio: _normalizeAudio,
             silenceTrim:

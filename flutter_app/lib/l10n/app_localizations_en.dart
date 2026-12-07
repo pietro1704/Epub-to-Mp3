@@ -916,13 +916,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get convertLanguageSpanish => 'Spanish';
 
   @override
-  String get convertChapterRange => 'Chapter range';
+  String get convertChapterRange => 'Chapter range (e.g. 3-7) — optional';
 
   @override
-  String get convertChapterFrom => 'From';
-
-  @override
-  String get convertChapterTo => 'To';
+  String get convertChapterRangeHelp =>
+      'Leave empty to convert the whole book.';
 
   @override
   String get convertOptions => 'Options';

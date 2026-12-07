@@ -920,13 +920,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get convertLanguageSpanish => 'Español';
 
   @override
-  String get convertChapterRange => 'Rango de capítulos';
+  String get convertChapterRange =>
+      'Rango de capítulos (p. ej., 3-7) — opcional';
 
   @override
-  String get convertChapterFrom => 'Desde';
-
-  @override
-  String get convertChapterTo => 'Hasta';
+  String get convertChapterRangeHelp =>
+      'Déjalo vacío para convertir todo el libro.';
 
   @override
   String get convertOptions => 'Opciones';
