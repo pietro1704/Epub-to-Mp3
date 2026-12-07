@@ -19,6 +19,6 @@ enum PlaybackClockLabels {
         guard duration > 0 else { return "—" }
         let timeline = ChapterPlaybackTimeline(estimate: isEstimated ? duration : nil,
                                                confirmed: isEstimated ? nil : duration)
-        return (isEstimated ? "≈ -" : "-") + format(timeline.remaining(position: position, rate: rate))
+        return (isEstimated ? "≈ −" : "−") + format(timeline.remaining(position: position, rate: rate))
     }
 }
