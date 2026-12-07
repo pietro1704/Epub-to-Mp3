@@ -59,7 +59,9 @@ class _LiveChapterServer {
         audio = await live.request(start, last == null ? null : last + 1);
       } catch (error) {
         debugPrint('Live chapter request failed: $error');
-        response.statusCode = HttpStatus.internalServerError;
+        response.statusCode = live.hasFailed
+            ? HttpStatus.gone
+            : HttpStatus.internalServerError;
         await response.close();
         return;
       }

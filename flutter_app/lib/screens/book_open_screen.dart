@@ -123,7 +123,7 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.bookId != widget.bookId) {
       _platformVoiceSession.end();
-      _cancelConversion();
+      _cancelConversion(nextBookId: widget.bookId);
       _load();
     }
   }
@@ -133,7 +133,7 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     _finishChapterPreparation(false);
     _playbackStartup.invalidate();
     _localConversionGeneration++;
-    _stopNativeConversion();
+    _stopPlaybackOnDispose();
     _platformVoiceSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _chapterIndexSub?.cancel();
