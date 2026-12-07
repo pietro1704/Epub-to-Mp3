@@ -50,8 +50,12 @@ class CiRuntimeScopeTest
     script = File.read(File.expand_path('verify_windows_reader_gui.ps1', __dir__))
     lookup = script[/Wait-ForReaderUi 'the reader Table of contents tool or More menu' \{.*?\n  \}/m]
     refute_nil lookup, 'the adaptive toolbar shows Contents directly on a wide window (#1733)'
-    assert_operator lookup.index("Find-AppText '^Table of contents$'"), :<, lookup.index("Find-AppText '^Show menu$'"),
+    arb = JSON.parse(File.read(File.expand_path('../flutter_app/lib/l10n/app_en.arb', __dir__)), allow_duplicate_key: true)
+    contents = "Find-AppText '^#{Regexp.escape(arb.fetch('tableOfContents'))}$'"
+    assert_includes lookup, contents, 'use the Contents label the reader exposes to Windows'
+    assert_operator lookup.index(contents), :<, lookup.index("Find-AppText '^Show menu$'"),
                     'the toolbar button wins; the More menu is only the fallback for a narrow window'
+    assert_includes script, "'the reader Table of contents menu item' { #{contents} }"
     refute_match(/\$more\s*=\s*Wait-ForReaderUi/, script)
   end
 

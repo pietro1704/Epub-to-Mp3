@@ -608,12 +608,12 @@ try {
   # one Contents lives in the More menu. Opening More over a visible toolbar button would only let
   # its scrim swallow the click, so click the toolbar button when it is there.
   $contents = Wait-ForReaderUi 'the reader Table of contents tool or More menu' {
-    $direct = Find-AppText '^Table of contents$'
+    $direct = Find-AppText '^Contents$'
     if ($null -ne $direct) { $direct } else { Find-AppText '^Show menu$' }
   }
   if ($contents.Name -match '^Show menu$') {
     Click-FlutterElement $contents
-    $contents = Wait-ForReaderUi 'the reader Table of contents menu item' { Find-AppText '^Table of contents$' }
+    $contents = Wait-ForReaderUi 'the reader Table of contents menu item' { Find-AppText '^Contents$' }
   }
   Click-FlutterElement $contents
   $secondEntry = Wait-ForReaderUi 'the second chapter in the table of contents' { Find-AppText '^O mapa antigo$' }
