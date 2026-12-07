@@ -244,6 +244,7 @@
   "readerBookVoiceTitle": "Voice for this book",
   "readerNarrationModel": "Narration model",
   "readerFootnotes": "Footnotes",
+  "readerFootnotesEmpty": "No footnotes in this chapter.",
   "openReaderAtPlayback": "Open reader at playback position",
   "backToFollowing": "Back to following",
   "goToNarratedPage": "Go to reading",

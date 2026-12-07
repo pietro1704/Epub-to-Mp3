@@ -1,16 +1,16 @@
 part of 'instant_reader_view.dart';
 
 extension _InstantReaderTools on _InstantReaderViewState {
-  /// The recent tool, unless it cannot apply to this chapter (Footnotes without
-  /// notes), in which case the text appearance stands in without forgetting it.
+  /// The recent tool, unless it cannot apply to this chapter, in which case the
+  /// text appearance stands in without forgetting it.
   ReaderTool _shownTool(Chapter chapter) {
     final recent = ref.watch(readerRecentToolProvider);
     return _toolApplies(recent, chapter) ? recent : ReaderTool.appearance;
   }
 
-  /// Footnotes need notes in the chapter; Listen needs a way to start listening.
+  /// Footnotes stays listed like on the 16e (its panel says when the chapter has
+  /// none); Listen needs a way to start listening.
   bool _toolApplies(ReaderTool tool, Chapter chapter) => switch (tool) {
-    ReaderTool.footnotes => chapter.hasFootnotes,
     ReaderTool.listen => widget.onListenFrom != null,
     _ => true,
   };
@@ -360,108 +360,108 @@ extension _InstantReaderTools on _InstantReaderViewState {
               : ref.watch(bookChapterAudioProvider(bookId)).value ??
                     const <int, ChapterAudioState>{};
           return Material(
-        child: SafeArea(
-          child: Column(
-            children: [
-              ListTile(
-                title: Text(t.tableOfContents),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.downloadActions != null) ...[
-                      _downloadAllButton(audio),
-                      _downloadMenu(audio),
-                    ],
-                    if (audio.isNotEmpty && bookId != null)
-                      IconButton(
-                        tooltip: t.tocRemoveDownloads,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _confirmRemoveAudio(bookId),
-                      ),
-                    IconButton(
-                      tooltip: MaterialLocalizations.of(context)
-                          .closeButtonTooltip,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ValueListenableBuilder<Map<int, String>>(
-                  valueListenable: names,
-                  builder: (context, overrides, _) {
-                    final rows = readerTocRows(
-                      widget.fulltext,
-                      names: overrides,
-                    );
-                    // One entry only: of those in the current chapter, the last
-                    // one the reader has reached. A child follows its parents.
-                    final here = rows.indexWhere(
-                      (row) => row.chapterIndex == _currentChapterIndex,
-                    );
-                    final reached = rows.lastIndexWhere(
-                      (row) =>
-                          row.chapterIndex == _currentChapterIndex &&
-                          (row.anchorOffset ?? 0) <= _visibleTextOffset,
-                    );
-                    final current = reached < 0 ? here : reached;
-                    return ListView.builder(
-                      itemCount: rows.length,
-                      itemBuilder: (context, position) {
-                        final row = rows[position];
-                        final index = row.chapterIndex;
-                        return ListTile(
-                          onLongPress:
-                              index == null ||
-                                  row.anchorOffset != null ||
-                                  bookId == null ||
-                                  nameStore == null
-                              ? null
-                              : () async {
-                                  final chapter =
-                                      widget.fulltext.chapters[index].index;
-                                  final result = await _askChapterName(
-                                    row.title,
-                                    overrides.containsKey(chapter),
-                                  );
-                                  if (result == null || !mounted) return;
-                                  final updated = await nameStore.set(
-                                    bookId,
-                                    chapter,
-                                    result.isEmpty ? null : result,
-                                  );
-                                  names.value = updated;
-                                },
-                          contentPadding: EdgeInsetsDirectional.only(
-                            start: 16.0 + 16 * row.level,
-                            end: 16,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(t.tableOfContents),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.downloadActions != null) ...[
+                          _downloadAllButton(audio),
+                          _downloadMenu(audio),
+                        ],
+                        if (audio.isNotEmpty && bookId != null)
+                          IconButton(
+                            tooltip: t.tocRemoveDownloads,
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _confirmRemoveAudio(bookId),
                           ),
-                          selected: position == current,
-                          enabled: index != null,
-                          title: Text(row.title),
-                          trailing: switch (audio[index]) {
-                            final state? => ChapterAudioIndicator(state),
-                            null => null,
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .closeButtonTooltip,
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ValueListenableBuilder<Map<int, String>>(
+                      valueListenable: names,
+                      builder: (context, overrides, _) {
+                        final rows = readerTocRows(
+                          widget.fulltext,
+                          names: overrides,
+                        );
+                        // One entry only: of those in the current chapter, the last
+                        // one the reader has reached. A child follows its parents.
+                        final here = rows.indexWhere(
+                          (row) => row.chapterIndex == _currentChapterIndex,
+                        );
+                        final reached = rows.lastIndexWhere(
+                          (row) =>
+                              row.chapterIndex == _currentChapterIndex &&
+                              (row.anchorOffset ?? 0) <= _visibleTextOffset,
+                        );
+                        final current = reached < 0 ? here : reached;
+                        return ListView.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (context, position) {
+                            final row = rows[position];
+                            final index = row.chapterIndex;
+                            return ListTile(
+                              onLongPress:
+                                  index == null ||
+                                      row.anchorOffset != null ||
+                                      bookId == null ||
+                                      nameStore == null
+                                  ? null
+                                  : () async {
+                                      final chapter =
+                                          widget.fulltext.chapters[index].index;
+                                      final result = await _askChapterName(
+                                        row.title,
+                                        overrides.containsKey(chapter),
+                                      );
+                                      if (result == null || !mounted) return;
+                                      final updated = await nameStore.set(
+                                        bookId,
+                                        chapter,
+                                        result.isEmpty ? null : result,
+                                      );
+                                      names.value = updated;
+                                    },
+                              contentPadding: EdgeInsetsDirectional.only(
+                                start: 16.0 + 16 * row.level,
+                                end: 16,
+                              ),
+                              selected: position == current,
+                              enabled: index != null,
+                              title: Text(row.title),
+                              trailing: switch (audio[index]) {
+                                final state? => ChapterAudioIndicator(state),
+                                null => null,
+                              },
+                              onTap: index == null
+                                  ? null
+                                  : () {
+                                      Navigator.pop(context);
+                                      _jumpToChapter(
+                                        index,
+                                        contentsOffset: row.anchorOffset,
+                                      );
+                                    },
+                            );
                           },
-                          onTap: index == null
-                              ? null
-                              : () {
-                                  Navigator.pop(context);
-                                  _jumpToChapter(
-                                    index,
-                                    contentsOffset: row.anchorOffset,
-                                  );
-                                },
                         );
                       },
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
           );
         },
       ),
@@ -508,7 +508,9 @@ extension _InstantReaderTools on _InstantReaderViewState {
   Widget _downloadAllButton(Map<int, ChapterAudioState> audio) {
     final t = AppLocalizations.of(context)!;
     final total = widget.fulltext.chapters.length;
-    final ready = audio.values.where((s) => s == ChapterAudioState.ready).length;
+    final ready = audio.values
+        .where((s) => s == ChapterAudioState.ready)
+        .length;
     if (audio.containsValue(ChapterAudioState.converting)) {
       return Row(
         key: const ValueKey('contents-download-progress'),
@@ -614,18 +616,31 @@ extension _InstantReaderTools on _InstantReaderViewState {
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: notes.length,
-                  itemBuilder: (context, index) {
-                    final note = notes[index];
-                    return ListTile(
-                      leading: Text(note.number ?? '${index + 1}'),
-                      title: SelectableText(note.text),
-                    );
-                  },
+              if (notes.isEmpty)
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        t.readerFootnotesEmpty,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: notes.length,
+                    itemBuilder: (context, index) {
+                      final note = notes[index];
+                      return ListTile(
+                        leading: Text(note.number ?? '${index + 1}'),
+                        title: SelectableText(note.text),
+                      );
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
         ),

@@ -191,7 +191,7 @@ void main() {
     }
 
     testWidgets(
-      'Footnotes entry follows the chapter: absent, present, absent, present',
+      'Footnotes entry is always listed; a chapter without notes says so',
       (t) async {
         final prefs = await _mockPrefs();
         await t.pumpWidget(
@@ -208,13 +208,19 @@ void main() {
 
         expect(
           await footnotesListed(t),
-          isFalse,
-          reason: 'opening chapter has no notes',
+          isTrue,
+          reason: 'the 16e lists Footnotes even for a chapter without notes',
         );
+        await openMenu(t);
+        await t.tap(find.byKey(const ValueKey('reader-menu-footnotes')));
+        await t.pumpAndSettle();
+        expect(find.text('No footnotes in this chapter.'), findsOneWidget);
+        await t.tap(find.byIcon(Icons.close));
+        await t.pumpAndSettle();
         await openChapter(t, 'Annotated chapter');
         expect(await footnotesListed(t), isTrue);
         await openChapter(t, 'Plain ending');
-        expect(await footnotesListed(t), isFalse);
+        expect(await footnotesListed(t), isTrue);
         await openChapter(t, 'Annotated chapter');
         expect(
           await footnotesListed(t),
@@ -340,11 +346,7 @@ void main() {
         expect(find.byIcon(Icons.search), findsNothing);
 
         await openMenu(t);
-        for (final tool in [
-          'contents',
-          'search',
-          'add-bookmark',
-        ]) {
+        for (final tool in ['contents', 'search', 'add-bookmark']) {
           expect(
             find.byKey(ValueKey('reader-menu-$tool')),
             findsOneWidget,
@@ -361,8 +363,8 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('reader-menu-footnotes')),
-          findsNothing,
-          reason: 'no notes in this chapter',
+          findsOneWidget,
+          reason: 'listed even without notes, like the 16e',
         );
       },
     );
@@ -468,57 +470,9 @@ void main() {
           findsOneWidget,
           reason: 'the previous recent tool stays available',
         );
-        expect(find.byKey(const ValueKey('reader-menu-search')), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'Footnotes as recent tool stands down where there are no notes',
-      (t) async {
-        final prefs = await _mockPrefs({'reader.recentTool.v1': 'footnotes'});
-        await t.pumpWidget(
-          _wrap(
-            prefs,
-            InstantReaderView(
-              fulltext: annotatedBook(),
-              initialChapterIndex: 0,
-            ),
-          ),
-        );
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 100));
-        Finder recent(IconData icon) => find.descendant(
-          of: find.byKey(const ValueKey('reader-recent-tool')),
-          matching: find.byIcon(icon),
-        );
         expect(
-          recent(Icons.text_format),
+          find.byKey(const ValueKey('reader-menu-search')),
           findsOneWidget,
-          reason: 'plain chapter shows the appearance tool',
-        );
-        expect(
-          prefs.getString('reader.recentTool.v1'),
-          'footnotes',
-          reason: 'standing down does not forget the tool',
-        );
-
-        // Reopen on the annotated chapter: the remembered tool returns.
-        await t.pumpWidget(const SizedBox());
-        await t.pumpWidget(
-          _wrap(
-            prefs,
-            InstantReaderView(
-              fulltext: annotatedBook(),
-              initialChapterIndex: 1,
-            ),
-          ),
-        );
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 100));
-        expect(
-          recent(Icons.notes),
-          findsOneWidget,
-          reason: 'the remembered tool returns with notes',
         );
       },
     );
@@ -663,10 +617,7 @@ void main() {
     testWidgets(
       'Listen resumes the audio directly when its narration is on the visible page',
       (t) async {
-        final (player, started) = await pumpListenChoice(
-          t,
-          readerChapter: 0,
-        );
+        final (player, started) = await pumpListenChoice(t, readerChapter: 0);
         expect(find.text('Continue from where?'), findsNothing);
         expect(started, isEmpty, reason: 'no new listen start');
         expect(player.isPlaying, isTrue);
