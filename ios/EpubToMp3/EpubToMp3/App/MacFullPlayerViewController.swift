@@ -228,15 +228,11 @@ final class MacFullPlayerViewController: NSViewController {
         progressSlider.maxValue = duration
         progressSlider.doubleValue = min(state.clock.positionSeconds, duration)
         progressSlider.isEnabled = state.clock.durationSeconds > 0
-        elapsedLabel.stringValue = Self.formatTime(state.playbackPositionSeconds)
-        remainingLabel.stringValue = "−" + Self.formatTime(max(0, state.playbackDurationSeconds - state.playbackPositionSeconds))
-    }
-
-    private static func formatTime(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded()))
-        return total >= 3600
-            ? String(format: "%d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
-            : String(format: "%d:%02d", total / 60, total % 60)
+        elapsedLabel.stringValue = PlaybackClockLabels.elapsed(
+            seconds: state.playbackPositionSeconds, isApproximate: state.content.isPositionApproximate)
+        remainingLabel.stringValue = PlaybackClockLabels.remaining(
+            duration: state.clock.durationSeconds, position: state.clock.positionSeconds,
+            rate: Double(state.content.rate.rawValue), isEstimated: state.content.isChapterDurationEstimated)
     }
 
     @objc private func progressChanged(_ sender: NSSlider) {
