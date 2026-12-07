@@ -139,6 +139,39 @@ class AudioPlayerService extends AudioPlayerInterface
         debugPrint('AudioPlayer: stream reload recovery failed: $error');
       }),
     );
+    unawaited(
+      source.finished.then((_) {
+        if (source.hasFailed) {
+          _stopIfPlayingFailedLiveSource(chapterIndex, source);
+        }
+      }),
+    );
+  }
+
+  void _stopIfPlayingFailedLiveSource(
+    int chapterIndex,
+    GrowingChapterAudioSource source,
+  ) {
+    if (!identical(_growingChapters[chapterIndex]?.source, source)) return;
+    final current = _player.sequenceState.currentSource;
+    if (current is! LiveChapterAudioSource || !identical(current.live, source)) {
+      return;
+    }
+    if (!_player.playing && _player.processingState == ProcessingState.idle) {
+      return;
+    }
+    unawaited(
+      _updateChapterQueue(() async {
+        if (!identical(_growingChapters[chapterIndex]?.source, source)) return;
+        final active = _player.sequenceState.currentSource;
+        if (active is! LiveChapterAudioSource ||
+            !identical(active.live, source)) {
+          return;
+        }
+        await _player.stop();
+        _playbackState.beginRequest(_player.playerState);
+      }),
+    );
   }
 
   @override
@@ -253,11 +286,14 @@ class AudioPlayerService extends AudioPlayerInterface
   }
 
   Future<void> _clearChapterQueue() async {
+    _dropPendingSkip();
     _isSegmentMode = false;
     _segmentGeneration++;
     _chapters = const [];
     _playableMap = const [];
     _chapterQueueURLs = const [];
+    _growingChapters.clear();
+    _producedAudio.clear();
     await _segmentUpdates;
     await _player.stop();
     await _player.clearAudioSources();

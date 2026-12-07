@@ -26,6 +26,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   final _platformVoiceSession = PlatformVoiceNoticeSession();
   final _playbackStartup = ReaderPlaybackStartup();
   RustPlaybackConversionService? _activeConversionService;
+  AudioPlayerInterface? _boundPlayer;
   final _chapterPreparation = ChapterPreparation();
 
   void _showConversionError(Object error) {
@@ -304,6 +305,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   }
 
   void _setCoverOnPlayer(AudioPlayerInterface player) {
+    _boundPlayer = player;
     player.currentBookId = widget.bookId;
     final source = _fulltext?.chapters ?? const [];
     player.sourceChapterIndices = [
@@ -493,11 +495,12 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     }
   }
 
-  void _cancelConversion() {
+  void _cancelConversion({String? nextBookId}) {
     _finishChapterPreparation(false);
     _playbackStartup.invalidate();
     _platformVoiceSession.end();
-    _stopNativeConversion();
+    final service = _activeConversionService;
+    _activeConversionService = null;
     _chapterIndexSub?.cancel();
     _chapterIndexSub = null;
     _positionSub?.cancel();
@@ -514,11 +517,37 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
 
     _playableChapters.clear();
     _resumeGuard = ResumeRestorationGuard();
+
+    if (nextBookId != null) {
+      final cleared = ref.read(playbackCoordinatorProvider).selectBook(nextBookId);
+      unawaited(service == null ? cleared : cleared.whenComplete(service.cancel));
+    } else if (service != null) {
+      unawaited(service.cancel());
+    }
   }
 
-  void _stopNativeConversion() {
+  void _stopPlaybackOnDispose() {
     final service = _activeConversionService;
-    if (service != null) unawaited(service.cancel());
+    _activeConversionService = null;
+    final player = _boundPlayer;
+    _boundPlayer = null;
+    if (player != null &&
+        player.currentBookId == widget.bookId &&
+        player.hasQueuedAudio) {
+      unawaited(() async {
+        try {
+          await player.pause();
+          player.clearSegmentState();
+          await player.setQueue(const []);
+        } catch (_) {
+          // Player may already be disposed during teardown.
+        } finally {
+          if (service != null) await service.cancel();
+        }
+      }());
+    } else if (service != null) {
+      unawaited(service.cancel());
+    }
   }
 
   void _publishPlaybackWindow(int chapterIndex) {
