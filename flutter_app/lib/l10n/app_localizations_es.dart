@@ -801,6 +801,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un libro de tu biblioteca necesita una voz para este idioma';
 
   @override
+  String get modelsRootNoVoice => 'Ninguna voz instalada';
+
+  @override
+  String get modelsRootSystem => 'Sistema';
+
+  @override
   String get modelLicenceUnknown => 'Licencia desconocida';
 
   @override
