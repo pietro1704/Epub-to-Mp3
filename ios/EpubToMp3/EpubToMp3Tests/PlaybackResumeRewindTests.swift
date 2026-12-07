@@ -39,7 +39,7 @@ final class PlaybackResumeRewindTests: XCTestCase {
     /// With the real converter-ffi.
     func testAShortOrLongPauseStepsBackInsideTheChapter() {
         let now = Date()
-        XCTAssertEqual(rewind(pausedFor: 60, at: 100, now: now), 0, "Under 5 minutes it resumes where it stopped")
+        XCTAssertEqual(rewind(pausedFor: 60, at: 100, now: now), 2, "Under 5 minutes a micro pause steps back 2 s")
         XCTAssertEqual(rewind(pausedFor: 600, at: 100, now: now), 10, "Short pause default")
         XCTAssertEqual(rewind(pausedFor: 2 * 86_400, at: 100, now: now), 30, "Long pause default")
         XCTAssertEqual(rewind(pausedFor: 2 * 86_400, at: 12, now: now), 12, "Never before the chapter start")

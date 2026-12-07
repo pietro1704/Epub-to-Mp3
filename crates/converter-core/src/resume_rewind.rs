@@ -1,25 +1,35 @@
 //! How far playback steps back when a book resumes after a pause, shared by every client
-//! (card RESUME-REWIND-AFTER-PAUSE).
+//! (cards RESUME-REWIND-AFTER-PAUSE and RESUME-REWIND-PER-BOOK).
 //!
 //! Each client keeps, per book, when that book was last paused or stopped (the time its
 //! saved position was written) and asks this rule how far to step back when that book
-//! resumes. A pause of at least [`SHORT_PAUSE_SECONDS`] is short, one of at least
-//! [`LONG_PAUSE_SECONDS`] is long; anything shorter resumes exactly where it stopped.
-//! Each length has its own user setting, one of [`REWIND_OPTIONS`] seconds.
+//! resumes. A pause under [`SHORT_PAUSE_SECONDS`] is a micro pause, one of at least
+//! [`SHORT_PAUSE_SECONDS`] is short and one of at least [`LONG_PAUSE_SECONDS`] is long.
+//! Short and long pauses take one of [`REWIND_OPTIONS`] seconds, a micro pause one of
+//! [`MICRO_REWIND_OPTIONS`].
+//!
+//! Each value comes from the book's own choice when it has a valid one, else from the
+//! app-wide setting, else from this module's default. A book without its own choice
+//! ("use default") therefore follows the app-wide setting.
 //!
 //! The rewind stays inside the chapter that was playing: positions are chapter-relative
 //! and the result never goes below the chapter start, so the reader keeps following the
 //! same chapter. A client that already stepped back when it saved the position (for
 //! example a position saved while playing) passes that as `alreadyRewoundSeconds`, and
-//! only the difference is applied.
+//! only the difference is applied. A client whose listener picked a new place while the
+//! book was paused passes `movedAfterPause`: a micro pause then plays from that place.
 use serde::{Deserialize, Serialize};
 
 /// Idle time, in seconds, from which a pause is short: 5 minutes.
 pub const SHORT_PAUSE_SECONDS: f64 = 5.0 * 60.0;
 /// Idle time, in seconds, from which a pause is long: 1 day.
 pub const LONG_PAUSE_SECONDS: f64 = 24.0 * 60.0 * 60.0;
-/// The rewind choices, in seconds; 0 is Off.
+/// The short and long rewind choices, in seconds; 0 is Off.
 pub const REWIND_OPTIONS: [u32; 6] = [0, 5, 10, 15, 30, 60];
+/// The micro rewind choices, in seconds; 0 is Off.
+pub const MICRO_REWIND_OPTIONS: [u32; 5] = [0, 1, 2, 3, 5];
+/// Default rewind after a micro pause (under 5 minutes), as in the Voice audiobook player.
+pub const DEFAULT_MICRO_REWIND_SECONDS: u32 = 2;
 /// Default rewind after a short pause.
 pub const DEFAULT_SHORT_REWIND_SECONDS: u32 = 10;
 /// Default rewind after a long pause.
@@ -30,6 +40,7 @@ pub const DEFAULT_LONG_REWIND_SECONDS: u32 = 30;
 #[serde(rename_all = "camelCase")]
 pub enum PauseLength {
     None,
+    Micro,
     Short,
     Long,
 }
@@ -40,6 +51,8 @@ pub fn pause_length(idle_seconds: f64) -> PauseLength {
         PauseLength::Long
     } else if idle_seconds >= SHORT_PAUSE_SECONDS {
         PauseLength::Short
+    } else if idle_seconds >= 0.0 {
+        PauseLength::Micro
     } else {
         PauseLength::None
     }
@@ -47,18 +60,29 @@ pub fn pause_length(idle_seconds: f64) -> PauseLength {
 
 /// `seconds` when it is one of [`REWIND_OPTIONS`], otherwise `default`.
 pub fn valid_rewind_seconds(seconds: Option<f64>, default: u32) -> u32 {
-    seconds
-        .and_then(|seconds| {
-            REWIND_OPTIONS
-                .into_iter()
-                .find(|option| f64::from(*option) == seconds)
-        })
+    valid_choice(seconds, &REWIND_OPTIONS).unwrap_or(default)
+}
+
+fn valid_choice(seconds: Option<f64>, options: &[u32]) -> Option<u32> {
+    seconds.and_then(|seconds| {
+        options
+            .iter()
+            .copied()
+            .find(|option| f64::from(*option) == seconds)
+    })
+}
+
+/// The book's choice, else the app-wide one, else `default`; invalid values are skipped.
+fn chosen(book: Option<f64>, global: Option<f64>, options: &[u32], default: u32) -> u32 {
+    valid_choice(book, options)
+        .or_else(|| valid_choice(global, options))
         .unwrap_or(default)
 }
 
 /// What a client sends when a book resumes. Times are milliseconds since the Unix epoch;
-/// positions are seconds into the current chapter.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+/// positions are seconds into the current chapter. `*RewindSeconds` are the app-wide
+/// settings and `book*RewindSeconds` the resuming book's own; either may be absent.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResumeRewindRequest {
     #[serde(default)]
@@ -66,11 +90,21 @@ pub struct ResumeRewindRequest {
     pub now_ms: f64,
     pub position_seconds: f64,
     #[serde(default)]
+    pub micro_rewind_seconds: Option<f64>,
+    #[serde(default)]
     pub short_rewind_seconds: Option<f64>,
     #[serde(default)]
     pub long_rewind_seconds: Option<f64>,
     #[serde(default)]
+    pub book_micro_rewind_seconds: Option<f64>,
+    #[serde(default)]
+    pub book_short_rewind_seconds: Option<f64>,
+    #[serde(default)]
+    pub book_long_rewind_seconds: Option<f64>,
+    #[serde(default)]
     pub already_rewound_seconds: Option<f64>,
+    #[serde(default)]
+    pub moved_after_pause: Option<bool>,
 }
 
 /// How far to step back and where that lands in the chapter.
@@ -95,12 +129,25 @@ pub fn resume_rewind(request: &ResumeRewindRequest) -> ResumeRewind {
     let pause = pause_length(idle_seconds);
     let setting = match pause {
         PauseLength::None => 0,
-        PauseLength::Short => {
-            valid_rewind_seconds(request.short_rewind_seconds, DEFAULT_SHORT_REWIND_SECONDS)
-        }
-        PauseLength::Long => {
-            valid_rewind_seconds(request.long_rewind_seconds, DEFAULT_LONG_REWIND_SECONDS)
-        }
+        PauseLength::Micro if request.moved_after_pause == Some(true) => 0,
+        PauseLength::Micro => chosen(
+            request.book_micro_rewind_seconds,
+            request.micro_rewind_seconds,
+            &MICRO_REWIND_OPTIONS,
+            DEFAULT_MICRO_REWIND_SECONDS,
+        ),
+        PauseLength::Short => chosen(
+            request.book_short_rewind_seconds,
+            request.short_rewind_seconds,
+            &REWIND_OPTIONS,
+            DEFAULT_SHORT_REWIND_SECONDS,
+        ),
+        PauseLength::Long => chosen(
+            request.book_long_rewind_seconds,
+            request.long_rewind_seconds,
+            &REWIND_OPTIONS,
+            DEFAULT_LONG_REWIND_SECONDS,
+        ),
     };
     let already = request
         .already_rewound_seconds
@@ -115,8 +162,10 @@ pub fn resume_rewind(request: &ResumeRewindRequest) -> ResumeRewind {
     }
 }
 
-/// `{pausedAtMs?, nowMs, positionSeconds, shortRewindSeconds?, longRewindSeconds?,
-/// alreadyRewoundSeconds?}` in, `{pause, rewindSeconds, positionSeconds}` out.
+/// `{pausedAtMs?, nowMs, positionSeconds, microRewindSeconds?, shortRewindSeconds?,
+/// longRewindSeconds?, bookMicroRewindSeconds?, bookShortRewindSeconds?,
+/// bookLongRewindSeconds?, alreadyRewoundSeconds?, movedAfterPause?}` in,
+/// `{pause, rewindSeconds, positionSeconds}` out.
 pub fn resume_rewind_json(request_json: &str) -> Result<String, serde_json::Error> {
     let request: ResumeRewindRequest = serde_json::from_str(request_json)?;
     serde_json::to_string(&resume_rewind(&request))
@@ -130,10 +179,13 @@ struct Options {
     long_rewind_seconds: u32,
     short_pause_seconds: f64,
     long_pause_seconds: f64,
+    micro_options: [u32; 5],
+    micro_rewind_seconds: u32,
 }
 
 /// The choices, the defaults and the thresholds the settings show:
-/// `{options, shortRewindSeconds, longRewindSeconds, shortPauseSeconds, longPauseSeconds}`.
+/// `{options, shortRewindSeconds, longRewindSeconds, shortPauseSeconds, longPauseSeconds,
+/// microOptions, microRewindSeconds}`.
 pub fn resume_rewind_options_json() -> String {
     serde_json::to_string(&Options {
         options: REWIND_OPTIONS,
@@ -141,6 +193,8 @@ pub fn resume_rewind_options_json() -> String {
         long_rewind_seconds: DEFAULT_LONG_REWIND_SECONDS,
         short_pause_seconds: SHORT_PAUSE_SECONDS,
         long_pause_seconds: LONG_PAUSE_SECONDS,
+        micro_options: MICRO_REWIND_OPTIONS,
+        micro_rewind_seconds: DEFAULT_MICRO_REWIND_SECONDS,
     })
     .expect("options serialize")
 }
@@ -148,3 +202,7 @@ pub fn resume_rewind_options_json() -> String {
 #[cfg(test)]
 #[path = "resume_rewind_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "resume_rewind_book_tests.rs"]
+mod book_tests;

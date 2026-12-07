@@ -9,15 +9,13 @@ fn request(idle_ms: Option<f64>, position_seconds: f64) -> ResumeRewindRequest {
         paused_at_ms: idle_ms.map(|idle| NOW_MS - idle),
         now_ms: NOW_MS,
         position_seconds,
-        short_rewind_seconds: None,
-        long_rewind_seconds: None,
-        already_rewound_seconds: None,
+        ..ResumeRewindRequest::default()
     }
 }
 
 #[test]
 fn pause_length_uses_five_minutes_and_one_day() {
-    assert_eq!(pause_length(299.0), PauseLength::None);
+    assert_eq!(pause_length(299.0), PauseLength::Micro);
     assert_eq!(pause_length(300.0), PauseLength::Short);
     assert_eq!(pause_length(86_399.0), PauseLength::Short);
     assert_eq!(pause_length(86_400.0), PauseLength::Long);
@@ -26,12 +24,14 @@ fn pause_length_uses_five_minutes_and_one_day() {
 }
 
 #[test]
-fn a_pause_under_five_minutes_resumes_where_it_stopped() {
-    let rewind = resume_rewind(&request(Some(4.0 * MINUTE_MS), 120.0));
+fn a_micro_pause_with_its_rewind_off_resumes_where_it_stopped() {
+    let mut micro = request(Some(4.0 * MINUTE_MS), 120.0);
+    micro.micro_rewind_seconds = Some(0.0);
+    let rewind = resume_rewind(&micro);
     assert_eq!(
         rewind,
         ResumeRewind {
-            pause: PauseLength::None,
+            pause: PauseLength::Micro,
             rewind_seconds: 0.0,
             position_seconds: 120.0
         }
@@ -137,7 +137,7 @@ fn json_round_trip_and_options() {
     assert!(resume_rewind_json(r#"{"positionSeconds":1}"#).is_err());
     assert_eq!(
         resume_rewind_options_json(),
-        r#"{"options":[0,5,10,15,30,60],"shortRewindSeconds":10,"longRewindSeconds":30,"shortPauseSeconds":300.0,"longPauseSeconds":86400.0}"#
+        r#"{"options":[0,5,10,15,30,60],"shortRewindSeconds":10,"longRewindSeconds":30,"shortPauseSeconds":300.0,"longPauseSeconds":86400.0,"microOptions":[0,1,2,3,5],"microRewindSeconds":2}"#
     );
 }
 
@@ -152,7 +152,7 @@ fn a_resume_never_leaves_the_saved_chapter_or_lands_before_its_start() {
                 position_seconds: position,
                 short_rewind_seconds: Some(60.0),
                 long_rewind_seconds: Some(60.0),
-                already_rewound_seconds: None,
+                ..ResumeRewindRequest::default()
             });
             assert!(result.position_seconds >= 0.0);
             assert!(result.position_seconds <= position);

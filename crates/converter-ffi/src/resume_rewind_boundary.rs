@@ -1,8 +1,9 @@
 //! How far playback steps back when a book resumes after a pause, for native clients.
 use super::*;
 
-/// Takes `{pausedAtMs?, nowMs, positionSeconds, shortRewindSeconds?, longRewindSeconds?,
-/// alreadyRewoundSeconds?}` and returns `{pause, rewindSeconds, positionSeconds}` from
+/// Takes `{pausedAtMs?, nowMs, positionSeconds, microRewindSeconds?, shortRewindSeconds?,
+/// longRewindSeconds?, bookMicroRewindSeconds?, bookShortRewindSeconds?, bookLongRewindSeconds?,
+/// alreadyRewoundSeconds?, movedAfterPause?}` and returns `{pause, rewindSeconds, positionSeconds}` from
 /// `converter_core::resume_rewind::resume_rewind_json`, or null with a stored error. Free the
 /// result with `converter_string_free`.
 ///
@@ -30,7 +31,8 @@ pub unsafe extern "C" fn converter_playback_resume_rewind_json_v1(
 }
 
 /// The rewind choices, defaults and pause thresholds as
-/// `{options, shortRewindSeconds, longRewindSeconds, shortPauseSeconds, longPauseSeconds}`.
+/// `{options, shortRewindSeconds, longRewindSeconds, shortPauseSeconds, longPauseSeconds,
+/// microOptions, microRewindSeconds}`.
 /// Free the result with `converter_string_free`.
 #[no_mangle]
 pub extern "C" fn converter_playback_resume_rewind_options_json_v1() -> *mut c_char {

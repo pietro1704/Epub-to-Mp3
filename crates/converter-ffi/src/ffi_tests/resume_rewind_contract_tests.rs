@@ -29,5 +29,7 @@ fn playback_resume_rewind_json_steps_back_after_a_long_pause() {
         assert_eq!(reply["options"], serde_json::json!([0, 5, 10, 15, 30, 60]));
         assert_eq!(reply["shortRewindSeconds"], 10);
         assert_eq!(reply["longRewindSeconds"], 30);
+        assert_eq!(reply["microOptions"], serde_json::json!([0, 1, 2, 3, 5]));
+        assert_eq!(reply["microRewindSeconds"], 2);
     }
 }
