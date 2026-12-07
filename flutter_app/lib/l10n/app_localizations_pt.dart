@@ -799,6 +799,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Um livro da sua biblioteca precisa de uma voz para este idioma';
 
   @override
+  String get modelsRootNoVoice => 'Nenhuma voz instalada';
+
+  @override
+  String get modelsRootSystem => 'Sistema';
+
+  @override
   String get modelLicenceUnknown => 'Licença desconhecida';
 
   @override

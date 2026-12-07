@@ -1486,6 +1486,18 @@ abstract class AppLocalizations {
   /// **'A book in your library needs a voice for this language'**
   String get modelsNeedsVoice;
 
+  /// No description provided for @modelsRootNoVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'No voice installed'**
+  String get modelsRootNoVoice;
+
+  /// No description provided for @modelsRootSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get modelsRootSystem;
+
   /// No description provided for @modelLicenceUnknown.
   ///
   /// In en, this message translates to:

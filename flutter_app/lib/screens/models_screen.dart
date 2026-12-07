@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/language_model_choices.dart';
+import '../models/language_model_resolution.dart';
 import '../models/language_names.dart';
 import '../models/language_order.dart' show systemLocalesProvider;
 import '../models/tts_preferences.dart';
@@ -63,6 +65,12 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
             .values
             .toList(),
       );
+      // A moved choice changes what Rust resolves for its language.
+      if (!mounted) return;
+      final next = _loadRows();
+      setState(() {
+        _rows = next;
+      });
     } catch (_) {
       // The catalog is unavailable: the migration runs at a later visit.
     }
@@ -128,6 +136,48 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
       installed: installedByLanguage.keys,
       catalog: catalogTags,
     );
+    // Each row shows the voice Rust resolves for its language with today's settings, as the
+    // iPhone does (ModelsByLanguageModel.rootRows): the same request a job would send.
+    final converter = ref.read(embeddedConverterProvider);
+    final configured =
+        ref.read(settingsProvider).configuredTtsPreferences ?? const TtsPreferences.appDefaults();
+    final primary = configured.primary;
+    final automaticPrimary = primary.representsSameRequest(TtsSelection.automaticPiper);
+    int? androidApi;
+    try {
+      androidApi = (await ref.read(ttsCatalogProvider.future)).androidApi;
+    } catch (_) {}
+    final installedPiper = [
+      for (final model in data.models)
+        if (model['engine'] != 'edge' && data.installed.contains(model['id'])) '${model['id']}',
+    ];
+    final voices = await ref.read(systemVoiceLanguagesProvider.future);
+    Future<LanguageModelResolution?> resolve(String base) async {
+      try {
+        return await converter.resolveLanguageModel(
+          LanguageModelRequest(
+            bookLanguage: base,
+            platform: switch (defaultTargetPlatform) {
+              TargetPlatform.android => 'Android',
+              TargetPlatform.windows => 'Windows',
+              TargetPlatform.macOS => 'Macos',
+              TargetPlatform.iOS => 'Ios',
+              _ => 'Linux',
+            },
+            androidApi: androidApi,
+            perLanguageChoices: choices.byLanguage,
+            primary: automaticPrimary ? null : primary,
+            allowOnlineFallback: configured.allowOnlineFallback,
+            allowAutomaticSystemVoiceFallback: configured.policyVersion == 2,
+            installedModelIds: installedPiper,
+            systemVoices: voices,
+          ),
+        );
+      } catch (_) {
+        return null;
+      }
+    }
+
     return _LanguageRows([
       for (final base in wanted)
         _LanguageRow(
@@ -136,24 +186,35 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
           installedModel: installedByLanguage[base],
           systemVoice: systemVoices.contains(base),
           needed: books.contains(base),
+          resolution: await resolve(base),
         ),
     ]);
   }
 
+  /// The iPhone root detail (ModelsByLanguageModel.rootDetail): the resolved voice, "System"
+  /// for the system fallback, "No voice installed" when nothing reads the language.
+  String _rootDetail(LanguageModelResolution? resolution, AppLocalizations t) {
+    if (resolution == null) return '';
+    final selection = resolution.selection;
+    return switch (resolution.status) {
+      LanguageModelStatus.missingModel => t.modelsRootNoVoice,
+      LanguageModelStatus.systemFallback => t.modelsRootSystem,
+      LanguageModelStatus.selected when selection != null => switch (selection.engine) {
+        'system' => t.modelsSystemVoice,
+        'edge' => 'Edge',
+        _ => selection.modelId ?? selection.displayName,
+      },
+      _ => '',
+    };
+  }
+
   Widget _languageTile(_LanguageRow row, LanguageModelChoices choices, AppLocalizations t) {
-    final choice = choices.choiceFor(row.language);
-    final voice = choice != null
-        ? (choice.engine == 'system' ? t.modelsSystemVoice : choice.modelId ?? choice.displayName)
-        : row.installedModel != null
-        ? '${t.modelsAutomatic} · ${row.installedModel}'
-        : row.systemVoice
-        ? '${t.modelsAutomatic} · ${t.modelsSystemVoice}'
-        : t.modelsAutomatic;
-    final missing = choice == null && row.installedModel == null && !row.systemVoice && row.needed;
+    // ModelsRootRows.needsVoice: a book of the library needs it and Rust finds no voice.
+    final missing = row.needed && row.resolution?.status == LanguageModelStatus.missingModel;
     return ListTile(
       key: ValueKey('models-language-${row.language}'),
       title: Text(languageEndonym(row.language)),
-      subtitle: Text(missing ? t.modelsNeedsVoice : voice),
+      subtitle: Text(_rootDetail(row.resolution, t)),
       leading: missing
           ? Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error)
           : null,
@@ -256,10 +317,12 @@ class _LanguageRow {
     required this.installedModel,
     required this.systemVoice,
     required this.needed,
+    this.resolution,
   });
   final String language;
   final TtsSelection? choice;
   final String? installedModel;
   final bool systemVoice;
   final bool needed;
+  final LanguageModelResolution? resolution;
 }

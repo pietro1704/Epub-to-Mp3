@@ -797,6 +797,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'A book in your library needs a voice for this language';
 
   @override
+  String get modelsRootNoVoice => 'No voice installed';
+
+  @override
+  String get modelsRootSystem => 'System';
+
+  @override
   String get modelLicenceUnknown => 'Licence unknown';
 
   @override
