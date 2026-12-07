@@ -157,7 +157,10 @@ fn a_resume_never_leaves_the_saved_chapter_or_lands_before_its_start() {
             assert!(result.position_seconds >= 0.0);
             assert!(result.position_seconds <= position);
             if paused_at.is_none() {
-                assert_eq!(result.position_seconds, position, "unknown pause keeps the place");
+                assert_eq!(
+                    result.position_seconds, position,
+                    "unknown pause keeps the place"
+                );
             }
         }
     }

@@ -45,11 +45,16 @@ pub struct SaveDecision {
 
 /// Whether the position in `request` may replace the saved one.
 pub fn decide_save(request: &SaveRequest) -> SaveDecision {
-    let _ = request;
-    SaveDecision {
-        write: true,
-        reason: SaveReason::Accepted,
+    let decision = |write, reason| SaveDecision { write, reason };
+    if !request.restore_resolved {
+        return decision(false, SaveReason::RestorePending);
     }
+    let chapter = request.candidate.chapter_index;
+    let past_end = request.chapter_count.is_some_and(|count| chapter >= count);
+    if chapter < 0 || past_end {
+        return decision(false, SaveReason::OutOfRange);
+    }
+    decision(true, SaveReason::Accepted)
 }
 
 /// What a client sends to apply a saved position to a parsed book.
@@ -71,10 +76,14 @@ pub struct RestoreTarget {
 
 /// The chapter to open for a saved chapter, or `None` for a book with no chapters.
 pub fn restore_target(request: &RestoreRequest) -> Option<RestoreTarget> {
-    let _ = request;
+    if request.chapter_count <= 0 {
+        return None;
+    }
+    let last = request.chapter_count - 1;
+    let chapter_index = request.saved_chapter_index.clamp(0, last);
     Some(RestoreTarget {
-        chapter_index: 0,
-        exact: false,
+        chapter_index,
+        exact: chapter_index == request.saved_chapter_index,
     })
 }
 

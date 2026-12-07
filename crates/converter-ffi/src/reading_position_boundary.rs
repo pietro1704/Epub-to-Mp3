@@ -1,7 +1,11 @@
 //! The saved reading position rules, for native clients.
 use super::*;
 
-fn json_call(name: &'static str, request_json: *const c_char, run: fn(&str) -> Result<String, serde_json::Error>) -> *mut c_char {
+fn json_call(
+    name: &'static str,
+    request_json: *const c_char,
+    run: fn(&str) -> Result<String, serde_json::Error>,
+) -> *mut c_char {
     ffi_guard(name, std::ptr::null_mut(), || {
         clear_last_error();
         let result = unsafe { c_string(request_json, "request_json") }
