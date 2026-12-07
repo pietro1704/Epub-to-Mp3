@@ -599,6 +599,7 @@ jobs:
             -only-testing:EpubToMp3Tests/MacSettingsLinuxLayoutTests
             -only-testing:EpubToMp3Tests/MacLibraryTagFilterTests
             -only-testing:EpubToMp3Tests/MacSettingsIPhoneRowsParityTests
+            -only-testing:EpubToMp3Tests/MacConversionQueueRemovalTests
             -only-testing:EpubToMp3Tests/MacModelsLike16eTests
             -only-testing:EpubToMp3Tests/MacModelsNarrationControlsTests
             -only-testing:EpubToMp3Tests/MacReaderToolbarVisibilityTests
