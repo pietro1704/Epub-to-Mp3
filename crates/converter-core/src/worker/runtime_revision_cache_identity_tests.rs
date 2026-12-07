@@ -3,7 +3,9 @@
 //! The key literals below were computed from the code that still derived the
 //! runtime revision from `CARGO_PKG_VERSION` (workspace version `0.1.0`), before
 //! `NATIVE_RUNTIME_REVISION` replaced it. They must never change as a side
-//! effect of a product version bump.
+//! effect of a product version bump. The Piper literals were recomputed once, on purpose, when
+//! `PIPER_SYNTHESIS_REVISION` joined the Piper identity (audio cached before #2283/#2301 must not
+//! be reused); the Edge key and every other provider's key are unchanged.
 use super::*;
 use crate::tts_preferences::{TtsPreferences, TtsSelection};
 use crate::tts_session::{
@@ -68,7 +70,7 @@ fn segment_cache_key_is_byte_identical_to_the_package_version_era() {
     .unwrap();
     assert_eq!(
         key,
-        "7c8be552c68ead62c89c5914757fa5511fb75374be4e9425faa1d33f0a3f2f11"
+        "d57416bb0891f2fffbb551558552e7b568665be2105fa28f80fc9f9373297b9c"
     );
 }
 
@@ -108,7 +110,7 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
                 silence_trim: crate::tts_preferences::SilenceTrim::Light,
                 ..TtsPreferences::default()
             },
-            "667f5663f111e74a7cf55eb4eaa25e1f0e59d3a51e8beb508767cc5713d2de30",
+            "575bce2b9f55437ff0aa2f28526a29556e359f01ed370e9cd9b8ba19eda6f5f4",
         ),
         (
             edge,
