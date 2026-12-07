@@ -128,7 +128,9 @@ final class RustConversionCoordinator {
         let activity = ConversionLiveActivitySession(jobID: jobID, isManualConversion: playbackControl == nil)
         // Leaving the app never cancels the job: see `ConversionBackgroundContinuation`.
         let backgroundContinuation = await ConversionBackgroundContinuation.shared
-        await backgroundContinuation.jobStarted(jobID: jobID, title: bookURL.deletingPathExtension().lastPathComponent)
+        await backgroundContinuation.jobStarted(
+            jobID: jobID, title: bookURL.deletingPathExtension().lastPathComponent,
+            origin: playbackControl == nil ? .manual : .readerStreaming)
         do {
             try Task.checkCancellation()
             await activity.start(title: bookURL.deletingPathExtension().lastPathComponent, bookID: lease.bookID)

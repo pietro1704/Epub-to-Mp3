@@ -14,7 +14,9 @@ internal class ConversionKeepAlive(private val start: () -> Unit, private val st
 
     @get:Synchronized val hasRunningJobs: Boolean get() = running.isNotEmpty()
 
-    @Synchronized fun jobStarted(id: String) {
+    /** [presentsNotification] is false for reader streaming: listening has its own playback notification. */
+    @Synchronized fun jobStarted(id: String, presentsNotification: Boolean = true) {
+        if (!presentsNotification) return
         val first = running.isEmpty()
         running += id
         if (first) start()

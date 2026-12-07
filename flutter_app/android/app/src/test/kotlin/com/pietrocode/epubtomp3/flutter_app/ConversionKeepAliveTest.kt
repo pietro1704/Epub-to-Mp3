@@ -37,4 +37,17 @@ class ConversionKeepAliveTest {
         assertEquals(emptyList(), cancelled)
         assertTrue(keepAlive.hasRunningJobs)
     }
+
+    @Test
+    fun readerStreamingNeverStartsTheConversionNotification() {
+        val events = mutableListOf<String>()
+        val keepAlive = ConversionKeepAlive(start = { events += "start" }, stop = { events += "stop" })
+        keepAlive.jobStarted("stream", presentsNotification = false)
+        assertEquals(emptyList<String>(), events, "Listening must not start the conversion foreground service")
+        keepAlive.jobFinished("stream")
+        assertEquals(emptyList<String>(), events)
+        keepAlive.jobStarted("manual")
+        keepAlive.jobFinished("manual")
+        assertEquals(listOf("start", "stop"), events)
+    }
 }

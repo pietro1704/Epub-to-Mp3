@@ -16,6 +16,7 @@ final class ConversionBackgroundContinuationTests: XCTestCase {
         var expire: (@MainActor () -> Void)?
         var finished: [(String, Bool)] = []
         var progress: [Double?] = []
+        var started: [String] = []
 
         func beginWindow(onExpire: @escaping @MainActor () -> Void) -> Int? {
             opened += 1
@@ -23,7 +24,7 @@ final class ConversionBackgroundContinuationTests: XCTestCase {
             return opened
         }
         func endWindow(_ token: Int) { ended.append(token) }
-        func jobStarted(jobID: String, title: String) {}
+        func jobStarted(jobID: String, title: String) { started.append(jobID) }
         func jobProgress(jobID: String, fraction: Double?, detail: String?) { progress.append(fraction) }
         func jobFinished(jobID: String, success: Bool) { finished.append((jobID, success)) }
     }
@@ -39,6 +40,20 @@ final class ConversionBackgroundContinuationTests: XCTestCase {
         continuation.jobFinished(jobID: "b", success: true)
         XCTAssertEqual(platform.ended, [1])
         XCTAssertFalse(continuation.hasOpenWindow)
+    }
+
+    func testReaderStreamingNeverPresentsSystemProgress() {
+        let platform = FakePlatform()
+        let continuation = ConversionBackgroundContinuation(platform: platform)
+        continuation.jobStarted(jobID: "stream", title: "S", origin: .readerStreaming)
+        continuation.jobStarted(jobID: "manual", title: "M", origin: .manual)
+        XCTAssertEqual(platform.started, ["manual"], "Only a manual conversion shows the system progress UI")
+        continuation.jobProgress(jobID: "stream", fraction: 0.5)
+        continuation.jobProgress(jobID: "manual", fraction: 0.25)
+        XCTAssertEqual(platform.progress, [0.25])
+        continuation.jobFinished(jobID: "stream", success: true)
+        continuation.jobFinished(jobID: "manual", success: true)
+        XCTAssertEqual(platform.finished.map(\.0), ["manual"])
     }
 
     func testAnExpiredWindowEndsTheWindowButNeverTheJob() {
