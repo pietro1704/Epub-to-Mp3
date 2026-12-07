@@ -11,8 +11,10 @@ int readerOpeningChapter({
   required int firstReadable,
   required int chapterCount,
 }) {
-  if (savedChapter != null && initialChapterIndex == 0) {
-    return savedChapter > 0 ? savedChapter : firstReadable;
+  final last = chapterCount > 0 ? chapterCount - 1 : 0;
+  if (savedChapter != null && savedChapter > 0) {
+    // A reparse with fewer chapters opens the last one, never the first.
+    return savedChapter > last ? last : savedChapter;
   }
   return initialChapterIndex == 0 ? firstReadable : initialChapterIndex;
 }
