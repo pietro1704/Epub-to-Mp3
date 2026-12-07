@@ -179,16 +179,37 @@ final class ContinuedProcessingBridge {
     /// identifier when it is submitted.
     func register() {
         let wildcard = SystemConversionBackgroundPlatform.continuedIdentifierPrefix + "*"
-        _ = scheduler.register(identifier: wildcard) { [weak self] task in
+        let accepted = scheduler.register(identifier: wildcard) { [weak self] task in
             Task { @MainActor in self?.launchHandler(task) }
+        }
+        if !accepted {
+            NSLog("[Conversion] the system refused the wildcard launch handler %@; jobs register their own identifier", wildcard)
         }
     }
 
     func submit(jobID: String, title: String) {
         let identifier = SystemConversionBackgroundPlatform.continuedIdentifierPrefix + jobID
+        // BackgroundTasks aborts the process (an uncatchable assertion) when a request is submitted without a
+        // launch handler registered for its identifier, so submission never happens before registration.
+        if !registeredJobs.contains(jobID) {
+            let accepted = scheduler.register(identifier: identifier) { [weak self] task in
+                Task { @MainActor in self?.launchHandler(task) }
+            }
+            guard accepted else {
+                unavailableReason = "the system refused the launch handler for \(identifier)"
+                NSLog("[Conversion] continued processing unavailable: %@", unavailableReason ?? "")
+                return
+            }
+            registeredJobs.insert(jobID)
+        }
         submitted.insert(jobID)
-        do { try scheduler.submit(identifier: identifier, title: title, subtitle: L10n.string("liveActivity.converting")) }
-        catch { NSLog("[Conversion] continued processing unavailable: %@", error.localizedDescription) }
+        do {
+            try scheduler.submit(identifier: identifier, title: title, subtitle: L10n.string("liveActivity.converting"))
+            unavailableReason = nil
+        } catch {
+            unavailableReason = error.localizedDescription
+            NSLog("[Conversion] continued processing unavailable: %@", error.localizedDescription)
+        }
     }
 
     func attach(_ task: BGContinuedProcessingTask) {
