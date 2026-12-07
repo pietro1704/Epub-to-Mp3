@@ -37,7 +37,8 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
 }
 
 /// Runs every shared contract case of converter-core against what Apple binds over FFI
-/// (`pdfReadingMap`, `chapterDownloads`, `conversionQueue`, `libraryRecentOrder`) and mirrors
+/// (`pdfReadingMap`, `chapterDownloads`, `conversionQueue`, `libraryRecentOrder`,
+/// `playbackResumeRewind`) and mirrors
 /// (`playbackClock`, `followPairing`).
 final class SharedContractsTests: XCTestCase {
     func testAppleMatchesTheContractCasesItBindsOrMirrors() throws {
@@ -66,6 +67,14 @@ final class SharedContractsTests: XCTestCase {
                 let output = try ConverterFFIAdapter().libraryRecentOrderJSON(
                     request: JSONSerialization.data(withJSONObject: input))
                 return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+            },
+            "playbackResumeRewind": { input in
+                let resumes = try XCTUnwrap(input["resumes"] as? [[String: Any]])
+                return try ["rewinds": resumes.map { resume in
+                    let output = try ConverterFFIAdapter().playbackResumeRewindJSON(
+                        request: JSONSerialization.data(withJSONObject: resume))
+                    return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+                }]
             },
             "playbackClock": { input in
                 let times = try XCTUnwrap(input["times"] as? [[String: Double]])
