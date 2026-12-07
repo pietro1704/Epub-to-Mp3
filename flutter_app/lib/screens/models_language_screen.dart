@@ -285,7 +285,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
           enabled: usable,
           leading: _radio(chosen),
           title: Text(
-            id,
+            (model['model_name'] as String?) ?? id,
             // Not installed is said by the subtitle and the download icon; the disabled color is 2.6:1.
             style: (!installed || needsReinstall) && !installing
                 ? TextStyle(color: theme.colorScheme.onSurfaceVariant)

@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Map<String, Object?> _entry(String provider, String id) => {
+Map<String, Object?> _entry(String provider, String id, {String? name}) => {
   'identity': {
     'provider': provider,
     'runtime': provider,
@@ -28,6 +28,7 @@ Map<String, Object?> _entry(String provider, String id) => {
         ? {'id': 'CC BY 4.0', 'validation': 'partial'}
         : {'id': 'LicenseRef-Public-Domain', 'validation': 'creator_declared'},
   'distribution': {'installable': true, 'download_bytes': 1000},
+  if (name != null) 'presentation': {'model_name': name},
   'language_evidence': {
     'routing_tags': ['pt-BR'],
   },
@@ -57,10 +58,10 @@ class _Converter extends UnavailableEmbeddedConverter {
       },
     ],
     'entries': [
-      _entry('piper', 'pt_BR-faber-medium'),
+      _entry('piper', 'pt_BR-faber-medium', name: 'Faber'),
       _entry('piper', 'pt_BR-other-medium'),
       {..._entry('piper', 'pt_BR-unknown-medium'), 'licence': null},
-      _entry('edge', 'edge-pt'),
+      _entry('edge', 'edge-pt', name: 'Edge'),
     ],
   });
 
@@ -106,6 +107,16 @@ Future<List<String>> _pump(WidgetTester t, {required bool online}) async {
 }
 
 void main() {
+  testWidgets('the language page shows the catalog model names', (t) async {
+    await _pump(t, online: false);
+
+    expect(find.text('Faber'), findsOneWidget);
+    expect(find.text('Edge'), findsOneWidget);
+    expect(find.text('pt_BR-faber-medium'), findsNothing);
+    expect(find.text('edge-pt'), findsNothing);
+    expect(find.text('pt_BR-other-medium'), findsOneWidget);
+  });
+
   testWidgets('Piper rows show the licence evidence from the catalog', (
     t,
   ) async {
