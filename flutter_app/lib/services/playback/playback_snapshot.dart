@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'audio_player_service.dart';
+import 'chapter_duration_estimate.dart';
 
 const _unchangedIdentity = Object();
 
@@ -123,17 +124,25 @@ class PlaybackCoordinator {
   void _publish() {
     if (_disposed) return;
     final playerIndex = player.currentIndexValue;
+    final chapterIndex = playerIndex == null
+        ? null
+        : player.chapterIndexForPlayerIndex(playerIndex);
+    final chapter =
+        chapterIndex != null &&
+            chapterIndex >= 0 &&
+            chapterIndex < player.chapters.length
+        ? player.chapters[chapterIndex]
+        : null;
+    final seconds = effectiveChapterDurationSeconds(player, chapter);
     final next = PlaybackSnapshot(
       revision: _snapshot.revision + 1,
       isPlaying: player.isPlaying,
       phase: _initialAudioPending ? PlaybackPhase.loading : player.phase,
       isLoading: _initialAudioPending || player.isLoading,
       position: Duration(milliseconds: (player.positionSeconds * 1000).round()),
-      duration: Duration(milliseconds: (player.durationSeconds * 1000).round()),
+      duration: Duration(milliseconds: (seconds * 1000).round()),
       playerIndex: playerIndex,
-      chapterIndex: playerIndex == null
-          ? null
-          : player.chapterIndexForPlayerIndex(playerIndex),
+      chapterIndex: chapterIndex,
       speed: player.speed,
     );
     _snapshot = next;

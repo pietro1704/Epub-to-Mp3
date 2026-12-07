@@ -1,6 +1,9 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/reader/narration_switch_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 
 String _book() => List.generate(40, (i) => 'Frase número ${i + 1} do capítulo, com algum texto para falar em voz alta.').join(' ');
 
@@ -10,13 +13,19 @@ String _spoken(FulltextChapter chapter, int sourceOffset) =>
 void main() {
   final chapter = FulltextChapter(index: 3, text: _book());
 
-  test('forward skip outside the audio restarts at the sentence the voice speed predicts', () {
-    // 30 s at 15 scalars/s ~ 450 scalars into the chapter.
+  setUp(() {
+    if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
+  });
+  tearDown(() => ConverterCoreJson.shared = null);
+
+  test('forward skip outside the audio restarts at the sentence converter-core predicts', () {
+    // 40 sentences * 13 words = 520 words -> 156 s at converter-core's 200 wpm baseline;
+    // 30 s lands around 30/156 of the chapter (~528 scalars, snapped to sentence start 476).
     final restart = skipRestartPosition(chapter: chapter, position: 2, startSourceOffset: 0, targetSeconds: 30);
     expect(restart, isNotNull);
     expect(restart!.chapterIndex, 2, reason: 'the book position, not FulltextChapter.index');
     expect(_spoken(chapter, restart.textOffset), startsWith('Frase número'));
-    expect(restart.textOffset, inInclusiveRange(380, 450), reason: 'the sentence that starts at or before 450');
+    expect(restart.textOffset, inInclusiveRange(450, 545), reason: 'the sentence starting at or before 30 s at 200 wpm');
   });
 
   test('the job start shifts the estimate (a restarted job begins mid-chapter)', () {

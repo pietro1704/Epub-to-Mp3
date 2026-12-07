@@ -231,8 +231,8 @@ final class MacFullPlayerViewController: NSViewController {
         elapsedLabel.stringValue = PlaybackClockLabels.elapsed(
             seconds: state.playbackPositionSeconds, isApproximate: state.content.isPositionApproximate)
         remainingLabel.stringValue = PlaybackClockLabels.remaining(
-            duration: state.clock.durationSeconds, position: state.clock.positionSeconds,
-            rate: Double(state.content.rate.rawValue), isEstimated: state.content.isChapterDurationEstimated)
+            duration: state.sample.effectiveDurationSeconds, position: state.clock.positionSeconds,
+            rate: Double(state.content.rate.rawValue), isEstimated: state.sample.isEffectiveDurationEstimated)
     }
 
     @objc private func progressChanged(_ sender: NSSlider) {

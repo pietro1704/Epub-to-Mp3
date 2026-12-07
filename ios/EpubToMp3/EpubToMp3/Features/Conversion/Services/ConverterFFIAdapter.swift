@@ -31,6 +31,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     private var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
@@ -134,6 +135,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",
                                            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        chapterDurationEstimates = symbol("converter_chapter_duration_estimates_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
         freeString = free
@@ -489,6 +492,10 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return Data(String(cString: result).utf8)
     }
 
+    /// Pre-synthesis chapter duration estimates, as the JSON of `converter_chapter_duration_estimates_json_v1`.
+    func chapterDurationEstimatesJSON(request: Data) throws -> Data {
+        try callJSON(chapterDurationEstimates, request: request)
+    }
     private func callJSON(
         _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,
         request: Data

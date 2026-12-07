@@ -42,6 +42,12 @@ pub fn playback_resume_rewind_options_json_v1() -> String {
     converter_core::resume_rewind::resume_rewind_options_json()
 }
 
+/// `{chapters:[{index?,text?,chars?,textOffset?}]}` in, `{seconds,byIndex}` out.
+#[wasm_bindgen]
+pub fn chapter_duration_estimates_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::chapter_duration::chapter_duration_estimates_json(request_json)
+        .map_err(js_error)
+}
 #[wasm_bindgen]
 pub fn playback_clock_seconds_v1(audio_seconds: f64, speed: f64) -> f64 {
     converter_core::playback_clock::clock_seconds(audio_seconds, speed)

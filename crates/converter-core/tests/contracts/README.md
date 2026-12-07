@@ -14,6 +14,7 @@ the operations it binds: Rust `tests/contracts.rs`, Flutter
 | `conversionQueue` | `converter_conversion_queue_json_v1` |
 | `libraryRecentOrder` | `converter_library_recent_order_json_v1`; WASM `library_recent_order_json_v1` |
 | `playbackResumeRewind` | `converter_playback_resume_rewind_json_v1`, one call per resume |
+| `chapterDurationEstimate` | `converter_chapter_duration_estimates_json_v1`; WASM `chapter_duration_estimates_json_v1` |
 | `playbackClock` | `playback_clock::clock_seconds`; clients mirror it |
 | `followPairing` | `narration_pairing::NarrationPairing`; clients mirror it |
 Web runner: browser_runtime/shared_contracts.test.mjs (TTS_TEST_WASM_DIR).

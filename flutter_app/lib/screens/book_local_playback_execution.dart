@@ -280,6 +280,11 @@ mixin BookLocalPlaybackExecution
                   chapter.index,
                   source,
                 );
+                final offset = startOffsetOf(chapter.index);
+                final estimatedSeconds = estimateChapterDurationSeconds(
+                  text: chapter.text,
+                  textOffset: offset,
+                );
                 final cp = ChapterProgress(
                   index: chapter.index,
                   name: chapter.name,
@@ -289,8 +294,11 @@ mixin BookLocalPlaybackExecution
                     path: source.requestId,
                   ).toString(),
                   chars: chapter.text.runes.length,
+                  durationSeconds: estimatedSeconds > 0
+                      ? estimatedSeconds
+                      : null,
                   progressRatio: 0.0,
-                  textOffset: startOffsetOf(chapter.index),
+                  textOffset: offset,
                 );
                 final existing = _playableChapters.indexWhere(
                   (item) => item.index == chapter.index,

@@ -184,14 +184,16 @@ final class FullPlayerScreenController: UIViewController {
         }
         content.elapsedLabel.text = (state.isPositionApproximate ? "≈ " : "")
             + PlayerTransportPresentation.formatTime(transport.playbackPositionSeconds)
+        let effectiveDuration = transport.effectiveDurationSeconds
+        let effectiveEstimated = transport.isEffectiveDurationEstimated
         let rateAdjusted = ChapterPlaybackTimeline(
-            estimate: state.isChapterDurationEstimated ? snapshot.durationSeconds : nil,
-            confirmed: state.isChapterDurationEstimated ? nil : snapshot.durationSeconds)
+            estimate: effectiveEstimated ? effectiveDuration : nil,
+            confirmed: effectiveEstimated ? nil : effectiveDuration)
             .remaining(position: position, rate: Double(state.rate.rawValue))
         content.remainingLabel.text = PlaybackClockLabels.remaining(
-            duration: snapshot.durationSeconds, position: position,
-            rate: Double(state.rate.rawValue), isEstimated: state.isChapterDurationEstimated)
-        content.remainingLabel.accessibilityLabel = state.isChapterDurationEstimated
+            duration: effectiveDuration, position: position,
+            rate: Double(state.rate.rawValue), isEstimated: effectiveEstimated)
+        content.remainingLabel.accessibilityLabel = effectiveEstimated
             ? L10n.string("player.estimatedRemaining", PlayerTransportPresentation.formatTime(rateAdjusted))
             : nil
     }

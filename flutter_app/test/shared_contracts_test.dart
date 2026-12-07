@@ -92,6 +92,7 @@ void main() {
                 ),
             ],
           },
+          'chapterDurationEstimate': core.chapterDurationEstimates,
         }),
         greaterThan(0),
       );

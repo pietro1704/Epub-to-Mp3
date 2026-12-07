@@ -13,17 +13,32 @@ final class ChapterPlaybackTimelineTests: XCTestCase {
             from: JSONSerialization.data(withJSONObject: object))
     }
 
+    private func requireEmbeddedEstimate() throws {
+        do {
+            _ = try ChapterPlaybackTimeline.embeddedEstimate(Data("{\"chapters\":[]}".utf8))
+        } catch {
+            #if APP_FOUNDATION_HOST_TESTS
+            throw XCTSkip("Requires built converter-ffi dylib (verified in macOS/iOS XCTest and SharedContractsTests)")
+            #else
+            throw error
+            #endif
+        }
+    }
+
     func testEstimateUsesEntireChapterAndCanonicalSourceIndex() throws {
+        try requireEmbeddedEstimate()
         let chapters = try [chapter(index: 1, words: 200), chapter(index: 4, words: 400)]
         XCTAssertEqual(ChapterPlaybackTimeline.estimates(for: chapters), [0: 60, 3: 120])
     }
 
     func testSpeechPayloadIsUsedWhenItDiffersFromReaderText() throws {
+        try requireEmbeddedEstimate()
         let value = try chapter(words: 200, speech: "nota de rodapé")
         XCTAssertEqual(ChapterPlaybackTimeline.estimate(for: value), 0.9, accuracy: 0.001)
     }
 
     func testEmptyTextChapterHasNoInventedDuration() throws {
+        try requireEmbeddedEstimate()
         XCTAssertEqual(ChapterPlaybackTimeline.estimate(for: try chapter(words: 0)), 0)
     }
 
@@ -96,4 +111,50 @@ final class ChapterPlaybackTimelineTests: XCTestCase {
         XCTAssertEqual(value.remaining(position: .nan, rate: 1), 0)
         XCTAssertEqual(value.remaining(position: 0, rate: 0), 0)
     }
+
+    #if !APP_FOUNDATION_HOST_TESTS
+    func testTransportSampleKeepsNowPlayingAndInAppDurationIdentical() {
+        let content = PlaybackTransportState.Content(
+            generation: UUID(),
+            job: nil,
+            source: .streamingAudio,
+            usesSegmentQueue: true,
+            chapter: nil,
+            chapterIndex: 0,
+            streamingChapterIndex: 0,
+            chapterTitle: "Opening",
+            sentenceID: nil,
+            isPlaying: true,
+            isSeeking: false,
+            hasPendingAutoplay: false,
+            isConverting: true,
+            conversionProgress: nil,
+            firstChapterReady: false,
+            firstSegmentReady: false,
+            isChapterDurationEstimated: false,
+            fallbackDurationSeconds: 180,
+            isPositionApproximate: false,
+            navigation: nil,
+            rate: .x100,
+            lastRouteChange: nil,
+            coverArtData: nil,
+            lastError: nil
+        )
+        let preSynthesis = PlaybackTransportState.Sample(
+            content: content,
+            clock: .init(positionSeconds: 0, durationSeconds: 0, sleepTimerRemaining: 0)
+        )
+        XCTAssertEqual(preSynthesis.effectiveDurationSeconds, 180)
+        XCTAssertTrue(preSynthesis.isEffectiveDurationEstimated)
+        XCTAssertEqual(preSynthesis.nowPlayingDurationSeconds, preSynthesis.effectiveDurationSeconds)
+
+        let finalized = PlaybackTransportState.Sample(
+            content: content,
+            clock: .init(positionSeconds: 15, durationSeconds: 142, sleepTimerRemaining: 0)
+        )
+        XCTAssertEqual(finalized.effectiveDurationSeconds, 142)
+        XCTAssertFalse(finalized.isEffectiveDurationEstimated)
+        XCTAssertEqual(finalized.nowPlayingDurationSeconds, finalized.effectiveDurationSeconds)
+    }
+    #endif
 }

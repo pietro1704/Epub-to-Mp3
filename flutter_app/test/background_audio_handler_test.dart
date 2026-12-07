@@ -2,8 +2,10 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/models/app_settings.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'support/fake_converter_core_json.dart';
 
 import 'package:flutter_app/services/playback/background_audio_handler.dart';
 
@@ -60,6 +62,7 @@ void main() {
     late BackgroundAudioHandler handler;
 
     setUp(() {
+      if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
       player = FakeAudioPlayerService();
       handler = BackgroundAudioHandler(player);
     });
@@ -78,7 +81,10 @@ void main() {
       },
     );
 
-    tearDown(() => handler.dispose());
+    tearDown(() async {
+      ConverterCoreJson.shared = null;
+      await handler.dispose();
+    });
 
     test('maps media commands to the existing AudioPlayerInterface', () async {
       await handler.play();

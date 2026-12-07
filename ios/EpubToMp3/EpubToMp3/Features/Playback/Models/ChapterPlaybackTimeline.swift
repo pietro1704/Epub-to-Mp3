@@ -15,19 +15,51 @@ struct ChapterPlaybackTimeline: Equatable {
         }
     }
 
-    static func estimate(for chapter: EbookFulltext.Chapter) -> TimeInterval {
-        return estimate(text: chapter.speechText ?? chapter.text)
+    /// The JSON call into converter-core (`converter_chapter_duration_estimates_json_v1`).
+    typealias EstimateJSON = (Data) throws -> Data
+
+    /// The embedded converter-ffi, loaded once. Swift keeps no copy of the duration formula:
+    /// when the converter library cannot answer, the estimate is 0.
+    static let embeddedEstimate: EstimateJSON = {
+        let adapter = ConverterFFIAdapter()
+        return { try adapter.chapterDurationEstimatesJSON(request: $0) }
+    }()
+
+    static func estimate(for chapter: EbookFulltext.Chapter, using call: EstimateJSON = embeddedEstimate) -> TimeInterval {
+        estimate(text: chapter.speechText ?? chapter.text, using: call)
     }
 
-    static func estimate(text: String) -> TimeInterval {
-        let words = text.split(whereSeparator: \.isWhitespace).count
-        // Preserve the reader's existing 200 WPM baseline; this is an estimate.
-        return Double(words) / 200 * 60
+    static func estimate(text: String, using call: EstimateJSON = embeddedEstimate) -> TimeInterval {
+        estimates(for: [(index: 0, text: text)], using: call)[0] ?? 0
     }
 
-    static func estimates(for chapters: [EbookFulltext.Chapter]) -> [Int: TimeInterval] {
-        chapters.reduce(into: [:]) { result, chapter in
-            result[chapter.zeroBasedEpubIndex] = estimate(for: chapter)
+    static func estimates(for chapters: [EbookFulltext.Chapter], using call: EstimateJSON = embeddedEstimate) -> [Int: TimeInterval] {
+        estimates(
+            for: chapters.map { (index: $0.zeroBasedEpubIndex, text: $0.speechText ?? $0.text) },
+            using: call
+        )
+    }
+
+    private static func estimates(
+        for entries: [(index: Int, text: String)],
+        using call: EstimateJSON
+    ) -> [Int: TimeInterval] {
+        guard !entries.isEmpty else { return [:] }
+        struct Entry: Encodable {
+            let index: Int
+            let text: String
+        }
+        struct Request: Encodable { let chapters: [Entry] }
+        struct Response: Decodable { let byIndex: [String: Double] }
+        guard let payload = try? JSONEncoder().encode(Request(chapters: entries.map { Entry(index: $0.index, text: $0.text) })),
+              let reply = try? call(payload),
+              let decoded = try? JSONDecoder().decode(Response.self, from: reply) else {
+            return [:]
+        }
+        return decoded.byIndex.reduce(into: [:]) { result, pair in
+            if let index = Int(pair.key), pair.value.isFinite, pair.value >= 0 {
+                result[index] = pair.value
+            }
         }
     }
 
