@@ -26,6 +26,9 @@ struct PlaybackTransportState: Equatable {
         let firstChapterReady: Bool
         let firstSegmentReady: Bool
         let isChapterDurationEstimated: Bool
+        /// Best known chapter length while the clock has no measured duration: the streaming
+        /// estimate, else the chapter metadata. 0 when nothing is known yet.
+        let fallbackDurationSeconds: TimeInterval
         let isPositionApproximate: Bool
         let navigation: AudioPlayer.PendingNavigation?
         let rate: PlaybackRate
@@ -46,6 +49,15 @@ struct PlaybackTransportState: Equatable {
 
         var playbackDurationSeconds: TimeInterval {
             PlaybackChapterQueue.rateAdjustedDuration(seconds: clock.durationSeconds, rate: content.rate)
+        }
+
+        /// Duration for the system Now Playing timeline. The lock screen shows no remaining
+        /// time without one, so a measured duration is replaced by the best known estimate
+        /// until it arrives, and never drops below the elapsed time.
+        var nowPlayingDurationSeconds: TimeInterval {
+            let seconds = clock.durationSeconds > 0 ? clock.durationSeconds : content.fallbackDurationSeconds
+            let duration = PlaybackChapterQueue.rateAdjustedDuration(seconds: seconds, rate: content.rate)
+            return max(duration.isFinite ? duration : 0, playbackPositionSeconds)
         }
     }
 
@@ -110,6 +122,12 @@ extension AudioPlayer {
         .init(content: transportContent, clock: playbackClock.snapshot)
     }
 
+    private var fallbackDurationSeconds: TimeInterval {
+        let streaming = usesSegmentQueue ? services.segments.estimatedDurations[services.segments.chapterIndex] : nil
+        let candidates = [streaming, currentPlaybackChapter?.durationSeconds]
+        return candidates.compactMap { $0 }.first { $0.isFinite && $0 > 0 } ?? 0
+    }
+
     private var transportContent: PlaybackTransportState.Content {
         let source: PlaybackTransportState.Source
         if isUsingSpeechFallback { source = .speech }
@@ -121,7 +139,8 @@ extension AudioPlayer {
             sentenceID: activeSentenceId, isPlaying: isPlaying, isSeeking: isSeeking,
             hasPendingAutoplay: hasPendingAutoplay, isConverting: isConverting, conversionProgress: conversionProgress,
             firstChapterReady: firstChapterReady, firstSegmentReady: firstSegmentReady,
-            isChapterDurationEstimated: isChapterDurationEstimated, isPositionApproximate: isPositionApproximate,
+            isChapterDurationEstimated: isChapterDurationEstimated,
+            fallbackDurationSeconds: fallbackDurationSeconds, isPositionApproximate: isPositionApproximate,
             navigation: pendingNavigation, rate: rate, lastRouteChange: lastRouteChange, coverArtData: coverArtData,
             lastError: lastError)
     }
