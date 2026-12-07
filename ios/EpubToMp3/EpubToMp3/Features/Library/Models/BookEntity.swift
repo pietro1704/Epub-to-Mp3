@@ -71,18 +71,13 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
     /// `bookmark` for I/O.
     let displayFilename: String
 
-    /// Imported timestamp.
-    let addedAt: Date
+    /// When the book was added; adding it again moves this to that moment.
+    var addedAt: Date
 
     /// Last time the user opened the book (used for "Continue reading"
-    /// section).
+    /// section). Adding the book never sets it.
     var lastOpenedAt: Date?
     var lastPlayedAt: Date?
-    /// The latest time the listener opened the book (to read or to listen) or confirmed audio of it playing.
-    var lastInteractionAt: Date { max(lastOpenedAt ?? .distantPast, lastPlayedAt ?? .distantPast) }
-    /// Mirrors `converter_core::library_order`: the latest of added, opened and played, so a book just
-    /// added comes first in "Recently read or played". Only the order uses it; read dates stay real.
-    var recencyAt: Date { max(addedAt, lastInteractionAt) }
 
     /// Resume point inside the book — chapter index + position seconds.
     /// Mirrors what `ResumeStore` keeps per (jobId, chapter).
