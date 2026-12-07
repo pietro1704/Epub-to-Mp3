@@ -23,19 +23,25 @@ extension LocalFulltextCache {
     }
 
     private static func resourceURL(relativePath: String) -> URL? {
-        let parts = relativePath.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 2, let directory,
-              parts[0].hasSuffix(".\(resourceDirectoryExtension)"),
-              parts[0].dropLast(resourceDirectoryExtension.count + 1).allSatisfy({ $0.isLetter || $0.isNumber }),
-              parts[1].count == 64, parts[1].allSatisfy({ $0.isHexDigit }) else { return nil }
-        return directory.appendingPathComponent(String(parts[0]), isDirectory: true)
-            .appendingPathComponent(String(parts[1]))
+        let parts = relativePath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, let directory else { return nil }
+        let folder = parts[0]
+        let name = parts[1]
+        let suffix = "." + resourceDirectoryExtension
+        guard folder.hasSuffix(suffix) else { return nil }
+        let book = String(folder.dropLast(suffix.count))
+        guard !book.isEmpty, book.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) }) else {
+            return nil
+        }
+        guard name.count == 64, name.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return directory.appendingPathComponent(folder, isDirectory: true).appendingPathComponent(name)
     }
 
     static func hasInlineLargeResources(_ payload: EbookFulltext) -> Bool {
-        payload.chapters.contains { chapter in
-            chapter.resources?.contains { isLargeInline($0) } == true
+        for chapter in payload.chapters {
+            for resource in chapter.resources ?? [] where isLargeInline(resource) { return true }
         }
+        return false
     }
 
     private static func isLargeInline(_ resource: EbookFulltext.Chapter.Resource) -> Bool {
@@ -45,13 +51,14 @@ extension LocalFulltextCache {
 
     /// True when every file a resource names is still on disk.
     static func resourceFilesExist(for payload: EbookFulltext) -> Bool {
-        payload.chapters.allSatisfy { chapter in
-            chapter.resources?.allSatisfy { resource in
-                guard let file = resource.file else { return true }
-                return resourceURL(relativePath: file)
-                    .map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-            } ?? true
+        for chapter in payload.chapters {
+            for resource in chapter.resources ?? [] {
+                guard let file = resource.file else { continue }
+                guard let url = resourceURL(relativePath: file),
+                      FileManager.default.fileExists(atPath: url.path) else { return false }
+            }
         }
+        return true
     }
 
     /// Moves large inline resources into files. A resource that cannot be written stays inline.
@@ -85,8 +92,14 @@ extension LocalFulltextCache {
     static func pruneUnreferencedResources(bookId: String, keeping payload: EbookFulltext) {
         guard let directory = resourceDirectory(bookId: bookId),
               let entries = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
-        let kept = Set(payload.chapters.flatMap { $0.resources ?? [] }
-            .compactMap { $0.file?.split(separator: "/").last.map(String.init) })
+        var kept = Set<String>()
+        for chapter in payload.chapters {
+            for resource in chapter.resources ?? [] {
+                if let file = resource.file, let name = file.split(separator: "/").last {
+                    kept.insert(String(name))
+                }
+            }
+        }
         for entry in entries where !kept.contains(entry) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(entry))
         }
