@@ -54,6 +54,11 @@ module FfiPrebuilt
   ESPEAK_REQUIRED = %w[phontab phondata].freeze
 
   MACHO_CPU = { 'x86_64' => 0x01000007, 'arm64' => 0x0100000c }.freeze
+  # ELF e_machine of the Linux and Android libraries.
+  ELF_MACHINE = { 'x86_64' => 62, 'aarch64' => 183 }.freeze
+  # Extra build inputs of a target beyond INPUT_PATHS; they leave the other targets' keys unchanged.
+  LINUX_INPUTS = %w[flutter_app/cmake/converter_runtime.cmake flutter_app/cmake/stage_converter_runtime.cmake].freeze
+  ANDROID_INPUTS = %w[scripts/build_converter_ffi_android.rb scripts/fetch_onnxruntime_android.rb].freeze
 
   # `library` is relative to the checkout; %<profile>s is the Cargo profile directory.
   TARGETS = {
@@ -71,6 +76,18 @@ module FfiPrebuilt
       triple: 'x86_64-apple-ios', profiles: %w[debug release], cpu: 'x86_64', runner: 'macos-15-intel',
       library: 'target/x86_64-apple-ios/%<profile>s/libconverter_ffi.dylib', host: %w[darwin],
       recipe: 'iOS Simulator deployment target 15.0; Xcode 16.4; dynamic ORT; --features piper-runtime'
+    },
+    'linux-x86_64' => {
+      triple: 'x86_64-unknown-linux-gnu', profiles: %w[release], cpu: 'x86_64', format: :elf, runner: 'ubuntu-24.04',
+      library: 'target/flutter-Linux-x86_64/release/libconverter_ffi.so', host: %w[linux x86_64],
+      espeak_base: 'target/flutter-Linux-x86_64', inputs: LINUX_INPUTS,
+      recipe: 'ubuntu-24.04 glibc; the Flutter Linux CMake recipe (static ORT, rpath $ORIGIN, static eSpeak); --features piper-runtime'
+    },
+    'android-arm64' => {
+      triple: 'aarch64-linux-android', profiles: %w[release], cpu: 'aarch64', format: :elf, runner: 'ubuntu-24.04',
+      library: 'target/piper-android/aarch64-linux-android/release/libconverter_ffi.so', host: %w[linux x86_64],
+      features: %w[android-jni piper-runtime], inputs: ANDROID_INPUTS, runtime_manifest: true,
+      recipe: 'Android NDK 28.2.13676358, API 24; dynamic ORT 1.23.2; --features android-jni,piper-runtime'
     }
   }.freeze
 
@@ -128,14 +145,21 @@ module FfiPrebuilt
     env['CONVERTER_FFI_ENABLE_PIPER'] == '0' ? [] : %w[piper-runtime]
   end
 
+  # Features a published library of `name` is built with; empty when Piper is switched off.
+  def features_for(name, env = ENV)
+    env['CONVERTER_FFI_ENABLE_PIPER'] == '0' ? [] : target_config(name).fetch(:features, %w[piper-runtime])
+  end
+
   # Full content key of one library: target + profile + features + recipe + sources.
-  def key(root, name, profile, features: feature_list)
+  def key(root, name, profile, features: features_for(name))
     config = target_config(name)
     identity = {
       'schema' => SCHEMA, 'recipe' => RECIPE, 'kind' => 'ffi', 'target' => name, 'triple' => config[:triple],
       'profile' => profile_for(name, profile), 'features' => features, 'build' => config[:recipe],
       'rust' => rust_version(root), 'files' => input_files(root, INPUT_PATHS)
     }
+    extra = config[:inputs]
+    identity['target_files'] = input_files(root, extra) if extra
     Digest::SHA256.hexdigest(canonical(identity))[0, KEY_LENGTH]
   end
 
@@ -247,22 +271,31 @@ module FfiPrebuilt
     library = library_path(root, name, profile)
     raise Failure, "No built library at #{library}" unless File.file?(library) && !File.symlink?(library)
 
-    check_binary(library, target_config(name)[:cpu])
+    check_binary(library, target_config(name)[:cpu], target_config(name)[:format])
     key = key(root, name, profile)
     FileUtils.mkdir_p(out)
     archive = File.join(File.expand_path(out), asset_name(name, profile, key))
     Dir.mktmpdir('ffi-package-') do |stage|
       stage_files(stage, library_name(name) => library)
       manifest = { 'schema_version' => SCHEMA, 'kind' => 'ffi', 'target' => name, 'profile' => profile, 'key' => key,
-                   'triple' => target_config(name)[:triple], 'features' => feature_list, 'recipe' => RECIPE,
+                   'triple' => target_config(name)[:triple], 'features' => features_for(name), 'recipe' => RECIPE,
                    'rust' => rust_version(root), 'source_sha' => ENV.fetch('GITHUB_SHA', ''), 'files' => file_hashes(stage) }
       create_archive(stage, archive, manifest)
     end
     archive
   end
 
-  def locate_espeak_data(root)
-    Dir.glob(File.join(root, 'target', 'espeak-data', '**', 'out', 'build', 'espeak-ng-data', 'phontab')).sort.map { |path| File.dirname(path) }
+  # Directory under which a target's build keeps (and its consumer looks for) the eSpeak NG data.
+  def espeak_base(name)
+    name && target_config(name)[:espeak_base] || 'target/espeak-data'
+  end
+
+  def espeak_install(name)
+    File.join(espeak_base(name), 'release/build/espeak-rs-sys-prebuilt/out/build/espeak-ng-data')
+  end
+
+  def locate_espeak_data(root, name = nil)
+    Dir.glob(File.join(root, espeak_base(name), '**', 'out', 'build', 'espeak-ng-data', 'phontab')).sort.map { |path| File.dirname(path) }
        .find { |directory| ESPEAK_REQUIRED.all? { |file| File.file?(File.join(directory, file)) } }
   end
 
@@ -280,8 +313,20 @@ module FfiPrebuilt
     archive
   end
 
+  # ELF64 little-endian header of the expected machine.
+  def check_elf(path, cpu)
+    header = File.binread(path, 20).to_s
+    raise Failure, "#{File.basename(path)} is not a 64-bit little-endian ELF library" unless header.bytesize == 20 && header[0, 4] == "\x7fELF" && header.getbyte(4) == 2 && header.getbyte(5) == 1
+
+    found = header[18, 2].unpack1('v')
+    raise Failure, "#{File.basename(path)} has the wrong ELF machine #{found} (expected #{cpu})" unless found == ELF_MACHINE.fetch(cpu)
+  end
+
   # Mach-O 64-bit little-endian header of the expected CPU; refuses a wrong-architecture download.
-  def check_binary(path, cpu)
+  # `format` is :elf for the Linux and Android libraries.
+  def check_binary(path, cpu, format = nil)
+    return check_elf(path, cpu) if format == :elf
+
     header = File.binread(path, 8).to_s
     magic, found = header.unpack('VV')
     raise Failure, "#{File.basename(path)} is not a 64-bit Mach-O library" unless magic == 0xfeedfacf
@@ -362,12 +407,12 @@ module FfiPrebuilt
     false
   end
 
-  def espeak_present?(root)
-    !locate_espeak_data(root).nil?
+  def espeak_present?(root, name = nil)
+    !locate_espeak_data(root, name).nil?
   end
 
-  def install_data(root, data_payload)
-    destination = File.join(root, ESPEAK_INSTALL)
+  def install_data(root, data_payload, name = nil)
+    destination = File.join(root, espeak_install(name))
     FileUtils.mkdir_p(File.dirname(destination))
     staged = "#{destination}.#{Process.pid}.tmp"
     begin
@@ -384,12 +429,12 @@ module FfiPrebuilt
   def ensure_installed(root, name, profile, client: Gh.new, env: ENV, check: method(:check_binary))
     profile = profile_for(name, profile)
     config = target_config(name)
-    features = feature_list(env)
-    raise Failure, 'Prebuilt libraries are published only with the Piper runtime' unless features == %w[piper-runtime]
+    features = features_for(name, env)
+    raise Failure, 'Prebuilt libraries are published only with the Piper runtime' unless features == config.fetch(:features, %w[piper-runtime])
 
     library = library_path(root, name, profile)
     key = key(root, name, profile, features: features)
-    needs_data = !espeak_present?(root)
+    needs_data = !espeak_present?(root, name)
     needs_library = !current?(library, key)
     return :current unless needs_library || needs_data
 
@@ -402,7 +447,7 @@ module FfiPrebuilt
         archive = download_verified(client, asset_name(name, profile, key), File.join(work, 'dl-ffi'))
         extract_verified(archive, { key: key, target: name, profile: profile, library: library_name(name) }, 'ffi', payload)
         new_library = File.join(payload, library_name(name))
-        check.call(new_library, config[:cpu])
+        check.call(new_library, config[:cpu], config[:format])
       end
       if needs_data
         dkey = data_key(root)
@@ -410,7 +455,7 @@ module FfiPrebuilt
         extract_verified(data_archive, { key: dkey }, 'espeak-data', data_payload)
       end
       # Everything verified: install the data first, then the library and its stamp.
-      install_data(root, data_payload) if needs_data
+      install_data(root, data_payload, name) if needs_data
       if needs_library
         atomic_install(new_library, library)
         File.write(stamp_path(library), JSON.pretty_generate('key' => key, 'target' => name, 'profile' => profile, 'library_sha256' => sha256(library)))
@@ -512,10 +557,14 @@ module FfiPrebuilt
 
   def host_applicable?(name)
     host = target_config(name)[:host]
-    os = RbConfig::CONFIG['host_os'].include?('darwin') ? 'darwin' : 'other'
+    os = case RbConfig::CONFIG['host_os']
+         when /darwin/ then 'darwin'
+         when /linux/ then 'linux'
+         else 'other'
+         end
     return false unless os == host.first
 
-    host.length == 1 || RbConfig::CONFIG['host_cpu'] == host.last
+    host.length == 1 || RbConfig::CONFIG['host_cpu'].sub('amd64', 'x86_64') == host.last
   end
 end
 
