@@ -331,9 +331,11 @@ class _FactsLines extends StatelessWidget {
           seconds >= 1)
         _duration(seconds),
     ].join(' · ');
-    final date = facts.date == null
+    String? day(DateTime? value) => value == null
         ? null
-        : MaterialLocalizations.of(context).formatCompactDate(facts.date!);
+        : MaterialLocalizations.of(context).formatCompactDate(value);
+    final added = day(facts.addedAt);
+    final lastRead = day(facts.lastReadAt);
     final lines = <String>[
       [
         facts.format,
@@ -345,10 +347,8 @@ class _FactsLines extends StatelessWidget {
             ? t.libraryMetaPageProgress(percent, facts.position!, count)
             : t.libraryMetaProgress(percent, facts.position!, count),
       audio,
-      if (date != null)
-        facts.dateIsLastRead
-            ? t.libraryMetaLastRead(date)
-            : t.libraryMetaAdded(date),
+      if (added != null) t.libraryMetaAdded(added),
+      if (lastRead != null) t.libraryMetaLastRead(lastRead),
     ];
     return Column(
       key: const ValueKey('library-book-facts'),

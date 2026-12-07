@@ -1014,7 +1014,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryMetaAudioComplete => 'Audio complete';
+  String get libraryMetaAudioComplete => 'Complete audio';
 
   @override
   String libraryMetaPages(int count) {

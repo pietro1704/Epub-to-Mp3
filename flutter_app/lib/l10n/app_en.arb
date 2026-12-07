@@ -350,7 +350,7 @@
   "libraryMetaAudioNone": "Not converted",
   "libraryMetaAudioPartial": "Audio {done} of {total}",
   "@libraryMetaAudioPartial": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "libraryMetaAudioComplete": "Audio complete",
+  "libraryMetaAudioComplete": "Complete audio",
   "libraryMetaPages": "{count, plural, =1{1 page} other{{count} pages}}",
   "@libraryMetaPages": {"placeholders": {"count": {"type": "int"}}},
   "libraryMetaChapters": "{count, plural, =1{1 chapter} other{{count} chapters}}",
