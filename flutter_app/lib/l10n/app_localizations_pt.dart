@@ -1356,4 +1356,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsProjectOnGithub => 'Projeto no GitHub';
+
+  @override
+  String get discoveryLanguageAll => 'Todos os idiomas';
+
+  @override
+  String get discoveryLanguagePt => 'Português';
+
+  @override
+  String get discoveryLanguageEn => 'Inglês';
+
+  @override
+  String get discoveryGutenbergRights =>
+      'Project Gutenberg · Domínio público nos EUA. Confira os direitos da edição onde você mora.';
+
+  @override
+  String get discoveryBrazilCatalog =>
+      'Brasil · Consultar MEC Livros (abre o navegador)';
+
+  @override
+  String get discoveryMore => 'Mais resultados';
+
+  @override
+  String get discoverySearching => 'Buscando em catálogos de livros…';
+
+  @override
+  String get discoverySearchFailed => 'Busca indisponível. Tente novamente.';
+
+  @override
+  String get discoveryGutenbergUnavailable =>
+      'A busca do Project Gutenberg está indisponível. Veja as edições verificadas que correspondem à sua busca.';
 }

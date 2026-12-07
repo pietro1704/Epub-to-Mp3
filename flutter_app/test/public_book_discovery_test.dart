@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_app/features/library/public_book_catalog.dart';
 import 'package:flutter_app/features/library/public_book_discovery_sheet.dart';
 import 'package:flutter_app/features/library/public_book_download.dart';
+import 'package:flutter_app/features/library/public_book_search.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/screens/library_screen.dart';
@@ -18,6 +19,15 @@ Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: home,
+);
+
+Future<PublicBookPage> _localSearch(
+  String query,
+  PublicBookLanguage language,
+  int page,
+) async => PublicBookPage(
+  books: searchPublicBooks(query, language.name),
+  hasMore: false,
 );
 
 void main() {
@@ -106,6 +116,7 @@ void main() {
       _app(
         Scaffold(
           body: PublicBookDiscoverySheet(
+            search: _localSearch,
             onPickFile: () {},
             onDownload: (_) =>
                 throw StateError('Source link started a download'),
@@ -114,6 +125,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(TextField), 'dom casmurro');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     final source = find.widgetWithText(TextButton, 'Edições Câmara');
     expect(source, findsOneWidget);
@@ -150,6 +162,7 @@ void main() {
     expect(find.text('Import an EPUB or PDF file'), findsOneWidget);
     expect(find.text('Search classic books'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'jane austen');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Pride and Prejudice'), findsOneWidget);
     expect(find.text('Jane Austen'), findsOneWidget);
@@ -176,6 +189,7 @@ void main() {
                   context: context,
                   isScrollControlled: true,
                   builder: (_) => PublicBookDiscoverySheet(
+                    search: _localSearch,
                     onPickFile: () {},
                     onDownload: (book) {
                       expect(book.title, 'Pride and Prejudice');
@@ -194,6 +208,7 @@ void main() {
     await tester.tap(find.text('Open discovery'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'austen');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pride and Prejudice'));
     await tester.pumpAndSettle();
@@ -244,6 +259,7 @@ void main() {
                   context: context,
                   isScrollControlled: true,
                   builder: (_) => PublicBookDiscoverySheet(
+                    search: _localSearch,
                     onPickFile: () {},
                     onDownload: (_) => transfer.future,
                     onCancelDownload: () => cancels++,
@@ -259,6 +275,7 @@ void main() {
     await tester.tap(find.text('Open discovery'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'austen');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pride and Prejudice'));
     await tester.pumpAndSettle();
@@ -282,5 +299,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isNull);
     expect(find.byType(PublicBookDiscoverySheet), findsOneWidget);
+  });
+
+  testWidgets(
+    'live search pages, filters by language and links the Brazil catalog',
+    (tester) async {
+      final requests = <String>[];
+      PublicBook book(String title) => PublicBook(
+        title: title,
+        author: 'Author',
+        language: 'en',
+        source: 'Project Gutenberg',
+        epub: 'https://www.gutenberg.org/ebooks/1.epub.noimages',
+      );
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: PublicBookDiscoverySheet(
+              onPickFile: () {},
+              onDownload: (_) => throw StateError('unexpected download'),
+              search: (query, language, page) async {
+                requests.add('$query|${language.name}|$page');
+                return PublicBookPage(
+                  books: [book('Result $page ${language.name}')],
+                  hasMore: page == 1,
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('Public domain in the U.S.'), findsOneWidget);
+      expect(
+        find.text('Brazil · Browse MEC Livros (opens browser)'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), 'austen');
+      expect(requests, isEmpty, reason: 'typing is debounced');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(requests, ['austen|all|1']);
+      expect(find.text('Result 1 all'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('discovery-more')));
+      await tester.pumpAndSettle();
+      expect(requests.last, 'austen|all|2');
+      expect(find.text('Result 1 all'), findsOneWidget);
+      expect(find.text('Result 2 all'), findsOneWidget);
+      expect(find.byKey(const ValueKey('discovery-more')), findsNothing);
+      await tester.tap(find.text('Portuguese'));
+      await tester.pumpAndSettle();
+      expect(requests.last, 'austen|pt|1');
+      expect(find.text('Result 1 pt'), findsOneWidget);
+      expect(find.text('Result 2 all'), findsNothing);
+    },
+  );
+
+  testWidgets('a failed live search says so and keeps the sheet usable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: PublicBookDiscoverySheet(
+            onPickFile: () {},
+            onDownload: (_) => throw StateError('unexpected download'),
+            search: (query, language, page) async =>
+                throw const FormatException('offline'),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'austen');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Search unavailable. Try again.'), findsOneWidget);
   });
 }

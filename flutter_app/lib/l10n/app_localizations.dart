@@ -2391,6 +2391,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Project on GitHub'**
   String get settingsProjectOnGithub;
+
+  /// No description provided for @discoveryLanguageAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All languages'**
+  String get discoveryLanguageAll;
+
+  /// No description provided for @discoveryLanguagePt.
+  ///
+  /// In en, this message translates to:
+  /// **'Portuguese'**
+  String get discoveryLanguagePt;
+
+  /// No description provided for @discoveryLanguageEn.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get discoveryLanguageEn;
+
+  /// No description provided for @discoveryGutenbergRights.
+  ///
+  /// In en, this message translates to:
+  /// **'Project Gutenberg · Public domain in the U.S. Check the edition’s rights where you live.'**
+  String get discoveryGutenbergRights;
+
+  /// No description provided for @discoveryBrazilCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Brazil · Browse MEC Livros (opens browser)'**
+  String get discoveryBrazilCatalog;
+
+  /// No description provided for @discoveryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More results'**
+  String get discoveryMore;
+
+  /// No description provided for @discoverySearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching book catalogs…'**
+  String get discoverySearching;
+
+  /// No description provided for @discoverySearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Search unavailable. Try again.'**
+  String get discoverySearchFailed;
+
+  /// No description provided for @discoveryGutenbergUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Project Gutenberg search is unavailable. Showing verified editions that match your search.'**
+  String get discoveryGutenbergUnavailable;
 }
 
 class _AppLocalizationsDelegate

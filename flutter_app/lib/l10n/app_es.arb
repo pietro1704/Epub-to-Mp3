@@ -429,5 +429,14 @@
   "modelTermsAccept": "Aceptar términos",
   "modelActionRevokeTerms": "Revocar aceptación de términos",
   "playbackFooter": "Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.",
-  "settingsProjectOnGithub": "Proyecto en GitHub"
+  "settingsProjectOnGithub": "Proyecto en GitHub",
+  "discoveryLanguageAll": "Todos los idiomas",
+  "discoveryLanguagePt": "Portugués",
+  "discoveryLanguageEn": "Inglés",
+  "discoveryGutenbergRights": "Project Gutenberg · Dominio público en EE. UU. Consulta los derechos de la edición en tu país.",
+  "discoveryBrazilCatalog": "Brasil · Consultar MEC Livros (abre el navegador)",
+  "discoveryMore": "Más resultados",
+  "discoverySearching": "Buscando en catálogos de libros…",
+  "discoverySearchFailed": "Búsqueda no disponible. Inténtalo de nuevo.",
+  "discoveryGutenbergUnavailable": "La búsqueda de Project Gutenberg no está disponible. Se muestran las ediciones verificadas que coinciden con tu búsqueda."
 }

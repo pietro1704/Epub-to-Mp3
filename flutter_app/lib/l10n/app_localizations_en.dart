@@ -1354,4 +1354,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsProjectOnGithub => 'Project on GitHub';
+
+  @override
+  String get discoveryLanguageAll => 'All languages';
+
+  @override
+  String get discoveryLanguagePt => 'Portuguese';
+
+  @override
+  String get discoveryLanguageEn => 'English';
+
+  @override
+  String get discoveryGutenbergRights =>
+      'Project Gutenberg · Public domain in the U.S. Check the edition’s rights where you live.';
+
+  @override
+  String get discoveryBrazilCatalog =>
+      'Brazil · Browse MEC Livros (opens browser)';
+
+  @override
+  String get discoveryMore => 'More results';
+
+  @override
+  String get discoverySearching => 'Searching book catalogs…';
+
+  @override
+  String get discoverySearchFailed => 'Search unavailable. Try again.';
+
+  @override
+  String get discoveryGutenbergUnavailable =>
+      'Project Gutenberg search is unavailable. Showing verified editions that match your search.';
 }

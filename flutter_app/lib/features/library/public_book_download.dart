@@ -51,7 +51,9 @@ class PublicBookDownload {
   static const _providerHosts = <Set<String>>[
     {_gutenbergMirrorHost},
     {'bd-rest.camara.leg.br'},
+    _gutenbergHosts,
   ];
+  static const _gutenbergHosts = {'gutenberg.org', 'www.gutenberg.org'};
   static final _gutenbergEpubUris = gutenbergEpubUrls.values
       .map(Uri.parse)
       .toSet();
@@ -120,6 +122,10 @@ class PublicBookDownload {
       }
     }
   }
+
+  /// Whether [uri] is a download this class would fetch (HTTPS, no port or credentials).
+  static bool acceptsSource(Uri uri) =>
+      _providerHosts.any((hosts) => _isAllowed(uri, hosts));
 
   static bool _isAllowed(Uri uri, Set<String> hosts) =>
       uri.scheme == 'https' &&
