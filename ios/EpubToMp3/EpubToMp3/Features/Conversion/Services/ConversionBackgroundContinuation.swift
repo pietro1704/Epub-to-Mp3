@@ -129,36 +129,91 @@ final class SystemConversionBackgroundPlatform: ConversionBackgroundPlatform {
 
 // BGContinuedProcessingTask needs the iOS 26 SDK; the iOS 15 Simulator CI builds with Xcode 16.
 #if compiler(>=6.2)
+/// The BackgroundTasks calls the bridge needs, so a test can stand in for the system scheduler.
 @available(iOS 26.0, *)
 @MainActor
-private final class ContinuedProcessingBridge {
-    static let shared = ContinuedProcessingBridge()
+protocol ContinuedProcessingScheduling: AnyObject {
+    /// True when the system accepted the launch handler for this identifier.
+    func register(identifier: String, handler: @escaping @Sendable (BGTask) -> Void) -> Bool
+    func submit(identifier: String, title: String, subtitle: String) throws
+}
 
+@available(iOS 26.0, *)
+@MainActor
+private final class SystemContinuedProcessingScheduler: ContinuedProcessingScheduling {
+    func register(identifier: String, handler: @escaping @Sendable (BGTask) -> Void) -> Bool {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil, launchHandler: handler)
+    }
+
+    func submit(identifier: String, title: String, subtitle: String) throws {
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: subtitle)
+        request.strategy = .queue
+        try BGTaskScheduler.shared.submit(request)
+    }
+}
+
+@available(iOS 26.0, *)
+@MainActor
+final class ContinuedProcessingBridge {
+    static let shared = ContinuedProcessingBridge(scheduler: SystemContinuedProcessingScheduler())
+
+    private let scheduler: ContinuedProcessingScheduling
     private var tasks: [String: BGContinuedProcessingTask] = [:]
     private var fractions: [String: Double] = [:]
     private var submitted: Set<String> = []
+    private var registeredJobs: Set<String> = []
+    /// Why continued processing stopped being available, for diagnostics; nil while it works.
+    private(set) var unavailableReason: String?
 
+    init(scheduler: ContinuedProcessingScheduling) {
+        self.scheduler = scheduler
+    }
+
+    private func launchHandler(_ task: BGTask) {
+        guard let task = task as? BGContinuedProcessingTask else { return }
+        Task { @MainActor in ContinuedProcessingBridge.shared.attach(task) }
+    }
+
+    /// Called from launch. The system accepts a launch handler for a concrete identifier under the permitted
+    /// wildcard, but on iOS 27 refuses the literal wildcard; that case is logged and each job registers its own
+    /// identifier when it is submitted.
     func register() {
-        _ = BGTaskScheduler.shared.register(
-            forTaskWithIdentifier: SystemConversionBackgroundPlatform.continuedIdentifierPrefix + "*",
-            using: nil
-        ) { task in
-            guard let task = task as? BGContinuedProcessingTask else { return }
-            Task { @MainActor in ContinuedProcessingBridge.shared.attach(task) }
+        let wildcard = SystemConversionBackgroundPlatform.continuedIdentifierPrefix + "*"
+        let accepted = scheduler.register(identifier: wildcard) { [weak self] task in
+            Task { @MainActor in self?.launchHandler(task) }
+        }
+        if !accepted {
+            NSLog("[Conversion] the system refused the wildcard launch handler %@; jobs register their own identifier", wildcard)
         }
     }
 
     func submit(jobID: String, title: String) {
-        let request = BGContinuedProcessingTaskRequest(
-            identifier: SystemConversionBackgroundPlatform.continuedIdentifierPrefix + jobID,
-            title: title, subtitle: L10n.string("liveActivity.converting"))
-        request.strategy = .queue
+        let identifier = SystemConversionBackgroundPlatform.continuedIdentifierPrefix + jobID
+        // BackgroundTasks aborts the process (an uncatchable assertion) when a request is submitted without a
+        // launch handler registered for its identifier, so submission never happens before registration.
+        if !registeredJobs.contains(jobID) {
+            let accepted = scheduler.register(identifier: identifier) { [weak self] task in
+                Task { @MainActor in self?.launchHandler(task) }
+            }
+            guard accepted else {
+                unavailableReason = "the system refused the launch handler for \(identifier)"
+                NSLog("[Conversion] continued processing unavailable: %@", unavailableReason ?? "")
+                return
+            }
+            registeredJobs.insert(jobID)
+        }
         submitted.insert(jobID)
-        do { try BGTaskScheduler.shared.submit(request) }
-        catch { NSLog("[Conversion] continued processing unavailable: %@", error.localizedDescription) }
+        do {
+            try scheduler.submit(identifier: identifier, title: title, subtitle: L10n.string("liveActivity.converting"))
+            unavailableReason = nil
+            NSLog("[Conversion] continued processing submitted %@", identifier)
+        } catch {
+            unavailableReason = error.localizedDescription
+            NSLog("[Conversion] continued processing unavailable: %@", error.localizedDescription)
+        }
     }
 
-    private func attach(_ task: BGContinuedProcessingTask) {
+    func attach(_ task: BGContinuedProcessingTask) {
         let identifier = task.identifier
         let jobID = String(identifier.dropFirst(SystemConversionBackgroundPlatform.continuedIdentifierPrefix.count))
         // The conversion already ended: nothing to continue, release the system task at once.
@@ -174,6 +229,7 @@ private final class ContinuedProcessingBridge {
             }
         }
         tasks[jobID] = task
+        NSLog("[Conversion] continued processing attached %@", identifier)
     }
 
     func update(jobID: String, fraction: Double?, detail: String?) {
