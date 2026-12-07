@@ -45,5 +45,22 @@ final class MacChapterAudioRowStateTests: XCTestCase {
         XCTAssertEqual(idle.symbol, "arrow.down.circle")
         XCTAssertTrue(idle.isButtonEnabled)
     }
+
+    /// MAC-TOC-CHARS-COUNT-20261207: the row shows the chapter size like the iPhone 16e, ahead of the audio state.
+    func testRowShowsTheCharacterCountLikeTheIPhoneContents() {
+        let chars = L10n.string("toc.charsCount", 1234)
+        let idle = MacChapterAudioRowState(isDownloaded: false, artifact: nil, hasDownloads: true,
+                                           isChapterRow: true, charCount: 1234)
+        XCTAssertEqual(idle.statusText, chars)
+        let done = MacChapterAudioRowState(isDownloaded: true, artifact: nil, hasDownloads: true,
+                                           isChapterRow: true, charCount: 1234)
+        XCTAssertEqual(done.statusText, chars + " · " + L10n.string("toc.downloaded"))
+        let textOnly = MacChapterAudioRowState(isDownloaded: false, artifact: nil, hasDownloads: false,
+                                               isChapterRow: true, charCount: 1234)
+        XCTAssertEqual(textOnly.statusText, chars + " · " + L10n.string("toc.textOnly"))
+        let header = MacChapterAudioRowState(isDownloaded: false, artifact: nil, hasDownloads: false,
+                                             isChapterRow: false, charCount: nil)
+        XCTAssertEqual(header.statusText, "")
+    }
 }
 #endif
