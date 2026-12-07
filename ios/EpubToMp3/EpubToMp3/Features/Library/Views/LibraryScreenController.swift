@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import UIKit
 import UniformTypeIdentifiers
 
@@ -22,6 +23,7 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
     private var emptyStateScrollView: UIScrollView?
     private let emptyStateLabel = UILabel()
     private let addButton = UIButton(type: .system)
+    private var cancellables = Set<AnyCancellable>()
 
     private static let acceptedTypes: [UTType] = SupportedImportTypes.all
 
@@ -63,6 +65,27 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         configureGrid()
         configureEmptyState()
         reloadGrid(animated: false)
+        observeRecentOrderChanges()
+    }
+
+    /// The "recent" order comes from converter-core for the books as they are now, so the grid
+    /// reloads whenever the books change (playback, opening, import) and when the app is
+    /// foregrounded or active, not only when this screen appears.
+    private func observeRecentOrderChanges() {
+        // `$books` publishes before the value is stored; the main hop reads the new books.
+        library.$books
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reloadGrid(animated: self?.view.window != nil) }
+            .store(in: &cancellables)
+        let center = NotificationCenter.default
+        Publishers.Merge(
+            center.publisher(for: UIApplication.willEnterForegroundNotification),
+            center.publisher(for: UIApplication.didBecomeActiveNotification)
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.reloadGrid(animated: false) }
+        .store(in: &cancellables)
     }
 
     override func viewWillAppear(_ animated: Bool) {
