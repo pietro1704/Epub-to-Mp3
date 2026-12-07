@@ -51,6 +51,7 @@ IOSReaderCoverArtSyncPolicyTests
 IOSRootPlaybackRestorationTests
 InlineImageQuotingTests
 LanguageModelPlaybackTests
+LibraryCoverStorageTests
 LibraryCoverThumbnailCacheTests
 LibraryGridLayoutMetricsTests
 LibraryGridViewportTests
