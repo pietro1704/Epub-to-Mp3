@@ -79,7 +79,8 @@ final class LocalFulltextResourceStorageTests: XCTestCase {
             chapter.html ?? "", resources: chapter.resources ?? [])
         for index in 0..<3 { XCTAssertTrue(html.contains(dataURI(index, size: size))) }
 
-        let newSize = try XCTUnwrap(url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        // A URL caches resource values, so ask the file system again.
+        let newSize = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
         XCTAssertLessThan(newSize, size, "the old payload was not rewritten without its image bytes")
 
         // The rewritten payload survives a second cold read.
