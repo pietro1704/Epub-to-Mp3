@@ -112,10 +112,16 @@ Future<EbookFulltext> runDesktopParseWorker(
   String inputPath,
   String jobId, {
   bool folded = false,
+  String? cacheDirectoryPath,
 }) => Isolate.run(
   () => DesktopEmbeddedConverter(
     libraryPath: libraryPath,
-  )._parseSync(inputPath, jobId, folded),
+  )._parseSync(
+    inputPath,
+    jobId,
+    folded,
+    cacheDirectoryPath: cacheDirectoryPath,
+  ),
 );
 
 Future<String> runDesktopModelInstallWorker(

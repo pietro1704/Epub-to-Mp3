@@ -5,18 +5,36 @@ import 'dart:isolate';
 import 'package:archive/archive.dart';
 import 'package:html/parser.dart' as html;
 
+import '../../services/storage/local_fulltext_resources.dart';
+
 /// Adds presentation resources to Rust-owned chapter identities and text.
 /// Never changes synthesis text, chapter indices or conversion behavior.
 abstract final class EpubReaderResources {
   static Future<Map<String, dynamic>> enrich(
     Map<String, dynamic> metadata,
-    String path,
-  ) => Isolate.run(() => enrichSync(metadata, path));
+    String path, {
+    Directory? cacheDirectory,
+    String? bookId,
+  }) {
+    final cacheDirectoryPath = cacheDirectory?.path;
+    return Isolate.run(
+      () => enrichSync(
+        metadata,
+        path,
+        cacheDirectory: cacheDirectoryPath == null
+            ? null
+            : Directory(cacheDirectoryPath),
+        bookId: bookId,
+      ),
+    );
+  }
 
   static Map<String, dynamic> enrichSync(
     Map<String, dynamic> metadata,
-    String path,
-  ) {
+    String path, {
+    Directory? cacheDirectory,
+    String? bookId,
+  }) {
     metadata['bookTitle'] ??= metadata['title'];
     metadata['bookAuthor'] ??= metadata['author'];
     if (!path.toLowerCase().endsWith('.epub')) return metadata;
@@ -28,7 +46,12 @@ abstract final class EpubReaderResources {
     // and only the entries that are read are decompressed.
     final input = InputFileStream(path);
     try {
-      return _enrichFrom(metadata, ZipDecoder().decodeStream(input));
+      return _enrichFrom(
+        metadata,
+        ZipDecoder().decodeStream(input),
+        cacheDirectory: cacheDirectory,
+        safeBookId: bookId == null ? null : sanitizeFulltextBookId(bookId),
+      );
     } finally {
       input.closeSync();
     }
@@ -36,8 +59,10 @@ abstract final class EpubReaderResources {
 
   static Map<String, dynamic> _enrichFrom(
     Map<String, dynamic> metadata,
-    Archive archive,
-  ) {
+    Archive archive, {
+    Directory? cacheDirectory,
+    String? safeBookId,
+  }) {
     var budget = 128 * 1024 * 1024;
     List<int>? read(String name) {
       if (name.startsWith('/') || name.split('/').contains('..')) return null;
@@ -69,6 +94,19 @@ abstract final class EpubReaderResources {
       final target = resolve(from, reference);
       final bytes = target == null ? null : read(target);
       if (bytes == null) return null;
+      if (cacheDirectory != null &&
+          safeBookId != null &&
+          bytes.length > kInlineResourceLimitBytes) {
+        try {
+          return writeContentAddressedResourceSync(
+            cacheDirectory,
+            safeBookId,
+            bytes,
+          );
+        } catch (_) {
+          // Fall back to inline data URI if the cache file cannot be written.
+        }
+      }
       final mime = switch (target!.split('.').last.toLowerCase()) {
         'jpg' || 'jpeg' => 'image/jpeg',
         'png' => 'image/png',
