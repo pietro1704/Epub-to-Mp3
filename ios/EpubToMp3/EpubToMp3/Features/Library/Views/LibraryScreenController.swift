@@ -324,6 +324,11 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         reloadGrid(animated: false)
     }
 
+    /// Where the book's sheet comes out of (iOS 26 anchors the sheet to its source).
+    func removeSheetSource(for book: BookEntity) -> (view: UIView, rect: CGRect) {
+        (view, CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1))
+    }
+
     private func presentRemoveAlert(for book: BookEntity) {
         let alert = UIAlertController(
             title: book.resolvedTitle,
@@ -335,13 +340,9 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         })
         alert.addAction(UIAlertAction(title: L10n.string("library.cancel"), style: .cancel))
         if let popover = alert.popoverPresentationController {
-            popover.sourceView = view
-            popover.sourceRect = CGRect(
-                x: view.bounds.midX,
-                y: view.bounds.midY,
-                width: 1,
-                height: 1
-            )
+            let source = removeSheetSource(for: book)
+            popover.sourceView = source.view
+            popover.sourceRect = source.rect
         }
         present(alert, animated: true)
     }
