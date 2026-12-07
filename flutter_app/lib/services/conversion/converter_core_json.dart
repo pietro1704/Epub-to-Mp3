@@ -11,6 +11,7 @@ typedef _Id3TagNative = ffi.Pointer<Utf8> Function(
 );
 typedef _Id3TagDart = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Uint8>, int);
 typedef _JsonNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
+typedef _NoArgumentJsonNative = ffi.Pointer<Utf8> Function();
 typedef _ReadingProgressNative = ffi.Int32 Function(
   ffi.Int32,
   ffi.Int32,
@@ -129,6 +130,17 @@ class ConverterCoreJson {
               'converter_library_reading_progress_percent_v1',
             )
           : null,
+      _resumeRewind = library.providesSymbol('converter_playback_resume_rewind_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_playback_resume_rewind_json_v1',
+            )
+          : null,
+      _resumeRewindOptions =
+          library.providesSymbol('converter_playback_resume_rewind_options_json_v1')
+          ? library.lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
+              'converter_playback_resume_rewind_options_json_v1',
+            )
+          : null,
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -141,6 +153,8 @@ class ConverterCoreJson {
   final _JsonNative _queue;
   final _JsonNative _recentOrder;
   final _ReadingProgressDart? _readingProgress;
+  final _JsonNative? _resumeRewind;
+  final _NoArgumentJsonNative? _resumeRewindOptions;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -217,6 +231,23 @@ class ConverterCoreJson {
   int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
     final percent = _readingProgress?.call(index, total, offset, length);
     return percent == -1 ? null : percent;
+  }
+
+  /// The response of `converter_playback_resume_rewind_json_v1` for one resume
+  /// `{pausedAtMs?, nowMs, positionSeconds, shortRewindSeconds?, longRewindSeconds?}`:
+  /// `{pause, rewindSeconds, positionSeconds}`. Null with an older library.
+  Map<String, dynamic>? playbackResumeRewind(Map<String, dynamic> request) {
+    final call = _resumeRewind;
+    return call == null ? null : _callJson(call, request, 'resume rewind request');
+  }
+
+  /// The rewind choices, defaults and pause thresholds:
+  /// `{options, shortRewindSeconds, longRewindSeconds, shortPauseSeconds, longPauseSeconds}`.
+  /// Null with an older library.
+  Map<String, dynamic>? playbackResumeRewindOptions() {
+    final call = _resumeRewindOptions;
+    final json = call == null ? null : _take(call());
+    return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
   }
 
   Map<String, dynamic> _callJson(

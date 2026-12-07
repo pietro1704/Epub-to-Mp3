@@ -682,6 +682,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get remoteButtonModeSeconds => 'Pular segundos';
 
   @override
+  String get resumeRewindShort => 'Voltar após pausa curta';
+
+  @override
+  String get resumeRewindLong => 'Voltar após pausa longa';
+
+  @override
+  String get resumeRewindOff => 'Desligado';
+
+  @override
+  String get resumeRewindFooter =>
+      'Ao retomar um livro pausado por 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. Cada livro guarda o próprio momento da pausa.';
+
+  @override
   String fallbackChapterName(int number) {
     return 'Capítulo $number';
   }

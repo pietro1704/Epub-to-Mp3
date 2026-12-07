@@ -37,6 +37,10 @@ abstract class AudioPlayerInterface {
   String? currentBookId;
   int seekForwardSeconds = 15;
   int seekBackwardSeconds = 15;
+
+  /// How far to step back from [positionSeconds] (in the current chapter) when
+  /// paused playback resumes; set by the app from converter-core's rule.
+  double Function(double positionSeconds)? resumeRewindSeconds;
   List<int> sourceChapterIndices = const [];
 
   /// Adds the requested source chapter to the playback queue when available.

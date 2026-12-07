@@ -408,6 +408,7 @@ class AudioPlayerService extends AudioPlayerInterface
     }
     if (await _restartFailedLiveChapter()) return;
     final restart = phase == PlaybackPhase.completed;
+    if (!restart && phase != PlaybackPhase.failed) await _rewindAfterPause();
     if (restart || phase == PlaybackPhase.failed) {
       if (restart) {
         // Reopen the decoder: some desktop backends retain completed after seek.
@@ -431,6 +432,19 @@ class AudioPlayerService extends AudioPlayerInterface
       _playbackState.fail();
       rethrow;
     }
+  }
+
+  /// Steps back before paused playback resumes (RESUME-REWIND-AFTER-PAUSE). Segment
+  /// mode is left alone: its position is inside one sentence, not the chapter.
+  Future<void> _rewindAfterPause() async {
+    final rewind = resumeRewindSeconds;
+    if (rewind == null || _isSegmentMode || isPlaying) return;
+    final position = positionSeconds;
+    final seconds = rewind(position);
+    if (!(seconds > 0)) return;
+    final target = (position - seconds).clamp(0.0, position);
+    debugPrint('AudioPlayer resume rewind ${seconds}s from ${position}s');
+    await seek(Duration(milliseconds: (target * 1000).round()));
   }
 
   @override

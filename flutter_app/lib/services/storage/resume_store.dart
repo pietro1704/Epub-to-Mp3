@@ -22,10 +22,25 @@ class ResumeStore {
 
   // Book-level resume (saves last chapter + position within it).
 
+  /// [heardAt] is when the book's audio was last heard (saved while playing, or at
+  /// the pause that stopped it): the start of the pause a resume rewinds after.
   Future<void> saveBookPosition(
-      String bookId, int chapterIndex, double seconds) async {
+      String bookId, int chapterIndex, double seconds,
+      {DateTime? heardAt}) async {
     await _prefs.setInt('resume:book:$bookId:chapter', chapterIndex);
     await _prefs.setDouble('resume:book:$bookId:position', seconds);
+    if (heardAt != null) {
+      await _prefs.setInt(
+          'resume:book:$bookId:heardAt', heardAt.millisecondsSinceEpoch);
+    }
+  }
+
+  /// When the book was last heard; null before any listening was saved.
+  DateTime? loadBookHeardAt(String bookId) {
+    final milliseconds = _prefs.getInt('resume:book:$bookId:heardAt');
+    return milliseconds == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(milliseconds);
   }
 
   ({int chapter, double seconds})? loadBookPosition(String bookId) {

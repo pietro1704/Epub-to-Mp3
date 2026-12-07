@@ -683,6 +683,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get remoteButtonModeSeconds => 'Saltar segundos';
 
   @override
+  String get resumeRewindShort => 'Retroceder tras una pausa corta';
+
+  @override
+  String get resumeRewindLong => 'Retroceder tras una pausa larga';
+
+  @override
+  String get resumeRewindOff => 'Desactivado';
+
+  @override
+  String get resumeRewindFooter =>
+      'Al reanudar un libro pausado 5 minutos o más (corta) o 1 día o más (larga), retrocede este tiempo, nunca antes del inicio del capítulo. Cada libro guarda su propio momento de pausa.';
+
+  @override
   String fallbackChapterName(int number) {
     return 'Capítulo $number';
   }

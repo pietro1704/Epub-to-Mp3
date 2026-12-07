@@ -10,6 +10,7 @@ class PlaybackPreferences extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final rewindOptions = ref.watch(resumeRewindOptionsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -76,10 +77,46 @@ class PlaybackPreferences extends ConsumerWidget {
                       notifier.setRemoteButtonMode(mode.first),
                 ),
               ),
+              if (rewindOptions != null)
+                for (final long in [false, true])
+                  ListTile(
+                    key: ValueKey(
+                      long ? 'resume-rewind-long' : 'resume-rewind-short',
+                    ),
+                    title: Text(
+                      long ? t.resumeRewindLong : t.resumeRewindShort,
+                    ),
+                    trailing: DropdownButton<int>(
+                      value: rewindOptions.selected(
+                        long
+                            ? settings.resumeRewindLongSeconds
+                            : settings.resumeRewindShortSeconds,
+                        long: long,
+                      ),
+                      items: rewindOptions.options
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(
+                                value == 0 ? t.resumeRewindOff : '$value s',
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => notifier.setResumeRewind(
+                        short: long ? null : value,
+                        long: long ? value : null,
+                      ),
+                    ),
+                  ),
             ],
           ),
         ),
-        _FooterText(t.playbackFooter),
+        _FooterText(
+          rewindOptions == null
+              ? t.playbackFooter
+              : '${t.playbackFooter}\n\n${t.resumeRewindFooter}',
+        ),
         const SizedBox(height: 20),
       ],
     );

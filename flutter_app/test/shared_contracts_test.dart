@@ -84,6 +84,14 @@ void main() {
           'chapterDownloads': core.chapterDownloads,
           'conversionQueue': core.conversionQueue,
           'libraryRecentOrder': core.libraryRecentOrder,
+          'playbackResumeRewind': (input) => {
+            'rewinds': [
+              for (final resume in input['resumes'] as List)
+                core.playbackResumeRewind(
+                  (resume as Map).cast<String, dynamic>(),
+                ),
+            ],
+          },
         }),
         greaterThan(0),
       );
