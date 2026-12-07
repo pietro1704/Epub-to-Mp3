@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_app/models/tts_catalog.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
@@ -9,10 +11,50 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/features/settings/local_audio_storage.dart';
 import 'package:flutter_app/screens/models_screen.dart';
 import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/services/latency_observation.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _DiagnosticFilePicker extends FilePickerPlatform {
+  String? savedName;
+  String? savedMimeType;
+  Uint8List? savedBytes;
+  Uri? destination = Uri.file('/tmp/performance-diagnostics.json');
+  Object? failure;
+  Future<Uri?>? pendingDestination;
+  int saveCalls = 0;
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    Function(FilePickerStatus)? onFileSaving,
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    saveCalls++;
+    savedName = fileName;
+    savedMimeType = mimeType;
+    savedBytes = bytes;
+    if (failure case final error?) throw error;
+    if (pendingDestination case final pending?) return pending;
+    return destination;
+  }
+}
+
+_DiagnosticFilePicker _installDiagnosticFilePicker() {
+  final previous = FilePickerPlatform.instance;
+  final picker = _DiagnosticFilePicker();
+  FilePickerPlatform.instance = picker;
+  addTearDown(() => FilePickerPlatform.instance = previous);
+  return picker;
+}
 
 Future<void> _pump(
   WidgetTester t, {
@@ -83,6 +125,85 @@ void main() {
         expect(find.text('com.pietrocode.epubtomp3'), findsOneWidget);
       },
     );
+
+    testWidgets('Advanced exports only anonymous performance observations', (
+      t,
+    ) async {
+      final picker = _installDiagnosticFilePicker();
+      final id = latencyObservations.begin(
+        LatencyJourneyKind.readerOpen,
+        LatencyTransition.interactionRequested,
+        documentKind: LatencyDocumentKind.selectableTextPdf,
+        cacheClass: LatencyCacheClass.preparedDisk,
+      );
+      latencyObservations.record(id, LatencyTransition.readerUsable);
+      latencyObservations.finish(id);
+      await _pump(t);
+
+      expect(picker.savedBytes, isNull);
+      final row = find.text('Export performance diagnostics');
+      await t.scrollUntilVisible(row, 200);
+      expect(find.text('Advanced'), findsOneWidget);
+      await t.tap(row);
+      await t.pumpAndSettle();
+
+      expect(picker.savedName, 'performance-diagnostics.json');
+      expect(picker.savedMimeType, 'application/json');
+      final report =
+          jsonDecode(utf8.decode(picker.savedBytes!)) as List<dynamic>;
+      final journey = report.cast<Map<String, dynamic>>().firstWhere(
+        (journey) => journey['id'] == id,
+      );
+      expect(journey, {
+        'id': id,
+        'kind': 'book_open',
+        'documentKind': 'selectable_text_pdf',
+        'cacheClass': 'prepared_disk',
+        'records': [
+          {'transition': 'open_requested', 'elapsedNanoseconds': 0},
+          {
+            'transition': 'readable_content',
+            'elapsedNanoseconds': isNonNegative,
+          },
+        ],
+      });
+    });
+
+    testWidgets('cancelled export stays silent and errors allow a retry', (
+      t,
+    ) async {
+      final saveDialog = Completer<Uri?>();
+      final picker = _installDiagnosticFilePicker()
+        ..pendingDestination = saveDialog.future;
+      await _pump(t);
+      final row = find.text('Export performance diagnostics');
+      await t.scrollUntilVisible(row, 200);
+      await t.tap(row);
+      await t.pump();
+      await t.tap(row);
+      await t.pump();
+      expect(picker.saveCalls, 1);
+      saveDialog.complete(null);
+      picker.pendingDestination = null;
+      await t.pumpAndSettle();
+      const error = 'Performance diagnostics could not be exported.';
+      expect(find.text(error), findsNothing);
+
+      picker.failure = const FileSystemException('could not save');
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.text(error), findsOneWidget);
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+
+      picker.failure = null;
+      picker.destination = Uri.file('/tmp/retry.json');
+      picker.savedBytes = null;
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(picker.savedBytes, isNotNull);
+      expect(find.text(error), findsNothing);
+    });
 
     testWidgets('labels the desktop host in About', (t) async {
       await _pump(t);

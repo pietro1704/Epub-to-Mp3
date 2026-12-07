@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 /// Privacy-safe, in-memory latency boundaries shared by reader and playback.
@@ -193,6 +194,10 @@ class LatencyObservationStore {
         .whereType<LatencyJourney>()
         .toList(growable: false);
   }
+
+  String exportJson() =>
+      const JsonEncoder.withIndent('  ')
+          .convert([for (final journey in snapshot()) journey.toJson()]);
 
   String _opaqueId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));

@@ -634,6 +634,30 @@ abstract class AppLocalizations {
   /// **'Playback'**
   String get playbackSection;
 
+  /// No description provided for @settingsAdvancedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsAdvancedSection;
+
+  /// No description provided for @exportPerformanceDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Export performance diagnostics'**
+  String get exportPerformanceDiagnostics;
+
+  /// No description provided for @exportPerformanceDiagnosticsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Share private local timing observations for support.'**
+  String get exportPerformanceDiagnosticsDescription;
+
+  /// No description provided for @exportPerformanceDiagnosticsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance diagnostics could not be exported.'**
+  String get exportPerformanceDiagnosticsError;
+
   /// No description provided for @aboutSection.
   ///
   /// In en, this message translates to:
