@@ -10,9 +10,14 @@ struct MacChapterAudioRowState: Equatable {
     let isButtonHidden: Bool
 
     init(isDownloaded: Bool, artifact: LocalAudioArtifactStore.ArtifactState?, hasDownloads: Bool,
-         isChapterRow: Bool) {
+         isChapterRow: Bool, charCount: Int? = nil) {
+        // Same order and wording as the iPhone rows: size first, then the audio state.
+        func withSize(_ audio: String) -> String {
+            [charCount.map { L10n.string("toc.charsCount", $0) }, audio.isEmpty ? nil : audio]
+                .compactMap { $0 }.joined(separator: " · ")
+        }
         guard hasDownloads else {
-            statusText = isChapterRow ? L10n.string("toc.textOnly") : ""
+            statusText = withSize(isChapterRow ? L10n.string("toc.textOnly") : "")
             symbol = "arrow.down.circle"
             isButtonEnabled = false
             isButtonHidden = true
@@ -20,8 +25,8 @@ struct MacChapterAudioRowState: Equatable {
         }
         isButtonHidden = false
         let state = isDownloaded ? nil : artifact
-        statusText = isDownloaded ? L10n.string("toc.downloaded")
-            : (TocChapterPresentation.artifactStatusText(for: state) ?? "")
+        statusText = withSize(isDownloaded ? L10n.string("toc.downloaded")
+            : (TocChapterPresentation.artifactStatusText(for: state) ?? ""))
         isButtonEnabled = state != .generating && state != .waitingForWiFi
         switch state {
         case .generating: symbol = "arrow.triangle.2.circlepath.circle"
