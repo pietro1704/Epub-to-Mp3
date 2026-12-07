@@ -108,6 +108,26 @@ void main() {
     expect(find.textContaining('Not converted'), findsOneWidget);
   });
 
+  testWidgets('the card shows language names localized to the app', (
+    tester,
+  ) async {
+    for (final (appLanguage, bookLanguage, expected) in [
+      ('en', 'fr-FR', 'French (France)'),
+      ('pt', 'en-US', 'inglês (Estados Unidos)'),
+      ('es', 'de', 'alemán'),
+      ('en', 'zh-Hant-TW', 'Chinese (Traditional, Taiwan)'),
+      ('es', 'qzz-BR', 'qzz-BR'),
+      ('pt', 'x-unknown', 'x-unknown'),
+    ]) {
+      final facts = LibraryBookFacts.of(
+        _book('/x/livro.epub'),
+        languageCode: bookLanguage,
+      );
+      await tester.pumpWidget(_tile(facts, Locale(appLanguage)));
+      expect(find.text('EPUB · $expected'), findsOneWidget);
+    }
+  });
+
   testWidgets('a PDF card shows its pages, saved page and language', (
     tester,
   ) async {
@@ -120,7 +140,7 @@ void main() {
       languageCode: 'pt',
     );
     await tester.pumpWidget(_tile(facts, const Locale('pt')));
-    expect(find.text('PDF · 120 páginas · Português'), findsOneWidget);
+    expect(find.text('PDF · 120 páginas · português'), findsOneWidget);
     expect(find.text('25% · pág. 30 de 120'), findsOneWidget);
   });
 

@@ -30,9 +30,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'library_columns.dart';
 import 'book_language_sheet.dart';
 import '../features/library/library_book_facts.dart';
+import '../features/library/library_language_name.dart';
 import '../features/library/library_recency.dart';
 import '../features/library/library_measurements.dart';
-import '../models/language_names.dart';
 import '../models/latin_sort_key.dart';
 import 'pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 
