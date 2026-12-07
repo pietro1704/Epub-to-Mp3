@@ -45,7 +45,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get readingBookHint =>
-      'As mudanças valem só para este livro. Toque em Usar o padrão para voltar ao padrão.';
+      'As mudanças valem só para este livro. Desligue para voltar ao padrão.';
+
+  @override
+  String get readingBookScopeToggle => 'Usar estes ajustes só neste livro';
 
   @override
   String get readerLayoutScrolling => 'Rolagem';

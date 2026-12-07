@@ -8,9 +8,9 @@ import '../state/providers.dart';
 import '../views/reader_theme_colors.dart';
 import 'reader_font_catalog_screen.dart';
 
-/// The single reading preferences screen (appearance and speed). Settings opens
+/// The reading appearance screen. Settings opens
 /// it as "Default for all books"; a book's Aa opens it for that book, where the
-/// mode is explicit at the top ("Only for this book" with "Use the default").
+/// mode is explicit at the top with a switch to use book-specific settings.
 class ReadingPreferencesScreen extends ConsumerStatefulWidget {
   const ReadingPreferencesScreen({super.key, this.bookId});
 
@@ -25,16 +25,31 @@ class ReadingPreferencesScreen extends ConsumerStatefulWidget {
 class _ReadingPreferencesScreenState
     extends ConsumerState<ReadingPreferencesScreen> {
   /// True while editing this book's own preferences.
-  late bool _forBook =
-      widget.bookId != null &&
-      (ref.read(sharedPrefsProvider).getBool(_scopeKey) ?? true);
+  late bool _forBook = _initialScope();
 
-  /// "Only this book" switch: default on, and once turned off it stays off.
-  static const _scopeKey = 'readingPrefsForBook';
+  static const _legacyScopeKey = 'readingPrefsForBook';
+  static String _scopeKey(String bookId) => '$_legacyScopeKey.$bookId';
 
-  void _setForBook(bool value) {
-    ref.read(sharedPrefsProvider).setBool(_scopeKey, value);
+  bool _initialScope() {
+    final bookId = widget.bookId;
+    if (bookId == null) return false;
+    final prefs = ref.read(sharedPrefsProvider);
+    return prefs.getBool(_scopeKey(bookId)) ??
+        prefs.getBool(_legacyScopeKey) ??
+        true;
+  }
+
+  Future<void> _setForBook(bool value, String bookId) async {
     setState(() => _forBook = value);
+    final persistScope = ref
+        .read(sharedPrefsProvider)
+        .setBool(_scopeKey(bookId), value);
+    if (!value) {
+      await ref
+          .read(bookReadingOverridesProvider(bookId).notifier)
+          .update((overrides) => ReadingOverrides(audioRate: overrides.audioRate));
+    }
+    await persistScope;
   }
 
   String? get _bookId => _forBook ? widget.bookId : null;
@@ -60,9 +75,6 @@ class _ReadingPreferencesScreenState
     final t = AppLocalizations.of(context)!;
     final settings = _shown;
     final bookId = widget.bookId;
-    final overridden =
-        bookId != null &&
-        !ref.watch(bookReadingOverridesProvider(bookId)).isEmpty;
     final theme = Theme.of(context);
     final font = settings.readerOverrideFontFamily
         ? settings.readerFontFamily
@@ -72,56 +84,26 @@ class _ReadingPreferencesScreenState
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          if (bookId != null)
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  key: const ValueKey('reading-mode-default'),
-                  label: Text(t.readingModeDefault),
-                  selected: !_forBook,
-                  onSelected: (_) => _setForBook(false),
-                ),
-                ChoiceChip(
-                  key: const ValueKey('reading-mode-book'),
-                  label: Text(t.readingModeBook),
-                  selected: _forBook,
-                  onSelected: (_) => _setForBook(true),
-                ),
-              ],
-            )
-          else
-            Text(t.readingModeDefault, style: theme.textTheme.titleMedium),
-          if (bookId != null && !_forBook)
+          Text(
+            _forBook ? t.readingModeBook : t.readingModeDefault,
+            style: theme.textTheme.titleMedium,
+          ),
+          if (bookId != null) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                t.readingDefaultHint,
+                _forBook ? t.readingBookHint : t.readingDefaultHint,
                 style: theme.textTheme.bodySmall,
               ),
             ),
-          if (_forBook && bookId != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t.readingBookHint,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  if (overridden)
-                    TextButton(
-                      key: const ValueKey('reading-use-default'),
-                      onPressed: () => ref
-                          .read(bookReadingOverridesProvider(bookId).notifier)
-                          .clear(),
-                      child: Text(t.readingUseDefault),
-                    ),
-                ],
-              ),
+            SwitchListTile(
+              key: const ValueKey('reading-book-scope'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(t.readingBookScopeToggle),
+              value: _forBook,
+              onChanged: (value) => _setForBook(value, bookId),
             ),
+          ],
           const SizedBox(height: 16),
           Text(t.themeLabel, style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),

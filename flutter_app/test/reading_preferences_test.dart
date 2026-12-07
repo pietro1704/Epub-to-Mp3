@@ -208,7 +208,7 @@ void main() {
         reason: 'the iPhone keeps speed in the player, not in reading preferences',
       );
       expect(
-        find.byKey(const ValueKey('reading-mode-book')),
+        find.byKey(const ValueKey('reading-book-scope')),
         findsNothing,
         reason: 'no book: no per-book mode',
       );
@@ -222,11 +222,7 @@ void main() {
       (tester) async {
         final (container, prefs) = await _container();
         await _pump(tester, container, bookId: 'book-a');
-        expect(find.byKey(const ValueKey('reading-mode-book')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('reading-mode-default')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('reading-book-scope')), findsOneWidget);
         expect(
           find.text('Only this book'),
           findsWidgets,
@@ -253,11 +249,11 @@ void main() {
       await _pump(tester, container, bookId: 'book-a');
       expect(
         find.text(
-          'Changes apply only to this book. Choose Use the default to go back to the default.',
+          'Changes apply only to this book. Turn off to use the default again.',
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey('reading-mode-default')));
+      await tester.tap(find.byKey(const ValueKey('reading-book-scope')));
       await tester.pumpAndSettle();
       expect(
         find.text('Changes apply to every book without settings of its own.'),
@@ -266,38 +262,44 @@ void main() {
     });
 
     testWidgets(
-      'Use the default clears the override and is hidden when there is none',
+      'turning the scope off clears appearance and retains narration speed',
       (tester) async {
         final (container, _) = await _container();
         await _pump(tester, container, bookId: 'book-a');
-        expect(find.byKey(const ValueKey('reading-use-default')), findsNothing);
+        final overrides = container.read(
+          bookReadingOverridesProvider('book-a').notifier,
+        );
+        await overrides.update((o) => o.copyWith(audioRate: 1.5));
         await tester.tap(find.byKey(const ValueKey('reading-theme-sepia')));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('reading-use-default')),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const ValueKey('reading-use-default')));
+        await tester.tap(find.byKey(const ValueKey('reading-book-scope')));
         await tester.pumpAndSettle();
         expect(
-          container.read(bookReadingOverridesProvider('book-a')).isEmpty,
-          isTrue,
+          container.read(bookReadingOverridesProvider('book-a')).toJson(),
+          {'audioRate': 1.5},
         );
       },
     );
 
     testWidgets(
-      'the book switch turned off stays off when the panel is opened again',
+      'turning off the scope switch follows defaults only for that book',
       (tester) async {
         final (container, prefs) = await _container();
         await _pump(tester, container, bookId: 'book-a');
-        await tester.tap(find.byKey(const ValueKey('reading-mode-default')));
+        final scope = find.byKey(const ValueKey('reading-book-scope'));
+        expect(tester.widget<SwitchListTile>(scope).value, isTrue);
+        expect(
+          find.text('Use these settings only for this book'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Use these settings only for this book'));
         await tester.pumpAndSettle();
         await tester.pumpWidget(const SizedBox());
         final (reopened, _) = await _container(
           seed: {for (final k in prefs.getKeys()) k: prefs.get(k)!},
         );
         await _pump(tester, reopened, bookId: 'book-a');
+        expect(tester.widget<SwitchListTile>(scope).value, isFalse);
         await tester.tap(find.byKey(const ValueKey('reading-theme-dark')));
         await tester.pumpAndSettle();
         expect(
@@ -305,6 +307,9 @@ void main() {
           isTrue,
           reason: 'still editing the default',
         );
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, reopened, bookId: 'book-b');
+        expect(tester.widget<SwitchListTile>(scope).value, isTrue);
       },
     );
 
@@ -313,7 +318,7 @@ void main() {
       (tester) async {
         final (container, prefs) = await _container();
         await _pump(tester, container, bookId: 'book-a');
-        await tester.tap(find.byKey(const ValueKey('reading-mode-default')));
+        await tester.tap(find.byKey(const ValueKey('reading-book-scope')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('reading-theme-dark')));
         await tester.pumpAndSettle();
@@ -421,12 +426,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.text_format));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reading-mode-book')), findsOneWidget);
-    final chip = tester.widget<ChoiceChip>(
-      find.byKey(const ValueKey('reading-mode-book')),
+    expect(find.byKey(const ValueKey('reading-book-scope')), findsOneWidget);
+    final scope = tester.widget<SwitchListTile>(
+      find.byKey(const ValueKey('reading-book-scope')),
     );
     expect(
-      chip.selected,
+      scope.value,
       isTrue,
       reason: 'from a book the screen opens in its own mode',
     );
