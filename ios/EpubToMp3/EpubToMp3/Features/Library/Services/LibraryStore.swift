@@ -233,7 +233,8 @@ final class LibraryStore: ObservableObject {
             var existing = books[existingIndex]
             existing.bookmark = incoming.bookmark
             existing.fileType = incoming.fileType
-            if existing.lastOpenedAt == baseline?.lastOpenedAt { existing.lastOpenedAt = Date() }
+            // Adding the book again moves it first; it was not opened, so it gets no read date.
+            existing.addedAt = Date()
             if existing.title == baseline?.title, let title = prepared.metadataTitle, !title.isEmpty {
                 existing.title = title
             }

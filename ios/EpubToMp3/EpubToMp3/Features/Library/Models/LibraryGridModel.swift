@@ -42,6 +42,8 @@ struct LibraryGridModel: Equatable {
     }
 
     var books: [BookEntity]
+    /// converter-core's recent order; tests may give another converter.
+    private let recentOrder: LibraryRecency.Order
     var selectedTag: String?
     var searchQuery: String
     var sortMode: SortMode
@@ -50,12 +52,19 @@ struct LibraryGridModel: Equatable {
         books: [BookEntity],
         selectedTag: String? = nil,
         searchQuery: String = "",
-        sortMode: SortMode = .lastPlayed
+        sortMode: SortMode = .lastPlayed,
+        recentOrder: @escaping LibraryRecency.Order = LibraryRecency.embedded
     ) {
         self.books = books
         self.selectedTag = selectedTag
         self.searchQuery = searchQuery
         self.sortMode = sortMode
+        self.recentOrder = recentOrder
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.books == rhs.books && lhs.selectedTag == rhs.selectedTag
+            && lhs.searchQuery == rhs.searchQuery && lhs.sortMode == rhs.sortMode
     }
 
     /// Ordered, filtered books ready to become a diffable snapshot.
@@ -76,13 +85,8 @@ struct LibraryGridModel: Equatable {
         }
         switch sortMode {
         case .lastPlayed:
-            // "Recently read or played": adding a book, or opening it to read or to listen, puts it first at
-            // once, without waiting for audio; playing later moves it again (converter_core::library_order).
-            return base.sorted { lhs, rhs in
-                let (left, right) = (lhs.recencyAt, rhs.recencyAt)
-                if left != right { return left > right }
-                return lhs.addedAt > rhs.addedAt
-            }
+            // "Recently read or played" is converter-core's order (converter_core::library_order).
+            return LibraryRecency(books: base, order: recentOrder).order(base)
         case .lastOpened:
             return base.sorted {
                 ($0.lastOpenedAt ?? $0.addedAt) > ($1.lastOpenedAt ?? $1.addedAt)
@@ -95,4 +99,58 @@ struct LibraryGridModel: Equatable {
             return base.sorted { $0.addedAt > $1.addedAt }
         }
     }
+}
+
+/// converter-core's "Recently read or played" order and each book's read date, through
+/// `converter_library_recent_order_json_v1`. Swift keeps no copy of the rule: when the converter
+/// library cannot answer, the books keep the given order and none has a read date.
+struct LibraryRecency {
+    /// The JSON call into converter-core.
+    typealias Order = (Data) throws -> Data
+
+    /// The embedded converter-ffi, loaded once.
+    static let embedded: Order = {
+        let adapter = ConverterFFIAdapter()
+        return { try adapter.libraryRecentOrderJSON(request: $0) }
+    }()
+
+    private let ids: [String]
+    private let readDates: [String: Date]
+
+    init(books: [BookEntity], order: Order = LibraryRecency.embedded) {
+        struct Entry: Encodable {
+            let id: String
+            let addedAt: Double
+            let lastOpenedAt: Double?
+            let lastPlayedAt: Double?
+        }
+        struct Request: Encodable { let books: [Entry] }
+        struct Response: Decodable {
+            let ids: [String]
+            let lastReadAt: [String: Double]
+        }
+        func millis(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
+        let request = Request(books: books.map {
+            Entry(id: $0.id, addedAt: millis($0.addedAt),
+                  lastOpenedAt: $0.lastOpenedAt.map(millis), lastPlayedAt: $0.lastPlayedAt.map(millis))
+        })
+        do {
+            let response = try JSONDecoder().decode(Response.self, from: order(JSONEncoder().encode(request)))
+            ids = response.ids
+            readDates = response.lastReadAt.mapValues { Date(timeIntervalSince1970: $0 / 1000) }
+        } catch {
+            NSLog("Library recent order unavailable: %@", error.localizedDescription)
+            ids = books.map(\.id)
+            readDates = [:]
+        }
+    }
+
+    /// `books`, most recent first.
+    func order(_ books: [BookEntity]) -> [BookEntity] {
+        let byID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// When the book was last opened or played; nil when it never was, even if it was added again.
+    func lastReadAt(_ bookID: String) -> Date? { readDates[bookID] }
 }

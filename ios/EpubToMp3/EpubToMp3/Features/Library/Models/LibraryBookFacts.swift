@@ -47,11 +47,11 @@ struct LibraryBookFacts: Equatable, Sendable {
     var addedAt: Date
     var lastReadAt: Date?
 
-    init(book: BookEntity) {
+    /// The read date is converter-core's (`LibraryRecency`): only an open or a play gives one.
+    init(book: BookEntity, recentOrder: LibraryRecency.Order = LibraryRecency.embedded) {
         fileType = book.fileType
         addedAt = book.addedAt
-        let touched = book.lastInteractionAt
-        lastReadAt = touched == .distantPast ? nil : touched
+        lastReadAt = LibraryRecency(books: [book], order: recentOrder).lastReadAt(book.id)
     }
 
     private var isPaged: Bool { fileType == .pdf }

@@ -22,6 +22,45 @@ final class LibraryRecencyTests: XCTestCase {
         XCTAssertGreaterThan(again.addedAt, added.addedAt)
     }
 
+    /// With the real converter-ffi: the re-added book comes first and its card says Added, never Read.
+    func testAReaddedNeverOpenedBookComesFirstWithoutAReadDate() throws {
+        let store = try libraryStore()
+        let file = try fixture("added")
+        let added = try store.importBook(from: file)
+        let opened = try store.importBook(from: try fixture("opened"))
+        _ = try store.openBookFile(id: opened.id)
+
+        let again = try store.importBook(from: file)
+
+        XCTAssertEqual(LibraryGridModel(books: store.books).arrangedBooks().map(\.id), [added.id, opened.id])
+        let recency = LibraryRecency(books: store.books)
+        XCTAssertNil(recency.lastReadAt(added.id))
+        XCTAssertNotNil(recency.lastReadAt(opened.id), "Opening is a read")
+        let facts = LibraryBookFacts(book: again)
+        XCTAssertNil(facts.lastReadAt, "The card says Added, never Read today")
+        XCTAssertEqual(facts.addedAt, again.addedAt)
+    }
+
+    /// Without the converter library the books keep the given order and none has a read date.
+    func testWithoutTheConverterTheGivenOrderStays() {
+        struct Unavailable: Error {}
+        let books = [BookEntity.recencyFixture("a", addedAt: 1, openedAt: 9), .recencyFixture("b", addedAt: 5)]
+        let model = LibraryGridModel(books: books, recentOrder: { _ in throw Unavailable() })
+        XCTAssertEqual(model.arrangedBooks().map(\.id), ["a", "b"])
+        XCTAssertNil(LibraryBookFacts(book: books[0], recentOrder: { _ in throw Unavailable() }).lastReadAt)
+    }
+
+    /// The shared contract case through the real converter-ffi, as the library sends it.
+    func testTheLibrarySendsConverterCoreItsContractCase() {
+        let books = [BookEntity.recencyFixture("read", addedAt: 100_000, openedAt: 500_000),
+                     .recencyFixture("played", addedAt: 200_000, playedAt: 700_000),
+                     .recencyFixture("readded", addedAt: 900_000)]
+        let recency = LibraryRecency(books: books)
+        XCTAssertEqual(recency.order(books).map(\.id), ["readded", "played", "read"])
+        XCTAssertEqual(recency.lastReadAt("played"), Date(timeIntervalSince1970: 700))
+        XCTAssertNil(recency.lastReadAt("readded"))
+    }
+
     private func libraryStore() throws -> LibraryStore {
         let suite = "library.recency.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -39,5 +78,15 @@ final class LibraryRecencyTests: XCTestCase {
         try Data("library-recency-\(name)".utf8).write(to: url)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         return url
+    }
+}
+
+private extension BookEntity {
+    /// A book whose times are milliseconds since the Unix epoch.
+    static func recencyFixture(_ id: String, addedAt: Double, openedAt: Double? = nil,
+                               playedAt: Double? = nil) -> BookEntity {
+        func date(_ millis: Double) -> Date { Date(timeIntervalSince1970: millis / 1000) }
+        BookEntity(id: id, title: id, bookmark: Data([1]), displayFilename: "\(id).epub",
+                   addedAt: date(addedAt), lastOpenedAt: openedAt.map(date), lastPlayedAt: playedAt.map(date))
     }
 }
