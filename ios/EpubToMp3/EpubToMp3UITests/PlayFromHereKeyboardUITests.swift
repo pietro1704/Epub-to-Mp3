@@ -5,7 +5,11 @@ import XCTest
 /// "Play from here" must never raise the software keyboard (real long press and edit-menu item).
 @MainActor
 final class PlayFromHereKeyboardUITests: XCTestCase {
-    func testPlayFromHereDoesNotShowTheKeyboard() throws {
+    func testPlayFromHereDoesNotShowTheKeyboard() throws { try run(background: false) }
+
+    func testListenSurvivesGoingToBackground() throws { try run(background: true) }
+
+    private func run(background: Bool) throws {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "PlayFromHereHighlight", withExtension: "epub"))
         let epub = try Data(contentsOf: url)
@@ -33,6 +37,19 @@ final class PlayFromHereKeyboardUITests: XCTestCase {
         let probe = app.descendants(matching: .any)["reader.uiTestPlayFromHere"].firstMatch
         XCTAssertTrue(probe.waitForExistence(timeout: 10))
         probe.tap()
+        if background {
+            let d = Date().addingTimeInterval(8)
+            while Date() < d {
+                let u = app.alerts.buttons["Listen with the system voice"].firstMatch
+                if u.exists && u.isHittable { u.tap() }
+                usleep(300_000)
+            }
+            XCUIDevice.shared.press(.home)
+            sleep(20)
+            app.activate()
+            sleep(3)
+            return
+        }
         let deadline = Date().addingTimeInterval(12)
         var shown = false
         while Date() < deadline {
