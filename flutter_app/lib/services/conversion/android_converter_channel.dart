@@ -1,4 +1,5 @@
 import '../../features/reader/epub_reader_resources.dart';
+import '../storage/local_fulltext_cache.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -324,8 +325,16 @@ class AndroidEmbeddedConverter
         );
       }
       if (jobId.isNotEmpty || decoded['jobId'] == null) decoded['jobId'] = jobId;
+      final cacheDir = jobId.isEmpty
+          ? null
+          : await LocalFulltextCache.defaultDirectoryOrNull();
       return EbookFulltext.fromJson(
-        await EpubReaderResources.enrich(decoded, inputPath),
+        await EpubReaderResources.enrich(
+          decoded,
+          inputPath,
+          cacheDirectory: cacheDir,
+          bookId: jobId,
+        ),
       );
     } on MissingPluginException {
       throw EmbeddedConverterUnavailable();

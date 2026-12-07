@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:html/parser.dart' as html_parser;
 
 import '../models/app_settings.dart';
 import '../models/ebook_fulltext.dart';
+import '../services/storage/local_fulltext_cache.dart';
+import '../services/storage/local_fulltext_resources.dart';
 import 'page_image_bytes.dart';
 import 'reader_typography.dart';
 
@@ -564,6 +567,7 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     required this.bodyStyle,
     required this.headingStyle,
     this.maxImageHeight,
+    this.resolveResourceFile,
   });
 
   final String html;
@@ -575,6 +579,9 @@ class ReaderHtmlChapterContent extends StatelessWidget {
 
   /// Usable page height in paginated layout: taller images scale down to it.
   final double? maxImageHeight;
+
+  /// Resolves externalized `fulltext-resource://` image URIs to files on disk.
+  final File? Function(String uri)? resolveResourceFile;
 
   /// Shared rich content for scrolling and measured pagination. Explicit
   /// reader choices override source CSS; otherwise its typography survives.
@@ -635,13 +642,16 @@ class ReaderHtmlChapterContent extends StatelessWidget {
           tagsToExtend: {'hr'},
           builder: (context) => _horizontalRule(context.style!, fg),
         ),
-        if (maxImageHeight case final height?)
-          // Inline images take only the line width from the text layout, so the cap
-          // goes on the image itself.
-          TagExtension(
-            tagsToExtend: {'img'},
-            builder: (context) => _pageFittedImage(context, height),
+        TagExtension(
+          tagsToExtend: {'img'},
+          builder: (context) => _readerImage(
+            context,
+            maxHeight: maxImageHeight,
+            resolver:
+                resolveResourceFile ??
+                LocalFulltextCache.resolveActiveResourceFile,
           ),
+        ),
       ],
       style: bySpecificity({
         ...sourceStyles,
@@ -736,23 +746,48 @@ class ReaderSpanChapterContent extends StatelessWidget {
   }
 }
 
-Widget _pageFittedImage(ExtensionContext context, double maxHeight) {
+Widget _readerImage(
+  ExtensionContext context, {
+  required double? maxHeight,
+  required File? Function(String uri) resolver,
+}) {
   final attributes = context.attributes;
   final alt = Text(attributes['alt'] ?? '');
   final src = attributes['src'] ?? '';
-  final data = src.indexOf('base64,');
-  if (!src.startsWith('data:') || data < 0) return alt;
-  final bytes = pageImageBytes(src.substring(data + 'base64,'.length));
-  if (bytes == null) return alt;
+  final width = double.tryParse(attributes['width'] ?? '');
+  final height = double.tryParse(attributes['height'] ?? '');
+  Widget? image;
+  if (src.startsWith('$kFulltextResourceUriScheme://')) {
+    final file = resolver(src);
+    if (file != null && file.existsSync()) {
+      image = Image.file(
+        file,
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => alt,
+      );
+    }
+  } else {
+    final data = src.indexOf('base64,');
+    if (src.startsWith('data:') && data >= 0) {
+      final bytes = pageImageBytes(src.substring(data + 'base64,'.length));
+      if (bytes != null) {
+        image = Image.memory(
+          bytes,
+          width: width,
+          height: height,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => alt,
+        );
+      }
+    }
+  }
+  if (image == null) return alt;
+  if (maxHeight == null) return image;
   return ConstrainedBox(
     constraints: BoxConstraints(maxHeight: maxHeight),
-    child: Image.memory(
-      bytes,
-      width: double.tryParse(attributes['width'] ?? ''),
-      height: double.tryParse(attributes['height'] ?? ''),
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => alt,
-    ),
+    child: image,
   );
 }
 

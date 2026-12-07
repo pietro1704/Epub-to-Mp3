@@ -2,6 +2,7 @@ import 'model_install/desktop_model_install_operations.dart';
 import 'model_install/model_install_models.dart';
 import 'model_install/model_install_runner.dart';
 import '../../features/reader/epub_reader_resources.dart';
+import '../storage/local_fulltext_cache.dart';
 
 import 'dart:convert';
 import 'dart:async';
@@ -468,8 +469,16 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     } finally {
       pdfOcrProgress.value = null;
     }
+    final cacheDir = jobId.isEmpty
+        ? null
+        : await LocalFulltextCache.defaultDirectoryOrNull();
     return _enqueueWorker(
-      () => runDesktopParseWorker(libraryPath, inputPath, jobId),
+      () => runDesktopParseWorker(
+        libraryPath,
+        inputPath,
+        jobId,
+        cacheDirectoryPath: cacheDir?.path,
+      ),
     );
   }
 
@@ -482,13 +491,25 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     );
   }
 
-  EbookFulltext _parseSync(String inputPath, String jobId, bool folded) {
+  EbookFulltext _parseSync(
+    String inputPath,
+    String jobId,
+    bool folded, {
+    String? cacheDirectoryPath,
+  }) {
     return _withSession(inputPath, (session) {
       final raw = _readString(_metadata(session));
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       decoded['jobId'] = jobId;
       return EbookFulltext.fromJson(
-        EpubReaderResources.enrichSync(decoded, inputPath),
+        EpubReaderResources.enrichSync(
+          decoded,
+          inputPath,
+          cacheDirectory: cacheDirectoryPath == null
+              ? null
+              : Directory(cacheDirectoryPath),
+          bookId: jobId,
+        ),
       );
     }, folded: folded);
   }

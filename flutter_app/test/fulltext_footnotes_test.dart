@@ -59,6 +59,7 @@ void main() {
     final old = jsonDecode(await stale.readAsString()) as Map<String, dynamic>
       ..['readerContentVersion'] = 1;
     await stale.writeAsString(jsonEncode(old));
+    cache.evictInMemory('book1');
     expect(await cache.read('book1'), isNull, reason: 'older entries are re-parsed');
   });
 }

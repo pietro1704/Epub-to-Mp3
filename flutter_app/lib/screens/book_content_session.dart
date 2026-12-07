@@ -67,7 +67,7 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
         await cache.save(fulltext, loadingForBookId);
         if (!mounted || !_loadGuard.isCurrent(gen)) return;
         setState(() {
-          _fulltext = fulltext;
+          _fulltext = cache.inMemoryPayload(loadingForBookId) ?? fulltext;
           _phase = _Phase.ready;
         });
         _markBookOpened();
@@ -110,7 +110,7 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
       await cache.save(fulltext, loadingForBookId);
       if (!mounted || !_loadGuard.isCurrent(gen)) return;
       setState(() {
-        _fulltext = fulltext;
+        _fulltext = cache.inMemoryPayload(loadingForBookId) ?? fulltext;
         _phase = _Phase.ready;
       });
       _markBookOpened();
