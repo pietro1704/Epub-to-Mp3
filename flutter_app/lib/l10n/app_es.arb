@@ -317,6 +317,8 @@
   "convertOptionsManagedLocally": "Las opciones de portada y de procesamiento de audio las define el conversor local.",
   "convertIncludeCover": "Incluir portada",
   "convertNormalizeAudio": "Normalizar audio",
+  "convertClearCache": "Limpiar caché antes de ejecutar",
+  "convertForceReprocess": "Forzar reprocesamiento",
   "convertStart": "Iniciar conversión",
   "convertHistory": "Historial",
   "convertAddToQueue": "Añadir a la cola",

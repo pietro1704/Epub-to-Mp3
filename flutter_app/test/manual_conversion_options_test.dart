@@ -240,6 +240,13 @@ void main() {
           reason: 'Audio normalization is not supported by this adapter',
         );
         expect(explainedDefaults, isTrue);
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'Clear cache before run'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'Force reprocess'),
+        );
+        await tester.pump();
         await tester.tap(find.text('Start conversion'));
         await tester.pumpAndSettle();
 
@@ -262,6 +269,8 @@ void main() {
         expect(primary['model_id'], 'piper-auto');
         expect(primary['session'], isNull);
         expect(options.containsKey('language'), isFalse);
+        expect(options['clear_cache'], isTrue);
+        expect(options['force_reprocess'], isTrue);
         expect(options['models_root'], '${directory.path}/tts-models');
         expect(find.text('manual-options-result'), findsOneWidget);
       } finally {
@@ -323,9 +332,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(
             calls.map((call) => call.method),
-            unavailableAtStatus
-                ? ['status']
-                : ['status', 'convert'],
+            unavailableAtStatus ? ['status'] : ['status', 'convert'],
           );
           expect(
             find.textContaining(
@@ -337,7 +344,10 @@ void main() {
           );
           expect(find.byKey(const Key('conversion-job-id')), findsNothing);
           expect(find.byType(LinearProgressIndicator), findsNothing);
-          expect(find.text('Start conversion', skipOffstage: false), findsOneWidget);
+          expect(
+            find.text('Start conversion', skipOffstage: false),
+            findsOneWidget,
+          );
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();

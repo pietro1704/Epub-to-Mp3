@@ -938,6 +938,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get convertNormalizeAudio => 'Normalize audio';
 
   @override
+  String get convertClearCache => 'Clear cache before run';
+
+  @override
+  String get convertForceReprocess => 'Force reprocess';
+
+  @override
   String get convertStart => 'Start conversion';
 
   @override

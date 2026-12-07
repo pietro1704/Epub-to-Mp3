@@ -34,7 +34,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('System voice · Offline fallback').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start conversion'));
+    await tester.scrollUntilVisible(
+      find.text('Start conversion'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start conversion'));
     await tester.pumpAndSettle();

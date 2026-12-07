@@ -20,6 +20,10 @@ class ConversionOptionsSection extends StatelessWidget {
     required this.onLanguageChanged,
     required this.onIncludeCoverChanged,
     required this.onNormalizeAudioChanged,
+    required this.clearCache,
+    required this.forceReprocess,
+    required this.onClearCacheChanged,
+    required this.onForceReprocessChanged,
   });
 
   final String engine;
@@ -39,6 +43,10 @@ class ConversionOptionsSection extends StatelessWidget {
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<bool> onIncludeCoverChanged;
   final ValueChanged<bool> onNormalizeAudioChanged;
+  final bool clearCache;
+  final bool forceReprocess;
+  final ValueChanged<bool> onClearCacheChanged;
+  final ValueChanged<bool> onForceReprocessChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +147,16 @@ class ConversionOptionsSection extends StatelessWidget {
             onChanged: (v) => onNormalizeAudioChanged(v),
           ),
         ],
+        SwitchListTile(
+          title: Text(t.convertClearCache),
+          value: clearCache,
+          onChanged: onClearCacheChanged,
+        ),
+        SwitchListTile(
+          title: Text(t.convertForceReprocess),
+          value: forceReprocess,
+          onChanged: onForceReprocessChanged,
+        ),
         const SizedBox(height: 8),
         SilenceTrimField(
           key: const ValueKey('convert-silence-trim'),

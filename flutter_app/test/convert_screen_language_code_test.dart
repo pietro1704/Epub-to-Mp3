@@ -36,7 +36,11 @@ void main() {
     );
     await tester.ensureVisible(field);
     await tester.enterText(field, 'fr');
-    await tester.ensureVisible(find.text('Start conversion'));
+    await tester.scrollUntilVisible(
+      find.text('Start conversion'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start conversion'));
     await tester.pumpAndSettle();

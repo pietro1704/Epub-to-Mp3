@@ -317,6 +317,8 @@
   "convertOptionsManagedLocally": "As opções de capa e de processamento de áudio são definidas pelo conversor local.",
   "convertIncludeCover": "Incluir capa",
   "convertNormalizeAudio": "Normalizar áudio",
+  "convertClearCache": "Limpar cache antes da execução",
+  "convertForceReprocess": "Forçar reprocessamento",
   "convertStart": "Iniciar conversão",
   "convertHistory": "Histórico",
   "convertAddToQueue": "Adicionar à fila",

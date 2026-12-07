@@ -8,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // Linux run 2026-11-25: in Portuguese the Converter tab still showed English labels.
 void main() {
-  testWidgets('the Converter screen is fully translated in Portuguese', (tester) async {
+  testWidgets('the Converter screen is fully translated in Portuguese', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await tester.binding.setSurfaceSize(const Size(500, 1400));
@@ -37,6 +39,8 @@ void main() {
       'Cover and audio processing options are managed by the local converter.',
       'Include cover',
       'Normalize audio',
+      'Clear cache before run',
+      'Force reprocess',
       'Portuguese',
       'English',
       'Spanish',

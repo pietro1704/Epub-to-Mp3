@@ -222,11 +222,18 @@ class TtsPreferences {
       orElse: () => SilenceTrim.off,
     ),
   );
-  String optionsJson({String? modelsRoot, String? language}) => jsonEncode({
+  String optionsJson({
+    String? modelsRoot,
+    String? language,
+    bool clearCache = false,
+    bool forceReprocess = false,
+  }) => jsonEncode({
     if (primary.session != null || secondary?.session != null)
       'contract_version': 2,
     'tts_preferences': toJson(includeManualModel: false),
     'models_root': ?modelsRoot,
     'language': ?language,
+    if (clearCache) 'clear_cache': true,
+    if (forceReprocess) 'force_reprocess': true,
   });
 }

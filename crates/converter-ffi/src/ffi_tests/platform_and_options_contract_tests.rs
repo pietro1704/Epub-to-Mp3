@@ -266,3 +266,18 @@ fn piper_requires_an_installed_model_and_voice_config() {
 fn fixture() -> tempfile::NamedTempFile {
     fixture_chapters(1)
 }
+
+#[test]
+fn conversion_options_carry_the_cache_flags_into_execution_options() {
+    let none: EmbeddedConversionOptionsV1 = serde_json::from_str("{}").unwrap();
+    assert_eq!(
+        none.execution_options(),
+        converter_core::worker::ExecutionOptions::default(),
+        "absent flags keep cache reuse"
+    );
+    let flagged: EmbeddedConversionOptionsV1 =
+        serde_json::from_str(r#"{"clear_cache":true,"force_reprocess":true}"#).unwrap();
+    let execution = flagged.execution_options();
+    assert!(execution.clear_cache && execution.force_reprocess);
+    assert!(!execution.archive, "embedded jobs never archive");
+}
