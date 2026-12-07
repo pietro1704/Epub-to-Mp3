@@ -65,18 +65,6 @@ final class PlaybackStreamAdmission {
             })
     }
 
-    func enqueue(data: Data, identity: SegmentBacklog.Identity, sentenceID: String?) {
-        guard prepare(data: data, identity: identity) else { return }
-        let file: URL
-        do {
-            file = try persistence.writeSynchronously(data, identity: identity)
-        } catch {
-            actions.failed(.segmentWriteFailed)
-            return
-        }
-        accept(file, identity: identity, sentenceID: sentenceID)
-    }
-
     private func prepare(data: Data, identity: SegmentBacklog.Identity) -> Bool {
         actions.prepare()
         switch segments.prepare(data: data, identity: identity, hasPlayer: queue.player != nil) {

@@ -42,7 +42,7 @@ extension AudioPlayerPendingSeekTests {
             player.startFromReaderPage(1, sentenceOffsetRatio: 0.5)
             XCTAssertEqual(player.pendingNavigation?.chapterIndex, 1)
             let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.last?.downloadUrl)))
-            player.enqueueSegment(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
             player.updateSnapshot(snapshot(true))
             try await self.waitForNavigation(player)
             XCTAssertEqual(player.currentChapterIndex, 1)

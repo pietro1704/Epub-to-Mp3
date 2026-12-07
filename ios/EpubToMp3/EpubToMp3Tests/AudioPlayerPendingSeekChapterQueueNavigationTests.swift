@@ -39,7 +39,7 @@ extension AudioPlayerPendingSeekTests {
             try await Task.sleep(nanoseconds: 1_000_000_000)
             XCTAssertTrue(player.isSeeking, "The destination has no audio yet")
             let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.last?.downloadUrl)))
-            player.enqueueSegment(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
             try await self.waitForNavigation(player)
             XCTAssertEqual(player.currentChapterIndex, 1)
             XCTAssertTrue(player.isPlaying)
@@ -57,7 +57,7 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertTrue(player.isSeeking)
             player.pause()
             let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.last?.downloadUrl)))
-            player.enqueueSegment(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: try Data(contentsOf: url), chapterIndex: 1, segmentIndex: 0)
             try await self.waitForNavigation(player)
             XCTAssertEqual(player.currentChapterIndex, 1)
             XCTAssertFalse(player.isPlaying)
@@ -226,7 +226,8 @@ extension AudioPlayerPendingSeekTests {
 
     @MainActor
     func testPromotingStreamedChapterReleasesWaitingProducerCapacity() async throws {
-        try await withPlayingFixture(streaming: true, streamSegmentCount: 60) { player, _ in
+        let segmentsBeforeTarget = PlaybackQueueSession.maximumAhead + SegmentBacklog.maximumDeferredSegmentCount - 1
+        try await withPlayingFixture(streaming: true, streamSegmentCount: segmentsBeforeTarget) { player, _ in
             player.pause()
             var producerStarted = false
             var capacityResult: Bool?

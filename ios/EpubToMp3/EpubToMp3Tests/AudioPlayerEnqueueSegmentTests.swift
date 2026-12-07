@@ -39,11 +39,11 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         defer { release.signal(); player.stop() }
         let bytes = fakeMP3()
         let first = Task { @MainActor in
-            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
         }
         await fulfillment(of: [started], timeout: 2)
         let second = Task { @MainActor in
-            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 1)
+            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 1)
         }
         await Task.yield()
         XCTAssertFalse(player.firstSegmentReady, "Writing bytes alone must not publish an unfinished request.")
@@ -69,7 +69,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         let player = AudioPlayer()
         defer { player.stop() }
         for segment in 0..<18 {
-            player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: segment)
+            _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: segment)
         }
         let queue = try XCTUnwrap(player.services.queue.player)
         let buffered = player.services.segments.deferredCount
@@ -102,7 +102,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         defer { release.signal(); player.stop() }
         let bytes = fakeMP3()
         let old = Task { @MainActor in
-            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
         }
         await fulfillment(of: [started], timeout: 2)
         let directory = try XCTUnwrap(player.services.persistence.directory)
@@ -158,10 +158,10 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         let bytes = fakeMP3()
         let total = PlaybackQueueSession.maximumAhead + SegmentBacklog.maximumDeferredSegmentCount
         for segment in 0..<total {
-            player.enqueueSegment(data: bytes, chapterIndex: 0, segmentIndex: segment)
+            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: segment)
         }
         let operation = Task { @MainActor in
-            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: total)
+            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: total)
         }
         for _ in 0..<100 {
             if player.services.segments.capacityWaiterCount == 1 { break }
@@ -189,10 +189,10 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// segment only flips the "ready" latches so the Play button
     /// enables in the UI.
     @MainActor
-    func testThreeSegmentsEnqueuedItemCount() {
+    func testThreeSegmentsEnqueuedItemCount() async {
         let player = AudioPlayer()
         for i in 0..<3 {
-            player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: i)
+            _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: i)
         }
         XCTAssertFalse(player.isPlaying,
             "First segment must not auto-start playback — that would " +
@@ -205,15 +205,15 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
 
     /// Segments from different chapters are all accepted without crashing.
     @MainActor
-    func testMultiChapterSegmentsAccepted() {
+    func testMultiChapterSegmentsAccepted() async {
         let player = AudioPlayer()
         // Chapter 0, segment 0 — creates the queue.
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         // Chapter 0, additional segments.
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 1)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 1)
         // Chapter 1 segments appended to the same queue (pre-buffered gapless).
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0)
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 1)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 1)
 
         XCTAssertTrue(player.firstSegmentReady)
         // Per the no-auto-play rule, the queue is paused until the
@@ -224,9 +224,9 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     // MARK: - firstSegmentReady is a session latch
 
     @MainActor
-    func testFirstSegmentReadyLatchSurvivesClearConversionState() {
+    func testFirstSegmentReadyLatchSurvivesClearConversionState() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertTrue(player.firstSegmentReady)
 
         // `clearConversionState` is gated on `!isPlaying && player ==
@@ -247,13 +247,13 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// The MiniPlayerBar spinner must disappear as soon as the first
     /// segment lands — regardless of whether isConverting is still true.
     @MainActor
-    func testIsLoadingDropsAfterFirstSegment() {
+    func testIsLoadingDropsAfterFirstSegment() async {
         let player = AudioPlayer()
         player.isConverting = true
         XCTAssertTrue(player.isLoading,
             "isLoading must be true when isConverting && !firstChapterReady")
 
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
 
         XCTAssertFalse(player.isLoading,
             "isLoading must drop to false once firstChapterReady becomes true")
@@ -269,7 +269,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// that runaway and re-rendered ~60×/s (device log: 86 ReaderView.init on
     /// a stationary chapter). A paused player MUST keep its cursor put.
     @MainActor
-    func testBackgroundEnqueueDoesNotMoveCursorWhilePaused() {
+    func testBackgroundEnqueueDoesNotMoveCursorWhilePaused() async {
         let player = AudioPlayer()
         XCTAssertFalse(player.isPlaying)
         XCTAssertEqual(player.currentChapterIndex, 0)
@@ -277,7 +277,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         // Simulate whole-book background synthesis: segments for many
         // chapters, out of and in order, all while paused.
         for ch in [0, 1, 2, 5, 9, 20, 47] {
-            player.enqueueSegment(data: fakeMP3(), chapterIndex: ch, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: ch, segmentIndex: 0)
             XCTAssertFalse(player.isPlaying,
                 "enqueue must never auto-start playback")
             XCTAssertEqual(player.currentChapterIndex, 0,
@@ -289,12 +289,12 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// Buffered chapters must not pull the reader/Now Playing cursor ahead of
     /// the item AVQueuePlayer is actually playing.
     @MainActor
-    func testBufferingAheadWhilePlayingDoesNotMoveCurrentChapter() {
+    func testBufferingAheadWhilePlayingDoesNotMoveCurrentChapter() async {
         let player = AudioPlayer()
         player.playbackPlayingChanged(true)
 
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0)
 
         XCTAssertEqual(player.currentChapterIndex, 0,
             "Buffer-ahead enqueue must not claim chapter 1 before its item becomes current")
@@ -304,20 +304,20 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// but they must not replace the active chapter's sentence timing state
     /// before AVQueuePlayer advances to that chapter.
     @MainActor
-    func testBufferingAheadPreservesActiveSegmentTimingChapter() {
+    func testBufferingAheadPreservesActiveSegmentTimingChapter() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
 
         XCTAssertEqual(player.services.segments.chapterIndex, 0)
         XCTAssertEqual(player.activeChapterSegmentCount(), 1)
     }
 
     @MainActor
-    func testSegmentsWithoutSentenceIDsPreserveTimingAlignment() {
+    func testSegmentsWithoutSentenceIDsPreserveTimingAlignment() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 1, sentenceId: "ch0-s1")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 1, sentenceId: "ch0-s1")
 
         XCTAssertEqual(
             player.activeChapterSegmentCount(),
@@ -327,10 +327,10 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     }
 
     @MainActor
-    func testActivatingNewChapterDiscardsPlayedChapterSentenceMetadata() {
+    func testActivatingNewChapterDiscardsPlayedChapterSentenceMetadata() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
 
         player.activateFirstSegment(ofChapter: 1)
 
@@ -339,11 +339,11 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     }
 
     @MainActor
-    func testDelayedCompletionFromPreviousChapterDoesNotAdvanceNewChapterCursor() {
+    func testDelayedCompletionFromPreviousChapterDoesNotAdvanceNewChapterCursor() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 1, segmentIndex: 1, sentenceId: "ch1-s1")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "ch0-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "ch1-s0")
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 1, segmentIndex: 1, sentenceId: "ch1-s1")
 
         player.activateFirstSegment(ofChapter: 1)
         player.completeSegmentTiming(chapterIndex: 0)
@@ -369,11 +369,11 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     }
 
     @MainActor
-    func testTeardownClearsDeferredSegmentsBeforeDeletingSessionDirectory() {
+    func testTeardownClearsDeferredSegmentsBeforeDeletingSessionDirectory() async {
         let player = AudioPlayer()
 
         for segmentIndex in 0...5 {
-            player.enqueueSegment(
+            _ = await player.enqueueSegmentAsync(
                 data: fakeMP3(),
                 chapterIndex: 0,
                 segmentIndex: segmentIndex,
@@ -398,7 +398,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         let total = PlaybackQueueSession.maximumAhead
             + SegmentBacklog.maximumDeferredSegmentCount
         for segmentIndex in 0..<total {
-            player.enqueueSegment(
+            _ = await player.enqueueSegmentAsync(
                 data: fakeMP3(),
                 chapterIndex: 0,
                 segmentIndex: segmentIndex
@@ -435,7 +435,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         let total = PlaybackQueueSession.maximumAhead
             + SegmentBacklog.maximumDeferredSegmentCount
         for segmentIndex in 0..<total {
-            player.enqueueSegment(
+            _ = await player.enqueueSegmentAsync(
                 data: fakeMP3(),
                 chapterIndex: 0,
                 segmentIndex: segmentIndex
@@ -460,10 +460,10 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     // MARK: No crash on empty data
 
     @MainActor
-    func testEmptySegmentDataIsGracefullyIgnored() {
+    func testEmptySegmentDataIsGracefullyIgnored() async {
         let player = AudioPlayer()
         // Must not crash; firstSegmentReady stays false.
-        player.enqueueSegment(data: Data(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: Data(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertFalse(player.firstSegmentReady)
         XCTAssertFalse(player.isPlaying)
     }
@@ -477,9 +477,9 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
     /// created by observing `firstSegmentReady` flipping back to true
     /// after `clearConversionState()` reset it.
     @MainActor
-    func testReenqueueAfterStopCreatesNewPlayer() {
+    func testReenqueueAfterStopCreatesNewPlayer() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertTrue(player.firstSegmentReady)
 
         player.stop()
@@ -491,7 +491,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         // Re-enqueue: a fresh player is created and the latch flips
         // back. (The queue stays paused — only an explicit user tap
         // on Play kicks off playback.)
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertTrue(player.firstSegmentReady,
             "A new AVQueuePlayer must be set up after stop+clearConversionState+enqueue")
     }

@@ -9,18 +9,18 @@ import AVFoundation
 /// while the audible chapter stays fully seekable.
 extension AudioPlayerStreamingTests {
     @MainActor
-    private func streamedPlayer(chapters: [Int: Int]) -> AudioPlayer {
+    private func streamedPlayer(chapters: [Int: Int]) async -> AudioPlayer {
         let player = AudioPlayer()
         for chapter in chapters.keys.sorted() {
             for segment in 0..<(chapters[chapter] ?? 0) {
-                player.enqueueSegment(data: fakeMP3(), chapterIndex: chapter, segmentIndex: segment)
+                _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: chapter, segmentIndex: segment)
             }
         }
         return player
     }
 
     @MainActor
-    private func waitForRemoval(of urls: [URL], timeout: TimeInterval = 5) async -> Bool {
+    func waitForRemoval(of urls: [URL], timeout: TimeInterval = 5) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if urls.allSatisfy({ !FileManager.default.fileExists(atPath: $0.path) }) { return true }
@@ -31,7 +31,7 @@ extension AudioPlayerStreamingTests {
 
     @MainActor
     func testPlayedChapterFilesAreReleasedWhileTheAudibleChapterStaysSeekable() async {
-        let player = streamedPlayer(chapters: [0: 2, 1: 2, 2: 1])
+        let player = await streamedPlayer(chapters: [0: 2, 1: 2, 2: 1])
         let segments = player.services.segments
         let chapterZero = (0..<2).compactMap { segments.files[.init(chapterIndex: 0, segmentIndex: $0)] }
         let chapterOne = (0..<2).compactMap { segments.files[.init(chapterIndex: 1, segmentIndex: $0)] }
@@ -66,7 +66,7 @@ extension AudioPlayerStreamingTests {
 
     @MainActor
     func testPlayedAVPlayerItemsAreNotRetainedAfterTheQueueAdvancesPastThem() async throws {
-        let player = streamedPlayer(chapters: [0: 4])
+        let player = await streamedPlayer(chapters: [0: 4])
         let queue = try XCTUnwrap(player.services.queue.player)
         var played: [WeakItem] = queue.items().prefix(3).map(WeakItem.init)
         XCTAssertEqual(played.count, 3)

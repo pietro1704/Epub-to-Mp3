@@ -6,7 +6,7 @@ import AVFoundation
 
 extension AudioPlayerDivergenceTests {
     /// Regression: in the embedded-runtime path, chapters arrive via
-    /// `enqueueSegment` and the snapshot carries no `downloadUrl`s,
+    /// `enqueueSegmentAsync` and the snapshot carries no `downloadUrl`s,
     /// so `playableChapters` is permanently empty. Pre-fix,
     /// `playTapDecision` returned `.offerStartChoice` (translation
     /// returned nil → fall-through to the divergence dialog); picking

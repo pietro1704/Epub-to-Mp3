@@ -42,7 +42,7 @@ extension AudioPlayer {
 
     /// Mounts a live, paused AVQueuePlayer carrying a synthesised MP3 with no
     /// snapshot-side `downloadUrl`, the state after an embedded-runtime
-    /// `enqueueSegment`.
+    /// `enqueueSegmentAsync`.
     func simulateSegmentMode() {
         let tmp = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("epub2mp3-test-\(UUID().uuidString).mp3")

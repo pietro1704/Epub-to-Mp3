@@ -10,7 +10,7 @@ final class PlaybackFailedItemRecoveryTests: XCTestCase {
     func testACorruptSegmentIsReportedAndDoesNotLeaveThePlayerClaimingPlayback() async throws {
         let player = AudioPlayer()
         defer { player.stop() }
-        player.enqueueSegment(data: Data(repeating: 0, count: 256), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: Data(repeating: 0, count: 256), chapterIndex: 0, segmentIndex: 0)
         for _ in 0..<100 where player.lastError == nil {
             try await Task.sleep(nanoseconds: 50_000_000)
         }

@@ -40,7 +40,7 @@ extension AudioPlayerPendingSeekTests {
                 navigationTarget: .approximateTime(0.5))
             player.restoreListeningSeek(request, jobID: request.jobID)
             let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.first?.downloadUrl)))
-            player.enqueueSegment(data: try Data(contentsOf: url), chapterIndex: 0, segmentIndex: 1)
+            _ = await player.enqueueSegmentAsync(data: try Data(contentsOf: url), chapterIndex: 0, segmentIndex: 1)
             try await self.waitForNavigation(player)
             XCTAssertEqual(player.services.segments.activeIdentity?.segmentIndex, 0)
             XCTAssertEqual(try XCTUnwrap(player.services.queue.player?.currentItem).currentTime().seconds, 0, accuracy: 0.1)
@@ -102,7 +102,7 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertNil(player.pendingListeningSeek(for: retired))
             let url = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.first?.downloadUrl)))
             let bytes = try Data(contentsOf: url)
-            for index in 1...2 { player.enqueueSegment(data: bytes, chapterIndex: 0, segmentIndex: index) }
+            for index in 1...2 { _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: index) }
             try await self.waitForNavigation(player)
             XCTAssertEqual(player.positionSeconds, 35, accuracy: 0.1)
             XCTAssertFalse(player.isPlaying)
