@@ -1,12 +1,12 @@
-// CONTRAST-AUDIT, area 7: library tiles with real covers. The status badge sits over the cover, so
-// its text and icon are measured against the pixels actually drawn, for light, dark, saturated and
-// mid-tone covers.
+// CONTRAST-AUDIT, area 7: library tiles with real covers and audio facts below
+// the cover. Exercise light, dark, saturated and mid-tone cover colors.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/design_system/app_theme.dart';
+import 'package:flutter_app/features/library/library_book_facts.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/screens/library_screen.dart';
@@ -36,7 +36,7 @@ void main() {
     for (final status in [LibraryStatus.offlineReady, LibraryStatus.caching]) {
       for (final brightness in Brightness.values) {
         testWidgets(
-          'tile with a ${cover.key} cover, ${status.name} (${brightness.name}): badge meets WCAG AA',
+          'tile with a ${cover.key} cover, ${status.name} (${brightness.name}): facts meet WCAG AA',
           (tester) async {
             final base64 = (await tester.runAsync(() => _cover(cover.value)))!;
             final book = BookEntity(
@@ -50,6 +50,15 @@ void main() {
               cachedOffline: status == LibraryStatus.offlineReady,
               lastJobId: status == LibraryStatus.caching ? 'job' : null,
             );
+            final facts = LibraryBookFacts(
+              format: 'EPUB',
+              isPdf: false,
+              audioState: status == LibraryStatus.offlineReady
+                  ? LibraryAudioState.complete
+                  : LibraryAudioState.partial,
+              audioDone: status == LibraryStatus.offlineReady ? 2 : 1,
+              audioTotal: 2,
+            );
             final key = GlobalKey();
             tester.view.physicalSize = const Size(300, 400);
             tester.view.devicePixelRatio = 1;
@@ -58,6 +67,7 @@ void main() {
               AuditHost(
                 boundaryKey: key,
                 child: MaterialApp(
+                  locale: const Locale('en'),
                   theme: AppTheme.forBrightness(brightness),
                   localizationsDelegates:
                       AppLocalizations.localizationsDelegates,
@@ -69,6 +79,7 @@ void main() {
                         height: 240,
                         child: LibraryBookTile(
                           book: book,
+                          facts: facts,
                           onTap: () {},
                           onLongPress: () {},
                         ),
@@ -85,6 +96,16 @@ void main() {
               ),
             );
             await tester.pump(const Duration(milliseconds: 300));
+            expect(find.text('Offline'), findsNothing);
+            expect(find.text('Caching'), findsNothing);
+            expect(
+              find.text(
+                status == LibraryStatus.offlineReady
+                    ? 'Complete audio'
+                    : 'Audio 1 of 2',
+              ),
+              findsOneWidget,
+            );
             final findings = await auditContrast(tester, key);
             final path = Platform.environment['CONTRAST_REPORT'];
             if (path != null) {

@@ -145,20 +145,7 @@ class LibraryBookTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ExcludeSemantics(child: _cover(cs)),
-                    if (book.status != LibraryStatus.textOnly)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: _StatusBadge(status: book.status),
-                      ),
-                  ],
-                ),
-              ),
+              Expanded(child: ExcludeSemantics(child: _cover(cs))),
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Column(
@@ -240,55 +227,6 @@ class LibraryBookTile extends StatelessWidget {
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-  final LibraryStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    // The pill is the surface colour over any cover: the stock green/orange measured 1.5-2.8:1
-    // on it. These keep the hue with at least 3:1 (icon); the label uses the text colour.
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (icon, label, color) = switch (status) {
-      LibraryStatus.offlineReady => (
-        Icons.check_circle,
-        t.offlineReady,
-        dark ? const Color(0xff81c784) : const Color(0xff2e7d32),
-      ),
-      LibraryStatus.caching => (
-        Icons.cloud_download,
-        t.cachingLabel,
-        dark ? const Color(0xffffb74d) : const Color(0xff9a4a00),
-      ),
-      LibraryStatus.textOnly => (Icons.book, '', Colors.transparent),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontWeight: FontWeight.w600,
-              fontSize: 10,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Format, size, progress, audio state and date, as small lines under the author.
 class _FactsLines extends StatelessWidget {
   const _FactsLines({required this.facts});
@@ -340,7 +278,11 @@ class _FactsLines extends StatelessWidget {
       [
         facts.format,
         ?size,
-        if (language != null) languageEndonym(language.split('-').first),
+        if (language != null && language.isNotEmpty)
+          libraryLanguageName(
+            language,
+            Localizations.localeOf(context).languageCode,
+          ),
       ].join(' · '),
       if (percent != null && count != null)
         facts.isPdf

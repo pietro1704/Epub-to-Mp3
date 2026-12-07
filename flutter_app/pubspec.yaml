@@ -24,6 +24,7 @@ dependencies:
   path_provider: ^2.1.6
   shared_preferences: ^2.5.6
   intl: ^0.20.3
+  common_locale_data: ^3.0.0
   convert: ^3.1.2
   crypto: ^3.0.8
   ffi: ^2.2.0
