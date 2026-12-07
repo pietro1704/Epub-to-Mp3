@@ -153,6 +153,23 @@ final class AudioPlayerLockScreenTests: XCTestCase {
             "Default playback rate must be set so speed overlay is calibrated")
     }
 
+    /// The lock screen derives elapsed and remaining time from the published
+    /// duration. Before the audio item reports one (streaming start, a chapter
+    /// still synthesizing) the dictionary must carry the best known chapter
+    /// length instead of 0, which blanks the remaining time.
+    @MainActor
+    func testNowPlayingDurationFallsBackToChapterMetadataBeforeAudioReportsOne() {
+        let player = AudioPlayer()
+        player.updateSnapshot(makeSnapshot())
+
+        XCTAssertEqual(player.durationSeconds, 0, "the clock has no measured duration yet")
+        let info = player.makeNowPlayingInfo()
+        XCTAssertEqual(info[MPMediaItemPropertyPlaybackDuration] as? Double, 120,
+            "Duration must come from the chapter metadata until the audio item measures it")
+        XCTAssertEqual(info[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double, 0,
+            "Elapsed time must be published from the first frame")
+    }
+
     /// When `coverArtData` holds valid image bytes, the Now Playing
     /// dict must carry `MPMediaItemPropertyArtwork`.
     @MainActor
