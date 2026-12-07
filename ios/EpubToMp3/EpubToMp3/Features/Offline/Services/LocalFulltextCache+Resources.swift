@@ -103,11 +103,17 @@ extension LocalFulltextCache {
 
     /// Approximate decoded size of a payload: the cost the warm cache charges for it.
     static func memoryCost(of payload: EbookFulltext) -> Int {
-        payload.chapters.reduce(0) { total, chapter in
-            total + chapter.text.utf8.count + (chapter.speechText?.utf8.count ?? 0)
-                + (chapter.html?.utf8.count ?? 0) + (chapter.css?.utf8.count ?? 0)
-                + (chapter.resources ?? []).reduce(0) { $0 + ($1.dataBase64?.utf8.count ?? 0) }
+        var total = 0
+        for chapter in payload.chapters {
+            total += chapter.text.utf8.count
+            total += chapter.speechText?.utf8.count ?? 0
+            total += chapter.html?.utf8.count ?? 0
+            total += chapter.css?.utf8.count ?? 0
+            for resource in chapter.resources ?? [] {
+                total += resource.dataBase64?.utf8.count ?? 0
+            }
         }
+        return total
     }
 }
 
