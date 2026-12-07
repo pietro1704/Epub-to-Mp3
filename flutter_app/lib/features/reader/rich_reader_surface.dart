@@ -124,6 +124,11 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   Widget? _document;
   Object? _textGeometry;
   int? _restoreSource;
+
+  /// The restored position and the offset it was shown at, until the reader moves.
+  /// A picture above it that decodes later pushes the text down; the next measurement
+  /// shows the restored position again instead of saving the earlier text.
+  (int, double)? _settlingRestore;
   double _height = 0;
   static const _verticalPadding = 16.0;
   bool _measurementPending = false;
@@ -278,6 +283,17 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
 
   void _positionChanged() {
     if (!mounted) return;
+    final settling = _settlingRestore;
+    if (settling != null && (_offset - settling.$2).abs() > 0.5) {
+      _settlingRestore = null;
+    }
+    if (_geometry?.detached ?? false) {
+      // A stale measurement reports no position (or the wrong one); measure again,
+      // which reports the visible offset itself.
+      _measure();
+      setState(() {});
+      return;
+    }
     final utf16 = _geometry?.sourceOffsetAt(_offset);
     final scalar = utf16 == null
         ? null
@@ -303,8 +319,14 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
           widget.chapter.text,
         ),
       );
-      final restore = _restoreSource;
+      final settling = _settlingRestore;
+      final restore =
+          _restoreSource ??
+          (settling != null && (_offset - settling.$2).abs() <= 0.5
+              ? settling.$1
+              : null);
       _restoreSource = null;
+      _settlingRestore = null;
       if (restore != null && _scroll.hasClients) {
         final box = _geometry!
             .boxesFor(TextRange(start: restore, end: restore + 1))
@@ -317,6 +339,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                 )
               : box.top;
           _scroll.jumpTo(target.clamp(0, _scroll.position.maxScrollExtent));
+          _settlingRestore = (restore, _offset);
         }
       }
       // Blank space above a picture is not a page: the first one starts at it.

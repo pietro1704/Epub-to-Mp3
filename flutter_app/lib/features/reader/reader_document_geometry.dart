@@ -215,6 +215,10 @@ class ReaderDocumentGeometry {
 
   static const _anchorLength = 48;
 
+  /// Whether the text was laid out again since the measurement (flutter_html rebuilds
+  /// its paragraphs when, say, an image above them decodes): the boxes are gone.
+  bool get detached => paragraphs.any((paragraph) => !paragraph.render.attached);
+
   int? sourceOffsetAt(double top) {
     for (final paragraph in paragraphs) {
       if (!paragraph.render.attached || !paragraph.render.hasSize) continue;
