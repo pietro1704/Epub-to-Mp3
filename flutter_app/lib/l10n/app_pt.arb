@@ -274,6 +274,8 @@
   "modelsVoiceForEachLanguage": "Voz de cada idioma",
   "modelsAllLanguages": "Todos os idiomas",
   "modelsNeedsVoice": "Um livro da sua biblioteca precisa de uma voz para este idioma",
+  "modelsRootNoVoice": "Nenhuma voz instalada",
+  "modelsRootSystem": "Sistema",
   "modelLicenceUnknown": "Licença desconhecida",
   "modelLicencePartial": "Licença do conjunto de dados {licence} (evidência parcial)",
   "@modelLicencePartial": {"placeholders": {"licence": {"type": "String"}}},

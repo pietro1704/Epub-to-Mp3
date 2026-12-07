@@ -75,6 +75,45 @@ class _ModelsConverter extends UnavailableEmbeddedConverter {
   @override
   Future<String> ttsModels() async => _catalog();
 
+  /// Stands in for Rust's resolver (`converter_tts_resolve_language_model_json_v1`, covered by
+  /// desktop_language_model_ffi_integration_test): the language's choice, else an installed
+  /// model of it, else the system voice when allowed, else nothing.
+  @override
+  Future<LanguageModelResolution> resolveLanguageModel(
+    LanguageModelRequest request,
+  ) async {
+    final base = LanguageModelChoices.baseLanguage(request.bookLanguage);
+    final choice = request.perLanguageChoices[base];
+    if (choice != null) {
+      return LanguageModelResolution(
+        bookLanguage: base,
+        status: LanguageModelStatus.selected,
+        selection: choice,
+        source: 'per_language_choice',
+      );
+    }
+    for (final id in request.installedModelIds) {
+      if (LanguageModelChoices.baseLanguage(id.split('-').first.replaceAll('_', '-')) == base) {
+        return LanguageModelResolution(
+          bookLanguage: base,
+          status: LanguageModelStatus.selected,
+          selection: TtsSelection(engine: 'piper', modelId: id),
+          source: 'automatic',
+        );
+      }
+    }
+    if (request.allowAutomaticSystemVoiceFallback &&
+        request.systemVoices.any((v) => LanguageModelChoices.baseLanguage(v) == base)) {
+      return LanguageModelResolution(
+        bookLanguage: base,
+        status: LanguageModelStatus.systemFallback,
+        selection: TtsSelection.system,
+        source: 'system_fallback',
+      );
+    }
+    return LanguageModelResolution(bookLanguage: base, status: LanguageModelStatus.missingModel);
+  }
+
   @override
   Future<String?> ttsModelMetadata({
     required String modelId,
@@ -110,6 +149,7 @@ Future<(_ModelsConverter, SharedPreferences)> _pump(
   WidgetTester tester, {
   _ModelsConverter? converter,
   Map<String, Object> prefsData = const {},
+  List<String> systemVoices = const [],
 }) async {
   SharedPreferences.setMockInitialValues(prefsData);
   final prefs = await SharedPreferences.getInstance();
@@ -130,7 +170,7 @@ Future<(_ModelsConverter, SharedPreferences)> _pump(
         sharedPrefsProvider.overrideWithValue(prefs),
         embeddedConverterProvider.overrideWithValue(fake),
         ttsModelRootProvider.overrideWith((_) => '/fixture-models'),
-        systemVoiceLanguagesProvider.overrideWith((_) async => const <String>[]),
+        systemVoiceLanguagesProvider.overrideWith((_) async => systemVoices),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -425,7 +465,7 @@ void main() {
     // Portuguese has an installed model: it has a row with the voice that will play it.
     final row = find.byKey(const ValueKey('models-language-pt'));
     expect(row, findsOneWidget);
-    expect(find.descendant(of: row, matching: find.textContaining('Automatic · pt_BR-faber-medium')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('pt_BR-faber-medium')), findsOneWidget);
     expect(find.text('Voice for each language'), findsOneWidget);
     await tester.tap(row);
     await _settle(tester);
@@ -436,6 +476,27 @@ void main() {
     expect(find.text('System'), findsNothing, reason: 'this platform has no system voice for Portuguese');
     expect(find.textContaining('MB'), findsWidgets, reason: 'the size is a subtitle of each model');
   });
+
+testWidgets('each language row shows the voice Rust resolves for it, as on the iPhone', (tester) async {
+  // ModelsByLanguageModel.rootDetail: the selected voice, "System" for the system fallback,
+  // "No voice installed" when nothing reads the language.
+  String detail(String language) {
+    final tile = tester.widget<ListTile>(find.byKey(ValueKey('models-language-$language')));
+    return (tile.subtitle! as Text).data!;
+  }
+
+  await _pump(tester, systemVoices: const ['en-US']);
+  await tester.pageBack();
+  await _settle(tester);
+  expect(detail('pt'), 'pt_BR-faber-medium');
+  expect(detail('en'), 'System');
+
+  await tester.pumpWidget(const SizedBox());
+  await _pump(tester);
+  await tester.pageBack();
+  await _settle(tester);
+  expect(detail('en'), 'No voice installed');
+});
 
 testWidgets('the root follows the iPhone order: fallbacks, all languages, then the voice for each language', (tester) async {
   await _pump(tester);

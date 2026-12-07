@@ -279,6 +279,8 @@
   "modelsVoiceForEachLanguage": "Voice for each language",
   "modelsAllLanguages": "All languages",
   "modelsNeedsVoice": "A book in your library needs a voice for this language",
+  "modelsRootNoVoice": "No voice installed",
+  "modelsRootSystem": "System",
   "modelLicenceUnknown": "Licence unknown",
   "modelLicencePartial": "Dataset licence {licence} (partial evidence)",
   "@modelLicencePartial": {"placeholders": {"licence": {"type": "String"}}},
