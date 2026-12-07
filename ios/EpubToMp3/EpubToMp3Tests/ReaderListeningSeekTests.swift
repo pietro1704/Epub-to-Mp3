@@ -312,7 +312,7 @@ final class ReaderListeningSeekTests: XCTestCase {
         defer { fixture.finish() }
         fixture.start(ratio: 0.7)
         try await fixture.waitUntil { fixture.jobs.count == 1 && fixture.player.snapshot != nil }
-        fixture.player.enqueueSegment(data: LegacyAudioImportFixture.audio, chapterIndex: 0, segmentIndex: 0)
+        _ = await fixture.player.enqueueSegmentAsync(data: LegacyAudioImportFixture.audio, chapterIndex: 0, segmentIndex: 0)
         fixture.player.pause()
         try await fixture.waitUntil { abs(fixture.player.positionSeconds - 420) < 1 }
 

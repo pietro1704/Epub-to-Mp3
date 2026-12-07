@@ -75,7 +75,7 @@ final class AudioPlayerRetentionTests: XCTestCase {
     func testEveryAudibleStreamedChapterGetsDurableRetentionWithoutAnotherPlayRequest() async throws {
         try await withFixture { player, _, artifactRoot, bookID, _, audio in
             for index in 0...1 {
-                player.enqueueSegment(data: audio[index], chapterIndex: index, segmentIndex: 0)
+                _ = await player.enqueueSegmentAsync(data: audio[index], chapterIndex: index, segmentIndex: 0)
             }
             try await Task.sleep(nanoseconds: 300_000_000)
             XCTAssertFalse(player.isPlaying)
@@ -127,7 +127,7 @@ final class AudioPlayerRetentionTests: XCTestCase {
             player.resume()
             // No suspension between enqueue and pause: the periodic MainActor
             // callback cannot report rendered output before the pause intent.
-            player.enqueueSegment(data: audio[0], chapterIndex: 0, segmentIndex: 0)
+            _ = await player.enqueueSegmentAsync(data: audio[0], chapterIndex: 0, segmentIndex: 0)
             player.pause()
             XCTAssertFalse(player.isPlaying)
             XCTAssertEqual(player.positionSeconds, 0)

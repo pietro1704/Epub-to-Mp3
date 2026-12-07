@@ -419,13 +419,6 @@ final class AudioPlayer: ObservableObject {
         services.transport.skip(by: deltaSeconds)
     }
 
-    func enqueueRemoteSegment(
-        data: Data, jobID: String, generation: UUID, chapterIndex: Int, segmentIndex: Int
-    ) {
-        guard generation == remoteSegmentGeneration, snapshot?.jobId == jobID else { return }
-        enqueueSegment(data: data, chapterIndex: chapterIndex, segmentIndex: segmentIndex)
-    }
-
     /// Production callers await this acknowledgement before downloading more
     /// bytes. A stale completion must never attach audio to another session.
     func enqueueRemoteSegmentAsync(
@@ -443,13 +436,6 @@ final class AudioPlayer: ObservableObject {
             identity: .init(chapterIndex: chapterIndex, segmentIndex: segmentIndex),
             generation: remotePlaybackGeneration, sentenceID: sentenceId,
             maximumDeferredSegments: maximumDeferredSegments)
-    }
-
-    func enqueueSegment(
-        data: Data, chapterIndex: Int, segmentIndex: Int, sentenceId: String? = nil
-    ) {
-        services.stream.enqueue(data: data, identity: .init(chapterIndex: chapterIndex, segmentIndex: segmentIndex),
-                                sentenceID: sentenceId)
     }
 
     func activateQueue(_ queue: AVQueuePlayer) {

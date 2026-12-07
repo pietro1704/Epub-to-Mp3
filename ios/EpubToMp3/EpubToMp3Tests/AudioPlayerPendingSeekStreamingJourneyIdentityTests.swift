@@ -20,8 +20,9 @@ extension AudioPlayerPendingSeekTests {
             let existingIDs = Set(try self.exportedJourneys().map(\.id))
             player.resume()
             let source = try XCTUnwrap(URL(string: try XCTUnwrap(snapshot(true).playableChapters.first?.downloadUrl)))
-            player.enqueueRemoteSegment(data: try Data(contentsOf: source), jobID: initial.jobId,
+            let accepted = await player.enqueueRemoteSegmentAsync(data: try Data(contentsOf: source), jobID: initial.jobId,
                 generation: generation, chapterIndex: 13, segmentIndex: 7)
+            XCTAssertTrue(accepted)
             for _ in 0..<120 {
                 let audible = try self.exportedJourneys().contains {
                     !existingIDs.contains($0.id) && $0.kind == .progressivePlayback
@@ -51,15 +52,17 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertTrue(player.beginRemoteStreaming(snapshot: snapshot(false),
                 backendBaseURL: try XCTUnwrap(URL(string: "https://stream-generation.invalid"))))
             XCTAssertNotEqual(player.remotePlaybackGeneration, oldGeneration)
-            player.enqueueRemoteSegment(data: bytes, jobID: snapshot(false).jobId, generation: oldGeneration,
+            let oldAccepted = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: snapshot(false).jobId, generation: oldGeneration,
                 chapterIndex: 1, segmentIndex: 0)
+            XCTAssertFalse(oldAccepted)
             XCTAssertEqual(player.services.segments.files.count, 0)
             XCTAssertNil(player.services.queue.player?.currentItem)
             let cancelled = try XCTUnwrap(exportedJourneys().first { $0.id == pendingID })
             XCTAssertTrue(cancelled.records.contains { $0.transition == .cancelled })
             let currentGeneration = player.remotePlaybackGeneration
-            player.enqueueRemoteSegment(data: bytes, jobID: snapshot(false).jobId, generation: currentGeneration,
+            let newAccepted = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: snapshot(false).jobId, generation: currentGeneration,
                 chapterIndex: 0, segmentIndex: 0)
+            XCTAssertTrue(newAccepted)
             XCTAssertEqual(player.services.segments.files.count, 1,
                            "A fresh binding must still accept audio.")
             player.updateSnapshot(snapshot(false))
@@ -78,7 +81,7 @@ extension AudioPlayerPendingSeekTests {
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
             let bytes = try Data(contentsOf: XCTUnwrap(player.services.segments.files[.init(chapterIndex: 0, segmentIndex: 0)]))
-            player.enqueueRemoteSegment(data: bytes, jobID: snapshot(false).jobId,
+            _ = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: snapshot(false).jobId,
                 generation: player.remotePlaybackGeneration, chapterIndex: 1, segmentIndex: 0)
             let cancelled = try XCTUnwrap(exportedJourneys().first { $0.id == pendingID })
             XCTAssertTrue(cancelled.records.contains { $0.transition == .cancelled })
@@ -99,8 +102,9 @@ extension AudioPlayerPendingSeekTests {
             player.updateSnapshot(snapshot(true))
             XCTAssertNotEqual(player.remotePlaybackGeneration, beforeSnapshot)
             let replacement = try XCTUnwrap(player.services.queue.player?.currentItem)
-            player.enqueueRemoteSegment(data: bytes, jobID: snapshot(true).jobId,
+            let accepted = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: snapshot(true).jobId,
                 generation: player.remotePlaybackGeneration, chapterIndex: 0, segmentIndex: 0)
+            XCTAssertFalse(accepted)
             XCTAssertTrue(player.services.queue.player?.currentItem === replacement)
             XCTAssertEqual(player.services.segments.files.count, 0,
                            "Reopening a remote screen must not append streamed bytes to a full-file player.")
@@ -114,8 +118,9 @@ extension AudioPlayerPendingSeekTests {
             let bytes = try Data(contentsOf: XCTUnwrap(player.services.segments.files[.init(chapterIndex: 0, segmentIndex: 0)]))
             player.play(snapshot: snapshot(true), startingAt: 1)
             let replacement = try XCTUnwrap(player.services.queue.player?.currentItem)
-            player.enqueueRemoteSegment(data: bytes, jobID: snapshot(true).jobId, generation: oldGeneration,
+            let accepted = await player.enqueueRemoteSegmentAsync(data: bytes, jobID: snapshot(true).jobId, generation: oldGeneration,
                 chapterIndex: 0, segmentIndex: 0)
+            XCTAssertFalse(accepted)
             XCTAssertTrue(player.services.queue.player?.currentItem === replacement)
             XCTAssertEqual(player.services.segments.files.count, 0)
             let existing = Set(try exportedJourneys().map(\.id))

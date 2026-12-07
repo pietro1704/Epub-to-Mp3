@@ -623,6 +623,11 @@ jobs:
             -only-testing:EpubToMp3Tests/MacModelInstallationResponsivenessTests
             -only-testing:EpubToMp3Tests/MacSpeechModelProductActionsTests
             -only-testing:EpubToMp3Tests/AudioPlayerDivergenceTests
+            -only-testing:EpubToMp3Tests/AudioPlayerDurationTests
+            -only-testing:EpubToMp3Tests/AudioPlayerEnqueueSegmentTests
+            -only-testing:EpubToMp3Tests/AudioPlayerRetentionTests
+            -only-testing:EpubToMp3Tests/AudioPlayerStreamingTests
+            -only-testing:EpubToMp3Tests/PlaybackFailedItemRecoveryTests
             -only-testing:EpubToMp3Tests/MacScrollableStackWindowTests
             -only-testing:EpubToMp3Tests/LibraryLegacySecurityScopeTests
             -only-testing:EpubToMp3Tests/MacAppKitRootControllerTests

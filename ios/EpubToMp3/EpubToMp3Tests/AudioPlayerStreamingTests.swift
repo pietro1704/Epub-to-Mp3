@@ -4,7 +4,7 @@ import AVFoundation
 @testable import EpubToMp3
 
 /// Tests for the segment-streaming additions to `AudioPlayer`:
-/// `enqueueSegment(data:chapterIndex:segmentIndex:)`, `firstSegmentReady`,
+/// `enqueueSegmentAsync(data:chapterIndex:segmentIndex:)`, `firstSegmentReady`,
 /// and the interaction with `firstChapterReady` / `clearConversionState()`.
 ///
 /// No real audio session or Edge-TTS calls are made — we feed synthetic

@@ -23,7 +23,7 @@ final class PlaybackConversionReadiness: ObservableObject {
     /// after they have appeared.
     @Published private(set) var firstChapterReady: Bool = false
     /// Becomes `true` as soon as the *first audio segment* of the
-    /// current chapter has been enqueued via `enqueueSegment(data:…)`.
+    /// current chapter has been enqueued by the streaming producer.
     /// This fires earlier than `firstChapterReady` (which waits for the
     /// whole chapter MP3) — typically within 500 ms of synthesis start —
     /// satisfying the HIG < 3 s time-to-first-byte requirement.

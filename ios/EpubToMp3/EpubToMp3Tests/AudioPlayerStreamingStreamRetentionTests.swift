@@ -6,12 +6,12 @@ import AVFoundation
 
 extension AudioPlayerStreamingTests {
     @MainActor
-    func testDeferredSegmentsRemainRetainedPastAdvisoryHighWaterMark() {
+    func testDeferredSegmentsRemainRetainedPastAdvisoryHighWaterMark() async {
         let player = AudioPlayer()
         let total = SegmentBacklog.advisoryHighWaterMark + 4
 
         for segmentIndex in 0..<total {
-            player.enqueueSegment(
+            _ = await player.enqueueSegmentAsync(
                 data: fakeMP3(),
                 chapterIndex: 0,
                 segmentIndex: segmentIndex
@@ -27,12 +27,12 @@ extension AudioPlayerStreamingTests {
     }
 
     @MainActor
-    func testBufferedLaterChapterDoesNotOverwriteAudibleSegmentState() {
+    func testBufferedLaterChapterDoesNotOverwriteAudibleSegmentState() async {
         let player = AudioPlayer()
-        player.enqueueSegment(
+        _ = await player.enqueueSegmentAsync(
             data: fakeMP3(), chapterIndex: 0, segmentIndex: 0, sentenceId: "chapter-0"
         )
-        player.enqueueSegment(
+        _ = await player.enqueueSegmentAsync(
             data: fakeMP3(), chapterIndex: 1, segmentIndex: 0, sentenceId: "chapter-1"
         )
 
@@ -52,9 +52,9 @@ extension AudioPlayerStreamingTests {
     }
 
     @MainActor
-    func testSameSegmentIdentityUsesDifferentTempFileInNewStreamSession() {
+    func testSameSegmentIdentityUsesDifferentTempFileInNewStreamSession() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         let firstURL = player.services.segments.files[.init(chapterIndex: 0, segmentIndex: 0)]
         XCTAssertNotNil(firstURL)
         XCTAssertEqual(
@@ -64,7 +64,7 @@ extension AudioPlayerStreamingTests {
         )
 
         player.prepareSegmentRestart()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         let secondURL = player.services.segments.files[.init(chapterIndex: 0, segmentIndex: 0)]
 
         XCTAssertNotNil(secondURL)
@@ -73,32 +73,32 @@ extension AudioPlayerStreamingTests {
     }
 
     @MainActor
-    func testSessionTeardownIsTheOnlyDeferredSegmentDiscardPoint() {
+    func testSessionTeardownIsTheOnlyDeferredSegmentDiscardPoint() async throws {
         let player = AudioPlayer()
         for segmentIndex in 0..<(SegmentBacklog.advisoryHighWaterMark + 1) {
-            player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: segmentIndex)
+            _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: segmentIndex)
         }
-        let deferredURL = player.services.segments.files[.init(
+        let deferredURL = try XCTUnwrap(player.services.segments.files[.init(
             chapterIndex: 0,
             segmentIndex: SegmentBacklog.advisoryHighWaterMark
-        )]
-        XCTAssertNotNil(deferredURL)
-        XCTAssertTrue(deferredURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
+        )])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: deferredURL.path))
 
         player.prepareSegmentRestart()
 
         XCTAssertEqual(player.services.segments.files.count, 0)
         XCTAssertEqual(player.services.segments.deferredCount, 0)
-        XCTAssertFalse(deferredURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? true,
+        let removed = await waitForRemoval(of: [deferredURL])
+        XCTAssertTrue(removed,
             "Session teardown releases deferred files only after their queue can no longer consume them")
     }
 
     /// Verifies that calling `play(snapshot:)` after segments were
     /// enqueued via streaming replaces the queue cleanly (teardown + rebuild).
     @MainActor
-    func testPlaySnapshotAfterStreamingTeardownSegments() {
+    func testPlaySnapshotAfterStreamingTeardownSegments() async {
         let player = AudioPlayer()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertTrue(player.firstSegmentReady)
 
         // Simulate the whole-chapter MP3 arriving and the caller doing a

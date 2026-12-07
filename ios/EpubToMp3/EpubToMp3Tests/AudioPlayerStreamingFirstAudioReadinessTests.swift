@@ -9,10 +9,10 @@ extension AudioPlayerStreamingTests {
     /// not produced its first segment yet. The queued intent must carry over
     /// so the first arriving segment starts without a second tap.
     @MainActor
-    func testResumeBeforeFirstSegmentStartsStreamingPlayback() {
+    func testResumeBeforeFirstSegmentStartsStreamingPlayback() async {
         let player = AudioPlayer()
         player.resume()
-        player.enqueueSegment(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: fakeMP3(), chapterIndex: 0, segmentIndex: 0)
         XCTAssertTrue(player.isPlaying,
                       "A queued explicit Listen action must start the first streamed segment")
     }

@@ -99,10 +99,10 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
             // Place the following chapter beyond the small active queue,
             // requiring file-backed backlog navigation.
             for segment in 0..<streamSegmentCount {
-                player.enqueueSegment(data: data, chapterIndex: 0, segmentIndex: segment)
+                _ = await player.enqueueSegmentAsync(data: data, chapterIndex: 0, segmentIndex: segment)
             }
             if streamTargetReady {
-                player.enqueueSegment(data: try Data(contentsOf: targetURL), chapterIndex: 1, segmentIndex: 0)
+                _ = await player.enqueueSegmentAsync(data: try Data(contentsOf: targetURL), chapterIndex: 1, segmentIndex: 0)
             }
             if providesStreamEstimates {
                 player.setSegmentChapterEstimate(Double(streamSegmentCount) * 15, forChapterIndex: 0)

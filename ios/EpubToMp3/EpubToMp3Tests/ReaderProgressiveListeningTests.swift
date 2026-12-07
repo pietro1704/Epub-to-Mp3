@@ -347,7 +347,7 @@ final class ReaderProgressiveListeningTests: XCTestCase {
         XCTAssertEqual(f.player.snapshot?.chapterProgress?.map(\.index), [0, 1, 2])
         XCTAssertEqual(f.player.snapshot?.playableChapters.count, 0)
         let data = try Data(contentsOf: f.root.appendingPathComponent("ch1.wav"))
-        f.player.enqueueSegment(data: data, chapterIndex: 1, segmentIndex: 0)
+        _ = await f.player.enqueueSegmentAsync(data: data, chapterIndex: 1, segmentIndex: 0)
         f.player.pause()
         try f.emit(1)
         XCTAssertEqual(f.player.snapshot?.chapterProgress?.map(\.index), [0, 1, 2],
@@ -356,7 +356,7 @@ final class ReaderProgressiveListeningTests: XCTestCase {
         try await f.wait { f.player.pendingNavigation?.chapterIndex == 2 && f.playbackControl?.contains(chapterIndex: 1) == false }
         XCTAssertTrue(try XCTUnwrap(f.playbackControl).contains(chapterIndex: 2))
         XCTAssertFalse(f.player.isPlaying)
-        f.player.enqueueSegment(data: data, chapterIndex: 2, segmentIndex: 0)
+        _ = await f.player.enqueueSegmentAsync(data: data, chapterIndex: 2, segmentIndex: 0)
         try f.emit(2)
         try await f.wait { f.player.activeStreamingChapterIndex == 2 && !f.player.isSeeking }
         XCTAssertEqual(f.player.activeStreamingChapterIndex, 2)
