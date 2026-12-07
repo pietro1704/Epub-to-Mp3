@@ -17,9 +17,13 @@ final class MacSettingsViewController: NSViewController {
     private let remoteButtonsControl = NSSegmentedControl()
     private let statusLabel = NSTextField(labelWithString: "")
     private let storageLabel = NSTextField(labelWithString: "")
+    private let offlineAudioLabel = NSTextField(labelWithString: "")
+    private let ttsCacheLabel = NSTextField(labelWithString: "")
+    private let clearTemporaryAudioOperation: () async throws -> Void
 
     init(settings: AppSettings, library: LibraryStore,
          clearDownloadsOperation: (() async throws -> Void)? = nil,
+         clearTemporaryAudioOperation: (() async throws -> Void)? = nil,
          termsAcceptance: SpeechModelTermsAcceptanceStore = .init(),
          speechModels: SpeechModelLibraryClient = .shared) {
         self.settings = settings
@@ -28,6 +32,9 @@ final class MacSettingsViewController: NSViewController {
         self.termsAcceptance = termsAcceptance
         self.clearDownloadsOperation = clearDownloadsOperation ?? {
             try await AudioStorageMaintenance().clearAllDownloads()
+        }
+        self.clearTemporaryAudioOperation = clearTemporaryAudioOperation ?? {
+            try await AudioStorageMaintenance().clearTemporaryAudio()
         }
         super.init(nibName: nil, bundle: nil)
         title = L10n.string("settings.title")
@@ -72,6 +79,7 @@ final class MacSettingsViewController: NSViewController {
             MacSettingsSections.footer(L10n.string("settings.playbackFooter")),
             MacSettingsSections.header(L10n.string("settings.storage")),
             MacSettingsSections.card(storageRows()),
+            MacSettingsSections.footer(L10n.string("settings.storageFooter")),
             MacSettingsSections.header(L10n.string("settings.advanced")),
             MacSettingsSections.card(advancedRows()),
             MacSettingsSections.header(L10n.string("settings.about")),
@@ -155,15 +163,26 @@ final class MacSettingsViewController: NSViewController {
         let clearButton = NSButton(title: L10n.string("settings.clearAllDownloads"), target: self,
                                    action: #selector(clearDownloads))
         clearButton.setAccessibilityLabel(L10n.string("settings.clearAllDownloads"))
+        let clearTemporaryButton = NSButton(title: L10n.string("settings.clearTemporaryAudio"), target: self,
+                                            action: #selector(clearTemporaryAudio))
+        clearTemporaryButton.setAccessibilityLabel(L10n.string("settings.clearTemporaryAudio"))
+        clearTemporaryButton.setAccessibilityIdentifier("settings.clearTemporaryAudio")
         let downloads = MacSettingsSections.disclosureRow(
-            title: L10n.string("settings.manageDownloads"), subtitle: nil, symbol: "arrow.down.circle",
+            title: L10n.string("settings.manageDownloads"),
+            subtitle: L10n.string("settings.manageDownloadsDescription"), symbol: "arrow.down.circle",
             identifier: "settings.manageDownloads.disclosure", target: self, action: #selector(showDownloads))
         return [
             downloads.row,
             MacSettingsSections.row(title: L10n.string("settings.storageUsage"), symbol: "internaldrive",
                                     accessory: storageLabel),
+            MacSettingsSections.row(title: L10n.string("settings.offlineAudio"), symbol: "arrow.down.circle",
+                                    accessory: offlineAudioLabel),
+            MacSettingsSections.row(title: L10n.string("settings.ttsCache"), symbol: "waveform",
+                                    accessory: ttsCacheLabel),
             MacSettingsSections.row(title: L10n.string("settings.refreshStorage"), symbol: "arrow.clockwise",
                                     accessory: refreshButton),
+            MacSettingsSections.row(title: L10n.string("settings.clearTemporaryAudio"), symbol: "trash",
+                                    accessory: clearTemporaryButton),
             MacSettingsSections.row(title: L10n.string("settings.clearAllDownloads"), symbol: "trash",
                                     accessory: clearButton),
         ]
@@ -176,23 +195,30 @@ final class MacSettingsViewController: NSViewController {
             action: #selector(exportPerformanceDiagnostics)
         )
         exportDiagnosticsButton.setAccessibilityLabel(L10n.string("settings.exportPerformanceDiagnostics"))
-        let diagnostics = NSStackView(views: [exportDiagnosticsButton])
-        diagnostics.orientation = .vertical
-        diagnostics.alignment = .leading
-        diagnostics.spacing = 8
-        diagnostics.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
-        return [diagnostics]
+        return [MacSettingsSections.row(
+            title: L10n.string("settings.exportPerformanceDiagnostics"),
+            subtitle: L10n.string("settings.exportPerformanceDiagnosticsDescription"),
+            symbol: "square.and.arrow.up", accessory: exportDiagnosticsButton)]
     }
 
     private func aboutRows() -> [NSView] {
         let platform = NSTextField(labelWithString: "macOS")
         platform.textColor = .readableSecondaryLabel
         platform.setAccessibilityIdentifier("settings.platform")
+        let bundleIdentifier = NSTextField(labelWithString: "com.pietrocode.epubtomp3")
+        bundleIdentifier.textColor = .readableSecondaryLabel
+        bundleIdentifier.setAccessibilityIdentifier("settings.bundleIdentifier")
+        let project = MacSettingsSections.disclosureRow(
+            title: L10n.string("settings.projectOnGithub"), symbol: "arrow.up.right.square",
+            identifier: "settings.projectOnGithub", target: self, action: #selector(openProject))
         return [
+            MacSettingsSections.row(title: L10n.string("settings.bundleIdentifier"), symbol: "shippingbox",
+                                    accessory: bundleIdentifier),
             MacSettingsSections.row(title: L10n.string("settings.platform"), symbol: "info.circle",
                                     accessory: platform),
             MacSettingsSections.row(title: L10n.string("settings.embeddedServer"), symbol: "cpu",
                                     accessory: statusLabel),
+            project.row,
         ]
     }
 
@@ -275,15 +301,18 @@ final class MacSettingsViewController: NSViewController {
         audioRatePopup.selectItem(withTitle: settings.playbackRate.label)
         remoteButtonsControl.selectedSegment = RemoteButtonMode.allCases.firstIndex(of: settings.remoteButtonMode) ?? 0
         statusLabel.stringValue = embeddedRuntimeStatusLabel
-        storageLabel.stringValue = formatStorage(StorageUsageScanner.current())
+        let usage = StorageUsageScanner.current()
+        storageLabel.stringValue = formatStorage(usage.totalBytes)
+        offlineAudioLabel.stringValue = formatStorage(usage.offlineAudioBytes)
+        ttsCacheLabel.stringValue = formatStorage(usage.ttsCacheBytes)
     }
 
     private var embeddedRuntimeStatusLabel: String {
         L10n.string("settings.embeddedRuntime.ready")
     }
 
-    private func formatStorage(_ usage: StorageUsageSnapshot) -> String {
-        ByteCountFormatter.string(fromByteCount: usage.totalBytes, countStyle: .file)
+    private func formatStorage(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
     }
 
     private func select(_ index: Int?, in popup: NSPopUpButton) {
@@ -292,6 +321,49 @@ final class MacSettingsViewController: NSViewController {
     }
 
     @objc private func refreshStorage() { refresh() }
+
+    @objc private func openProject() {
+        guard let url = URL(string: "https://github.com/pietro1704/Epub-to-Mp3") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func clearTemporaryAudio() {
+        guard !isClearingDownloads, let window = view.window, window.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L10n.string("settings.clearTemporaryAudioConfirmTitle")
+        alert.informativeText = L10n.string("settings.clearTemporaryAudioConfirmMessage")
+        alert.addButton(withTitle: L10n.string("settings.clearCacheConfirmButton"))
+        alert.addButton(withTitle: L10n.string("common.cancel"))
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn, let self else { return }
+            self.performTemporaryAudioRemoval()
+        }
+    }
+
+    private func performTemporaryAudioRemoval() {
+        guard !isClearingDownloads else { return }
+        isClearingDownloads = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                isClearingDownloads = false
+                refresh()
+            }
+            do {
+                try await clearTemporaryAudioOperation()
+            } catch {
+                let message = AppErrorReporter.message(error, context: "Temporary audio removal")
+                guard let window = view.window else { return }
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = L10n.string("settings.storageRemovalFailedTitle")
+                alert.informativeText = L10n.string("settings.storageRemovalFailedMessage") + "\n\n" + message
+                alert.addButton(withTitle: L10n.string("library.ok"))
+                alert.beginSheetModal(for: window, completionHandler: nil)
+            }
+        }
+    }
 
     @objc private func exportPerformanceDiagnostics() {
         let panel = NSSavePanel()
