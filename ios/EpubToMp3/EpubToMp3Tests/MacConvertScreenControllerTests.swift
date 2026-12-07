@@ -76,7 +76,7 @@ final class MacConvertScreenControllerTests: XCTestCase {
         XCTAssertEqual(request?.3?.forceReprocess, false)
         XCTAssertEqual(controller.selectedBookID, fixture.book.id)
         XCTAssertEqual(fixture.library.books.first(where: { $0.id == fixture.book.id })?.lastJobId, request?.0)
-        XCTAssertEqual(controller.form.result.stringValue, L10n.string("convert.completed"))
+        XCTAssertTrue(controller.form.result.stringValue.contains(L10n.string("convert.completed")))
         XCTAssertTrue(controller.form.submit.isEnabled)
         XCTAssertFalse(controller.form.revealResult.isHidden)
         XCTAssertEqual(MacSidebarPresentation.Destination.convert.title, L10n.string("convert.title"))

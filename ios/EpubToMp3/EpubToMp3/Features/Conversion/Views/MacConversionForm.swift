@@ -25,6 +25,7 @@ final class MacConversionForm: NSView {
     let failure = NSTextField(wrappingLabelWithString: "")
     let result = NSTextField(wrappingLabelWithString: "")
     let revealResult = NSButton()
+    let playResult = NSButton()
     let history = NSButton()
     let addToLibrary = NSButton()
     let exportAudio = NSButton()
@@ -48,6 +49,7 @@ final class MacConversionForm: NSView {
         queueList.setAccessibilityIdentifier("convert.queue")
         queueList.setAccessibilityLabel(L10n.string("convert.history"))
         configure(revealResult, key: "convert.openResult", identifier: "convert.openResult")
+        configure(playResult, key: "player.play", identifier: "convert.playResult")
         configure(addToLibrary, key: "convert.addToLibrary", identifier: "convert.addToLibrary")
         configure(exportAudio, key: "convert.export", identifier: "convert.export")
         delivery.setAccessibilityIdentifier("convert.delivery")
@@ -93,7 +95,7 @@ final class MacConversionForm: NSView {
             field(L10n.string("convert.chapterRangeOptional"), chapters),
             field(L10n.string("silenceTrim.title"), silenceTrim), silenceTrimDescription,
             clearCache, forceReprocess, actions, status, failure, result,
-            queueTitle, queueList, addToLibrary, exportAudio, delivery, revealResult])
+            queueTitle, queueList, addToLibrary, exportAudio, delivery, playResult, revealResult])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12

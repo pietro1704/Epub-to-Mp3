@@ -21,6 +21,8 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     let form = MacConversionForm()
     /// Opens the conversions list, which has no tab of its own.
     var onShowJobs: () -> Void = {}
+    /// Plays the local chapter files of the finished result, the only playback entry of a manual conversion.
+    var onPlayResult: (JobSnapshot) -> Void = { _ in }
     private let settings: AppSettings
     private let library: LibraryStore
     private let viewModel: ConvertViewModel
@@ -88,7 +90,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         super.viewDidLoad()
         for (button, action) in [(form.pickFile, #selector(pickFile)), (form.pronunciation, #selector(editPronunciation)),
                                  (form.submit, #selector(startConversion)), (form.addToQueue, #selector(addToQueueClicked)), (form.cancel, #selector(cancelConversion)),
-                                 (form.revealResult, #selector(revealResult)), (form.history, #selector(showJobs)),
+                                 (form.revealResult, #selector(revealResult)), (form.playResult, #selector(playResult)), (form.history, #selector(showJobs)),
                                  (form.addToLibrary, #selector(addToLibraryClicked)),
                                  (form.exportAudio, #selector(exportClicked))] {
             button.target = self
@@ -456,9 +458,8 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             ? viewModel.inheritedPreferences?.secondary != nil : canSelectSecondary && viewModel.allowSecondary) ? .on : .off
         form.status.stringValue = ManualConversionPresentation.detail(for: viewModel.session) ?? ""
         form.failure.stringValue = sourceError ?? (conversionSelectionID == selectionID ? viewModel.error : nil) ?? ""
-        form.result.stringValue = resultSnapshot.map { snapshot in
-            ([L10n.string("convert.completed")] + snapshot.playableChapters.map(\.displayTitle)).joined(separator: "\n")
-        } ?? ""
+        form.result.stringValue = resultSnapshot.map(ConversionResultDetail.text(for:)) ?? ""
+        form.playResult.isHidden = resultSnapshot?.playableChapters.isEmpty ?? true
         form.revealResult.isHidden = resultDirectory == nil
         form.silenceTrim.selectItem(at: SilenceTrim.allCases.firstIndex(of: viewModel.silenceTrim) ?? 0)
         refreshDelivery()
@@ -578,6 +579,11 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     @objc private func addToQueueClicked() { Task { [weak self] in await self?.addToQueue() } }
     @objc private func startConversion() { Task { [weak self] in await self?.submit() } }
     @objc private func cancelConversion() { viewModel.cancel(); refresh() }
+    @objc private func playResult() {
+        guard let resultSnapshot, !resultSnapshot.playableChapters.isEmpty else { return }
+        onPlayResult(resultSnapshot)
+    }
+
     @objc private func revealResult() {
         guard let resultDirectory else { return }
         NSWorkspace.shared.activateFileViewerSelecting([resultDirectory])
