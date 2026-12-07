@@ -125,6 +125,32 @@ void main() {
       expect(handler.playbackState.value.speed, 1.0);
     });
 
+    test('the media session has a duration before the chapter is synthesized', () async {
+      // Nothing is measured and the chapter is only queued: the notification
+      // and lock screen still need a length to show elapsed and remaining time.
+      await player.setQueue([
+        const ChapterProgress(
+          index: 0,
+          name: 'One',
+          status: 'pending',
+          chars: 1500,
+        ),
+      ]);
+      await handler.setMetadata(
+        const BackgroundAudioMetadata(
+          bookId: 'book-1',
+          bookTitle: 'The Book',
+          chapterTitle: 'One',
+        ),
+      );
+      await handler.play();
+      expect(
+        handler.mediaItem.value?.duration,
+        const Duration(seconds: 100),
+        reason: '1500 characters at 15 characters per second',
+      );
+    });
+
     group('external next/previous buttons (REMOTE-BUTTON-MODE)', () {
       // Car head units, headphones, the lock screen and the notification all send
       // skipToNext / skipToPrevious.

@@ -70,7 +70,7 @@ final class NowPlayingPublication {
         // A speed change republishes through `setRate` (player menus, the remote
         // change-rate command and the macOS settings binding all end there).
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = state.playbackPositionSeconds
-        info[MPMediaItemPropertyPlaybackDuration] = state.playbackDurationSeconds
+        info[MPMediaItemPropertyPlaybackDuration] = state.nowPlayingDurationSeconds
         info[MPNowPlayingInfoPropertyPlaybackRate] = state.content.isPlaying ? 1.0 : 0.0
         info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = Float(1.0)
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
