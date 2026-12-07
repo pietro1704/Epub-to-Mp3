@@ -17,6 +17,7 @@ final class MacSettingsViewController: NSViewController {
     private let remoteButtonsControl = NSSegmentedControl()
     private let statusLabel = NSTextField(labelWithString: "")
     private let storageLabel = NSTextField(labelWithString: "")
+    private let storageTotalLabel = NSTextField(labelWithString: "")
     private let offlineAudioLabel = NSTextField(labelWithString: "")
     private let ttsCacheLabel = NSTextField(labelWithString: "")
     private let clearTemporaryAudioOperation: () async throws -> Void
@@ -61,6 +62,9 @@ final class MacSettingsViewController: NSViewController {
     private func configureControls() {
         statusLabel.textColor = .readableSecondaryLabel
         storageLabel.textColor = .readableSecondaryLabel
+        storageTotalLabel.textColor = .readableSecondaryLabel
+        storageLabel.setAccessibilityIdentifier("settings.storageUsage.value")
+        storageTotalLabel.setAccessibilityIdentifier("settings.storageTotal.value")
         let models = MacSettingsSections.disclosureRow(
             title: L10n.string("models.title"), subtitle: L10n.string("settings.modelsSubtitle"),
             symbol: "person.wave.2", identifier: "settings.speechModels.disclosure",
@@ -179,6 +183,8 @@ final class MacSettingsViewController: NSViewController {
                                     accessory: offlineAudioLabel),
             MacSettingsSections.row(title: L10n.string("settings.ttsCache"), symbol: "waveform",
                                     accessory: ttsCacheLabel),
+            MacSettingsSections.row(title: L10n.string("settings.storageTotal"), symbol: "internaldrive",
+                                    accessory: storageTotalLabel),
             MacSettingsSections.row(title: L10n.string("settings.refreshStorage"), symbol: "arrow.clockwise",
                                     accessory: refreshButton),
             MacSettingsSections.row(title: L10n.string("settings.clearTemporaryAudio"), symbol: "trash",
@@ -303,6 +309,7 @@ final class MacSettingsViewController: NSViewController {
         statusLabel.stringValue = embeddedRuntimeStatusLabel
         let usage = StorageUsageScanner.current()
         storageLabel.stringValue = formatStorage(usage.totalBytes)
+        storageTotalLabel.stringValue = formatStorage(usage.totalBytes)
         offlineAudioLabel.stringValue = formatStorage(usage.offlineAudioBytes)
         ttsCacheLabel.stringValue = formatStorage(usage.ttsCacheBytes)
     }
