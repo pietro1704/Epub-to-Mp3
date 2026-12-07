@@ -53,6 +53,9 @@ class TtsCatalog {
         'runtime_available': compatibility['runtime_available'],
         'artifacts': distribution['artifacts'],
         'download_bytes': distribution['download_bytes'],
+        if (entry['presentation'] case {'model_name': final String name}
+            when name.trim().isNotEmpty)
+          'model_name': name,
         if (entry['licence'] case final Map licence)
           'licence': Map<String, dynamic>.unmodifiable(licence),
         if (entry['installation'] case final Map installation)
