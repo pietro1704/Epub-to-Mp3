@@ -5,7 +5,8 @@ import 'package:flutter_app/features/settings/local_audio_storage.dart';
 import 'package:flutter_app/features/settings/local_audio_storage_screen.dart';
 import 'package:flutter_app/features/settings/storage_pressure.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
-import 'package:flutter_app/screens/library_screen.dart' show libraryStoreProvider;
+import 'package:flutter_app/screens/library_screen.dart'
+    show libraryStoreProvider;
 import 'package:flutter_app/services/conversion/conversion_failure_message.dart';
 import 'package:flutter_app/services/storage/library_store.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -41,11 +42,14 @@ Future<void> _pumpStorage(
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: LocalAudioStorageScreen(storageOverride: storage),
+        home: LocalAudioStorageScreen(storageOverride: storage, embedded: true),
       ),
     ),
   );
-  await _pumpUntilFound(tester, find.byKey(const ValueKey('storage-usage-bar')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('storage-usage-bar')),
+  );
 }
 
 void main() {
@@ -72,6 +76,8 @@ void main() {
         if (root.existsSync()) root.deleteSync(recursive: true);
       });
 
+      await tester.binding.setSurfaceSize(const Size(500, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final storage = LocalAudioStorage(docs, cache: cache);
       await _pumpStorage(tester, storage: storage);
 
@@ -92,7 +98,6 @@ void main() {
       );
 
       final clearTemp = find.text('Clear temporary generated audio');
-      await tester.scrollUntilVisible(clearTemp, 200);
       await tester.tap(clearTemp);
       await tester.pumpAndSettle();
 
@@ -133,59 +138,62 @@ void main() {
     final rustStorage = Exception(
       'No space left on device [[error_code_v1]]storage[[/error_code_v1]]',
     );
-    expect(isInsufficientStorageError(const StoragePressureException()), isTrue);
+    expect(
+      isInsufficientStorageError(const StoragePressureException()),
+      isTrue,
+    );
     expect(isInsufficientStorageError(enospc), isTrue);
     expect(isInsufficientStorageError(winFull), isTrue);
     expect(isInsufficientStorageError(rustStorage), isTrue);
     expect(isInsufficientStorageError(Exception('network timeout')), isFalse);
-    expect(
-      localizedConversionFailure(t, enospc),
-      t.insufficientStorageMessage,
-    );
+    expect(localizedConversionFailure(t, enospc), t.insufficientStorageMessage);
     expect(
       localizedConversionFailure(t, rustStorage),
       t.insufficientStorageMessage,
     );
   });
 
-  testWidgets('insufficient-storage alert offers Manage book downloads like the iPhone 16e', (tester) async {
-    var openedStorage = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => showInsufficientStorageAlert(
-                context,
-                manageDownloadsBuilder: (_) {
-                  openedStorage = true;
-                  return const Scaffold(body: Text('StorageManagerOpened'));
-                },
+  testWidgets(
+    'insufficient-storage alert offers Manage book downloads like the iPhone 16e',
+    (tester) async {
+      var openedStorage = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showInsufficientStorageAlert(
+                  context,
+                  manageDownloadsBuilder: (_) {
+                    openedStorage = true;
+                    return const Scaffold(body: Text('StorageManagerOpened'));
+                  },
+                ),
+                child: const Text('Trigger'),
               ),
-              child: const Text('Trigger'),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Trigger'));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Storage is full'), findsOneWidget);
-    expect(
-      find.text(
-        'There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Manage book downloads'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Storage is full'), findsOneWidget);
+      expect(
+        find.text(
+          'There is not enough free space to continue creating audio. Manage book downloads to free space; existing downloads will remain until you remove them.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Manage book downloads'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
 
-    await tester.tap(find.text('Manage book downloads'));
-    await tester.pumpAndSettle();
-    expect(openedStorage, isTrue);
-    expect(find.text('StorageManagerOpened'), findsOneWidget);
-  });
+      await tester.tap(find.text('Manage book downloads'));
+      await tester.pumpAndSettle();
+      expect(openedStorage, isTrue);
+      expect(find.text('StorageManagerOpened'), findsOneWidget);
+    },
+  );
 }

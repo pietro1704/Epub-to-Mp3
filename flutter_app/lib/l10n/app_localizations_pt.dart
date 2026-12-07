@@ -300,6 +300,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get aboutSection => 'Sobre';
 
   @override
+  String get bundleIdentifierLabel => 'Identificador do pacote';
+
+  @override
   String get platformLabel => 'Plataforma';
 
   @override

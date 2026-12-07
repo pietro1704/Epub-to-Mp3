@@ -300,6 +300,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutSection => 'About';
 
   @override
+  String get bundleIdentifierLabel => 'Bundle identifier';
+
+  @override
   String get platformLabel => 'Platform';
 
   @override
