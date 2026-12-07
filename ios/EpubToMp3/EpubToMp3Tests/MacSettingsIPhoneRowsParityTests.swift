@@ -46,6 +46,25 @@ final class MacSettingsIPhoneRowsParityTests: XCTestCase {
         }
     }
 
+    func testStorageTotalRowMirrorsStorageUsageLikeTheIPhone() throws {
+        let controller = MacSettingsViewController(settings: AppSettings(defaults: defaults),
+                                                   library: LibraryStore(defaults: defaults))
+        let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 900, height: 1600),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        window.setContentSize(NSSize(width: 900, height: 1600))
+        window.orderFrontRegardless()
+        controller.view.layoutSubtreeIfNeeded()
+        defer { window.close() }
+        let fields = descendants(controller.view).compactMap { $0 as? NSTextField }
+        XCTAssertTrue(fields.contains { $0.stringValue == L10n.string("settings.storageTotal") },
+                      "Missing the Total row title")
+        let usage = try XCTUnwrap(fields.first { $0.accessibilityIdentifier() == "settings.storageUsage.value" })
+        let total = try XCTUnwrap(fields.first { $0.accessibilityIdentifier() == "settings.storageTotal.value" })
+        XCTAssertFalse(total.stringValue.isEmpty)
+        XCTAssertEqual(total.stringValue, usage.stringValue)
+    }
     private func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
 }
 #endif
