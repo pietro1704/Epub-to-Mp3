@@ -6,6 +6,7 @@ import 'package:flutter_app/features/reader/reader_document_geometry.dart';
 import 'package:flutter_app/features/reader/rich_reader_surface.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/views/reader_chapter_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -195,8 +196,8 @@ void main() {
     expect([for (final p in plain) p.$1], starts);
     // Search and narration compare this text: the indent run is not part of it.
     for (final paragraph in _measure(tester).paragraphs) {
-      expect(paragraph.rendered.text, isNot(contains('\u205F')));
-      expect(paragraph.source.text, isNot(contains('\u205F')));
+      expect(paragraph.rendered.text, isNot(contains(readerIndentSpace)));
+      expect(paragraph.source.text, isNot(contains(readerIndentSpace)));
     }
   });
 
