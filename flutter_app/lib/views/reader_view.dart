@@ -284,7 +284,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
       fontSize: fontSize,
       color: fg,
       height: 1.4 + (lineSpacing / 20.0),
-      fontFamily: _fontFamily(settings.readerFontFamily),
+      fontFamily: settings.readerFontFamily.flutterFontFamily,
     );
 
     // Cap heading size at 1.5x the body font. Mirrors iOS
@@ -296,7 +296,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
       fontSize: cappedHeadingSize(fontSize),
       color: fg,
       fontWeight: FontWeight.w600,
-      fontFamily: _fontFamily(settings.readerFontFamily),
+      fontFamily: settings.readerFontFamily.flutterFontFamily,
     );
 
     if (widget.chapter.html?.trim().isNotEmpty == true) {
@@ -617,17 +617,6 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
       );
     } on FormatException {
       return null;
-    }
-  }
-
-  String? _fontFamily(ReaderFontFamily family) {
-    switch (family) {
-      case ReaderFontFamily.serif:
-        return 'serif';
-      case ReaderFontFamily.sans:
-        return null;
-      case ReaderFontFamily.mono:
-        return 'monospace';
     }
   }
 }

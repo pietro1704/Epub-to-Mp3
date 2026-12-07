@@ -6,6 +6,7 @@ import '../models/app_settings.dart';
 import '../models/reading_overrides.dart';
 import '../state/providers.dart';
 import '../views/reader_theme_colors.dart';
+import 'reader_font_catalog_screen.dart';
 
 /// The single reading preferences screen (appearance and speed). Settings opens
 /// it as "Default for all books"; a book's Aa opens it for that book, where the
@@ -63,6 +64,9 @@ class _ReadingPreferencesScreenState
         bookId != null &&
         !ref.watch(bookReadingOverridesProvider(bookId)).isEmpty;
     final theme = Theme.of(context);
+    final font = settings.readerOverrideFontFamily
+        ? settings.readerFontFamily
+        : ReaderFontFamily.original;
     return Scaffold(
       appBar: AppBar(title: Text(t.readerSettingsTitle)),
       body: ListView(
@@ -141,18 +145,23 @@ class _ReadingPreferencesScreenState
           ),
           const SizedBox(height: 16),
           Text(t.fontLabel, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<ReaderFontFamily>(
-            segments: [
-              for (final f in ReaderFontFamily.values)
-                ButtonSegment(value: f, label: Text(_fontName(t, f))),
-            ],
-            selected: {settings.readerFontFamily},
-            onSelectionChanged: (s) => _edit(
-              forBook: (o) => o.copyWith(fontFamily: s.first),
-              forDefault: (n) => n.setReaderFontFamily(s.first),
-            ),
-            showSelectedIcon: false,
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.readerFontFamilyLabel),
+            subtitle: Text(readerFontName(t, font)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final chosen = await Navigator.of(context).push<ReaderFontFamily>(
+                MaterialPageRoute(
+                  builder: (_) => ReaderFontCatalogScreen(selected: font),
+                ),
+              );
+              if (!mounted || chosen == null) return;
+              await _edit(
+                forBook: (o) => o.copyWith(fontFamily: chosen),
+                forDefault: (n) => n.setReaderFontFamily(chosen),
+              );
+            },
           ),
           const SizedBox(height: 12),
           Row(
@@ -410,10 +419,4 @@ String _themeName(AppLocalizations t, ReaderTheme theme) => switch (theme) {
   ReaderTheme.dark => t.readerThemeDark,
   ReaderTheme.black => t.readerThemeBlack,
   ReaderTheme.custom => t.readerThemeCustom,
-};
-
-String _fontName(AppLocalizations t, ReaderFontFamily font) => switch (font) {
-  ReaderFontFamily.serif => t.readerFontSerif,
-  ReaderFontFamily.sans => t.readerFontSans,
-  ReaderFontFamily.mono => t.readerFontMono,
 };

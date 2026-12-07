@@ -24,6 +24,8 @@
   "readerThemeBlack": "Black",
   "readerThemeCustom": "Custom",
   "readerFontSerif": "Serif",
+  "readerFontFamilyLabel": "Family",
+  "readerUseBookFont": "Use book font",
   "readerFontSans": "Sans",
   "readerFontMono": "Mono",
   "fontSizeLabel": "Reader font size",

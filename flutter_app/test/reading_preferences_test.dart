@@ -138,8 +138,6 @@ void main() {
           'Pergaminho',
           'Papel',
           'Escuro',
-          'Serifada',
-          'Sem serifa',
         ]) {
           expect(find.text(name), findsOneWidget, reason: name);
         }
@@ -159,6 +157,44 @@ void main() {
         }
       },
     );
+
+    testWidgets('the font catalog previews choices and can use the book font', (
+      tester,
+    ) async {
+      final (container, _) = await _container(
+        seed: {'readerFontFamily': 'serif'},
+      );
+      await _pump(
+        tester,
+        container,
+        bookId: 'book-a',
+        locale: const Locale('pt'),
+      );
+
+      await tester.tap(find.text('Família'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sem serifa'), findsOneWidget);
+      expect(
+        find.text('Aa Bb Cc — ação, coração, português'),
+        findsNWidgets(3),
+      );
+      await tester.tap(find.text('Usar fonte do livro'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Usar fonte do livro'), findsOneWidget);
+      expect(
+        container
+            .read(readerSettingsProvider('book-a'))
+            .readerOverrideFontFamily,
+        isFalse,
+      );
+      expect(
+        container
+            .read(readerSettingsProvider('book-b'))
+            .readerOverrideFontFamily,
+        isTrue,
+      );
+    });
 
     testWidgets('opened from Settings it edits the default for all books', (
       tester,

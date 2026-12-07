@@ -20,14 +20,20 @@ import 'package:flutter_app/services/storage/offline_cache_eviction.dart';
 
 part 'playback_settings.dart';
 
-enum ReaderFontFamily { serif, sans, mono }
+enum ReaderFontFamily { original, serif, sans, mono }
 
 extension ReaderFontFamilyX on ReaderFontFamily {
   String get rawValue => name;
   String get displayName => switch (this) {
+    ReaderFontFamily.original => 'Use book font',
     ReaderFontFamily.serif => 'Serif',
     ReaderFontFamily.sans => 'Sans',
     ReaderFontFamily.mono => 'Mono',
+  };
+  String? get flutterFontFamily => switch (this) {
+    ReaderFontFamily.original || ReaderFontFamily.serif => 'serif',
+    ReaderFontFamily.sans => null,
+    ReaderFontFamily.mono => 'monospace',
   };
   static ReaderFontFamily fromRaw(String? s) => ReaderFontFamily.values
       .firstWhere((e) => e.rawValue == s, orElse: () => ReaderFontFamily.serif);
@@ -311,8 +317,9 @@ class MirrorAppSettings with PlaybackSettings {
   }
 
   bool get readerOverrideFontFamily =>
-      _prefs.getBool('readerOverrideFontFamily') ??
-      _prefs.containsKey('readerFontFamily');
+      readerFontFamily != ReaderFontFamily.original &&
+      (_prefs.getBool('readerOverrideFontFamily') ??
+          _prefs.containsKey('readerFontFamily'));
   bool get readerOverrideFontSize =>
       _prefs.getBool('readerOverrideFontSize') ??
       _prefs.containsKey('readerFontSize');
@@ -336,8 +343,11 @@ class MirrorAppSettings with PlaybackSettings {
   ReaderFontFamily get readerFontFamily =>
       ReaderFontFamilyX.fromRaw(_prefs.getString('readerFontFamily'));
   Future<void> setReaderFontFamily(ReaderFontFamily v) async {
-    await _prefs.setBool('readerOverrideFontFamily', true);
     await _prefs.setString('readerFontFamily', v.rawValue);
+    await _prefs.setBool(
+      'readerOverrideFontFamily',
+      v != ReaderFontFamily.original,
+    );
   }
 
   ReaderTheme get readerTheme =>
