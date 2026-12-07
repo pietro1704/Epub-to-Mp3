@@ -299,14 +299,6 @@ class _ReadingPreferencesScreenState
               forDefault: (n) => n.setReaderMargin(v),
             ),
           ),
-          if (!_forBook) ...[
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.originalTypography),
-              trailing: const Icon(Icons.restore),
-              onTap: ref.read(settingsProvider.notifier).resetReaderTypography,
-            ),
-          ],
           const SizedBox(height: 12),
           Text(t.playbackSection, style: theme.textTheme.titleSmall),
           SwitchListTile(

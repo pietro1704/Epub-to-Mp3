@@ -217,6 +217,14 @@ void main() {
       expect(AppSettings(prefs).readerTheme, ReaderTheme.dark);
     });
 
+    testWidgets('default reading settings omit the separate typography reset', (
+      tester,
+    ) async {
+      final (container, _) = await _container();
+      await _pump(tester, container, locale: const Locale('pt'));
+      expect(find.text('Tipografia original do livro'), findsNothing);
+    });
+
     testWidgets(
       'opened from a book the mode is explicit at the top and edits only that book',
       (tester) async {
