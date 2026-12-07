@@ -326,7 +326,10 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
 
     /// Where the book's sheet comes out of (iOS 26 anchors the sheet to its source).
     func removeSheetSource(for book: BookEntity) -> (view: UIView, rect: CGRect) {
-        (view, CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1))
+        guard let anchor = gridController.anchor(forBookID: book.id) else {
+            return (view, CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1))
+        }
+        return (anchor.view, anchor.rect)
     }
 
     private func presentRemoveAlert(for book: BookEntity) {

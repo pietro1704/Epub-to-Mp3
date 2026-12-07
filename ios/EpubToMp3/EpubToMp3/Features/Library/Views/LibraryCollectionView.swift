@@ -156,6 +156,14 @@ final class LibraryGridController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: animated)
     }
 
+    /// Where a book sits on screen: its cell when shown, else its laid-out frame in the grid.
+    func anchor(forBookID id: String) -> (view: UIView, rect: CGRect)? {
+        guard dataSource != nil, let indexPath = dataSource.indexPath(for: id) else { return nil }
+        if let cell = collectionView.cellForItem(at: indexPath) { return (cell, cell.bounds) }
+        guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
+        return (collectionView, frame)
+    }
+
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let id = dataSource.itemIdentifier(for: indexPath),
