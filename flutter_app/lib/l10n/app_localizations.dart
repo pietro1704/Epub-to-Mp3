@@ -244,6 +244,18 @@ abstract class AppLocalizations {
   /// **'Serif'**
   String get readerFontSerif;
 
+  /// No description provided for @readerFontFamilyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get readerFontFamilyLabel;
+
+  /// No description provided for @readerUseBookFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Use book font'**
+  String get readerUseBookFont;
+
   /// No description provided for @readerFontSans.
   ///
   /// In en, this message translates to:

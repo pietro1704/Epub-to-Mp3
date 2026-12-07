@@ -141,7 +141,11 @@ class BookScopedAppSettings extends MirrorAppSettings {
   @override
   double get audioRate => overrides.audioRate ?? super.audioRate;
   @override
-  bool get readerOverrideFontFamily => overrides.fontFamily != null || super.readerOverrideFontFamily;
+  bool get readerOverrideFontFamily => switch (overrides.fontFamily) {
+    null => super.readerOverrideFontFamily,
+    ReaderFontFamily.original => false,
+    _ => true,
+  };
   @override
   bool get readerOverrideFontSize => overrides.fontSize != null || super.readerOverrideFontSize;
   @override

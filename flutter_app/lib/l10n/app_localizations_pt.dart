@@ -84,6 +84,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get readerFontSerif => 'Serifada';
 
   @override
+  String get readerFontFamilyLabel => 'Família';
+
+  @override
+  String get readerUseBookFont => 'Usar fonte do livro';
+
+  @override
   String get readerFontSans => 'Sem serifa';
 
   @override
