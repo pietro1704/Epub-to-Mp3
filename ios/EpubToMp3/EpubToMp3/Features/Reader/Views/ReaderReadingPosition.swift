@@ -106,6 +106,8 @@ final class ReaderReadingPosition {
         if let chapters = document.fulltext?.chapters {
             guard let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == destination.sourceChapterIndex }) else { return }
             scheduledInitialRestore = nil
+            // A deliberate navigation replaces the saved position from here on.
+            document.hasRestoredInitialPosition = true
             chapter = chapters[index]
             if document.selectedChapter != index {
                 persistReadingProgress()
@@ -152,6 +154,11 @@ final class ReaderReadingPosition {
         let anchor = captureReadingAnchor()
         rememberViewportOffset(for: anchor)
         playback.publish(anchor, facts: facts(), isViewportTransitioning: isViewportTransitioning)
+        // Until the saved position is applied the reader only holds defaults (chapter 0, offset 0); writing them
+        // back would replace where the user stopped. converter-core owns the rule.
+        let restoreResolved = document.hasRestoredInitialPosition && scheduledInitialRestore == nil
+        guard positionPolicy.shouldWrite(restoreResolved: restoreResolved, chapterIndex: document.selectedChapter,
+                                         chapterCount: document.fulltext?.chapters.count) else { return }
         ReaderProgressStore.save(
             bookId: document.book.id,
             chapterIndex: document.selectedChapter,

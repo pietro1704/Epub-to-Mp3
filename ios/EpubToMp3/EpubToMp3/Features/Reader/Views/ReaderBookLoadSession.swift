@@ -70,11 +70,7 @@ final class ReaderBookLoadSession {
         document.activeLoadingID = loadingID
         document.loadGenerationID = loadingID
         document.pendingLoadingCompletionID = nil
-        document.hasRestoredInitialPosition = false
-        document.activePreparedChapter = nil
-        document.pendingProjectionAnchor = nil
-        document.presentedProjectionLoadingID = nil
-        document.lastPreparedChapterOrdinal = nil
+        document.resetForNewLoad()
         let attempt = opening.begin(book: document.book, generation: loadingID) { [weak document] in
             document?.isCurrentLoad(loadingID, bookID: loadingBookID) == true
         }
