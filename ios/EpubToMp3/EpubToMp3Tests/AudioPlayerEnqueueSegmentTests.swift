@@ -39,11 +39,11 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         defer { release.signal(); player.stop() }
         let bytes = fakeMP3()
         let first = Task { @MainActor in
-            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
+            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
         }
         await fulfillment(of: [started], timeout: 2)
         let second = Task { @MainActor in
-            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 1)
+            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 1)
         }
         await Task.yield()
         XCTAssertFalse(player.firstSegmentReady, "Writing bytes alone must not publish an unfinished request.")
@@ -102,7 +102,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
         defer { release.signal(); player.stop() }
         let bytes = fakeMP3()
         let old = Task { @MainActor in
-            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
+            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
         }
         await fulfillment(of: [started], timeout: 2)
         let directory = try XCTUnwrap(player.services.persistence.directory)
@@ -161,7 +161,7 @@ final class AudioPlayerEnqueueSegmentTests: XCTestCase {
             _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: segment)
         }
         let operation = Task { @MainActor in
-            _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: total)
+            await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: total)
         }
         for _ in 0..<100 {
             if player.services.segments.capacityWaiterCount == 1 { break }
