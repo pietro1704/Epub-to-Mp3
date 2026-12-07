@@ -130,6 +130,7 @@ impl ConversionWorker {
                     ));
                 }
                 identities.extend(hashes);
+                identities.push(crate::tts_session::PIPER_SYNTHESIS_REVISION.to_owned());
             }
         }
         let pronunciation_key = if self.pronunciation.rules.is_empty() {

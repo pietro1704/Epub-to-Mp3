@@ -466,3 +466,51 @@ fn incompatible_model_exposes_language_and_identity_for_interactive_recovery() {
     assert_eq!(details["model_id"], requested.model_id.as_deref().unwrap());
     assert!(requested.validate(&descriptor, "pt-BR").is_ok());
 }
+
+#[test]
+fn piper_audio_cached_before_the_synthesis_revision_is_not_reused() {
+    let identity = |provider: &str| ResolvedIdentity {
+        selection: SessionSelection {
+            version: 1,
+            provider: provider.into(),
+            runtime: provider.into(),
+            model_id: None,
+            model_revision: None,
+            voice: None,
+            options: Default::default(),
+        },
+        runtime_revision: NATIVE_RUNTIME_REVISION.into(),
+        artifacts: Default::default(),
+        reusable: true,
+    };
+    // The material every Piper segment and chapter was keyed with before the revision existed.
+    let legacy = |identity: &ResolvedIdentity| {
+        serde_json::to_string(&(
+            CONTRACT_VERSION,
+            crate::speech_silence::profile(Default::default()),
+            "source",
+            "text-v1",
+            identity,
+            AudioFormat::Mp3,
+        ))
+        .unwrap()
+    };
+    let key = |identity: &ResolvedIdentity| {
+        cache_material(
+            "source",
+            "text-v1",
+            identity,
+            &AudioFormat::Mp3,
+            Default::default(),
+        )
+        .unwrap()
+    };
+    let piper = identity("piper");
+    assert_ne!(key(&piper), legacy(&piper));
+    assert!(key(&piper).contains(PIPER_SYNTHESIS_REVISION));
+    // Other providers keep the key their cached audio already has.
+    for provider in ["edge", "system"] {
+        let other = identity(provider);
+        assert_eq!(key(&other), legacy(&other));
+    }
+}

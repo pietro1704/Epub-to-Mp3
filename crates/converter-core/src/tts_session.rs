@@ -17,6 +17,12 @@ pub const CONTRACT_VERSION: u32 = 2;
 /// `CARGO_PKG_VERSION`; change it only when a native runtime change makes
 /// previously synthesized audio unsuitable for reuse.
 pub const NATIVE_RUNTIME_REVISION: &str = "0.1.0";
+/// Synthesis behaviour of the Piper engines (native and browser), part of the Piper audio
+/// identity only. Bump it when a change to piper-rs or the browser phonemizer alters the audio of
+/// unchanged text, so segments and chapters cached by the older behaviour are not reused. It is
+/// independent of `NATIVE_RUNTIME_REVISION`, which keeps the other providers' audio valid.
+/// 2: the lead space (#2301) and the edge trim (#2283) stopped dropping short opening words.
+pub const PIPER_SYNTHESIS_REVISION: &str = "piper-synthesis/2";
 pub const MAX_SEGMENT_BYTES: usize = 16 * 1024 * 1024;
 mod recovery;
 pub use recovery::RecoveryAttempt;
@@ -360,15 +366,20 @@ pub fn cache_material(
             "Resolved voice identity is not reusable",
         ));
     }
-    serde_json::to_string(&(
+    let material = (
         CONTRACT_VERSION,
         crate::speech_silence::profile(silence),
         source,
         text_revision,
         identity,
         format,
-    ))
-    .map_err(|error| TtsFailure::new(FailureKind::InvalidSelection, error.to_string()))
+    );
+    if identity.selection.provider == "piper" {
+        return serde_json::to_string(&(material, PIPER_SYNTHESIS_REVISION))
+            .map_err(|error| TtsFailure::new(FailureKind::InvalidSelection, error.to_string()));
+    }
+    serde_json::to_string(&material)
+        .map_err(|error| TtsFailure::new(FailureKind::InvalidSelection, error.to_string()))
 }
 
 /// Canonical request identity used by native and WASM persistence adapters.
