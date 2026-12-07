@@ -18,6 +18,7 @@ import '../services/playback/sentence_sync_coordinator.dart';
 import '../services/playback/sync_engine.dart';
 import '../state/providers.dart';
 
+import '../features/reader/reader_opening_chapter.dart';
 import '../models/reader_listening_position.dart';
 import '../models/tts_preferences.dart';
 import '../services/reader/narration_switch_policy.dart';
@@ -164,14 +165,12 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     });
     final settings = ref.read(settingsProvider);
     final bookId = widget.bookId;
-    if (bookId != null && widget.initialChapterIndex == 0) {
-      final saved = settings.savedChapterIndex(bookId);
-      _currentChapterIndex = saved > 0 ? saved : _firstReadableIndex;
-    } else {
-      _currentChapterIndex = widget.initialChapterIndex == 0
-          ? _firstReadableIndex
-          : widget.initialChapterIndex;
-    }
+    _currentChapterIndex = readerOpeningChapter(
+      savedChapter: bookId == null ? null : settings.savedChapterIndex(bookId),
+      initialChapterIndex: widget.initialChapterIndex,
+      firstReadable: _firstReadableIndex,
+      chapterCount: widget.fulltext.chapters.length,
+    );
     // Slice 25: wire the SyncEngine so the read-along surface shipped
     // through book_open_screen → InstantReaderView gets the same
     // sentence-level highlight that the retired player-reader screen had.
