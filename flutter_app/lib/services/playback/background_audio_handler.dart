@@ -231,6 +231,12 @@ class BackgroundAudioHandler extends BaseAudioHandler {
       if (estimate > seconds) seconds = estimate;
     }
     if (seconds <= 0) seconds = chapter?.durationSeconds ?? 0;
+    if (seconds <= 0) {
+      // Nothing is measured yet (queued or still starting): estimate from the
+      // text so the notification shows a remaining time from the first frame.
+      final chars = (chapter?.chars ?? 0) - (chapter?.textOffset ?? 0);
+      if (chars > 0) seconds = chars / kSpeechScalarsPerSecond;
+    }
     return seconds.isFinite && seconds > 0
         ? Duration(milliseconds: (seconds * 1000).round())
         : metadata.duration;
