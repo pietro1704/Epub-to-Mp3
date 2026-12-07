@@ -64,6 +64,13 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   };
 
   @override
+  int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
+    if (index < 0 || index >= total) return null;
+    final fraction = length > 0 ? offset.clamp(0, length) / length : 0;
+    return ((index + fraction) * 100 / total).floor();
+  }
+
+  @override
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) {
     final chapters = (request['chapters'] as List).cast<Map>();
     final texts = (request['pageTexts'] as List).cast<String>();

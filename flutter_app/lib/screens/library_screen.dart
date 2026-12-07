@@ -16,6 +16,7 @@ import '../features/library/public_book_discovery_sheet.dart';
 import '../features/library/public_book_download.dart';
 import '../features/library/public_book_import.dart';
 import '../l10n/app_localizations.dart';
+import '../models/app_settings.dart' show ReadingPositionSettings;
 import '../models/book_entity.dart';
 import '../services/conversion/epub_metadata_reader.dart';
 import '../services/conversion/library_shelf_reader.dart';
@@ -42,6 +43,22 @@ part 'library_filter_controls.dart';
 /// Card facts for one book, read from data the app already keeps (never converts or parses).
 final libraryBookFactsProvider =
     FutureProvider.family<LibraryBookFacts, BookEntity>((ref, book) async {
+      final isPdf = isPdfFilePath(book.filePath);
+      final settings = ref.read(settingsProvider);
+      final pdfPages = PdfPageStore(ref.watch(sharedPrefsProvider));
+      final resumeStore = ref.watch(resumeStoreProvider);
+      final readingPosition = isPdf ? null : settings.savedReadingPosition(book.id);
+      final pdfPage = isPdf ? pdfPages.savedPage(book.id) : null;
+      final resume = isPdf ? null : resumeStore.loadBookPosition(book.id);
+      ref.listen(appDestinationProvider, (_, destination) {
+        if (destination != AppDestination.library) return;
+        final changed = isPdf
+            ? pdfPages.savedPage(book.id) != pdfPage
+            : settings.savedReadingPosition(book.id) != readingPosition ||
+                  (readingPosition == null &&
+                      resumeStore.loadBookPosition(book.id)?.chapter != resume?.chapter);
+        if (changed) ref.invalidateSelf();
+      });
       final fulltext = await ref
           .watch(localFulltextCacheProvider)
           .read(book.id);
@@ -49,7 +66,6 @@ final libraryBookFactsProvider =
           .watch(localConversionJobStoreProvider)
           .loadHistory();
       final job = history.jobs.where((j) => j.bookId == book.id).firstOrNull;
-      final resume = ref.watch(resumeStoreProvider).loadBookPosition(book.id);
       final corrected = ref
           .watch(bookLanguageCorrectionsProvider)
           .decision(book.id)
@@ -57,10 +73,6 @@ final libraryBookFactsProvider =
       final language = ref
           .watch(bookLanguageCacheProvider)
           .knownPrimaryLanguage(book.id, corrected: corrected);
-      final isPdf = isPdfFilePath(book.filePath);
-      final pdfPage = isPdf
-          ? PdfPageStore(ref.watch(sharedPrefsProvider)).savedPage(book.id)
-          : null;
       final measurements = ref.watch(libraryMeasurementsProvider);
       final pageCount = isPdf
           ? await measurements.pageCount(book.filePath)
@@ -76,6 +88,7 @@ final libraryBookFactsProvider =
         book,
         fulltext: fulltext,
         job: job,
+        readingPosition: readingPosition,
         resume: resume,
         pageCount: pageCount,
         pdfPage: pdfPage,

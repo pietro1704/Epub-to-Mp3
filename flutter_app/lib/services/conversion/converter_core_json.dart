@@ -11,6 +11,13 @@ typedef _Id3TagNative = ffi.Pointer<Utf8> Function(
 );
 typedef _Id3TagDart = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Uint8>, int);
 typedef _JsonNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
+typedef _ReadingProgressNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+);
+typedef _ReadingProgressDart = int Function(int, int, int, int);
 typedef _FreeNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeDart = void Function(ffi.Pointer<Utf8>);
 
@@ -117,6 +124,11 @@ class ConverterCoreJson {
       _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_library_recent_order_json_v1',
       ),
+      _readingProgress = library.providesSymbol('converter_library_reading_progress_percent_v1')
+          ? library.lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
+              'converter_library_reading_progress_percent_v1',
+            )
+          : null,
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -128,6 +140,7 @@ class ConverterCoreJson {
   final _JsonNative _downloads;
   final _JsonNative _queue;
   final _JsonNative _recentOrder;
+  final _ReadingProgressDart? _readingProgress;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -199,6 +212,12 @@ class ConverterCoreJson {
   /// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}`: `{ids, lastReadAt}`.
   Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) =>
       _callJson(_recentOrder, request, 'library recent order request');
+
+  /// Whole-book percentage, or null for an invalid position or an older library.
+  int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
+    final percent = _readingProgress?.call(index, total, offset, length);
+    return percent == -1 ? null : percent;
+  }
 
   Map<String, dynamic> _callJson(
     _JsonNative call,

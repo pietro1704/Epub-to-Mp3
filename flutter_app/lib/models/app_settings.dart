@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/services/storage/offline_cache_eviction.dart';
 
 part 'playback_settings.dart';
+part 'reading_position_settings.dart';
 
 enum ReaderFontFamily { original, serif, sans, mono }
 
@@ -471,16 +472,6 @@ class MirrorAppSettings with PlaybackSettings {
       _prefs.getInt('offlineCacheTTLSeconds') ?? kDefaultOfflineCacheTTLSeconds;
   Future<void> setOfflineCacheTTLSeconds(int v) =>
       _prefs.setInt('offlineCacheTTLSeconds', v);
-
-  // Reading position persistence ----------------------------------------
-  int savedChapterIndex(String bookId) =>
-      _prefs.getInt('readPos_ch_$bookId') ?? 0;
-  Future<void> saveChapterIndex(int index, String bookId) =>
-      _prefs.setInt('readPos_ch_$bookId', index);
-
-  int savedPageIndex(String bookId) => _prefs.getInt('readPos_pg_$bookId') ?? 0;
-  Future<void> savePageIndex(int index, String bookId) =>
-      _prefs.setInt('readPos_pg_$bookId', index);
 
   /// Resolved point size for the current 0..4 step.
   double get readerPointSize {

@@ -4,8 +4,11 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/screens/library_screen.dart' show LibraryBookTile;
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/conversion/local_conversion_record.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_converter_core_json.dart';
 
 BookEntity _book(String path) => BookEntity(
   id: 'b1',
@@ -58,6 +61,9 @@ Widget _tile(LibraryBookFacts facts, Locale locale) => MaterialApp(
 );
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   test('facts combine the cached text, the job and the resume position', () {
     final f = LibraryBookFacts.of(
       _book('/x/livro.epub'),
