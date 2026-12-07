@@ -356,10 +356,33 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         }
         form.queueTitle.isHidden = queue.rows.isEmpty
         form.queueList.isHidden = queue.rows.isEmpty
-        form.queueList.stringValue = queue.rows.map { entry in
-            let marker = entry.id == queue.summary.current ? "\u{25B6}\u{FE0E} " : "    "
-            return marker + entry.title + " \u{2014} " + ConversionQueuePresentation.detail(for: entry)
-        }.joined(separator: "\n")
+        form.queueList.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for entry in queue.rows {
+            let marker = entry.id == queue.summary.current ? "\u{25B6}\u{FE0E} " : ""
+            let text = NSTextField(wrappingLabelWithString:
+                marker + entry.title + " \u{2014} " + ConversionQueuePresentation.detail(for: entry))
+            text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            var views: [NSView] = [text]
+            if entry.state != .running {
+                let remove = NSButton(title: L10n.string("convert.queue.remove"), target: self,
+                                      action: #selector(removeQueueEntry(_:)))
+                remove.identifier = NSUserInterfaceItemIdentifier(entry.id)
+                remove.setAccessibilityIdentifier("convert.queue.remove." + entry.id)
+                remove.setAccessibilityLabel(L10n.string("convert.queue.remove") + " " + entry.title)
+                views.append(remove)
+            }
+            let row = NSStackView(views: views)
+            row.orientation = .horizontal
+            row.alignment = .firstBaseline
+            form.queueList.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: form.queueList.widthAnchor).isActive = true
+        }
+    }
+
+    @objc private func removeQueueEntry(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue, queue.entry(id)?.state != .running else { return }
+        queue.remove(id)
+        refresh()
     }
 
     private func recoverIfNeeded(file: URL, bookID: String, selection: UUID) async {

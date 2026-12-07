@@ -116,7 +116,9 @@ final class MacConvertScreenControllerTests: XCTestCase {
         XCTAssertEqual(queue.rows.map(\.state), [.completed])
         XCTAssertEqual(queue.rows.first?.title, fixture.book.title)
         XCTAssertFalse(controller.form.queueList.isHidden)
-        XCTAssertTrue(controller.form.queueList.stringValue.contains(fixture.book.title))
+        XCTAssertTrue(controller.form.queueList.arrangedSubviews
+            .flatMap(\.subviews).compactMap { ($0 as? NSTextField)?.stringValue }
+            .contains { $0.contains(fixture.book.title) })
     }
 
     func testPronunciationUsesSelectedContentIdentityAndManualFieldsReachSharedSession() async throws {
