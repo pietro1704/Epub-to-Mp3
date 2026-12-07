@@ -39,6 +39,20 @@ fn run(operation: &str, input: &Value) -> Value {
                 .collect();
             json!({ "seconds": seconds })
         }
+        "playbackResumeRewind" => {
+            let rewinds: Vec<Value> = input["resumes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|resume| {
+                    let output =
+                        converter_core::resume_rewind::resume_rewind_json(&resume.to_string())
+                            .unwrap();
+                    serde_json::from_str(&output).unwrap()
+                })
+                .collect();
+            json!({ "rewinds": rewinds })
+        }
         "followPairing" => {
             let page = |value: &Value| value.as_u64().map(|page| u32::try_from(page).unwrap());
             let mut pairing = NarrationPairing::default();
