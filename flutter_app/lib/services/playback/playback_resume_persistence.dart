@@ -13,7 +13,9 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
     required this._player,
     required SharedPreferences preferences,
     required this._bookId,
-  }) : _store = ResumeStore(preferences) {
+    DateTime Function()? now,
+  }) : _store = ResumeStore(preferences),
+       _now = now ?? DateTime.now {
     WidgetsBinding.instance.addObserver(this);
     _positionSubscription = _player.position.listen((_) {
       // A chapter that is still growing ticks every 16 ms, and Android rewrites
@@ -26,23 +28,31 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
       _sinceTickSave
         ..reset()
         ..start();
-      unawaited(save());
+      unawaited(save(heard: true));
     });
     _playingSubscription = _player.playing.listen((playing) {
-      if (!playing) unawaited(save(force: true));
+      // Only a pause of audio that was playing starts a pause; a first
+      // not-playing event (a restored, never played queue) does not.
+      final heard = _heardPlaying;
+      _heardPlaying = playing;
+      if (!playing) unawaited(save(force: true, heard: heard));
     });
   }
 
   final AudioPlayerInterface _player;
   final String? Function() _bookId;
   final ResumeStore _store;
+  final DateTime Function() _now;
+  bool _heardPlaying = false;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   Future<void>? _pendingSave;
   static const _tickInterval = Duration(seconds: 1);
   final _sinceTickSave = Stopwatch();
 
-  Future<void> save({bool force = false}) {
+  /// [heard] also records now as the book's last listening time, which the
+  /// resume rewind measures the pause from (RESUME-REWIND-AFTER-PAUSE).
+  Future<void> save({bool force = false, bool heard = false}) {
     if (!force && !_player.isPlaying) return Future<void>.value();
     // The queue's owner, not the book on screen: opening another book changes
     // the latter while this queue is still loaded.
@@ -58,10 +68,11 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
         ? queue[queueIndex].index
         : queueIndex;
     final seconds = _player.positionSeconds;
+    final heardAt = heard || _player.isPlaying ? _now() : null;
     final previous = _pendingSave;
     final next = () async {
       if (previous != null) await previous;
-      await _store.saveBookPosition(id, chapter, seconds);
+      await _store.saveBookPosition(id, chapter, seconds, heardAt: heardAt);
     }();
     _pendingSave = next;
     return next;

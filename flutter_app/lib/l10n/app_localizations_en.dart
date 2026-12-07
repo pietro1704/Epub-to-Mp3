@@ -680,6 +680,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteButtonModeSeconds => 'Skip seconds';
 
   @override
+  String get resumeRewindShort => 'Rewind after a short pause';
+
+  @override
+  String get resumeRewindLong => 'Rewind after a long pause';
+
+  @override
+  String get resumeRewindOff => 'Off';
+
+  @override
+  String get resumeRewindFooter =>
+      'When you resume a book you paused for 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. Each book keeps its own pause time.';
+
+  @override
   String fallbackChapterName(int number) {
     return 'Chapter $number';
   }

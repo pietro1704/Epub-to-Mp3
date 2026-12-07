@@ -1300,6 +1300,30 @@ abstract class AppLocalizations {
   /// **'Skip seconds'**
   String get remoteButtonModeSeconds;
 
+  /// No description provided for @resumeRewindShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind after a short pause'**
+  String get resumeRewindShort;
+
+  /// No description provided for @resumeRewindLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind after a long pause'**
+  String get resumeRewindLong;
+
+  /// No description provided for @resumeRewindOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get resumeRewindOff;
+
+  /// No description provided for @resumeRewindFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'When you resume a book you paused for 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. Each book keeps its own pause time.'**
+  String get resumeRewindFooter;
+
   /// No description provided for @fallbackChapterName.
   ///
   /// In en, this message translates to:

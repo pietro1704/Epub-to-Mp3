@@ -47,6 +47,11 @@ final backgroundPacingProvider = Provider<BackgroundPacingController>((ref) {
   return controller;
 });
 
+/// The resume rewind choices of the playback settings; null hides them.
+final resumeRewindOptionsProvider = Provider<ResumeRewindOptions?>(
+  (ref) => ResumeRewindOptions.fromCore(),
+);
+
 final playbackResumePersistenceProvider = Provider<PlaybackResumePersistence>((
   ref,
 ) {
@@ -71,6 +76,23 @@ final globalAudioPlayerProvider = Provider<AudioPlayerInterface>((ref) {
   final p = AudioPlayerService();
   p.seekForwardSeconds = settings.seekForwardSeconds;
   p.seekBackwardSeconds = settings.seekBackwardSeconds;
+  // Read when playback resumes: the preferences are not needed to build the player.
+  p.resumeRewindSeconds = (position) {
+    final bookId = p.currentBookId;
+    if (bookId == null) return 0;
+    try {
+      final current = ref.read(settingsProvider);
+      return ResumeRewind(preferences: ref.read(sharedPrefsProvider)).seconds(
+        bookId,
+        position,
+        shortSeconds: current.resumeRewindShortSeconds,
+        longSeconds: current.resumeRewindLongSeconds,
+      );
+    } on Object catch (error) {
+      debugPrint('Resume rewind skipped: $error');
+      return 0;
+    }
+  };
   ref.listen(
     settingsProvider.select(
       (settings) => (settings.seekForwardSeconds, settings.seekBackwardSeconds),

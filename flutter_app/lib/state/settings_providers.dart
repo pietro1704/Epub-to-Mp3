@@ -56,6 +56,11 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     _emit();
   }
 
+  Future<void> setResumeRewind({int? short, int? long}) async {
+    await state.setResumeRewind(short: short, long: long);
+    _emit();
+  }
+
   Future<void> setRemoteButtonMode(RemoteButtonMode mode) async {
     await state.setRemoteButtonMode(mode);
     _emit();

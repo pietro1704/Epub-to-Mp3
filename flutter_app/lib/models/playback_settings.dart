@@ -30,6 +30,22 @@ mixin PlaybackSettings {
   Future<void> setRemoteButtonMode(RemoteButtonMode mode) =>
       _prefs.setString('remoteButtonMode', mode.name);
 
+  /// How far a book steps back when it resumes after a short or long pause
+  /// (RESUME-REWIND-AFTER-PAUSE); null keeps converter-core's default. Same keys as iOS.
+  int? get resumeRewindShortSeconds =>
+      _prefs.getInt('playbackResumeRewindShortSeconds');
+  int? get resumeRewindLongSeconds =>
+      _prefs.getInt('playbackResumeRewindLongSeconds');
+
+  Future<void> setResumeRewind({int? short, int? long}) async {
+    if (short != null) {
+      await _prefs.setInt('playbackResumeRewindShortSeconds', short);
+    }
+    if (long != null) {
+      await _prefs.setInt('playbackResumeRewindLongSeconds', long);
+    }
+  }
+
   Future<void> setSeekIntervals({int? forward, int? backward}) async {
     if (forward != null && seekIntervals.contains(forward)) {
       await _prefs.setInt('seekForwardSeconds', forward);
