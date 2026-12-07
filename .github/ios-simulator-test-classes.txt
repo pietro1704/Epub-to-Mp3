@@ -56,6 +56,7 @@ LibraryCoverThumbnailCacheTests
 LibraryGridLayoutMetricsTests
 LibraryGridViewportTests
 LibraryRecencyTests
+LibraryScreenRecentOrderRefreshTests
 LocalAudioSettingsScreenControllerTests
 LocalFulltextCacheTests
 MacLibraryCollectionLayoutTests
