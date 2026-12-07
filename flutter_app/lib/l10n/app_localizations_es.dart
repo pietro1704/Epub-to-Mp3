@@ -45,7 +45,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get readingBookHint =>
-      'Los cambios valen solo para este libro. Toca Usar el valor predeterminado para volver al predeterminado.';
+      'Los cambios valen solo para este libro. Desactívalo para volver al predeterminado.';
+
+  @override
+  String get readingBookScopeToggle => 'Usar estos ajustes solo en este libro';
 
   @override
   String get readerLayoutScrolling => 'Desplazamiento';

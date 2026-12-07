@@ -45,7 +45,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readingBookHint =>
-      'Changes apply only to this book. Choose Use the default to go back to the default.';
+      'Changes apply only to this book. Turn off to use the default again.';
+
+  @override
+  String get readingBookScopeToggle => 'Use these settings only for this book';
 
   @override
   String get readerLayoutScrolling => 'Scrolling';

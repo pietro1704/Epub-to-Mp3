@@ -169,8 +169,14 @@ abstract class AppLocalizations {
   /// No description provided for @readingBookHint.
   ///
   /// In en, this message translates to:
-  /// **'Changes apply only to this book. Choose Use the default to go back to the default.'**
+  /// **'Changes apply only to this book. Turn off to use the default again.'**
   String get readingBookHint;
+
+  /// No description provided for @readingBookScopeToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these settings only for this book'**
+  String get readingBookScopeToggle;
 
   /// No description provided for @readerLayoutScrolling.
   ///
