@@ -146,13 +146,13 @@ final class PlayerPlaybackClockTests: XCTestCase {
         player.playbackClock.update(positionSeconds: 15, durationSeconds: 30)
         await waitForMainQueue()
         XCTAssertEqual(elapsed.text, PlayerTransportPresentation.formatTime(10))
-        XCTAssertEqual(remaining.text, "-" + PlayerTransportPresentation.formatTime(10))
+        XCTAssertEqual(remaining.text, "−" + PlayerTransportPresentation.formatTime(10))
         XCTAssertEqual(slider.value, 15, accuracy: 0.01, "The slider stays in audio time")
 
         player.setRate(.x100)
         await waitForMainQueue()
         XCTAssertEqual(elapsed.text, PlayerTransportPresentation.formatTime(15), "A speed change rescales at once")
-        XCTAssertEqual(remaining.text, "-" + PlayerTransportPresentation.formatTime(15))
+        XCTAssertEqual(remaining.text, "−" + PlayerTransportPresentation.formatTime(15))
     }
 
     func testPlayerStateUpdatesPreserveSpeedMenusUntilRateChanges() async throws {

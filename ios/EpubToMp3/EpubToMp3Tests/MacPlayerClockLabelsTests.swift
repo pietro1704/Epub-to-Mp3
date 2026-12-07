@@ -1,7 +1,7 @@
-#if os(macOS)
 import XCTest
 @testable import EpubToMp3
 
+/// The iPhone and macOS players share these labels, with the true minus sign (U+2212).
 /// MAC-16E-PARITY-AUDIT: the macOS full player shows the same elapsed and remaining
 /// labels as the iPhone 16e: remaining time is rate adjusted and an estimated
 /// chapter length or approximate position is marked with "≈".
@@ -14,4 +14,3 @@ final class MacPlayerClockLabelsTests: XCTestCase {
         XCTAssertEqual(PlaybackClockLabels.elapsed(seconds: 3725, isApproximate: false), "1:02:05")
     }
 }
-#endif
