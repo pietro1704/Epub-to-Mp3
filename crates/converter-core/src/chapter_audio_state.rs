@@ -10,6 +10,56 @@ pub enum ChapterAudioState {
     Failed,
 }
 
+/// What a contents row offers for one chapter's audio and how it describes it, so every client
+/// draws the same control: download, wait while it prepares, retry after a failure, remove once kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RowAction {
+    Download,
+    Working,
+    Retry,
+    Remove,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RowSubtitle {
+    Downloaded,
+    Preparing,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ChapterRow {
+    pub action: RowAction,
+    pub subtitle: Option<RowSubtitle>,
+}
+
+/// The row of a chapter that has no audio and nothing in progress.
+pub const IDLE_ROW: ChapterRow = ChapterRow {
+    action: RowAction::Download,
+    subtitle: None,
+};
+
+impl ChapterAudioState {
+    pub fn row(self) -> ChapterRow {
+        match self {
+            Self::Ready => ChapterRow {
+                action: RowAction::Remove,
+                subtitle: Some(RowSubtitle::Downloaded),
+            },
+            Self::Converting => ChapterRow {
+                action: RowAction::Working,
+                subtitle: Some(RowSubtitle::Preparing),
+            },
+            Self::Failed => ChapterRow {
+                action: RowAction::Retry,
+                subtitle: Some(RowSubtitle::Failed),
+            },
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Chapter {
@@ -27,9 +77,13 @@ struct Job {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BookAudioState {
     /// Chapters without an entry have no audio and nothing in progress.
     pub chapters: BTreeMap<u32, ChapterAudioState>,
+    /// The row of each chapter in [`Self::chapters`]; any other chapter shows [`IDLE_ROW`].
+    pub rows: BTreeMap<u32, ChapterRow>,
+    pub idle_row: ChapterRow,
     pub ready: usize,
     pub converting: bool,
 }
@@ -59,6 +113,11 @@ fn book_audio_state(job: Job) -> BookAudioState {
         })
         .collect();
     BookAudioState {
+        rows: chapters
+            .iter()
+            .map(|(index, state)| (*index, state.row()))
+            .collect(),
+        idle_row: IDLE_ROW,
         ready: chapters
             .values()
             .filter(|state| **state == ChapterAudioState::Ready)
@@ -83,10 +142,40 @@ mod tests {
         serde_json::from_str(&chapter_audio_state_json(&job.to_string()).unwrap()).unwrap()
     }
 
+    /// The pre-row fields of the answer.
+    fn core(mut answer: serde_json::Value) -> serde_json::Value {
+        let answer = answer.as_object_mut().unwrap();
+        answer.remove("rows");
+        answer.remove("idleRow");
+        answer.clone().into()
+    }
+
+    #[test]
+    fn each_state_has_one_row_and_idle_chapters_offer_download() {
+        let rows = state("running")["rows"].clone();
+        assert_eq!(
+            rows["0"],
+            serde_json::json!({"action": "remove", "subtitle": "downloaded"})
+        );
+        assert_eq!(
+            rows["1"],
+            serde_json::json!({"action": "working", "subtitle": "preparing"})
+        );
+        assert_eq!(
+            rows["2"],
+            serde_json::json!({"action": "retry", "subtitle": "failed"})
+        );
+        assert!(rows.get("3").is_none());
+        assert_eq!(
+            state("running")["idleRow"],
+            serde_json::json!({"action": "download", "subtitle": null})
+        );
+    }
+
     #[test]
     fn a_running_job_reports_each_chapter() {
         assert_eq!(
-            state("running"),
+            core(state("running")),
             serde_json::json!({"chapters": {"0": "ready", "1": "converting", "2": "failed"},
                 "ready": 1, "converting": true})
         );
@@ -96,7 +185,7 @@ mod tests {
     fn nothing_converts_in_a_job_that_stopped() {
         for status in ["cancelled", "pending", "failed", "completed"] {
             assert_eq!(
-                state(status),
+                core(state(status)),
                 serde_json::json!({"chapters": {"0": "ready", "2": "failed"},
                     "ready": 1, "converting": false}),
                 "{status}"

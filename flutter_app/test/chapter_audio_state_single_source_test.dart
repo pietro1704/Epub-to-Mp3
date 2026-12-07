@@ -17,8 +17,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/fake_audio_player_service.dart';
 import 'support/fake_converter_core_json.dart';
 
+// The player list marks a chapter with the indicator; the reader contents with its row control.
 Finder _marks(ChapterAudioState state) => find.byWidgetPredicate(
-  (w) => w is ChapterAudioIndicator && w.state == state,
+  (w) =>
+      (w is ChapterAudioIndicator && w.state == state) ||
+      (w is ChapterRowControl &&
+          w.row.action ==
+              switch (state) {
+                ChapterAudioState.ready => ChapterRowAction.remove,
+                ChapterAudioState.converting => ChapterRowAction.working,
+                ChapterAudioState.failed => ChapterRowAction.retry,
+              }),
 );
 
 void main() {
@@ -77,6 +86,8 @@ void main() {
                     downloadAll: () async => downloads++,
                     cancel: () async {},
                     retryFrom: (_) async {},
+                    downloadChapter: (_) async {},
+                    removeChapter: (_) async {},
                   ),
                 ),
               ),

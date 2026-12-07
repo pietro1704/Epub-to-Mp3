@@ -166,6 +166,11 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     prepareOnly: true,
   );
 
+  /// Deletes one chapter's kept audio; the chapter offers Download again.
+  Future<void> _removeChapterAudio(int chapterIndex) => ref
+      .read(bookDerivedDataRemoverProvider)
+      .removeChapterAudio(widget.bookId, chapterIndex);
+
   Future<void> _listenFrom(ReaderListeningPosition position) async {
     _readerListeningPosition = position;
     await _startConversion();

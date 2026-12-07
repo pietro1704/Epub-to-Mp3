@@ -359,6 +359,10 @@ extension _InstantReaderTools on _InstantReaderViewState {
               ? const <int, ChapterAudioState>{}
               : ref.watch(bookChapterAudioProvider(bookId)).value ??
                     const <int, ChapterAudioState>{};
+          final chapterRows = bookId == null
+              ? const ChapterRows.empty()
+              : ref.watch(bookChapterRowsProvider(bookId)).value ??
+                    const ChapterRows.empty();
           return Material(
             child: SafeArea(
               child: Column(
@@ -440,10 +444,31 @@ extension _InstantReaderTools on _InstantReaderViewState {
                               selected: position == current,
                               enabled: index != null,
                               title: Text(row.title),
-                              trailing: switch (audio[index]) {
-                                final state? => ChapterAudioIndicator(state),
+                              subtitle: switch (index == null ||
+                                      row.anchorOffset != null ||
+                                      widget.downloadActions == null
+                                  ? null
+                                  : chapterRowSubtitle(
+                                      t,
+                                      chapterRows.of(index).subtitle,
+                                    )) {
+                                final text? => Text(text),
                                 null => null,
                               },
+                              trailing:
+                                  index == null ||
+                                      row.anchorOffset != null ||
+                                      widget.downloadActions == null
+                                  ? null
+                                  : ChapterRowControl(
+                                      row: chapterRows.of(index),
+                                      onDownload: () => widget.downloadActions!
+                                          .downloadChapter(index),
+                                      onRemove: () => _confirmRemoveChapter(
+                                        index,
+                                        row.title,
+                                      ),
+                                    ),
                               onTap: index == null
                                   ? null
                                   : () {
@@ -572,6 +597,29 @@ extension _InstantReaderTools on _InstantReaderViewState {
           ),
       ],
     );
+  }
+
+  Future<void> _confirmRemoveChapter(int index, String title) async {
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t.tocRemoveDownload),
+        content: Text(t.tocRemoveDownloadMessage(title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(t.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.downloadActions?.removeChapter(index);
   }
 
   Future<void> _confirmRemoveAudio(String bookId) async {
