@@ -19,6 +19,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsTitle => 'Configuración';
 
   @override
+  String get navSettings => 'Ajustes';
+
+  @override
   String get readingPreferencesTitle => 'Preferencias de lectura';
 
   @override

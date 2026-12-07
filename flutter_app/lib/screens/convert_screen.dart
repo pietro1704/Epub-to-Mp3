@@ -562,14 +562,6 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     final queue = ref.watch(conversionQueueProvider);
     return Scaffold(
       appBar: AppBar(
-        actions: [
-          IconButton(
-            tooltip: t.jobsTitle,
-            icon: const Icon(Icons.history),
-            onPressed: () => ref.read(appDestinationProvider.notifier).state =
-                AppDestination.history,
-          ),
-        ],
         title: Text(t.convertTitle),
       ),
       body: ListView(
