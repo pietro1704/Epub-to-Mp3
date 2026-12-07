@@ -8,10 +8,27 @@ final class PlaybackResumeStore {
     private let location: ReaderLocation
     private let resumeStore: ResumeStore
     private var lastResumePersist: Date = .distantPast
+    private let rewind: PlaybackResumeRewind.Rewind
+    /// A position saved while playing resumes this many seconds earlier.
+    nonisolated static let playingRewindSeconds: TimeInterval = 15
 
-    init(store: ResumeStore, location: ReaderLocation) {
+    init(store: ResumeStore, location: ReaderLocation,
+         rewind: @escaping PlaybackResumeRewind.Rewind = PlaybackResumeRewind.embeddedRewind) {
         self.location = location
         resumeStore = store
+        self.rewind = rewind
+    }
+
+    /// Seconds a resume steps back inside this chapter after a pause (RESUME-REWIND-AFTER-PAUSE): converter-core
+    /// decides from when the book was last heard and the user's settings. A marker saved while playing already
+    /// resumes `playingRewindSeconds` earlier, which counts toward the rewind.
+    func rewindOnResume(jobId: String, chapterIndex: Int, positionSeconds: TimeInterval, now: Date = Date())
+        -> TimeInterval {
+        guard let marker = resumeStore.marker(jobId: jobId, chapterIndex: chapterIndex) else { return 0 }
+        return PlaybackResumeRewind.seconds(
+            pausedAt: marker.heardAt, now: now, positionSeconds: positionSeconds,
+            alreadyRewoundSeconds: marker.wasPlaying ? Self.playingRewindSeconds : 0,
+            defaults: resumeStore.backingDefaults ?? .standard, call: rewind)
     }
 
     func marker(jobId: String, chapterIndex: Int) -> ResumeMarker? { resumeStore.marker(jobId: jobId, chapterIndex: chapterIndex) }
@@ -21,7 +38,7 @@ final class PlaybackResumeStore {
 
 
     func persist(snapshot: JobSnapshot?, chapterIndex: Int, sourceChapterIndex: Int?,
-                 positionSeconds: TimeInterval, isPlaying: Bool, force: Bool) {
+                 positionSeconds: TimeInterval, isPlaying: Bool, heard: Bool = false, force: Bool) {
         // Queue offsets remain internal resume-marker keys. The app shell and
         // reader restore only source chapter identities, never an unresolved 0.
         guard let snapshot, let sourceChapterIndex, sourceChapterIndex >= 0 else { return }
@@ -37,6 +54,7 @@ final class PlaybackResumeStore {
             chapterIndex: chapterIndex,
             position: resumePosition,
             wasPlaying: isPlaying,
+            heard: heard,
             now: now
         )
         location.playingChapter = sourceChapterIndex
@@ -55,7 +73,7 @@ final class PlaybackResumeStore {
         wasPlaying: Bool
     ) -> TimeInterval {
         let position = max(0, positionSeconds)
-        return wasPlaying ? max(0, position - 15) : position
+        return wasPlaying ? max(0, position - playingRewindSeconds) : position
     }
 
     nonisolated static func markerBeforeTeardown(

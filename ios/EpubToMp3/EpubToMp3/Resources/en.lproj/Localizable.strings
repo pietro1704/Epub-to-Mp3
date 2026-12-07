@@ -442,6 +442,10 @@
 "settings.skipForward" = "Skip forward";
 "settings.skipBackward" = "Skip backward";
 "settings.seconds" = "%d seconds";
+"settings.resumeRewindShort" = "Rewind after a short pause";
+"settings.resumeRewindLong" = "Rewind after a long pause";
+"settings.resumeRewindOff" = "Off";
+"settings.resumeRewindFooter" = "When you resume a book you paused for 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. Each book keeps its own pause time.";
 "settings.remoteButtons" = "Headset and car buttons";
 "settings.remoteButtons.chapter" = "Next / previous chapter";
 "settings.remoteButtons.skip" = "Skip forward / back by seconds";

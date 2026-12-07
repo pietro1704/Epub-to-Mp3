@@ -442,6 +442,10 @@
 "settings.skipForward" = "Avanzar";
 "settings.skipBackward" = "Retroceder";
 "settings.seconds" = "%d segundos";
+"settings.resumeRewindShort" = "Retroceder tras una pausa corta";
+"settings.resumeRewindLong" = "Retroceder tras una pausa larga";
+"settings.resumeRewindOff" = "Desactivado";
+"settings.resumeRewindFooter" = "Al reanudar un libro pausado 5 minutos o más (corta) o 1 día o más (larga), retrocede este tiempo, nunca antes del inicio del capítulo. Cada libro guarda su propio momento de pausa.";
 "settings.remoteButtons" = "Botones de auriculares y coche";
 "settings.remoteButtons.chapter" = "Capítulo siguiente / anterior";
 "settings.remoteButtons.skip" = "Avanzar / retroceder en segundos";

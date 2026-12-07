@@ -40,6 +40,8 @@ final class AppSettings: ObservableObject {
             defaults.object(forKey: Self.playbackBackwardSecondsKey) as? Double
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
+        self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
+        self.resumeRewindLongSeconds = defaults.object(forKey: PlaybackResumeRewind.longRewindKey) as? Int
         self.playbackRate = (defaults.object(forKey: "playbackRate") as? Float).flatMap(PlaybackRate.init(rawValue:)) ?? .x100
         reloadReaderPreferences(from: defaults, arguments: ProcessInfo.processInfo.arguments)
         loadingPersistedValues = false
@@ -172,6 +174,23 @@ final class AppSettings: ObservableObject {
     /// What the car / headset next and previous buttons do. Read by the remote command handlers at event time.
     @Published var remoteButtonMode: RemoteButtonMode = .chapter {
         didSet { defaults.set(remoteButtonMode.rawValue, forKey: RemoteButtonMode.storageKey) }
+    }
+
+    /// Seconds a book steps back when it resumes after a short (5 min) or a long (1 day) pause; nil keeps
+    /// converter-core's default. Read at resume time by `PlaybackResumeRewind`.
+    @Published var resumeRewindShortSeconds: Int? = nil {
+        didSet { defaults.set(resumeRewindShortSeconds, forKey: PlaybackResumeRewind.shortRewindKey) }
+    }
+
+    @Published var resumeRewindLongSeconds: Int? = nil {
+        didSet { defaults.set(resumeRewindLongSeconds, forKey: PlaybackResumeRewind.longRewindKey) }
+    }
+
+    /// The resume rewind the settings show: the user's choice or converter-core's default.
+    func resumeRewindSeconds(long: Bool) -> Int {
+        let options = PlaybackResumeRewind.embedded
+        return (long ? resumeRewindLongSeconds : resumeRewindShortSeconds)
+            ?? (long ? options.longRewindSeconds : options.shortRewindSeconds)
     }
 
     @Published var playbackBackwardSeconds: Double = 15 {

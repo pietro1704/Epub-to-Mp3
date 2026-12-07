@@ -107,6 +107,15 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
             XCTAssertEqual(forward ? settings.playbackForwardSeconds : settings.playbackBackwardSeconds, 30)
         }
 
+        for (identifier, long) in [("settings.resumeRewindShort", false), ("settings.resumeRewindLong", true)] {
+            let popup = try XCTUnwrap(control(in: controller.view, identifier: identifier) as? NSPopUpButton)
+            XCTAssertEqual(popup.itemTitles, [0, 5, 10, 15, 30, 60].map(PlaybackResumeRewind.label(seconds:)))
+            XCTAssertEqual(popup.titleOfSelectedItem, PlaybackResumeRewind.label(seconds: long ? 30 : 10))
+            popup.selectItem(at: 5)
+            _ = popup.target?.perform(popup.action, with: popup)
+            XCTAssertEqual(long ? settings.resumeRewindLongSeconds : settings.resumeRewindShortSeconds, 60)
+        }
+
         let remote = try XCTUnwrap(control(in: controller.view, identifier: "settings.remoteButtons") as? NSSegmentedControl)
         XCTAssertEqual((0..<remote.segmentCount).map { remote.label(forSegment: $0) },
                        RemoteButtonMode.allCases.map(\.title))
