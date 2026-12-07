@@ -206,6 +206,7 @@ final class ContinuedProcessingBridge {
         do {
             try scheduler.submit(identifier: identifier, title: title, subtitle: L10n.string("liveActivity.converting"))
             unavailableReason = nil
+            NSLog("[Conversion] continued processing submitted %@", identifier)
         } catch {
             unavailableReason = error.localizedDescription
             NSLog("[Conversion] continued processing unavailable: %@", error.localizedDescription)
@@ -228,6 +229,7 @@ final class ContinuedProcessingBridge {
             }
         }
         tasks[jobID] = task
+        NSLog("[Conversion] continued processing attached %@", identifier)
     }
 
     func update(jobID: String, fraction: Double?, detail: String?) {
