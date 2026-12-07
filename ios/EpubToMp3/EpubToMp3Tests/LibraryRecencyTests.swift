@@ -86,7 +86,7 @@ private extension BookEntity {
     static func recencyFixture(_ id: String, addedAt: Double, openedAt: Double? = nil,
                                playedAt: Double? = nil) -> BookEntity {
         func date(_ millis: Double) -> Date { Date(timeIntervalSince1970: millis / 1000) }
-        BookEntity(id: id, title: id, bookmark: Data([1]), displayFilename: "\(id).epub",
-                   addedAt: date(addedAt), lastOpenedAt: openedAt.map(date), lastPlayedAt: playedAt.map(date))
+        return BookEntity(id: id, title: id, bookmark: Data([1]), displayFilename: "\(id).epub",
+                          addedAt: date(addedAt), lastOpenedAt: openedAt.map(date), lastPlayedAt: playedAt.map(date))
     }
 }
