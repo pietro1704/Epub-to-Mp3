@@ -1,0 +1,25 @@
+{
+  "operation": "playbackResumeRewind",
+  "input": {
+    "resumes": [
+      { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 12 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 0 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "longRewindSeconds": 60, "alreadyRewoundSeconds": 15 },
+      { "nowMs": 87400000, "positionSeconds": 120 }
+    ]
+  },
+  "expected": {
+    "rewinds": [
+      { "pause": "none", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "short", "rewindSeconds": 10.0, "positionSeconds": 110.0 },
+      { "pause": "long", "rewindSeconds": 30.0, "positionSeconds": 90.0 },
+      { "pause": "long", "rewindSeconds": 12.0, "positionSeconds": 0.0 },
+      { "pause": "short", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "long", "rewindSeconds": 45.0, "positionSeconds": 75.0 },
+      { "pause": "none", "rewindSeconds": 0.0, "positionSeconds": 120.0 }
+    ]
+  }
+}

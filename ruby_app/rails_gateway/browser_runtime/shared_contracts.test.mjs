@@ -13,6 +13,9 @@ function operations(wasm) {
     chapterDownloads: (input) => JSON.parse(wasm.chapter_downloads_json_v1(JSON.stringify(input))),
     conversionQueue: (input) => JSON.parse(wasm.conversion_queue_json_v1(JSON.stringify(input))),
     libraryRecentOrder: (input) => JSON.parse(wasm.library_recent_order_json_v1(JSON.stringify(input))),
+    playbackResumeRewind: ({ resumes }) => ({
+      rewinds: resumes.map((resume) => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(resume)))),
+    }),
     playbackClock: ({ times }) => ({
       seconds: times.map((time) => wasm.playback_clock_seconds_v1(time.audioSeconds, time.speed)),
     }),

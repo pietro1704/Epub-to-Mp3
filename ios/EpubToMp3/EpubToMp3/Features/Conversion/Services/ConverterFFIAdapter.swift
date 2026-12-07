@@ -28,6 +28,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
@@ -125,6 +127,10 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         libraryRecentOrder = symbol("converter_library_recent_order_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        resumeRewind = symbol("converter_playback_resume_rewind_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        resumeRewindOptions = symbol("converter_playback_resume_rewind_options_json_v1",
+                                     as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
         freeString = free
@@ -465,6 +471,17 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
     /// The library's recent order and read dates, as the JSON of `converter_library_recent_order_json_v1`.
     func libraryRecentOrderJSON(request: Data) throws -> Data { try callJSON(libraryRecentOrder, request: request) }
+
+    /// The rewind when a book resumes after a pause, as the JSON of `converter_playback_resume_rewind_json_v1`.
+    func playbackResumeRewindJSON(request: Data) throws -> Data { try callJSON(resumeRewind, request: request) }
+
+    /// The resume rewind choices and defaults, as the JSON of `converter_playback_resume_rewind_options_json_v1`.
+    func playbackResumeRewindOptionsJSON() throws -> Data {
+        guard let resumeRewindOptions else { throw EmbeddedConverterError.artifactUnavailable }
+        guard let result = resumeRewindOptions() else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        defer { freeString(result) }
+        return Data(String(cString: result).utf8)
+    }
 
     private func callJSON(
         _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,

@@ -29,6 +29,19 @@ pub fn library_recent_order_json_v1(request_json: &str) -> Result<String, JsValu
     converter_core::library_order::recent_order_json(request_json).map_err(js_error)
 }
 
+/// `{pausedAtMs?,nowMs,positionSeconds,shortRewindSeconds?,longRewindSeconds?,alreadyRewoundSeconds?}`
+/// in, `{pause,rewindSeconds,positionSeconds}` out.
+#[wasm_bindgen]
+pub fn playback_resume_rewind_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::resume_rewind::resume_rewind_json(request_json).map_err(js_error)
+}
+
+/// The rewind choices, defaults and pause thresholds.
+#[wasm_bindgen]
+pub fn playback_resume_rewind_options_json_v1() -> String {
+    converter_core::resume_rewind::resume_rewind_options_json()
+}
+
 #[wasm_bindgen]
 pub fn playback_clock_seconds_v1(audio_seconds: f64, speed: f64) -> f64 {
     converter_core::playback_clock::clock_seconds(audio_seconds, speed)
