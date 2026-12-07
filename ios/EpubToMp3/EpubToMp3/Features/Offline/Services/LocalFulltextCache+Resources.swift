@@ -110,3 +110,11 @@ extension LocalFulltextCache {
         }
     }
 }
+
+extension EbookFulltext.Chapter.Resource {
+    /// The resource bytes, from the payload or from the file next to it.
+    func imageData() -> Data? {
+        if let dataBase64, let data = Data(base64Encoded: dataBase64) { return data }
+        return file.flatMap { LocalFulltextCache.resourceData(relativePath: $0) }
+    }
+}

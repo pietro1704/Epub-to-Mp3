@@ -50,12 +50,6 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             /// Content-addressed file, relative to the reader cache directory, holding the bytes
             /// of a large resource. Absent from payloads written before M-02.
             var file: String? = nil
-
-            /// The resource bytes, from the payload or from the file next to it.
-            func imageData() -> Data? {
-                if let dataBase64, let data = Data(base64Encoded: dataBase64) { return data }
-                return file.flatMap { LocalFulltextCache.resourceData(relativePath: $0) }
-            }
         }
 
         let index: Int
