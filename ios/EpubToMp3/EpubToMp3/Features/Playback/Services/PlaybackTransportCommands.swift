@@ -111,20 +111,23 @@ final class PlaybackTransportCommands {
             journeys.cancelPendingPlaybackJourney()
             return
         }
+        let wasHeard = isPlaying
         player?.pause()
         isPlaying = false
         actions.paused(player != nil)
         journeys.cancelPendingPlaybackJourney()
+        // The pause time is when the book was last heard: the resume rewind measures the pause from it.
         resumePersistence.persist(snapshot: snapshot, chapterIndex: currentChapterIndex,
             sourceChapterIndex: PlaybackResumeStore.sourceChapterIndex(snapshot: snapshot,
                 playbackChapters: chapterSession.chapters, queueOffset: currentChapterIndex,
                 segmentMode: isSegmentMode, segmentChapterIndex: segments.chapterIndex),
-            positionSeconds: positionSeconds, isPlaying: isPlaying, force: true)
+            positionSeconds: positionSeconds, isPlaying: isPlaying, heard: wasHeard, force: true)
         actions.publish()
     }
 
     func resume() {
         if !navigation.hasAnchor { navigation.rememberReaderPlaybackAnchor() }
+        rewindAfterPause()
         if pendingSeek.autoplay != nil { pendingSeek.autoplay = true }
         if pendingSeek.chapter?.isWaitingForAudio == true {
             // The request targets audio that does not exist (yet): a voice change whose old position was a time on
@@ -164,6 +167,19 @@ final class PlaybackTransportCommands {
         isPlaying = true
         actions.paused(false)
         actions.publish()
+    }
+
+    /// RESUME-REWIND-AFTER-PAUSE: a paused book steps back inside its current chapter before it plays again,
+    /// as far as converter-core says for the time since it was last heard. A pending seek or the speech
+    /// fallback already chose where to play, so they are left alone.
+    private func rewindAfterPause() {
+        guard !isPlaying, player != nil, !isUsingSpeechFallback, pendingSeek.chapter == nil,
+              let snapshot else { return }
+        let rewind = resumePersistence.rewindOnResume(jobId: snapshot.jobId, chapterIndex: currentChapterIndex,
+                                                      positionSeconds: positionSeconds)
+        guard rewind > 0 else { return }
+        log.info("[resume] rewinding \(rewind, privacy: .public)s after a pause")
+        seeking.skip(by: -rewind)
     }
 
     /// Engage the accessibility speech fallback for the given chapter

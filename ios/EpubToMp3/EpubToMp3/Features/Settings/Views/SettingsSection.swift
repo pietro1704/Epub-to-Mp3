@@ -13,7 +13,7 @@ enum SettingsSection: Int, CaseIterable {
         case .runtime:
             return 1
         case .playback:
-            return 3
+            return 5
         case .reader:
             return 8
         case .storage:
@@ -47,7 +47,7 @@ enum SettingsSection: Int, CaseIterable {
         case .runtime:
             return L10n.string("settings.audioEngineFooter")
         case .playback:
-            return L10n.string("settings.playbackFooter")
+            return L10n.string("settings.playbackFooter") + "\n\n" + L10n.string("settings.resumeRewindFooter")
         case .reader:
             return L10n.string("settings.readerFooter")
         case .storage:

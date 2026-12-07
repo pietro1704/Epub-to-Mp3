@@ -61,7 +61,7 @@ final class RemoteButtonModeRowTests: XCTestCase {
         let table = UITableView()
         table.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
         let rows = PlaybackSettingsRows(tableView: table, settings: settings)
-        XCTAssertEqual(SettingsSection.playback.rowCount, 3)
+        XCTAssertEqual(SettingsSection.playback.rowCount, 5)
 
         let cell = rows.cell(for: IndexPath(row: 2, section: 0))
         XCTAssertEqual(cell.accessibilityIdentifier, "settings.remoteButtons")
@@ -74,6 +74,11 @@ final class RemoteButtonModeRowTests: XCTestCase {
         XCTAssertEqual(content.secondaryText, RemoteButtonMode.skip.title)
         XCTAssertEqual(rows.cell(for: IndexPath(row: 0, section: 0)).accessibilityIdentifier, "settings.skipForward",
                        "The skip-interval rows keep their place")
+        for (row, key) in [(3, "settings.resumeRewindShort"), (4, "settings.resumeRewindLong")] {
+            let rewind = rows.cell(for: IndexPath(row: row, section: 0))
+            XCTAssertEqual(rewind.accessibilityIdentifier, key, "The resume rewind rows follow")
+            XCTAssertEqual((rewind.contentConfiguration as? UIListContentConfiguration)?.text, L10n.string(key))
+        }
     }
 }
 #endif

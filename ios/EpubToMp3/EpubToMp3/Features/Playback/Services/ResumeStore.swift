@@ -13,17 +13,22 @@ struct ResumeMarker: Codable, Equatable {
     let positionSeconds: Double
     let wasPlaying: Bool
     let updatedAt: Date
+    /// When this book was last heard: a playing save or the pause that ended playback. Saves while paused
+    /// (backgrounding, closing the reader, a seek) keep it, so it is the pause time the resume rewind measures.
+    let heardAt: Date
 
-    init(jobId: String, chapterIndex: Int, positionSeconds: Double, wasPlaying: Bool = false, updatedAt: Date) {
+    init(jobId: String, chapterIndex: Int, positionSeconds: Double, wasPlaying: Bool = false, updatedAt: Date,
+         heardAt: Date? = nil) {
         self.jobId = jobId
         self.chapterIndex = chapterIndex
         self.positionSeconds = positionSeconds
         self.wasPlaying = wasPlaying
         self.updatedAt = updatedAt
+        self.heardAt = heardAt ?? updatedAt
     }
 
     enum CodingKeys: String, CodingKey {
-        case jobId, chapterIndex, positionSeconds, wasPlaying, updatedAt
+        case jobId, chapterIndex, positionSeconds, wasPlaying, updatedAt, heardAt
     }
 
     init(from decoder: Decoder) throws {
@@ -33,6 +38,7 @@ struct ResumeMarker: Codable, Equatable {
         self.positionSeconds = try c.decode(Double.self, forKey: .positionSeconds)
         self.wasPlaying = try c.decodeIfPresent(Bool.self, forKey: .wasPlaying) ?? false
         self.updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        self.heardAt = try c.decodeIfPresent(Date.self, forKey: .heardAt) ?? updatedAt
     }
 }
 
@@ -104,16 +110,19 @@ final class ResumeStore {
         chapterIndex: Int,
         position: TimeInterval,
         wasPlaying: Bool = false,
+        heard: Bool = false,
         now: Date = Date()
     ) {
+        let key = Self.key(jobId: jobId, chapterIndex: chapterIndex)
         let marker = ResumeMarker(
             jobId: jobId,
             chapterIndex: chapterIndex,
             positionSeconds: max(0, position),
             wasPlaying: wasPlaying,
-            updatedAt: now
+            updatedAt: now,
+            heardAt: wasPlaying || heard ? now : cache[key]?.heardAt ?? now
         )
-        cache[Self.key(jobId: jobId, chapterIndex: chapterIndex)] = marker
+        cache[key] = marker
         flush()
     }
 

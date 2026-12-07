@@ -13,6 +13,8 @@ final class MacSettingsViewController: NSViewController {
     private var isClearingDownloads = false
     private let skipForwardPopup = NSPopUpButton()
     private let skipBackwardPopup = NSPopUpButton()
+    private let resumeRewindShortPopup = NSPopUpButton()
+    private let resumeRewindLongPopup = NSPopUpButton()
     private let audioRatePopup = NSPopUpButton()
     private let remoteButtonsControl = NSSegmentedControl()
     private let statusLabel = NSTextField(labelWithString: "")
@@ -127,6 +129,16 @@ final class MacSettingsViewController: NSViewController {
             popup.setAccessibilityLabel(L10n.string(key))
             popup.setAccessibilityIdentifier(key)
         }
+        let rewinds = PlaybackResumeRewind.embedded.options.map(PlaybackResumeRewind.label(seconds:))
+        for (popup, key) in [(resumeRewindShortPopup, "settings.resumeRewindShort"),
+                             (resumeRewindLongPopup, "settings.resumeRewindLong")] {
+            popup.removeAllItems()
+            popup.addItems(withTitles: rewinds)
+            popup.target = self
+            popup.action = #selector(resumeRewindChanged(_:))
+            popup.setAccessibilityLabel(L10n.string(key))
+            popup.setAccessibilityIdentifier(key)
+        }
         audioRatePopup.target = self
         audioRatePopup.action = #selector(audioRateChanged(_:))
         audioRatePopup.setAccessibilityLabel(L10n.string("settings.audioRate"))
@@ -156,6 +168,10 @@ final class MacSettingsViewController: NSViewController {
                                     accessory: skipBackwardPopup),
             MacSettingsSections.row(title: L10n.string("settings.skipForward"), symbol: "goforward",
                                     accessory: skipForwardPopup),
+            MacSettingsSections.row(title: L10n.string("settings.resumeRewindShort"), symbol: "arrow.counterclockwise",
+                                    accessory: resumeRewindShortPopup),
+            MacSettingsSections.row(title: L10n.string("settings.resumeRewindLong"), symbol: "clock.arrow.circlepath",
+                                    accessory: resumeRewindLongPopup),
             remote,
         ]
     }
@@ -259,6 +275,16 @@ final class MacSettingsViewController: NSViewController {
         PlaybackSystemSession.refreshSkipIntervals()
     }
 
+    @objc private func resumeRewindChanged(_ sender: NSPopUpButton) {
+        let choices = PlaybackResumeRewind.embedded.options
+        guard choices.indices.contains(sender.indexOfSelectedItem) else { return }
+        if sender === resumeRewindLongPopup {
+            settings.resumeRewindLongSeconds = choices[sender.indexOfSelectedItem]
+        } else {
+            settings.resumeRewindShortSeconds = choices[sender.indexOfSelectedItem]
+        }
+    }
+
     @objc private func audioRateChanged(_ sender: NSPopUpButton) {
         let rates = PlaybackRate.menuRates(selected: settings.playbackRate)
         guard rates.indices.contains(sender.indexOfSelectedItem) else { return }
@@ -301,6 +327,9 @@ final class MacSettingsViewController: NSViewController {
     private func refresh() {
         select(Self.skipIntervals.firstIndex(of: Int(settings.playbackBackwardSeconds)), in: skipBackwardPopup)
         select(Self.skipIntervals.firstIndex(of: Int(settings.playbackForwardSeconds)), in: skipForwardPopup)
+        let rewinds = PlaybackResumeRewind.embedded.options
+        select(rewinds.firstIndex(of: settings.resumeRewindSeconds(long: false)), in: resumeRewindShortPopup)
+        select(rewinds.firstIndex(of: settings.resumeRewindSeconds(long: true)), in: resumeRewindLongPopup)
         let rates = PlaybackRate.menuRates(selected: settings.playbackRate)
         audioRatePopup.removeAllItems()
         audioRatePopup.addItems(withTitles: rates.map(\.label))
