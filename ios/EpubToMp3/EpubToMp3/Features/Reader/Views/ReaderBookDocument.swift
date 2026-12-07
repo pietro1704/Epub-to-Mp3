@@ -21,6 +21,15 @@ final class ReaderBookDocument: ReaderDocument {
         chapterNames = ChapterNameStore.shared.names(bookID: book.id)
     }
 
+    /// Forgets everything a previous load left behind. Stub: the chapter of the previous book is still carried over.
+    func resetForNewLoad() {
+        hasRestoredInitialPosition = false
+        activePreparedChapter = nil
+        pendingProjectionAnchor = nil
+        presentedProjectionLoadingID = nil
+        lastPreparedChapterOrdinal = nil
+    }
+
     func isCurrentLoad(_ loadingID: UUID, bookID: String) -> Bool {
         Self.isCurrentLoad(generation: loadingID, current: loadGenerationID, bookID: bookID, currentBookID: book.id)
     }

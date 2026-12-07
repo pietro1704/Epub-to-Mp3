@@ -21,6 +21,8 @@ final class ReaderReadingPosition {
     private let facts: () -> Facts
     private let send: (Event) -> Void
     let playback: ReaderPlaybackPosition
+    private let progressDefaults: UserDefaults
+    private let positionPolicy: ReadingPositionPolicy
     private enum Destination {
         case chapterStart(Int)
         case heading(EbookFulltext.HeadingAnchor, chapter: Int)
@@ -38,7 +40,10 @@ final class ReaderReadingPosition {
     private var scheduledInitialRestore: UUID?
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition, location: ReaderLocation,
+         progressDefaults: UserDefaults = .standard, positionPolicy: ReadingPositionPolicy = ReadingPositionPolicy(),
          facts: @escaping () -> Facts, send: @escaping (Event) -> Void) {
+        self.progressDefaults = progressDefaults
+        self.positionPolicy = positionPolicy
         self.document = document
         self.composition = composition
         self.facts = facts
@@ -151,7 +156,8 @@ final class ReaderReadingPosition {
             bookId: document.book.id,
             chapterIndex: document.selectedChapter,
             offsetFraction: Double(anchor.offsetFraction),
-            characterOffset: anchor.characterOffset
+            characterOffset: anchor.characterOffset,
+            defaults: progressDefaults
         )
         if document.fulltext != nil { send(.prepareProjection(document.selectedChapter)) }
     }
@@ -352,7 +358,7 @@ final class ReaderReadingPosition {
     func restoreReadingProgressIfNeeded() {
         guard !document.hasRestoredInitialPosition else { return }
         document.hasRestoredInitialPosition = true
-        guard let entry = ReaderProgressStore.read(bookId: document.book.id) else { return }
+        guard let entry = ReaderProgressStore.read(bookId: document.book.id, defaults: progressDefaults) else { return }
         let generation = document.loadGenerationID
         let restore = UUID()
         scheduledInitialRestore = restore
