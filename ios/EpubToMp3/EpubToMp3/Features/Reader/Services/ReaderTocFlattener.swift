@@ -42,9 +42,16 @@ enum ReaderTocFlattener {
     }
 
     /// The one row marked as the current chapter: the deepest entry that opens it, since
-    /// its parents also point at the same chapter.
+    /// its parents also point at the same chapter. Given the reader's `fraction` of the chapter,
+    /// the last row whose heading starts at or before it, so a subchapter being read is marked.
     static func currentRow(of chapter: Int, fraction: Double? = nil, in rows: [ReaderTocRow]) -> Int? {
         guard var current = rows.firstIndex(where: { $0.chapterIndex == chapter }) else { return nil }
+        if let fraction {
+            for (offset, row) in rows.enumerated() where row.chapterIndex == chapter && offset > current {
+                if let position = row.heading?.position, position <= fraction { current = offset }
+            }
+            return current
+        }
         while rows.indices.contains(current + 1) {
             let next = rows[current + 1]
             guard next.chapterIndex == chapter, next.level > rows[current].level,

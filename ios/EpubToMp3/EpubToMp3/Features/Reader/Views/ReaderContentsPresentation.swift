@@ -60,12 +60,20 @@ final class ReaderContentsPresentation {
         let generation = document.loadGenerationID
         (presentIn ?? present)(Self.makeSheet(book: document.book, rows: rows, library: library,
             settings: settings, snapshot: player.snapshot, playingIndex: playingIndex,
-            readingIndex: current, renaming: renaming, onSelect: select,
+            readingIndex: current, readingFraction: readingFraction(), renaming: renaming, onSelect: select,
             onSelectHeading: onSelect != nil ? nil : { [weak self] chapter, heading in
                 guard let self, self.document.book.id == bookID, self.document.loadGenerationID == generation else { return }
                 self.onUserJump?()
                 self.readingPosition.revealHeading(heading, in: chapter)
             }))
+    }
+
+    /// How far into the shown chapter the first visible line sits; `nil` for a PDF or an empty page.
+    private func readingFraction() -> Double? {
+        guard composition.contentSurface.pdfPresentation == nil,
+              let offset = readingPosition.captureReadingAnchor().characterOffset else { return nil }
+        let length = composition.textView.attributedText.length
+        return length > 0 ? min(max(Double(offset) / Double(length), 0), 1) : nil
     }
 
     private var chapterRenaming: ChapterRenaming {
@@ -131,7 +139,7 @@ final class ReaderContentsPresentation {
 
     static func makeSheet(book: BookEntity, rows: [ReaderTocRow], library: LibraryStore,
                           settings: AppSettings, snapshot: JobSnapshot?, playingIndex: Int?,
-                          readingIndex: Int?, renaming: ContentsRenaming? = nil, canSelectChapter: @escaping (Int) -> Bool = { _ in true },
+                          readingIndex: Int?, readingFraction: Double? = nil, renaming: ContentsRenaming? = nil, canSelectChapter: @escaping (Int) -> Bool = { _ in true },
                           onSelect: @escaping (Int) -> Void,
                           onSelectHeading: ((Int, EbookFulltext.HeadingAnchor) -> Void)? = nil) -> UINavigationController {
         let downloads = ReaderChapterDownloads.shared(book: book, library: library, settings: settings, snapshot: snapshot)
@@ -153,6 +161,7 @@ final class ReaderContentsPresentation {
             sourceRows: rows, downloadBookID: downloadEnabled ? book.id : nil,
             canSelectChapter: canSelectChapter)
         controller.renaming = renaming
+        controller.readingFraction = readingFraction
         controller.onJumpToHeading = onSelectHeading
         downloads.observe(owner: controller, onChange: { [weak controller, weak downloads] in
             guard let controller, let downloads else { return }

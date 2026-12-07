@@ -24,6 +24,8 @@ final class TocScreenController: UITableViewController {
     private var isVisible = false
     private var sourceRows: [ReaderTocRow]?
     var renaming: ContentsRenaming?
+    /// How far into `readingChapterIndex` the reader is, so a subchapter being read is the marked row.
+    var readingFraction: Double?
     /// Takes over for a row that opens a heading inside its chapter.
     var onJumpToHeading: ((Int, EbookFulltext.HeadingAnchor) -> Void)?
     private let downloadBookID: String?
@@ -242,7 +244,8 @@ final class TocScreenController: UITableViewController {
         if let sourceRows {
             let marked = Set([currentChapterIndex, readingChapterIndex ?? -1]
                 .filter { $0 >= 0 && isCurrent(zeroBasedIndex: $0) }
-                .compactMap { ReaderTocFlattener.currentRow(of: $0, in: sourceRows) })
+                .compactMap { ReaderTocFlattener.currentRow(
+                    of: $0, fraction: $0 == readingChapterIndex ? readingFraction : nil, in: sourceRows) })
             return sourceRows.enumerated().map { offset, row in
                 let index = row.chapterIndex ?? -1
                 return Row(title: row.title, zeroBasedIndex: index,

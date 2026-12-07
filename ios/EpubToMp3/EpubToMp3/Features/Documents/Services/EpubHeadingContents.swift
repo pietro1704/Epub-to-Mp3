@@ -66,6 +66,20 @@ enum EpubHeadingContents {
         return count(placed) > navigationCount ? placed : nil
     }
 
+    /// Where each contents link that points inside a chapter file lands, as a fraction of that
+    /// chapter's text, keyed `path#fragment`. Rust owns the anchor offsets; `nil` without any.
+    static func fragmentPositions(url: URL) -> [String: Double]? {
+        guard let metadata = metadata(url: url) else { return nil }
+        var positions: [String: Double] = [:]
+        for chapter in metadata.chapters where chapter.textChars > 0 {
+            let path = EpubArchivePath.normalize(chapter.sourcePath)
+            for (fragment, offset) in chapter.anchors ?? [:] {
+                positions["\(path)#\(fragment)"] = min(max(Double(offset) / Double(chapter.textChars), 0), 1)
+            }
+        }
+        return positions.isEmpty ? nil : positions
+    }
+
     private static func metadata(url: URL) -> Metadata? {
         guard let book = try? ConverterFFIAdapter().openBook(at: url) else { return nil }
         return try? JSONDecoder().decode(Metadata.self, from: book.metadataJSON)
@@ -88,6 +102,18 @@ enum EpubHeadingContents {
         return entries.count == metadata.toc.count ? entries : nil
     }
 
+    /// Two rows that open the same chapter may be a parent and a subchapter inside its file.
+    private static func sharesAChapter(_ entries: [EbookFulltext.TocEntry]) -> Bool {
+        var seen: Set<Int> = []
+        func visit(_ entries: [EbookFulltext.TocEntry]) -> Bool {
+            entries.contains { entry in
+                if let index = entry.chapterIndex, !seen.insert(index).inserted { return true }
+                return visit(entry.children)
+            }
+        }
+        return visit(entries)
+    }
+
     private static func hasUnplacedRow(_ entries: [EbookFulltext.TocEntry]) -> Bool {
         entries.contains { $0.chapterIndex == nil || hasUnplacedRow($0.children) }
     }
@@ -97,6 +123,9 @@ enum EpubHeadingContents {
         let epubChapters = payload.chapters.filter { $0.html != nil && $0.sourcePath != nil }
         if payload.splitContentsChecked == nil,
            mayListSkippedFiles(chapterCount: epubChapters.count, contentsCount: count(payload.toc ?? [])) {
+            return true
+        }
+        if payload.fragmentContentsChecked == nil, !epubChapters.isEmpty, sharesAChapter(payload.toc ?? []) {
             return true
         }
         if payload.unplacedRowsChecked == nil, !epubChapters.isEmpty, hasUnplacedRow(payload.toc ?? []) {

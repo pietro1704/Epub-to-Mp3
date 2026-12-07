@@ -318,6 +318,8 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     var splitContentsChecked: Bool? = nil
     /// Set once rows without a Rust chapter were placed through the book's navigation.
     var unplacedRowsChecked: Bool? = nil
+    /// Set once contents rows that point inside a chapter file were placed on the reader text.
+    var fragmentContentsChecked: Bool? = nil
 
     init(
         jobId: String,
@@ -346,6 +348,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         copy.headingContentsChecked = headingContentsChecked
         copy.splitContentsChecked = splitContentsChecked
         copy.unplacedRowsChecked = unplacedRowsChecked
+        copy.fragmentContentsChecked = fragmentContentsChecked
         return copy
     }
 }

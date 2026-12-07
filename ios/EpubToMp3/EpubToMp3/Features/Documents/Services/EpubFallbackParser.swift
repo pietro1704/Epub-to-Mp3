@@ -81,10 +81,19 @@ enum EpubFallbackParser {
         for chapter in chapters {
             if let path = chapter.sourcePath, chapterIndices[path] == nil { chapterIndices[path] = chapter.index }
         }
+        // Links into the middle of a chapter file keep their place; Rust reports where it is.
+        func hasFragment(_ nodes: [EpubFallbackNavigation.Node]) -> Bool {
+            nodes.contains { $0.fragment != nil || hasFragment($0.children) }
+        }
+        let fragmentPositions = hasFragment(navigation) ? EpubHeadingContents.fragmentPositions(url: url) : nil
         func entries(_ nodes: [EpubFallbackNavigation.Node], level: Int) -> [EbookFulltext.TocEntry] {
             nodes.map { node in
-                .init(title: node.title, level: level, chapterIndex: node.path.flatMap { chapterIndices[$0] },
-                      children: entries(node.children, level: level + 1))
+                let position = node.path.flatMap { path in
+                    node.fragment.flatMap { fragmentPositions?["\(path)#\($0)"] }
+                }.flatMap { $0 > 0.01 ? $0 : nil }  // A link at the top of the file is the chapter start.
+                return .init(title: node.title, level: level, chapterIndex: node.path.flatMap { chapterIndices[$0] },
+                             children: entries(node.children, level: level + 1),
+                             heading: position.map { .init(title: node.title, position: $0) })
             }
         }
         let askRust = EpubHeadingContents.applies(to: navigation)
@@ -122,6 +131,7 @@ enum EpubFallbackParser {
         if askRust { fulltext.headingContentsChecked = true }
         fulltext.splitContentsChecked = true
         fulltext.unplacedRowsChecked = true
+        fulltext.fragmentContentsChecked = true
         return fulltext
     }
 

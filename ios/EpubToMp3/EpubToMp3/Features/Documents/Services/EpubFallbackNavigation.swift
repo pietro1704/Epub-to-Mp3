@@ -5,6 +5,13 @@ enum EpubFallbackNavigation {
         var title = ""
         var href: String?
         var path: String?
+        /// The `#fragment` of the link, decoded: where inside its file the entry points.
+        var fragment: String? {
+            guard let href, let at = href.firstIndex(of: "#") else { return nil }
+            let raw = String(href[href.index(after: at)...])
+            let decoded = raw.removingPercentEncoding ?? raw
+            return decoded.isEmpty ? nil : decoded
+        }
         var children: [Node] = []
     }
 
