@@ -1,5 +1,6 @@
 import '../../models/book_entity.dart';
 import '../../models/ebook_fulltext.dart';
+import '../../services/conversion/converter_core_json.dart';
 import '../../services/conversion/local_conversion_record.dart';
 
 enum LibraryAudioState { notConverted, partial, complete }
@@ -12,6 +13,7 @@ class LibraryBookFacts {
     required this.isPdf,
     this.chapterCount,
     this.resumeChapter,
+    this.progressPercent,
     this.audioState = LibraryAudioState.notConverted,
     this.audioDone = 0,
     this.audioTotal = 0,
@@ -57,22 +59,14 @@ class LibraryBookFacts {
   /// 1-based page (PDF) or chapter the reader is at.
   int? get position => isPdf ? pdfPage : resumeChapter;
 
-  /// Share of the book read, 0-100: pages up to the saved one for a PDF, otherwise
-  /// chapters finished before the current one.
-  int? get progressPercent {
-    final total = unitCount;
-    final current = position;
-    if (total == null || total <= 0 || current == null || current > total) {
-      return null;
-    }
-    final read = isPdf ? current : current - 1;
-    return ((read * 100) / total).round().clamp(0, 100);
-  }
+  /// Whole-book progress from converter-core, including the current unit.
+  final int? progressPercent;
 
   static LibraryBookFacts of(
     BookEntity book, {
     EbookFulltext? fulltext,
     LocalConversionJob? job,
+    ({int chapter, int offset})? readingPosition,
     ({int chapter, double seconds})? resume,
     int? pageCount,
     int? pdfPage,
@@ -88,11 +82,29 @@ class LibraryBookFacts {
         : done == chapters.length
         ? LibraryAudioState.complete
         : LibraryAudioState.partial;
+    final chapter = readingPosition?.chapter ?? resume?.chapter;
+    final textChapters = fulltext?.chapters;
+    final total = isPdf ? pageCount : textChapters?.length;
+    final index = isPdf ? (pdfPage == null ? null : pdfPage - 1) : chapter;
+    int? progress;
+    if (index != null &&
+        total != null &&
+        index >= 0 &&
+        index < total &&
+        ConverterCoreJson.available) {
+      progress = ConverterCoreJson.shared.libraryReadingProgressPercent(
+        index,
+        total,
+        isPdf ? 1 : readingPosition?.offset ?? 0,
+        isPdf ? 1 : textChapters![index].text.runes.length,
+      );
+    }
     return LibraryBookFacts(
       format: isPdf ? 'PDF' : 'EPUB',
       isPdf: isPdf,
       chapterCount: fulltext?.chapters.length,
-      resumeChapter: resume == null ? null : resume.chapter + 1,
+      resumeChapter: chapter == null ? null : chapter + 1,
+      progressPercent: progress,
       audioState: state,
       audioDone: done,
       audioTotal: chapters.length,

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/app_settings.dart' show ReadingPositionSettings;
 import '../models/ebook_fulltext.dart';
 import '../services/playback/audio_player_service.dart';
 import '../services/playback/sentence_sync_coordinator.dart';
@@ -627,19 +628,10 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                   )),
                   initialSourceOffset:
                       _requestedSourceOffset ??
-                      (ref
-                                  .read(sharedPrefsProvider)
-                                  .getInt(
-                                    'readPos_sourceChapter_${widget.bookId}',
-                                  ) ==
-                              _currentChapterIndex
-                          ? ref
-                                    .read(sharedPrefsProvider)
-                                    .getInt(
-                                      'readPos_offset_${widget.bookId}',
-                                    ) ??
-                                0
-                          : 0),
+                      settings.savedSourceOffset(
+                        widget.bookId,
+                        _currentChapterIndex,
+                      ),
                   bookId: widget.bookId,
                   chapterPosition: _currentChapterIndex,
                   onLinkTap: (href) => _openLink(href, chapter),
@@ -651,15 +643,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                     _visibleTextOffset = offset ?? _visibleTextOffset;
                     final book = widget.bookId;
                     if (book != null && offset != null) {
-                      ref
-                          .read(sharedPrefsProvider)
-                          .setInt(
-                            'readPos_sourceChapter_$book',
-                            _currentChapterIndex,
-                          );
-                      ref
-                          .read(sharedPrefsProvider)
-                          .setInt('readPos_offset_$book', offset);
+                      unawaited(
+                        settings.saveSourceOffset(book, _currentChapterIndex, offset),
+                      );
                     }
                     widget.onVisibleTextOffset?.call(
                       widget.fulltext.chapters.indexOf(chapter),
