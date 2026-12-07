@@ -18,7 +18,8 @@ final class MacConversionForm: NSView {
     let submit = NSButton()
     let addToQueue = NSButton()
     let queueTitle = NSTextField(labelWithString: L10n.string("convert.history"))
-    let queueList = NSTextField(wrappingLabelWithString: "")
+    /// One row per queue entry: its text and, unless it is running, a Remove button.
+    let queueList = NSStackView()
     let cancel = NSButton()
     let status = NSTextField(wrappingLabelWithString: "")
     let failure = NSTextField(wrappingLabelWithString: "")
@@ -41,6 +42,9 @@ final class MacConversionForm: NSView {
         configure(addToQueue, key: "convert.addToQueue", identifier: "convert.addToQueue")
         addToQueue.toolTip = L10n.string("convert.addToQueueHint")
         queueTitle.font = .boldSystemFont(ofSize: 13)
+        queueList.orientation = .vertical
+        queueList.alignment = .leading
+        queueList.spacing = 6
         queueList.setAccessibilityIdentifier("convert.queue")
         queueList.setAccessibilityLabel(L10n.string("convert.history"))
         configure(revealResult, key: "convert.openResult", identifier: "convert.openResult")
@@ -94,9 +98,10 @@ final class MacConversionForm: NSView {
         stack.alignment = .leading
         stack.spacing = 12
         MacScrollableStack.install(stack, in: self)
-        for label in [header, fileLabel, silenceTrimDescription, status, failure, result, queueList, delivery] {
+        for label in [header, fileLabel, silenceTrimDescription, status, failure, result, delivery] {
             label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
+        queueList.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
 
     @available(*, unavailable)
