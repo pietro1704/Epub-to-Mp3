@@ -111,7 +111,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Chapter 1 of 2 · Opening'), findsOneWidget);
-    expect(find.text('≈ -3:00'), findsOneWidget);
+    expect(find.text('≈ −3:00'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Open reader at playback position'),
       findsOneWidget,
