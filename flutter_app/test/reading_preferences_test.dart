@@ -167,6 +167,11 @@ void main() {
       await _pump(tester, container);
       expect(find.text('Default for all books'), findsWidgets);
       expect(
+        find.text('Narration speed'),
+        findsNothing,
+        reason: 'the iPhone keeps speed in the player, not in reading preferences',
+      );
+      expect(
         find.byKey(const ValueKey('reading-mode-book')),
         findsNothing,
         reason: 'no book: no per-book mode',

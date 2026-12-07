@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
+
 import 'support/fake_audio_player_service.dart';
+
 import 'package:flutter_app/services/cover_decoder.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -47,7 +49,9 @@ void main() {
       expect(find.byIcon(Icons.pause_rounded), findsNothing);
     });
 
-    testWidgets('offers the way back only while following is paused', (t) async {
+    testWidgets('offers the way back only while following is paused', (
+      t,
+    ) async {
       final book = BookEntity(
         id: 'book1',
         title: 'Playing Book',
@@ -56,7 +60,9 @@ void main() {
         displayFilename: 'book.epub',
         addedAt: DateTime(2025, 1, 1),
       );
-      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+      });
       final fake = FakeAudioPlayerService();
       await fake.setQueue([const ChapterProgress(index: 0, name: 'One')]);
       final container = ProviderContainer(
@@ -120,10 +126,17 @@ void main() {
       expect(find.text('Playing Book'), findsOneWidget);
       expect(find.text('Author A'), findsNothing);
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
-      expect(find.byKey(const ValueKey('seek.forward.15')), findsOneWidget);
+      // Like the iPhone: previous/next chapter, play, speed; no ±15 s and no sleep timer.
+      expect(find.byTooltip('Previous chapter'), findsOneWidget);
+      expect(find.byTooltip('Next chapter'), findsOneWidget);
+      expect(find.byKey(const ValueKey('seek.forward.15')), findsNothing);
+      expect(find.byKey(const ValueKey('seek.backward.15')), findsNothing);
+      expect(find.byIcon(Icons.nightlight_outlined), findsNothing);
     });
 
-    testWidgets('shows the OCR page progress while a scanned PDF is read', (t) async {
+    testWidgets('shows the OCR page progress while a scanned PDF is read', (
+      t,
+    ) async {
       final book = BookEntity(
         id: 'book1',
         title: 'Playing Book',
@@ -132,7 +145,9 @@ void main() {
         displayFilename: 'book.pdf',
         addedAt: DateTime(2025, 1, 1),
       );
-      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+      });
       final fake = FakeAudioPlayerService();
       await fake.setQueue([
         const ChapterProgress(index: 0, name: 'Opening Chapter'),
@@ -173,7 +188,9 @@ void main() {
         addedAt: DateTime(2025, 1, 1),
         coverBase64: png,
       );
-      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+      });
       final fake = FakeAudioPlayerService();
       await fake.setQueue([
         const ChapterProgress(index: 0, name: 'Opening Chapter'),
@@ -208,7 +225,9 @@ void main() {
         displayFilename: 'book.epub',
         addedAt: DateTime(2025, 1, 1),
       );
-      final prefs = await _mockPrefs({'library.books.v1': '[${book.encode()}]'});
+      final prefs = await _mockPrefs({
+        'library.books.v1': '[${book.encode()}]',
+      });
       final player = FakeAudioPlayerService();
       final conversion = Completer<void>();
       await tester.pumpWidget(
@@ -217,13 +236,15 @@ void main() {
             sharedPrefsProvider.overrideWithValue(prefs),
             currentlyPlayingBookIdProvider.overrideWith((ref) => book.id),
             globalAudioPlayerProvider.overrideWithValue(player),
-            playbackRequestProvider.overrideWith((ref) => () async {
-              await player.setQueue([
-                const ChapterProgress(index: 0, name: 'Opening Chapter'),
-              ]);
-              await player.play();
-              await conversion.future;
-            }),
+            playbackRequestProvider.overrideWith(
+              (ref) => () async {
+                await player.setQueue([
+                  const ChapterProgress(index: 0, name: 'Opening Chapter'),
+                ]);
+                await player.play();
+                await conversion.future;
+              },
+            ),
           ],
           child: const MaterialApp(home: Scaffold(body: MiniPlayerBar())),
         ),
@@ -255,6 +276,5 @@ void main() {
 
       expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
     });
-
   });
 }

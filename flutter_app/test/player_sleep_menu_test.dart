@@ -11,7 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/fake_audio_player_service.dart';
 
 void main() {
-  for (final compact in [false, true]) {
+  // The mini player matches the iPhone's: no sleep timer there (it lives in the full player).
+  for (final compact in [false]) {
     testWidgets('${compact ? 'Wide mini' : 'Expanded'} player sleep menu', (
       tester,
     ) async {
