@@ -301,21 +301,36 @@ class ReaderContentSegment {
   final int length;
 }
 
+/// The UTF-16 units matched by the regular expression `\s`, without building an
+/// expression and a string for every unit of a whole chapter.
+bool _isWhitespaceUnit(int unit) =>
+    unit >= 0x09 && unit <= 0x0d ||
+    unit == 0x20 ||
+    unit == 0xa0 ||
+    unit == 0x1680 ||
+    unit >= 0x2000 && unit <= 0x200a ||
+    unit == 0x2028 ||
+    unit == 0x2029 ||
+    unit == 0x202f ||
+    unit == 0x205f ||
+    unit == 0x3000 ||
+    unit == 0xfeff;
+
 /// Whitespace normalization retains a reversible mapping to source UTF-16.
 class NormalizedReaderText {
   NormalizedReaderText(String source) {
     final output = StringBuffer();
     var whitespace = false;
     for (var i = 0; i < source.length; i++) {
-      final character = source[i];
-      if (RegExp(r'\s').hasMatch(character)) {
+      final unit = source.codeUnitAt(i);
+      if (_isWhitespaceUnit(unit)) {
         if (output.isNotEmpty && !whitespace) {
           output.write(' ');
           offsets.add(i);
           whitespace = true;
         }
       } else {
-        output.write(character);
+        output.writeCharCode(unit);
         offsets.add(i);
         whitespace = false;
       }
