@@ -159,7 +159,7 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
                           queueIdx < widget.player.chapters.length &&
                           widget.player.chapters[queueIdx].status == 'running';
                       final label = t == null
-                          ? '-$formatted'
+                          ? '−$formatted'
                           : playerRemainingLabel(
                               t,
                               durationSeconds: dur,
@@ -167,7 +167,7 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
                               estimated: estimated,
                             );
                       final visible = dur > 0 || t == null
-                          ? '${estimated ? '≈ ' : ''}-$formatted'
+                          ? '${estimated ? '≈ ' : ''}−$formatted'
                           : label;
                       return Semantics(
                         label: label,

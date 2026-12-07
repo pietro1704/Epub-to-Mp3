@@ -21,7 +21,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('-0:30'), findsOneWidget);
+    expect(find.text('−0:30'), findsOneWidget);
 
     // Changing the speed recalculates, even while paused.
     await tester.ensureVisible(find.text('1x'));
@@ -29,18 +29,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('1.5x'));
     await tester.pumpAndSettle();
-    expect(find.text('-0:20'), findsOneWidget);
+    expect(find.text('−0:20'), findsOneWidget);
 
     await player.seek(const Duration(seconds: 15));
     await tester.pumpAndSettle();
     expect(find.text('0:10'), findsOneWidget);
-    expect(find.text('-0:10'), findsOneWidget);
+    expect(find.text('−0:10'), findsOneWidget);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 15);
     expect(tester.widget<Slider>(find.byType(Slider)).max, 30);
 
     await player.seek(const Duration(seconds: 30));
     await tester.pumpAndSettle();
     expect(find.text('0:20'), findsOneWidget);
-    expect(find.text('-0:00'), findsOneWidget);
+    expect(find.text('−0:00'), findsOneWidget);
   });
 }
