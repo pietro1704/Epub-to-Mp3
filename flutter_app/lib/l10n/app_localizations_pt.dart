@@ -937,6 +937,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get convertNormalizeAudio => 'Normalizar áudio';
 
   @override
+  String get convertClearCache => 'Limpar cache antes da execução';
+
+  @override
+  String get convertForceReprocess => 'Forçar reprocessamento';
+
+  @override
   String get convertStart => 'Iniciar conversão';
 
   @override

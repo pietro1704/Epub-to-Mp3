@@ -323,6 +323,8 @@
   "convertOptionsManagedLocally": "Cover and audio processing options are managed by the local converter.",
   "convertIncludeCover": "Include cover",
   "convertNormalizeAudio": "Normalize audio",
+  "convertClearCache": "Clear cache before run",
+  "convertForceReprocess": "Force reprocess",
   "convertStart": "Start conversion",
   "convertHistory": "History",
   "convertAddToQueue": "Add to queue",

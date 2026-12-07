@@ -44,6 +44,8 @@ class ConversionRequest {
     this.chapterEnd,
     this.includeCover = true,
     this.normalizeAudio = true,
+    this.clearCache = false,
+    this.forceReprocess = false,
   });
 
   final TtsPreferences ttsPreferences;
@@ -55,6 +57,8 @@ class ConversionRequest {
   final int? chapterEnd;
   final bool includeCover;
   final bool normalizeAudio;
+  final bool clearCache;
+  final bool forceReprocess;
 }
 
 typedef ConversionStarter = Future<String> Function(ConversionRequest request);
@@ -88,6 +92,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   final _endController = TextEditingController();
   bool _includeCover = true;
   bool _normalizeAudio = true;
+  bool _clearCache = false;
+  bool _forceReprocess = false;
   SilenceTrim? _silenceTrim;
   bool _submitting = false;
   String? _jobId;
@@ -174,7 +180,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     if (!mounted || _submitting) return;
     final queue = ref.read(conversionQueueProvider);
     final next = queue.next;
-    final source = next == null ? null : queue.entry(next)?['source'] as String?;
+    final source = next == null
+        ? null
+        : queue.entry(next)?['source'] as String?;
     if (next == null || source == null) return;
     setState(() => _filePath = source);
     _submit(entryId: next);
@@ -190,7 +198,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     }
     ref
         .read(conversionQueueProvider.notifier)
-        .add('manual-${DateTime.now().microsecondsSinceEpoch}', _titleOf(path), path);
+        .add(
+          'manual-${DateTime.now().microsecondsSinceEpoch}',
+          _titleOf(path),
+          path,
+        );
   }
 
   /// The Rust core appends its progress to `conversion.log` in the job directory (nested under
@@ -323,6 +335,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     final language = _language.isEmpty ? null : _language;
     final includeCover = _includeCover;
     final normalizeAudio = _normalizeAudio;
+    final clearCache = _clearCache;
+    final forceReprocess = _forceReprocess;
     final startedAt = DateTime.now().toUtc();
     final jobStore = ref.read(localConversionJobStoreProvider);
     final matchingBooks = ref
@@ -380,6 +394,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         chapterEnd: end ?? start,
         includeCover: includeCover,
         normalizeAudio: normalizeAudio,
+        clearCache: clearCache,
+        forceReprocess: forceReprocess,
       );
       final starter =
           widget.startConversion ??
@@ -410,6 +426,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
                 optionsJson: request.ttsPreferences.optionsJson(
                   modelsRoot: '${support.path}/tts-models',
                   language: request.language,
+                  clearCache: request.clearCache,
+                  forceReprocess: request.forceReprocess,
                 ),
                 inputPath: request.filePath,
                 outputPath: output,
@@ -474,6 +492,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             ),
             conversionOptionsJson: request.ttsPreferences.optionsJson(
               language: request.language,
+              clearCache: request.clearCache,
+              forceReprocess: request.forceReprocess,
             ),
           );
           if (mounted) {
@@ -609,6 +629,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
                 setState(() => _includeCover = value),
             onNormalizeAudioChanged: (value) =>
                 setState(() => _normalizeAudio = value),
+            clearCache: _clearCache,
+            forceReprocess: _forceReprocess,
+            onClearCacheChanged: (value) => setState(() => _clearCache = value),
+            onForceReprocessChanged: (value) =>
+                setState(() => _forceReprocess = value),
           ),
           ManualConversionProgress(
             submitting: _submitting,
@@ -648,7 +673,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             ),
           if (queue.rows.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text(t.convertHistory, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              t.convertHistory,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final entry in queue.rows)
               _QueueRow(
                 key: ValueKey('queue-${entry['id']}'),
@@ -689,7 +717,11 @@ class _QueueRow extends StatelessWidget {
       selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Icon(icon),
-      title: Text(entry['title'] as String, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        entry['title'] as String,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Text(label),
       trailing: onRemove == null
           ? null

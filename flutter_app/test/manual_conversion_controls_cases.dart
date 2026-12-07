@@ -14,8 +14,7 @@ void registerManualConversionControlsCases() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: ConvertScreen(
             initialFilePath: '/tmp/book.epub',
-            startConversion: (_) async =>
-                '{"jobId":"actual-job","usedSelections":[{"engine":"piper","model_id":"pt_BR-faber-medium","voice":null}]}',
+            startConversion: (_) async => '{"jobId":"actual-job","usedSelections":[{"engine":"piper","model_id":"pt_BR-faber-medium","voice":null}]}',
           ),
         ),
       ),
@@ -127,6 +126,11 @@ void registerManualConversionControlsCases() {
     expect(find.text('Language code (e.g. en, pt) — optional'), findsOneWidget);
     expect(find.text('Chapter range'), findsOneWidget);
     expect(find.text('Options'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Start conversion'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Start conversion'), findsOneWidget);
     expect(find.text('Piper'), findsNothing);
   });
@@ -147,10 +151,7 @@ void registerManualConversionControlsCases() {
               initialFilePath: '/tmp/book.epub',
               startConversion: (request) async {
                 expect(request.engine, 'piper');
-                expect(
-                  request.ttsPreferences.primary.modelId,
-                  'piper-auto',
-                );
+                expect(request.ttsPreferences.primary.modelId, 'piper-auto');
                 expect(request.ttsPreferences.secondary!.engine, 'system');
                 expect(request.ttsPreferences.policyVersion, 2);
                 submittedPath = request.filePath;
@@ -161,6 +162,11 @@ void registerManualConversionControlsCases() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Start conversion'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Start conversion'));
       await tester.pumpAndSettle();
 

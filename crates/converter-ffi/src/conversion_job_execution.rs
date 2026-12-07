@@ -67,6 +67,7 @@ pub(super) unsafe fn convert_job_json(
         #[cfg(not(feature = "piper-runtime"))]
         piper_runtime_register_unavailable();
     }
+    let execution_options = options.execution_options();
     let queued_audio = options.audio_chunks.clone();
     let audio_space = options.audio_space.clone().unwrap_or_default();
     let pronunciation = options.pronunciation.clone();
@@ -143,6 +144,7 @@ pub(super) unsafe fn convert_job_json(
         unsafe { callback(json.as_ptr(), context_address as *mut c_void) };
     }));
     let worker = worker
+        .with_execution_options(execution_options)
         .with_tts_policy_state(options.tts_policy_state.clone().unwrap_or_default())
         // The session's parse serves the conversion while the source file is unchanged.
         .with_book_source(session.session.book_source());

@@ -21,9 +21,21 @@ pub(super) struct EmbeddedConversionOptionsV1 {
     pub(super) model_path: Option<String>,
     pub(super) model_config_path: Option<String>,
     pub(super) espeak_data_directory: Option<String>,
+    /// Drop the job's cached text and audio before converting (the `Limpar cache` switch).
+    pub(super) clear_cache: bool,
+    /// Synthesize every chapter again even when validated audio exists.
+    pub(super) force_reprocess: bool,
 }
 
 impl EmbeddedConversionOptionsV1 {
+    pub(super) fn execution_options(&self) -> converter_core::worker::ExecutionOptions {
+        converter_core::worker::ExecutionOptions {
+            clear_cache: self.clear_cache,
+            force_reprocess: self.force_reprocess,
+            archive: false,
+        }
+    }
+
     pub(super) fn selection_input(
         &self,
     ) -> converter_core::conversion_selection::ConversionSelectionInput<'_> {

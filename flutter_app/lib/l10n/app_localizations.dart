@@ -1714,6 +1714,18 @@ abstract class AppLocalizations {
   /// **'Normalize audio'**
   String get convertNormalizeAudio;
 
+  /// No description provided for @convertClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache before run'**
+  String get convertClearCache;
+
+  /// No description provided for @convertForceReprocess.
+  ///
+  /// In en, this message translates to:
+  /// **'Force reprocess'**
+  String get convertForceReprocess;
+
   /// No description provided for @convertStart.
   ///
   /// In en, this message translates to:
