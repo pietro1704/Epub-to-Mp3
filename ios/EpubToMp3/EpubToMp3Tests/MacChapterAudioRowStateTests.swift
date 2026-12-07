@@ -4,6 +4,7 @@ import XCTest
 
 /// MAC-16E-PARITY-AUDIT: the macOS Contents rows show the same audio states as the iPhone 16e:
 /// preparing, waiting for Wi-Fi (button disabled), failed (retry), downloaded and text only.
+@MainActor
 final class MacChapterAudioRowStateTests: XCTestCase {
     func testRowStatesMatchTheIPhoneContents() {
         func make(_ state: LocalAudioArtifactStore.ArtifactState?, downloaded: Bool = false,

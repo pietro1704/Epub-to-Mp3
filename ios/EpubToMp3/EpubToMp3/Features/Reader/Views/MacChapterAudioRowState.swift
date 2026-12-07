@@ -2,6 +2,7 @@
 import Foundation
 
 /// What a Contents row shows for its chapter audio, matching the iPhone 16e Contents list.
+@MainActor
 struct MacChapterAudioRowState: Equatable {
     let statusText: String
     let symbol: String
