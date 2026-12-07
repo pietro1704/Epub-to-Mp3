@@ -73,6 +73,32 @@ void main() {
       expect(find.text('Convert'), findsWidgets);
     });
 
+    testWidgets('the Settings tab is named like the iPhone nav.settings', (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      for (final entry in {'en': 'Settings', 'es': 'Ajustes', 'pt': 'Ajustes'}.entries) {
+        final prefs = await _mockPrefs();
+        await t.pumpWidget(
+          ProviderScope(
+            overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+            child: MaterialApp(
+              locale: Locale(entry.key),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const RootScreen(),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(
+          find.descendant(of: find.byType(NavigationBar), matching: find.text(entry.value)),
+          findsOneWidget,
+        );
+      }
+    });
+
     testWidgets('library is shown before a book is opened', (t) async {
       t.view.physicalSize = const Size(390, 844);
       t.view.devicePixelRatio = 1;
@@ -152,7 +178,9 @@ void main() {
             );
         await t.tap(find.text('Convert').last);
         await t.pumpAndSettle();
-        await t.tap(find.byTooltip('Jobs'));
+        ProviderScope.containerOf(t.element(find.byType(RootScreen)))
+            .read(appDestinationProvider.notifier)
+            .state = AppDestination.history;
         await t.pumpAndSettle();
         expect(find.text('new-local-book'), findsOneWidget);
         expect(find.text('No conversions yet'), findsNothing);

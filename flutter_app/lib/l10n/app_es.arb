@@ -3,6 +3,7 @@
   "appTitle": "Epub a MP3",
   "convertTitle": "Convertir",
   "settingsTitle": "Configuración",
+  "navSettings": "Ajustes",
   "readingPreferencesTitle": "Preferencias de lectura",
   "readerSettingsTitle": "Lector",
   "readingModeDefault": "Predeterminado para todos los libros",

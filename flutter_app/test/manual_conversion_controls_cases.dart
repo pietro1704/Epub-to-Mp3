@@ -119,6 +119,7 @@ void registerManualConversionControlsCases() {
       ),
     );
 
+    expect(find.byIcon(Icons.history), findsNothing, reason: 'history shows on this screen');
     expect(find.text('Choose EPUB or PDF'), findsOneWidget);
     expect(find.text('Engine'), findsOneWidget);
     expect(find.text('Use preferences'), findsOneWidget);

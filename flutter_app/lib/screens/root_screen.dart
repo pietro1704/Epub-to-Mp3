@@ -42,7 +42,7 @@ class RootScreen extends ConsumerWidget {
     ref.watch(playbackRecencyProvider);
     ref.watch(backgroundPacingProvider);
     final selected = destinations.indexOf(destination);
-    final labels = [t.libraryTitle, t.settingsTitle, t.convertTitle];
+    final labels = [t.libraryTitle, t.navSettings, t.convertTitle];
     const icons = [
       Icons.library_books_outlined,
       Icons.settings_outlined,
