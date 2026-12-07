@@ -78,7 +78,8 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         let spoken = tocRow.map { $0.title.isEmpty ? L10n.string("toc.untitledChapter") : $0.title }
         cell.textField?.setAccessibilityLabel(spoken)
         cell.setAccessibilityLabel(spoken)
-        configureAudio(cell, chapter: downloads == nil ? nil : sourceIndex(of: tocRow))
+        configureAudio(cell, chapter: downloads == nil ? nil : sourceIndex(of: tocRow),
+                       isChapterRow: tocRow?.chapterIndex != nil)
         return cell
     }
 
@@ -88,28 +89,24 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         return row?.chapterIndex.flatMap { ReaderPlaybackAnchor.epubIndex(forReaderPosition: $0, in: chapters) }
     }
 
-    private func configureAudio(_ cell: MacChapterCellView, chapter: Int?) {
+    private func configureAudio(_ cell: MacChapterCellView, chapter: Int?, isChapterRow: Bool) {
         let button = cell.downloadButton
-        guard let chapter else {
-            button.isHidden = true
-            cell.stateLabel.stringValue = ""
-            return
-        }
-        let isDownloaded = downloadedChapters.contains(chapter)
+        let isDownloaded = chapter.map { downloadedChapters.contains($0) } ?? false
+        let row = MacChapterAudioRowState(
+            isDownloaded: isDownloaded, artifact: chapter.flatMap { downloads?.chapterStates[$0] },
+            hasDownloads: chapter != nil, isChapterRow: isChapterRow)
+        cell.stateLabel.stringValue = row.statusText
+        button.isHidden = row.isButtonHidden
+        guard let chapter, !row.isButtonHidden else { return }
         let label = L10n.string(isDownloaded ? "toc.removeDownload" : "player.downloadChapter")
-        button.isHidden = false
-        button.image = NSImage(systemSymbolName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.circle",
-                               accessibilityDescription: label)
+        button.image = NSImage(systemSymbolName: row.symbol, accessibilityDescription: label)
         button.toolTip = label
         button.setAccessibilityLabel(label)
         button.setAccessibilityIdentifier("reader.toc.download.\(chapter)")
         button.tag = chapter
         button.target = self
         button.action = #selector(toggleChapterDownload(_:))
-        let state = isDownloaded ? nil : downloads?.chapterStates[chapter]
-        button.isEnabled = state != .generating
-        cell.stateLabel.stringValue = isDownloaded ? L10n.string("toc.downloaded")
-            : (TocChapterPresentation.artifactStatusText(for: state) ?? "")
+        button.isEnabled = row.isButtonEnabled
     }
 
     @objc private func toggleChapterDownload(_ sender: NSButton) {
