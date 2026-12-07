@@ -57,4 +57,14 @@ class NativeConversionLivenessTest {
         assertFalse(ConversionLivenessJson.isStalled(liveness("progressing", 0)))
         assertNull(ConversionLivenessJson.state("{}"))
     }
+
+    @Test fun aStalledJobExposesRustsReasonAndTheUserActions() {
+        val stalled = """{"state":"stalled","idle_seconds":900,"stall_after_seconds":600,"reason":"no_progress","actions":["keep_waiting","cancel"]}"""
+        assertEquals("no_progress", ConversionLivenessJson.reason(stalled))
+        assertTrue(ConversionLivenessJson.offers(stalled, "cancel"))
+        assertTrue(ConversionLivenessJson.offers(stalled, "keep_waiting"))
+        val healthy = """{"state":"progressing","idle_seconds":5,"stall_after_seconds":600,"reason":null,"actions":[]}"""
+        assertNull(ConversionLivenessJson.reason(healthy))
+        assertFalse(ConversionLivenessJson.offers(healthy, "cancel"))
+    }
 }

@@ -36,11 +36,20 @@ internal object NativeConversionAwait {
 internal object ConversionLivenessJson {
     const val STALLED = "stalled"
     private val stateField = Regex(""""state"\s*:\s*"([a-z_]+)"""")
+    private val reasonField = Regex(""""reason"\s*:\s*"([a-z_]+)"""")
+    private val actionsField = Regex(""""actions"\s*:\s*\[([^\]]*)\]""")
     private val idleField = Regex(""""idle_seconds"\s*:\s*(\d+)""")
 
     fun state(json: String): String? = stateField.find(json)?.groupValues?.get(1)
 
     fun isStalled(json: String): Boolean = state(json) == STALLED
+
+    /** Rust's reason a job needs attention (`no_progress`), null while it progresses. */
+    fun reason(json: String): String? = reasonField.find(json)?.groupValues?.get(1)
+
+    /** Whether Rust offers the user [action] (`keep_waiting`, `cancel`) for this job. */
+    fun offers(json: String, action: String): Boolean =
+        actionsField.find(json)?.groupValues?.get(1)?.contains("\"$action\"") == true
 
     /** Whole minutes without progress, at least 1 for a stalled job. */
     fun idleMinutes(json: String): Int =

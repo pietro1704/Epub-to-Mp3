@@ -29,6 +29,27 @@ pub struct ConversionLiveness {
     /// Seconds since the last recorded progress (or since the job started).
     pub idle_seconds: u64,
     pub stall_after_seconds: u64,
+    /// Why the job needs attention; `None` while it progresses.
+    pub reason: Option<ConversionStallReason>,
+    /// What the user may do about it; empty while it progresses. Only the user's
+    /// explicit choice acts: the job is never paused or cancelled automatically.
+    pub actions: &'static [ConversionStallAction],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversionStallReason {
+    /// The progress log has not been written for the stall threshold.
+    NoProgress,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversionStallAction {
+    /// Leave the job running; it recovers by itself if progress resumes.
+    KeepWaiting,
+    /// Cancel the job (explicit user choice; stored books and models are kept).
+    Cancel,
 }
 
 impl ConversionLiveness {
@@ -38,10 +59,20 @@ impl ConversionLiveness {
         } else {
             ConversionLivenessState::Progressing
         };
+        let stalled = state == ConversionLivenessState::Stalled;
         Self {
             state,
             idle_seconds: idle.as_secs(),
             stall_after_seconds: stall_after.as_secs(),
+            reason: stalled.then_some(ConversionStallReason::NoProgress),
+            actions: if stalled {
+                &[
+                    ConversionStallAction::KeepWaiting,
+                    ConversionStallAction::Cancel,
+                ]
+            } else {
+                &[]
+            },
         }
     }
 
@@ -104,7 +135,12 @@ mod tests {
         let json = ConversionLiveness::assess(Duration::from_secs(900), STALL_AFTER).to_json();
         assert_eq!(
             json,
-            r#"{"state":"stalled","idle_seconds":900,"stall_after_seconds":600}"#
+            r#"{"state":"stalled","idle_seconds":900,"stall_after_seconds":600,"reason":"no_progress","actions":["keep_waiting","cancel"]}"#
+        );
+        let healthy = ConversionLiveness::assess(Duration::from_secs(5), STALL_AFTER).to_json();
+        assert_eq!(
+            healthy,
+            r#"{"state":"progressing","idle_seconds":5,"stall_after_seconds":600,"reason":null,"actions":[]}"#
         );
     }
 
