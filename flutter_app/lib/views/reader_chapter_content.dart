@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:html/dom.dart' as dom;
@@ -431,9 +433,23 @@ _Matcher? _attributeMatcher(String selector) {
 
 const _indentTag = 'reader-indent';
 
-/// The character of the indent run: a space that books practically never hold,
-/// so copied text can drop it without touching the book's own spaces.
-const readerIndentSpace = '\u205F';
+/// The character of the indent run: an invisible character that books practically
+/// never hold, so copied text can drop it without touching the book's own text. It is
+/// whitespace to Dart (the narration map skips it) but not to the text engine, which
+/// would otherwise collapse it at the start of a justified line.
+const readerIndentSpace = '\uFEFF';
+
+/// The indent run for [width] logical pixels. The text engine lays out a run with
+/// letter spacing `s` as `n * s` wide but draws it `(n + 0.5) * s` wide, pushing the
+/// first line past the right margin by `s / 2`; many characters keep that under a
+/// quarter pixel.
+TextSpan readerIndentRun(double width) {
+  final count = math.max(1, (width * 2).ceil());
+  return TextSpan(
+    text: readerIndentSpace * count,
+    style: TextStyle(fontSize: 0.01, letterSpacing: width / (count + 0.5)),
+  );
+}
 
 /// flutter_html has no `text-indent`, so each indented paragraph starts with an empty
 /// [_indentTag] drawn as a blank run of that width. It is whitespace to the narration
@@ -609,15 +625,9 @@ class ReaderHtmlChapterContent extends StatelessWidget {
       extensions: [
         TagExtension.inline(
           tagsToExtend: {_indentTag},
-          // A space of almost no size: the letter spacing is the indent. The text
-          // engine draws a line-leading run 1.5 times its letter spacing wide.
-          builder: (context) => TextSpan(
-            text: readerIndentSpace,
-            style: TextStyle(
-              fontSize: 0.01,
-              letterSpacing: double.parse(context.attributes['width']!) / 1.5,
-            ),
-          ),
+          // Characters of almost no size: their letter spacing is the indent.
+          builder: (context) =>
+              readerIndentRun(double.parse(context.attributes['width']!)),
         ),
         // flutter_html converts `em` only for elements with children, so the empty `hr` kept
         // its em margins and CssBoxWidget scaled them again on every layout (a page-high gap).
