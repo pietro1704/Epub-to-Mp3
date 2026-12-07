@@ -1,5 +1,6 @@
 import '../features/playback/measured_playback_binding.dart';
 import '../features/playback/measured_speech_alignment.dart';
+import 'reader_reserved_system_insets.dart';
 import 'reader_search_overlay.dart';
 
 import 'dart:async';
@@ -549,7 +550,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
         body: ColoredBox(
           // The hidden bars keep their space; it shows the page colour, not the scaffold.
           color: bg,
-          child: Column(
+          child: ReaderReservedSystemInsets(
+            visible: _chromeVisible,
+            child: Column(
             children: [
               // Toolbar with settings button. Hidden when the chrome is off, but it
               // keeps its space: the page area never moves or resizes (Pietro's rule).
@@ -682,6 +685,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),
