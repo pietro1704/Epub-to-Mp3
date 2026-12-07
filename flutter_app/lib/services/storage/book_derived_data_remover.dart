@@ -1,4 +1,6 @@
+import '../conversion/local_conversion_record.dart';
 import 'local_conversion_store.dart';
+
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,7 +52,8 @@ class BookDerivedDataRemover {
       }
       player.currentBookId = null;
     }
-    for (final key in prefs.getKeys().where((key) => ownsKey(key, bookId)).toList()) {
+    for (final key
+        in prefs.getKeys().where((key) => ownsKey(key, bookId)).toList()) {
       await prefs.remove(key);
     }
     await fulltextCache.evict(bookId);
@@ -59,7 +62,10 @@ class BookDerivedDataRemover {
 
   /// Removes only the generated narration audio and its conversion jobs for
   /// [bookId]; the text, positions and the book itself stay.
-  Future<void> removeAudio(String bookId, {AudioPlayerInterface? player}) async {
+  Future<void> removeAudio(
+    String bookId, {
+    AudioPlayerInterface? player,
+  }) async {
     if (!_plainId.hasMatch(bookId)) return;
     if (player != null && player.currentBookId == bookId) {
       try {
@@ -70,19 +76,69 @@ class BookDerivedDataRemover {
       }
       player.currentBookId = null;
     }
-    for (final key in prefs
-        .getKeys()
-        .where((key) => key.startsWith('local-conversion.v1:$bookId:'))
-        .toList()) {
+    for (final key
+        in prefs
+            .getKeys()
+            .where((key) => key.startsWith('local-conversion.v1:$bookId:'))
+            .toList()) {
       await prefs.remove(key);
     }
     LocalConversionJobStore.notifyChanged(bookId);
     await _removeAudiobooks(bookId);
   }
 
+  /// Removes one chapter's kept audio (the file and its receipt) and records the chapter as
+  /// not yet converted, so it offers Download again. Only files under the app's audiobook
+  /// folder of [bookId] are deleted; the other chapters and the job stay.
+  Future<void> removeChapterAudio(String bookId, int chapterIndex) async {
+    if (!_plainId.hasMatch(bookId)) return;
+    final store = LocalConversionJobStore(prefs);
+    final job = await store.load(bookId, 'local-$bookId');
+    if (job == null) return;
+    final root = '${(await documents()).path}/audiobooks/$bookId/';
+    final target = job.chapters.where(
+      (chapter) => chapter.index == chapterIndex,
+    );
+    if (target.isEmpty) return;
+    final path = target.first.outputPath;
+    if (path != null && path.startsWith(root) && !path.contains('..')) {
+      for (final file in [File(path), File('$path.complete.json')]) {
+        try {
+          if (await FileSystemEntity.type(file.path, followLinks: false) ==
+              FileSystemEntityType.file) {
+            await file.delete();
+          }
+        } catch (_) {
+          // Derived data is rebuildable; a locked file must not block removal.
+        }
+      }
+    }
+    await store.save(
+      job.copyWith(
+        chapters: [
+          for (final chapter in job.chapters)
+            chapter.index == chapterIndex
+                ? LocalConversionChapter(
+                    index: chapter.index,
+                    name: chapter.name,
+                    textOffset: chapter.textOffset,
+                    updatedAt: DateTime.now().toUtc(),
+                  )
+                : chapter,
+        ],
+        completedOutputs: [
+          for (final output in job.completedOutputs)
+            if (output != path) output,
+        ],
+      ),
+    );
+  }
+
   Future<void> _removeAudiobooks(String bookId) async {
     try {
-      final target = Directory('${(await documents()).path}/audiobooks/$bookId');
+      final target = Directory(
+        '${(await documents()).path}/audiobooks/$bookId',
+      );
       // Only a real directory owned by the app; a link is never followed.
       if (await FileSystemEntity.type(target.path, followLinks: false) ==
           FileSystemEntityType.directory) {

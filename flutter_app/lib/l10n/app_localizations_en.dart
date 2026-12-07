@@ -984,6 +984,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'All downloaded MP3s of this book will be deleted.';
 
   @override
+  String get tocDownloaded => 'downloaded';
+
+  @override
+  String get tocAudioPreparing => 'Preparing audio';
+
+  @override
+  String get tocDownloadChapter => 'Download chapter';
+
+  @override
+  String get tocRemoveDownload => 'Remove download';
+
+  @override
+  String tocRemoveDownloadMessage(String chapter) {
+    return 'Remove the downloaded MP3 for \"$chapter\"? You can download it again later.';
+  }
+
+  @override
+  String get tocDownloadFailed => 'Download failed';
+
+  @override
   String get tocAudioReady => 'Audio ready';
 
   @override

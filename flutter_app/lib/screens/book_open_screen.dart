@@ -168,6 +168,8 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
       downloadAll: _downloadAllAudio,
       cancel: _cancelAudioDownloads,
       retryFrom: _retryFailedAudio,
+      downloadChapter: _retryFailedAudio,
+      removeChapter: _removeChapterAudio,
     ),
   );
 }

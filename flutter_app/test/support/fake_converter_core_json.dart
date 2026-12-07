@@ -28,8 +28,21 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       };
       if (state != null) states['${chapter['index']}'] = state;
     }
+    Map<String, dynamic> row(String action, String? subtitle) => {
+      'action': action,
+      'subtitle': subtitle,
+    };
     return {
       'chapters': states,
+      'rows': {
+        for (final entry in states.entries)
+          entry.key: switch (entry.value) {
+            'ready' => row('remove', 'downloaded'),
+            'converting' => row('working', 'preparing'),
+            _ => row('retry', 'failed'),
+          },
+      },
+      'idleRow': row('download', null),
       'ready': states.values.where((s) => s == 'ready').length,
       'converting': running,
     };

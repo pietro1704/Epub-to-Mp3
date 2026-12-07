@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/services/conversion/local_conversion_record.dart';
 import 'package:flutter_app/services/storage/book_derived_data_remover.dart';
+import 'package:flutter_app/services/storage/local_conversion_store.dart';
 import 'package:flutter_app/services/storage/local_fulltext_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -129,5 +131,44 @@ void main() {
     expect(prefs.containsKey('local-conversion.v1:$_other:local-$_other'), isTrue);
     expect(prefs.containsKey('readPos_ch_$_book'), isTrue, reason: 'reading position stays');
     expect(prefs.getString('readerTheme'), 'sepia');
+  });
+
+  test('removeChapterAudio deletes one chapter file and reopens it for download', () async {
+    final first = await _write('${root.path}/audiobooks/$_book/local-$_book/0001.mp3');
+    final second = await _write('${root.path}/audiobooks/$_book/local-$_book/0002.mp3');
+    final receipt = await _write('${first.path}.complete.json');
+    final outside = await _write('${root.path}/elsewhere/0003.mp3');
+    final now = DateTime.utc(2026, 12, 7);
+    LocalConversionChapter chapter(int index, String path) => LocalConversionChapter(
+      index: index,
+      name: 'C$index',
+      status: 'completed',
+      outputPath: path,
+    );
+    final store = LocalConversionJobStore(prefs);
+    await store.save(
+      LocalConversionJob(
+        bookId: _book,
+        jobId: 'local-$_book',
+        status: LocalConversionJobStatus.completed,
+        createdAt: now,
+        updatedAt: now,
+        chapters: [chapter(0, first.path), chapter(1, second.path), chapter(2, outside.path)],
+        completedOutputs: [first.path, second.path],
+      ),
+    );
+
+    await remover.removeChapterAudio(_book, 0);
+    await remover.removeChapterAudio(_book, 2);
+
+    expect(first.existsSync(), isFalse);
+    expect(receipt.existsSync(), isFalse);
+    expect(second.existsSync(), isTrue);
+    expect(outside.existsSync(), isTrue, reason: 'only app-owned audio is deleted');
+    final job = (await store.load(_book, 'local-$_book'))!;
+    expect(job.chapters[0].status, 'pending');
+    expect(job.chapters[0].outputPath, isNull);
+    expect(job.chapters[1].status, 'completed');
+    expect(job.completedOutputs, [second.path]);
   });
 }

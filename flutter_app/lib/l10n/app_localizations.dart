@@ -1810,6 +1810,42 @@ abstract class AppLocalizations {
   /// **'All downloaded MP3s of this book will be deleted.'**
   String get tocRemoveDownloadsMessage;
 
+  /// No description provided for @tocDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'downloaded'**
+  String get tocDownloaded;
+
+  /// No description provided for @tocAudioPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing audio'**
+  String get tocAudioPreparing;
+
+  /// No description provided for @tocDownloadChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Download chapter'**
+  String get tocDownloadChapter;
+
+  /// No description provided for @tocRemoveDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove download'**
+  String get tocRemoveDownload;
+
+  /// No description provided for @tocRemoveDownloadMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the downloaded MP3 for \"{chapter}\"? You can download it again later.'**
+  String tocRemoveDownloadMessage(String chapter);
+
+  /// No description provided for @tocDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get tocDownloadFailed;
+
   /// No description provided for @tocAudioReady.
   ///
   /// In en, this message translates to:
