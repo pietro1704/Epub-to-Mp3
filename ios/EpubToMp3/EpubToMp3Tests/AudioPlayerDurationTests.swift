@@ -26,10 +26,12 @@ final class AudioPlayerDurationTests: XCTestCase {
     @MainActor
     func testBufferedChapterDoesNotResetActiveChapterEstimate() async {
         let player = AudioPlayer()
-        _ = await player.enqueueSegmentAsync(data: Data([0xFF, 0xFB, 0x90, 0x00]), chapterIndex: 0, segmentIndex: 0)
+        var bytes = Data([0xFF, 0xFB, 0x90, 0x00])
+        bytes.append(contentsOf: [UInt8](repeating: 0, count: 508))
+        _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 0, segmentIndex: 0)
         player.setSegmentChapterEstimate(123, forChapterIndex: 0)
 
-        _ = await player.enqueueSegmentAsync(data: Data([0xFF, 0xFB, 0x90, 0x00]), chapterIndex: 1, segmentIndex: 0)
+        _ = await player.enqueueSegmentAsync(data: bytes, chapterIndex: 1, segmentIndex: 0)
 
         XCTAssertEqual(player.currentChapterIndex, 0)
         XCTAssertEqual(player.durationSeconds, 123,
