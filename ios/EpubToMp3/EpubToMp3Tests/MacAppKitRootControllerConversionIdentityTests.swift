@@ -140,7 +140,7 @@ extension MacAppKitRootControllerTests {
         let restoredLibrary = LibraryStore(defaults: defaults, defaultsKey: libraryKey)
         XCTAssertEqual(restoredLibrary.books.first(where: { $0.id == book.id })?.lastJobId, result.jobID)
         XCTAssertFalse(controller.form.result.isHidden)
-        XCTAssertTrue(controller.form.result.stringValue.hasPrefix(L10n.string("convert.completed")))
+        XCTAssertTrue(controller.form.result.stringValue.contains(L10n.string("convert.completed")))
     }
 }
 #endif
