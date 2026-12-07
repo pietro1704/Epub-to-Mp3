@@ -670,6 +670,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get readerFootnotes => 'Notas de rodapé';
 
   @override
+  String get readerFootnotesEmpty => 'Este capítulo não tem notas de rodapé.';
+
+  @override
   String get openReaderAtPlayback => 'Abrir o leitor na posição do áudio';
 
   @override

@@ -239,6 +239,7 @@
   "readerBookVoiceTitle": "Voz para este livro",
   "readerNarrationModel": "Modelo de narração",
   "readerFootnotes": "Notas de rodapé",
+  "readerFootnotesEmpty": "Este capítulo não tem notas de rodapé.",
   "openReaderAtPlayback": "Abrir o leitor na posição do áudio",
   "backToFollowing": "Voltar ao acompanhamento",
   "goToNarratedPage": "Ir para a leitura",

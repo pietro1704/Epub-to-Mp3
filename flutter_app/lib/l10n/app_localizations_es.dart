@@ -671,6 +671,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get readerFootnotes => 'Notas al pie';
 
   @override
+  String get readerFootnotesEmpty => 'No hay notas al pie en este capítulo.';
+
+  @override
   String get openReaderAtPlayback =>
       'Abrir el lector en la posición de reproducción';
 

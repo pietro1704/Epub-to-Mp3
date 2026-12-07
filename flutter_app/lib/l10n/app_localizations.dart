@@ -1276,6 +1276,12 @@ abstract class AppLocalizations {
   /// **'Footnotes'**
   String get readerFootnotes;
 
+  /// No description provided for @readerFootnotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No footnotes in this chapter.'**
+  String get readerFootnotesEmpty;
+
   /// No description provided for @openReaderAtPlayback.
   ///
   /// In en, this message translates to:

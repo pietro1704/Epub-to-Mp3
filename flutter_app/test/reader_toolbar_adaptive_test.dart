@@ -62,7 +62,12 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await _pump(t, const Size(1200, 800));
     expect(find.byKey(const ValueKey('reader-recent-tool')), findsNothing);
-    expect(_barTools(), findsNWidgets(5));
+    expect(_barTools(), findsNWidgets(6));
+    expect(
+      find.byKey(const ValueKey('reader-tool-footnotes')),
+      findsOneWidget,
+      reason: 'Footnotes is always in the bar, like the 16e',
+    );
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -89,6 +94,7 @@ void main() {
       'appearance',
       'contents',
       'search',
+      'footnotes',
       'listen',
     ]) {
       final inBar = find

@@ -64,7 +64,7 @@ abstract class FulltextChapter with _$FulltextChapter {
   factory FulltextChapter.fromJson(Map<String, dynamic> json) =>
       _$FulltextChapterFromJson(json);
 
-  /// The reader shows its Footnotes action only for chapters with notes.
+  /// Whether the chapter carries notes; the Footnotes panel says so when it does not.
   bool get hasFootnotes => footnotes?.isNotEmpty ?? false;
 
   String get displayTitle {

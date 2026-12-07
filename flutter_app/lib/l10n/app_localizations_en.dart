@@ -669,6 +669,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerFootnotes => 'Footnotes';
 
   @override
+  String get readerFootnotesEmpty => 'No footnotes in this chapter.';
+
+  @override
   String get openReaderAtPlayback => 'Open reader at playback position';
 
   @override
