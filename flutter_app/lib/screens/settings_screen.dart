@@ -145,7 +145,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: cs.onSurfaceVariant,
                   ),
                   title: Text(t.bundleIdentifierLabel),
-                  trailing: Text(
+                  subtitle: Text(
                     'com.pietrocode.epubtomp3',
                     style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
