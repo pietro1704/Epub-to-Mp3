@@ -79,7 +79,7 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         cell.textField?.setAccessibilityLabel(spoken)
         cell.setAccessibilityLabel(spoken)
         configureAudio(cell, chapter: downloads == nil ? nil : sourceIndex(of: tocRow),
-                       isChapterRow: tocRow?.chapterIndex != nil)
+                       isChapterRow: tocRow?.chapterIndex != nil, charCount: charCount(of: tocRow))
         return cell
     }
 
@@ -89,12 +89,18 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
         return row?.chapterIndex.flatMap { ReaderPlaybackAnchor.epubIndex(forReaderPosition: $0, in: chapters) }
     }
 
-    private func configureAudio(_ cell: MacChapterCellView, chapter: Int?, isChapterRow: Bool) {
+    /// Rust's size of the chapter a row opens, shown as on the iPhone; only the first row of a chapter carries it.
+    private func charCount(of row: ReaderTocRow?) -> Int? {
+        guard pdfView == nil, let row, row.opensChapter, row.heading == nil, let position = row.chapterIndex else { return nil }
+        return fulltext?.chapters[safe: position]?.charCount
+    }
+
+    private func configureAudio(_ cell: MacChapterCellView, chapter: Int?, isChapterRow: Bool, charCount: Int?) {
         let button = cell.downloadButton
         let isDownloaded = chapter.map { downloadedChapters.contains($0) } ?? false
         let row = MacChapterAudioRowState(
             isDownloaded: isDownloaded, artifact: chapter.flatMap { downloads?.chapterStates[$0] },
-            hasDownloads: chapter != nil, isChapterRow: isChapterRow)
+            hasDownloads: chapter != nil, isChapterRow: isChapterRow, charCount: charCount)
         cell.stateLabel.stringValue = row.statusText
         button.isHidden = row.isButtonHidden
         guard let chapter, !row.isButtonHidden else { return }
