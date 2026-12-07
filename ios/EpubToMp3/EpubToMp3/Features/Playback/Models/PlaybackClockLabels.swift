@@ -2,11 +2,9 @@ import Foundation
 
 /// Elapsed and remaining time labels of the full player, shared by the iPhone and macOS players.
 enum PlaybackClockLabels {
+    /// Same clock text as the elapsed label (whole seconds, truncated), so both agree.
     static func format(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded()))
-        return total >= 3600
-            ? String(format: "%d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
-            : String(format: "%d:%02d", total / 60, total % 60)
+        PlayerTransportPresentation.formatTime(seconds)
     }
 
     static func elapsed(seconds: TimeInterval, isApproximate: Bool) -> String {
