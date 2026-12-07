@@ -112,11 +112,8 @@ class PlaybackPreferences extends ConsumerWidget {
             ],
           ),
         ),
-        _FooterText(
-          rewindOptions == null
-              ? t.playbackFooter
-              : '${t.playbackFooter}\n\n${t.resumeRewindFooter}',
-        ),
+        _FooterText(t.playbackFooter),
+        if (rewindOptions != null) _FooterText(t.resumeRewindFooter),
         const SizedBox(height: 20),
       ],
     );

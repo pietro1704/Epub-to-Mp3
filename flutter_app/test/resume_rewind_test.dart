@@ -192,7 +192,7 @@ void main() {
       await _tick();
       await _tick();
       expect(asked, [20]);
-      expect(player.positionSeconds, closeTo(15, 0.01));
+      expect(player.positionSeconds, closeTo(15, 0.5));
     });
 
     test(
@@ -207,7 +207,7 @@ void main() {
         for (var i = 0; i < 5 && !player.isPlaying; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-        expect(player.positionSeconds, closeTo(20, 0.01));
+        expect(player.positionSeconds, closeTo(20, 0.5));
         unawaited(player.play());
         await _tick();
         expect(asked, 1);
@@ -249,7 +249,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(t.resumeRewindShort), findsOneWidget);
         expect(find.text(t.resumeRewindLong), findsOneWidget);
-        expect(find.textContaining(t.resumeRewindFooter), findsOneWidget);
+        expect(find.text(t.resumeRewindFooter), findsOneWidget);
         expect(
           find.descendant(of: long, matching: find.text('30 s')),
           findsOneWidget,

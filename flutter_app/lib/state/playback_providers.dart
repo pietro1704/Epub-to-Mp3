@@ -76,17 +76,22 @@ final globalAudioPlayerProvider = Provider<AudioPlayerInterface>((ref) {
   final p = AudioPlayerService();
   p.seekForwardSeconds = settings.seekForwardSeconds;
   p.seekBackwardSeconds = settings.seekBackwardSeconds;
-  final rewind = ResumeRewind(preferences: ref.read(sharedPrefsProvider));
+  // Read when playback resumes: the preferences are not needed to build the player.
   p.resumeRewindSeconds = (position) {
     final bookId = p.currentBookId;
     if (bookId == null) return 0;
-    final current = ref.read(settingsProvider);
-    return rewind.seconds(
-      bookId,
-      position,
-      shortSeconds: current.resumeRewindShortSeconds,
-      longSeconds: current.resumeRewindLongSeconds,
-    );
+    try {
+      final current = ref.read(settingsProvider);
+      return ResumeRewind(preferences: ref.read(sharedPrefsProvider)).seconds(
+        bookId,
+        position,
+        shortSeconds: current.resumeRewindShortSeconds,
+        longSeconds: current.resumeRewindLongSeconds,
+      );
+    } on Object catch (error) {
+      debugPrint('Resume rewind skipped: $error');
+      return 0;
+    }
   };
   ref.listen(
     settingsProvider.select(
