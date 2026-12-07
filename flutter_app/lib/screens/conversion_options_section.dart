@@ -7,8 +7,7 @@ class ConversionOptionsSection extends StatelessWidget {
     required this.allowSecondary,
     required this.voice,
     required this.language,
-    required this.startController,
-    required this.endController,
+    required this.rangeController,
     required this.includeCover,
     required this.normalizeAudio,
     required this.silenceTrim,
@@ -30,8 +29,7 @@ class ConversionOptionsSection extends StatelessWidget {
   final bool allowSecondary;
   final String voice;
   final String language;
-  final TextEditingController startController;
-  final TextEditingController endController;
+  final TextEditingController rangeController;
   final bool includeCover;
   final bool normalizeAudio;
   final SilenceTrim silenceTrim;
@@ -76,25 +74,12 @@ class ConversionOptionsSection extends StatelessWidget {
             onChanged: (v) => onAllowSecondaryChanged(v),
           ),
         if (engine == 'edge')
-          DropdownButtonFormField<String>(
-            isExpanded: true,
+          TextFormField(
             initialValue: voice,
             decoration: InputDecoration(labelText: t.convertVoice),
-            items: const [
-              DropdownMenuItem(
-                value: 'pt-BR-AntonioNeural',
-                child: Text('Antonio (pt-BR)'),
-              ),
-              DropdownMenuItem(
-                value: 'en-US-GuyNeural',
-                child: Text('Guy (en-US)'),
-              ),
-              DropdownMenuItem(
-                value: 'es-MX-JorgeNeural',
-                child: Text('Jorge (es-MX)'),
-              ),
-            ],
-            onChanged: (v) => onVoiceChanged(v ?? voice),
+            autocorrect: false,
+            textCapitalization: TextCapitalization.none,
+            onChanged: (v) => onVoiceChanged(v.trim()),
           ),
         TextFormField(
           initialValue: language,
@@ -105,28 +90,13 @@ class ConversionOptionsSection extends StatelessWidget {
           onChanged: (v) => onLanguageChanged(v.trim()),
         ),
         const SizedBox(height: 12),
-        Text(
-          t.convertChapterRange,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: startController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: t.convertChapterFrom),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: endController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: t.convertChapterTo),
-              ),
-            ),
-          ],
+        TextField(
+          controller: rangeController,
+          keyboardType: TextInputType.text,
+          decoration: InputDecoration(
+            labelText: t.convertChapterRange,
+            helperText: t.convertChapterRangeHelp,
+          ),
         ),
         const SizedBox(height: 12),
         Text(

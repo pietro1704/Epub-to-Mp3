@@ -918,13 +918,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get convertLanguageSpanish => 'Espanhol';
 
   @override
-  String get convertChapterRange => 'Intervalo de capítulos';
+  String get convertChapterRange =>
+      'Intervalo de capítulos (ex.: 3-7) — opcional';
 
   @override
-  String get convertChapterFrom => 'De';
-
-  @override
-  String get convertChapterTo => 'Até';
+  String get convertChapterRangeHelp =>
+      'Deixe vazio para converter o livro inteiro.';
 
   @override
   String get convertOptions => 'Opções';

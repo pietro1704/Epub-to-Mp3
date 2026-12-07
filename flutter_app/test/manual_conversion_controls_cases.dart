@@ -124,7 +124,7 @@ void registerManualConversionControlsCases() {
     expect(find.text('Use preferences'), findsOneWidget);
     expect(find.text('Voice'), findsNothing);
     expect(find.text('Language code (e.g. en, pt) — optional'), findsOneWidget);
-    expect(find.text('Chapter range'), findsOneWidget);
+    expect(find.text('Chapter range (e.g. 3-7) — optional'), findsOneWidget);
     expect(find.text('Options'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Start conversion'),

@@ -1681,20 +1681,14 @@ abstract class AppLocalizations {
   /// No description provided for @convertChapterRange.
   ///
   /// In en, this message translates to:
-  /// **'Chapter range'**
+  /// **'Chapter range (e.g. 3-7) — optional'**
   String get convertChapterRange;
 
-  /// No description provided for @convertChapterFrom.
+  /// No description provided for @convertChapterRangeHelp.
   ///
   /// In en, this message translates to:
-  /// **'From'**
-  String get convertChapterFrom;
-
-  /// No description provided for @convertChapterTo.
-  ///
-  /// In en, this message translates to:
-  /// **'To'**
-  String get convertChapterTo;
+  /// **'Leave empty to convert the whole book.'**
+  String get convertChapterRangeHelp;
 
   /// No description provided for @convertOptions.
   ///

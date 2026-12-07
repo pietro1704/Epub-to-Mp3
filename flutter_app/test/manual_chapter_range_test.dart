@@ -72,8 +72,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'From'), start);
-    await tester.enterText(find.widgetWithText(TextField, 'To'), end);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Chapter range (e.g. 3-7) — optional'),
+      end.isEmpty ? start : '$start-$end',
+    );
     await tester.scrollUntilVisible(
       find.text('Start conversion'),
       200,
@@ -83,16 +85,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'invalid chapter text never starts the Android converter',
-    (tester) async {
-      await submitRange(tester, 'NaN', '6');
-      expect(converterCalls, isEmpty);
-      expect(find.text('range-result'), findsNothing);
-      expect(find.textContaining('non-negative integers'), findsOneWidget);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('invalid chapter text never starts the Android converter', (
+    tester,
+  ) async {
+    await submitRange(tester, 'NaN', '6');
+    expect(converterCalls, isEmpty);
+    expect(find.text('range-result'), findsNothing);
+    expect(find.textContaining('non-negative integers'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final (description, start, end, message) in [
     ('negative From', '-1', '6', 'non-negative integers'),
@@ -105,16 +105,14 @@ void main() {
     ('inverted range', '6', '5', 'greater than or equal to From'),
     ('To without From', '', '6', 'Enter From when specifying To'),
   ]) {
-    testWidgets(
-      '$description is rejected before any native call',
-      (tester) async {
-        await submitRange(tester, start, end);
-        expect(converterCalls, isEmpty);
-        expect(find.textContaining(message), findsOneWidget);
-        expect(find.text('range-result'), findsNothing);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.android),
-    );
+    testWidgets('$description is rejected before any native call', (
+      tester,
+    ) async {
+      await submitRange(tester, start, end);
+      expect(converterCalls, isEmpty);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text('range-result'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
   for (final (description, start, end, expectedStart, expectedEnd) in [
@@ -131,18 +129,16 @@ void main() {
       2147483647,
     ),
   ]) {
-    testWidgets(
-      '$description reaches the Android adapter unchanged',
-      (tester) async {
-        await submitRange(tester, start, end);
-        expect(converterCalls.map((call) => call.method), ['status', 'convert']);
-        final arguments = converterCalls.last.arguments as Map;
-        expect(arguments['inputPath'], '/owned/book.epub');
-        expect(arguments['chapterStart'], expectedStart);
-        expect(arguments['chapterEnd'], expectedEnd);
-        expect(find.text('Retry'), findsNothing);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.android),
-    );
+    testWidgets('$description reaches the Android adapter unchanged', (
+      tester,
+    ) async {
+      await submitRange(tester, start, end);
+      expect(converterCalls.map((call) => call.method), ['status', 'convert']);
+      final arguments = converterCalls.last.arguments as Map;
+      expect(arguments['inputPath'], '/owned/book.epub');
+      expect(arguments['chapterStart'], expectedStart);
+      expect(arguments['chapterEnd'], expectedEnd);
+      expect(find.text('Retry'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 }
