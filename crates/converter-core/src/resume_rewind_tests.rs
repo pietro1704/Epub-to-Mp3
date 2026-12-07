@@ -140,3 +140,28 @@ fn json_round_trip_and_options() {
         r#"{"options":[0,5,10,15,30,60],"shortRewindSeconds":10,"longRewindSeconds":30,"shortPauseSeconds":300.0,"longPauseSeconds":86400.0}"#
     );
 }
+
+#[test]
+fn a_resume_never_leaves_the_saved_chapter_or_lands_before_its_start() {
+    // Reading position regression: a rewind is chapter-relative and never goes below 0.
+    for position in [0.0, 3.0, 59.0, 400.0] {
+        for paused_at in [Some(0.0), None] {
+            let result = resume_rewind(&ResumeRewindRequest {
+                paused_at_ms: paused_at,
+                now_ms: 90_000_000.0,
+                position_seconds: position,
+                short_rewind_seconds: Some(60.0),
+                long_rewind_seconds: Some(60.0),
+                already_rewound_seconds: None,
+            });
+            assert!(result.position_seconds >= 0.0);
+            assert!(result.position_seconds <= position);
+            if paused_at.is_none() {
+                assert_eq!(
+                    result.position_seconds, position,
+                    "unknown pause keeps the place"
+                );
+            }
+        }
+    }
+}

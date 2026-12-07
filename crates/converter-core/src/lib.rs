@@ -63,6 +63,7 @@ pub mod platform_tts;
 pub mod playback_clock;
 pub mod pronunciation;
 pub mod reader;
+pub mod reading_position;
 pub mod resume_rewind;
 mod speech_alignment;
 pub use speech_alignment::{chunk_anchor_json, speech_alignment_json};
