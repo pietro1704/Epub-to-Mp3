@@ -45,7 +45,17 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         struct Resource: Codable, Equatable, Hashable, Sendable {
             let href: String
             let mediaType: String?
+            /// Inline bytes. Only small resources and payloads written before M-02 carry them.
             let dataBase64: String?
+            /// Content-addressed file, relative to the reader cache directory, holding the bytes
+            /// of a large resource. Absent from payloads written before M-02.
+            var file: String? = nil
+
+            /// The resource bytes, from the payload or from the file next to it.
+            func imageData() -> Data? {
+                if let dataBase64, let data = Data(base64Encoded: dataBase64) { return data }
+                return file.flatMap { LocalFulltextCache.resourceData(relativePath: $0) }
+            }
         }
 
         let index: Int
@@ -63,7 +73,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         let css: String?
         let charCount: Int?
         let segments: [Segment]?
-        let resources: [Resource]?
+        var resources: [Resource]?
         let footnotes: [Footnote]?
         /// The reader's own name for this chapter. Left out of the coding keys, so it is
         /// never written into prepared book text.
@@ -334,6 +344,21 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     }
 
     /// The book with the reader's chapter names; chapters without one keep their automatic name.
+    /// The same book with every chapter's resources replaced by `transform`.
+    func mappingResources(_ transform: ([Chapter.Resource]) -> [Chapter.Resource]) -> EbookFulltext {
+        let mapped = chapters.map { chapter in
+            var chapter = chapter
+            chapter.resources = chapter.resources.map(transform)
+            return chapter
+        }
+        var copy = EbookFulltext(jobId: jobId, bookTitle: bookTitle, bookAuthor: bookAuthor,
+                                 chapters: mapped, toc: toc)
+        copy.headingContentsChecked = headingContentsChecked
+        copy.splitContentsChecked = splitContentsChecked
+        copy.unplacedRowsChecked = unplacedRowsChecked
+        return copy
+    }
+
     func applyingChapterNames(_ names: [Int: String]) -> EbookFulltext {
         guard !names.isEmpty || chapters.contains(where: { $0.customName != nil }) else { return self }
         let renamed = chapters.map { chapter in
