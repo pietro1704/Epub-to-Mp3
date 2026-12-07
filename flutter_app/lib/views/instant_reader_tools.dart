@@ -109,7 +109,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
     double barWidth,
     VoidCallback openVoicePicker,
   ) {
-    final t = AppLocalizations.of(context)!;
     final shown = _showsEveryTool
         ? _barTools(chapter, barWidth).toSet()
         : const <ReaderTool>{};
@@ -119,19 +118,12 @@ extension _InstantReaderTools on _InstantReaderViewState {
           () {
             final descriptor = _toolDescriptor(tool, chapter, openVoicePicker);
             return ReaderMenuEntry(
-              keyName: tool.name,
               icon: descriptor.icon,
               label: descriptor.label,
               tool: tool,
               onSelected: descriptor.run,
             );
           }(),
-      ReaderMenuEntry(
-        keyName: 'add-bookmark',
-        icon: Icons.bookmark_add_outlined,
-        label: t.addBookmark,
-        onSelected: _addBookmark,
-      ),
     ];
   }
 
@@ -708,23 +700,6 @@ extension _InstantReaderTools on _InstantReaderViewState {
         },
         onClose: () => Navigator.pop(context),
       ),
-    );
-  }
-
-  void _addBookmark() {
-    final bookId = widget.bookId;
-    final chapter = _resolveChapter(_currentChapterIndex);
-    if (bookId == null || chapter == null) return;
-    ref
-        .read(bookmarkStoreProvider)
-        .addBookmark(
-          bookId: bookId,
-          chapterIndex: _currentChapterIndex,
-          chapterTitle: chapter.displayTitle,
-          startChar: _visibleTextOffset,
-        );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.bookmarkAdded)),
     );
   }
 }

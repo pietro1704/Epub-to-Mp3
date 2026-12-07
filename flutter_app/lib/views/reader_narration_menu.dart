@@ -177,22 +177,19 @@ List<TtsSelection> readerNarrationChoices({
   return (choices: result, hasNoModel: hasNoModel);
 }
 
-/// One command of the reader overflow menu. A [tool] entry becomes the recent
-/// tool when chosen; an entry without one is a plain command.
+/// One command of the reader overflow menu, which becomes the recent tool when chosen.
 class ReaderMenuEntry {
   const ReaderMenuEntry({
-    required this.keyName,
     required this.icon,
     required this.label,
     required this.onSelected,
-    this.tool,
+    required this.tool,
   });
 
-  final String keyName;
   final IconData icon;
   final String label;
   final VoidCallback onSelected;
-  final ReaderTool? tool;
+  final ReaderTool tool;
 }
 
 const Object _openModels = 'open-models';
@@ -209,34 +206,34 @@ class ReaderToolsMenu extends ConsumerWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      PopupMenuButton<ReaderMenuEntry>(
-        key: const ValueKey('reader-overflow-menu'),
-        icon: Icon(Icons.more_vert, color: color),
-        tooltip: AppLocalizations.of(context)?.readerMoreOptions ??
-            MaterialLocalizations.of(context).showMenuTooltip,
-        onSelected: (entry) {
-          final tool = entry.tool;
-          if (tool != null) {
-            ref.read(readerRecentToolProvider.notifier).set(tool);
-          }
-          entry.onSelected();
-        },
-        itemBuilder: (_) => [
-          for (final entry in entries)
-            PopupMenuItem(
-              key: ValueKey('reader-menu-${entry.keyName}'),
-              value: entry,
-              child: Row(
-                children: [
-                  Icon(entry.icon, size: 20),
-                  const SizedBox(width: 12),
-                  Flexible(child: Text(entry.label)),
-                ],
-              ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return PopupMenuButton<ReaderMenuEntry>(
+      key: const ValueKey('reader-overflow-menu'),
+      icon: Icon(Icons.more_vert, color: color),
+      tooltip:
+          AppLocalizations.of(context)?.readerMoreOptions ??
+          MaterialLocalizations.of(context).showMenuTooltip,
+      onSelected: (entry) {
+        ref.read(readerRecentToolProvider.notifier).set(entry.tool);
+        entry.onSelected();
+      },
+      itemBuilder: (_) => [
+        for (final entry in entries)
+          PopupMenuItem(
+            key: ValueKey('reader-menu-${entry.tool.name}'),
+            value: entry,
+            child: Row(
+              children: [
+                Icon(entry.icon, size: 20),
+                const SizedBox(width: 12),
+                Flexible(child: Text(entry.label)),
+              ],
             ),
-        ],
-      );
+          ),
+      ],
+    );
+  }
 }
 
 /// Opens the book's voice chooser from a button or a reader toolbar action.

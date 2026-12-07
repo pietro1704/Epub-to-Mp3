@@ -346,13 +346,17 @@ void main() {
         expect(find.byIcon(Icons.search), findsNothing);
 
         await openMenu(t);
-        for (final tool in ['contents', 'search', 'add-bookmark']) {
+        for (final tool in ['contents', 'search']) {
           expect(
             find.byKey(ValueKey('reader-menu-$tool')),
             findsOneWidget,
             reason: tool,
           );
         }
+        expect(
+          find.byKey(const ValueKey('reader-menu-add-bookmark')),
+          findsNothing,
+        );
         expect(
           find.byKey(const ValueKey('reader-menu-bookmarks')),
           findsNothing,

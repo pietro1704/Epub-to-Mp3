@@ -63,6 +63,7 @@ void main() {
     await _pump(t, const Size(1200, 800));
     expect(find.byKey(const ValueKey('reader-recent-tool')), findsNothing);
     expect(_barTools(), findsNWidgets(6));
+    expect(find.byKey(const ValueKey('reader-overflow-menu')), findsNothing);
     expect(
       find.byKey(const ValueKey('reader-tool-footnotes')),
       findsOneWidget,
@@ -82,11 +83,11 @@ void main() {
     expect(narrow, lessThan(wide));
     await t.tap(find.byKey(const ValueKey('reader-overflow-menu')));
     await t.pumpAndSettle();
+    // The 16e reader has neither an add-bookmark action nor a bookmark list.
     expect(
       find.byKey(const ValueKey('reader-menu-add-bookmark')),
-      findsOneWidget,
+      findsNothing,
     );
-    // The iPhone has no Bookmarks list screen, so neither does this reader.
     expect(find.byKey(const ValueKey('reader-tool-bookmarks')), findsNothing);
     expect(find.byKey(const ValueKey('reader-menu-bookmarks')), findsNothing);
     // Every tool is reachable: in the bar or in More.

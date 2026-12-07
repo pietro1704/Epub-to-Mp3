@@ -51,6 +51,7 @@ Future<List<ContrastFinding>> _audit(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final key = GlobalKey();
+  final reader = InstantReaderView(fulltext: _book());
   await tester.pumpWidget(
     AuditHost(
       boundaryKey: key,
@@ -60,7 +61,15 @@ Future<List<ContrastFinding>> _audit(
           theme: AppTheme.forBrightness(brightness),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: InstantReaderView(fulltext: _book())),
+          home: Scaffold(
+            // A narrow reader pane on a tablet still has overflow tools.
+            body: panel == 'menu'
+                ? Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(width: 400, child: reader),
+                  )
+                : reader,
+          ),
         ),
       ),
     ),
