@@ -344,7 +344,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         } else {
                             activeConversions[outputPath] = inputPath
                             ConversionForegroundService.outputRoots = activeConversions.keys.toSet()
-                            keepAlive.jobStarted(outputPath)
+                            keepAlive.jobStarted(outputPath, presentsNotification = call.argument<Boolean>("streaming") != true)
                             nativePrepareConversion(outputPath)
                             runNative(result) {
                                 try {

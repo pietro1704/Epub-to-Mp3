@@ -4,6 +4,15 @@ import UIKit
 import BackgroundTasks
 #endif
 
+/// Where a conversion job came from. Only a manual conversion (the Converter) shows system progress UI:
+/// reader streaming is listening, and the player already owns that surface.
+enum ConversionJobOrigin: Sendable, Equatable {
+    case manual
+    case readerStreaming
+
+    var presentsSystemProgress: Bool { self == .manual }
+}
+
 /// What the operating system offers to keep a conversion running while the app is not in front.
 @MainActor
 protocol ConversionBackgroundPlatform: AnyObject {
@@ -37,7 +46,7 @@ final class ConversionBackgroundContinuation {
 
     var hasOpenWindow: Bool { windowToken != nil }
 
-    func jobStarted(jobID: String, title: String) {
+    func jobStarted(jobID: String, title: String, origin: ConversionJobOrigin = .manual) {
         activeJobs.insert(jobID)
         platform.jobStarted(jobID: jobID, title: title)
         openWindowIfNeeded()
