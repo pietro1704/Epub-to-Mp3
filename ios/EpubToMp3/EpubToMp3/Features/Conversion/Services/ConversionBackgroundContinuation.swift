@@ -38,6 +38,8 @@ final class ConversionBackgroundContinuation {
 
     private let platform: ConversionBackgroundPlatform
     private(set) var activeJobs: Set<String> = []
+    /// Jobs whose progress the system UI shows; reader streaming jobs are tracked for the window only.
+    private var presentedJobs: Set<String> = []
     private var windowToken: Int?
     /// True after the system took the window back; cleared when the app is active again.
     private(set) var windowLapsed = false
@@ -48,18 +50,21 @@ final class ConversionBackgroundContinuation {
 
     func jobStarted(jobID: String, title: String, origin: ConversionJobOrigin = .manual) {
         activeJobs.insert(jobID)
-        platform.jobStarted(jobID: jobID, title: title)
+        if origin.presentsSystemProgress {
+            presentedJobs.insert(jobID)
+            platform.jobStarted(jobID: jobID, title: title)
+        }
         openWindowIfNeeded()
     }
 
     func jobProgress(jobID: String, fraction: Double?, detail: String? = nil) {
-        guard activeJobs.contains(jobID) else { return }
+        guard presentedJobs.contains(jobID) else { return }
         platform.jobProgress(jobID: jobID, fraction: fraction, detail: detail)
     }
 
     func jobFinished(jobID: String, success: Bool) {
         guard activeJobs.remove(jobID) != nil else { return }
-        platform.jobFinished(jobID: jobID, success: success)
+        if presentedJobs.remove(jobID) != nil { platform.jobFinished(jobID: jobID, success: success) }
         guard activeJobs.isEmpty, let token = windowToken else { return }
         windowToken = nil
         platform.endWindow(token)
