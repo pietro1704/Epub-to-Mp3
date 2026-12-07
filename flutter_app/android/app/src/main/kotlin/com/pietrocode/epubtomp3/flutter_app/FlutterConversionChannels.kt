@@ -30,7 +30,13 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
     private val keepAlive = ConversionKeepAlive(
         start = { runCatching { ConversionForegroundService.start(activity) } },
         stop = { ConversionForegroundService.stop(activity); ConversionForegroundService.outputRoots = emptySet() }
-    ).also { alive -> ConversionForegroundService.keepAliveTimedOut = { alive.serviceTimedOut() } }
+    ).also { alive ->
+        ConversionForegroundService.keepAliveTimedOut = { alive.serviceTimedOut() }
+        // The notification's Cancel (offered by Rust for a stalled job) is the user's explicit cancel.
+        ConversionForegroundService.cancelStalled = { path ->
+            if (activeConversions.remove(path) != null) { activity.nativeCancelConversion(path); alive.jobFinished(path) }
+        }
+    }
 
     fun appBecameActive() = keepAlive.appBecameActive()
     private val models = ConversionModelChannels(activity, executor, queryExecutor)
@@ -404,6 +410,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
         eventChannels.clear()
         // The activity closing (task removed, back out of the app) is not the user's consent to cancel: the foreground
         // service keeps the process alive and the native job finishes; its artifacts and checkpoints persist.
+        ConversionForegroundService.cancelStalled = null
         keepAlive.activityClosed { activity.nativeCancelConversion(it) }
         audioChunkSink = null
         platformVoiceEvents = null

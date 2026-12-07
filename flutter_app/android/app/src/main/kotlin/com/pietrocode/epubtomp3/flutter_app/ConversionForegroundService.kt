@@ -39,6 +39,10 @@ class ConversionForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        if (intent?.action == ACTION_CANCEL_STALLED) {
+            // The user's explicit tap on Cancel; the only way a stall ends the job.
+            stalledLiveness.keys.toList().forEach { cancelStalled?.invoke(it) }
+        }
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_NOT_STICKY
@@ -84,6 +88,7 @@ class ConversionForegroundService : Service() {
             )
             else -> getString(R.string.conversion_notification_percent, progress.percent)
         }
+        val canCancel = stalled != null && ConversionLivenessJson.offers(stalled, "cancel")
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID)
         else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder
@@ -95,6 +100,16 @@ class ConversionForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setProgress(100, progress?.percent ?: 0, progress == null)
+            .apply {
+                if (canCancel) {
+                    val cancel = PendingIntent.getService(
+                        this@ConversionForegroundService, 1,
+                        Intent(this@ConversionForegroundService, ConversionForegroundService::class.java).setAction(ACTION_CANCEL_STALLED),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                    addAction(Notification.Action.Builder(null, getString(R.string.conversion_notification_cancel), cancel).build())
+                }
+            }
             .build()
     }
 
@@ -112,6 +127,10 @@ class ConversionForegroundService : Service() {
 
         /** Job output directories whose `conversion.log` feeds the notification. */
         @Volatile var outputRoots: Set<String> = emptySet()
+        const val ACTION_CANCEL_STALLED = "com.pietrocode.epubtomp3.flutter_app.CANCEL_STALLED"
+
+        /** Cancels the job writing to an output path; set by the channel layer, called only on the user's tap. */
+        @Volatile var cancelStalled: ((String) -> Unit)? = null
         @Volatile var keepAliveTimedOut: (() -> Unit)? = null
 
         /** Rust liveness JSON of each running job Rust reports as stalled, by output path. */
