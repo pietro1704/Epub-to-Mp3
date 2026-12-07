@@ -31,13 +31,22 @@ set(_converter_build_jobs 1)
 if("$ENV{CONVERTER_RUNTIME_BUILD_JOBS}" MATCHES "^[1-9][0-9]*$")
   set(_converter_build_jobs "$ENV{CONVERTER_RUNTIME_BUILD_JOBS}")
 endif()
-add_custom_target(converter_ffi_runtime ALL
-  COMMAND "${CMAKE_COMMAND}" -E env "CARGO_BUILD_JOBS=${_converter_build_jobs}" "CMAKE_BUILD_PARALLEL_LEVEL=${_converter_build_jobs}"
+# scripts/build_flutter_desktop.rb sets CONVERTER_RUNTIME_PREBUILT=1 only after
+# scripts/ffi_prebuilt.rb installed and verified the CI-built library with this
+# source's content key (and the eSpeak data) under CONVERTER_CARGO_TARGET_DIR.
+# Staging below still checks both. Without it Cargo builds as before.
+if("$ENV{CONVERTER_RUNTIME_PREBUILT}" STREQUAL "1")
+  set(_converter_cargo_step "${CMAKE_COMMAND}" -E echo "Using the verified prebuilt converter-ffi runtime")
+else()
+  set(_converter_cargo_step "${CMAKE_COMMAND}" -E env "CARGO_BUILD_JOBS=${_converter_build_jobs}" "CMAKE_BUILD_PARALLEL_LEVEL=${_converter_build_jobs}"
     "ORT_PREFER_DYNAMIC_LINK=${_converter_ort_dynamic}" ESPEAK_BUILD_SHARED_LIBS=0 "RUSTFLAGS=${_converter_rustflags}"
     "${CONVERTER_CARGO_EXECUTABLE}" build --locked --release -p converter-ffi
     --features piper-runtime --jobs "${_converter_build_jobs}"
     --manifest-path "${CONVERTER_RUST_ROOT}/Cargo.toml"
-    --target-dir "${CONVERTER_CARGO_TARGET_DIR}"
+    --target-dir "${CONVERTER_CARGO_TARGET_DIR}")
+endif()
+add_custom_target(converter_ffi_runtime ALL
+  COMMAND ${_converter_cargo_step}
   COMMAND "${CMAKE_COMMAND}"
     "-DCONVERTER_CARGO_TARGET_DIR=${CONVERTER_CARGO_TARGET_DIR}"
     "-DCONVERTER_RUNTIME_STAGE=${CONVERTER_RUNTIME_STAGE}"

@@ -10,6 +10,7 @@ require 'json'
 require 'rbconfig'
 require 'fileutils'
 require_relative 'fetch_onnxruntime_android'
+require_relative 'ffi_prebuilt'
 
 Dir.chdir(root)
 ort_directory = AndroidOnnxRuntime.ensure_runtime(already_locked: true)
@@ -23,6 +24,22 @@ toolchain = File.join(ndk, 'toolchains', 'llvm', 'prebuilt', host)
 clang = File.join(toolchain, 'bin', 'aarch64-linux-android24-clang')
 abort "Install the Android NDK first: #{clang}" unless File.executable?(clang)
 target = 'aarch64-linux-android'
+target_library = File.join(build_root, target, 'release', 'libconverter_ffi.so')
+write_runtime_manifest = lambda do |library|
+  File.write("#{library}.runtime.json", JSON.pretty_generate({ 'target' => target, 'features' => ['android-jni', 'piper-runtime'], 'ort_api' => 23, 'sha256' => Digest::SHA256.file(library).hexdigest, 'ndk' => ndk, 'ort_directory' => ort_directory, 'ort_sha256' => AndroidOnnxRuntime::LIBRARY_SHA256 }))
+end
+# A verified CI-built library with this source's content key replaces the Cargo compile; any miss,
+# offline run or failed check builds locally as before (EPUB2MP3_FFI_PREBUILT=0 opts out).
+if FfiPrebuilt.enabled? && FfiPrebuilt.host_applicable?('android-arm64')
+  begin
+    installed = FfiPrebuilt.ensure_installed(root, 'android-arm64', nil)
+    write_runtime_manifest.call(target_library)
+    puts "Using verified prebuilt Piper/JNI Android artifact (#{installed}): #{target_library}"
+    exit 0
+  rescue FfiPrebuilt::Failure, SystemCallError, JSON::ParserError => error
+    warn "ffi-prebuilt: #{error.message}; building locally"
+  end
+end
 # mise may put a standalone rustc before rustup's proxies. Match cargo and rustc
 # explicitly so cross-target standard libraries come from the same toolchain.
 sysroot = IO.popen(['mise', 'exec', '--', 'rustc', '--print', 'sysroot'], &:read).strip
@@ -56,5 +73,5 @@ command = ['mise', 'exec', '--', 'cargo', 'build', '-p', 'converter-ffi', '--fea
 exit($?.exitstatus || 1) unless system(environment, *command, **NativeJob.child_options)
 library = File.join(build_root, target, 'release', 'libconverter_ffi.so')
 abort 'Cargo did not produce the Android converter library' unless File.file?(library)
-File.write("#{library}.runtime.json", JSON.pretty_generate({ 'target' => target, 'features' => ['android-jni', 'piper-runtime'], 'ort_api' => 23, 'sha256' => Digest::SHA256.file(library).hexdigest, 'ndk' => ndk, 'ort_directory' => ort_directory, 'ort_sha256' => AndroidOnnxRuntime::LIBRARY_SHA256 }))
+write_runtime_manifest.call(library)
 puts "Built Piper/JNI Android artifact: #{library}"

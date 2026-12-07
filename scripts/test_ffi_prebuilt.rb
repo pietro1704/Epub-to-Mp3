@@ -13,6 +13,10 @@ class FfiPrebuiltTest < Minitest::Test
   P = FfiPrebuilt
   X86_HEADER = [0xfeedfacf, 0x01000007].pack('VV')
   ARM_HEADER = [0xfeedfacf, 0x0100000c].pack('VV')
+  # ELF64 little-endian: magic, class 2, data 1, then e_machine at byte 18.
+  def elf_header(machine) = "\x7fELF".b + [2, 1, 1, 0].pack('C4') + ("\0" * 8) + [3, machine].pack('vv')
+  ELF_X86 = 62
+  ELF_ARM64 = 183
 
   # Stands in for `gh release`: a directory of assets with upload order as creation time.
   class FakeRelease
@@ -135,6 +139,49 @@ class FfiPrebuiltTest < Minitest::Test
   def test_unknown_target_and_profile_are_refused
     assert_raises(P::Failure) { key(@root, 'windows') }
     assert_raises(P::Failure) { key(@root, 'ios-device', 'debug') }
+  end
+
+  # --- Linux and Android targets ----------------------------------------------------------
+
+  def test_linux_and_android_targets_have_their_own_keys_and_android_tracks_its_build_scripts
+    linux = key(@root, 'linux-x86_64')
+    android = key(@root, 'android-arm64')
+    refute_equal linux, android
+    refute_equal linux, key(@root, 'macos-x86_64')
+    write(@root, 'scripts/build_converter_ffi_android.rb', "# v1\n")
+    system('git', '-C', @root, 'add', '-A', exception: true)
+    changed = key(@root, 'android-arm64')
+    write(@root, 'scripts/build_converter_ffi_android.rb', "# v2\n")
+    refute_equal changed, key(@root, 'android-arm64')
+    assert_equal linux, key(@root, 'linux-x86_64'), 'the Android build script must not change the Linux key'
+  end
+
+  def test_linux_prebuilt_is_installed_and_a_wrong_machine_library_is_refused
+    publish_from_ci(name: 'linux-x86_64', header: elf_header(ELF_X86))
+    assert_equal :installed, ensure_here('linux-x86_64')
+    library = P.library_path(@root, 'linux-x86_64', 'release')
+    assert_equal elf_header(ELF_X86) + 'lib-bytes', File.binread(library)
+    assert File.file?(File.join(@root, 'target/flutter-Linux-x86_64/release/build/espeak-rs-sys-prebuilt/out/build/espeak-ng-data/phondata')),
+           'the Linux data lands where the CMake staging step looks for it'
+    assert_equal :current, ensure_here('linux-x86_64')
+    error = assert_raises(P::Failure) { P.check_binary(library, 'aarch64', :elf) }
+    assert_match(/wrong ELF machine 62/, error.message)
+    assert_raises(P::Failure) { P.check_binary(library, 'x86_64') }
+  end
+
+  def test_android_arm64_prebuilt_lands_where_the_jni_build_writes_and_refuses_x86_elf
+    publish_from_ci(name: 'android-arm64', header: elf_header(ELF_ARM64))
+    assert_equal :installed, ensure_here('android-arm64')
+    library = P.library_path(@root, 'android-arm64', 'release')
+    assert library.end_with?('target/piper-android/aarch64-linux-android/release/libconverter_ffi.so')
+    assert_equal elf_header(ELF_ARM64) + 'lib-bytes', File.binread(library)
+    File.binwrite(library, elf_header(ELF_X86) + 'x')
+    assert_raises(P::Failure) { P.package(@root, 'android-arm64', nil, File.join(@base, 'bad')) }
+  end
+
+  def test_piper_off_refuses_android_and_linux_prebuilts
+    publish_from_ci(name: 'linux-x86_64', header: elf_header(ELF_X86))
+    assert_raises(P::Failure) { ensure_here('linux-x86_64', env: { 'CONVERTER_FFI_ENABLE_PIPER' => '0' }) }
   end
 
   # --- publish and install ----------------------------------------------------------------
@@ -281,7 +328,7 @@ class FfiPrebuiltTest < Minitest::Test
 
   def test_plan_lists_only_targets_without_a_published_asset
     plan = P.plan(@root, client: @release)
-    assert_equal %w[ios-device:release ios-simulator-x86_64:debug ios-simulator-x86_64:release macos-x86_64:release],
+    assert_equal %w[android-arm64:release ios-device:release ios-simulator-x86_64:debug ios-simulator-x86_64:release linux-x86_64:release macos-x86_64:release],
                  plan['targets'].map { |entry| "#{entry['target']}:#{entry['profile']}" }.sort
     assert plan['data_missing']
     publish_from_ci

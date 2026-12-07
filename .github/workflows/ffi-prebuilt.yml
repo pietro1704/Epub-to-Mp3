@@ -19,6 +19,10 @@ on:
       - scripts/fetch_onnxruntime_ios_simulator.rb
       - scripts/fetch_onnxruntime_macos.rb
       - scripts/prepare_onnxruntime_macos.rb
+      - scripts/build_converter_ffi_android.rb
+      - scripts/fetch_onnxruntime_android.rb
+      - flutter_app/cmake/converter_runtime.cmake
+      - flutter_app/cmake/stage_converter_runtime.cmake
       - scripts/ffi_prebuilt.rb
       - .github/workflows/ffi-prebuilt.yml
   pull_request:
@@ -46,6 +50,8 @@ jobs:
       device: ${{ steps.plan.outputs.device }}
       sim_debug: ${{ steps.plan.outputs.sim_debug }}
       sim_release: ${{ steps.plan.outputs.sim_release }}
+      linux: ${{ steps.plan.outputs.linux }}
+      android_arm64: ${{ steps.plan.outputs.android_arm64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +77,8 @@ jobs:
             puts "device=#{want.call("ios-device:release")}"
             puts "sim_debug=#{want.call("ios-simulator-x86_64:debug")}"
             puts "sim_release=#{want.call("ios-simulator-x86_64:release")}"
+            puts "linux=#{want.call("linux-x86_64:release")}"
+            puts "android_arm64=#{want.call("android-arm64:release")}"
           ' "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
 
   intel-macos:
@@ -228,9 +236,103 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  # Same recipe as flutter_app/cmake/converter_runtime.cmake, into the directory the CMake
+  # staging step reads, so a verified download replaces the Cargo compile of `flutter build linux`.
+  linux:
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MISE_ENABLE_TOOLS: rust,ruby
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - run: mise install
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: ffi-linux-x86_64-piper
+      - name: Install native build prerequisites
+        run: bash scripts/ci_apt_install.sh --install-recommends clang libclang-dev cmake pkg-config
+      - name: Build converter FFI with the Flutter Linux recipe
+        env:
+          ORT_PREFER_DYNAMIC_LINK: '0'
+          ESPEAK_BUILD_SHARED_LIBS: '0'
+          RUSTFLAGS: -C link-arg=-Wl,-rpath,$ORIGIN
+        run: mise exec -- cargo build --locked --release -p converter-ffi --features piper-runtime --jobs 2 --target-dir target/flutter-Linux-x86_64
+      - name: Refuse a library that needs a shared ONNX Runtime beside it
+        run: |
+          set -euo pipefail
+          if ls target/flutter-Linux-x86_64/release/*onnxruntime*.so* >/dev/null 2>&1; then
+            echo 'The prebuilt Linux library must link ONNX Runtime statically' >&2
+            exit 1
+          fi
+      - name: Package library
+        run: mise exec -- ruby scripts/ffi_prebuilt.rb package linux-x86_64 --profile release --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffi-prebuilt-linux-x86_64
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # The Piper/JNI library `converter-ffi:android-arm64` builds (arm64-v8a, the only ABI the app ships).
+  android-arm64:
+    needs: plan
+    if: needs.plan.outputs.android_arm64 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MISE_ENABLE_TOOLS: rust,ruby,ninja
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.3
+          cache: false
+          install: false
+      - run: mise install
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - run: mise exec -- rustup target add aarch64-linux-android
+      - uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: ffi-android-arm64-piper
+      - name: Install native Android prerequisites
+        run: |
+          bash scripts/ci_apt_install.sh --install-recommends clang libclang-dev cmake pkg-config
+          sdk_manager="${ANDROID_HOME:?}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk_manager"
+          "$sdk_manager" --install "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Build Piper/JNI for Android arm64 through the guarded script
+        run: mise exec -- ruby scripts/build_converter_ffi_android.rb
+      - name: Package library
+        run: mise exec -- ruby scripts/ffi_prebuilt.rb package android-arm64 --profile release --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffi-prebuilt-android-arm64
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   publish:
-    needs: [plan, intel-macos, ios-device, ios-simulator]
-    if: ${{ always() && needs.plan.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && (needs.intel-macos.result == 'success' || needs.ios-device.result == 'success' || needs.ios-simulator.result == 'success') }}
+    needs: [plan, intel-macos, ios-device, ios-simulator, linux, android-arm64]
+    if: ${{ always() && needs.plan.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && (needs.intel-macos.result == 'success' || needs.ios-device.result == 'success' || needs.ios-simulator.result == 'success' || needs.linux.result == 'success' || needs.android-arm64.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
