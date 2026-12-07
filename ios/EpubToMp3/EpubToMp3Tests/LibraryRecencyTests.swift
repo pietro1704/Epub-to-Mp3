@@ -7,7 +7,7 @@ final class LibraryRecencyTests: XCTestCase {
     /// LIB-READ-TODAY (Pietro 2026-12-06): adding a book that is already in the library moves it first, but it
     /// was not read, so it must not get an open or play date (the card said "Read today").
     func testReimportingANeverOpenedBookBumpsOnlyItsAddedDate() throws {
-        let (store, _, _) = ephemeralStore()
+        let store = try libraryStore()
         let first = try fixture("first")
         let second = try fixture("second")
         let added = try store.importBook(from: first)
@@ -20,6 +20,17 @@ final class LibraryRecencyTests: XCTestCase {
         XCTAssertNil(again.lastPlayedAt)
         XCTAssertGreaterThan(again.addedAt, other.addedAt, "Adding again bumps the added date")
         XCTAssertGreaterThan(again.addedAt, added.addedAt)
+    }
+
+    private func libraryStore() throws -> LibraryStore {
+        let suite = "library.recency.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let store = LibraryStore(defaults: defaults, defaultsKey: "library.books.v1")
+        addTeardownBlock {
+            try? store.flushPersistenceSync()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        return store
     }
 
     private func fixture(_ name: String) throws -> URL {
