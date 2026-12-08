@@ -24,16 +24,41 @@ class ResumeStore {
 
   /// [heardAt] is when the book's audio was last heard (saved while playing, or at
   /// the pause that stopped it): the start of the pause a resume rewinds after.
+  /// A save without it at another place records that the listener moved while
+  /// the book was paused (RESUME-REWIND-PER-BOOK); a save with it clears that.
   Future<void> saveBookPosition(
-      String bookId, int chapterIndex, double seconds,
-      {DateTime? heardAt}) async {
+    String bookId,
+    int chapterIndex,
+    double seconds, {
+    DateTime? heardAt,
+  }) async {
+    // Decide the move before writing, then write the position first: the
+    // flag must not delay the position other readers wait for.
+    final movedKey = 'resume:book:$bookId:movedAfterPause';
+    final previous = heardAt == null ? loadBookPosition(bookId) : null;
+    final moved =
+        previous != null &&
+        (previous.chapter != chapterIndex ||
+            (previous.seconds - seconds).abs() > _sameplaceSeconds);
     await _prefs.setInt('resume:book:$bookId:chapter', chapterIndex);
     await _prefs.setDouble('resume:book:$bookId:position', seconds);
     if (heardAt != null) {
       await _prefs.setInt(
-          'resume:book:$bookId:heardAt', heardAt.millisecondsSinceEpoch);
+        'resume:book:$bookId:heardAt',
+        heardAt.millisecondsSinceEpoch,
+      );
+      await _prefs.remove(movedKey);
+    } else if (moved) {
+      await _prefs.setBool(movedKey, true);
     }
   }
+
+  /// Saves this close to the previous one are at the same place.
+  static const _sameplaceSeconds = 0.5;
+
+  /// Whether the listener moved since the book was last heard.
+  bool loadBookMovedAfterPause(String bookId) =>
+      _prefs.getBool('resume:book:$bookId:movedAfterPause') ?? false;
 
   /// When the book was last heard; null before any listening was saved.
   DateTime? loadBookHeardAt(String bookId) {
