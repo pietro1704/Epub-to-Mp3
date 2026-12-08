@@ -20,6 +20,12 @@ final class ListeningStartOneParseTests: XCTestCase {
         options.language = "en"
         options.modelsRoot = missingModels.path
         let control = try RustConversionCoordinator.makePlaybackControl()
+        // A book that is open in the reader has its text cached; without it the start would parse the book
+        // once more for the reader's own text, which is not part of the start being measured.
+        let sourceID = try BookContentIdentity.hash(of: source)
+        LocalFulltextCache.save(EpubFallbackParser.parse(url: source, bookId: sourceID), bookId: sourceID)
+        let opensBefore = ConverterFFIAdapter.sessionOpens.count(for: source)
+        let hashesBefore = BookContentIdentity.computeCount(for: source)
 
         // A bounded request makes the coordinator resolve its chapter range, the case that used to parse again.
         // Conversion itself may fail on the missing models: the opens being counted happen before that.
@@ -27,9 +33,9 @@ final class ListeningStartOneParseTests: XCTestCase {
             bookURL: source, jobID: UUID().uuidString, chapterStart: 0, chapterEnd: 0, control: control,
             options: options, onProgress: { _ in control.cancel() }, onChapterCompleted: nil, onAudioChunk: nil)
 
-        XCTAssertEqual(ConverterFFIAdapter.sessionOpens.count(for: source), 1,
+        XCTAssertEqual(ConverterFFIAdapter.sessionOpens.count(for: source) - opensBefore, 1,
                        "One listening start must parse the book once")
-        XCTAssertEqual(BookContentIdentity.computeCount(for: source), 1,
+        XCTAssertEqual(BookContentIdentity.computeCount(for: source) - hashesBefore, 1,
                        "One listening start must hash the source once")
     }
 
