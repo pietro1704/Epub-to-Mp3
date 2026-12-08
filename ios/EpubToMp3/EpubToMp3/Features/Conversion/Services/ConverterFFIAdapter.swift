@@ -43,6 +43,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var handle: UnsafeMutableRawPointer?
     private let close: (UnsafeMutableRawPointer?) -> Void
     private let metadata: (UnsafeRawPointer?) -> UnsafeMutablePointer<CChar>?
+    /// `converter_session_structure_json`: chapter structure without chapter text; absent in an older library.
+    private var structure: ConverterSessionMetadata?
     private let freeString: (UnsafeMutablePointer<CChar>?) -> Void
     private let lastError: () -> UnsafeMutablePointer<CChar>?
     private var modelCatalog = ConverterModelCatalog()
@@ -139,6 +141,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         chapterDurationEstimates = symbol("converter_chapter_duration_estimates_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        structure = symbol("converter_session_structure_json", as: ConverterSessionMetadata.self)
         close = { value in dispose(value) }
         metadata = { value in meta(value) }
         freeString = free
@@ -314,18 +317,33 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return open(url.path)
     }
 
+    /// Opens (and so parses) the book once. Pass the session to `convertBook` to convert without parsing again.
+    func openSession(at url: URL, chapterPerFile: Bool) throws -> ConverterBookSession {
+        guard handle != nil else {
+            throw EmbeddedConverterError.artifactInvalid("Converter dylib could not be loaded: \(loadError ?? "unknown dlopen error")")
+        }
+        let open = try sessionOpener(chapterPerFile: chapterPerFile)
+        guard let pointer = Self.openCounted(open, url) else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        return ConverterBookSession(url: url, chapterPerFile: chapterPerFile, pointer: pointer, close: close,
+                                    readStructure: { [self] in try structureJSON(of: $0) })
+    }
+
+    private func structureJSON(of session: UnsafeMutableRawPointer) throws -> Data {
+        guard let value = structure.map({ $0(session) }) ?? metadata(session) else {
+            throw EmbeddedConverterError.conversionFailed(readError())
+        }
+        defer { freeString(value) }
+        guard let json = String(validatingCString: value) else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        return Data(json.utf8)
+    }
+
     func openBook(at url: URL) throws -> EmbeddedBook {
         try openBook(at: url, chapterPerFile: false)
     }
 
     func openBook(at url: URL, chapterPerFile: Bool) throws -> EmbeddedBook {
-        guard handle != nil else {
-            throw EmbeddedConverterError.artifactInvalid("Converter dylib could not be loaded: \(loadError ?? "unknown dlopen error")")
-        }
-        let open = try sessionOpener(chapterPerFile: chapterPerFile)
-        guard let session = Self.openCounted(open, url) else { throw EmbeddedConverterError.conversionFailed(readError()) }
-        defer { close(session) }
-        guard let value = metadata(session) else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        let book = try openSession(at: url, chapterPerFile: chapterPerFile)
+        guard let value = metadata(book.pointer) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { freeString(value) }
         guard let json = String(validatingCString: value) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         return EmbeddedBook(metadataJSON: Data(json.utf8))
@@ -341,6 +359,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         chapterEnd: Int32 = -1,
         options: ConversionOptions? = nil,
         chapterPerFile: Bool = false,
+        session openedSession: ConverterBookSession? = nil,
         playbackControl: ConverterPlaybackControl? = nil,
         onProgress: (@Sendable (Data) -> Void)? = nil,
         onChapterCompleted: (@Sendable (Data) -> Void)? = nil,
@@ -348,11 +367,9 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     ) throws -> Data {
         try validateConversionSupport(options: options)
         let optionsJSON = try (options ?? ConversionOptions()).encodedJSON()
-        let open = try sessionOpener(chapterPerFile: chapterPerFile)
-        guard let session = Self.openCounted(open, url) else {
-            throw EmbeddedConverterError.conversionFailed(readError())
-        }
-        defer { close(session) }
+        let book = try openedSession ?? openSession(at: url, chapterPerFile: chapterPerFile)
+        defer { withExtendedLifetime(book) {} }
+        let session = book.pointer
         let voiceReceipt = PlatformSpeechVoiceReceipt()
         let platformSpeech = PlatformSpeechSynthesizer(onVoiceUsed: { voiceReceipt.record($0) })
         defer { withExtendedLifetime(platformSpeech) {} }

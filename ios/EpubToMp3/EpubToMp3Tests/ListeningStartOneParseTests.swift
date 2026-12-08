@@ -32,4 +32,19 @@ final class ListeningStartOneParseTests: XCTestCase {
         XCTAssertEqual(BookContentIdentity.computeCount(for: source), 1,
                        "One listening start must hash the source once")
     }
+
+    func testSourceIdentityIsHashedAgainOnlyWhenTheFileChanges() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("identity-\(UUID().uuidString).epub")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("first".utf8).write(to: file)
+        let cache = SourceIdentityCache()
+
+        let first = try cache.hash(of: file)
+        XCTAssertEqual(try cache.hash(of: file), first)
+        XCTAssertEqual(BookContentIdentity.computeCount(for: file), 1, "An unchanged file is hashed once")
+
+        try Data("second, longer".utf8).write(to: file)
+        XCTAssertNotEqual(try cache.hash(of: file), first, "An edited file gets its new identity")
+        XCTAssertEqual(BookContentIdentity.computeCount(for: file), 2)
+    }
 }

@@ -31,7 +31,7 @@ xcrun clang -target "$arch-apple-ios15.0-simulator" -dynamiclib \
   "$root/scripts/fixtures/incomplete_converter_ffi.c" -o "$bundle_root/incomplete.dylib"
 expect_rejection "$bundle_root/incomplete.dylib" "$arch" 7
 # A legacy library predates the explicit-model catalog exports.
-for symbol in converter_session_open converter_session_metadata_json converter_session_free \
+for symbol in converter_session_open converter_session_metadata_json converter_session_structure_json converter_session_free \
     converter_string_free converter_last_error converter_tts_catalog_json_v3 \
     converter_tts_default_engine converter_session_convert_streaming_job_options_json_v1 converter_audio_prepare_v1; do
   printf 'void %s(void) {}\n' "$symbol"

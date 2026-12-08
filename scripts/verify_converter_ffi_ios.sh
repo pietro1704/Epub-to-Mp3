@@ -22,7 +22,7 @@ grep -q "dynamically linked shared library" <<<"$FILE_INFO" || { echo "converter
 [[ "$(lipo -archs "$ARTIFACT")" == "$EXPECTED_ARCH" ]] || { echo "converter-ffi iOS verification error: expected single $EXPECTED_ARCH architecture" >&2; exit 2; }
 
 SYMBOLS=$(nm -arch "$EXPECTED_ARCH" -gU "$ARTIFACT")
-for SYMBOL in converter_session_open converter_session_metadata_json converter_session_free \
+for SYMBOL in converter_session_open converter_session_metadata_json converter_session_structure_json converter_session_free \
   converter_string_free converter_last_error converter_tts_catalog_json_v3 \
   converter_tts_catalog_manual_json_v3 converter_tts_catalog_probe_model_json_v3 \
   converter_tts_default_engine converter_session_convert_streaming_job_options_json_v1 converter_audio_prepare_v1; do

@@ -31,7 +31,7 @@ actor BookConversionRecoveryStore {
     init(root: URL = RustConversionOutputStore.defaultRoot) { self.root = root }
 
     func begin(bookURL: URL, jobID: String, options: ConversionOptions?) throws -> String {
-        let bookID = try BookContentIdentity.hash(of: bookURL)
+        let bookID = try SourceIdentityCache.shared.hash(of: bookURL)
         let previous = try read(bookID)
         var capturedOptions = options
         if capturedOptions != nil, capturedOptions?.pronunciation == nil {
