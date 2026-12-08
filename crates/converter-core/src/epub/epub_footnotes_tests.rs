@@ -217,3 +217,89 @@ fn the_spoken_layer_reads_each_note_once_at_its_reference() {
     );
     assert_eq!(spoken.note_edges.len(), 4);
 }
+
+// Calibre/InDesign export: the id sits on the number link inside the note paragraph, and the
+// note text follows it as a sibling (`<p><a id="footnote-2">2</a> Body</p>`), not inside the element.
+const ANCHOR_ID_NOTES: &str = r##"<html xmlns:epub="http://www.idpf.org/2007/ops"><body>
+    <p>First claim.<sup><a href="#footnote-1" id="footnote-1-backlink">1</a></sup></p>
+    <p>Second claim with <em>emphasis</em>.<sup><a href="#footnote-2" id="footnote-2-backlink">2</a></sup> More text.</p>
+    <div>
+      <p class="footnote"><a href="#footnote-1-backlink" id="footnote-1">1</a> Alpha source, Some City, 1999.</p>
+      <p class="footnote"><a href="#footnote-2-backlink" id="footnote-2">2</a> Beta <em>Journal</em>, 2004.</p>
+    </div></body></html>"##;
+
+#[test]
+fn a_note_whose_id_sits_on_the_number_link_keeps_the_text_after_it() {
+    let book = book(vec![("OPS/a.xhtml", ANCHOR_ID_NOTES.into())], &["a.xhtml"]);
+    let chapter = &book.chapters[0];
+    assert_eq!(
+        chapter.footnotes,
+        vec![
+            note("1", "Alpha source, Some City, 1999."),
+            note("2", "Beta Journal, 2004."),
+        ]
+    );
+    assert_eq!(chapter.note_marks.len(), 2, "{:?}", chapter.note_marks);
+    for mark in &chapter.note_marks {
+        let body = mark.body.clone().expect("the body is in the same document");
+        let read: String = chapter
+            .text
+            .chars()
+            .skip(body.start)
+            .take(body.len())
+            .collect();
+        assert!(read.ends_with(&mark.text), "{read:?} vs {:?}", mark.text);
+    }
+}
+
+#[test]
+fn the_spoken_layer_reads_a_note_whose_id_sits_on_the_number_link() {
+    use crate::epub::footnote_narration::SpokenChapter;
+    use crate::tts_preferences::FootnoteNarration;
+    let book = book(vec![("OPS/a.xhtml", ANCHOR_ID_NOTES.into())], &["a.xhtml"]);
+    let chapter = &book.chapters[0];
+    let spoken = SpokenChapter::derive(
+        &chapter.text,
+        0,
+        &chapter.paragraph_ends,
+        &chapter.heading_ends,
+        &chapter.note_marks,
+        FootnoteNarration::Inline,
+        Some("pt-BR"),
+    )
+    .expect("notes are narrated");
+    assert!(
+        spoken
+            .text
+            .contains("Início da nota de rodapé 2. Beta Journal, 2004. Fim da nota de rodapé 2."),
+        "{}",
+        spoken.text
+    );
+    assert_eq!(spoken.text.matches("Beta Journal, 2004.").count(), 1);
+    assert!(
+        spoken.text.trim_end().ends_with("More text."),
+        "{}",
+        spoken.text
+    );
+}
+
+#[test]
+fn a_number_only_note_is_not_narrated_as_an_empty_note() {
+    use crate::epub::footnote_narration::SpokenChapter;
+    use crate::tts_preferences::FootnoteNarration;
+    let html = r##"<html><body><p>Claim.<sup><a href="#footnote-9" id="b9">9</a></sup></p>
+        <p><a href="#b9" id="footnote-9">9</a></p></body></html>"##;
+    let book = book(vec![("OPS/a.xhtml", html.into())], &["a.xhtml"]);
+    let chapter = &book.chapters[0];
+    assert!(chapter.footnotes.is_empty(), "{:?}", chapter.footnotes);
+    let spoken = SpokenChapter::derive(
+        &chapter.text,
+        0,
+        &chapter.paragraph_ends,
+        &chapter.heading_ends,
+        &chapter.note_marks,
+        FootnoteNarration::Inline,
+        Some("pt-BR"),
+    );
+    assert!(spoken.map_or(true, |s| !s.text.contains("Início da nota")));
+}
