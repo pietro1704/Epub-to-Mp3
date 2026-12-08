@@ -203,7 +203,7 @@ final class ReaderAudioHighlightPresentation {
         var result: [String: NSRange] = [:]
         var cursor = 0
         for span in spans where !span.text.isEmpty {
-            let range = text.range(of: span.text, range: NSRange(location: cursor, length: text.length - cursor))
+            let range = ReaderSpokenTextResolver.firstRange(of: span.text, in: text, from: cursor)
             guard range.location != NSNotFound else { continue }
             result[span.id] = range
             cursor = NSMaxRange(range)
