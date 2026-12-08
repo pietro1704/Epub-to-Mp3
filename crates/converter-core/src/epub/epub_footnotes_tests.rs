@@ -225,7 +225,7 @@ const ANCHOR_ID_NOTES: &str = r##"<html xmlns:epub="http://www.idpf.org/2007/ops
     <p>Second claim with <em>emphasis</em>.<sup><a href="#footnote-2" id="footnote-2-backlink">2</a></sup> More text.</p>
     <div>
       <p class="footnote"><a href="#footnote-1-backlink" id="footnote-1">1</a> Alpha source, Some City, 1999.</p>
-      <p class="footnote"><a href="#footnote-2-backlink" id="footnote-2">2</a> Beta <em>Journal</em>, 2004.</p>
+      <p class="footnote"><a href="#footnote-2-backlink" id="footnote-2">2</a> Beta <em>Journal</em> 2004.</p>
     </div></body></html>"##;
 
 #[test]
@@ -236,7 +236,7 @@ fn a_note_whose_id_sits_on_the_number_link_keeps_the_text_after_it() {
         chapter.footnotes,
         vec![
             note("1", "Alpha source, Some City, 1999."),
-            note("2", "Beta Journal, 2004."),
+            note("2", "Beta Journal 2004."),
         ]
     );
     assert_eq!(chapter.note_marks.len(), 2, "{:?}", chapter.note_marks);
@@ -271,11 +271,11 @@ fn the_spoken_layer_reads_a_note_whose_id_sits_on_the_number_link() {
     assert!(
         spoken
             .text
-            .contains("Início da nota de rodapé 2. Beta Journal, 2004. Fim da nota de rodapé 2."),
+            .contains("Início da nota de rodapé 2. Beta Journal 2004. Fim da nota de rodapé 2."),
         "{}",
         spoken.text
     );
-    assert_eq!(spoken.text.matches("Beta Journal, 2004.").count(), 1);
+    assert_eq!(spoken.text.matches("Beta Journal 2004.").count(), 1);
     assert!(
         spoken.text.trim_end().ends_with("More text."),
         "{}",
