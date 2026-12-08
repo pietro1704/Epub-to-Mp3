@@ -23,6 +23,7 @@ include!("ffi_tests/reader_scroll_contract_tests.rs");
 include!("ffi_tests/library_order_contract_tests.rs");
 include!("ffi_tests/reading_position_contract_tests.rs");
 include!("ffi_tests/resume_rewind_contract_tests.rs");
+include!("ffi_tests/chapter_duration_contract_tests.rs");
 include!("ffi_tests/pdf_ocr_pages_contract_tests.rs");
 include!("ffi_tests/export_contract_tests.rs");
 include!("ffi_tests/chapter_footnotes_contract_tests.rs");

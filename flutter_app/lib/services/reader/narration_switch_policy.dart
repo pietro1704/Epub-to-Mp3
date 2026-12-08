@@ -3,6 +3,8 @@ import 'dart:ui' show TextRange;
 import '../../models/ebook_fulltext.dart';
 import '../../models/job_snapshot.dart';
 import '../../models/reader_listening_position.dart';
+import '../conversion/converter_core_json.dart';
+import '../playback/chapter_duration_estimate.dart';
 
 /// Where a new listening job starts after the narration model changes, or
 /// `null` when nothing is playing: the choice is then only saved and the next
@@ -136,30 +138,44 @@ ReaderListeningPosition? estimatedSentenceStart({
   }
 }
 
-/// Typical speech rate of the narration, in text scalars per second of audio at
-/// 1.0x (playback speed does not change the audio file, only how fast it plays).
-const double kSpeechScalarsPerSecond = 15;
-
 /// Where synthesis restarts when a skip lands outside the audio that already
 /// exists (a chapter that is still being synthesized cannot be sought).
 ///
 /// [startSourceOffset] is where this chapter's audio started, in source
 /// scalars (0 for a job that began at the chapter start); [targetSeconds] is the
 /// requested media time inside that audio. The text position is estimated from
-/// the voice speed and snapped to a sentence start. Returns null when the target
-/// falls beyond the chapter text: the skip then continues into the next chapter.
+/// `converter-core`'s chapter duration estimate (or an explicit
+/// [scalarsPerSecond]) and snapped to a sentence start. Returns null when the
+/// target falls beyond the chapter text: the skip then continues into the next
+/// chapter.
 ReaderListeningPosition? skipRestartPosition({
   required FulltextChapter chapter,
   required int position,
   required int startSourceOffset,
   required double targetSeconds,
-  double scalarsPerSecond = kSpeechScalarsPerSecond,
+  double? scalarsPerSecond,
+  ConverterCoreJson? core,
 }) {
-  if (!targetSeconds.isFinite || scalarsPerSecond <= 0) return null;
+  if (!targetSeconds.isFinite) return null;
   final spans = chapter.splitSentences();
   if (spans.isEmpty) return null;
   final startDisplay = _displayScalarForSource(chapter.text, startSourceOffset);
-  final target = (startDisplay + scalarsPerSecond * targetSeconds).floor();
+  final int target;
+  if (scalarsPerSecond != null) {
+    if (scalarsPerSecond <= 0) return null;
+    target = (startDisplay + scalarsPerSecond * targetSeconds).floor();
+  } else {
+    final estimatedSeconds = estimateChapterDurationSeconds(
+      text: chapter.text,
+      textOffset: startSourceOffset,
+      core: core,
+    );
+    if (estimatedSeconds <= 0) return null;
+    final remaining = spans.last.endChar - startDisplay;
+    if (remaining <= 0) return null;
+    target = (startDisplay + remaining * (targetSeconds / estimatedSeconds))
+        .floor();
+  }
   if (target >= spans.last.endChar) return null;
   var chosen = spans.first;
   for (final span in spans) {
@@ -197,7 +213,7 @@ int _displayScalarForSource(String source, int sourceOffset) {
 /// [estimatedSentenceStart] for the queued chapter [audio]. Its audio narrates the
 /// text from [ChapterProgress.textOffset] on. While it is still being synthesized
 /// the player measures nothing, or only the part produced so far, so the length
-/// comes from the text left to narrate.
+/// comes from `converter-core`'s pre-synthesis estimate.
 ReaderListeningPosition? queuedAudioSentenceStart({
   required FulltextChapter chapter,
   required int position,
@@ -205,6 +221,7 @@ ReaderListeningPosition? queuedAudioSentenceStart({
   required double seconds,
   required double durationSeconds,
   int? anchoredOffset,
+  ConverterCoreJson? core,
 }) {
   if (anchoredOffset != null) {
     return ReaderListeningPosition(position, anchoredOffset);
@@ -212,8 +229,15 @@ ReaderListeningPosition? queuedAudioSentenceStart({
   final textOffset = audio.textOffset ?? 0;
   var duration = durationSeconds;
   if (audio.status == 'running' || duration <= 0) {
-    final chars = (audio.chars ?? chapter.text.runes.length) - textOffset;
-    final estimate = chars / kSpeechScalarsPerSecond;
+    final recorded = audio.durationSeconds ?? 0;
+    final estimate = recorded.isFinite && recorded > 0
+        ? recorded
+        : estimateChapterDurationSeconds(
+            text: chapter.text,
+            chars: audio.chars,
+            textOffset: textOffset,
+            core: core,
+          );
     if (estimate > duration) duration = estimate;
   }
   return estimatedSentenceStart(

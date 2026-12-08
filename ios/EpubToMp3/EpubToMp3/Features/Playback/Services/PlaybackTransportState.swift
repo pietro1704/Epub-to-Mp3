@@ -51,12 +51,25 @@ struct PlaybackTransportState: Equatable {
             PlaybackChapterQueue.rateAdjustedDuration(seconds: clock.durationSeconds, rate: content.rate)
         }
 
+        /// Best known chapter length in audio seconds: the clock's measured/active
+        /// duration, else the pre-synthesis estimate/metadata fallback. Shared by Now
+        /// Playing and the in-app remaining time so both show identical numbers.
+        var effectiveDurationSeconds: TimeInterval {
+            clock.durationSeconds > 0 ? clock.durationSeconds : content.fallbackDurationSeconds
+        }
+
+        var isEffectiveDurationEstimated: Bool {
+            if clock.durationSeconds > 0 { return content.isChapterDurationEstimated }
+            guard content.fallbackDurationSeconds > 0 else { return false }
+            return content.usesSegmentQueue || content.chapter?.status != "completed"
+        }
+
         /// Duration for the system Now Playing timeline. The lock screen shows no remaining
         /// time without one, so a measured duration is replaced by the best known estimate
         /// until it arrives, and never drops below the elapsed time.
         var nowPlayingDurationSeconds: TimeInterval {
-            let seconds = clock.durationSeconds > 0 ? clock.durationSeconds : content.fallbackDurationSeconds
-            let duration = PlaybackChapterQueue.rateAdjustedDuration(seconds: seconds, rate: content.rate)
+            let duration = PlaybackChapterQueue.rateAdjustedDuration(
+                seconds: effectiveDurationSeconds, rate: content.rate)
             return max(duration.isFinite ? duration : 0, playbackPositionSeconds)
         }
     }

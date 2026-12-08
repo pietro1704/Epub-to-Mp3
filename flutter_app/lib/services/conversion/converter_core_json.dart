@@ -125,6 +125,12 @@ class ConverterCoreJson {
       _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_library_recent_order_json_v1',
       ),
+      _chapterDurationEstimates =
+          library.providesSymbol('converter_chapter_duration_estimates_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_chapter_duration_estimates_json_v1',
+            )
+          : null,
       _readingProgress = library.providesSymbol('converter_library_reading_progress_percent_v1')
           ? library.lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
               'converter_library_reading_progress_percent_v1',
@@ -152,6 +158,7 @@ class ConverterCoreJson {
   final _JsonNative _downloads;
   final _JsonNative _queue;
   final _JsonNative _recentOrder;
+  final _JsonNative? _chapterDurationEstimates;
   final _ReadingProgressDart? _readingProgress;
   final _JsonNative? _resumeRewind;
   final _NoArgumentJsonNative? _resumeRewindOptions;
@@ -226,6 +233,15 @@ class ConverterCoreJson {
   /// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}`: `{ids, lastReadAt}`.
   Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) =>
       _callJson(_recentOrder, request, 'library recent order request');
+
+  /// The response of `converter_chapter_duration_estimates_json_v1` for
+  /// `{chapters: [{index?, text?, chars?, textOffset?}]}`, or null when the
+  /// loaded library predates this symbol.
+  Map<String, dynamic>? chapterDurationEstimates(Map<String, dynamic> request) {
+    final call = _chapterDurationEstimates;
+    if (call == null) return null;
+    return _callJson(call, request, 'chapter duration estimates request');
+  }
 
   /// Whole-book percentage, or null for an invalid position or an older library.
   int? libraryReadingProgressPercent(int index, int total, int offset, int length) {

@@ -16,6 +16,7 @@ function operations(wasm) {
     playbackResumeRewind: ({ resumes }) => ({
       rewinds: resumes.map((resume) => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(resume)))),
     }),
+    chapterDurationEstimate: (input) => JSON.parse(wasm.chapter_duration_estimates_json_v1(JSON.stringify(input))),
     playbackClock: ({ times }) => ({
       seconds: times.map((time) => wasm.playback_clock_seconds_v1(time.audioSeconds, time.speed)),
     }),

@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/job_snapshot.dart';
+import '../services/playback/chapter_duration_estimate.dart';
 import '../services/playback/playback_clock.dart';
 import '../services/playback/audio_player_service.dart';
 import '../screens/library_screen.dart';

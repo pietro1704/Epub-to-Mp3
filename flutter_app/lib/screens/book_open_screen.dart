@@ -37,6 +37,7 @@ import '../services/playback/listening_schedule.dart';
 import '../models/job_snapshot.dart';
 import '../services/async_load_guard.dart';
 import '../services/playback/audio_player_service.dart';
+import '../services/playback/chapter_duration_estimate.dart';
 import '../services/playback/chapter_preparation.dart';
 
 import '../services/conversion/local_conversion_job.dart';

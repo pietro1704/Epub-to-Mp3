@@ -1,0 +1,46 @@
+{
+  "operation": "chapterDurationEstimate",
+  "input": {
+    "chapters": [
+      {
+        "index": 0,
+        "text": "um dois tres quatro cinco seis sete oito nove dez"
+      },
+      {
+        "index": 2,
+        "text": "olá mundo novo",
+        "textOffset": 4
+      },
+      {
+        "index": 3,
+        "text": "   "
+      },
+      {
+        "index": 5,
+        "chars": 1500,
+        "textOffset": 0
+      },
+      {
+        "index": 6,
+        "chars": 1500,
+        "textOffset": 300
+      }
+    ]
+  },
+  "expected": {
+    "seconds": [
+      3.0,
+      0.6,
+      0.0,
+      100.0,
+      80.0
+    ],
+    "byIndex": {
+      "0": 3.0,
+      "2": 0.6,
+      "3": 0.0,
+      "5": 100.0,
+      "6": 80.0
+    }
+  }
+}

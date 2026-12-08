@@ -1,4 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
+import { effectiveChapterDuration, updateMediaSessionPosition, wasmChapterDurationEstimates } from "runtime/chapter_duration"
+import { loadConverterRuntime } from "runtime/converter_runtime"
 import { ListenStarter } from "runtime/listen_start"
 import { StreamPlayer } from "runtime/stream_player"
 import { SleepTimer } from "runtime/sleep_timer"
@@ -13,6 +15,11 @@ export default class extends Controller {
 
   async connect() {
     const lifecycle = this.lifecycle = {}
+    loadConverterRuntime().then(wasm => {
+      if (this.lifecycle !== lifecycle) return
+      this.estimateDurations = wasmChapterDurationEstimates(wasm)
+      this.render()
+    }).catch(() => undefined)
     const workspace = await conversionWorkspace()
     if (this.lifecycle !== lifecycle) return
     let storage
@@ -109,6 +116,7 @@ export default class extends Controller {
   timeUpdate() {
     this.player?.timeUpdate()
     this.sleepTimer?.tick()
+    this.publishPositionState()
   }
   sleep() { this.sleepTimer?.set(Number(this.sleepTarget.value)) }
   ended() { this.player?.ended() }
@@ -182,5 +190,31 @@ export default class extends Controller {
         this.handleRemote(remoteHandlers(remoteButtonsMode(this.storage), this.player, { backward: back, forward: ahead }))
       }
     }
+    this.publishPositionState()
+  }
+
+  publishPositionState() {
+    const player = this.player
+    if (!player?.started || !navigator.mediaSession) return
+    const chapter = player.chapters.find(entry => entry.index === player.chapter)
+    const source = bookQueue.snapshot().find(book => book.id === this.bookId)
+    const sourceChapter = source?.document?.chapters?.[player.chapter]
+    const priorSeconds = player.chunks
+      .filter(entry => entry.index < player.segment && Number.isFinite(entry.durationSeconds) && entry.durationSeconds > 0)
+      .reduce((sum, entry) => sum + entry.durationSeconds, 0)
+    const currentAudio = Number.isFinite(this.audioTarget.currentTime) && this.audioTarget.currentTime > 0
+      ? this.audioTarget.currentTime : 0
+    const { seconds } = effectiveChapterDuration({
+      chapter,
+      chunks: player.chunks,
+      sourceChapter,
+      measuredSeconds: Number.isFinite(this.audioTarget.duration) ? priorSeconds + this.audioTarget.duration : 0,
+      estimateDurations: this.estimateDurations,
+    })
+    updateMediaSessionPosition(navigator.mediaSession, {
+      duration: seconds,
+      position: priorSeconds + currentAudio,
+      playbackRate: player.rate,
+    })
   }
 }

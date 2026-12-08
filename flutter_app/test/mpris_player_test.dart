@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/playback/background_audio_handler.dart';
 import 'package:flutter_app/services/playback/mpris_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'support/fake_converter_core_json.dart';
 
 // Linux desktop transport: playerctl / the desktop media keys talk MPRIS to this object, which
 // forwards to the same BackgroundAudioHandler as the Android MediaSession (CAR-REMOTE-CHAPTERS).
@@ -35,6 +37,7 @@ void main() {
   late MprisPlayerObject object;
 
   setUp(() async {
+    if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
     player = FakeAudioPlayerService();
     await player.setQueue([
       for (final index in [0, 1, 2])
@@ -49,7 +52,10 @@ void main() {
     object = MprisPlayerObject(handler);
   });
 
-  tearDown(() => handler.dispose());
+  tearDown(() async {
+    ConverterCoreJson.shared = null;
+    await handler.dispose();
+  });
 
   // Linux run 2026-11-25: with a book loaded but nothing queued yet, MPRIS Play logged
   // "play ignored: no queued audio". The mini player starts the narration in that case; a car,

@@ -70,6 +70,35 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     'lastReadAt': const <String, Object>{},
   };
 
+  /// Mirrors `converter_core::chapter_duration` for host tests without `libconverter_ffi`.
+  @override
+  Map<String, dynamic> chapterDurationEstimates(Map<String, dynamic> request) {
+    final seconds = <double>[];
+    final byIndex = <String, double>{};
+    for (final chapter in (request['chapters'] as List).cast<Map>()) {
+      final offset = (chapter['textOffset'] as int? ?? 0).clamp(0, 1 << 30);
+      final text = chapter['text'] as String?;
+      double estimate;
+      if (text != null) {
+        final slice = offset <= 0
+            ? text
+            : String.fromCharCodes(text.runes.skip(offset));
+        final words = slice.trim().isEmpty
+            ? 0
+            : slice.trim().split(RegExp(r'\s+')).length;
+        estimate = words == 0 ? 0.0 : words / 200.0 * 60.0;
+      } else {
+        final chars = chapter['chars'] as int? ?? 0;
+        final remaining = chars > offset ? chars - offset : 0;
+        estimate = remaining == 0 ? 0.0 : remaining / 15.0;
+      }
+      seconds.add(estimate);
+      final index = chapter['index'];
+      if (index is int) byIndex['$index'] = estimate;
+    }
+    return {'seconds': seconds, 'byIndex': byIndex};
+  }
+
   @override
   int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
     if (index < 0 || index >= total) return null;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/views/instant_reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'support/fake_converter_core_json.dart';
 
 const _target = 'Frase alvo narrada agora.';
 const _pixel =
@@ -96,6 +98,11 @@ Future<void> _run(WidgetTester tester, {required bool follow}) async {
 }
 
 void main() {
+  setUp(() {
+    if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
+  });
+  tearDown(() => ConverterCoreJson.shared = null);
+
   for (final follow in [true, false]) {
     testWidgets('Go to reading shows the narrated sentence (follow: $follow)', (
       tester,

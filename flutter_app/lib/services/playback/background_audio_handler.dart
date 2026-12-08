@@ -4,8 +4,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/app_settings.dart' show RemoteButtonMode;
-import '../reader/narration_switch_policy.dart' show kSpeechScalarsPerSecond;
 import 'audio_player_service.dart';
+import 'chapter_duration_estimate.dart';
 import 'widget_playback_snapshot.dart';
 
 /// Metadata shared by the Flutter player and Android MediaSession.
@@ -221,23 +221,8 @@ class BackgroundAudioHandler extends BaseAudioHandler {
         chapter?.index != metadata.chapterIndex) {
       return metadata.duration;
     }
-    var seconds = player.durationSeconds;
-    if (!seconds.isFinite || seconds < 0) seconds = 0;
-    if (chapter != null && chapter.status == 'running') {
-      // The decoder can only measure the part synthesized so far. Estimate
-      // the remaining source span when playback started inside the chapter.
-      final chars = (chapter.chars ?? 0) - (chapter.textOffset ?? 0);
-      final estimate = chars / kSpeechScalarsPerSecond;
-      if (estimate > seconds) seconds = estimate;
-    }
-    if (seconds <= 0) seconds = chapter?.durationSeconds ?? 0;
-    if (seconds <= 0) {
-      // Nothing is measured yet (queued or still starting): estimate from the
-      // text so the notification shows a remaining time from the first frame.
-      final chars = (chapter?.chars ?? 0) - (chapter?.textOffset ?? 0);
-      if (chars > 0) seconds = chars / kSpeechScalarsPerSecond;
-    }
-    return seconds.isFinite && seconds > 0
+    final seconds = effectiveChapterDurationSeconds(player, chapter);
+    return seconds > 0
         ? Duration(milliseconds: (seconds * 1000).round())
         : metadata.duration;
   }

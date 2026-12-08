@@ -47,18 +47,23 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
   _SeekTarget? _dragTarget;
   double? _preview;
 
-  _SeekTarget get _currentTarget {
+  ChapterProgress? get _currentChapter {
     final player = widget.player;
     final index = player.currentIndexValue;
     final queueIndex = index == null
         ? -1
         : player.chapterIndexForPlayerIndex(index);
     final chapters = player.chapters;
-    final chapter = queueIndex >= 0 && queueIndex < chapters.length
-        ? chapters[queueIndex].index
+    return queueIndex >= 0 && queueIndex < chapters.length
+        ? chapters[queueIndex]
         : null;
-    return (player: player, book: player.currentBookId, chapter: chapter);
   }
+
+  _SeekTarget get _currentTarget => (
+    player: widget.player,
+    book: widget.player.currentBookId,
+    chapter: _currentChapter?.index,
+  );
 
   void _showPreview(double position) {
     if (_dragTarget == null) return;
@@ -70,10 +75,8 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
     if (_preview != null) setState(() => _preview = null);
   }
 
-  double get _duration {
-    final seconds = widget.player.durationSeconds;
-    return seconds.isFinite && seconds > 0 ? seconds : 0;
-  }
+  double get _duration =>
+      effectiveChapterDurationSeconds(widget.player, _currentChapter);
 
   void _commit(double position) {
     final target = _dragTarget;
@@ -150,14 +153,10 @@ class _PlayerScrubberState extends State<_PlayerScrubber> {
                       final formatted = widget.formatTime(
                         clockSeconds(dur - pos, widget.player.speed),
                       );
-                      final rawIdx = widget.player.currentIndexValue;
-                      final queueIdx = rawIdx == null
-                          ? -1
-                          : widget.player.chapterIndexForPlayerIndex(rawIdx);
-                      final estimated =
-                          queueIdx >= 0 &&
-                          queueIdx < widget.player.chapters.length &&
-                          widget.player.chapters[queueIdx].status == 'running';
+                      final estimated = isEffectiveChapterDurationEstimated(
+                        widget.player,
+                        _currentChapter,
+                      );
                       final label = t == null
                           ? '−$formatted'
                           : playerRemainingLabel(
