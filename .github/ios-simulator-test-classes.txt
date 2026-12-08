@@ -127,6 +127,7 @@ ReaderLinkPreviewTests
 ReaderListeningSessionTests
 ReaderNarrationFollowerTests
 ReaderNavigationPresentationTests
+ReaderNoteSheetSizingTests
 ReaderOpeningImagePageTests
 ReaderPageBottomLineTests
 ReaderPageNavigationTests

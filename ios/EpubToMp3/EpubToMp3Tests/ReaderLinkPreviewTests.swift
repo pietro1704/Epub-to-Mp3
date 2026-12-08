@@ -88,10 +88,36 @@ final class ReaderLinkPreviewTests: XCTestCase {
             present: { presented = $0 }, isCurrentBook: { true })
         XCTAssertFalse(links.handle(try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "#n")), linkText: "1"))
         let preview = try XCTUnwrap((presented as? UINavigationController)?.viewControllers.first as? ReaderLinkPreviewController)
+        preview.loadViewIfNeeded()
+        XCTAssertNil(preview.navigationItem.rightBarButtonItem, "the reader is already at the reference")
         preview.goToPosition()
         XCTAssertEqual(harness.document.selectedChapter, 7)
-        XCTAssertEqual(harness.renderedIndices, [7, 7])
-        XCTAssertEqual(harness.persisted, 1)
+        XCTAssertEqual(harness.renderedIndices, [7])
+        XCTAssertEqual(harness.persisted, 0)
+    }
+
+    func testNoteSheetFitsItsTextAndLongNotesCapAtSixtyPercent() throws {
+        let short = ReaderLinkPreviewController(title: "Note", body: NSAttributedString(string: "One line."), navigate: nil)
+        let long = ReaderLinkPreviewController(title: "Note",
+            body: NSAttributedString(string: String(repeating: "A long note sentence. ", count: 400)), navigate: nil)
+        for preview in [short, long] {
+            preview.loadViewIfNeeded()
+            preview.updateFit(width: 390)
+        }
+        let shortHeight = short.fittedSheetHeight(containerHeight: 800)
+        XCTAssertLessThan(shortHeight, 800 * 0.3)
+        XCTAssertGreaterThan(shortHeight, ReaderNoteSheetSizing.verticalPadding * 2)
+        XCTAssertEqual(long.fittedSheetHeight(containerHeight: 800), 480)
+        XCTAssertTrue(long.textView.isScrollEnabled)
+    }
+
+    func testSheetUsesAGrabberAndOneContentDetent() throws {
+        let preview = ReaderLinkPreviewController(title: "Note", body: NSAttributedString(string: "One line."), navigate: nil)
+        let navigation = UINavigationController(rootViewController: preview)
+        preview.configureSheetPresentation(of: navigation, width: 390)
+        let sheet = try XCTUnwrap(navigation.sheetPresentationController)
+        XCTAssertTrue(sheet.prefersGrabberVisible)
+        XCTAssertEqual(sheet.detents.count, 1)
     }
 
     func testDismissedPreviewRejectsALateGoAction() {

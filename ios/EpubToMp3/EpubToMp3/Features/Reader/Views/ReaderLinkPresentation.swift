@@ -45,7 +45,9 @@ final class ReaderLinkPresentation {
             let chapter = chapters[target.chapterPosition]
             guard let body = render(target.html, chapter: chapter), body.length > 0 else { unavailable(); return false }
             let generation = document.loadGenerationID
-            let sheet = ReaderLinkPreviewController(title: chapter.displayTitle, body: body) { [weak self] in
+            // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
+            let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: origin, targetChapter: positions[target.chapterPosition])
+            let go: () -> Void = { [weak self] in
                 guard let self, isCurrentBook(), document.loadGenerationID == generation,
                       document.selectedChapter == origin else { return }
                 let offset = composition.scrollView.contentOffset
@@ -68,7 +70,7 @@ final class ReaderLinkPresentation {
                 }
                 persist()
             }
-            present(UINavigationController(rootViewController: sheet))
+            presentNote(ReaderLinkPreviewController(title: chapter.displayTitle, body: body, navigate: offersJump ? go : nil))
             return false
         }
         if case .footnote(let note) = ReaderLinkResolver.destination(for: url, linkText: linkText,
@@ -76,10 +78,15 @@ final class ReaderLinkPresentation {
             let body = NSAttributedString(string: note.text, attributes: [
                 .font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label])
             let title = L10n.string("reader.footnotes.title") + (note.number.map { " · " + $0 } ?? "")
-            let sheet = ReaderLinkPreviewController(title: title, body: body, navigate: nil)
-            present(UINavigationController(rootViewController: sheet))
+            presentNote(ReaderLinkPreviewController(title: title, body: body, navigate: nil))
         } else { unavailable() }
         return false
+    }
+
+    private func presentNote(_ sheet: ReaderLinkPreviewController) {
+        let navigation = UINavigationController(rootViewController: sheet)
+        sheet.configureSheetPresentation(of: navigation, width: composition.view.bounds.width)
+        present(navigation)
     }
 
     private func markedText(of target: ReaderLinkResolver.InternalTarget, in chapter: EbookFulltext.Chapter) -> String? {
