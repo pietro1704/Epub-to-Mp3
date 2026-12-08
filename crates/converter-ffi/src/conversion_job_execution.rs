@@ -369,7 +369,6 @@ fn publish_streaming_chunk(
         .open(path)
         .map_err(|error| error.to_string())?;
     file.write_all(audio).map_err(|error| error.to_string())?;
-    converter_core::cache::sync_file(&file).map_err(|error| error.to_string())?;
     Ok(())
 }
 

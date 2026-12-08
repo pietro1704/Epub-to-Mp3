@@ -29,7 +29,6 @@ fn persist_android_chunk(
     }
     let _cleanup = RemovePending(pending.clone());
     file.write_all(audio).map_err(|error| error.to_string())?;
-    converter_core::cache::sync_file(&file).map_err(|error| error.to_string())?;
     drop(file);
     converter_core::audio::validate_audio(&pending, 100).map_err(|error| error.to_string())?;
     if cancelled() {

@@ -145,7 +145,9 @@ impl SegmentAudioCache {
             .tempdir_in(&self.root)?;
         let audio = staging.path().join("audio.mp3");
         fs::write(&audio, bytes)?;
-        cache::sync_file(&fs::File::options().write(true).open(audio)?)?;
+        if cache::cache_fsync_enabled() {
+            cache::sync_file(&fs::File::options().write(true).open(&audio)?)?;
+        }
         cache::atomic_write_json(
             staging.path().join("receipt.json"),
             &Receipt {
