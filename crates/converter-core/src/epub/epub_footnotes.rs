@@ -5,9 +5,10 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
 
-use scraper::{ElementRef, Html};
+use scraper::{ElementRef, Html, Node};
 use zip::ZipArchive;
 
+use super::epub_chapter_content::is_note_label;
 use super::epub_resources::{read_entry, EpubReadBudget};
 
 /// One footnote body found for a chapter.
@@ -130,7 +131,11 @@ pub(super) fn chapter_footnotes_with_targets<R: Read + Seek>(
             };
             element_text_by_id(document, &fragment)
         };
-        let Some(text) = body else { continue };
+        // A body that is only a number is the back link inside a note paragraph (or an empty
+        // note), not a note: narrating it would announce a note with nothing to read.
+        let Some(text) = body.filter(|text| !is_note_label(text)) else {
+            continue;
+        };
         let number = collapse(anchor.text());
         let number = (!number.is_empty()).then_some(number);
         let key = format!("{}|{text}", number.as_deref().unwrap_or(""));
@@ -193,11 +198,45 @@ fn element_text_by_id(document: &Html, id: &str) -> Option<String> {
         .find(|element| {
             element.value().attr("id") == Some(id) || element.value().attr("xml:id") == Some(id)
         })?;
-    let text = collapse(element.text());
+    let text = match label_link_paragraph(element) {
+        // The id is on the number link that opens the note paragraph: the note is the whole
+        // paragraph without its leading number.
+        Some(paragraph) => {
+            let label = collapse(element.text());
+            let text = collapse(paragraph.text());
+            text.strip_prefix(&label)
+                .map(|rest| rest.trim_start().to_owned())
+                .unwrap_or(text)
+        }
+        None => collapse(element.text()),
+    };
     if text.is_empty() {
         return None;
     }
     Some(truncate(text, MAX_NOTE_BYTES))
+}
+
+/// The paragraph a number link opens (`<p><a id="fn-2">2</a> Body</p>`, the Calibre/InDesign
+/// export shape): the link holds only the number, the body follows it as siblings.
+fn label_link_paragraph(element: ElementRef<'_>) -> Option<ElementRef<'_>> {
+    if element.value().name() != "a" || !is_note_label(&collapse(element.text())) {
+        return None;
+    }
+    let parent = ElementRef::wrap(element.parent()?)?;
+    if !matches!(
+        parent.value().name(),
+        "p" | "div" | "li" | "aside" | "dd" | "td" | "blockquote" | "section"
+    ) {
+        return None;
+    }
+    element
+        .prev_siblings()
+        .all(|sibling| match sibling.value() {
+            Node::Text(text) => text.trim().is_empty(),
+            Node::Element(_) => false,
+            _ => true,
+        })
+        .then_some(parent)
 }
 
 fn collapse<'a>(parts: impl Iterator<Item = &'a str>) -> String {
