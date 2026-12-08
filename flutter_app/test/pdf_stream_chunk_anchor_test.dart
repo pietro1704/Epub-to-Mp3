@@ -1,9 +1,11 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'support/fake_converter_core_json.dart';
 
 class _AnchoredPlayer extends FakeAudioPlayerService {
   int? anchor;
@@ -13,6 +15,11 @@ class _AnchoredPlayer extends FakeAudioPlayerService {
 }
 
 void main() {
+  setUp(() {
+    if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
+  });
+  tearDown(() => ConverterCoreJson.shared = null);
+
   test(
     'PDF follow uses a streamed chunk anchor and retains the fallback',
     () async {

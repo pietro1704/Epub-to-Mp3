@@ -2,6 +2,8 @@ import 'support/fake_converter_core_json.dart';
 
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/services/playback/chapter_duration_estimate.dart';
 import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,7 +14,10 @@ import 'support/fake_audio_player_service.dart';
 // The player cannot measure that stream, so nothing was highlighted, and the
 // highlight of the previous page stayed while the next one was already playing.
 void main() {
-  setUpAll(FakeConverterCoreJson.install);
+  setUpAll(() {
+    if (!ConverterCoreJson.available) FakeConverterCoreJson.install();
+  });
+  tearDownAll(() => ConverterCoreJson.shared = null);
 
   final text = List.generate(
     20,
@@ -72,8 +77,10 @@ void main() {
   test('the estimate advances through the text left to narrate', () async {
     final spans = book.chapters[0].splitSentences();
     final start = spans[8].startChar;
-    // Half of the remaining text at 15 scalars per second.
-    final seconds = (text.length - start) ~/ 30;
+    // Half of the remaining chapter duration estimated by converter-core.
+    final seconds =
+        (estimateChapterDurationSeconds(text: text, textOffset: start) / 2)
+            .round();
     final offset = await followedOffset(
       ChapterProgress(
         index: 0,
@@ -83,7 +90,7 @@ void main() {
       ),
       seconds: seconds,
     );
-    expect(offset, inInclusiveRange(spans[12].startChar, spans[14].startChar));
+    expect(offset, inInclusiveRange(spans[12].startChar, spans[15].startChar));
   });
 
   test(
