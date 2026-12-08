@@ -83,6 +83,7 @@ NativeFormAccessibilityTests
 NativePlaybackFeedbackTests
 NativeResponsiveScreenTests
 NativeTransportFeedbackTests
+NoteLabelHighlightTests
 PDFLandscapeLayoutTests
 PDFNowPlayingTimelineTests
 PDFPlayFromHereTests

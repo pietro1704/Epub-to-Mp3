@@ -130,10 +130,30 @@ enum ReaderSpokenTextResolver {
     private static let displayedSeparator =
         "(?:\\s|\\x{FFFC}|[•◦▪‣⁃]|(?<=\\t)(?:\\d{1,3}|[A-Za-z]|[ivxlcIVXLC]{1,6})[.)](?=\\t))+"
 
-    private static func expression(for text: String, separator: String = "\\s+") -> NSRegularExpression? {
+    /// A footnote label: digits and the brackets or marks Rust accepts around them.
+    private static func isNoteLabel(_ token: Substring) -> Bool {
+        token.allSatisfy { $0.isNumber || "[](),*\u{2020}\u{2021}\u{A7}".contains($0) }
+    }
+
+    /// One capture per token. The chapter text puts a space before a footnote label that the
+    /// rendered page glues to the previous word, so spacing next to a label is optional.
+    static func expression(for text: String, separator: String = "\\s+") -> NSRegularExpression? {
         let tokens = text.split(whereSeparator: { $0.isWhitespace })
         guard !tokens.isEmpty else { return nil }
-        let pattern = tokens.map { "(" + NSRegularExpression.escapedPattern(for: String($0)) + ")" }.joined(separator: separator)
+        var pattern = ""
+        for (index, token) in tokens.enumerated() {
+            if index > 0 { pattern += isNoteLabel(token) || isNoteLabel(tokens[index - 1]) ? "\\s*" : separator }
+            pattern += "(" + NSRegularExpression.escapedPattern(for: String(token)) + ")"
+        }
         return try? NSRegularExpression(pattern: pattern)
+    }
+
+    /// The first rendered range of `text` at or after `cursor`, tolerant of label spacing.
+    static func firstRange(of text: String, in rendered: NSString, from cursor: Int) -> NSRange {
+        let window = NSRange(location: cursor, length: rendered.length - cursor)
+        let literal = rendered.range(of: text, range: window)
+        if literal.location != NSNotFound { return literal }
+        return expression(for: text)?.firstMatch(in: rendered as String, range: window)?.range
+            ?? NSRange(location: NSNotFound, length: 0)
     }
 }
