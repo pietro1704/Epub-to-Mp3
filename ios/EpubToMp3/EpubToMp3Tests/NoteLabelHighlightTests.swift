@@ -4,6 +4,7 @@ import XCTest
 /// The chapter text separates a footnote label from the word before it, while the rendered
 /// page glues it (`word.37`). Highlight mapping must survive that, or the follow highlight
 /// stays on the previous sentence. All text here is synthetic.
+@MainActor
 final class NoteLabelHighlightTests: XCTestCase {
     private let chapter = "First sentence here. Second sentence has a note 37 inside it. Third sentence closes."
     private let rendered = "First sentence here. Second sentence has a note37 inside it. Third sentence closes."
