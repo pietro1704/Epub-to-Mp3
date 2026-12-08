@@ -253,6 +253,8 @@ final class MacReaderContentsPresentation: NSObject, NSTableViewDataSource, NSTa
             return
         }
         persistProgress()
+        // A deliberate navigation replaces the saved position from here on.
+        document.hasRestoredInitialPosition = true
         selectedChapter = chapterIndex
         showChapter(chapterIndex)
         if let heading = tocRows[safe: row]?.heading { composition.showHeading(heading) }

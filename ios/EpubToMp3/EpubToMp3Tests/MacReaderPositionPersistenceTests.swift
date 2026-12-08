@@ -42,5 +42,26 @@ final class MacReaderPositionPersistenceTests: XCTestCase {
             XCTAssertEqual(saved?.chapterIndex, chapter, "chapter \(chapter) was not persisted")
         }
     }
+
+    func testANewBookInAReusedReaderDoesNotInheritThePreviousChapter() {
+        harness.document.selectedChapter = 9
+        harness.document.hasRestoredInitialPosition = true
+
+        harness.document.resetForNewBook()
+
+        XCTAssertEqual(harness.document.selectedChapter, 0, "A reused reader must not open the new book at the old book chapter")
+        XCTAssertFalse(harness.document.hasRestoredInitialPosition)
+    }
+
+    /// With the real converter-ffi.
+    func testTheEmbeddedCoreRefusesAnUnrestoredWrite() {
+        harness.positionPolicy = ReadingPositionPolicy()
+        harness.document.selectedChapter = 0
+        harness.document.hasRestoredInitialPosition = false
+
+        harness.text.persistReadingProgress()
+
+        XCTAssertEqual(saved?.chapterIndex, 7)
+    }
 }
 #endif

@@ -101,13 +101,17 @@ final class MacReaderTextPresentation {
         set { document.pendingAppearanceRefresh = newValue }
     }
 
+    private let positionPolicy: ReadingPositionPolicy
+
     init(document: MacReaderDocument, composition: MacReaderViewComposition, settings: AppSettings, location: ReaderLocation,
          renderer: PreparedChapterRenderer,
          initialPositionScheduler: @escaping (@escaping @MainActor () -> Void) -> Void,
          stageObserver: (@Sendable (String, UInt64) -> Void)?, reducesMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          repaintSavedHighlights: @escaping (Int) -> Void,
          prepareChapterProjection: @escaping (String, Int) -> Void, selectCurrentTOCRow: @escaping () -> Void,
+         positionPolicy: ReadingPositionPolicy = ReadingPositionPolicy(),
          closeReader: @escaping () -> Void) {
+        self.positionPolicy = positionPolicy
         self.location = location
         self.document = document
         self.composition = composition
@@ -585,6 +589,10 @@ final class MacReaderTextPresentation {
         guard activeBookOpenJourneyID == nil || (activePreparedChapter != nil && hasRestoredInitialPosition),
               !isRestoringInitialPosition,
               let bookId = currentBookId, let documentView = contentScrollView.documentView else { return }
+        // Until the saved position is applied the reader only holds defaults (chapter 0, offset 0); writing them
+        // back would replace where the user stopped. converter-core owns the rule.
+        guard positionPolicy.shouldWrite(restoreResolved: hasRestoredInitialPosition, chapterIndex: selectedChapter,
+                                         chapterCount: fulltext?.chapters.count) else { return }
         let clipView = contentScrollView.contentView
         let scrollable = max(documentView.frame.height - clipView.bounds.height, 1)
         let fraction = min(max(clipView.bounds.origin.y / scrollable, 0), 1)
