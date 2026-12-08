@@ -1,0 +1,35 @@
+import XCTest
+@testable import EpubToMp3
+
+/// Audit P-02: one listening start reads the book once. The Rust side shares one parse per session
+/// (#2271); the Apple side must open one session and hash the source once for the whole start.
+@MainActor
+final class ListeningStartOneParseTests: XCTestCase {
+    func testAListeningStartOpensOneSessionAndHashesTheSourceOnce() async throws {
+        let page = { (head: String, body: String) in
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>\(head)</title></head><body>\(body)</body></html>"
+        }
+        let source = try EpubFixture.createWithNavigation(documents: [
+            (path: "one.xhtml", html: page("One", "<h1>One</h1><p>The first synthetic chapter has words.</p>")),
+            (path: "two.xhtml", html: page("Two", "<h1>Two</h1><p>The second synthetic chapter has words.</p>"))
+        ])
+        let missingModels = FileManager.default.temporaryDirectory
+            .appendingPathComponent("one-parse-missing-models-\(UUID().uuidString)")
+        defer { for url in [source, missingModels] { try? FileManager.default.removeItem(at: url) } }
+        var options = ConversionOptions()
+        options.language = "en"
+        options.modelsRoot = missingModels.path
+        let control = try RustConversionCoordinator.makePlaybackControl()
+
+        // A bounded request makes the coordinator resolve its chapter range, the case that used to parse again.
+        // Conversion itself may fail on the missing models: the opens being counted happen before that.
+        _ = try? await RustConversionCoordinator.executeStreaming(
+            bookURL: source, jobID: UUID().uuidString, chapterStart: 0, chapterEnd: 0, control: control,
+            options: options, onProgress: { _ in control.cancel() }, onChapterCompleted: nil, onAudioChunk: nil)
+
+        XCTAssertEqual(ConverterFFIAdapter.sessionOpens.count(for: source), 1,
+                       "One listening start must parse the book once")
+        XCTAssertEqual(BookContentIdentity.computeCount(for: source), 1,
+                       "One listening start must hash the source once")
+    }
+}

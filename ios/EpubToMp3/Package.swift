@@ -38,6 +38,7 @@ let production = [
     "Features/Conversion/Services/RustConversionWorkQueues.swift",
     "Features/Playback/Services/InAppPlaybackRequest.swift",
     "Features/Library/Services/BookContentIdentity.swift",
+    "Features/Library/Services/PathCounter.swift",
     "Features/Library/Services/LibraryCoverThumbnail.swift",
     "Features/Offline/Services/RustConversionOutputStore.swift",
     "Features/Offline/Services/AudiobookDownloadContracts.swift",

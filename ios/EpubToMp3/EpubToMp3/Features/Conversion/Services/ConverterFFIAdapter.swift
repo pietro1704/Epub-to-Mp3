@@ -12,6 +12,8 @@ struct FilenameCover: Decodable, Equatable {
 
 /// Loads and invokes the stable C ABI only when the bundled dylib is present.
 final class ConverterFFIAdapter: EmbeddedConverter {
+    /// Rust sessions opened per source path; every open parses the book (test seam for the one-parse contract).
+    static let sessionOpens = PathCounter()
     private var setPlatformTts: ConverterSetPlatformTts?
     private var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?)?
@@ -307,6 +309,11 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return _openPerFile
     }
 
+    private static func openCounted(_ open: ConverterSessionOpen, _ url: URL) -> UnsafeMutableRawPointer? {
+        sessionOpens.record(url)
+        return open(url.path)
+    }
+
     func openBook(at url: URL) throws -> EmbeddedBook {
         try openBook(at: url, chapterPerFile: false)
     }
@@ -316,7 +323,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             throw EmbeddedConverterError.artifactInvalid("Converter dylib could not be loaded: \(loadError ?? "unknown dlopen error")")
         }
         let open = try sessionOpener(chapterPerFile: chapterPerFile)
-        guard let session = open(url.path) else { throw EmbeddedConverterError.conversionFailed(readError()) }
+        guard let session = Self.openCounted(open, url) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { close(session) }
         guard let value = metadata(session) else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { freeString(value) }
@@ -342,7 +349,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         try validateConversionSupport(options: options)
         let optionsJSON = try (options ?? ConversionOptions()).encodedJSON()
         let open = try sessionOpener(chapterPerFile: chapterPerFile)
-        guard let session = open(url.path) else {
+        guard let session = Self.openCounted(open, url) else {
             throw EmbeddedConverterError.conversionFailed(readError())
         }
         defer { close(session) }
