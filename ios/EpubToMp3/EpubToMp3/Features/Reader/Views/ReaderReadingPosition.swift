@@ -21,6 +21,8 @@ final class ReaderReadingPosition {
     private let facts: () -> Facts
     private let send: (Event) -> Void
     let playback: ReaderPlaybackPosition
+    private let progressDefaults: UserDefaults
+    private let positionPolicy: ReadingPositionPolicy
     private enum Destination {
         case chapterStart(Int)
         case heading(EbookFulltext.HeadingAnchor, chapter: Int)
@@ -38,7 +40,10 @@ final class ReaderReadingPosition {
     private var scheduledInitialRestore: UUID?
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition, location: ReaderLocation,
+         progressDefaults: UserDefaults = .standard, positionPolicy: ReadingPositionPolicy = ReadingPositionPolicy(),
          facts: @escaping () -> Facts, send: @escaping (Event) -> Void) {
+        self.progressDefaults = progressDefaults
+        self.positionPolicy = positionPolicy
         self.document = document
         self.composition = composition
         self.facts = facts
@@ -101,6 +106,8 @@ final class ReaderReadingPosition {
         if let chapters = document.fulltext?.chapters {
             guard let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == destination.sourceChapterIndex }) else { return }
             scheduledInitialRestore = nil
+            // A deliberate navigation replaces the saved position from here on.
+            document.hasRestoredInitialPosition = true
             chapter = chapters[index]
             if document.selectedChapter != index {
                 persistReadingProgress()
@@ -147,11 +154,17 @@ final class ReaderReadingPosition {
         let anchor = captureReadingAnchor()
         rememberViewportOffset(for: anchor)
         playback.publish(anchor, facts: facts(), isViewportTransitioning: isViewportTransitioning)
+        // Until the saved position is applied the reader only holds defaults (chapter 0, offset 0); writing them
+        // back would replace where the user stopped. converter-core owns the rule.
+        let restoreResolved = document.hasRestoredInitialPosition && scheduledInitialRestore == nil
+        guard positionPolicy.shouldWrite(restoreResolved: restoreResolved, chapterIndex: document.selectedChapter,
+                                         chapterCount: document.fulltext?.chapters.count) else { return }
         ReaderProgressStore.save(
             bookId: document.book.id,
             chapterIndex: document.selectedChapter,
             offsetFraction: Double(anchor.offsetFraction),
-            characterOffset: anchor.characterOffset
+            characterOffset: anchor.characterOffset,
+            defaults: progressDefaults
         )
         if document.fulltext != nil { send(.prepareProjection(document.selectedChapter)) }
     }
@@ -352,7 +365,7 @@ final class ReaderReadingPosition {
     func restoreReadingProgressIfNeeded() {
         guard !document.hasRestoredInitialPosition else { return }
         document.hasRestoredInitialPosition = true
-        guard let entry = ReaderProgressStore.read(bookId: document.book.id) else { return }
+        guard let entry = ReaderProgressStore.read(bookId: document.book.id, defaults: progressDefaults) else { return }
         let generation = document.loadGenerationID
         let restore = UUID()
         scheduledInitialRestore = restore

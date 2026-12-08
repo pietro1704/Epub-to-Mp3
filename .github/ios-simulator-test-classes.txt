@@ -130,6 +130,7 @@ ReaderPageNavigationTests
 ReaderPagePlaybackChoiceTests
 ReaderPaginatedTextLayoutTests
 ReaderPlayFromPageTests
+ReaderPositionPersistenceTests
 ReaderProgressiveListeningTests
 ReaderReadingPositionTests
 ReaderRootPresentationCoordinatorTests
