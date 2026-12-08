@@ -56,8 +56,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     _emit();
   }
 
-  Future<void> setResumeRewind({int? short, int? long}) async {
-    await state.setResumeRewind(short: short, long: long);
+  Future<void> setResumeRewind({int? micro, int? short, int? long}) async {
+    await state.setResumeRewind(micro: micro, short: short, long: long);
     _emit();
   }
 

@@ -18,6 +18,8 @@ import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../services/latency_observation.dart';
 import '../services/legal/third_party_licenses.dart';
+import '../services/playback/resume_rewind.dart';
+import '../widgets/resume_rewind_labels.dart';
 import '../state/providers.dart';
 
 part 'voice_selection_settings.dart';

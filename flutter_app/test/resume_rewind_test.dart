@@ -33,6 +33,8 @@ const _options = ResumeRewindOptions(
   options: [0, 5, 10, 15, 30, 60],
   shortDefault: 10,
   longDefault: 30,
+  microOptions: [0, 1, 2, 3, 5],
+  microDefault: 2,
 );
 
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
@@ -151,9 +153,9 @@ void main() {
     test('the settings offer converter-core choices and defaults', () {
       final options = ResumeRewindOptions.fromCore()!;
       expect(options.options, [0, 5, 10, 15, 30, 60]);
-      expect(options.selected(null, long: false), 10);
-      expect(options.selected(17, long: true), 30);
-      expect(options.selected(60, long: true), 60);
+      expect(options.selected(null, RewindLength.short), 10);
+      expect(options.selected(17, RewindLength.long), 30);
+      expect(options.selected(60, RewindLength.long), 60);
     });
   });
 

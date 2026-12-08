@@ -690,7 +690,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resumeRewindFooter =>
-      'When you resume a book you paused for 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. Each book keeps its own pause time.';
+      'When you resume a book you paused for under 5 minutes (brief), 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. A brief pause does not rewind after you move to another place. Each book keeps its own pause time and can use its own values from the reader settings.';
+
+  @override
+  String get resumeRewindMicro => 'Rewind after a brief pause';
+
+  @override
+  String readerResumeRewindDefault(String value) {
+    return 'Use default ($value)';
+  }
 
   @override
   String fallbackChapterName(int number) {

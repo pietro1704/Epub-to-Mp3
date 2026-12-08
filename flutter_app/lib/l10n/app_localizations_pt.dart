@@ -692,7 +692,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get resumeRewindFooter =>
-      'Ao retomar um livro pausado por 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. Cada livro guarda o próprio momento da pausa.';
+      'Ao retomar um livro pausado por menos de 5 minutos (breve), 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. A pausa breve não volta se você mudou de lugar. Cada livro guarda o próprio momento da pausa e pode usar valores próprios nos ajustes do leitor.';
+
+  @override
+  String get resumeRewindMicro => 'Voltar após pausa breve';
+
+  @override
+  String readerResumeRewindDefault(String value) {
+    return 'Usar padrão ($value)';
+  }
 
   @override
   String fallbackChapterName(int number) {

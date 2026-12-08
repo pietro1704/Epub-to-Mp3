@@ -85,6 +85,7 @@ final globalAudioPlayerProvider = Provider<AudioPlayerInterface>((ref) {
       return ResumeRewind(preferences: ref.read(sharedPrefsProvider)).seconds(
         bookId,
         position,
+        microSeconds: current.resumeRewindMicroSeconds,
         shortSeconds: current.resumeRewindShortSeconds,
         longSeconds: current.resumeRewindLongSeconds,
       );
