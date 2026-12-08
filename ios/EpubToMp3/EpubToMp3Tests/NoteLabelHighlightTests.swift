@@ -1,5 +1,9 @@
 import XCTest
+#if APP_FOUNDATION_HOST_TESTS
+@testable import AppFoundation
+#else
 @testable import EpubToMp3
+#endif
 
 /// The chapter text separates a footnote label from the word before it, while the rendered
 /// page glues it (`word.37`). Highlight mapping must survive that, or the follow highlight
