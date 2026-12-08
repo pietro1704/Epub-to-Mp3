@@ -24,8 +24,9 @@ extension RustConversionCoordinator {
                 onChapterCompleted: onChapterCompleted, onAudioChunk: onAudioChunk
             )
         }
-        let chapterMap = try await Task.detached(priority: .userInitiated) {
-            try listeningChapterMap(bookURL: bookURL)
+        // One session per listening start: its structure builds the chapter map and the conversion reuses it.
+        let (chapterMap, book) = try await Task.detached(priority: .userInitiated) {
+            try openListeningSession(bookURL: bookURL)
         }.value
         try Task.checkCancellation()
         // An open-ended request is listening from here on, so a page without text starts at the next one.
@@ -51,18 +52,31 @@ extension RustConversionCoordinator {
             onProgress: { event in onProgress?(event) },
             onChapterCompleted: { event in onChapterCompleted?(event) },
             onAudioChunk: projectedAudio,
-            readerChapterMap: chapterMap
+            readerChapterMap: chapterMap,
+            session: book
         )
         let projected = try chapterMap.manifest(result.manifestJSON)
         return Result(jobID: result.jobID, manifestJSON: projected, outputDirectory: result.outputDirectory)
     }
 
+    /// Opens the book once for a listening start and reads its chapter map from that session.
+    nonisolated static func openListeningSession(bookURL: URL) throws
+        -> (map: ReaderConversionChapterMap, session: ConverterBookSession) {
+        let session = try ConverterFFIAdapter().openSession(at: bookURL, chapterPerFile: true)
+        return (try listeningChapterMap(bookURL: bookURL, session: session), session)
+    }
+
     /// The map listening uses between the reader's chapters and the Rust conversion chapters.
     nonisolated static func listeningChapterMap(bookURL: URL) throws -> ReaderConversionChapterMap {
-        let bookID = try BookContentIdentity.hash(of: bookURL)
+        try listeningChapterMap(bookURL: bookURL,
+                                session: ConverterFFIAdapter().openSession(at: bookURL, chapterPerFile: true))
+    }
+
+    nonisolated static func listeningChapterMap(bookURL: URL, session: ConverterBookSession) throws
+        -> ReaderConversionChapterMap {
+        let bookID = try SourceIdentityCache.shared.hash(of: bookURL)
         let reader = LocalFulltextCache.read(bookId: bookID)
             ?? EpubFallbackParser.parse(url: bookURL, bookId: bookID)
-        let metadata = try ConverterFFIAdapter().openBook(at: bookURL, chapterPerFile: true).metadataJSON
-        return try ReaderConversionChapterMap(reader: reader, metadata: metadata)
+        return try ReaderConversionChapterMap(reader: reader, metadata: session.structureJSON())
     }
 }

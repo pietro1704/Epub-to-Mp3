@@ -66,14 +66,15 @@ final class RustConversionCoordinator {
         onProgress: (@MainActor @Sendable (ConversionProgressEvent) -> Void)? = nil,
         onChapterCompleted: (@MainActor @Sendable (ChapterCompletionEvent) -> Void)? = nil,
         onAudioChunk: (@Sendable (Int, Int, Data) -> Bool)? = nil,
-        readerChapterMap: ReaderConversionChapterMap? = nil
+        readerChapterMap: ReaderConversionChapterMap? = nil,
+        session openedSession: ConverterBookSession? = nil
     ) async throws -> Result {
         // Reject invalid explicit options before reading book bytes or prefs.
         if requestedOptions != nil {
             try adapter.validateConversionSupport(options: requestedOptions)
         }
         var options = requestedOptions
-        let bookID = try await Task.detached { try BookContentIdentity.hash(of: bookURL) }.value
+        let bookID = try await Task.detached { try SourceIdentityCache.shared.hash(of: bookURL) }.value
         options = try BookLanguageCorrections().applying(to: options ?? ConversionOptions(), bookID: bookID)
         if options?.pronunciation == nil {
             let dictionary = BookPronunciationStore().load(bookID: bookID)
@@ -94,7 +95,9 @@ final class RustConversionCoordinator {
                          await onProgress?(.recognizing(jobID: jobID, page: page, total: total))
                      })
         #endif
+        var bookSession = openedSession
         let requestedChapterPositions = try requestedChapterRange(
+            session: &bookSession,
             in: bookURL,
             chapterStart: chapterStart,
             chapterEnd: chapterEnd,
@@ -103,6 +106,7 @@ final class RustConversionCoordinator {
         #if os(iOS)
         if playbackControl != nil { try await TtsMissingVoicePreflight.validate(options: options) }
         #endif
+        let parsedBook = bookSession
         let effectiveControl: ConverterPlaybackControl
         if let playbackControl {
             effectiveControl = playbackControl
@@ -160,6 +164,7 @@ final class RustConversionCoordinator {
                                 chapterEnd: chapterEnd,
                                 options: options,
                                 chapterPerFile: readerChapterMap != nil,
+                                session: parsedBook,
                                 playbackControl: effectiveControl,
                                 onProgress: { data in
                                     guard let event = callbacks.progress(data) else {
@@ -247,7 +252,10 @@ final class RustConversionCoordinator {
         try handle.write(contentsOf: Data((line + "\n").utf8))
     }
 
+    /// The chapter count comes from the structure of the one session this start parses; the session is
+    /// returned through `session` so the conversion reuses it instead of parsing the book again.
     private func requestedChapterRange(
+        session: inout ConverterBookSession?,
         in bookURL: URL,
         chapterStart: Int32,
         chapterEnd: Int32,
@@ -259,18 +267,19 @@ final class RustConversionCoordinator {
             throw EmbeddedConverterError.conversionFailed("Invalid Rust chapter selection.")
         }
         if chapterStart == -1 && chapterEnd == -1 { return nil }
-        let book = try adapter.openBook(at: bookURL, chapterPerFile: chapterPerFile)
-        guard
-            let metadata = try JSONSerialization.jsonObject(with: book.metadataJSON) as? [String: Any],
-            let chapters = metadata["chapters"] as? [[String: Any]]
-        else {
+        let book = try session ?? adapter.openSession(at: bookURL, chapterPerFile: chapterPerFile)
+        session = book
+        let chapterCount: Int
+        do {
+            chapterCount = try book.chapterCount()
+        } catch {
             throw EmbeddedConverterError.conversionFailed(
                 "Rust chapter metadata is missing or invalid."
             )
         }
         do {
             return try ConversionChapterSelection.resolve(start: chapterStart, end: chapterEnd,
-                                                          chapterCount: chapters.count)
+                                                          chapterCount: chapterCount)
         } catch {
             throw EmbeddedConverterError.conversionFailed(
                 "The selected Rust chapter range exceeds the EPUB chapter count."

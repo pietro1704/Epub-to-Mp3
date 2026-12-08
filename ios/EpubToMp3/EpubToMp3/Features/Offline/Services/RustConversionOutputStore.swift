@@ -50,7 +50,7 @@ actor RustConversionOutputStore {
 
     init(root: URL = defaultRoot, notificationCenter: NotificationCenter = .default,
          bookIdentity: @escaping @Sendable (URL) async throws -> String = { url in
-             try await Task.detached(priority: .utility) { try BookContentIdentity.hash(of: url) }.value
+             try await Task.detached(priority: .utility) { try SourceIdentityCache.shared.hash(of: url) }.value
          }) {
         self.root = root
         self.notificationCenter = notificationCenter

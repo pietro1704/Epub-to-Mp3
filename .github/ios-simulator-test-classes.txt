@@ -58,6 +58,7 @@ LibraryGridLayoutMetricsTests
 LibraryGridViewportTests
 LibraryRecencyTests
 LibraryScreenRecentOrderRefreshTests
+ListeningStartOneParseTests
 LocalAudioSettingsScreenControllerTests
 LocalFulltextCacheTests
 LocalFulltextResourceLifecycleTests
