@@ -119,7 +119,7 @@ final class MacReaderBookLoad {
         }
         if currentBookId != book.id {
             currentBookId = book.id
-            hasRestoredInitialPosition = false
+            document.resetForNewBook()
         }
         document.registeredFontURLs = EpubFontManager.registerCachedFonts(bookID: book.id)
         let attempt = opening.begin(book: book, generation: generation) { [weak document, weak location] in

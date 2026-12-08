@@ -50,11 +50,17 @@ final class NativeReaderTestHarness {
         presentation.showPDFRecognizedResult = { [weak self] in self?.pdfHighlight.showSearchResult($0, on: $1) }
         return presentation
     }()
+    /// The rule converter-core applies, unless a test asks for the embedded library; set before `text` is first used.
+    var positionPolicy = ReadingPositionPolicy { request in
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: request) as? [String: Any])
+        let resolved = json["restoreResolved"] as? Bool ?? false
+        return Data(#"{"write":\#(resolved),"reason":"test"}"#.utf8)
+    }
     lazy var text: MacReaderTextPresentation = MacReaderTextPresentation(
         document: document, composition: composition, settings: settings, location: player.location, renderer: renderer,
         initialPositionScheduler: { $0() }, stageObserver: nil,
         repaintSavedHighlights: { [weak self] in self?.annotations.repaintSavedHighlights(chapterIndex: $0) },
-        prepareChapterProjection: { _, _ in }, selectCurrentTOCRow: {}, closeReader: {}
+        prepareChapterProjection: { _, _ in }, selectCurrentTOCRow: {}, positionPolicy: positionPolicy, closeReader: {}
     )
     var displayed: NSAttributedString { composition.textView.attributedString() }
 #else
