@@ -51,14 +51,16 @@ final class PlaybackResumeRewindTests: XCTestCase {
         settings.resumeRewindShortSeconds = 0
         XCTAssertEqual(rewind(pausedFor: 2 * 86_400, at: 100, now: now), 60, "The user's long-pause choice")
         XCTAssertEqual(rewind(pausedFor: 600, at: 100, now: now), 0, "Off")
-        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(long: true), 60, "The choice is kept")
+        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(.long), 60, "The choice is kept")
     }
 
     func testSettingsOfferConverterCoreChoices() {
         let options = PlaybackResumeRewind.embedded
         XCTAssertEqual(options.options, [0, 5, 10, 15, 30, 60])
-        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(long: false), 10)
-        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(long: true), 30)
+        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(.short), 10)
+        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(.long), 30)
+        XCTAssertEqual(options.microOptions, [0, 1, 2, 3, 5])
+        XCTAssertEqual(AppSettings(defaults: defaults).resumeRewindSeconds(.micro), 2)
         XCTAssertEqual(options.shortPauseSeconds, 300)
         XCTAssertEqual(options.longPauseSeconds, 86_400)
         XCTAssertEqual(PlaybackResumeRewind.label(seconds: 0), L10n.string("settings.resumeRewindOff"))
@@ -74,6 +76,107 @@ final class PlaybackResumeRewindTests: XCTestCase {
                                         location: ReaderLocation(defaults: defaults), rewind: { _ in throw Unavailable() })
         XCTAssertEqual(store.rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 100, now: now), 0)
         XCTAssertEqual(PlaybackResumeRewind.options(call: { throw Unavailable() }), .unavailable)
+    }
+
+    // RESUME-REWIND-PER-BOOK: a relaunch saves the paused book again where the last playing save left it (15 s
+    // before what was heard). That save keeps what was already stepped back: a long pause rewinds 30 s in all, not 45.
+    func testAPausedSaveAtTheSamePlaceKeepsWhatThePlayingSaveSteppedBack() {
+        let now = Date()
+        let heard = now.addingTimeInterval(-2 * 86_400)
+        let markers = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
+        markers.save(jobId: "book", chapterIndex: 0, position: 85, wasPlaying: true, now: heard)
+        markers.save(jobId: "book", chapterIndex: 0, position: 85, now: heard.addingTimeInterval(60))
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 85, now: now), 15)
+    }
+
+    // RESUME-REWIND-PER-BOOK: a brief pause (under 5 minutes) steps back 2 s, unless the listener moved while paused.
+    func testABriefPauseDoesNotRewindAfterTheListenerMoved() {
+        let now = Date()
+        let markers = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
+        markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-60))
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 100, now: now), 2)
+        markers.save(jobId: "book", chapterIndex: 0, position: 70, now: now.addingTimeInterval(-30))
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 70, now: now), 0,
+                       "A place picked while paused plays from there")
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 40, now: now), 0,
+                       "So does a place the player moved to without a save")
+
+        markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-600))
+        markers.save(jobId: "book", chapterIndex: 0, position: 70, now: now.addingTimeInterval(-30))
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 70, now: now), 10,
+                       "A short pause still steps back after a move")
+    }
+
+    // RESUME-REWIND-PER-BOOK (Pietro 2026-12-07): each book may use its own rewinds; without them it follows Settings.
+    func testABookUsesItsOwnRewindsAndOtherBooksFollowTheSettings() {
+        let now = Date()
+        let settings = AppSettings(defaults: defaults)
+        settings.resumeRewindLongSeconds = 15
+        let books = BookResumeRewindOverrides(defaults: defaults)
+        books.set(60, .long, bookID: "b1")
+        books.set(0, .micro, bookID: "b1")
+        let markers = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
+        markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-2 * 86_400))
+        func rewind(_ bookID: String?) -> TimeInterval {
+            resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 100, bookID: bookID, now: now)
+        }
+        XCTAssertEqual(rewind("b1"), 60, "The book's own long-pause rewind")
+        XCTAssertEqual(rewind("b2"), 15, "Another book uses the setting")
+        XCTAssertEqual(rewind(nil), 15)
+        books.set(nil, .long, bookID: "b1")
+        XCTAssertEqual(rewind("b1"), 15, "Use default")
+
+        markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-60))
+        XCTAssertEqual(rewind("b1"), 0, "The book turned the brief-pause rewind off")
+        XCTAssertEqual(rewind("b2"), 2)
+        settings.setResumeRewindSeconds(3, for: .micro)
+        XCTAssertEqual(rewind("b2"), 3)
+
+        books.remove(bookID: "b1")
+        XCTAssertNil(books.seconds(.micro, bookID: "b1"), "Removing the book forgets its rewinds")
+    }
+
+    func testTheOpenBookOffersUseDefaultFirst() {
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertNil(settings.bookResumeRewindSeconds(.micro), "No book is open")
+        settings.enterBookScope("b1")
+        defer { settings.leaveBookScope() }
+        let options = settings.bookResumeRewindOptions(.micro)
+        XCTAssertEqual(options.map(\.1), [nil, 0, 1, 2, 3, 5])
+        let useDefault = L10n.string("readerSettings.resumeRewindDefault", PlaybackResumeRewind.label(seconds: 2))
+        XCTAssertEqual(options.first?.0, useDefault)
+        XCTAssertEqual(settings.bookResumeRewindLabel(.micro), useDefault)
+        XCTAssertEqual(settings.bookResumeRewindOptions(.long).map(\.1), [nil, 0, 5, 10, 15, 30, 60])
+        settings.setBookResumeRewindSeconds(5, for: .micro)
+        XCTAssertEqual(settings.bookResumeRewindLabel(.micro), PlaybackResumeRewind.label(seconds: 5))
+        XCTAssertEqual(BookResumeRewindOverrides(defaults: defaults).seconds(.micro, bookID: "b1"), 5)
+        XCTAssertNil(BookResumeRewindOverrides(defaults: defaults).seconds(.micro, bookID: "b2"))
+    }
+
+    #if os(iOS)
+    func testTheReaderSettingsSheetShowsTheBookRewindsInPlayback() throws {
+        let settings = AppSettings(defaults: defaults)
+        let sheet = ReaderSettingsScreenController(settings: settings)
+        sheet.loadViewIfNeeded()
+        let playback = sheet.numberOfSections(in: sheet.tableView) - 1
+        XCTAssertEqual(sheet.tableView(sheet.tableView, numberOfRowsInSection: playback), 1, "No book, no book rewinds")
+        settings.enterBookScope("b1")
+        defer { settings.leaveBookScope() }
+        XCTAssertEqual(sheet.tableView(sheet.tableView, numberOfRowsInSection: playback), 4)
+        sheet.tableView.reloadData()
+        for (row, length) in PlaybackResumeRewind.Length.allCases.enumerated() {
+            let cell = sheet.tableView(sheet.tableView, cellForRowAt: IndexPath(row: row + 1, section: playback))
+            XCTAssertEqual(cell.accessibilityIdentifier, "reader.settings.resumeRewind." + length.rawValue)
+            let content = try XCTUnwrap(cell.contentConfiguration as? UIListContentConfiguration)
+            XCTAssertEqual(content.text, L10n.string(length.titleKey))
+            XCTAssertEqual(content.secondaryText, settings.bookResumeRewindDefaultLabel(length))
+        }
+    }
+    #endif
+
+    private func resumeStore() -> PlaybackResumeStore {
+        PlaybackResumeStore(store: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                            location: ReaderLocation(defaults: defaults))
     }
 
     private func rewind(pausedFor seconds: TimeInterval, at position: TimeInterval, wasPlaying: Bool = false,
