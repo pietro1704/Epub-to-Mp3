@@ -29,7 +29,7 @@ final class NoteLabelHighlightTests: XCTestCase {
         let timeline = try XCTUnwrap(ReaderSpokenTextResolver.chunkTimeline(
             anchor, chapterText: chapter, renderedText: rendered))
         let nsRendered = rendered as NSString
-        XCTAssertEqual(timeline.points.map(\.location),
+        XCTAssertEqual(timeline.points.map { $0.location },
                        [nsRendered.range(of: "Second").location, nsRendered.range(of: "Third").location])
     }
 
