@@ -91,6 +91,29 @@ pub fn safe_cache_path(
     Ok(root.as_ref().join(child))
 }
 
+thread_local! {
+    static SYNC_ALL_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Calls `file.sync_all()` while counting durable barriers on this thread so
+/// tests can verify `sync_all` runs per finished artifact rather than per chunk.
+pub fn sync_file(file: &File) -> io::Result<()> {
+    SYNC_ALL_CALLS.with(|count| count.set(count.get() + 1));
+    file.sync_all()
+}
+
+/// Number of `sync_file` calls executed on the calling thread.
+pub fn sync_all_calls() -> usize {
+    SYNC_ALL_CALLS.with(std::cell::Cell::get)
+}
+
+/// Whether opt-in fsync for rebuildable cache files is enabled (`RUST_CACHE_FSYNC`).
+pub(crate) fn cache_fsync_enabled() -> bool {
+    std::env::var("RUST_CACHE_FSYNC")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes"))
+        .unwrap_or(false)
+}
+
 /// Atomically replace a JSON file. The temporary file is created beside the target.
 pub fn atomic_write_json<T: Serialize + ?Sized>(
     path: impl AsRef<Path>,
@@ -105,11 +128,8 @@ pub fn atomic_write_json<T: Serialize + ?Sized>(
     let bytes = serde_json::to_vec(value)?;
     let mut staging = cache_write_tempfile(parent)?;
     staging.write_all(&bytes)?;
-    if std::env::var("RUST_CACHE_FSYNC")
-        .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes"))
-        .unwrap_or(false)
-    {
-        staging.as_file().sync_all()?;
+    if cache_fsync_enabled() {
+        sync_file(staging.as_file())?;
     }
     staging.persist(path).map_err(|error| error.error)?;
     Ok(())

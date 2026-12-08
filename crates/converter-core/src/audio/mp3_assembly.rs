@@ -125,7 +125,7 @@ pub fn finalize_mp3(path: &Path) -> Result<bool, AudioError> {
     };
     let mut pending = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
     write_assembly(&mut input, &assembly, &mut pending)?;
-    pending.as_file_mut().sync_all()?;
+    crate::cache::sync_file(pending.as_file())?;
     validate_mpeg_bounds(pending.as_file_mut())?;
     pending
         .as_file()

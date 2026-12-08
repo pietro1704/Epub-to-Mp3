@@ -175,20 +175,7 @@ pub(super) unsafe fn convert_job_json(
             }
             let generation_root = queue_root.join(format!("generation-{}", generation.unwrap_or(0)));
             let path = generation_root.join(format!("chapter-{chapter_index}-chunk-{chunk_index}.mp3"));
-            let publish = || -> Result<(), String> {
-                std::fs::create_dir_all(&generation_root).map_err(|error| error.to_string())?;
-                // Every chapter/chunk pair is immutable within this conversion.
-                use std::io::Write;
-                let mut file = std::fs::OpenOptions::new()
-                    .create_new(true)
-                    .write(true)
-                    .open(&path)
-                    .map_err(|error| error.to_string())?;
-                file.write_all(audio).map_err(|error| error.to_string())?;
-                file.sync_all().map_err(|error| error.to_string())?;
-                Ok(())
-            };
-            let failure = publish().err();
+            let failure = publish_streaming_chunk(&generation_root, &path, audio).err();
             let Ok(mut queue) = queue.lock() else {
                 return false;
             };
@@ -366,4 +353,48 @@ pub(super) fn progress_log_line(
         event.render_progress.as_ref().and_then(|progress| progress.eta_seconds),
         event.message
     )
+}
+
+fn publish_streaming_chunk(
+    generation_root: &std::path::Path,
+    path: &std::path::Path,
+    audio: &[u8],
+) -> Result<(), String> {
+    use std::io::Write;
+    std::fs::create_dir_all(generation_root).map_err(|error| error.to_string())?;
+    // Every chapter/chunk pair is immutable within this conversion.
+    let mut file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(path)
+        .map_err(|error| error.to_string())?;
+    file.write_all(audio).map_err(|error| error.to_string())?;
+    converter_core::cache::sync_file(&file).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod streaming_chunk_sync_tests {
+    use super::*;
+
+    #[test]
+    fn streaming_chunk_publication_does_not_sync_each_chunk() {
+        let temp = tempfile::tempdir().unwrap();
+        let generation_root = temp.path().join("generation-0");
+        let audio = b"chunk-mp3-bytes";
+        let before = converter_core::cache::sync_all_calls();
+        for chunk_index in 0..5 {
+            let path = generation_root.join(format!("chapter-0-chunk-{chunk_index}.mp3"));
+            publish_streaming_chunk(&generation_root, &path, audio).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), audio);
+        }
+        let syncs = converter_core::cache::sync_all_calls() - before;
+        assert_eq!(
+            syncs, 0,
+            "publishing 5 ephemeral streaming chunks called sync_all {syncs} times"
+        );
+        // Existing chunk paths remain immutable.
+        let duplicate = generation_root.join("chapter-0-chunk-0.mp3");
+        assert!(publish_streaming_chunk(&generation_root, &duplicate, audio).is_err());
+    }
 }

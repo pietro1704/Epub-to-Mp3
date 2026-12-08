@@ -29,7 +29,7 @@ fn persist_android_chunk(
     }
     let _cleanup = RemovePending(pending.clone());
     file.write_all(audio).map_err(|error| error.to_string())?;
-    file.sync_all().map_err(|error| error.to_string())?;
+    converter_core::cache::sync_file(&file).map_err(|error| error.to_string())?;
     drop(file);
     converter_core::audio::validate_audio(&pending, 100).map_err(|error| error.to_string())?;
     if cancelled() {
@@ -66,6 +66,22 @@ mod chunk_tests {
         .is_err());
         assert!(!temp.path().join("0/000000.mp3").exists());
         assert!(!temp.path().join("0/000000.mp3.pending").exists());
+    }
+
+    #[test]
+    fn android_chunk_publication_does_not_sync_each_chunk() {
+        let temp = tempfile::tempdir().unwrap();
+        let before = converter_core::cache::sync_all_calls();
+        for index in 0..5 {
+            let path = persist_android_chunk(temp.path(), 0, index, AUDIO, &|| false).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), AUDIO);
+            assert!(!path.with_extension("mp3.pending").exists());
+        }
+        let syncs = converter_core::cache::sync_all_calls() - before;
+        assert_eq!(
+            syncs, 0,
+            "publishing 5 Android streaming chunks called sync_all {syncs} times"
+        );
     }
 }
 
