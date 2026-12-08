@@ -26,6 +26,7 @@ import 'reader_narration_menu.dart';
 import '../screens/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
+import '../features/reader/note_sheet_sizing.dart';
 import '../features/reader/reader_link_resolver.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -402,14 +403,22 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     int position,
     int? offset,
   ) async {
-    final runes = target.text.runes.toList();
-    final from = (offset ?? 0).clamp(0, runes.length);
-    final preview = String.fromCharCodes(runes.skip(from).take(400));
+    final preview = notePreviewText(target, offset);
+    // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
+    final offersJump = noteShowsJump(
+      originPosition: _currentChapterIndex,
+      targetPosition: position,
+    );
+    final screenHeight = MediaQuery.sizeOf(context).height;
     final go = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(maxHeight: noteSheetMaxHeight(screenHeight)),
       builder: (sheet) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          key: const ValueKey('reader-note-sheet'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,12 +429,16 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
               ),
               const SizedBox(height: 8),
               Flexible(child: SingleChildScrollView(child: Text(preview))),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const ValueKey('reader-link-preview-go'),
-                onPressed: () => Navigator.of(sheet).pop(true),
-                child: Text(AppLocalizations.of(sheet)!.readerLinkGoToPosition),
-              ),
+              if (offersJump) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const ValueKey('reader-link-preview-go'),
+                  onPressed: () => Navigator.of(sheet).pop(true),
+                  child: Text(
+                    AppLocalizations.of(sheet)!.readerLinkGoToPosition,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

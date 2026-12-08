@@ -73,25 +73,17 @@ final class MacReaderAnnotationsPresentation: NSObject {
         let chapter = chapters[target.chapterPosition]
         let body = preview(of: target, in: chapter) ?? (target.fragment == nil ? chapter.text : "")
         guard let window = view.window, !body.isEmpty else { return showUnavailableLink() }
-        let scroll = NSTextView.scrollableTextView()
-        scroll.frame = NSRect(x: 0, y: 0, width: 420, height: 240)
-        if let text = scroll.documentView as? NSTextView {
-            text.string = body
-            text.isEditable = false
-            text.drawsBackground = false
-            text.font = .preferredFont(forTextStyle: .body)
-            text.setAccessibilityIdentifier("reader.linkPreview.text")
-        }
-        scroll.drawsBackground = false
         let alert = NSAlert()
         alert.messageText = chapter.displayTitle
-        alert.accessoryView = scroll
-        alert.addButton(withTitle: L10n.string("reader.link.goToPosition"))
+        alert.accessoryView = MacReaderNoteAccessory.makeScrollView(text: body, containerHeight: window.frame.height)
+        // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
+        let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: selectedChapter, targetChapter: target.chapterPosition)
+        if offersJump { alert.addButton(withTitle: L10n.string("reader.link.goToPosition")) }
         alert.addButton(withTitle: L10n.string("common.close"))
         let origin = selectedChapter
         let bookID = currentBookId
         alert.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .alertFirstButtonReturn,
+            guard let self, offersJump, response == .alertFirstButtonReturn,
                   currentBookId == bookID, selectedChapter == origin else { return }
             // The preview sheet is still closing; a failed anchor needs the window free for its notice.
             alert.window.orderOut(nil)
@@ -282,7 +274,8 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
         let alert = NSAlert()
         alert.messageText = L10n.string("reader.footnotes.title")
         let numberPrefix = footnote.number.map { "\($0)\n\n" } ?? ""
-        alert.informativeText = numberPrefix + footnote.text
+        alert.accessoryView = MacReaderNoteAccessory.makeScrollView(
+            text: numberPrefix + footnote.text, containerHeight: view.window?.frame.height ?? 800)
         alert.addButton(withTitle: L10n.string("common.ok"))
         if let window = view.window {
             alert.beginSheetModal(for: window)
