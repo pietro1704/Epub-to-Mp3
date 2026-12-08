@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../models/reading_overrides.dart';
+import '../services/playback/resume_rewind.dart';
+import '../widgets/resume_rewind_labels.dart';
 import '../state/providers.dart';
 import '../views/reader_theme_colors.dart';
 import 'reader_font_catalog_screen.dart';
@@ -47,7 +49,9 @@ class _ReadingPreferencesScreenState
     if (!value) {
       await ref
           .read(bookReadingOverridesProvider(bookId).notifier)
-          .update((overrides) => ReadingOverrides(audioRate: overrides.audioRate));
+          .update(
+            (overrides) => ReadingOverrides(audioRate: overrides.audioRate),
+          );
     }
     await persistScope;
   }
@@ -68,6 +72,62 @@ class _ReadingPreferencesScreenState
     } else {
       await forDefault(ref.read(settingsProvider.notifier));
     }
+  }
+
+  /// Sentinel for "Use default" in the book rewind pickers.
+  static const _useDefaultRewind = -1;
+
+  /// The book's own brief, short and long pause rewinds (RESUME-REWIND-PER-BOOK),
+  /// "Use default" first; they apply to this book whatever the reading scope.
+  List<Widget> _bookRewindRows(AppLocalizations t, String bookId) {
+    final options = ref.watch(resumeRewindOptionsProvider);
+    if (options == null) return const [];
+    final settings = ref.watch(settingsProvider);
+    final books = BookResumeRewinds(ref.watch(sharedPrefsProvider));
+    return [
+      for (final length in RewindLength.values)
+        ListTile(
+          key: ValueKey('reader-resume-rewind-${length.name}'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(resumeRewindTitle(t, length)),
+          // Below the title: "Use default (…)" is too wide beside it on a phone.
+          subtitle: DropdownButton<int>(
+            isExpanded: true,
+            value:
+                options.valid(books.seconds(bookId, length), length) ??
+                _useDefaultRewind,
+            items: [
+              DropdownMenuItem(
+                value: _useDefaultRewind,
+                child: Text(
+                  t.readerResumeRewindDefault(
+                    resumeRewindLabel(
+                      t,
+                      options.selected(
+                        resumeRewindSetting(settings, length),
+                        length,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              for (final value in options.choices(length))
+                DropdownMenuItem(
+                  value: value,
+                  child: Text(resumeRewindLabel(t, value)),
+                ),
+            ],
+            onChanged: (value) async {
+              await books.set(
+                bookId,
+                length,
+                value == null || value == _useDefaultRewind ? null : value,
+              );
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
+    ];
   }
 
   @override
@@ -170,7 +230,8 @@ class _ReadingPreferencesScreenState
               ),
               IconButton(
                 icon: const Icon(Icons.text_increase),
-                onPressed: settings.readerFontSize < AppSettings.maxReaderFontStep
+                onPressed:
+                    settings.readerFontSize < AppSettings.maxReaderFontStep
                     ? () => _edit(
                         forBook: (o) =>
                             o.copyWith(fontSize: settings.readerFontSize + 1),
@@ -292,6 +353,7 @@ class _ReadingPreferencesScreenState
             onChanged: (v) =>
                 ref.read(settingsProvider.notifier).setReaderAudioTracking(v),
           ),
+          if (bookId != null) ..._bookRewindRows(t, bookId),
         ],
       ),
     );

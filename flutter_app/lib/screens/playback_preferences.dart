@@ -78,34 +78,28 @@ class PlaybackPreferences extends ConsumerWidget {
                 ),
               ),
               if (rewindOptions != null)
-                for (final long in [false, true])
+                for (final length in RewindLength.values)
                   ListTile(
-                    key: ValueKey(
-                      long ? 'resume-rewind-long' : 'resume-rewind-short',
-                    ),
-                    title: Text(
-                      long ? t.resumeRewindLong : t.resumeRewindShort,
-                    ),
+                    key: ValueKey('resume-rewind-${length.name}'),
+                    title: Text(resumeRewindTitle(t, length)),
                     trailing: DropdownButton<int>(
                       value: rewindOptions.selected(
-                        long
-                            ? settings.resumeRewindLongSeconds
-                            : settings.resumeRewindShortSeconds,
-                        long: long,
+                        resumeRewindSetting(settings, length),
+                        length,
                       ),
-                      items: rewindOptions.options
+                      items: rewindOptions
+                          .choices(length)
                           .map(
                             (value) => DropdownMenuItem(
                               value: value,
-                              child: Text(
-                                value == 0 ? t.resumeRewindOff : '$value s',
-                              ),
+                              child: Text(resumeRewindLabel(t, value)),
                             ),
                           )
                           .toList(),
                       onChanged: (value) => notifier.setResumeRewind(
-                        short: long ? null : value,
-                        long: long ? value : null,
+                        micro: length == RewindLength.micro ? value : null,
+                        short: length == RewindLength.short ? value : null,
+                        long: length == RewindLength.long ? value : null,
                       ),
                     ),
                   ),

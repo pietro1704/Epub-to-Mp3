@@ -178,7 +178,7 @@ fn is_word_separator(name: &[u8]) -> bool {
 }
 
 /// "1", "[3]", "*": the text of a footnote marker, as opposed to ordinal letters ("1º").
-fn is_note_label(text: &str) -> bool {
+pub(super) fn is_note_label(text: &str) -> bool {
     let text = text.trim();
     !text.is_empty()
         && text
@@ -239,6 +239,11 @@ fn project_raw(html: &str) -> RawProjection {
     let mut label_opened = false;
     // Open elements outside skipped subtrees: (id, raw start) and the open link, if any.
     let mut open: Vec<Option<(String, usize)>> = Vec::new();
+    // Parallel to `open`: (raw start, is a paragraph-level element).
+    let mut open_meta: Vec<(usize, bool)> = Vec::new();
+    // Number links that open their paragraph (`<p><a id="n">2</a> Body</p>`): the id names the
+    // whole paragraph, resolved when it closes. (id, depth of the paragraph in `open`).
+    let mut paragraph_ids: Vec<(String, usize)> = Vec::new();
     let mut open_ref: Option<(usize, (String, bool), usize)> = None;
     loop {
         match reader.read_event() {
@@ -252,6 +257,7 @@ fn project_raw(html: &str) -> RawProjection {
                 } else {
                     let start = out.len();
                     open.push(attribute(&event, b"id").map(|id| (id, start)));
+                    open_meta.push((start, is_block_element(name)));
                     if name == b"a" && open_ref.is_none() {
                         if let Some(fragment) = note_fragment(&event) {
                             open_ref = Some((start, fragment, open.len()));
@@ -278,8 +284,30 @@ fn project_raw(html: &str) -> RawProjection {
                 if skip_depth > 0 {
                     skip_depth -= 1;
                 } else {
+                    let meta = open_meta.pop();
+                    let closing_depth = open.len();
                     if let Some(Some((id, start))) = open.pop() {
-                        id_ranges.entry(id).or_insert((start, out.len()));
+                        let first = !id_ranges.contains_key(&id);
+                        let range = (start, out.len());
+                        id_ranges.entry(id.clone()).or_insert(range);
+                        let opens_paragraph = first
+                            && name == b"a"
+                            && is_note_label(&out[start..])
+                            && open_meta.last().is_some_and(|(parent_start, block)| {
+                                *block && out[*parent_start..start].trim().is_empty()
+                            });
+                        if opens_paragraph {
+                            paragraph_ids.push((id, closing_depth - 1));
+                        }
+                    }
+                    if let Some((paragraph_start, _)) = meta {
+                        while let Some((id, _)) = paragraph_ids
+                            .iter()
+                            .position(|(_, depth)| *depth == closing_depth)
+                            .map(|at| paragraph_ids.remove(at))
+                        {
+                            id_ranges.insert(id, (paragraph_start, out.len()));
+                        }
                     }
                     if open_ref
                         .as_ref()

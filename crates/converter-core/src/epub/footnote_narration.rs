@@ -12,7 +12,7 @@ use std::ops::Range;
 
 /// Cache identity of the footnote narration policy: chapters with notes never reuse audio
 /// made without it (chapters without notes narrate exactly as before and keep their audio).
-pub const POLICY: &str = "narration-footnote-v1";
+pub const POLICY: &str = "narration-footnote-v2";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpanKind {

@@ -143,6 +143,9 @@ void main() {
       expect(picker.savedBytes, isNull);
       final row = find.text('Export performance diagnostics');
       await t.scrollUntilVisible(row, 200);
+      // Built in the cache extent is not on screen: bring the row fully into view.
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
       expect(find.text('Advanced'), findsOneWidget);
       await t.tap(row);
       await t.pumpAndSettle();

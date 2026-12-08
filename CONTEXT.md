@@ -68,7 +68,7 @@ the English markers), set off by 0.5 s on both sides. A note whose body sits in 
 document is read at its reference and not again where it appears; a note from another
 document is read from its extracted text. `N` is the reference label when it is a plain
 number, else the note's position in the chapter. Chapters without notes narrate exactly as
-before and keep their cache identity; chapters with notes add `narration-footnote-v1` (and
+before and keep their cache identity; chapters with notes add `narration-footnote-v2` (and
 the spoken text itself) to it, so audio made without notes is never reused.
 
 Contract for clients (additive, shared Rust):
