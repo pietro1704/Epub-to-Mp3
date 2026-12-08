@@ -116,6 +116,16 @@ pub fn strip_duration_header(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 /// headers with a single aggregate Xing header. Publication is atomic; invalid
 /// input never replaces the retained file. No external encoder is required.
 pub fn finalize_mp3(path: &Path) -> Result<bool, AudioError> {
+    finalize_mp3_inner(path, true)
+}
+
+/// Same aggregate Xing assembly for a private staging file whose caller runs
+/// one durable `sync_all` when publishing the finished chapter artifact.
+pub(crate) fn finalize_mp3_staged(path: &Path) -> Result<bool, AudioError> {
+    finalize_mp3_inner(path, false)
+}
+
+fn finalize_mp3_inner(path: &Path, sync: bool) -> Result<bool, AudioError> {
     if !mp3_needs_finalization(path)? {
         return Ok(false);
     }
@@ -125,7 +135,9 @@ pub fn finalize_mp3(path: &Path) -> Result<bool, AudioError> {
     };
     let mut pending = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
     write_assembly(&mut input, &assembly, &mut pending)?;
-    pending.as_file_mut().sync_all()?;
+    if sync {
+        crate::cache::sync_file(pending.as_file())?;
+    }
     validate_mpeg_bounds(pending.as_file_mut())?;
     pending
         .as_file()

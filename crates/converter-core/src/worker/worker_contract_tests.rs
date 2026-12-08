@@ -4,6 +4,8 @@ mod epub_fixture;
 use super::*;
 #[path = "captured_request_tests.rs"]
 mod captured_request_tests;
+#[path = "chapter_sync_tests.rs"]
+mod chapter_sync_tests;
 #[path = "listening_contract_tests.rs"]
 mod listening_contract_tests;
 #[path = "low_quality_cache_tests.rs"]

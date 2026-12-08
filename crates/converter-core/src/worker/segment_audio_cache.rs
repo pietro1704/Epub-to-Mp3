@@ -145,7 +145,9 @@ impl SegmentAudioCache {
             .tempdir_in(&self.root)?;
         let audio = staging.path().join("audio.mp3");
         fs::write(&audio, bytes)?;
-        fs::File::options().write(true).open(audio)?.sync_all()?;
+        if cache::cache_fsync_enabled() {
+            cache::sync_file(&fs::File::options().write(true).open(&audio)?)?;
+        }
         cache::atomic_write_json(
             staging.path().join("receipt.json"),
             &Receipt {
@@ -287,5 +289,30 @@ mod tests {
             cache.scans.load(std::sync::atomic::Ordering::Relaxed)
         );
         assert!(cache.load(&format!("{:064x}", 99)).is_some());
+    }
+
+    #[test]
+    fn storing_many_segments_does_not_sync_each_chunk() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = SegmentAudioCache::new(root.path());
+        let samples: Vec<f32> = (0..800)
+            .map(|index| (index as f32 * 0.1).sin() * 0.2)
+            .collect();
+        let audio =
+            ValidatedMp3::decode(crate::tts_session::encode_pcm_f32(&samples, 16000).unwrap())
+                .unwrap();
+        let before = cache::sync_all_calls();
+        for index in 0..10 {
+            let key = format!("{index:064x}");
+            cache.store(&key, &audio, &[]).unwrap();
+        }
+        let syncs = cache::sync_all_calls() - before;
+        assert_eq!(
+            syncs, 0,
+            "storing 10 rebuildable cached chunks called sync_all {syncs} times"
+        );
+        for index in 0..10 {
+            assert!(cache.load(&format!("{index:064x}")).is_some());
+        }
     }
 }

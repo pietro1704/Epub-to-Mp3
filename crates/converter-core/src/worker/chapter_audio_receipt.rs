@@ -241,6 +241,9 @@ pub(super) fn ensure_chapter_audio_with_control(
                 WorkerError::PlaybackWindowChanged
             }
         })?;
+    // One durable barrier for the finished, finalized chapter artifact right
+    // before atomic publication (write mode required on Windows for sync_all).
+    cache::sync_file(&fs::File::options().write(true).open(&pending)?)?;
     fs::rename(&pending, output)?;
     fs::rename(pending_receipt, chapter_audio_receipt_path(output))?;
     Ok(())

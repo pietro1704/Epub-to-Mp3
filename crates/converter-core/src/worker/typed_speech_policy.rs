@@ -438,7 +438,8 @@ impl ConversionWorker {
                 ),
             });
         }
-        output.sync_all()?;
+        output.flush()?;
+        drop(output);
         crate::cache::atomic_write_json(
             out.with_extension("tts-sessions.json"),
             &resolved_sessions,

@@ -5,8 +5,10 @@ mod cache_persistence;
 pub use cache_integrity::{
     hash_text, legacy_cache_identity, normalized_text_hash, sha1_file, sha256_bytes, sha256_file,
 };
-pub(crate) use cache_persistence::refresh_chapter_text;
-pub use cache_persistence::{atomic_write_json, read_json, safe_cache_path};
+pub use cache_persistence::{
+    atomic_write_json, read_json, safe_cache_path, sync_all_calls, sync_file,
+};
+pub(crate) use cache_persistence::{cache_fsync_enabled, refresh_chapter_text};
 
 #[cfg(test)]
 use serde::Serialize;

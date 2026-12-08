@@ -317,7 +317,7 @@ impl ConversionWorker {
                     return Err(WorkerError::PlaybackWindowChanged);
                 }
                 synthesis?;
-                audio::finalize_mp3(pending)?;
+                audio::finalize_mp3_staged(pending)?;
                 if let Some(cover) = context.cover {
                     audio::embed_cover_in_staged_audio(pending, cover)?;
                 }
