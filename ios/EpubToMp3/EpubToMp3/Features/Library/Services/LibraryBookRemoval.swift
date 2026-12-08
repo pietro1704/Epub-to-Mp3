@@ -36,6 +36,7 @@ struct LibraryBookRemoval {
     var languageCorrections = BookLanguageCorrections()
     var languageSummaries = BookLanguageSummaries()
     var bookVoices = BookVoiceOverrides()
+    var bookResumeRewinds = BookResumeRewindOverrides()
 
     /// `legacyJobID` is the entity's `lastJobId` as the caller read it.
     func remove(bookID: String, legacyJobID: String?) async throws {
@@ -58,6 +59,7 @@ struct LibraryBookRemoval {
         try? languageCorrections.remove(bookID: bookID)
         languageSummaries.remove(bookID: bookID)
         bookVoices.set(nil, bookID: bookID)
+        bookResumeRewinds.remove(bookID: bookID)
         if let legacyJobID { FulltextStore.evict(jobId: legacyJobID) }
         library.remove(id: bookID)
     }

@@ -10,14 +10,14 @@ struct PlaybackSettingsRows {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
         var content = cell.defaultContentConfiguration()
         if indexPath.row >= 3 {
-            let long = indexPath.row == 4
-            let key = long ? "settings.resumeRewindLong" : "settings.resumeRewindShort"
-            content.text = L10n.string(key)
-            content.secondaryText = PlaybackResumeRewind.label(seconds: settings.resumeRewindSeconds(long: long))
-            content.image = UIImage(systemName: long ? "clock.arrow.circlepath" : "arrow.counterclockwise")
+            let lengths = PlaybackResumeRewind.Length.allCases
+            let length = lengths[min(indexPath.row - 3, lengths.count - 1)]
+            content.text = L10n.string(length.titleKey)
+            content.secondaryText = PlaybackResumeRewind.label(seconds: settings.resumeRewindSeconds(length))
+            content.image = UIImage(systemName: length.symbol)
             cell.contentConfiguration = content
             cell.accessoryType = .disclosureIndicator
-            cell.accessibilityIdentifier = key
+            cell.accessibilityIdentifier = length.titleKey
             return cell
         }
         if indexPath.row == 2 {

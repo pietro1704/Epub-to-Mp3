@@ -442,10 +442,12 @@
 "settings.skipForward" = "Avançar";
 "settings.skipBackward" = "Voltar";
 "settings.seconds" = "%d segundos";
+"settings.resumeRewindMicro" = "Voltar após pausa breve";
+"readerSettings.resumeRewindDefault" = "Usar padrão (%@)";
 "settings.resumeRewindShort" = "Voltar após pausa curta";
 "settings.resumeRewindLong" = "Voltar após pausa longa";
 "settings.resumeRewindOff" = "Desligado";
-"settings.resumeRewindFooter" = "Ao retomar um livro pausado por 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. Cada livro guarda o próprio momento da pausa.";
+"settings.resumeRewindFooter" = "Ao retomar um livro pausado por menos de 5 minutos (breve), 5 minutos ou mais (curta) ou 1 dia ou mais (longa), o áudio volta esse tempo, nunca antes do início do capítulo. A pausa breve não volta se você mudou de lugar. Cada livro guarda o próprio momento da pausa e pode usar valores próprios nos ajustes do leitor.";
 "settings.remoteButtons" = "Botões do fone e do carro";
 "settings.remoteButtons.chapter" = "Capítulo seguinte / anterior";
 "settings.remoteButtons.skip" = "Avançar / voltar em segundos";

@@ -40,6 +40,7 @@ final class AppSettings: ObservableObject {
             defaults.object(forKey: Self.playbackBackwardSecondsKey) as? Double
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
+        self.resumeRewindMicroSeconds = defaults.object(forKey: PlaybackResumeRewind.microRewindKey) as? Int
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
         self.resumeRewindLongSeconds = defaults.object(forKey: PlaybackResumeRewind.longRewindKey) as? Int
         self.playbackRate = (defaults.object(forKey: "playbackRate") as? Float).flatMap(PlaybackRate.init(rawValue:)) ?? .x100
@@ -65,6 +66,9 @@ final class AppSettings: ObservableObject {
 
     /// True while a book is open: the reading preferences screen offers "only this book".
     var isInBookScope: Bool { bookScopeID != nil }
+
+    /// The open book, while one is open.
+    var bookScopeBookID: String? { bookScopeID }
 
     /// The mode line shown on top of the reading preferences screen.
     var readingPreferenceModeTitleKey: String {
@@ -178,6 +182,10 @@ final class AppSettings: ObservableObject {
 
     /// Seconds a book steps back when it resumes after a short (5 min) or a long (1 day) pause; nil keeps
     /// converter-core's default. Read at resume time by `PlaybackResumeRewind`.
+    @Published var resumeRewindMicroSeconds: Int? = nil {
+        didSet { defaults.set(resumeRewindMicroSeconds, forKey: PlaybackResumeRewind.microRewindKey) }
+    }
+
     @Published var resumeRewindShortSeconds: Int? = nil {
         didSet { defaults.set(resumeRewindShortSeconds, forKey: PlaybackResumeRewind.shortRewindKey) }
     }
@@ -186,12 +194,27 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(resumeRewindLongSeconds, forKey: PlaybackResumeRewind.longRewindKey) }
     }
 
-    /// The resume rewind the settings show: the user's choice or converter-core's default.
-    func resumeRewindSeconds(long: Bool) -> Int {
-        let options = PlaybackResumeRewind.embedded
-        return (long ? resumeRewindLongSeconds : resumeRewindShortSeconds)
-            ?? (long ? options.longRewindSeconds : options.shortRewindSeconds)
+    /// The app-wide resume rewind the settings show: the user's choice or converter-core's default.
+    func resumeRewindSeconds(_ length: PlaybackResumeRewind.Length) -> Int {
+        let chosen: Int?
+        switch length {
+        case .micro: chosen = resumeRewindMicroSeconds
+        case .short: chosen = resumeRewindShortSeconds
+        case .long: chosen = resumeRewindLongSeconds
+        }
+        return chosen ?? PlaybackResumeRewind.embedded.defaultSeconds(length)
     }
+
+    func setResumeRewindSeconds(_ seconds: Int, for length: PlaybackResumeRewind.Length) {
+        switch length {
+        case .micro: resumeRewindMicroSeconds = seconds
+        case .short: resumeRewindShortSeconds = seconds
+        case .long: resumeRewindLongSeconds = seconds
+        }
+    }
+
+    /// Per-book resume rewinds (RESUME-REWIND-PER-BOOK), stored with the app-wide settings.
+    var bookResumeRewinds: BookResumeRewindOverrides { BookResumeRewindOverrides(defaults: defaults) }
 
     @Published var playbackBackwardSeconds: Double = 15 {
         didSet {

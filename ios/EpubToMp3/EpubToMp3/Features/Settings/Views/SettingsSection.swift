@@ -13,7 +13,7 @@ enum SettingsSection: Int, CaseIterable {
         case .runtime:
             return 1
         case .playback:
-            return 5
+            return 6
         case .reader:
             return 8
         case .storage:
