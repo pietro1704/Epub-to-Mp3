@@ -95,6 +95,7 @@ PlatformSettingsCellTests
 PlaybackAnchorWithoutReaderTests
 PlaybackBindingStoreTests
 PlaybackFailedItemRecoveryTests
+PlaybackResumeRewindTests
 PlaybackTransportStateTests
 PlayerOverlayTransitionTests
 PlayerPlaybackClockTests

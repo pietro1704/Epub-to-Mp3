@@ -121,7 +121,8 @@ final class ReaderSettingsScreenController: UITableViewController {
             if isPDF { return 2 }
             return settings.readerLayout == .paginated ? 6 : 4
         case .audioTracking:
-            return 1
+            // With a book open, its own resume rewinds follow (RESUME-REWIND-PER-BOOK).
+            return 1 + bookRewindLengths.count
         }
     }
 
@@ -170,6 +171,13 @@ override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexP
         cell.accessibilityIdentifier = "reader.settings.fontFamily"
         content.text = L10n.string("readerSettings.family")
         content.secondaryText = ReaderFontCatalog.title(for: settings.selectedReaderFontFamily)
+        cell.accessoryType = .disclosureIndicator
+    case .audioTracking where indexPath.row > 0:
+        let length = bookRewindLengths[indexPath.row - 1]
+        content.text = L10n.string(length.titleKey)
+        content.secondaryText = settings.bookResumeRewindLabel(length)
+        content.image = UIImage(systemName: length.symbol)
+        cell.accessibilityIdentifier = "reader.settings.resumeRewind." + length.rawValue
         cell.accessoryType = .disclosureIndicator
     case .audioTracking:
         content.text = L10n.string("readerSettings.audioTracking")
@@ -237,10 +245,24 @@ override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexP
             handleFontSelection(row: indexPath.row)
         case .layout:
             handleLayoutSelection(row: indexPath.row)
+        case .audioTracking where indexPath.row > 0:
+            let length = bookRewindLengths[indexPath.row - 1]
+            let options = settings.bookResumeRewindOptions(length)
+            guard !options.isEmpty else { return }
+            SettingsChoicePresentation.present(controller: self, title: L10n.string(length.titleKey), options: options,
+                                               currentValue: settings.bookResumeRewindSeconds(length)) { [weak self] value in
+                self?.settings.setBookResumeRewindSeconds(value, for: length)
+                self?.refresh()
+            }
         case .audioTracking:
             settings.readerAudioTrackingEnabled.toggle()
             refresh()
         }
+    }
+
+    /// The open book's resume rewind rows; none without a book.
+    private var bookRewindLengths: [PlaybackResumeRewind.Length] {
+        settings.isInBookScope ? PlaybackResumeRewind.Length.allCases : []
     }
 
     private func layoutCellContent(_ content: inout UIListContentConfiguration, row: Int) {

@@ -126,6 +126,9 @@ extension MacAppKitRootControllerTests {
         defaults.set(suiteName, forKey: readerKey)
         defaults.set(suiteName, forKey: playbackKey)
         defaults.set(0.0, forKey: ratioKey)
+        // Pause then Play here is a micro pause, which rewinds 2 s by default (RESUME-REWIND-PER-BOOK). This test
+        // checks the exact time with that rewind Off; PlaybackResumeRewindTests covers the rewind itself.
+        defaults.set(0, forKey: PlaybackResumeRewind.microRewindKey)
         // An open reader always publishes its chapter. Without it no playback anchor is kept, and
         // this test only passed where an earlier run had left the key in the shared defaults.
         defaults.set(0, forKey: ReaderLocation.Key.readerChapter)

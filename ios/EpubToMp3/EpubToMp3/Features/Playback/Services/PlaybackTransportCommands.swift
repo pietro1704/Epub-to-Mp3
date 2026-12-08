@@ -176,7 +176,8 @@ final class PlaybackTransportCommands {
         guard !isPlaying, player != nil, !isUsingSpeechFallback, pendingSeek.chapter == nil,
               let snapshot else { return }
         let rewind = resumePersistence.rewindOnResume(jobId: snapshot.jobId, chapterIndex: currentChapterIndex,
-                                                      positionSeconds: positionSeconds)
+                                                      positionSeconds: positionSeconds,
+                                                      bookID: clock.audioOutput.bookID(for: snapshot.jobId))
         guard rewind > 0 else { return }
         log.info("[resume] rewinding \(rewind, privacy: .public)s after a pause")
         seeking.skip(by: -rewind)

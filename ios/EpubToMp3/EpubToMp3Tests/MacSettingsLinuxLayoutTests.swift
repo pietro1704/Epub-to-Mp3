@@ -107,13 +107,14 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
             XCTAssertEqual(forward ? settings.playbackForwardSeconds : settings.playbackBackwardSeconds, 30)
         }
 
-        for (identifier, long) in [("settings.resumeRewindShort", false), ("settings.resumeRewindLong", true)] {
-            let popup = try XCTUnwrap(control(in: controller.view, identifier: identifier) as? NSPopUpButton)
-            XCTAssertEqual(popup.itemTitles, [0, 5, 10, 15, 30, 60].map(PlaybackResumeRewind.label(seconds:)))
-            XCTAssertEqual(popup.titleOfSelectedItem, PlaybackResumeRewind.label(seconds: long ? 30 : 10))
-            popup.selectItem(at: 5)
+        for (length, choices, selected) in [(PlaybackResumeRewind.Length.micro, [0, 1, 2, 3, 5], 2),
+                                            (.short, [0, 5, 10, 15, 30, 60], 10), (.long, [0, 5, 10, 15, 30, 60], 30)] {
+            let popup = try XCTUnwrap(control(in: controller.view, identifier: length.titleKey) as? NSPopUpButton)
+            XCTAssertEqual(popup.itemTitles, choices.map(PlaybackResumeRewind.label(seconds:)))
+            XCTAssertEqual(popup.titleOfSelectedItem, PlaybackResumeRewind.label(seconds: selected))
+            popup.selectItem(at: choices.count - 1)
             _ = popup.target?.perform(popup.action, with: popup)
-            XCTAssertEqual(long ? settings.resumeRewindLongSeconds : settings.resumeRewindShortSeconds, 60)
+            XCTAssertEqual(settings.resumeRewindSeconds(length), choices.last)
         }
 
         let remote = try XCTUnwrap(control(in: controller.view, identifier: "settings.remoteButtons") as? NSSegmentedControl)

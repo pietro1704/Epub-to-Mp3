@@ -122,7 +122,7 @@ final class MacReaderSettingsPresentation: NSObject {
         columns.target = self
         columns.action = #selector(columnsChanged(_:))
 
-        let stack = TopAnchoredStackView(views: scopeViews() + [label("reader.font"), font, sizeControl, label("reader.theme"), theme, label("reader.layout"), layout] + pageTurnControls + [pageNumbers, label("readerSettings.alignment"), alignment, label("readerSettings.lineSpacing"), lineSpacing, label("reader.margins"), margin, label("reader.kerning"), kerning, label("reader.columns"), columns])
+        let stack = TopAnchoredStackView(views: scopeViews() + [label("reader.font"), font, sizeControl, label("reader.theme"), theme, label("reader.layout"), layout] + pageTurnControls + [pageNumbers, label("readerSettings.alignment"), alignment, label("readerSettings.lineSpacing"), lineSpacing, label("reader.margins"), margin, label("reader.kerning"), kerning, label("reader.columns"), columns] + bookResumeRewindViews())
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
@@ -141,6 +141,32 @@ final class MacReaderSettingsPresentation: NSObject {
         settingsPopover.contentViewController = controller
         settingsPopover.contentSize = NSSize(width: 260, height: 420)
         settingsPopover.behavior = .transient
+    }
+
+    /// The open book's own resume rewinds, each with "Use default" first (RESUME-REWIND-PER-BOOK).
+    private func bookResumeRewindViews() -> [NSView] {
+        guard settings.isInBookScope else { return [] }
+        return PlaybackResumeRewind.Length.allCases.flatMap { length -> [NSView] in
+            let options = settings.bookResumeRewindOptions(length)
+            guard !options.isEmpty else { return [] }
+            let popup = NSPopUpButton()
+            popup.addItems(withTitles: options.map(\.0))
+            popup.selectItem(at: options.firstIndex { $0.1 == settings.bookResumeRewindSeconds(length) } ?? 0)
+            popup.tag = PlaybackResumeRewind.Length.allCases.firstIndex(of: length) ?? 0
+            popup.setAccessibilityLabel(L10n.string(length.titleKey))
+            popup.setAccessibilityIdentifier("readerSettings.resumeRewind." + length.rawValue)
+            popup.target = self
+            popup.action = #selector(bookResumeRewindChanged(_:))
+            return [label(length.titleKey), popup]
+        }
+    }
+
+    @objc private func bookResumeRewindChanged(_ sender: NSPopUpButton) {
+        let lengths = PlaybackResumeRewind.Length.allCases
+        guard lengths.indices.contains(sender.tag) else { return }
+        let options = settings.bookResumeRewindOptions(lengths[sender.tag])
+        guard options.indices.contains(sender.indexOfSelectedItem) else { return }
+        settings.setBookResumeRewindSeconds(options[sender.indexOfSelectedItem].1, for: lengths[sender.tag])
     }
 
     private func label(_ key: String) -> NSTextField {

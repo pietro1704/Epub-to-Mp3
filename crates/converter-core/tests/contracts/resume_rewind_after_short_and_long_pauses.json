@@ -8,18 +8,32 @@
       { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 12 },
       { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 0 },
       { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "longRewindSeconds": 60, "alreadyRewoundSeconds": 15 },
-      { "nowMs": 87400000, "positionSeconds": 120 }
+      { "nowMs": 87400000, "positionSeconds": 120 },
+      { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120, "microRewindSeconds": 0 },
+      { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120, "microRewindSeconds": 0, "bookMicroRewindSeconds": 5 },
+      { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120, "movedAfterPause": true },
+      { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120, "alreadyRewoundSeconds": 15 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 15, "bookShortRewindSeconds": 60 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 15, "bookShortRewindSeconds": 7 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "longRewindSeconds": 60, "bookLongRewindSeconds": 0 }
     ]
   },
   "expected": {
     "rewinds": [
-      { "pause": "none", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "micro", "rewindSeconds": 2.0, "positionSeconds": 118.0 },
       { "pause": "short", "rewindSeconds": 10.0, "positionSeconds": 110.0 },
       { "pause": "long", "rewindSeconds": 30.0, "positionSeconds": 90.0 },
       { "pause": "long", "rewindSeconds": 12.0, "positionSeconds": 0.0 },
       { "pause": "short", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
       { "pause": "long", "rewindSeconds": 45.0, "positionSeconds": 75.0 },
-      { "pause": "none", "rewindSeconds": 0.0, "positionSeconds": 120.0 }
+      { "pause": "none", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "micro", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "micro", "rewindSeconds": 5.0, "positionSeconds": 115.0 },
+      { "pause": "micro", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "micro", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "short", "rewindSeconds": 60.0, "positionSeconds": 60.0 },
+      { "pause": "short", "rewindSeconds": 15.0, "positionSeconds": 105.0 },
+      { "pause": "long", "rewindSeconds": 0.0, "positionSeconds": 120.0 }
     ]
   }
 }

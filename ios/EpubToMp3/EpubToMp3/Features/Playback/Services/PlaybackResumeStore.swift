@@ -10,7 +10,7 @@ final class PlaybackResumeStore {
     private var lastResumePersist: Date = .distantPast
     private let rewind: PlaybackResumeRewind.Rewind
     /// A position saved while playing resumes this many seconds earlier.
-    nonisolated static let playingRewindSeconds: TimeInterval = 15
+    nonisolated static let playingRewindSeconds: TimeInterval = ResumeMarker.playingRewindSeconds
 
     init(store: ResumeStore, location: ReaderLocation,
          rewind: @escaping PlaybackResumeRewind.Rewind = PlaybackResumeRewind.embeddedRewind) {
@@ -20,14 +20,16 @@ final class PlaybackResumeStore {
     }
 
     /// Seconds a resume steps back inside this chapter after a pause (RESUME-REWIND-AFTER-PAUSE): converter-core
-    /// decides from when the book was last heard and the user's settings. A marker saved while playing already
-    /// resumes `playingRewindSeconds` earlier, which counts toward the rewind.
-    func rewindOnResume(jobId: String, chapterIndex: Int, positionSeconds: TimeInterval, now: Date = Date())
-        -> TimeInterval {
+    /// decides from when the book was last heard, the book's own choices (`bookID`) and the app-wide settings.
+    /// What the saved position already stepped back counts toward the rewind; a position other than the saved one
+    /// is the listener moving while paused.
+    func rewindOnResume(jobId: String, chapterIndex: Int, positionSeconds: TimeInterval, bookID: String? = nil,
+                        now: Date = Date()) -> TimeInterval {
         guard let marker = resumeStore.marker(jobId: jobId, chapterIndex: chapterIndex) else { return 0 }
+        let moved = marker.movedAfterPause || abs(positionSeconds - marker.positionSeconds) > 1
         return PlaybackResumeRewind.seconds(
             pausedAt: marker.heardAt, now: now, positionSeconds: positionSeconds,
-            alreadyRewoundSeconds: marker.wasPlaying ? Self.playingRewindSeconds : 0,
+            alreadyRewoundSeconds: moved ? 0 : marker.rewoundSeconds, movedAfterPause: moved, bookID: bookID,
             defaults: resumeStore.backingDefaults ?? .standard, call: rewind)
     }
 
@@ -55,6 +57,7 @@ final class PlaybackResumeStore {
             position: resumePosition,
             wasPlaying: isPlaying,
             heard: heard,
+            rewoundSeconds: max(0, positionSeconds) - resumePosition,
             now: now
         )
         location.playingChapter = sourceChapterIndex

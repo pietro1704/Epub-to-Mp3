@@ -16,19 +16,30 @@ struct ResumeMarker: Codable, Equatable {
     /// When this book was last heard: a playing save or the pause that ended playback. Saves while paused
     /// (backgrounding, closing the reader, a seek) keep it, so it is the pause time the resume rewind measures.
     let heardAt: Date
+    /// How far `positionSeconds` already stepped back from where the book was heard (a position saved while
+    /// playing resumes `playingRewindSeconds` earlier). Paused saves at the same place keep it, so the resume
+    /// rewind after a relaunch only adds the rest (RESUME-REWIND-PER-BOOK).
+    let rewoundSeconds: Double
+    /// True once the listener picked another place while the book was paused: a micro pause then plays from it.
+    let movedAfterPause: Bool
+
+    /// A position saved while playing resumes this many seconds earlier.
+    static let playingRewindSeconds: Double = 15
 
     init(jobId: String, chapterIndex: Int, positionSeconds: Double, wasPlaying: Bool = false, updatedAt: Date,
-         heardAt: Date? = nil) {
+         heardAt: Date? = nil, rewoundSeconds: Double? = nil, movedAfterPause: Bool = false) {
         self.jobId = jobId
         self.chapterIndex = chapterIndex
         self.positionSeconds = positionSeconds
         self.wasPlaying = wasPlaying
         self.updatedAt = updatedAt
         self.heardAt = heardAt ?? updatedAt
+        self.rewoundSeconds = rewoundSeconds ?? (wasPlaying ? Self.playingRewindSeconds : 0)
+        self.movedAfterPause = movedAfterPause
     }
 
     enum CodingKeys: String, CodingKey {
-        case jobId, chapterIndex, positionSeconds, wasPlaying, updatedAt, heardAt
+        case jobId, chapterIndex, positionSeconds, wasPlaying, updatedAt, heardAt, rewoundSeconds, movedAfterPause
     }
 
     init(from decoder: Decoder) throws {
@@ -39,6 +50,9 @@ struct ResumeMarker: Codable, Equatable {
         self.wasPlaying = try c.decodeIfPresent(Bool.self, forKey: .wasPlaying) ?? false
         self.updatedAt = try c.decode(Date.self, forKey: .updatedAt)
         self.heardAt = try c.decodeIfPresent(Date.self, forKey: .heardAt) ?? updatedAt
+        self.rewoundSeconds = try c.decodeIfPresent(Double.self, forKey: .rewoundSeconds)
+            ?? (wasPlaying ? Self.playingRewindSeconds : 0)
+        self.movedAfterPause = try c.decodeIfPresent(Bool.self, forKey: .movedAfterPause) ?? false
     }
 }
 
@@ -111,16 +125,36 @@ final class ResumeStore {
         position: TimeInterval,
         wasPlaying: Bool = false,
         heard: Bool = false,
+        rewoundSeconds: Double? = nil,
         now: Date = Date()
     ) {
         let key = Self.key(jobId: jobId, chapterIndex: chapterIndex)
+        let previous = cache[key]
+        let stored = max(0, position)
+        // A paused save at the same place (backgrounding, closing the reader, a relaunch) keeps what the last
+        // heard save stepped back; a paused save elsewhere is the listener moving while paused.
+        let samePlace = previous.map { abs($0.positionSeconds - stored) < 0.5 } ?? false
+        let rewound: Double
+        let moved: Bool
+        if wasPlaying || heard {
+            rewound = rewoundSeconds ?? (wasPlaying ? ResumeMarker.playingRewindSeconds : 0)
+            moved = false
+        } else if let previous, samePlace {
+            rewound = previous.rewoundSeconds
+            moved = previous.movedAfterPause
+        } else {
+            rewound = rewoundSeconds ?? 0
+            moved = previous != nil
+        }
         let marker = ResumeMarker(
             jobId: jobId,
             chapterIndex: chapterIndex,
-            positionSeconds: max(0, position),
+            positionSeconds: stored,
             wasPlaying: wasPlaying,
             updatedAt: now,
-            heardAt: wasPlaying || heard ? now : cache[key]?.heardAt ?? now
+            heardAt: wasPlaying || heard ? now : previous?.heardAt ?? now,
+            rewoundSeconds: rewound,
+            movedAfterPause: moved
         )
         cache[key] = marker
         flush()

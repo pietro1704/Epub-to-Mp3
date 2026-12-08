@@ -137,7 +137,8 @@ final class PlaybackChapterExecution {
             // RESUME-REWIND-AFTER-PAUSE: playing a paused book straight from its marker (no paused queue for
             // `resume()` to rewind) steps back too. Moving on to a chapter while listening is not a resume.
             let rewind = startsPlaying && !wasPlaying ? resumePersistence.rewindOnResume(
-                jobId: snapshot.jobId, chapterIndex: currentChapterIndex, positionSeconds: marker.positionSeconds) : 0
+                jobId: snapshot.jobId, chapterIndex: currentChapterIndex, positionSeconds: marker.positionSeconds,
+                bookID: clock.audioOutput.bookID(for: snapshot.jobId)) : 0
             queue.seek(to: CMTime(seconds: marker.positionSeconds - rewind, preferredTimescale: 600))
         }
 

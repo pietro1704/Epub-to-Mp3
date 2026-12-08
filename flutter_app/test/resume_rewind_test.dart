@@ -125,9 +125,9 @@ void main() {
       ).seconds('book', position, shortSeconds: short, longSeconds: long);
     }
 
-    test('under 5 minutes resumes exactly where it stopped', () async {
-      expect(await rewindAfter(const Duration(minutes: 4)), 0);
-      expect(await rewindAfter(null), 0);
+    test('under 5 minutes a micro pause steps back 2 s', () async {
+      expect(await rewindAfter(null), 0, reason: 'never heard: no pause');
+      expect(await rewindAfter(const Duration(minutes: 4)), 2);
     });
 
     test(
