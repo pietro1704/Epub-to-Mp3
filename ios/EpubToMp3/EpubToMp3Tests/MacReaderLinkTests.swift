@@ -145,6 +145,39 @@ final class MacReaderLinkTests: XCTestCase {
         XCTAssertEqual(harness.document.selectedChapter, 0)
     }
 
+    /// FOOTNOTE-SHEET-FIT-CONTENT: the reader is already at a same-chapter reference, so its note
+    /// offers no jump; a note elsewhere in the book keeps "Go to position".
+    @MainActor
+    func testSameChapterNoteHasNoJumpButANoteElsewhereKeepsIt() throws {
+        for (link, offersJump) in [("b.xhtml#target", false), ("#target", false), ("b.xhtml#target", true)] {
+            let harness = try linkHarness()
+            let window = hostingWindow(harness)
+            harness.showChapter(offersJump ? 0 : 1)
+            let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: link))
+            XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "1"))
+            let sheet = try XCTUnwrap(window.attachedSheet, link)
+            XCTAssertEqual(buttonTitles(in: sheet.contentView).contains(L10n.string("reader.link.goToPosition")),
+                           offersJump, link)
+            window.endSheet(sheet)
+        }
+    }
+
+    @MainActor
+    func testNoteAccessoryFitsShortTextAndCapsLongTextAtSixtyPercent() {
+        let short = MacReaderNoteAccessory.makeScrollView(text: "One line.", containerHeight: 800)
+        let long = MacReaderNoteAccessory.makeScrollView(text: String(repeating: "A long note sentence. ", count: 400),
+                                                         containerHeight: 800)
+        XCTAssertLessThan(short.frame.height, 800 * 0.2)
+        XCTAssertEqual(long.frame.height, 480)
+        XCTAssertTrue(long.hasVerticalScroller)
+    }
+
+    @MainActor
+    private func buttonTitles(in view: NSView?) -> [String] {
+        guard let view else { return [] }
+        return ((view as? NSButton).map { [$0.title] } ?? []) + view.subviews.flatMap { buttonTitles(in: $0) }
+    }
+
     @MainActor
     private func hostingWindow(_ harness: NativeReaderTestHarness) -> NSWindow {
         let frame = harness.controller.view.frame
