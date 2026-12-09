@@ -4,6 +4,7 @@ import Foundation
 /// The Rust parser decides (`Chapter.noteLinks`); the client only reads the flag.
 enum ReaderNoteTarget {
     static func isNote(url: URL, in chapter: EbookFulltext.Chapter) -> Bool {
-        false
+        guard let href = ReaderLinkResolver.href(for: url) else { return false }
+        return chapter.noteLinks?.contains(href) ?? false
     }
 }

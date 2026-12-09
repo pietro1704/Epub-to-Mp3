@@ -23,6 +23,9 @@ pub struct SourceChapter {
     pub anchors: Vec<ChapterAnchor>,
     /// Plain-text footnote bodies linked from this chapter, as the iPhone reader lists them.
     pub footnotes: Vec<ReaderFootnote>,
+    /// Hrefs of this chapter's links that lead to a note, not a plain cross-reference.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub note_links: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

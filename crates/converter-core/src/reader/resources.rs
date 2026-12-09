@@ -140,6 +140,7 @@ pub(super) fn inspect(bytes: &[u8]) -> Result<ReaderBook> {
             html,
             css: stylesheet,
             anchors,
+            note_links: chapter.note_links,
             footnotes: chapter
                 .footnotes
                 .into_iter()

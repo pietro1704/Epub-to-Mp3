@@ -27,6 +27,6 @@ enum ReaderNoteSheetSizing {
     /// A note opened from the chapter it lives in needs no jump; a note elsewhere (endnotes)
     /// and any same-chapter cross-reference that is not a note keep "Go to position".
     static func showsJump(originChapter: Int, targetChapter: Int, targetIsNote: Bool) -> Bool {
-        originChapter != targetChapter
+        originChapter != targetChapter || !targetIsNote
     }
 }

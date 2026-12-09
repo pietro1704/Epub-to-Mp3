@@ -13,10 +13,20 @@ bool noteShowsJump({
   required int originPosition,
   required int targetPosition,
   required bool targetIsNote,
-}) => originPosition != targetPosition;
+}) => originPosition != targetPosition || !targetIsNote;
 
 /// Whether [href] (as tapped in [origin]) leads to a note, as decided by the Rust parser.
-bool linkLeadsToNote(FulltextChapter origin, String? href) => false;
+bool linkLeadsToNote(FulltextChapter origin, String? href) {
+  final links = origin.noteLinks;
+  if (links == null || href == null) return false;
+  var key = href.trim();
+  try {
+    key = Uri.decodeFull(key);
+  } on ArgumentError {
+    // Keep the raw text: a malformed escape can still equal a stored href.
+  }
+  return links.contains(key);
+}
 
 const int _chapterPreviewRunes = 400;
 const int _notePreviewRunes = 6000;

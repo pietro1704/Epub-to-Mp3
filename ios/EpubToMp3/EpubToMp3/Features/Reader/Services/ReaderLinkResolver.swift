@@ -75,7 +75,7 @@ enum ReaderLinkResolver {
 
     /// The link as the book wrote it (`path#id`, percent-decoded), the key of `Chapter.noteLinks`.
     static func href(for url: URL) -> String? {
-        rawTarget(from: url)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        rawTarget(from: url).map { ($0.removingPercentEncoding ?? $0).trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     private static func rawTarget(from url: URL) -> String? {

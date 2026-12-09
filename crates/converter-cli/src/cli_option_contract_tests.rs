@@ -203,6 +203,7 @@ fn book(chapters: &[(&str, &str)]) -> EmbeddedBookMetadata {
                 level: 1,
                 footnotes: Vec::new(),
                 anchors: Vec::new(),
+                note_links: Vec::new(),
             })
             .collect(),
         toc: Vec::new(),

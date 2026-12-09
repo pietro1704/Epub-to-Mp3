@@ -116,6 +116,8 @@ pub struct EmbeddedChapterMetadata {
     pub level: u32,
     /// Plain-text footnote bodies linked from this chapter; empty when none.
     pub footnotes: Vec<crate::epub::Footnote>,
+    /// Hrefs of this chapter's links that lead to a note; empty when none.
+    pub note_links: Vec<String>,
     /// TOC fragment ids with their scalar offset inside `text`; empty when none.
     pub anchors: Vec<(String, usize)>,
 }
@@ -419,6 +421,7 @@ fn metadata_from_book(book: &Book) -> EmbeddedBookMetadata {
                 text: chapter.text.clone(),
                 level: chapter.level,
                 footnotes: chapter.footnotes.clone(),
+                note_links: chapter.note_links.clone(),
                 anchors: chapter.anchors.clone(),
             })
             .collect(),

@@ -151,6 +151,9 @@ fn chapter_metadata_json(
             .map(|note| json!({ "number": note.number, "text": note.text }))
             .collect();
     }
+    if !chapter.note_links.is_empty() {
+        value["noteLinks"] = chapter.note_links.clone().into();
+    }
     if !chapter.anchors.is_empty() {
         value["anchors"] = chapter
             .anchors
