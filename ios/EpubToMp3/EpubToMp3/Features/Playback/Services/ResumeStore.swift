@@ -22,12 +22,18 @@ struct ResumeMarker: Codable, Equatable {
     let rewoundSeconds: Double
     /// True once the listener picked another place while the book was paused: a micro pause then plays from it.
     let movedAfterPause: Bool
+    /// Where the heard audio starts in the chapter text, in Unicode scalars (0 for a whole chapter). Kept by the
+    /// per-book marker, which a relaunch maps onto the rebuilt queue (RESUME-EXACT-POSITION-ON-REOPEN).
+    let audioTextOffset: Int
+    /// True when `positionSeconds` is an estimate: a streamed listening that started inside the chapter.
+    let estimatedTime: Bool
 
     /// A position saved while playing resumes this many seconds earlier.
     static let playingRewindSeconds: Double = 15
 
     init(jobId: String, chapterIndex: Int, positionSeconds: Double, wasPlaying: Bool = false, updatedAt: Date,
-         heardAt: Date? = nil, rewoundSeconds: Double? = nil, movedAfterPause: Bool = false) {
+         heardAt: Date? = nil, rewoundSeconds: Double? = nil, movedAfterPause: Bool = false,
+         audioTextOffset: Int = 0, estimatedTime: Bool = false) {
         self.jobId = jobId
         self.chapterIndex = chapterIndex
         self.positionSeconds = positionSeconds
@@ -36,10 +42,13 @@ struct ResumeMarker: Codable, Equatable {
         self.heardAt = heardAt ?? updatedAt
         self.rewoundSeconds = rewoundSeconds ?? (wasPlaying ? Self.playingRewindSeconds : 0)
         self.movedAfterPause = movedAfterPause
+        self.audioTextOffset = audioTextOffset
+        self.estimatedTime = estimatedTime
     }
 
     enum CodingKeys: String, CodingKey {
         case jobId, chapterIndex, positionSeconds, wasPlaying, updatedAt, heardAt, rewoundSeconds, movedAfterPause
+        case audioTextOffset, estimatedTime
     }
 
     init(from decoder: Decoder) throws {
@@ -53,6 +62,8 @@ struct ResumeMarker: Codable, Equatable {
         self.rewoundSeconds = try c.decodeIfPresent(Double.self, forKey: .rewoundSeconds)
             ?? (wasPlaying ? Self.playingRewindSeconds : 0)
         self.movedAfterPause = try c.decodeIfPresent(Bool.self, forKey: .movedAfterPause) ?? false
+        self.audioTextOffset = try c.decodeIfPresent(Int.self, forKey: .audioTextOffset) ?? 0
+        self.estimatedTime = try c.decodeIfPresent(Bool.self, forKey: .estimatedTime) ?? false
     }
 }
 
@@ -115,8 +126,24 @@ final class ResumeStore {
         "\(jobId)#\(chapterIndex)"
     }
 
+    /// The job id under which a book keeps where it was last heard, by the book's own chapter number. The job
+    /// that played and the queue a relaunch rebuilds differ, and so do the positions of a chapter in them.
+    static func bookJobId(_ bookID: String) -> String { "book:\(bookID)" }
+
     func marker(jobId: String, chapterIndex: Int) -> ResumeMarker? {
         cache[Self.key(jobId: jobId, chapterIndex: chapterIndex)]
+    }
+
+    /// Makes `positionSeconds` of `marker`'s chapter the place `jobId` opens `chapterIndex` at, keeping when and
+    /// how it was heard. A time other than the marker's own has not stepped back yet.
+    func adopt(_ marker: ResumeMarker, jobId: String, chapterIndex: Int, positionSeconds: Double) {
+        let sameTime = abs(positionSeconds - marker.positionSeconds) < 0.001
+        cache[Self.key(jobId: jobId, chapterIndex: chapterIndex)] = ResumeMarker(
+            jobId: jobId, chapterIndex: chapterIndex, positionSeconds: positionSeconds,
+            wasPlaying: marker.wasPlaying, updatedAt: marker.updatedAt, heardAt: marker.heardAt,
+            rewoundSeconds: sameTime ? marker.rewoundSeconds : 0, movedAfterPause: marker.movedAfterPause,
+            audioTextOffset: marker.audioTextOffset, estimatedTime: marker.estimatedTime)
+        flush()
     }
 
     func save(
@@ -126,6 +153,8 @@ final class ResumeStore {
         wasPlaying: Bool = false,
         heard: Bool = false,
         rewoundSeconds: Double? = nil,
+        audioTextOffset: Int = 0,
+        estimatedTime: Bool = false,
         now: Date = Date()
     ) {
         let key = Self.key(jobId: jobId, chapterIndex: chapterIndex)
@@ -154,7 +183,9 @@ final class ResumeStore {
             updatedAt: now,
             heardAt: wasPlaying || heard ? now : previous?.heardAt ?? now,
             rewoundSeconds: rewound,
-            movedAfterPause: moved
+            movedAfterPause: moved,
+            audioTextOffset: audioTextOffset,
+            estimatedTime: estimatedTime
         )
         cache[key] = marker
         flush()

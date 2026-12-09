@@ -33,6 +33,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
+    private var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -138,6 +139,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         resumeRewind = symbol("converter_playback_resume_rewind_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        resumeRestoreTarget = symbol("converter_playback_resume_restore_target_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         resumeRewindOptions = symbol("converter_playback_resume_rewind_options_json_v1",
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",
@@ -510,6 +513,11 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
     /// The rewind when a book resumes after a pause, as the JSON of `converter_playback_resume_rewind_json_v1`.
     func playbackResumeRewindJSON(request: Data) throws -> Data { try callJSON(resumeRewind, request: request) }
+
+    /// Where a rebuilt queue opens after a relaunch, as the JSON of `converter_playback_resume_restore_target_json_v1`.
+    func playbackResumeRestoreTargetJSON(request: Data) throws -> Data {
+        try callJSON(resumeRestoreTarget, request: request)
+    }
 
     /// Whether a reading position may be written, as the JSON of `converter_reading_position_decide_save_json_v1`.
     func readingPositionDecideSaveJSON(request: Data) throws -> Data { try callJSON(readingPositionDecideSave, request: request) }

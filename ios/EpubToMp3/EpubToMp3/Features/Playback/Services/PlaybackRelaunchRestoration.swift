@@ -49,12 +49,33 @@ enum PlaybackRelaunchRestoration {
                   currentBookID(location: location) == bookID, let snapshot else { return }
             let readerChapter = location.readingBookID == bookID ? location.readerChapter : nil
             let playingChapter = location.playingBookID == bookID ? location.playingChapter : nil
-            let chapterIndex = playingChapter ?? readerChapter ?? 0
-            player.play(
-                snapshot: snapshot,
-                startingAt: AudioPlayer.restoredPlayableChapterOffset(
-                    snapshot: snapshot, persistedEpubChapterIndex: chapterIndex),
-                restoreAutoplay: false)
+            let resume = player.services.resume
+            let marker = playingChapter.flatMap { resume.bookMarker(bookID: bookID, chapterIndex: $0) }
+            // A chapter saved before places were kept per book has no time of its own: the queue's marker decides.
+            let saved = playingChapter.map { chapter in
+                PlaybackResumeTarget.Saved(
+                    chapterIndex: chapter, positionSeconds: marker?.positionSeconds ?? 0,
+                    textOffset: marker?.audioTextOffset ?? 0, estimated: marker?.estimatedTime ?? true)
+            }
+            // converter-core maps the saved place onto the audio found on disk and never lets another chapter
+            // stand in for the one that was heard (RESUME-EXACT-POSITION-ON-REOPEN). Without that chapter's audio
+            // nothing is loaded: Play then starts the listening from the reader's page, as for a book with no audio.
+            guard let target = PlaybackResumeTarget.target(
+                saved: saved, readerChapterIndex: readerChapter,
+                queue: snapshot.playableChapters.map {
+                    PlaybackResumeTarget.Queued(chapterIndex: $0.index, textOffset: $0.textOffset ?? 0)
+                }) else { return }
+            // The book's own marker is the newest place: the rebuilt queue opens at the time converter-core chose,
+            // not at one its job kept from an earlier listening.
+            if let marker {
+                resume.adopt(marker, jobId: snapshot.jobId, chapterIndex: target.queueIndex,
+                             positionSeconds: target.positionSeconds)
+            }
+            if marker != nil, !target.exact {
+                NSLog("Playback restore: chapter queue position %ld opens at an approximate time (%.1f s)",
+                      target.queueIndex, target.positionSeconds)
+            }
+            player.play(snapshot: snapshot, startingAt: target.queueIndex, restoreAutoplay: false)
             onRestored()
         }
     }

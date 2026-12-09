@@ -9,6 +9,8 @@ final class PlaybackResumeStore {
     private let resumeStore: ResumeStore
     private var lastResumePersist: Date = .distantPast
     private let rewind: PlaybackResumeRewind.Rewind
+    /// The queue position a newly built queue is still seeking to its saved time.
+    private var seekingToSavedTime: (jobId: String, chapterIndex: Int)?
     /// A position saved while playing resumes this many seconds earlier.
     nonisolated static let playingRewindSeconds: TimeInterval = ResumeMarker.playingRewindSeconds
 
@@ -38,12 +40,34 @@ final class PlaybackResumeStore {
         resumeStore.save(jobId: marker.jobId, chapterIndex: marker.chapterIndex, position: marker.positionSeconds)
     }
 
+    /// Where `bookID` was last heard in its chapter `chapterIndex`, whichever job played it.
+    func bookMarker(bookID: String, chapterIndex: Int) -> ResumeMarker? {
+        resumeStore.marker(jobId: ResumeStore.bookJobId(bookID), chapterIndex: chapterIndex)
+    }
+
+    /// Makes `positionSeconds` of the book's `marker` the place the queue of `jobId` opens `chapterIndex` at.
+    func adopt(_ marker: ResumeMarker, jobId: String, chapterIndex: Int, positionSeconds: TimeInterval) {
+        resumeStore.adopt(marker, jobId: jobId, chapterIndex: chapterIndex, positionSeconds: positionSeconds)
+    }
+
+    /// A queue was just built at 0 s and seeks to the saved time of `chapterIndex`. Until a save sees that time,
+    /// a paused save near 0 s (the app sent to the background right after it opened) is the queue's own start,
+    /// not the listener's place, and must not replace the saved one (RESUME-EXACT-POSITION-ON-REOPEN).
+    func queueSeeksToSavedTime(jobId: String, chapterIndex: Int) {
+        seekingToSavedTime = (jobId, chapterIndex)
+    }
 
     func persist(snapshot: JobSnapshot?, chapterIndex: Int, sourceChapterIndex: Int?,
-                 positionSeconds: TimeInterval, isPlaying: Bool, heard: Bool = false, force: Bool) {
+                 positionSeconds: TimeInterval, isPlaying: Bool, heard: Bool = false,
+                 audioTextOffset: Int = 0, estimatedTime: Bool = false, force: Bool) {
         // Queue offsets remain internal resume-marker keys. The app shell and
         // reader restore only source chapter identities, never an unresolved 0.
         guard let snapshot, let sourceChapterIndex, sourceChapterIndex >= 0 else { return }
+        if let seek = seekingToSavedTime {
+            if seek.jobId == snapshot.jobId, seek.chapterIndex == chapterIndex, !isPlaying, !heard,
+               positionSeconds < 1 { return }
+            seekingToSavedTime = nil
+        }
         let now = Date()
         if !force, now.timeIntervalSince(lastResumePersist) < 5 { return }
         lastResumePersist = now
@@ -60,7 +84,31 @@ final class PlaybackResumeStore {
             rewoundSeconds: max(0, positionSeconds) - resumePosition,
             now: now
         )
+        // The same place by the book's own chapter number: a relaunch rebuilds the queue as another job.
+        if let bookID = location.playingBookID {
+            resumeStore.save(
+                jobId: ResumeStore.bookJobId(bookID),
+                chapterIndex: sourceChapterIndex,
+                position: resumePosition,
+                wasPlaying: isPlaying,
+                heard: heard,
+                rewoundSeconds: max(0, positionSeconds) - resumePosition,
+                audioTextOffset: audioTextOffset,
+                estimatedTime: estimatedTime,
+                now: now
+            )
+        }
         location.playingChapter = sourceChapterIndex
+    }
+
+    /// Where the audio being heard starts in its chapter text, and whether its clock is an estimate: a streamed
+    /// listening counts time on the whole chapter, which is measured only when it started at the chapter's top.
+    static func audioOrigin(snapshot: JobSnapshot?, playbackChapters: [JobSnapshot.Chapter], queueOffset: Int,
+                            segmentMode: Bool, segmentStartSeconds: TimeInterval) -> (textOffset: Int, estimated: Bool) {
+        if segmentMode { return (0, segmentStartSeconds > 0) }
+        let chapter = PlaybackChapterQueue.chapterValue(snapshot: snapshot, playbackChapters: playbackChapters,
+            currentChapterIndex: queueOffset, isSegmentMode: false)
+        return (chapter?.textOffset ?? 0, false)
     }
 
     static func sourceChapterIndex(snapshot: JobSnapshot?, playbackChapters: [JobSnapshot.Chapter],

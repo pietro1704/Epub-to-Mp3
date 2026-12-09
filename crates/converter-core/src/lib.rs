@@ -62,6 +62,7 @@ pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod platform_tts;
 pub mod playback_clock;
+pub mod playback_resume;
 pub mod pronunciation;
 pub mod reader;
 pub mod reading_position;
