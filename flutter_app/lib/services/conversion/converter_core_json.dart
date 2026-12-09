@@ -98,6 +98,17 @@ class ChunkAnchor {
   }
 }
 
+/// Which chapter text each stretch of an audio file speaks, in playing order.
+class NarrationTimeline {
+  const NarrationTimeline._();
+
+  /// The converter's timeline JSON; null when it is not a usable version 1 timeline.
+  static NarrationTimeline? fromJson(Object? value) => null;
+
+  /// The chapter scalar offset narrated [seconds] into the file.
+  int? sourceOffsetAt(double seconds, {double? fileSeconds}) => null;
+}
+
 /// Shared converter-core readers for MP3 word timing, streamed chunk anchors,
 /// and the placement of PDF pages on the narration.
 class ConverterCoreJson {
@@ -200,6 +211,9 @@ class ConverterCoreJson {
     if (reader == null) return null;
     return ChunkAnchor.fromJson(_readId3Tag(tag, reader));
   }
+
+  /// The narration timeline of a whole leading ID3 tag.
+  NarrationTimeline? narrationTimeline(Uint8List tag) => null;
 
   Object? _readId3Tag(Uint8List tag, _Id3TagDart reader) {
     if (tag.isEmpty) return null;
