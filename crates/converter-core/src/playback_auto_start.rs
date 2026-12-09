@@ -108,7 +108,9 @@ pub fn decide(request: &AutoStartRequest) -> Decision {
     if at_start {
         return skip("never_started");
     }
-    let last = request.last_chapter_index.is_some_and(|last| saved.chapter_index >= last);
+    let last = request
+        .last_chapter_index
+        .is_some_and(|last| saved.chapter_index >= last);
     let at_end = request.saved_chapter_seconds.is_some_and(|length| {
         length > 0.0 && saved.position_seconds >= length - FINISHED_TAIL_SECONDS
     });

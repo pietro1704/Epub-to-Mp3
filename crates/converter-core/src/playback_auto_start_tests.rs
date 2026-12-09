@@ -124,27 +124,45 @@ fn the_start_waits_for_the_restored_seek() {
 fn nothing_else_playing_and_no_deliberate_pause() {
     let cases = [
         (
-            AutoStartRequest { playing: true, ..reopened() },
+            AutoStartRequest {
+                playing: true,
+                ..reopened()
+            },
             "already_playing",
         ),
         (
-            AutoStartRequest { other_audio_playing: true, ..reopened() },
+            AutoStartRequest {
+                other_audio_playing: true,
+                ..reopened()
+            },
             "other_audio_playing",
         ),
         (
-            AutoStartRequest { paused_by_user: true, ..reopened() },
+            AutoStartRequest {
+                paused_by_user: true,
+                ..reopened()
+            },
             "paused_by_user",
         ),
         (
-            AutoStartRequest { cold_open: false, ..reopened() },
+            AutoStartRequest {
+                cold_open: false,
+                ..reopened()
+            },
             "not_cold_open",
         ),
         (
-            AutoStartRequest { foreground: false, ..reopened() },
+            AutoStartRequest {
+                foreground: false,
+                ..reopened()
+            },
             "not_foreground",
         ),
         (
-            AutoStartRequest { target_exact: false, ..reopened() },
+            AutoStartRequest {
+                target_exact: false,
+                ..reopened()
+            },
             "approximate_position",
         ),
     ];
