@@ -37,9 +37,11 @@ no stored error, when there is no valid anchor:
 text: where the chunk starts and how much it speaks. The chunk's duration is its own audio duration;
 the audio callback and chunk events are unchanged. The anchor is a private `PRIV` frame (owner
 `epubtomp3.chunk-anchor`), separate from the word-timing frame, which decoders and players skip.
-Only streamed chunks carry it: cached segments, chapter files and exports do not. A narrated footnote
-has no anchor. Clients without measured words estimate inside the chunk, restarting at each one;
-without an anchor they keep the chapter estimate. An anchor never identifies a spoken word.
+Every narrated segment carries it, streamed or written to the chapter file; a finished chapter file
+has a narration timeline instead (below) and a book export has neither. A narrated footnote has the
+range of the text spoken before it plus `"note":{"number":"1","sourceStart":90,"sourceEnd":120}`:
+clients hold the end of that range while the note is read. Clients without measured words estimate
+inside the chunk, restarting at each one. An anchor never identifies a spoken word.
 
 Additive in version 1, the same frame may carry sentence marks:
 `"marks":[{"sourceOffset":55,"audioStart":2.31}]`. Each entry is where a sentence after the chunk's
@@ -50,6 +52,23 @@ nothing to say, and the reader drops an invalid list while keeping the anchor. M
 from the voice's phoneme durations, so a sentence may be missing: clients estimate between the known
 points. Piper voices without the duration node, other engines and audio cached before this field have
 no marks. They are sentence starts, not word timings.
+
+## Narration timeline
+
+`converter_narration_timeline_json_v1(const uint8_t *tag, size_t len)` takes the whole leading ID3 tag
+of a finished chapter file and returns an owned string (free with `converter_string_free`) or null,
+with no stored error, when the tag says nothing about what the audio speaks:
+`{"version":1,"spans":[{"audioStart":0.0,"duration":3.24,"sourceOffset":42,"sourceLength":17}]}`.
+Each span is one narrated segment, in playback order: the seconds from the start of the file where
+it begins, how long it lasts (the pause after the speech included; absent means to the end of the
+file) and the Unicode scalar range of the chapter text it speaks. Spans never overlap; audio outside
+every span has no known text. A span may carry the anchor's `marks`, with seconds counted from the
+span start, and the anchor's `note` for a narrated footnote. The times are measured from the audio
+frames of the file, so the timeline holds after any seek and for a file that starts in the middle of
+the chapter. It is a private `PRIV` frame (owner `epubtomp3.narration-timeline`) written when the
+segments are joined; a file made of a single segment keeps its chunk anchor and reads as one span
+without a duration. Clients estimate only inside a span and never across spans. Chapter audio cached
+before this frame existed is made again.
 
 ## Explicit options
 

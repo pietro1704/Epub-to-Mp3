@@ -4,10 +4,14 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom};
 
 mod chunk_anchor;
+mod narration_timeline;
 mod reader;
 mod sentence_marks;
-pub(crate) use chunk_anchor::anchor_chunk;
 pub use chunk_anchor::chunk_anchor_json;
+pub(crate) use chunk_anchor::{anchor_chunk, Anchor};
+pub use narration_timeline::narration_timeline_json;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use narration_timeline::Narration;
 pub use reader::speech_alignment_json;
 pub(crate) use sentence_marks::{rebase as rebase_marks, SentenceMark};
 
@@ -130,36 +134,6 @@ pub(crate) fn tag(passages: &[Passage]) -> Result<Vec<u8>, String> {
     Ok(tag)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn merge_tag(passages: &[Passage], leading: &[u8]) -> Result<Vec<u8>, String> {
-    use id3::{frame::Private, Tag, TagLike, Version};
-    let mut metadata = if leading.is_empty() {
-        Tag::new()
-    } else {
-        Tag::read_from2(std::io::Cursor::new(leading)).map_err(|error| error.to_string())?
-    };
-    let json = serde_json::to_vec(passages).map_err(|error| error.to_string())?;
-    if json.len() > MAX_JSON {
-        return Err("Speech alignment exceeds its budget".into());
-    }
-    let owner = String::from_utf8_lossy(&OWNER[..OWNER.len() - 1]).into_owned();
-    for frame in metadata.remove("PRIV") {
-        if !matches!(frame.content(), id3::Content::Private(value) if value.owner_identifier == owner)
-        {
-            metadata.add_frame(frame);
-        }
-    }
-    metadata.add_frame(Private {
-        owner_identifier: owner,
-        private_data: json,
-    });
-    let mut bytes = Vec::new();
-    metadata
-        .write_to(&mut bytes, Version::Id3v23)
-        .map_err(|error| error.to_string())?;
-    Ok(bytes)
-}
-
 /// Reads our bounded private frame; unknown metadata remains untouched.
 pub(crate) fn from_tag(bytes: &[u8]) -> Vec<Passage> {
     if bytes.len() < 10 || &bytes[..3] != b"ID3" || ![3, 4].contains(&bytes[3]) || bytes[5] != 0 {
@@ -228,13 +202,15 @@ fn bind(bytes: Vec<u8>, text: &str, apply: impl FnOnce(&mut Passage)) -> Vec<u8>
     result
 }
 
-/// Aggregate metadata before the MPEG assembler removes internal ID3 headers.
+/// Aggregate metadata before the MPEG assembler removes internal ID3 headers: the measured
+/// words of every segment and, from the segments' chunk anchors, the narration timeline.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn collect<R: Read + Seek>(file: &mut R) -> Result<Vec<Passage>, std::io::Error> {
+pub(crate) fn collect<R: Read + Seek>(file: &mut R) -> Result<Narration, std::io::Error> {
     let end = file.seek(SeekFrom::End(0))?;
     let mut offset = 0;
     let mut seconds = 0.0;
     let mut passages = Vec::new();
+    let mut timeline = narration_timeline::Collector::default();
     while offset + 10 <= end {
         file.seek(SeekFrom::Start(offset))?;
         let mut header = [0u8; 10];
@@ -252,6 +228,7 @@ pub(crate) fn collect<R: Read + Seek>(file: &mut R) -> Result<Vec<Passage>, std:
             let mut bytes = header.to_vec();
             bytes.resize(10 + size, 0);
             file.read_exact(&mut bytes[10..])?;
+            timeline.tag(&bytes, seconds);
             for mut passage in from_tag(&bytes) {
                 passage.audio_start += seconds;
                 passages.push(passage);
@@ -269,11 +246,16 @@ pub(crate) fn collect<R: Read + Seek>(file: &mut R) -> Result<Vec<Passage>, std:
             file.read_exact(&mut marker)?;
             if marker != *b"Info" && marker != *b"Xing" {
                 seconds += frame.version.samples_per_frame() as f64 / f64::from(frame.sample_rate);
+            } else {
+                timeline.header(seconds);
             }
             offset += length as u64;
         }
     }
-    Ok(passages)
+    Ok(Narration {
+        passages,
+        timeline: timeline.finish(seconds),
+    })
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -426,14 +408,14 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let file = root.path().join("chapter.mp3");
         std::fs::write(&file, [first, second].concat()).unwrap();
-        assert_eq!(
-            collect(&mut std::fs::File::open(&file).unwrap())
+        let passages = |file| {
+            collect(&mut std::fs::File::open(file).unwrap())
                 .unwrap()
-                .len(),
-            2
-        );
+                .passages
+        };
+        assert_eq!(passages(&file).len(), 2);
         assert!(crate::audio::finalize_mp3(&file).unwrap());
-        let collected = collect(&mut std::fs::File::open(&file).unwrap()).unwrap();
+        let collected = passages(&file);
         assert_eq!(collected.len(), 2);
         assert_eq!(collected[0].source_offset, Some(23));
         assert_eq!(collected[1].source_offset, Some(91));
@@ -445,7 +427,7 @@ mod tests {
         cover_metadata
             .write_to_path(&file, id3::Version::Id3v24)
             .unwrap();
-        let rewritten = collect(&mut std::fs::File::open(&file).unwrap()).unwrap();
+        let rewritten = passages(&file);
         assert_eq!(rewritten.len(), 2);
         assert_eq!(rewritten[1].source_offset, Some(91));
     }

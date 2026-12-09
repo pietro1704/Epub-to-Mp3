@@ -3,6 +3,7 @@ use super::{
     playback_chunk_delivery::dispatch_playback_chunk_at_generation, ConversionRequest,
     ConversionWorker, ProgressEvent, WorkerError,
 };
+use crate::speech_alignment::Anchor;
 use crate::tts_session::*;
 use std::{
     fs,
@@ -103,8 +104,13 @@ impl ConversionWorker {
         // A narrated footnote starts and ends on a segment boundary so its pause is exact.
         let note_edges: &[usize] = spoken_chapter.map_or(&[], |chapter| &chapter.note_edges);
         forced_boundaries.extend(note_edges.iter().copied());
+        // No segment crosses a span of the spoken layer, so each maps to one source range.
+        forced_boundaries.extend(spoken_chapter.into_iter().flat_map(|c| c.span_edges()));
         forced_boundaries.sort_unstable();
         forced_boundaries.dedup();
+        // The source range (offset, length) a note holds: the last chunk that spoke source
+        // text, without the reference label at its end.
+        let mut last_source = None;
         let mut segments = std::collections::VecDeque::from(
             self.pronunciation
                 .source_plan(
@@ -284,34 +290,43 @@ impl ConversionWorker {
             let spoken_length = spoken.chars().count();
             let binding = spoken_chapter
                 .map(|chapter| chapter.binding(scalar_start..scalar_start + spoken_length));
-            // Where the chunk starts in the source text; a narrated note has no position there.
-            let anchor = match &binding {
-                Some(Some(crate::epub::footnote_narration::Binding::Source { offset })) => {
-                    Some(*offset)
-                }
-                Some(_) => None,
-                None => Some(base + scalar_start),
+            // Where the chunk is in the source text. A narrated note has no text of its own
+            // there: it holds the text spoken just before it, which ends at its reference.
+            let speaks = |offset: usize| {
+                let (rendered, marks) = &*sentence_marks.borrow();
+                let marks = crate::speech_alignment::rebase_marks(marks, rendered, spoken, offset);
+                Anchor::source(offset, spoken_length, marks)
             };
-            let bytes = match binding {
+            let (anchor, bytes) = match binding {
                 // Spoken layer: the audio points back to the source (the note body while a
                 // note is read) instead of assuming the spoken text is the source text.
-                Some(Some(crate::epub::footnote_narration::Binding::Source { offset })) => {
-                    crate::speech_alignment::bind_source(bytes, spoken, offset)
-                }
+                Some(Some(crate::epub::footnote_narration::Binding::Source { offset })) => (
+                    Some(speaks(offset)),
+                    crate::speech_alignment::bind_source(bytes, spoken, offset),
+                ),
                 Some(Some(crate::epub::footnote_narration::Binding::Note { number, source })) => {
-                    crate::speech_alignment::bind_note(
-                        bytes,
-                        spoken,
-                        crate::speech_alignment::NoteBinding {
-                            number,
-                            source_start: source.start,
-                            source_end: source.end,
-                        },
+                    let note = crate::speech_alignment::NoteBinding {
+                        number,
+                        source_start: source.start,
+                        source_end: source.end,
+                    };
+                    (
+                        last_source.map(|held| Anchor::note(held, note.clone())),
+                        crate::speech_alignment::bind_note(bytes, spoken, note),
                     )
                 }
-                Some(None) => bytes,
-                None => crate::speech_alignment::bind_source(bytes, spoken, base + scalar_start),
+                Some(None) => (None, bytes),
+                None => (
+                    Some(speaks(base + scalar_start)),
+                    crate::speech_alignment::bind_source(bytes, spoken, base + scalar_start),
+                ),
             };
+            if let Some(anchor) = anchor.as_ref().filter(|anchor| anchor.note.is_none()) {
+                last_source = crate::epub::footnote_narration::held_before_note(spoken)
+                    .map(|held| (anchor.source_offset, held))
+                    .or(last_source)
+                    .or(Some((anchor.source_offset, anchor.source_length)));
+            }
             if self
                 .control
                 .as_ref()
@@ -319,13 +334,10 @@ impl ConversionWorker {
             {
                 return Err(WorkerError::PlaybackWindowChanged);
             }
-            let streamed = match anchor.filter(|_| self.streaming_chunk.is_some()) {
-                Some(offset) => {
-                    let (rendered, marks) = &*sentence_marks.borrow();
-                    let marks =
-                        crate::speech_alignment::rebase_marks(marks, rendered, spoken, offset);
-                    crate::speech_alignment::anchor_chunk(&bytes, offset, spoken_length, &marks)
-                }
+            // Every artifact says what it speaks: the streamed chunk and the chapter file,
+            // whose segments become one narration timeline when the file is finished.
+            let bytes = match &anchor {
+                Some(anchor) => crate::speech_alignment::anchor_chunk(&bytes, anchor),
                 None => std::borrow::Cow::Borrowed(bytes.as_slice()),
             };
             if !dispatch_playback_chunk_at_generation(
@@ -333,7 +345,7 @@ impl ConversionWorker {
                 self.streaming_chunk.as_ref(),
                 source_index,
                 index,
-                &streamed,
+                &bytes,
                 stale,
                 generation,
             ) {

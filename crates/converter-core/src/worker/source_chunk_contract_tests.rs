@@ -284,17 +284,11 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
     let info = rusty_mp3::header::FrameHeader::parse(original[id3..id3 + 4].try_into().unwrap())
         .unwrap()
         .frame_size();
-    // The streamed copy also carries its chunk anchor: one frame header, owner and JSON.
-    let anchors: usize = chunks[..2]
+    // The chapter file holds the same anchored segments, each still with its duration header.
+    assert!(chunks[..2]
         .iter()
-        .map(|chunk| {
-            10 + b"epubtomp3.chunk-anchor\0".len() + crate::chunk_anchor_json(chunk).unwrap().len()
-        })
-        .sum();
-    assert_eq!(
-        original.len() + anchors,
-        chunks[..2].concat().len() + 2 * info
-    );
+        .all(|chunk| crate::chunk_anchor_json(chunk).is_some()));
+    assert_eq!(original.len(), chunks[..2].concat().len() + 2 * info);
     assert_eq!(chunks[..2], chunks[2..]);
     // Same speech for both segments: they differ only by the pause after each. The title
     // gets the heading pause and the body, which ends the chapter, the chapter-end pause.
@@ -311,7 +305,7 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
 }
 
 #[test]
-fn each_streamed_chunk_says_where_it_starts_and_the_chapter_file_does_not() {
+fn each_chunk_says_where_it_starts_in_the_stream_and_in_the_chapter_file() {
     let root = tempfile::tempdir().unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
     let chunks = Arc::new(Mutex::new(Vec::new()));
@@ -354,11 +348,11 @@ fn each_streamed_chunk_says_where_it_starts_and_the_chapter_file_does_not() {
         ))
     };
     assert_eq!(anchors, [anchor(0), anchor(6), anchor(12)]);
+    // The segments of the chapter file say the same, for its narration timeline.
     let owner = b"epubtomp3.chunk-anchor";
-    assert!(!fs::read(&output)
-        .unwrap()
-        .windows(owner.len())
-        .any(|window| window == owner));
+    let file = fs::read(&output).unwrap();
+    let said = file.windows(owner.len()).filter(|window| *window == owner);
+    assert_eq!(said.count(), 3);
 }
 
 #[test]
@@ -392,7 +386,9 @@ fn cached_equal_speech_is_bound_to_each_source_occurrence_after_reuse() {
         ["Echo.", "Tail."],
         "Equal speech must still use the content-addressed cache"
     );
-    let passages = crate::speech_alignment::collect(&mut fs::File::open(output).unwrap()).unwrap();
+    let passages = crate::speech_alignment::collect(&mut fs::File::open(output).unwrap())
+        .unwrap()
+        .passages;
     assert_eq!(passages.len(), 3);
     assert_eq!(passages[0].source_offset, Some(0));
     assert_eq!(
@@ -401,3 +397,6 @@ fn cached_equal_speech_is_bound_to_each_source_occurrence_after_reuse() {
         "Cached speech must not retain the first occurrence's offset"
     );
 }
+
+#[path = "narration_timeline_tests.rs"]
+mod narration_timeline_tests;

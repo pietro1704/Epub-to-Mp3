@@ -267,12 +267,14 @@ final class PDFNarrationHighlight {
     private typealias PlatformColor = NSColor
     #endif
 
-    /// The sentence a streamed chunk is speaking and the chapter offset it has reached. The chunk's anchor says
+    /// The sentence a narrated chunk is speaking and the chapter offset it has reached. The chunk's anchor says
     /// where in the chapter it starts and its own audio time how far it got, so the place does not depend on the
     /// chapter clock, which a listening started in the middle of a chapter counts from that start.
     private func sentenceOfChunk(_ position: PlaybackAudioOutput.Position,
                                  map: PDFReadingAudioMap) -> (sentence: NSRange, location: Int)? {
-        guard let anchor = position.alignment?.chunk else { return nil }
+        guard let narrated = position.alignment?.narratedChunk(itemSeconds: position.itemSeconds,
+                                                              itemDuration: position.itemDuration) else { return nil }
+        let anchor = narrated.anchor
         let index = position.chapterIndex
         if anchoredChunk?.chapter != index || anchoredChunk?.anchor != anchor {
             let text = map.chapters[index].text
@@ -280,7 +282,7 @@ final class PDFNarrationHighlight {
             anchoredSentence = nil
         }
         guard let timeline = anchoredChunk?.timeline,
-              let location = timeline.location(itemSeconds: position.itemSeconds, itemDuration: position.itemDuration)
+              let location = timeline.location(itemSeconds: narrated.seconds, itemDuration: narrated.duration)
         else { return nil }
         if let anchoredSentence, NSLocationInRange(location, anchoredSentence) { return (anchoredSentence, location) }
         // Sentence ranges are the chapter's own: another clock duration does not change them.

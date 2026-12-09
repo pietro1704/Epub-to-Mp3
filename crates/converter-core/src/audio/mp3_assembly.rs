@@ -178,7 +178,9 @@ pub fn join_mp3_files<W: Write>(paths: &[&Path], output: &mut W) -> Result<(), A
     match paths.len() {
         0 | 1 => {}
         _ => {
-            if let Some(assembly) = plan_assembly(&mut input)? {
+            if let Some(mut assembly) = plan_assembly(&mut input)? {
+                // Chapter coordinates mean nothing in a file that joins several chapters.
+                assembly.narration.timeline.clear();
                 return write_assembly(&mut input, &assembly, output);
             }
         }
@@ -191,7 +193,7 @@ pub fn join_mp3_files<W: Write>(paths: &[&Path], output: &mut W) -> Result<(), A
 /// Where the audio frames are and the aggregate header that replaces the per-segment ones.
 struct Assembly {
     segments: Vec<MpegSegment>,
-    alignment: Vec<crate::speech_alignment::Passage>,
+    narration: crate::speech_alignment::Narration,
     frames: Vec<(u64, usize)>,
     metadata: Vec<u8>,
 }
@@ -208,7 +210,7 @@ fn plan_assembly<R: Read + Seek>(input: &mut R) -> Result<Option<Assembly>, Audi
     if segments.len() == 1 {
         return Ok(None);
     }
-    let alignment = crate::speech_alignment::collect(input)?;
+    let narration = crate::speech_alignment::collect(input)?;
     let mut frames = Vec::new();
     let mut format = None;
     let mut prototype = None;
@@ -278,7 +280,7 @@ fn plan_assembly<R: Read + Seek>(input: &mut R) -> Result<Option<Assembly>, Audi
     }
     Ok(Some(Assembly {
         segments,
-        alignment,
+        narration,
         frames,
         metadata,
     }))
@@ -292,18 +294,20 @@ fn write_assembly<R: Read + Seek, W: Write>(
     let segments = &assembly.segments;
     let input = &mut FrameWalk::new(input)?;
     input.seek(SeekFrom::Start(0))?;
-    if assembly.alignment.is_empty() {
-        std::io::copy(&mut (&mut *input).take(segments[0].start), output)?;
-    } else {
-        if segments[0].start > 32 * 1024 * 1024 {
-            return Err(invalid_audio("Outer metadata exceeds its budget"));
-        }
+    if segments[0].start <= 32 * 1024 * 1024 {
+        // The narration of all segments replaces what the first segment said about itself.
         let mut leading = vec![0; segments[0].start as usize];
         input.read_exact(&mut leading)?;
         output.write_all(
-            &crate::speech_alignment::merge_tag(&assembly.alignment, &leading)
+            &assembly
+                .narration
+                .merge_tag(leading)
                 .map_err(invalid_audio)?,
         )?;
+    } else if assembly.narration.passages.is_empty() {
+        std::io::copy(&mut (&mut *input).take(segments[0].start), output)?;
+    } else {
+        return Err(invalid_audio("Outer metadata exceeds its budget"));
     }
     output.write_all(&assembly.metadata)?;
     for (position, length) in &assembly.frames {

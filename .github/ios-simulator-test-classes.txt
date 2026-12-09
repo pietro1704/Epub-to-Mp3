@@ -79,6 +79,7 @@ ModelsLanguagesScreenIOSTests
 ModelsRootViewTests
 ModelsScreenAlertTests
 NarrationPlanContractTests
+NarrationTimelineHighlightTests
 NativeFormAccessibilityTests
 NativePlaybackFeedbackTests
 NativeResponsiveScreenTests

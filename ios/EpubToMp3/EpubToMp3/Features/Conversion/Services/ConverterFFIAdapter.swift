@@ -26,6 +26,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var speechAlignment: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
     private var chunkAnchor: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
+    private var narrationTimeline: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
     private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -119,6 +120,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         speechAlignment = symbol("converter_speech_alignment_json_v1", as: (@convention(c) (UnsafePointer<UInt8>?, Int)
             -> UnsafeMutablePointer<CChar>?).self)
         chunkAnchor = symbol("converter_chunk_anchor_json_v1", as: (@convention(c) (UnsafePointer<UInt8>?, Int)
+            -> UnsafeMutablePointer<CChar>?).self)
+        narrationTimeline = symbol("converter_narration_timeline_json_v1", as: (@convention(c) (UnsafePointer<UInt8>?, Int)
             -> UnsafeMutablePointer<CChar>?).self)
         exportMP3JSON = symbol("converter_export_mp3_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
@@ -470,6 +473,9 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
     /// The text anchor of a streamed chunk's ID3 tag as a JSON object, or nil when there is none.
     func chunkAnchorJSON(tag: Data) -> Data? { tagJSON(tag, read: chunkAnchor) }
+
+    /// Which text each stretch of a chapter file speaks; nil for audio made before the timeline existed.
+    func narrationTimelineJSON(tag: Data) -> Data? { tagJSON(tag, read: narrationTimeline) }
 
     private func tagJSON(_ tag: Data,
         read: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?) -> Data? {

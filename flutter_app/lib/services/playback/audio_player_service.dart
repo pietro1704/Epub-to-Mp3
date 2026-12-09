@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../models/job_snapshot.dart';
 import '../latency_observation.dart';
+import 'file_narration_timelines.dart';
 import 'growing_chapter_audio_source.dart';
 
 import 'audio_player_interface.dart';
@@ -77,8 +78,19 @@ class AudioPlayerService extends AudioPlayerInterface
     final live = source is LiveChapterAudioSource
         ? source.live
         : _producedAudio[source]?.live;
-    return live?.sourceOffsetAt(mediaPosition);
+    if (live != null) return live.sourceOffsetAt(mediaPosition);
+    // A finished chapter file says itself which text each stretch of its audio speaks.
+    return source is UriAudioSource
+        ? _fileTimelines.sourceOffsetAt(
+            source,
+            source.uri,
+            mediaPosition,
+            _player.duration,
+          )
+        : null;
   }
+
+  final _fileTimelines = FileNarrationTimelines();
 
   bool _isSegmentMode = false;
   int _segmentChapterIndex = -1;

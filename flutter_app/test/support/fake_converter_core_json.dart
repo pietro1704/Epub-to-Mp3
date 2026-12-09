@@ -14,6 +14,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   ChunkAnchor? chunkAnchor(Uint8List tag) => null;
 
+  @override
+  NarrationTimeline? narrationTimeline(Uint8List tag) => null;
+
   /// No resume rewind: the rule is converter-core's, tested in Rust and with the real library.
   @override
   Map<String, dynamic>? playbackResumeRewind(Map<String, dynamic> request) => null;

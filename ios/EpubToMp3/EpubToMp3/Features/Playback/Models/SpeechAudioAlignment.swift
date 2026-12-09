@@ -1,7 +1,8 @@
 import Foundation
 
-/// Measured word boundaries, or a streamed chunk's text anchor, embedded by Rust in the
-/// exact MP3 being played. Missing/invalid metadata never becomes a proportional word estimate.
+/// Measured word boundaries, a streamed chunk's text anchor or a chapter file's narration timeline,
+/// embedded by Rust in the exact MP3 being played. Missing/invalid metadata never becomes a
+/// proportional word estimate.
 struct SpeechAudioAlignment: Equatable, Sendable {
     struct Word: Codable, Equatable, Sendable {
         let location: Int
@@ -28,15 +29,50 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             let sourceOffset: Int
             let audioStart: Double
         }
+        /// The footnote a chunk narrates; the range is its body in the chapter text (empty: the reference).
+        struct Note: Codable, Equatable, Sendable {
+            let number: String
+            let sourceStart: Int
+            let sourceEnd: Int
+        }
         let version: Int
         let sourceOffset: Int
         let sourceLength: Int
         var marks: [Mark]? = nil
+        /// Set when the chunk narrates a footnote, which has no text of its own at this point of the
+        /// chapter: the range is the text spoken just before it, whose end is held while the note is read.
+        var note: Note? = nil
+    }
+    /// One stretch of a chapter file's audio and the chapter text it speaks.
+    struct NarrationSpan: Codable, Equatable, Sendable {
+        /// Seconds from the start of the file.
+        let audioStart: Double
+        /// Seconds of audio, the pause after the speech included; nil when it runs to the end of the file.
+        var duration: Double? = nil
+        let sourceOffset: Int
+        let sourceLength: Int
+        /// Sentence starts inside the stretch; their time counts from the start of the stretch.
+        var marks: [ChunkAnchor.Mark]? = nil
+        var note: ChunkAnchor.Note? = nil
+    }
+    /// The chunk an item is narrating, the time into it and how long it lasts.
+    struct NarratedChunk: Equatable, Sendable {
+        let anchor: ChunkAnchor
+        let seconds: Double
+        let duration: Double
     }
     let passages: [Passage]
     var chunk: ChunkAnchor? = nil
+    /// Which text each stretch of the item speaks, in playing order. A streamed chunk is a single stretch.
+    var timeline: [NarrationSpan]? = nil
     private static let maximumTagBytes = 4 * 1024 * 1024 + 1024
     private static let reader = ConverterFFIAdapter()
+
+    init(passages: [Passage] = [], chunk: ChunkAnchor? = nil, timeline: [NarrationSpan]? = nil) {
+        self.passages = passages
+        self.chunk = chunk
+        self.timeline = timeline
+    }
 
     /// Rust parses and validates the tag it wrote.
     init?(tag: Data) {
@@ -45,7 +81,13 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             .flatMap { try? JSONDecoder().decode([Passage].self, from: $0) } ?? []
         chunk = Self.reader.chunkAnchorJSON(tag: tag)
             .flatMap { try? JSONDecoder().decode(ChunkAnchor.self, from: $0) }
-        guard !passages.isEmpty || chunk != nil else { return nil }
+        timeline = Self.reader.narrationTimelineJSON(tag: tag)
+            .flatMap { try? JSONDecoder().decode(Timeline.self, from: $0) }?.spans
+        guard !passages.isEmpty || chunk != nil || timeline != nil else { return nil }
+    }
+
+    private struct Timeline: Decodable {
+        let spans: [NarrationSpan]
     }
 
     static func read(from url: URL) -> Self? {
@@ -57,6 +99,21 @@ struct SpeechAudioAlignment: Equatable, Sendable {
         guard count <= maximumTagBytes - 10,
               let body = try? file.read(upToCount: count), body.count == count else { return nil }
         return Self(tag: header + body)
+    }
+
+    /// The text the item is narrating at `itemSeconds`, when the audio says so without measured words.
+    /// Each stretch is timed by its own audio, so a pause, a narrated note or a file that starts in the
+    /// middle of the chapter never shifts the text after it.
+    func narratedChunk(itemSeconds: Double, itemDuration: Double) -> NarratedChunk? {
+        guard let timeline, !timeline.isEmpty else {
+            return chunk.map { NarratedChunk(anchor: $0, seconds: itemSeconds, duration: itemDuration) }
+        }
+        guard itemSeconds.isFinite, let span = timeline.last(where: { $0.audioStart <= itemSeconds }) else { return nil }
+        let duration = span.duration ?? itemDuration - span.audioStart
+        let anchor = ChunkAnchor(version: 1, sourceOffset: span.sourceOffset, sourceLength: span.sourceLength,
+                                 marks: span.marks, note: span.note)
+        // Between two stretches the end of the first is held.
+        return NarratedChunk(anchor: anchor, seconds: min(itemSeconds - span.audioStart, duration), duration: duration)
     }
 
     /// The last measured word that has started: still the position during a pause.
