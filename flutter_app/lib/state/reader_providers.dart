@@ -90,7 +90,11 @@ final readerChromeVisibleProvider = StateProvider<bool>((ref) => true);
 /// construction and writes on every `set`.
 class _ReaderSessionNotifier extends StateNotifier<String?> {
   _ReaderSessionNotifier(this._prefs, this._key)
-    : super(_prefs.getString(_key));
+    : launchValue = _prefs.getString(_key),
+      super(_prefs.getString(_key));
+
+  /// What was stored when the app launched (the book to reopen).
+  final String? launchValue;
 
   final SharedPreferences _prefs;
   final String _key;

@@ -33,6 +33,7 @@ import '../services/conversion/book_language_uncertain.dart';
 import '../models/tts_catalog.dart';
 import '../models/tts_preferences.dart';
 import '../models/reader_listening_position.dart';
+import '../services/playback/auto_start_on_open.dart';
 import '../services/playback/listening_schedule.dart';
 import '../models/job_snapshot.dart';
 import '../services/async_load_guard.dart';
@@ -116,7 +117,14 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
       }
     });
 
-    if (!_isPdfBook) _load();
+    if (!_isPdfBook) {
+      final coldOpen =
+          ref.read(currentlyReadingBookIdProvider.notifier).launchValue ==
+              widget.bookId &&
+          AutoStartOnOpen.takeColdOpen();
+      final loaded = _load();
+      if (coldOpen) unawaited(loaded.then((_) => _autoResumeOnOpen()));
+    }
   }
 
   @override

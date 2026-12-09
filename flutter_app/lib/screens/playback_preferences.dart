@@ -77,6 +77,20 @@ class PlaybackPreferences extends ConsumerWidget {
                       notifier.setRemoteButtonMode(mode.first),
                 ),
               ),
+              SwitchListTile(
+                key: const ValueKey('resume-playback-on-open'),
+                secondary: Icon(
+                  Icons.play_circle_outline,
+                  color: cs.onSurfaceVariant,
+                ),
+                title: Text(t.resumePlaybackOnOpenTitle),
+                subtitle: Text(
+                  t.resumePlaybackOnOpenDescription,
+                  style: tt.bodySmall,
+                ),
+                value: settings.resumePlaybackOnOpen,
+                onChanged: notifier.setResumePlaybackOnOpen,
+              ),
               if (rewindOptions != null)
                 for (final length in RewindLength.values)
                   ListTile(
