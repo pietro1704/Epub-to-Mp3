@@ -184,7 +184,7 @@ void main() {
           ],
         };
 
-        test('the body is highlighted while the note is read and the text resumes after it', () {
+        test('the sentence holding the reference stays highlighted while the note is read and the text resumes after it', () {
           final alignment = MeasuredSpeechAlignment.parse(
             tag([
               sourcePassage('Texto antes 1', 0, 0),
@@ -199,7 +199,7 @@ void main() {
           for (final seconds in [3.2, 4.5, 6.5]) {
             expect(
               alignment.rangeAt(seconds, chapter),
-              const TextRange(start: 24, end: 38),
+              const TextRange(start: 0, end: 13),
               reason: 'second $seconds of the spoken note',
             );
           }
@@ -210,7 +210,28 @@ void main() {
         });
 
         test(
-          'a note whose body is elsewhere keeps the reference highlighted',
+          'a note never highlights its body even when no sentence precedes it',
+          () {
+            final alignment = MeasuredSpeechAlignment.parse(
+              tag([notePassage(start: 24, end: 38)]),
+            );
+            expect(alignment.rangeAt(4, chapter), isNull);
+          },
+        );
+        test('a note whose body is elsewhere keeps the sentence of the reference highlighted', () {
+          final alignment = MeasuredSpeechAlignment.parse(
+            tag([
+              sourcePassage('Texto antes 1', 0, 0),
+              notePassage(start: 13, end: 13),
+            ]),
+          );
+          expect(
+            alignment.rangeAt(4, chapter),
+            const TextRange(start: 0, end: 13),
+          );
+        });
+        test(
+          'a lone note whose body is elsewhere keeps the reference highlighted',
           () {
             final alignment = MeasuredSpeechAlignment.parse(
               tag([notePassage(start: 13, end: 13)]),

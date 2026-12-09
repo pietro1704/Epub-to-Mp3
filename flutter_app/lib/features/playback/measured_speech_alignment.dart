@@ -81,6 +81,8 @@ class MeasuredSpeechAlignment {
   List<_MeasuredWord> _resolve(String chapter) {
     final source = NormalizedReaderText(chapter);
     final timeline = <_MeasuredWord>[];
+    // The sentence read before a note: it holds the note reference, so it stays highlighted.
+    TextRange? held;
     for (final passage in passages) {
       if (passage['version'] != 1 ||
           passage['text'] is! String ||
@@ -92,9 +94,9 @@ class MeasuredSpeechAlignment {
       final base = passage['audioStart'] ?? 0;
       final note = passage['note'];
       if (note is Map) {
-        // A narrated footnote: its text is the spoken note, not source text, so it maps
-        // as a whole to the note body (or the reference when the body is elsewhere).
-        final span = _noteSpan(note, words, base, chapter, source);
+        // A narrated footnote: its text is the spoken note, not source text. The highlight stays
+        // on the sentence that holds the note reference, never on the note body.
+        final span = _noteSpan(note, words, base, chapter, held);
         if (span != null) timeline.add(span);
         continue;
       }
@@ -178,7 +180,15 @@ class MeasuredSpeechAlignment {
           );
         }
       }
-      if (valid) timeline.addAll(resolved);
+      if (valid) {
+        timeline.addAll(resolved);
+        if (resolved.isNotEmpty) {
+          held = TextRange(
+            start: resolved.first.range.start,
+            end: resolved.last.range.end,
+          );
+        }
+      }
     }
     return timeline;
   }
@@ -190,7 +200,7 @@ _MeasuredWord? _noteSpan(
   List words,
   Object base,
   String chapter,
-  NormalizedReaderText source,
+  TextRange? held,
 ) {
   final first = words.isEmpty ? null : words.first,
       last = words.isEmpty ? null : words.last;
@@ -217,13 +227,21 @@ _MeasuredWord? _noteSpan(
   int raw(int scalar) =>
       String.fromCharCodes(chapter.runes.take(scalar)).length;
   final rawEnd = raw(to);
-  // An empty body range is the reference itself: keep its last character highlighted.
-  final rawStart = to == from ? (rawEnd > 0 ? rawEnd - 1 : 0) : raw(from);
-  if (rawEnd <= rawStart) return null;
+  final TextRange range;
+  if (held != null) {
+    range = held;
+  } else if (to == from) {
+    // Nothing was read before the note: the reference itself keeps its last character highlighted.
+    range = TextRange(start: rawEnd > 0 ? rawEnd - 1 : 0, end: rawEnd);
+  } else {
+    // The body is never highlighted while it is narrated.
+    return null;
+  }
+  if (range.end <= range.start) return null;
   return _MeasuredWord(
     (base + begin).toDouble(),
     (base + end).toDouble(),
-    TextRange(start: rawStart, end: rawEnd),
+    range,
   );
 }
 
