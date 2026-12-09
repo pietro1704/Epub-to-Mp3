@@ -185,7 +185,11 @@ final class AppSettings: ObservableObject {
     /// "Resume playback when the app opens" (AUTO-RESUME-PLAYBACK-ON-OPEN-20261209): a book stopped mid-way starts
     /// playing by itself when the app opens. On until the user turns it off; converter-core owns the default.
     @Published var resumePlaybackOnOpen: Bool = true {
-        didSet { defaults.set(resumePlaybackOnOpen, forKey: Self.resumePlaybackOnOpenKey) }
+        didSet {
+            // Loading must not turn the default into a stored choice.
+            guard !loadingPersistedValues else { return }
+            defaults.set(resumePlaybackOnOpen, forKey: Self.resumePlaybackOnOpenKey)
+        }
     }
 
     /// The stored choice; nil before the user chose, which the core reads as its default.
