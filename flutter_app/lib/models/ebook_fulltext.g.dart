@@ -45,6 +45,9 @@ _FulltextChapter _$FulltextChapterFromJson(Map<String, dynamic> json) =>
       footnotes: (json['footnotes'] as List<dynamic>?)
           ?.map((e) => FulltextFootnote.fromJson(e as Map<String, dynamic>))
           .toList(),
+      noteLinks: (json['noteLinks'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
       anchors: (json['anchors'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, (e as num).toInt()),
       ),
@@ -61,6 +64,7 @@ Map<String, dynamic> _$FulltextChapterToJson(_FulltextChapter instance) =>
       'charCount': instance.charCount,
       'segments': instance.segments,
       'footnotes': instance.footnotes,
+      'noteLinks': instance.noteLinks,
       'anchors': instance.anchors,
       'sourcePath': instance.sourcePath,
     };

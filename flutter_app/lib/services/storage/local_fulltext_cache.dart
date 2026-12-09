@@ -22,8 +22,8 @@ import 'rebuildable_cache_policy.dart';
 
 class LocalFulltextCache {
   /// Bumped when the payload changes (2: chapter footnotes; 3: one chapter per
-  /// EPUB file; 4: externalized large images in `<book>.resources/<sha256>`).
-  static const int currentContentVersion = 4;
+  /// EPUB file; 4: externalized large images in `<book>.resources/<sha256>`; 5: note links).
+  static const int currentContentVersion = 5;
   static const int _legacyInlineContentVersion = 3;
 
   LocalFulltextCache({
@@ -273,10 +273,8 @@ class LocalFulltextCache {
 
   Future<void> _touch(File file) async {
     try {
-      await File('${file.path}.last_access').writeAsString(
-        DateTime.now().toUtc().toIso8601String(),
-        flush: true,
-      );
+      await File('${file.path}.last_access')
+          .writeAsString(DateTime.now().toUtc().toIso8601String(), flush: true);
     } catch (error) {
       // Access tracking is best effort.
       debugPrint('LocalFulltextCache: could not record access: $error');
@@ -316,9 +314,8 @@ class LocalFulltextCache {
       final preservedPath = preservingBookId == null
           ? null
           : '${directory.path}/$preservingBookId.json';
-      final plan = RebuildableCachePolicy(maxBytes: maxBytes).evictionPlan(
-        entries,
-      );
+      final plan = RebuildableCachePolicy(maxBytes: maxBytes)
+          .evictionPlan(entries);
       for (final path in plan) {
         if (path == preservedPath) continue;
         final file = File(path);

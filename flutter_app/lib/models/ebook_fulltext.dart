@@ -54,6 +54,9 @@ abstract class FulltextChapter with _$FulltextChapter {
     List<FulltextSegment>? segments,
     List<FulltextFootnote>? footnotes,
 
+    /// Hrefs of this chapter's links that lead to a footnote/endnote, decided by the Rust parser.
+    List<String>? noteLinks,
+
     /// TOC fragment id -> scalar offset inside [text]; absent when the book has none.
     Map<String, int>? anchors,
 

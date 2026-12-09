@@ -141,6 +141,7 @@ mod tests {
             level: 1,
             footnotes: vec![],
             note_marks: vec![],
+            note_links: vec![],
             anchors: vec![],
         };
         Book {

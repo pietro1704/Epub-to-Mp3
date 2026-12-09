@@ -146,6 +146,134 @@ pub(super) fn chapter_footnotes_with_targets<R: Read + Seek>(
     notes
 }
 
+/// Hrefs (`path#id`, percent-decoded) of the chapter links that lead to a note rather than to a
+/// plain cross-reference: the link says so (note-like target, `noteref` markup, a numeric label)
+/// or the element it points at is a note (`aside`, `epub:type`/`role` footnote, note-like class).
+/// Clients read this list instead of guessing.
+pub(super) fn chapter_note_links<R: Read + Seek>(
+    html: &str,
+    chapter_path: &str,
+    archive: &mut ZipArchive<R>,
+    budget: &mut EpubReadBudget,
+    targets: &mut FootnoteTargets,
+) -> Vec<String> {
+    if !html.contains('#') || !html.to_ascii_lowercase().contains("href") {
+        return Vec::new();
+    }
+    let chapter = Html::parse_document(html);
+    let mut links = Vec::new();
+    let mut seen = HashSet::new();
+    for anchor in chapter
+        .tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+    {
+        if links.len() >= MAX_NOTES_PER_CHAPTER {
+            break;
+        }
+        if anchor.value().name() != "a" {
+            continue;
+        }
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some((target, fragment)) = href.trim().split_once('#') else {
+            continue;
+        };
+        let fragment = percent_decode(fragment);
+        if fragment.is_empty() {
+            continue;
+        }
+        let decoded = format!("{}#{fragment}", percent_decode(target.trim()));
+        if seen.contains(&decoded) {
+            continue;
+        }
+        let marker = format!("{target}#{fragment}");
+        let by_link = is_note_link(
+            &marker,
+            anchor.value().attr("epub:type"),
+            anchor.value().attr("role"),
+        ) || is_note_label(&collapse(anchor.text()));
+        let is_note = by_link
+            || target_path(chapter_path, target).is_some_and(|path| {
+                if path == chapter_path {
+                    marks_note(&chapter, &fragment)
+                } else {
+                    targets
+                        .document(&path, archive, budget)
+                        .is_some_and(|document| marks_note(document, &fragment))
+                }
+            });
+        if is_note {
+            seen.insert(decoded.clone());
+            links.push(decoded);
+        }
+    }
+    links
+}
+
+/// Whether the element with `id`, or one of its ancestors, is marked as a note.
+fn marks_note(document: &Html, id: &str) -> bool {
+    let Some(element) = document
+        .tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+        .find(|element| {
+            let value = element.value();
+            value.attr("id") == Some(id)
+                || value.attr("xml:id") == Some(id)
+                || (value.name() == "a" && value.attr("name") == Some(id))
+        })
+    else {
+        return false;
+    };
+    std::iter::once(element)
+        .chain(element.ancestors().filter_map(ElementRef::wrap))
+        .any(|node| {
+            let value = node.value();
+            let has = |attribute: &str, words: &[&str]| {
+                value.attr(attribute).is_some_and(|list| {
+                    list.split_whitespace()
+                        .any(|token| words.contains(&token.to_ascii_lowercase().as_str()))
+                })
+            };
+            value.name() == "aside"
+                || has(
+                    "epub:type",
+                    &[
+                        "footnote",
+                        "footnotes",
+                        "endnote",
+                        "endnotes",
+                        "rearnote",
+                        "rearnotes",
+                        "note",
+                    ],
+                )
+                || has(
+                    "role",
+                    &[
+                        "doc-footnote",
+                        "doc-endnote",
+                        "doc-endnotes",
+                        "doc-rearnote",
+                    ],
+                )
+                || value.attr("class").is_some_and(|list| {
+                    list.split_whitespace().any(|class| {
+                        let class = class.to_ascii_lowercase();
+                        class == "note"
+                            || class == "notes"
+                            || ["footnote", "endnote", "rearnote"]
+                                .iter()
+                                .any(|word| class.contains(word))
+                    })
+                })
+        })
+}
+
 impl FootnoteTargets {
     fn document<R: Read + Seek>(
         &mut self,

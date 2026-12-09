@@ -269,7 +269,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _publishLeftPlayingChapter(false);
     final player = widget.player;
     final index = player?.currentIndexValue;
-    if (player == null || index == null || player.currentBookId != widget.bookId) {
+    if (player == null ||
+        index == null ||
+        player.currentBookId != widget.bookId) {
       return;
     }
     final queue = player.chapterIndexForPlayerIndex(index);
@@ -382,7 +384,14 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
           _noticeBrokenLink();
           return;
         }
-        unawaited(_previewLink(target, position, offset));
+        unawaited(
+          _previewLink(
+            target,
+            position,
+            offset,
+            targetIsNote: linkLeadsToNote(chapter, href),
+          ),
+        );
       case ReaderLinkUnresolved():
         _noticeBrokenLink();
     }
@@ -401,13 +410,15 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   Future<void> _previewLink(
     FulltextChapter target,
     int position,
-    int? offset,
-  ) async {
+    int? offset, {
+    required bool targetIsNote,
+  }) async {
     final preview = notePreviewText(target, offset);
-    // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
+    // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
     final offersJump = noteShowsJump(
       originPosition: _currentChapterIndex,
       targetPosition: position,
+      targetIsNote: targetIsNote,
     );
     final screenHeight = MediaQuery.sizeOf(context).height;
     final go = await showModalBottomSheet<bool>(
@@ -566,124 +577,133 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
           child: ReaderReservedSystemInsets(
             visible: _chromeVisible,
             child: Column(
-            children: [
-              // Toolbar with settings button. Hidden when the chrome is off, but it
-              // keeps its space: the page area never moves or resizes (Pietro's rule).
-              Visibility(
-                visible: _chromeVisible,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Container(
-                  color: bg,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: SafeArea(
-                    bottom: false,
-                    child: LayoutBuilder(
-                      builder: (context, bar) => Row(
-                        children: [
-                          BackButton(
-                            color: fg,
-                            onPressed: () =>
-                                ref
-                                        .read(appDestinationProvider.notifier)
-                                        .state =
-                                    AppDestination.library,
-                          ),
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                widget.fulltext.bookTitle ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      color: fg,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+              children: [
+                // Toolbar with settings button. Hidden when the chrome is off, but it
+                // keeps its space: the page area never moves or resizes (Pietro's rule).
+                Visibility(
+                  visible: _chromeVisible,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Container(
+                    color: bg,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: SafeArea(
+                      bottom: false,
+                      child: LayoutBuilder(
+                        builder: (context, bar) => Row(
+                          children: [
+                            BackButton(
+                              color: fg,
+                              onPressed: () =>
+                                  ref
+                                          .read(appDestinationProvider.notifier)
+                                          .state =
+                                      AppDestination.library,
+                            ),
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  widget.fulltext.bookTitle ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: fg,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
                               ),
                             ),
-                          ),
-                          ReaderNarrationMenu(
-                            bookId: widget.bookId,
-                            onChanged: widget.onNarrationChanged,
-                            currentSentence: _liveSentencePosition,
-                            toolbarBuilder: (openVoicePicker) => Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ..._chromeTools(
-                                  chapter, fg, bar.maxWidth, openVoicePicker,
-                                ),
-                                ReaderToolsMenu(
-                                  color: fg,
-                                  entries: _menuEntries(
-                                    chapter, bar.maxWidth, openVoicePicker,
+                            ReaderNarrationMenu(
+                              bookId: widget.bookId,
+                              onChanged: widget.onNarrationChanged,
+                              currentSentence: _liveSentencePosition,
+                              toolbarBuilder: (openVoicePicker) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ..._chromeTools(
+                                    chapter,
+                                    fg,
+                                    bar.maxWidth,
+                                    openVoicePicker,
                                   ),
-                                ),
-                              ],
+                                  ReaderToolsMenu(
+                                    color: fg,
+                                    entries: _menuEntries(
+                                      chapter,
+                                      bar.maxWidth,
+                                      openVoicePicker,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              Expanded(
-                child: ReaderView(
-                  key: ValueKey((
-                    _currentChapterIndex,
-                    _requestedSourceOffset,
-                    _contentsJumpCount,
-                  )),
-                  initialSourceOffset:
-                      _requestedSourceOffset ??
-                      settings.savedSourceOffset(
-                        widget.bookId,
-                        _currentChapterIndex,
-                      ),
-                  bookId: widget.bookId,
-                  chapterPosition: _currentChapterIndex,
-                  onLinkTap: (href) => _openLink(href, chapter),
-                  onPlayFromHere: widget.onListenFrom == null
-                      ? null
-                      : (utf16) => _playFromHere(chapter, utf16),
-                  pageProbe: _pageProbe,
-                  onVisibleTextOffset: (offset) {
-                    _visibleTextOffset = offset ?? _visibleTextOffset;
-                    final book = widget.bookId;
-                    if (book != null && offset != null) {
-                      unawaited(
-                        settings.saveSourceOffset(book, _currentChapterIndex, offset),
+                Expanded(
+                  child: ReaderView(
+                    key: ValueKey((
+                      _currentChapterIndex,
+                      _requestedSourceOffset,
+                      _contentsJumpCount,
+                    )),
+                    initialSourceOffset:
+                        _requestedSourceOffset ??
+                        settings.savedSourceOffset(
+                          widget.bookId,
+                          _currentChapterIndex,
+                        ),
+                    bookId: widget.bookId,
+                    chapterPosition: _currentChapterIndex,
+                    onLinkTap: (href) => _openLink(href, chapter),
+                    onPlayFromHere: widget.onListenFrom == null
+                        ? null
+                        : (utf16) => _playFromHere(chapter, utf16),
+                    pageProbe: _pageProbe,
+                    onVisibleTextOffset: (offset) {
+                      _visibleTextOffset = offset ?? _visibleTextOffset;
+                      final book = widget.bookId;
+                      if (book != null && offset != null) {
+                        unawaited(
+                          settings.saveSourceOffset(
+                            book,
+                            _currentChapterIndex,
+                            offset,
+                          ),
+                        );
+                      }
+                      widget.onVisibleTextOffset?.call(
+                        widget.fulltext.chapters.indexOf(chapter),
+                        offset,
                       );
-                    }
-                    widget.onVisibleTextOffset?.call(
-                      widget.fulltext.chapters.indexOf(chapter),
-                      offset,
-                    );
-                  },
-                  chapter: chapter,
-                  measuredHighlight: _measuredRange,
-                  spans: spans,
-                  // Live sentence id (driven by SyncEngine + position stream
-                  // through slice 25) takes precedence over the static prop.
-                  // A streamed chunk anchor beats the words-per-minute estimate; the
-                  // binding already limits it to this chapter and drops it on a seek.
-                  currentSentenceId:
-                      _anchoredSentenceId ??
-                      (ownsHighlight && !_sentenceReleased
-                          ? _liveSentenceId ?? widget.activeSentenceId
-                          : null),
-                  onAdvanceChapter: advanceToNextChapter,
-                  onPreviousChapter: returnToPreviousChapter,
-                  onCenterTap: () => _setChromeVisible(!_chromeVisible),
-                  onAutoHideChrome: () => _setChromeVisible(false),
+                    },
+                    chapter: chapter,
+                    measuredHighlight: _measuredRange,
+                    spans: spans,
+                    // Live sentence id (driven by SyncEngine + position stream
+                    // through slice 25) takes precedence over the static prop.
+                    // A streamed chunk anchor beats the words-per-minute estimate; the
+                    // binding already limits it to this chapter and drops it on a seek.
+                    currentSentenceId:
+                        _anchoredSentenceId ??
+                        (ownsHighlight && !_sentenceReleased
+                            ? _liveSentenceId ?? widget.activeSentenceId
+                            : null),
+                    onAdvanceChapter: advanceToNextChapter,
+                    onPreviousChapter: returnToPreviousChapter,
+                    onCenterTap: () => _setChromeVisible(!_chromeVisible),
+                    onAutoHideChrome: () => _setChromeVisible(false),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),

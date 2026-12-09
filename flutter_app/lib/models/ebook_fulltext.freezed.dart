@@ -1086,6 +1086,9 @@ mixin _$FulltextChapter {
   List<FulltextSegment>? get segments;
   List<FulltextFootnote>? get footnotes;
 
+  /// Hrefs of this chapter's links that lead to a footnote/endnote, decided by the Rust parser.
+  List<String>? get noteLinks;
+
   /// TOC fragment id -> scalar offset inside [text]; absent when the book has none.
   Map<String, int>? get anchors;
 
@@ -1128,6 +1131,10 @@ mixin _$FulltextChapter {
               _this.footnotes,
             ) &&
             const DeepCollectionEquality().equals(
+              other.noteLinks,
+              _this.noteLinks,
+            ) &&
+            const DeepCollectionEquality().equals(
               other.anchors,
               _this.anchors,
             ) &&
@@ -1149,6 +1156,7 @@ mixin _$FulltextChapter {
       _this.charCount,
       const DeepCollectionEquality().hash(_this.segments),
       const DeepCollectionEquality().hash(_this.footnotes),
+      const DeepCollectionEquality().hash(_this.noteLinks),
       const DeepCollectionEquality().hash(_this.anchors),
       _this.sourcePath,
     );
@@ -1157,7 +1165,7 @@ mixin _$FulltextChapter {
   @override
   String toString() {
     final _this = this as FulltextChapter;
-    return 'FulltextChapter(index: ${_this.index}, name: ${_this.name}, text: ${_this.text}, html: ${_this.html}, css: ${_this.css}, charCount: ${_this.charCount}, segments: ${_this.segments}, footnotes: ${_this.footnotes}, anchors: ${_this.anchors}, sourcePath: ${_this.sourcePath})';
+    return 'FulltextChapter(index: ${_this.index}, name: ${_this.name}, text: ${_this.text}, html: ${_this.html}, css: ${_this.css}, charCount: ${_this.charCount}, segments: ${_this.segments}, footnotes: ${_this.footnotes}, noteLinks: ${_this.noteLinks}, anchors: ${_this.anchors}, sourcePath: ${_this.sourcePath})';
   }
 }
 
@@ -1177,6 +1185,7 @@ abstract mixin class $FulltextChapterCopyWith<$Res> {
     int? charCount,
     List<FulltextSegment>? segments,
     List<FulltextFootnote>? footnotes,
+    List<String>? noteLinks,
     Map<String, int>? anchors,
     String? sourcePath,
   });
@@ -1203,6 +1212,7 @@ class _$FulltextChapterCopyWithImpl<$Res>
     Object? charCount = freezed,
     Object? segments = freezed,
     Object? footnotes = freezed,
+    Object? noteLinks = freezed,
     Object? anchors = freezed,
     Object? sourcePath = freezed,
   }) {
@@ -1240,6 +1250,10 @@ class _$FulltextChapterCopyWithImpl<$Res>
             ? _self.footnotes
             : footnotes // ignore: cast_nullable_to_non_nullable
                   as List<FulltextFootnote>?,
+        noteLinks: freezed == noteLinks
+            ? _self.noteLinks
+            : noteLinks // ignore: cast_nullable_to_non_nullable
+                  as List<String>?,
         anchors: freezed == anchors
             ? _self.anchors
             : anchors // ignore: cast_nullable_to_non_nullable
@@ -1355,6 +1369,7 @@ extension FulltextChapterPatterns on FulltextChapter {
       int? charCount,
       List<FulltextSegment>? segments,
       List<FulltextFootnote>? footnotes,
+      List<String>? noteLinks,
       Map<String, int>? anchors,
       String? sourcePath,
     )?
@@ -1373,6 +1388,7 @@ extension FulltextChapterPatterns on FulltextChapter {
           _that.charCount,
           _that.segments,
           _that.footnotes,
+          _that.noteLinks,
           _that.anchors,
           _that.sourcePath,
         );
@@ -1405,6 +1421,7 @@ extension FulltextChapterPatterns on FulltextChapter {
       int? charCount,
       List<FulltextSegment>? segments,
       List<FulltextFootnote>? footnotes,
+      List<String>? noteLinks,
       Map<String, int>? anchors,
       String? sourcePath,
     )
@@ -1422,6 +1439,7 @@ extension FulltextChapterPatterns on FulltextChapter {
           _that.charCount,
           _that.segments,
           _that.footnotes,
+          _that.noteLinks,
           _that.anchors,
           _that.sourcePath,
         );
@@ -1453,6 +1471,7 @@ extension FulltextChapterPatterns on FulltextChapter {
       int? charCount,
       List<FulltextSegment>? segments,
       List<FulltextFootnote>? footnotes,
+      List<String>? noteLinks,
       Map<String, int>? anchors,
       String? sourcePath,
     )?
@@ -1470,6 +1489,7 @@ extension FulltextChapterPatterns on FulltextChapter {
           _that.charCount,
           _that.segments,
           _that.footnotes,
+          _that.noteLinks,
           _that.anchors,
           _that.sourcePath,
         );
@@ -1491,10 +1511,12 @@ class _FulltextChapter extends FulltextChapter {
     this.charCount,
     List<FulltextSegment>? segments,
     List<FulltextFootnote>? footnotes,
+    List<String>? noteLinks,
     Map<String, int>? anchors,
     this.sourcePath,
   }) : _segments = segments,
        _footnotes = footnotes,
+       _noteLinks = noteLinks,
        _anchors = anchors,
        super._();
   factory _FulltextChapter.fromJson(Map<String, dynamic> json) =>
@@ -1529,6 +1551,19 @@ class _FulltextChapter extends FulltextChapter {
     final value = _footnotes;
     if (value == null) return null;
     if (_footnotes is EqualUnmodifiableListView) return _footnotes;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  /// Hrefs of this chapter's links that lead to a footnote/endnote, decided by the Rust parser.
+  final List<String>? _noteLinks;
+
+  /// Hrefs of this chapter's links that lead to a footnote/endnote, decided by the Rust parser.
+  @override
+  List<String>? get noteLinks {
+    final value = _noteLinks;
+    if (value == null) return null;
+    if (_noteLinks is EqualUnmodifiableListView) return _noteLinks;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(value);
   }
@@ -1580,6 +1615,10 @@ class _FulltextChapter extends FulltextChapter {
               other.footnotes,
               _footnotes,
             ) &&
+            const DeepCollectionEquality().equals(
+              other.noteLinks,
+              _noteLinks,
+            ) &&
             const DeepCollectionEquality().equals(other.anchors, _anchors) &&
             (identical(other.sourcePath, sourcePath) ||
                 other.sourcePath == sourcePath));
@@ -1598,6 +1637,7 @@ class _FulltextChapter extends FulltextChapter {
       charCount,
       const DeepCollectionEquality().hash(_segments),
       const DeepCollectionEquality().hash(_footnotes),
+      const DeepCollectionEquality().hash(_noteLinks),
       const DeepCollectionEquality().hash(_anchors),
       sourcePath,
     );
@@ -1605,7 +1645,7 @@ class _FulltextChapter extends FulltextChapter {
 
   @override
   String toString() {
-    return 'FulltextChapter(index: $index, name: $name, text: $text, html: $html, css: $css, charCount: $charCount, segments: $segments, footnotes: $footnotes, anchors: $anchors, sourcePath: $sourcePath)';
+    return 'FulltextChapter(index: $index, name: $name, text: $text, html: $html, css: $css, charCount: $charCount, segments: $segments, footnotes: $footnotes, noteLinks: $noteLinks, anchors: $anchors, sourcePath: $sourcePath)';
   }
 }
 
@@ -1627,6 +1667,7 @@ abstract mixin class _$FulltextChapterCopyWith<$Res>
     int? charCount,
     List<FulltextSegment>? segments,
     List<FulltextFootnote>? footnotes,
+    List<String>? noteLinks,
     Map<String, int>? anchors,
     String? sourcePath,
   });
@@ -1653,6 +1694,7 @@ class __$FulltextChapterCopyWithImpl<$Res>
     Object? charCount = freezed,
     Object? segments = freezed,
     Object? footnotes = freezed,
+    Object? noteLinks = freezed,
     Object? anchors = freezed,
     Object? sourcePath = freezed,
   }) {
@@ -1690,6 +1732,10 @@ class __$FulltextChapterCopyWithImpl<$Res>
             ? _self._footnotes
             : footnotes // ignore: cast_nullable_to_non_nullable
                   as List<FulltextFootnote>?,
+        noteLinks: freezed == noteLinks
+            ? _self._noteLinks
+            : noteLinks // ignore: cast_nullable_to_non_nullable
+                  as List<String>?,
         anchors: freezed == anchors
             ? _self._anchors
             : anchors // ignore: cast_nullable_to_non_nullable

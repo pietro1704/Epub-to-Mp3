@@ -163,4 +163,5 @@ fn append(previous: &mut Chapter, next: Chapter) {
             .map(|(id, offset)| (id, offset + base)),
     );
     previous.footnotes.extend(next.footnotes);
+    previous.note_links.extend(next.note_links);
 }

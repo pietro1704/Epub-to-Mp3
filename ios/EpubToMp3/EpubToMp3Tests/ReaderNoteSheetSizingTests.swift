@@ -26,8 +26,20 @@ final class ReaderNoteSheetSizingTests: XCTestCase {
         XCTAssertEqual(ReaderNoteSheetSizing.height(contentHeight: content, chromeHeight: 56, containerHeight: 320), 192)
     }
 
-    func testJumpIsOnlyOfferedForANoteElsewhereInTheBook() {
-        XCTAssertFalse(ReaderNoteSheetSizing.showsJump(originChapter: 3, targetChapter: 3))
-        XCTAssertTrue(ReaderNoteSheetSizing.showsJump(originChapter: 3, targetChapter: 9))
+    func testJumpIsDroppedOnlyForANoteInTheSameChapter() {
+        XCTAssertFalse(ReaderNoteSheetSizing.showsJump(originChapter: 3, targetChapter: 3, targetIsNote: true))
+        XCTAssertTrue(ReaderNoteSheetSizing.showsJump(originChapter: 3, targetChapter: 3, targetIsNote: false))
+        XCTAssertTrue(ReaderNoteSheetSizing.showsJump(originChapter: 3, targetChapter: 9, targetIsNote: true))
+    }
+
+    /// NOTE-SHEET-CROSSREF-KEEPS-JUMP: the client only reads the parser's list of note links.
+    @MainActor func testNoteLinkIsReadFromTheChapterList() throws {
+        func chapter(_ links: [String]?) -> EbookFulltext.Chapter {
+            .init(index: 1, name: "A", text: "x", html: nil, css: nil, charCount: nil, segments: nil, noteLinks: links)
+        }
+        let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#caf%C3%A9"))
+        XCTAssertTrue(ReaderNoteTarget.isNote(url: url, in: chapter(["b.xhtml#café"])))
+        XCTAssertFalse(ReaderNoteTarget.isNote(url: url, in: chapter(["b.xhtml#other"])))
+        XCTAssertFalse(ReaderNoteTarget.isNote(url: url, in: chapter(nil)))
     }
 }
