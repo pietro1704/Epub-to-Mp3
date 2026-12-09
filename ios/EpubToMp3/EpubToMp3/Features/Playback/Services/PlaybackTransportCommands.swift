@@ -117,11 +117,15 @@ final class PlaybackTransportCommands {
         actions.paused(player != nil)
         journeys.cancelPendingPlaybackJourney()
         // The pause time is when the book was last heard: the resume rewind measures the pause from it.
+        let origin = PlaybackResumeStore.audioOrigin(snapshot: snapshot, playbackChapters: chapterSession.chapters,
+            queueOffset: currentChapterIndex, segmentMode: isSegmentMode,
+            segmentStartSeconds: segments.startingPosition(for: segments.chapterIndex))
         resumePersistence.persist(snapshot: snapshot, chapterIndex: currentChapterIndex,
             sourceChapterIndex: PlaybackResumeStore.sourceChapterIndex(snapshot: snapshot,
                 playbackChapters: chapterSession.chapters, queueOffset: currentChapterIndex,
                 segmentMode: isSegmentMode, segmentChapterIndex: segments.chapterIndex),
-            positionSeconds: positionSeconds, isPlaying: isPlaying, heard: wasHeard, force: true)
+            positionSeconds: positionSeconds, isPlaying: isPlaying, heard: wasHeard,
+            audioTextOffset: origin.textOffset, estimatedTime: origin.estimated, force: true)
         actions.publish()
     }
 

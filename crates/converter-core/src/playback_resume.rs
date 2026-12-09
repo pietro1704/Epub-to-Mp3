@@ -59,25 +59,37 @@ pub struct RestoreTarget {
 /// Where the queue of `request` opens, or `None` when it must not be loaded: it is empty, or it
 /// lacks the chapter the listener stopped in.
 pub fn restore_target(request: &RestoreRequest) -> Option<RestoreTarget> {
-    // What the Apple clients did until this card: the saved (else the reader's) chapter when it is
-    // queued, else the first chapter there is, always from its start.
-    if request.queue.is_empty() {
-        return None;
+    let position = |chapter: i64| {
+        request
+            .queue
+            .iter()
+            .position(|queued| queued.chapter_index == chapter)
+    };
+    let Some(saved) = &request.saved else {
+        // Nothing was heard: any start is a first listening.
+        if request.queue.is_empty() {
+            return None;
+        }
+        return Some(RestoreTarget {
+            queue_index: request.reader_chapter_index.and_then(position).unwrap_or(0),
+            position_seconds: 0.0,
+            exact: false,
+        });
+    };
+    let same_start = request.queue.iter().position(|queued| {
+        queued.chapter_index == saved.chapter_index && queued.text_offset == saved.text_offset
+    });
+    if let Some(queue_index) = same_start {
+        let seconds = saved.position_seconds;
+        let known = seconds.is_finite() && seconds >= 0.0;
+        return Some(RestoreTarget {
+            queue_index,
+            position_seconds: if known { seconds } else { 0.0 },
+            exact: known && !saved.estimated,
+        });
     }
-    let wanted = request
-        .saved
-        .as_ref()
-        .map(|saved| saved.chapter_index)
-        .or(request.reader_chapter_index);
-    let queue_index = wanted
-        .and_then(|chapter| {
-            request
-                .queue
-                .iter()
-                .position(|queued| queued.chapter_index == chapter)
-        })
-        .unwrap_or(0);
-    Some(RestoreTarget {
+    // The chapter is there but its audio starts elsewhere: the saved time is on another clock.
+    position(saved.chapter_index).map(|queue_index| RestoreTarget {
         queue_index,
         position_seconds: 0.0,
         exact: false,

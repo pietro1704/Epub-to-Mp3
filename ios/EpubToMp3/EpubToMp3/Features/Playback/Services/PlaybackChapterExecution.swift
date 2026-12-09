@@ -140,6 +140,7 @@ final class PlaybackChapterExecution {
                 jobId: snapshot.jobId, chapterIndex: currentChapterIndex, positionSeconds: marker.positionSeconds,
                 bookID: clock.audioOutput.bookID(for: snapshot.jobId)) : 0
             queue.seek(to: CMTime(seconds: marker.positionSeconds - rewind, preferredTimescale: 600))
+            resumePersistence.queueSeeksToSavedTime(jobId: snapshot.jobId, chapterIndex: currentChapterIndex)
         }
 
         // Queue is paused at rate 0 (default). Lock-screen / widget / in-app
