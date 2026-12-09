@@ -404,7 +404,10 @@ fn a_footnote_after_a_sentence_holds_that_sentence_and_not_its_label() {
         .flatten()
         .find(|(_, note)| note.is_some())
         .map(|(source, _)| source);
-    assert_eq!(streamed, held, "The streamed note holds the sentence it annotates");
+    assert_eq!(
+        streamed, held,
+        "The streamed note holds the sentence it annotates"
+    );
     let timeline = timeline(&narrated.file);
     let reading_note = timeline.iter().find(|stretch| stretch.note.is_some());
     assert_eq!(reading_note.map(|stretch| stretch.source), held);

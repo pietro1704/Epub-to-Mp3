@@ -264,6 +264,20 @@ impl SpokenChapter {
     }
 }
 
+/// Scalars of a spoken source chunk that a note read right after it holds: the chunk without
+/// the note's reference label at its end. The label follows the sentence it annotates, and a
+/// reader that splits sentences shows it as the start of the next one. `None`: the chunk is
+/// only a label, so the note holds the text spoken before it.
+pub fn held_before_note(spoken: &str) -> Option<usize> {
+    use super::epub_chapter_content::is_note_label;
+    let text = spoken.trim_end();
+    let held = match text.rsplit_once(char::is_whitespace) {
+        Some((before, label)) if is_note_label(label) => before.trim_end(),
+        _ => text,
+    };
+    (!held.is_empty() && !is_note_label(held)).then(|| held.chars().count())
+}
+
 /// The number the markers say: the reference label when it is a plain number ("1", "[1]"),
 /// otherwise the note's position in the chapter ("*", "†").
 fn spoken_number(label: Option<&str>, index: usize) -> String {

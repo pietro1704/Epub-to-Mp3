@@ -108,7 +108,8 @@ impl ConversionWorker {
         forced_boundaries.extend(spoken_chapter.into_iter().flat_map(|c| c.span_edges()));
         forced_boundaries.sort_unstable();
         forced_boundaries.dedup();
-        // The source range (offset, length) of the last chunk that spoke source text.
+        // The source range (offset, length) a note holds: the last chunk that spoke source
+        // text, without the reference label at its end.
         let mut last_source = None;
         let mut segments = std::collections::VecDeque::from(
             self.pronunciation
@@ -321,7 +322,10 @@ impl ConversionWorker {
                 ),
             };
             if let Some(anchor) = anchor.as_ref().filter(|anchor| anchor.note.is_none()) {
-                last_source = Some((anchor.source_offset, anchor.source_length));
+                last_source = crate::epub::footnote_narration::held_before_note(spoken)
+                    .map(|held| (anchor.source_offset, held))
+                    .or(last_source)
+                    .or(Some((anchor.source_offset, anchor.source_length)));
             }
             if self
                 .control
