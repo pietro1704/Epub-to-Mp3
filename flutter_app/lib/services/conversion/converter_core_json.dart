@@ -253,6 +253,17 @@ class ConverterCoreJson {
               'converter_playback_resume_rewind_options_json_v1',
             )
           : null,
+      _autoStart = library.providesSymbol('converter_playback_auto_start_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_playback_auto_start_json_v1',
+            )
+          : null,
+      _autoStartOptions =
+          library.providesSymbol('converter_playback_auto_start_options_json_v1')
+          ? library.lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
+              'converter_playback_auto_start_options_json_v1',
+            )
+          : null,
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -269,6 +280,8 @@ class ConverterCoreJson {
   final _ReadingProgressDart? _readingProgress;
   final _JsonNative? _resumeRewind;
   final _NoArgumentJsonNative? _resumeRewindOptions;
+  final _JsonNative? _autoStart;
+  final _NoArgumentJsonNative? _autoStartOptions;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -377,6 +390,20 @@ class ConverterCoreJson {
   /// Null with an older library.
   Map<String, dynamic>? playbackResumeRewindOptions() {
     final call = _resumeRewindOptions;
+    final json = call == null ? null : _take(call());
+    return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
+  }
+
+  /// converter-core's decision whether a reopened book starts playing by itself
+  /// (`{action: start|wait|skip, reason}`). Null with an older library.
+  Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) {
+    final call = _autoStart;
+    return call == null ? null : _callJson(call, request, 'auto start request');
+  }
+
+  /// `{defaultEnabled}` of "Resume playback when the app opens". Null with an older library.
+  Map<String, dynamic>? playbackAutoStartOptions() {
+    final call = _autoStartOptions;
     final json = call == null ? null : _take(call());
     return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
   }
