@@ -634,6 +634,8 @@ jobs:
             -only-testing:EpubToMp3Tests/AudioPlayerRetentionTests
             -only-testing:EpubToMp3Tests/AudioPlayerStreamingTests
             -only-testing:EpubToMp3Tests/PlaybackFailedItemRecoveryTests
+            -only-testing:EpubToMp3Tests/PlaybackRelaunchRestorationTests
+            -only-testing:EpubToMp3Tests/PlaybackResumeAfterRelaunchTests
             -only-testing:EpubToMp3Tests/MacScrollableStackWindowTests
             -only-testing:EpubToMp3Tests/LibraryLegacySecurityScopeTests
             -only-testing:EpubToMp3Tests/MacAppKitRootControllerTests
