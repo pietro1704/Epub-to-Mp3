@@ -1,60 +1,87 @@
-//! Where a streamed playback chunk starts in the chapter text. Clients combine it with the
-//! chunk's own audio duration to estimate the narrated position when the engine measures no
-//! words. It is added to the streamed copy only: cached segments and chapter files never carry it.
+//! Where a narrated chunk is in the chapter text. Clients combine it with the chunk's own
+//! audio duration to estimate the narrated position when the engine measures no words. Every
+//! narrated segment carries it, streamed or not; a finished chapter file replaces the anchors
+//! of its segments with one narration timeline (see `narration_timeline`).
 use super::sentence_marks::{SentenceMark, MAX_MARKS};
+use super::NoteBinding;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
-const OWNER: &[u8] = b"epubtomp3.chunk-anchor\0";
+pub(super) const OWNER: &[u8] = b"epubtomp3.chunk-anchor\0";
 const MAX_TAG: usize = 4 * 1024 * 1024 + 2048;
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Anchor {
-    version: u32,
+pub(crate) struct Anchor {
+    pub version: u32,
     /// Unicode scalar offset of the chunk in the chapter text.
-    source_offset: usize,
+    pub source_offset: usize,
     /// Unicode scalars of chapter text the chunk speaks.
-    source_length: usize,
+    pub source_length: usize,
     /// Additive: where later sentences of the chunk start, when the engine predicts it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    marks: Vec<SentenceMark>,
+    pub marks: Vec<SentenceMark>,
+    /// Additive: the chunk is a narrated footnote, which has no text of its own at this point
+    /// of the chapter. Its source range is the text spoken just before it, whose end (the
+    /// reference) the narration holds while the note is read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<NoteBinding>,
 }
 
 impl Anchor {
-    /// Inside the chunk and strictly ascending in both text and time.
-    fn marks_are_valid(&self) -> bool {
-        let end = self.source_offset.saturating_add(self.source_length);
-        self.marks.len() <= MAX_MARKS
-            && self.marks.iter().all(|mark| {
-                (self.source_offset..end).contains(&mark.source_offset)
-                    && mark.audio_start.is_finite()
-                    && mark.audio_start >= 0.0
-            })
-            && self.marks.windows(2).all(|pair| {
-                pair[0].source_offset < pair[1].source_offset
-                    && pair[0].audio_start < pair[1].audio_start
-            })
+    /// A chunk that speaks `source_length` scalars of chapter text from `source_offset`.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn source(source_offset: usize, source_length: usize, marks: Vec<SentenceMark>) -> Self {
+        Self {
+            version: 1,
+            source_offset,
+            source_length,
+            marks,
+            note: None,
+        }
     }
+
+    /// A narrated footnote read right after the source range `held` (offset and length).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn note(held: (usize, usize), note: NoteBinding) -> Self {
+        Self {
+            note: Some(note),
+            ..Self::source(held.0, held.1, Vec::new())
+        }
+    }
+
+    /// The anchor a client may trust: marks that are not usable are dropped.
+    fn validated(mut self) -> Option<Self> {
+        if self.note.is_some()
+            || !marks_are_valid(self.source_offset, self.source_length, &self.marks)
+        {
+            self.marks.clear();
+        }
+        (self.version == 1 && self.source_length > 0).then_some(self)
+    }
+}
+
+/// Inside the source range and strictly ascending in both text and time.
+pub(super) fn marks_are_valid(offset: usize, length: usize, marks: &[SentenceMark]) -> bool {
+    let end = offset.saturating_add(length);
+    marks.len() <= MAX_MARKS
+        && marks.iter().all(|mark| {
+            (offset..end).contains(&mark.source_offset)
+                && mark.audio_start.is_finite()
+                && mark.audio_start >= 0.0
+        })
+        && marks.windows(2).all(|pair| {
+            pair[0].source_offset < pair[1].source_offset
+                && pair[0].audio_start < pair[1].audio_start
+        })
 }
 
 /// Adds a private ID3 frame, which decoders and players skip, to one MP3 chunk. An existing
 /// leading tag gains the frame; other audio formats and unusual tags are returned unchanged.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub(crate) fn anchor_chunk<'a>(
-    bytes: &'a [u8],
-    source_offset: usize,
-    source_length: usize,
-    marks: &[SentenceMark],
-) -> Cow<'a, [u8]> {
+pub(crate) fn anchor_chunk<'a>(bytes: &'a [u8], anchor: &Anchor) -> Cow<'a, [u8]> {
     let unchanged = Cow::Borrowed(bytes);
-    let anchor = Anchor {
-        version: 1,
-        source_offset,
-        source_length,
-        marks: marks.to_vec(),
-    };
-    let Ok(json) = serde_json::to_vec(&anchor) else {
+    let Ok(json) = serde_json::to_vec(anchor) else {
         return unchanged;
     };
     let (version, frames, audio) = if bytes.starts_with(b"ID3") {
@@ -91,17 +118,23 @@ pub fn chunk_anchor_json(tag: &[u8]) -> Option<String> {
     if tag.len() > MAX_TAG {
         return None;
     }
-    let (version, frames, _) = leading_frames(tag)?;
+    serde_json::to_string(&anchor_of(tag)?).ok()
+}
+
+/// The validated anchor of the leading tag of `bytes`.
+pub(super) fn anchor_of(bytes: &[u8]) -> Option<Anchor> {
+    serde_json::from_slice::<Anchor>(private_frame(bytes, OWNER)?)
+        .ok()?
+        .validated()
+}
+
+/// The data of the first private frame of `owner` in the leading tag of `bytes`.
+pub(super) fn private_frame<'a>(bytes: &'a [u8], owner: &[u8]) -> Option<&'a [u8]> {
+    let (version, frames, _) = leading_frames(bytes)?;
     let mut cursor = 0;
     while let Some((payload, next)) = frame(version, frames, cursor) {
-        if let Some(json) = payload.strip_prefix(OWNER) {
-            let mut anchor: Anchor = serde_json::from_slice(json).ok()?;
-            if !anchor.marks_are_valid() {
-                anchor.marks.clear();
-            }
-            return (anchor.version == 1 && anchor.source_length > 0)
-                .then(|| serde_json::to_string(&anchor).ok())
-                .flatten();
+        if let Some(data) = payload.strip_prefix(owner) {
+            return Some(data);
         }
         cursor = next;
     }
@@ -179,7 +212,7 @@ mod tests {
     #[test]
     fn an_anchored_chunk_decodes_to_the_same_audio() {
         let plain = crate::audio::strip_duration_header(AUDIO);
-        let anchored = anchor_chunk(&plain, 42, 17, &[]);
+        let anchored = anchor_chunk(&plain, &Anchor::source(42, 17, Vec::new()));
         assert_eq!(
             chunk_anchor_json(leading_tag(&anchored)).as_deref(),
             Some(ANCHOR)
@@ -199,7 +232,7 @@ mod tests {
         let mut measured = super::super::tag(&passages).unwrap();
         let timing = super::super::speech_alignment_json(&measured);
         measured.extend_from_slice(&crate::audio::strip_duration_header(AUDIO));
-        let anchored = anchor_chunk(&measured, 42, 17, &[]);
+        let anchored = anchor_chunk(&measured, &Anchor::source(42, 17, Vec::new()));
         let tag = leading_tag(&anchored);
         assert_eq!(chunk_anchor_json(tag).as_deref(), Some(ANCHOR));
         assert!(timing.is_some());
@@ -212,7 +245,7 @@ mod tests {
         assert_eq!(chunk_anchor_json(b""), None);
         assert_eq!(chunk_anchor_json(AUDIO), None);
         let plain = crate::audio::strip_duration_header(AUDIO);
-        let anchored = anchor_chunk(&plain, 0, 0, &[]);
+        let anchored = anchor_chunk(&plain, &Anchor::source(0, 0, Vec::new()));
         assert_eq!(chunk_anchor_json(&anchored), None);
     }
 }

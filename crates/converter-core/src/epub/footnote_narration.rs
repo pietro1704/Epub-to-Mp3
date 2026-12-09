@@ -237,6 +237,12 @@ impl SpokenChapter {
         })
     }
 
+    /// Spoken offsets where a span ends. No synthesized segment crosses one, so every segment
+    /// maps to exactly one source range or to one note.
+    pub fn span_edges(&self) -> impl Iterator<Item = usize> + '_ {
+        self.spans.iter().map(|span| span.spoken.end)
+    }
+
     /// Map a spoken range (one synthesized segment) back to the source text.
     pub fn binding(&self, spoken: Range<usize>) -> Option<Binding> {
         let span = self

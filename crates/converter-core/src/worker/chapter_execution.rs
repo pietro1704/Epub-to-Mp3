@@ -226,6 +226,12 @@ impl ConversionWorker {
             &super::heading_pauses::Structure::new(text, &heading_ends, &paragraph_ends)
                 .with_note_edges(note_edges),
         );
+        // Chapter audio made before its file carried a narration timeline is made again.
+        let base_request_key = cache::sha256_bytes(
+            serde_json::to_vec(&("narration-timeline-v1", &base_request_key))
+                .expect("narration timeline identity")
+                .as_slice(),
+        );
         let request_key =
             self.typed_cache_request_key(request, preferences, language, &base_request_key)?;
         let reject_opaque_native = true;
