@@ -66,8 +66,10 @@ enum ReaderSpokenTextResolver {
 
         /// Even speed between neighbouring known points; the chunk's ends are always known.
         func location(itemSeconds: Double, itemDuration: Double) -> Int? {
-            guard range.length > 0, itemSeconds.isFinite, itemDuration.isFinite, itemDuration > 0 else { return nil }
+            guard range.length > 0 else { return nil }
+            // Held whatever the time: a stream may not know its length yet.
             if holdsEnd { return NSMaxRange(range) - 1 }
+            guard itemSeconds.isFinite, itemDuration.isFinite, itemDuration > 0 else { return nil }
             var from = (location: range.location, seconds: 0.0)
             var to = (location: NSMaxRange(range), seconds: itemDuration)
             for point in points where point.seconds < itemDuration {
