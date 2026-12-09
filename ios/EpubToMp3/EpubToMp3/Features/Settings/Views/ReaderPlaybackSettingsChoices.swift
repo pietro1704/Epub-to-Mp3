@@ -19,6 +19,11 @@ final class ReaderPlaybackSettingsChoices {
     }
 
     func handlePlaybackSelection(row: Int) {
+        if row == PlaybackSettingsRows.resumeOnOpenRow {
+            settings.resumePlaybackOnOpen.toggle()
+            controller?.tableView.reloadSections(IndexSet(integer: playbackSection), with: .none)
+            return
+        }
         if row >= 3 {
             let lengths = PlaybackResumeRewind.Length.allCases
             let length = lengths[min(row - 3, lengths.count - 1)]

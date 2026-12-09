@@ -41,7 +41,7 @@ final class AppSettings: ObservableObject {
             defaults.object(forKey: Self.playbackBackwardSecondsKey) as? Double
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
-        self.resumePlaybackOnOpen = defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool ?? false
+        self.resumePlaybackOnOpen = defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool ?? PlaybackAutoStart.defaultEnabled
         self.resumeRewindMicroSeconds = defaults.object(forKey: PlaybackResumeRewind.microRewindKey) as? Int
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
         self.resumeRewindLongSeconds = defaults.object(forKey: PlaybackResumeRewind.longRewindKey) as? Int
@@ -184,7 +184,7 @@ final class AppSettings: ObservableObject {
 
     /// "Resume playback when the app opens" (AUTO-RESUME-PLAYBACK-ON-OPEN-20261209): a book stopped mid-way starts
     /// playing by itself when the app opens. On until the user turns it off; converter-core owns the default.
-    @Published var resumePlaybackOnOpen: Bool = false {
+    @Published var resumePlaybackOnOpen: Bool = true {
         didSet { defaults.set(resumePlaybackOnOpen, forKey: Self.resumePlaybackOnOpenKey) }
     }
 

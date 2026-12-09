@@ -80,6 +80,12 @@ enum PlaybackRelaunchRestoration {
             }
             player.play(snapshot: snapshot, startingAt: target.queueIndex, restoreAutoplay: false)
             onRestored()
+            // AUTO-RESUME-PLAYBACK-ON-OPEN-20261209: converter-core decides, once the restored seek landed.
+            if let autoStart {
+                PlaybackAutoStart.startWhenRestored(
+                    player: player, jobID: snapshot.jobId, saved: saved, target: target,
+                    chapters: snapshot.playableChapters, gate: autoStart, isListeningActive: isListeningActive)
+            }
         }
     }
 

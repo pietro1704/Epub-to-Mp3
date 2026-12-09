@@ -161,6 +161,9 @@ final class MacSettingsViewController: NSViewController {
         remote.spacing = 4
         remote.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         remote.arrangedSubviews[0].widthAnchor.constraint(equalTo: remote.widthAnchor).isActive = true
+        let resumeOnOpen = MacSettingsSections.switchControl(
+            isOn: settings.resumePlaybackOnOpen, label: L10n.string("settings.resumePlaybackOnOpen"),
+            identifier: "settings.resumePlaybackOnOpen", target: self, action: #selector(resumePlaybackOnOpenChanged(_:)))
         return [
             MacSettingsSections.row(title: L10n.string("settings.audioRate"), symbol: "speedometer",
                                     accessory: audioRatePopup),
@@ -172,6 +175,9 @@ final class MacSettingsViewController: NSViewController {
             MacSettingsSections.row(title: L10n.string(item.1.titleKey), symbol: item.1.symbol, accessory: item.0)
         } + [
             remote,
+            MacSettingsSections.row(title: L10n.string("settings.resumePlaybackOnOpen"),
+                                    subtitle: L10n.string("settings.resumePlaybackOnOpenDescription"),
+                                    symbol: "play.circle", accessory: resumeOnOpen),
         ]
     }
 
@@ -257,6 +263,10 @@ final class MacSettingsViewController: NSViewController {
 
     @objc private func autoScrollChanged(_ sender: NSSwitch) {
         settings.readerAutoScroll = sender.state == .on
+    }
+
+    @objc private func resumePlaybackOnOpenChanged(_ sender: NSSwitch) {
+        settings.resumePlaybackOnOpen = sender.state == .on
     }
 
     @objc private func audioTrackingChanged(_ sender: NSSwitch) {
