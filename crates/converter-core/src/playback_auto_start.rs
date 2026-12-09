@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::playback_resume::ResumePoint;
 
 /// The setting before the user chose: on.
-pub const DEFAULT_ENABLED: bool = false;
+pub const DEFAULT_ENABLED: bool = true;
 /// How close the player's clock must be to the restored time for the seek to count as landed.
 pub const SEEK_TOLERANCE_SECONDS: f64 = 1.0;
 /// A saved time under this on the first chapter is the start of the book, not a place in it.
@@ -92,9 +92,58 @@ fn skip(reason: &'static str) -> Decision {
     }
 }
 
-/// The decision for one look at the reopened book (red stub: the app never starts by itself).
-pub fn decide(_request: &AutoStartRequest) -> Decision {
-    skip("not_implemented")
+/// The decision for one look at the reopened book.
+pub fn decide(request: &AutoStartRequest) -> Decision {
+    if !request.cold_open {
+        return skip("not_cold_open");
+    }
+    if !request.enabled.unwrap_or(DEFAULT_ENABLED) {
+        return skip("disabled");
+    }
+    let Some(saved) = &request.saved else {
+        return skip("never_started");
+    };
+    let at_start = saved.chapter_index == request.first_chapter_index
+        && !(saved.position_seconds >= STARTED_MIN_SECONDS);
+    if at_start {
+        return skip("never_started");
+    }
+    let last = request.last_chapter_index.is_some_and(|last| saved.chapter_index >= last);
+    let at_end = request.saved_chapter_seconds.is_some_and(|length| {
+        length > 0.0 && saved.position_seconds >= length - FINISHED_TAIL_SECONDS
+    });
+    if last && at_end {
+        return skip("finished");
+    }
+    if request.playing {
+        return skip("already_playing");
+    }
+    if request.paused_by_user {
+        return skip("paused_by_user");
+    }
+    if request.other_audio_playing {
+        return skip("other_audio_playing");
+    }
+    if !request.foreground {
+        return skip("not_foreground");
+    }
+    if !request.target_exact {
+        return skip("approximate_position");
+    }
+    let landed = request.loaded_chapter_index == Some(saved.chapter_index)
+        && request
+            .current_seconds
+            .is_some_and(|now| (now - request.target_seconds).abs() <= SEEK_TOLERANCE_SECONDS);
+    if !landed {
+        return Decision {
+            action: Action::Wait,
+            reason: "seek_pending",
+        };
+    }
+    Decision {
+        action: Action::Start,
+        reason: "resume_on_open",
+    }
 }
 
 /// `{defaultEnabled}`: the setting before the user chose, for the clients' settings screens.
