@@ -258,11 +258,15 @@ final class PlaybackObservation {
     }
 
     func persistResumePoint(force: Bool) {
+        let origin = PlaybackResumeStore.audioOrigin(snapshot: snapshot, playbackChapters: chapterSession.chapters,
+            queueOffset: currentChapterIndex, segmentMode: isSegmentMode,
+            segmentStartSeconds: segments.startingPosition(for: segments.chapterIndex))
         resumePersistence.persist(snapshot: snapshot, chapterIndex: currentChapterIndex,
             sourceChapterIndex: PlaybackResumeStore.sourceChapterIndex(snapshot: snapshot,
                 playbackChapters: chapterSession.chapters, queueOffset: currentChapterIndex,
                 segmentMode: isSegmentMode, segmentChapterIndex: segments.chapterIndex),
-            positionSeconds: positionSeconds, isPlaying: isPlaying, force: force)
+            positionSeconds: positionSeconds, isPlaying: isPlaying,
+            audioTextOffset: origin.textOffset, estimatedTime: origin.estimated, force: force)
     }
 
     func setSegmentChapterEstimate(_ duration: TimeInterval, forChapterIndex chapterIndex: Int, startingRatio: Double = 0) {
