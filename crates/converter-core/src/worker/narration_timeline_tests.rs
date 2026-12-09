@@ -335,11 +335,12 @@ fn a_narrated_footnote_holds_its_reference_and_later_text_keeps_its_offsets() {
         Some(&spoken),
         true,
     );
-    // While the note is read the narration holds the text spoken just before it (which ends
-    // at the reference); the text after the note keeps its own offsets.
+    // While the note is read the narration holds the text spoken just before it, up to the
+    // reference label; the text after the note keeps its own offsets.
+    let held = (range[0].0, "Texto antes".chars().count());
     let expected = [
         (range[0], None),
-        (range[0], Some("1".to_owned())),
+        (held, Some("1".to_owned())),
         (range[1], None),
         (range[2], None),
     ];
@@ -359,12 +360,56 @@ fn a_narrated_footnote_holds_its_reference_and_later_text_keeps_its_offsets() {
         .find(|stretch| stretch.note.is_some())
         .unwrap();
     let inside = reading_note.start + reading_note.duration.unwrap() / 2.0;
-    assert_eq!(heard(&timeline, inside), Some(range[0]));
+    assert_eq!(heard(&timeline, inside), Some(held));
     let after = timeline
         .iter()
         .find(|stretch| stretch.source == range[2])
         .unwrap();
     assert_eq!(heard(&timeline, after.start + 0.01), Some(range[2]));
+}
+
+#[test]
+fn a_footnote_after_a_sentence_holds_that_sentence_and_not_its_label() {
+    // The label follows the period, where a reader shows it with the next sentence.
+    let sentence = "Primeira frase termina aqui.";
+    let parts = [
+        "Primeira frase termina aqui. 1",
+        "Segunda frase segue depois.",
+        "Corpo da nota.",
+    ];
+    let text = parts.join(" ");
+    let range = ranges(&parts);
+    let ends = [range[1].0 + range[1].1, range[2].0 + range[2].1];
+    let body = range[2].0..range[2].0 + range[2].1;
+    let spoken = SpokenChapter::derive(
+        &text,
+        0,
+        &ends,
+        &[],
+        &[note(range[0].1, parts[2], body)],
+        FootnoteNarration::Inline,
+        Some("pt-BR"),
+    )
+    .unwrap();
+    let narrated = narrate(
+        &spoken.text,
+        &spoken.paragraph_ends,
+        &spoken.heading_ends,
+        Some(&spoken),
+        true,
+    );
+    let held = Some((0, sentence.chars().count()));
+    let streamed = anchors(&narrated.chunks)
+        .into_iter()
+        .flatten()
+        .find(|(_, note)| note.is_some())
+        .map(|(source, _)| source);
+    assert_eq!(streamed, held, "The streamed note holds the sentence it annotates");
+    let timeline = timeline(&narrated.file);
+    let reading_note = timeline.iter().find(|stretch| stretch.note.is_some());
+    assert_eq!(reading_note.map(|stretch| stretch.source), held);
+    let after = reading_note.map_or(0.0, |note| note.start + note.duration.unwrap_or(0.0));
+    assert_eq!(heard(&timeline, after + 0.01), Some(range[1]));
 }
 
 #[test]
