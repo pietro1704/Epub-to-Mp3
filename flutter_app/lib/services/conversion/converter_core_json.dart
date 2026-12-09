@@ -49,6 +49,7 @@ class ChunkAnchor {
     required this.sourceOffset,
     required this.sourceLength,
     this.marks = const [],
+    this.holdsEnd = false,
   });
 
   final int sourceOffset;
@@ -57,19 +58,56 @@ class ChunkAnchor {
   /// Ascending in both values; empty when the audio does not say.
   final List<ChunkMark> marks;
 
+  /// A narrated footnote has no text of its own at this point of the chapter: the range is the
+  /// text spoken just before it, whose end is held while the note is read.
+  final bool holdsEnd;
+
   /// The converter's anchor JSON; null when it is not a version 1 anchor.
-  static ChunkAnchor? fromJson(Object? value) {
-    if (value is! Map || value['version'] != 1) return null;
+  static ChunkAnchor? fromJson(Object? value) =>
+      value is Map && value['version'] == 1 ? _range(value) : null;
+
+  /// The text range of an anchor or of one stretch of a narration timeline.
+  static ChunkAnchor? _range(Map value) {
     final offset = value['sourceOffset'];
     final length = value['sourceLength'];
     if (offset is! int || offset < 0 || length is! int || length <= 0) {
       return null;
     }
+    final note = value['note'] is Map;
     return ChunkAnchor(
       sourceOffset: offset,
       sourceLength: length,
-      marks: _marks(value['marks'], offset, offset + length),
+      marks: note
+          ? const []
+          : _marks(value['marks'], offset, offset + length),
+      holdsEnd: note,
     );
+  }
+
+  /// The chapter scalar offset reached [seconds] into the [duration] seconds of this chunk's
+  /// audio, advancing at an even speed between its known points: its ends and its sentence marks.
+  int offsetAt(double seconds, double duration) {
+    if (holdsEnd) return sourceOffset + sourceLength - 1;
+    var fromOffset = sourceOffset;
+    var fromSeconds = 0.0;
+    var toOffset = sourceOffset + sourceLength;
+    var toSeconds = duration;
+    for (final mark in marks) {
+      if (mark.audioStart >= duration) break;
+      if (mark.audioStart > seconds) {
+        toOffset = mark.sourceOffset;
+        toSeconds = mark.audioStart;
+        break;
+      }
+      fromOffset = mark.sourceOffset;
+      fromSeconds = mark.audioStart;
+    }
+    final fraction = (seconds - fromSeconds) / (toSeconds - fromSeconds);
+    return fromOffset +
+        (fraction * (toOffset - fromOffset)).floor().clamp(
+          0,
+          toOffset - fromOffset - 1,
+        );
   }
 
   /// All of the list or nothing: it must ascend in both values, inside the chunk.
@@ -98,19 +136,70 @@ class ChunkAnchor {
   }
 }
 
-/// Which chapter text each stretch of an audio file speaks, in playing order.
+/// Which chapter text each stretch of an audio file speaks, in playing order: every paragraph,
+/// pause and narrated note of a finished chapter file, or the single stretch of a streamed chunk.
+/// Each stretch is timed by its own audio, so nothing before it can shift the text after it.
 class NarrationTimeline {
-  const NarrationTimeline._();
+  const NarrationTimeline._(this._spans);
+
+  final List<({double audioStart, double? duration, ChunkAnchor text})> _spans;
 
   /// The converter's timeline JSON; null when it is not a usable version 1 timeline.
-  static NarrationTimeline? fromJson(Object? value) => null;
+  static NarrationTimeline? fromJson(Object? value) {
+    if (value is! Map || value['version'] != 1) return null;
+    final list = value['spans'];
+    if (list is! List || list.isEmpty) return null;
+    final spans = <({double audioStart, double? duration, ChunkAnchor text})>[];
+    for (final span in list) {
+      if (span is! Map) return null;
+      final start = span['audioStart'];
+      final duration = span['duration'];
+      final text = ChunkAnchor._range(span);
+      if (start is! num ||
+          !start.isFinite ||
+          start < (spans.lastOrNull?.audioStart ?? 0) ||
+          (duration != null &&
+              (duration is! num || !duration.isFinite || duration <= 0)) ||
+          text == null) {
+        return null;
+      }
+      spans.add((
+        audioStart: start.toDouble(),
+        duration: (duration as num?)?.toDouble(),
+        text: text,
+      ));
+    }
+    return NarrationTimeline._(spans);
+  }
 
-  /// The chapter scalar offset narrated [seconds] into the file.
-  int? sourceOffsetAt(double seconds, {double? fileSeconds}) => null;
+  /// The chapter scalar offset narrated [seconds] into the file. Only the last stretch may run
+  /// to the end of the file, [fileSeconds] long. Null before the first stretch.
+  int? sourceOffsetAt(double seconds, {double? fileSeconds}) {
+    if (!seconds.isFinite || seconds < 0) return null;
+    var low = 0, high = _spans.length;
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      if (_spans[middle].audioStart <= seconds) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    if (low == 0) return null;
+    final span = _spans[low - 1];
+    final duration =
+        span.duration ??
+        (fileSeconds == null ? double.nan : fileSeconds - span.audioStart);
+    // A stretch whose length is not known yet is still known to start here.
+    if (!duration.isFinite || duration <= 0) return span.text.offsetAt(0, 1);
+    // Between two stretches the end of the first is held.
+    final into = seconds - span.audioStart;
+    return span.text.offsetAt(into < duration ? into : duration, duration);
+  }
 }
 
-/// Shared converter-core readers for MP3 word timing, streamed chunk anchors,
-/// and the placement of PDF pages on the narration.
+/// Shared converter-core readers for MP3 word timing, streamed chunk anchors, narration
+/// timelines and the placement of PDF pages on the narration.
 class ConverterCoreJson {
   ConverterCoreJson(ffi.DynamicLibrary library)
     : _alignment = library.lookupFunction<_Id3TagNative, _Id3TagDart>(
@@ -119,6 +208,12 @@ class ConverterCoreJson {
       _chunkAnchor = library.providesSymbol('converter_chunk_anchor_json_v1')
           ? library.lookupFunction<_Id3TagNative, _Id3TagDart>(
               'converter_chunk_anchor_json_v1',
+            )
+          : null,
+      _narrationTimeline =
+          library.providesSymbol('converter_narration_timeline_json_v1')
+          ? library.lookupFunction<_Id3TagNative, _Id3TagDart>(
+              'converter_narration_timeline_json_v1',
             )
           : null,
       _audioState = library.lookupFunction<_JsonNative, _JsonNative>(
@@ -164,6 +259,7 @@ class ConverterCoreJson {
 
   final _Id3TagDart _alignment;
   final _Id3TagDart? _chunkAnchor;
+  final _Id3TagDart? _narrationTimeline;
   final _JsonNative _readingMap;
   final _JsonNative _audioState;
   final _JsonNative _downloads;
@@ -212,8 +308,13 @@ class ConverterCoreJson {
     return ChunkAnchor.fromJson(_readId3Tag(tag, reader));
   }
 
-  /// The narration timeline of a whole leading ID3 tag.
-  NarrationTimeline? narrationTimeline(Uint8List tag) => null;
+  /// The narration timeline of a whole leading ID3 tag: every stretch of a finished chapter
+  /// file, or the single stretch of a streamed chunk. Null for audio that does not say.
+  NarrationTimeline? narrationTimeline(Uint8List tag) {
+    final reader = _narrationTimeline;
+    if (reader == null) return null;
+    return NarrationTimeline.fromJson(_readId3Tag(tag, reader));
+  }
 
   Object? _readId3Tag(Uint8List tag, _Id3TagDart reader) {
     if (tag.isEmpty) return null;

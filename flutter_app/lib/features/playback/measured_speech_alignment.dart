@@ -15,22 +15,27 @@ class MeasuredSpeechAlignment {
   static const maxTagBytes = 8 * 1024 * 1024;
 
   static Future<MeasuredSpeechAlignment> read(Uri uri) async {
-    if (uri.scheme != 'file') return MeasuredSpeechAlignment([]);
+    final tag = await readTag(uri);
+    return tag == null ? MeasuredSpeechAlignment([]) : parse(tag);
+  }
+
+  /// The whole leading ID3 tag of a local audio file; null for any other address, a file that
+  /// cannot be read and a file without a tag of a sane size.
+  static Future<Uint8List?> readTag(Uri uri) async {
+    if (uri.scheme != 'file') return null;
     RandomAccessFile? file;
     try {
       file = await File.fromUri(uri).open();
       final header = await file.read(10);
       if (header.length != 10 ||
           ascii.decode(header.take(3).toList(), allowInvalid: true) != 'ID3') {
-        return MeasuredSpeechAlignment([]);
+        return null;
       }
       final length = _size(header, 6, syncsafe: true);
-      if (length < 0 || length > maxTagBytes) {
-        return MeasuredSpeechAlignment([]);
-      }
-      return parse(Uint8List.fromList([...header, ...await file.read(length)]));
+      if (length < 0 || length > maxTagBytes) return null;
+      return Uint8List.fromList([...header, ...await file.read(length)]);
     } on FileSystemException {
-      return MeasuredSpeechAlignment([]);
+      return null;
     } finally {
       await file?.close();
     }

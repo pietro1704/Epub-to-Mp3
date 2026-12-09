@@ -87,38 +87,11 @@ class GrowingChapterAudioSource extends StreamAudioSource {
       if (remaining < metadata.durationSeconds) {
         final anchor = metadata.anchor;
         if (anchor == null) return null;
-        return _offsetInChunk(anchor, remaining, metadata.durationSeconds);
+        return anchor.offsetAt(remaining, metadata.durationSeconds);
       }
       remaining -= metadata.durationSeconds;
     }
     return null;
-  }
-
-  static int _offsetInChunk(
-    ChunkAnchor anchor,
-    double seconds,
-    double duration,
-  ) {
-    var fromOffset = anchor.sourceOffset;
-    var fromSeconds = 0.0;
-    var toOffset = anchor.sourceOffset + anchor.sourceLength;
-    var toSeconds = duration;
-    for (final mark in anchor.marks) {
-      if (mark.audioStart >= duration) break;
-      if (mark.audioStart > seconds) {
-        toOffset = mark.sourceOffset;
-        toSeconds = mark.audioStart;
-        break;
-      }
-      fromOffset = mark.sourceOffset;
-      fromSeconds = mark.audioStart;
-    }
-    final fraction = (seconds - fromSeconds) / (toSeconds - fromSeconds);
-    return fromOffset +
-        (fraction * (toOffset - fromOffset)).floor().clamp(
-          0,
-          toOffset - fromOffset - 1,
-        );
   }
 
   void complete({String? completedPath}) {
