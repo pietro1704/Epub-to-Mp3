@@ -17,6 +17,7 @@ import 'tts_preferences.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/services/storage/offline_cache_eviction.dart';
+import 'package:flutter_app/services/playback/auto_start_on_open.dart';
 
 part 'playback_settings.dart';
 part 'reading_position_settings.dart';

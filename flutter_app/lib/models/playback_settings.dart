@@ -30,6 +30,16 @@ mixin PlaybackSettings {
   Future<void> setRemoteButtonMode(RemoteButtonMode mode) =>
       _prefs.setString('remoteButtonMode', mode.name);
 
+  /// "Resume playback when the app opens" (AUTO-RESUME-PLAYBACK-ON-OPEN). Same key as iOS;
+  /// null until the listener chooses, then converter-core's default (on) applies.
+  bool? get resumePlaybackOnOpenStored => _prefs.getBool('resumePlaybackOnOpen');
+
+  bool get resumePlaybackOnOpen =>
+      resumePlaybackOnOpenStored ?? AutoStartOnOpen.defaultEnabled();
+
+  Future<void> setResumePlaybackOnOpen(bool value) =>
+      _prefs.setBool('resumePlaybackOnOpen', value);
+
   /// How far a book steps back when it resumes after a brief, short or long pause
   /// (RESUME-REWIND-AFTER-PAUSE); null keeps converter-core's default. Same keys as iOS.
   int? get resumeRewindMicroSeconds =>

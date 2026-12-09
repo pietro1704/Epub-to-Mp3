@@ -452,6 +452,8 @@
   "modelTermsAccept": "Aceptar términos",
   "modelActionRevokeTerms": "Revocar aceptación de términos",
   "playbackFooter": "Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.",
+  "resumePlaybackOnOpenTitle": "Reanudar la reproducción al abrir la app",
+  "resumePlaybackOnOpenDescription": "Un libro detenido a la mitad sigue sonando desde donde lo dejaste al abrir la app.",
   "settingsProjectOnGithub": "Proyecto en GitHub",
   "discoveryLanguageAll": "Todos los idiomas",
   "discoveryLanguagePt": "Portugués",

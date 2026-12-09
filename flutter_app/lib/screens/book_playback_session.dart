@@ -45,6 +45,27 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Cold launch with the book stopped mid-way: play on from the saved place when the setting
+  /// is on and converter-core agrees (never started, finished and other audio stay paused).
+  /// The play path seeks to the saved place before it plays.
+  Future<void> _autoResumeOnOpen() async {
+    final fulltext = _fulltext;
+    if (!mounted || _isConverting || fulltext == null) return;
+    final playable = [
+      for (var i = 0; i < fulltext.chapters.length; i++)
+        if (fulltext.chapters[i].text.trim().isNotEmpty) i,
+    ];
+    if (playable.isEmpty) return;
+    final start = AutoStartOnOpen.shouldStart(
+      enabled: ref.read(settingsProvider).resumePlaybackOnOpenStored,
+      coldOpen: true,
+      saved: ref.read(resumeStoreProvider).loadBookPosition(widget.bookId),
+      firstChapterIndex: playable.first,
+      lastChapterIndex: playable.last,
+    );
+    if (start) await _startConversion();
+  }
+
   Future<void> _startConversion() async {
     debugPrint(
       'BookOpenScreen: start conversion requested for ${widget.bookId}',

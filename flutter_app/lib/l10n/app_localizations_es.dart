@@ -1437,6 +1437,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Estos intervalos se aplican al minirreproductor, al reproductor completo y a los controles multimedia del sistema.';
 
   @override
+  String get resumePlaybackOnOpenTitle =>
+      'Reanudar la reproducción al abrir la app';
+
+  @override
+  String get resumePlaybackOnOpenDescription =>
+      'Un libro detenido a la mitad sigue sonando desde donde lo dejaste al abrir la app.';
+
+  @override
   String get settingsProjectOnGithub => 'Proyecto en GitHub';
 
   @override

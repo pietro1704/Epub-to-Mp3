@@ -485,6 +485,8 @@
   "modelTermsAccept": "Accept terms",
   "modelActionRevokeTerms": "Revoke terms acceptance",
   "playbackFooter": "These intervals apply to the mini player, the full player and the system media controls.",
+  "resumePlaybackOnOpenTitle": "Resume playback when the app opens",
+  "resumePlaybackOnOpenDescription": "A book you stopped part-way keeps playing from where you left off when you open the app.",
   "settingsProjectOnGithub": "Project on GitHub",
   "discoveryLanguageAll": "All languages",
   "discoveryLanguagePt": "Portuguese",

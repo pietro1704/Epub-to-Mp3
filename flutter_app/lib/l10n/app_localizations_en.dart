@@ -1430,6 +1430,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'These intervals apply to the mini player, the full player and the system media controls.';
 
   @override
+  String get resumePlaybackOnOpenTitle => 'Resume playback when the app opens';
+
+  @override
+  String get resumePlaybackOnOpenDescription =>
+      'A book you stopped part-way keeps playing from where you left off when you open the app.';
+
+  @override
   String get settingsProjectOnGithub => 'Project on GitHub';
 
   @override

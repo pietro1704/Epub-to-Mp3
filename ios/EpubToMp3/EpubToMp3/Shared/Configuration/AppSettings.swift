@@ -20,6 +20,7 @@ import AppKit
 /// and republishes their changes through its `objectWillChange`.
 final class AppSettings: ObservableObject {
     static let playbackForwardSecondsKey = "playbackForwardSeconds"
+    static let resumePlaybackOnOpenKey = "resumePlaybackOnOpen"
     static let playbackBackwardSecondsKey = "playbackBackwardSeconds"
     static let playbackSkipIntervals: Set<Double> = [15, 30, 45, 60]
     private let defaults: UserDefaults
@@ -40,6 +41,7 @@ final class AppSettings: ObservableObject {
             defaults.object(forKey: Self.playbackBackwardSecondsKey) as? Double
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
+        self.resumePlaybackOnOpen = defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool ?? PlaybackAutoStart.defaultEnabled
         self.resumeRewindMicroSeconds = defaults.object(forKey: PlaybackResumeRewind.microRewindKey) as? Int
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
         self.resumeRewindLongSeconds = defaults.object(forKey: PlaybackResumeRewind.longRewindKey) as? Int
@@ -179,6 +181,19 @@ final class AppSettings: ObservableObject {
     @Published var remoteButtonMode: RemoteButtonMode = .chapter {
         didSet { defaults.set(remoteButtonMode.rawValue, forKey: RemoteButtonMode.storageKey) }
     }
+
+    /// "Resume playback when the app opens" (AUTO-RESUME-PLAYBACK-ON-OPEN-20261209): a book stopped mid-way starts
+    /// playing by itself when the app opens. On until the user turns it off; converter-core owns the default.
+    @Published var resumePlaybackOnOpen: Bool = true {
+        didSet {
+            // Loading must not turn the default into a stored choice.
+            guard !loadingPersistedValues else { return }
+            defaults.set(resumePlaybackOnOpen, forKey: Self.resumePlaybackOnOpenKey)
+        }
+    }
+
+    /// The stored choice; nil before the user chose, which the core reads as its default.
+    var resumePlaybackOnOpenStored: Bool? { defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool }
 
     /// Seconds a book steps back when it resumes after a short (5 min) or a long (1 day) pause; nil keeps
     /// converter-core's default. Read at resume time by `PlaybackResumeRewind`.

@@ -61,7 +61,7 @@ final class RemoteButtonModeRowTests: XCTestCase {
         let table = UITableView()
         table.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
         let rows = PlaybackSettingsRows(tableView: table, settings: settings)
-        XCTAssertEqual(SettingsSection.playback.rowCount, 6)
+        XCTAssertEqual(SettingsSection.playback.rowCount, 7, "Six rows and the resume-on-open switch.")
 
         let cell = rows.cell(for: IndexPath(row: 2, section: 0))
         XCTAssertEqual(cell.accessibilityIdentifier, "settings.remoteButtons")

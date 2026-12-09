@@ -61,6 +61,7 @@ pub use pdf_reading_map::pdf_reading_map_json;
 pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod platform_tts;
+pub mod playback_auto_start;
 pub mod playback_clock;
 pub mod playback_resume;
 pub mod pronunciation;

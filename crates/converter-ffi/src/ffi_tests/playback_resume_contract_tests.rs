@@ -32,3 +32,32 @@ fn playback_resume_restore_target_json_keeps_the_saved_chapter_and_time() {
         assert!(converter_playback_resume_restore_target_json_v1(ptr::null()).is_null());
     }
 }
+
+#[test]
+fn playback_auto_start_json_decides_and_names_its_default() {
+    let request = CString::new(
+        r#"{"coldOpen":true,"saved":{"chapterIndex":6,"positionSeconds":754.25},
+            "firstChapterIndex":0,"lastChapterIndex":9,"targetSeconds":754.25,
+            "targetExact":true,"loadedChapterIndex":6,"currentSeconds":0}"#,
+    )
+    .unwrap();
+    unsafe {
+        let raw = converter_playback_auto_start_json_v1(request.as_ptr());
+        assert!(!raw.is_null());
+        // Absent setting: on. The seek has not landed (0 s): wait, never play from 0.
+        assert_eq!(
+            CStr::from_ptr(raw).to_str().unwrap(),
+            r#"{"action":"wait","reason":"seek_pending"}"#
+        );
+        converter_string_free(raw);
+        let bad = CString::new("{").unwrap();
+        assert!(converter_playback_auto_start_json_v1(bad.as_ptr()).is_null());
+        let error = converter_last_error();
+        assert!(!error.is_null());
+        converter_string_free(error);
+        assert!(converter_playback_auto_start_json_v1(ptr::null()).is_null());
+        let options = converter_playback_auto_start_options_json_v1();
+        assert_eq!(CStr::from_ptr(options).to_str().unwrap(), r#"{"defaultEnabled":true}"#);
+        converter_string_free(options);
+    }
+}

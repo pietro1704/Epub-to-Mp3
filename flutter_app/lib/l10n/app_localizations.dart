@@ -2524,6 +2524,18 @@ abstract class AppLocalizations {
   /// **'These intervals apply to the mini player, the full player and the system media controls.'**
   String get playbackFooter;
 
+  /// No description provided for @resumePlaybackOnOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume playback when the app opens'**
+  String get resumePlaybackOnOpenTitle;
+
+  /// No description provided for @resumePlaybackOnOpenDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'A book you stopped part-way keeps playing from where you left off when you open the app.'**
+  String get resumePlaybackOnOpenDescription;
+
   /// No description provided for @settingsProjectOnGithub.
   ///
   /// In en, this message translates to:

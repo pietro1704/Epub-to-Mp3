@@ -24,6 +24,13 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackResumeRewindOptions() => null;
 
+  /// No auto start: the rule is converter-core's, tested in Rust and with the real library.
+  @override
+  Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) => null;
+
+  @override
+  Map<String, dynamic>? playbackAutoStartOptions() => null;
+
   /// Mirrors `converter_core::chapter_audio_state`, whose rules are tested in Rust.
   @override
   Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) {

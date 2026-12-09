@@ -447,6 +447,8 @@
 "settings.resumeRewindShort" = "Retroceder tras una pausa corta";
 "settings.resumeRewindLong" = "Retroceder tras una pausa larga";
 "settings.resumeRewindOff" = "Desactivado";
+"settings.resumePlaybackOnOpen" = "Reanudar la reproducción al abrir la app";
+"settings.resumePlaybackOnOpenDescription" = "Un libro detenido a la mitad sigue sonando desde donde lo dejaste al abrir la app. Queda en pausa si otra app está reproduciendo audio.";
 "settings.resumeRewindFooter" = "Al reanudar un libro pausado menos de 5 minutos (breve), 5 minutos o más (corta) o 1 día o más (larga), retrocede este tiempo, nunca antes del inicio del capítulo. Una pausa breve no retrocede si te mueves a otro lugar. Cada libro guarda su propio momento de pausa y puede usar sus propios valores desde los ajustes del lector.";
 "settings.remoteButtons" = "Botones de auriculares y coche";
 "settings.remoteButtons.chapter" = "Capítulo siguiente / anterior";

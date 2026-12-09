@@ -66,6 +66,11 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     _emit();
   }
 
+  Future<void> setResumePlaybackOnOpen(bool value) async {
+    await state.setResumePlaybackOnOpen(value);
+    _emit();
+  }
+
   Future<void> setAudioRate(double v) async {
     await state.setAudioRate(v);
     _emit();
