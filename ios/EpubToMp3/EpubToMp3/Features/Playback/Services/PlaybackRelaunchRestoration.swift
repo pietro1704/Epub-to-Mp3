@@ -19,11 +19,13 @@ enum PlaybackRelaunchRestoration {
         isListeningActive: @escaping @MainActor () -> Bool = { false },
         onRestored: @escaping @MainActor () -> Void
     ) {
+        let gate = PlaybackAutoStart.Gate(enabled: settings.resumePlaybackOnOpenStored)
         guard let bookID = currentBookID(location: player.location) else { return }
         let engine = settings.primaryEngine
         restore(
             bookID: bookID, player: player, owner: owner,
             isListeningActive: isListeningActive,
+            autoStart: gate,
             loadSnapshot: {
                 await persistedSnapshot(bookID: bookID, engine: engine, library: library)
             },
@@ -36,6 +38,7 @@ enum PlaybackRelaunchRestoration {
         player: AudioPlayer,
         owner: AnyObject,
         isListeningActive: @escaping @MainActor () -> Bool,
+        autoStart: PlaybackAutoStart.Gate? = nil,
         loadSnapshot: @escaping @MainActor () async -> JobSnapshot?,
         onRestored: @escaping @MainActor () -> Void
     ) {

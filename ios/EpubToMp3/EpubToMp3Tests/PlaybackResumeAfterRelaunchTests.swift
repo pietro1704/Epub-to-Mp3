@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import XCTest
 @testable import EpubToMp3
 
@@ -18,6 +19,7 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
     private var suite = ""
     private var audio: URL!
     private var launches: [AudioPlayer] = []
+    private var observations: Set<AnyCancellable> = []
 
     override func setUp() {
         super.setUp()
@@ -35,6 +37,7 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
     override func tearDown() {
         launches.forEach { $0.stop() }
         launches = []
+        observations = []
         try? FileManager.default.removeItem(at: audio)
         defaults.removePersistentDomain(forName: suite)
         super.tearDown()
@@ -105,6 +108,128 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
                        "A save made before the restored seek landed must not replace the saved time with 0 s.")
     }
 
+    // MARK: - AUTO-RESUME-PLAYBACK-ON-OPEN-20261209
+
+    /// A book stopped mid-way and reopened with "Resume playback when the app opens" on starts playing by itself,
+    /// from the saved time and only after the restored seek landed.
+    func testAReopenedBookStartsPlayingFromTheSavedTimeOnceTheSeekLanded() async throws {
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        let listening = launch()
+        try await listen(listening, to: kept, queueIndex: 1, until: Self.savedSeconds)
+        close(listening)
+
+        let reopened = launch()
+        let asked = AskedLog()
+        let started = startedClock(of: reopened)
+        await reopen(reopened, with: kept, autoStart: gate(enabled: true, asked: asked))
+        try await waitUntilPlaying(reopened)
+        XCTAssertEqual(started.times.first ?? -1, Self.savedSeconds, accuracy: 1,
+                       "Playback starts at the saved time, never from 0 s.")
+        XCTAssertEqual(reopened.currentChapterIndex, 1, "Playback starts in the chapter that was heard.")
+        let startAsk = try XCTUnwrap(asked.requests.last { $0.action == "start" }, "the core allowed the start")
+        XCTAssertEqual(startAsk.currentSeconds ?? -1, Self.savedSeconds, accuracy: 1,
+                       "The start is allowed only once the player holds the saved time.")
+        XCTAssertTrue(asked.requests.filter { $0.action == "start" }.allSatisfy { $0.loadedChapter == 4 })
+    }
+
+    func testTheSettingOffKeepsTheReopenedBookPaused() async throws {
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        let listening = launch()
+        try await listen(listening, to: kept, queueIndex: 1, until: Self.savedSeconds)
+        close(listening)
+
+        let reopened = launch()
+        await reopen(reopened, with: kept, autoStart: gate(enabled: false, asked: AskedLog()))
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertFalse(reopened.isPlaying, "With the setting off a reopened book waits for Play.")
+    }
+
+    func testABookNeverStartedStaysPausedWhateverTheSetting() async throws {
+        // Nothing was listened to: no saved place.
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        try writeSilence()
+        let reopened = launch()
+        await reopen(reopened, with: kept, autoStart: gate(enabled: true, asked: AskedLog()))
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertFalse(reopened.isPlaying, "A book that was never started does not start by itself.")
+    }
+
+    func testAFinishedBookStaysPaused() async throws {
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        let listening = launch()
+        try await listen(listening, to: kept, queueIndex: 1, until: Self.audioSeconds - 0.5)
+        close(listening)
+
+        let reopened = launch()
+        await reopen(reopened, with: kept, autoStart: gate(enabled: true, asked: AskedLog()))
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertFalse(reopened.isPlaying, "A book heard to its end does not start again by itself.")
+    }
+
+    func testAnotherAppPlayingAudioKeepsTheReopenedBookPaused() async throws {
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        let listening = launch()
+        try await listen(listening, to: kept, queueIndex: 1, until: Self.savedSeconds)
+        close(listening)
+
+        let reopened = launch()
+        var other = gate(enabled: true, asked: AskedLog())
+        other.isOtherAudioPlaying = { true }
+        await reopen(reopened, with: kept, autoStart: other)
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertFalse(reopened.isPlaying, "Another app's audio is not interrupted by an automatic start.")
+    }
+
+    func testTheSettingIsOnByDefault() {
+        let fresh = UserDefaults(suiteName: "\(suite).fresh")!
+        defer { fresh.removePersistentDomain(forName: "\(suite).fresh") }
+        let settings = AppSettings(defaults: fresh)
+        XCTAssertTrue(settings.resumePlaybackOnOpen, "Resume playback when the app opens is on until the user turns it off.")
+        XCTAssertNil(settings.resumePlaybackOnOpenStored, "Nothing is stored before the user chooses.")
+        settings.resumePlaybackOnOpen = false
+        XCTAssertFalse(AppSettings(defaults: fresh).resumePlaybackOnOpen, "The choice persists.")
+    }
+
+    /// Every question put to converter-core, in order.
+    private final class AskedLog {
+        struct Ask { let action: String; let currentSeconds: Double?; let loadedChapter: Int? }
+        var requests: [Ask] = []
+    }
+
+    /// The clock time of the player each time it starts playing.
+    private final class StartedClock { var times: [TimeInterval] = [] }
+
+    private func startedClock(of player: AudioPlayer) -> StartedClock {
+        let clock = StartedClock()
+        player.$isPlaying.removeDuplicates().sink { [weak player] playing in
+            if playing, let player { clock.times.append(player.playbackClock.positionSeconds) }
+        }.store(in: &observations)
+        return clock
+    }
+
+    private func gate(enabled: Bool?, asked: AskedLog) -> PlaybackAutoStart.Gate {
+        var gate = PlaybackAutoStart.Gate(enabled: enabled)
+        gate.isOtherAudioPlaying = { false }
+        gate.isForeground = { true }
+        gate.pollNanoseconds = 50_000_000
+        gate.maxPolls = 100
+        gate.call = { data in
+            let reply = try PlaybackAutoStart.embeddedCall(data)
+            let request = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let answer = try JSONSerialization.jsonObject(with: reply) as? [String: Any]
+            asked.requests.append(.init(
+                action: answer?["action"] as? String ?? "", currentSeconds: request?["currentSeconds"] as? Double,
+                loadedChapter: request?["loadedChapterIndex"] as? Int))
+            return reply
+        }
+        return gate
+    }
+
+    private func waitUntilPlaying(_ player: AudioPlayer) async throws {
+        for _ in 0..<100 where !player.isPlaying { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(player.isPlaying, "The reopened book started playing by itself.")
+    }
+
     // MARK: - One run of the app
 
     private func launch() -> AudioPlayer {
@@ -135,11 +260,13 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
 
     /// The relaunch restoration, with `snapshot` as the audio found on disk. Returns after it decided.
     private func reopen(_ player: AudioPlayer, with snapshot: JobSnapshot,
+                        autoStart: PlaybackAutoStart.Gate? = nil,
                         onRestored: @escaping @MainActor () -> Void = {}) async {
         let read = expectation(description: "the audio on disk was read")
         PlaybackRelaunchRestoration.restore(
             bookID: Self.book, player: player, owner: self,
             isListeningActive: { false },
+            autoStart: autoStart,
             loadSnapshot: {
                 read.fulfill()
                 return snapshot
