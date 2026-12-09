@@ -145,19 +145,24 @@ final class MacReaderLinkTests: XCTestCase {
         XCTAssertEqual(harness.document.selectedChapter, 0)
     }
 
-    /// FOOTNOTE-SHEET-FIT-CONTENT: the reader is already at a same-chapter reference, so its note
-    /// offers no jump; a note elsewhere in the book keeps "Go to position".
+    /// NOTE-SHEET-CROSSREF-KEEPS-JUMP: the jump follows the parser's note list: a same-chapter
+    /// cross-reference keeps it, a same-chapter footnote drops it, an endnote elsewhere keeps it.
     @MainActor
-    func testSameChapterNoteHasNoJumpButANoteElsewhereKeepsIt() throws {
-        for (link, offersJump) in [("b.xhtml#target", false), ("#target", false), ("b.xhtml#target", true)] {
-            let harness = try linkHarness()
+    func testJumpFollowsTheParsersNoteListNotJustTheChapter() throws {
+        let cases: [(link: String, noteLinks: [String], showOn: Int, jump: Bool)] = [
+            ("#target", [], 1, true),
+            ("#target", ["#target"], 1, false),
+            ("b.xhtml#target", ["b.xhtml#target"], 0, true),
+        ]
+        for (link, noteLinks, showOn, jump) in cases {
+            let harness = try linkHarness(noteLinks: noteLinks)
             let window = hostingWindow(harness)
-            harness.showChapter(offersJump ? 0 : 1)
+            harness.showChapter(showOn)
             let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: link))
-            XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "1"))
+            XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "the table"))
             let sheet = try XCTUnwrap(window.attachedSheet, link)
-            XCTAssertEqual(buttonTitles(in: sheet.contentView).contains(L10n.string("reader.link.goToPosition")),
-                           offersJump, link)
+            XCTAssertEqual(buttonTitles(in: sheet.contentView).contains(L10n.string("reader.link.goToPosition")), jump,
+                           "\(link) \(noteLinks)")
             window.endSheet(sheet)
         }
     }
@@ -224,10 +229,11 @@ final class MacReaderLinkTests: XCTestCase {
     }
 
     @MainActor
-    private func linkHarness(destination custom: [String]? = nil, html customHTML: String? = nil) throws -> NativeReaderTestHarness {
+    private func linkHarness(destination custom: [String]? = nil, html customHTML: String? = nil,
+                             noteLinks: [String] = []) throws -> NativeReaderTestHarness {
         func chapter(_ index: Int, _ path: String, paragraphs: [String], html: String) -> EbookFulltext.Chapter {
             .init(index: index, name: "Chapter \(index)", sourcePath: path, text: paragraphs.joined(separator: "\n\n"),
-                  html: html, css: nil, charCount: nil, segments: nil)
+                  html: html, css: nil, charCount: nil, segments: nil, noteLinks: noteLinks)
         }
         let filler = (1...60).map { "Filler paragraph \($0) follows the winding river through the quiet forest." }
         let destination = filler + ["The marked destination paragraph."] + filler.map { "Later. " + $0 }

@@ -69,13 +69,15 @@ struct EbookFulltext: Codable, Equatable, Sendable {
         let segments: [Segment]?
         var resources: [Resource]?
         let footnotes: [Footnote]?
+        /// Hrefs of this chapter's links that lead to a footnote/endnote (decided by the Rust parser).
+        let noteLinks: [String]?
         /// The reader's own name for this chapter. Left out of the coding keys, so it is
         /// never written into prepared book text.
         var customName: String? = nil
 
         private enum CodingKeys: String, CodingKey {
             case index, name, sourcePath, text, speechText, html, css, charCount, segments
-            case resources, footnotes
+            case resources, footnotes, noteLinks
         }
 
         /// A cached chapter is usable only when it contains something the
@@ -97,7 +99,8 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             charCount: Int?,
             segments: [Segment]?,
             resources: [Resource]? = nil,
-            footnotes: [Footnote]? = nil
+            footnotes: [Footnote]? = nil,
+            noteLinks: [String]? = nil
         ) {
             self.index = index
             self.name = name
@@ -110,6 +113,7 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             self.segments = segments
             self.resources = resources
             self.footnotes = footnotes
+            self.noteLinks = noteLinks
         }
 
         var id: String { String(index) }

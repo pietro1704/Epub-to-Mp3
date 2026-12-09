@@ -73,6 +73,11 @@ enum ReaderLinkResolver {
         return .init(chapterPosition: position, fragment: fragment, html: body)
     }
 
+    /// The link as the book wrote it (`path#id`, percent-decoded), the key of `Chapter.noteLinks`.
+    static func href(for url: URL) -> String? {
+        rawTarget(from: url)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private static func rawTarget(from url: URL) -> String? {
         if url.scheme?.lowercased() == "epub-link" {
             return URLComponents(url: url, resolvingAgainstBaseURL: false)?

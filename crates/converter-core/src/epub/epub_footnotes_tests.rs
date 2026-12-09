@@ -303,3 +303,27 @@ fn a_number_only_note_is_not_narrated_as_an_empty_note() {
     );
     assert!(spoken.map_or(true, |s| !s.text.contains("Início da nota")));
 }
+
+/// NOTE-SHEET-CROSSREF-KEEPS-JUMP: the chapter names the links that lead to a note, so a client
+/// can tell a footnote from a plain cross-reference without guessing.
+#[test]
+fn note_links_name_note_hrefs_and_leave_cross_references_out() {
+    let a = r##"<html><body><h1>One</h1>
+        <p>See <a href="#t">the table</a>, <a href="#f">the figure</a>, <a href="#k">1</a>,
+        <a href="b.xhtml#e">the end</a>, <a href="b.xhtml#s">the section</a>,
+        <a epub:type="noteref" href="#g">x</a>.</p>
+        <p id="t">Invented table values.</p>
+        <aside epub:type="footnote" id="f"><p>Invented figure note.</p></aside>
+        <p id="k">Invented numbered note.</p>
+        <p id="g">Invented noteref target.</p></body></html>"##;
+    let b = r##"<html><body><h1>Two</h1>
+        <p epub:type="endnote" id="e">Invented endnote.</p>
+        <p id="s">Invented section.</p></body></html>"##;
+    let book = book(
+        vec![("OPS/a.xhtml", a.into()), ("OPS/b.xhtml", b.into())],
+        &["a.xhtml", "b.xhtml"],
+    );
+    let mut links = book.chapters[0].note_links.clone();
+    links.sort();
+    assert_eq!(links, vec!["#f", "#g", "#k", "b.xhtml#e"]);
+}

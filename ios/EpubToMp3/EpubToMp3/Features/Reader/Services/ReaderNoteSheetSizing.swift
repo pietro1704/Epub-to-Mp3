@@ -24,9 +24,9 @@ enum ReaderNoteSheetSizing {
         chromeHeight + contentHeight > (containerHeight * maxHeightFraction).rounded(.down)
     }
 
-    /// The reader is already at an in-chapter reference when its note opens; only a note
-    /// elsewhere in the book (endnotes) offers the jump to its position.
-    static func showsJump(originChapter: Int, targetChapter: Int) -> Bool {
+    /// A note opened from the chapter it lives in needs no jump; a note elsewhere (endnotes)
+    /// and any same-chapter cross-reference that is not a note keep "Go to position".
+    static func showsJump(originChapter: Int, targetChapter: Int, targetIsNote: Bool) -> Bool {
         originChapter != targetChapter
     }
 }

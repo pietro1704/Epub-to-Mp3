@@ -60,7 +60,7 @@ final class MacReaderAnnotationsPresentation: NSObject {
             // As on the iPhone, only an exact target navigates; a title guess does not.
             if let target = ReaderLinkResolver.internalTarget(for: url, currentChapter: chapter,
                                                               chapters: fulltext.chapters) {
-                showPreview(of: target, in: fulltext.chapters)
+                showPreview(of: target, from: url, in: chapter, chapters: fulltext.chapters)
             } else {
                 showUnavailableLink()
             }
@@ -69,15 +69,17 @@ final class MacReaderAnnotationsPresentation: NSObject {
     }
 
     /// As on the iPhone, the destination is shown first; only "Go to position" navigates.
-    private func showPreview(of target: ReaderLinkResolver.InternalTarget, in chapters: [EbookFulltext.Chapter]) {
+    private func showPreview(of target: ReaderLinkResolver.InternalTarget, from url: URL, in origin: EbookFulltext.Chapter,
+                             chapters: [EbookFulltext.Chapter]) {
         let chapter = chapters[target.chapterPosition]
         let body = preview(of: target, in: chapter) ?? (target.fragment == nil ? chapter.text : "")
         guard let window = view.window, !body.isEmpty else { return showUnavailableLink() }
         let alert = NSAlert()
         alert.messageText = chapter.displayTitle
         alert.accessoryView = MacReaderNoteAccessory.makeScrollView(text: body, containerHeight: window.frame.height)
-        // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
-        let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: selectedChapter, targetChapter: target.chapterPosition)
+        // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
+        let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: selectedChapter, targetChapter: target.chapterPosition,
+            targetIsNote: ReaderNoteTarget.isNote(url: url, in: origin))
         if offersJump { alert.addButton(withTitle: L10n.string("reader.link.goToPosition")) }
         alert.addButton(withTitle: L10n.string("common.close"))
         let origin = selectedChapter

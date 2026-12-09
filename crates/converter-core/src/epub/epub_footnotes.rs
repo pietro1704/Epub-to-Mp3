@@ -146,6 +146,17 @@ pub(super) fn chapter_footnotes_with_targets<R: Read + Seek>(
     notes
 }
 
+/// Hrefs of the chapter links that lead to a note. (Red stub.)
+pub(super) fn chapter_note_links<R: Read + Seek>(
+    _html: &str,
+    _chapter_path: &str,
+    _archive: &mut ZipArchive<R>,
+    _budget: &mut EpubReadBudget,
+    _targets: &mut FootnoteTargets,
+) -> Vec<String> {
+    Vec::new()
+}
+
 impl FootnoteTargets {
     fn document<R: Read + Seek>(
         &mut self,

@@ -45,8 +45,9 @@ final class ReaderLinkPresentation {
             let chapter = chapters[target.chapterPosition]
             guard let body = render(target.html, chapter: chapter), body.length > 0 else { unavailable(); return false }
             let generation = document.loadGenerationID
-            // The reader is already at an in-chapter reference; only a note elsewhere offers the jump.
-            let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: origin, targetChapter: positions[target.chapterPosition])
+            // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
+            let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: origin, targetChapter: positions[target.chapterPosition],
+                targetIsNote: ReaderNoteTarget.isNote(url: url, in: current))
             let go: () -> Void = { [weak self] in
                 guard let self, isCurrentBook(), document.loadGenerationID == generation,
                       document.selectedChapter == origin else { return }

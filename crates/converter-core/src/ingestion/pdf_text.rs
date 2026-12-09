@@ -262,6 +262,7 @@ impl PdfTextIngestion {
                 level: *level,
                 footnotes: Vec::new(),
                 note_marks: Vec::new(),
+                note_links: Vec::new(),
                 anchors: Vec::new(),
             });
         }

@@ -7,11 +7,16 @@ const double kNoteSheetMaxFraction = 0.6;
 double noteSheetMaxHeight(double screenHeight) =>
     screenHeight * kNoteSheetMaxFraction;
 
-/// The reader is already at an in-chapter reference, so only a note elsewhere offers the jump.
+/// A note opened from its own chapter needs no jump; a note elsewhere and a same-chapter
+/// cross-reference that is not a note keep "Go to position".
 bool noteShowsJump({
   required int originPosition,
   required int targetPosition,
+  required bool targetIsNote,
 }) => originPosition != targetPosition;
+
+/// Whether [href] (as tapped in [origin]) leads to a note, as decided by the Rust parser.
+bool linkLeadsToNote(FulltextChapter origin, String? href) => false;
 
 const int _chapterPreviewRunes = 400;
 const int _notePreviewRunes = 6000;

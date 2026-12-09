@@ -76,7 +76,7 @@ final class ReaderLinkPreviewTests: XCTestCase {
     func testPreparedOnlyChapterKeepsItsOriginalOrdinalWhenPreviewingANote() throws {
         let harness = try NativeReaderTestHarness(chapters: [])
         harness.installTeardown(in: self)
-        let chapter = chapters()[1]
+        let chapter = chapters()[1].withNoteLinks(["#n"])
         harness.document.fulltext = nil
         harness.document.selectedChapter = 7
         harness.document.activePreparedChapter = .init(bookID: harness.book.id, title: "Book", author: nil,
@@ -94,6 +94,33 @@ final class ReaderLinkPreviewTests: XCTestCase {
         XCTAssertEqual(harness.document.selectedChapter, 7)
         XCTAssertEqual(harness.renderedIndices, [7])
         XCTAssertEqual(harness.persisted, 0)
+    }
+
+    /// NOTE-SHEET-CROSSREF-KEEPS-JUMP: a same-chapter cross-reference keeps "Go to position";
+    /// a same-chapter footnote drops it; an endnote in another chapter keeps it.
+    func testJumpFollowsTheParsersNoteListNotJustTheChapter() throws {
+        let cases: [(link: String, noteLinks: [String], other: Bool, jump: Bool)] = [
+            ("#t", [], false, true),
+            ("#t", ["#t"], false, false),
+            ("notes.xhtml#e", ["notes.xhtml#e"], true, true),
+        ]
+        for (link, noteLinks, other, jump) in cases {
+            let harness = try NativeReaderTestHarness(chapters: [
+                .init(index: 3, name: "Main", sourcePath: "text/main.xhtml", text: "See the table. Invented table values.",
+                      html: "<p>See the table.</p><p id=\"t\">Invented table values.</p>", css: nil, charCount: nil,
+                      segments: nil, noteLinks: noteLinks),
+                .init(index: 9, name: "Notes", sourcePath: "text/notes.xhtml", text: "Invented endnote.",
+                      html: "<p id=\"e\">Invented endnote.</p>", css: nil, charCount: nil, segments: nil)])
+            harness.installTeardown(in: self)
+            harness.showChapter(0)
+            var presented: UIViewController?
+            let links = ReaderLinkPresentation(document: harness.document, composition: harness.composition, settings: harness.settings,
+                persist: {}, showChapter: { harness.showChapter($0) }, present: { presented = $0 }, isCurrentBook: { true })
+            XCTAssertFalse(links.handle(try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: link)), linkText: "the table"))
+            let preview = try XCTUnwrap((presented as? UINavigationController)?.viewControllers.first as? ReaderLinkPreviewController)
+            preview.loadViewIfNeeded()
+            XCTAssertEqual(preview.navigationItem.rightBarButtonItem != nil, jump, "\(link) \(noteLinks) other=\(other)")
+        }
     }
 
     func testNoteSheetFitsItsTextAndLongNotesCapAtSixtyPercent() throws {
@@ -139,6 +166,13 @@ final class ReaderLinkPreviewTests: XCTestCase {
         XCTAssertNil(preview.navigationItem.rightBarButtonItem)
         XCTAssertFalse(preview.textView(preview.textView, shouldInteractWith: URL(string: "epub-link://open")!,
             in: NSRange(location: 0, length: 1), interaction: .invokeDefaultAction))
+    }
+}
+
+private extension EbookFulltext.Chapter {
+    func withNoteLinks(_ links: [String]) -> EbookFulltext.Chapter {
+        .init(index: index, name: name, sourcePath: sourcePath, text: text, html: html, css: css, charCount: charCount,
+              segments: segments, resources: resources, footnotes: footnotes, noteLinks: links)
     }
 }
 #endif

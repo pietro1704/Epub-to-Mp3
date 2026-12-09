@@ -97,6 +97,9 @@ pub struct Chapter {
     pub footnotes: Vec<Footnote>,
     /// Where each note reference sits on the text axis, for narration; empty when none.
     pub note_marks: Vec<NoteMark>,
+    /// Hrefs (`path#id`, percent-decoded) of this chapter's links that lead to a footnote or
+    /// endnote rather than a plain cross-reference; empty when none.
+    pub note_links: Vec<String>,
     /// TOC fragment ids of this chapter's file with their scalar offset on the same text axis
     /// (empty marker elements included); ids missing from the markup are omitted.
     pub anchors: Vec<(String, usize)>,
@@ -316,6 +319,13 @@ fn parse_epub_document<R: Read + Seek>(
         let note_marks = note_marks(&html, &found);
         let anchors =
             epub_chapter_content::anchor_positions(&html, &crate::toc::toc_fragments(&toc, &path));
+        let note_links = epub_footnotes::chapter_note_links(
+            &html,
+            &path,
+            &mut archive,
+            &mut footnote_budget,
+            &mut footnote_targets,
+        );
         let footnotes: Vec<_> = found.into_iter().map(|(note, _)| note).collect();
         let chapter = Chapter {
             index,
@@ -330,6 +340,7 @@ fn parse_epub_document<R: Read + Seek>(
             level,
             footnotes,
             note_marks,
+            note_links,
             anchors,
         };
         documents.push(epub_opening_toc::Document::new(chapter, continues, &html));
