@@ -33,7 +33,7 @@ final class ReaderNoteSheetSizingTests: XCTestCase {
     }
 
     /// NOTE-SHEET-CROSSREF-KEEPS-JUMP: the client only reads the parser's list of note links.
-    func testNoteLinkIsReadFromTheChapterList() throws {
+    @MainActor func testNoteLinkIsReadFromTheChapterList() throws {
         func chapter(_ links: [String]?) -> EbookFulltext.Chapter {
             .init(index: 1, name: "A", text: "x", html: nil, css: nil, charCount: nil, segments: nil, noteLinks: links)
         }
