@@ -4,10 +4,12 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom};
 
 mod chunk_anchor;
+mod narration_timeline;
 mod reader;
 mod sentence_marks;
 pub(crate) use chunk_anchor::anchor_chunk;
 pub use chunk_anchor::chunk_anchor_json;
+pub use narration_timeline::narration_timeline_json;
 pub use reader::speech_alignment_json;
 pub(crate) use sentence_marks::{rebase as rebase_marks, SentenceMark};
 

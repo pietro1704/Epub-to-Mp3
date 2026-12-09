@@ -67,7 +67,7 @@ pub mod reader;
 pub mod reading_position;
 pub mod resume_rewind;
 mod speech_alignment;
-pub use speech_alignment::{chunk_anchor_json, speech_alignment_json};
+pub use speech_alignment::{chunk_anchor_json, narration_timeline_json, speech_alignment_json};
 pub mod speech_model_library;
 mod speech_silence;
 pub mod structure;

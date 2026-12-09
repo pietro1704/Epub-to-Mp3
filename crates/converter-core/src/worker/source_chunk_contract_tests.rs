@@ -401,3 +401,6 @@ fn cached_equal_speech_is_bound_to_each_source_occurrence_after_reuse() {
         "Cached speech must not retain the first occurrence's offset"
     );
 }
+
+#[path = "narration_timeline_tests.rs"]
+mod narration_timeline_tests;
