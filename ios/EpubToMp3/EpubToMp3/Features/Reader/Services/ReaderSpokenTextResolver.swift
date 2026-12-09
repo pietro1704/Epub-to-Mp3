@@ -119,7 +119,7 @@ enum ReaderSpokenTextResolver {
         var points: [(location: Int, seconds: Double)] = []
         for mark in anchor.marks ?? [] where anchor.note == nil {
             let relative = mark.sourceOffset - anchor.sourceOffset
-            guard relative > 0, relative < anchor.sourceLength, mark.audioStart > (points.last?.seconds ?? 0) else { continue }
+            guard relative > 0, anchor.sourceLength > relative, mark.audioStart > (points.last?.seconds ?? 0) else { continue }
             let location = scalars.index(source.lowerBound, offsetBy: relative).utf16Offset(in: chapterText)
             guard location > (points.last?.location ?? range.location) else { continue }
             points.append((location, mark.audioStart))
