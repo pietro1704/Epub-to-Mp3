@@ -6,7 +6,7 @@ struct PlaybackSettingsRows {
     let tableView: UITableView
     let settings: AppSettings
     /// The last row of Playback: the "Resume playback when the app opens" switch.
-    static let resumeOnOpenRow = 6
+    nonisolated static let resumeOnOpenRow = 6
 
     func cell(for indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
