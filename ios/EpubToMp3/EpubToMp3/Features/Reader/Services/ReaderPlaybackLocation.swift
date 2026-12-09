@@ -48,7 +48,7 @@ struct ReaderPlaybackLocation {
                                     renderedCount: (renderedText as NSString).length)
     }
 
-    /// The narrated character as the audio itself reports it (a measured word, the streamed chunk's anchor or
+    /// The narrated character as the audio itself reports it (a measured word, the narrated chunk's anchor or
     /// the system voice's word); nil when only the chapter clock could estimate it.
     func confirmedCharacterOffset(chapterText: String, renderedText: String) -> Int? {
         // What the audio itself says comes before any chapter-wide estimate, which can run pages ahead.
@@ -58,9 +58,9 @@ struct ReaderPlaybackLocation {
                                                          chapterText: chapterText, renderedText: renderedText) {
                 return range.location
             }
-            if let anchor = alignment.chunk,
-               let location = ReaderSpokenTextResolver.chunkTimeline(anchor, chapterText: chapterText,
-                    renderedText: renderedText)?.location(itemSeconds: audio.itemSeconds, itemDuration: audio.itemDuration) {
+            if let narrated = alignment.narratedChunk(itemSeconds: audio.itemSeconds, itemDuration: audio.itemDuration),
+               let location = ReaderSpokenTextResolver.chunkTimeline(narrated.anchor, chapterText: chapterText,
+                    renderedText: renderedText)?.location(itemSeconds: narrated.seconds, itemDuration: narrated.duration) {
                 return location
             }
         }

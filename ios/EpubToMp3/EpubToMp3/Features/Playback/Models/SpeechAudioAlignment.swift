@@ -81,7 +81,13 @@ struct SpeechAudioAlignment: Equatable, Sendable {
             .flatMap { try? JSONDecoder().decode([Passage].self, from: $0) } ?? []
         chunk = Self.reader.chunkAnchorJSON(tag: tag)
             .flatMap { try? JSONDecoder().decode(ChunkAnchor.self, from: $0) }
-        guard !passages.isEmpty || chunk != nil else { return nil }
+        timeline = Self.reader.narrationTimelineJSON(tag: tag)
+            .flatMap { try? JSONDecoder().decode(Timeline.self, from: $0) }?.spans
+        guard !passages.isEmpty || chunk != nil || timeline != nil else { return nil }
+    }
+
+    private struct Timeline: Decodable {
+        let spans: [NarrationSpan]
     }
 
     static func read(from url: URL) -> Self? {
@@ -96,8 +102,18 @@ struct SpeechAudioAlignment: Equatable, Sendable {
     }
 
     /// The text the item is narrating at `itemSeconds`, when the audio says so without measured words.
+    /// Each stretch is timed by its own audio, so a pause, a narrated note or a file that starts in the
+    /// middle of the chapter never shifts the text after it.
     func narratedChunk(itemSeconds: Double, itemDuration: Double) -> NarratedChunk? {
-        chunk.map { NarratedChunk(anchor: $0, seconds: itemSeconds, duration: itemDuration) }
+        guard let timeline, !timeline.isEmpty else {
+            return chunk.map { NarratedChunk(anchor: $0, seconds: itemSeconds, duration: itemDuration) }
+        }
+        guard itemSeconds.isFinite, let span = timeline.last(where: { $0.audioStart <= itemSeconds }) else { return nil }
+        let duration = span.duration ?? itemDuration - span.audioStart
+        let anchor = ChunkAnchor(version: 1, sourceOffset: span.sourceOffset, sourceLength: span.sourceLength,
+                                 marks: span.marks, note: span.note)
+        // Between two stretches the end of the first is held.
+        return NarratedChunk(anchor: anchor, seconds: min(itemSeconds - span.audioStart, duration), duration: duration)
     }
 
     /// The last measured word that has started: still the position during a pause.

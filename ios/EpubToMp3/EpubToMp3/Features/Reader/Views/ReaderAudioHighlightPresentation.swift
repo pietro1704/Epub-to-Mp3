@@ -38,8 +38,14 @@ final class ReaderAudioHighlightPresentation {
     private var resolvedSentences: [String: NSRange] = [:]
     private var measuredPassage: SpeechAudioAlignment.Passage?
     private var measuredWordRanges: [Int: NSRange] = [:]
+    /// The chapter's sentences in reading order; nil where the page shows one differently.
+    private var orderedSentences: [NSRange?] = []
+    /// The chunk being narrated: on the page, or on the chapter text when the page has no match for it.
     private var anchoredChunk: (anchor: SpeechAudioAlignment.ChunkAnchor,
-                                timeline: ReaderSpokenTextResolver.ChunkTimeline?)?
+                                page: ReaderSpokenTextResolver.ChunkTimeline?,
+                                source: ReaderSpokenTextResolver.ChunkTimeline?)?
+    /// Sentence ranges in the chapter text itself, built when a chunk has to be placed there.
+    private var sourceSentences: [String: NSRange]?
 
     init(player: AudioPlayer, settings: AppSettings, surface: Surface) {
         self.player = player
@@ -148,12 +154,14 @@ final class ReaderAudioHighlightPresentation {
         if chapter != loadedChapter || position.duration != loadedDuration {
             sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
             resolvedText = nil
+            sourceSentences = nil
             loadedChapter = chapter
             loadedDuration = position.duration
         }
         if resolvedText != renderedText {
             resolvedText = renderedText
             resolvedSentences = Self.sentenceRanges(spans: sync.spans, in: renderedText as NSString)
+            orderedSentences = sync.spans.map { resolvedSentences[$0.id] }
             measuredPassage = nil
             measuredWordRanges.removeAll()
             anchoredChunk = nil
@@ -170,21 +178,19 @@ final class ReaderAudioHighlightPresentation {
                 return
             }
         }
-        // A streamed chunk without measured words: restart at its anchor and advance at the
-        // speed of its own audio (between its sentence marks, when it has them), instead of the whole chapter's estimated duration.
-        if let anchor = position.alignment?.chunk {
-            if anchoredChunk?.anchor != anchor {
-                anchoredChunk = (anchor, ReaderSpokenTextResolver.chunkTimeline(anchor,
-                    chapterText: chapter.text, renderedText: renderedText))
-            }
-            if let timeline = anchoredChunk?.timeline,
-               let location = timeline.location(itemSeconds: position.itemSeconds,
-                                                itemDuration: position.itemDuration),
-               let sentence = resolvedSentences.values.filter({ $0.location <= location && NSMaxRange($0) > timeline.range.location })
-                   .max(by: { $0.location < $1.location }) {
+        // Audio that says which text it speaks, a streamed chunk or a stretch of a chapter file, without
+        // measured words: restart at its anchor and advance at the speed of its own audio (between its
+        // sentence marks, when it has them), instead of the whole chapter's estimated duration.
+        if let alignment = position.alignment, alignment.timeline != nil || alignment.chunk != nil {
+            if let narrated = alignment.narratedChunk(itemSeconds: position.itemSeconds,
+                                                      itemDuration: position.itemDuration),
+               let sentence = narratedSentence(narrated, chapter: chapter, renderedText: renderedText) {
                 narrate(sentence: sentence, word: nil)
                 return
             }
+            // The chapter clock knows nothing of pauses, notes or where the file starts: it must never
+            // contradict audio that carries its own text ranges.
+            if position.sentenceID == nil { clear(); return }
         }
         let entry: SyncEngine.TimingEntry?
         if let id = position.sentenceID {
@@ -197,6 +203,32 @@ final class ReaderAudioHighlightPresentation {
         // Without measured alignment, a sentence estimate must never pretend
         // to identify the word currently audible. Old audio remains playable.
         narrate(sentence: range, word: nil)
+    }
+
+    /// The rendered sentence a chunk is narrating, placed by the chunk's own audio time.
+    private func narratedSentence(_ narrated: SpeechAudioAlignment.NarratedChunk, chapter: EbookFulltext.Chapter,
+                                  renderedText: String) -> NSRange? {
+        if anchoredChunk?.anchor != narrated.anchor {
+            let page = ReaderSpokenTextResolver.chunkTimeline(narrated.anchor, chapterText: chapter.text,
+                                                              renderedText: renderedText)
+            anchoredChunk = (narrated.anchor, page, page == nil
+                ? ReaderSpokenTextResolver.sourceTimeline(narrated.anchor, chapterText: chapter.text) : nil)
+        }
+        if let page = anchoredChunk?.page {
+            // A chunk whose length is not known yet is still known to start here.
+            let location = page.location(itemSeconds: narrated.seconds, itemDuration: narrated.duration)
+                ?? page.range.location
+            return ReaderSpokenTextResolver.narratedPassage(at: location, sentences: orderedSentences,
+                                                            chunk: page.range, rendered: renderedText as NSString)
+        }
+        // The page shows this chunk differently from the narrated text: the chunk is placed on the chapter
+        // text, and the sentence it reaches there is the one shown.
+        guard let location = anchoredChunk?.source?.location(itemSeconds: narrated.seconds,
+                                                             itemDuration: narrated.duration) else { return nil }
+        let inSource = sourceSentences ?? Self.sentenceRanges(spans: sync.spans, in: chapter.text as NSString)
+        sourceSentences = inSource
+        let heard = sync.spans.last { span in inSource[span.id].map { $0.location <= location } ?? false }
+        return heard.flatMap { resolvedSentences[$0.id] }
     }
 
     static func sentenceRanges(spans: [SentenceSpan], in text: NSString) -> [String: NSRange] {

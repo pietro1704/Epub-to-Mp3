@@ -39,25 +39,35 @@ enum ReaderSpokenTextResolver {
 
     private static func chunkMatch(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
                                    renderedText: String) -> (text: String, match: NSTextCheckingResult)? {
-        let scalars = chapterText.unicodeScalars
-        guard anchor.sourceOffset >= 0, anchor.sourceLength > 0, anchor.sourceOffset < scalars.count,
-              anchor.sourceLength <= scalars.count - anchor.sourceOffset else { return nil }
-        let start = scalars.index(scalars.startIndex, offsetBy: anchor.sourceOffset)
-        let end = scalars.index(start, offsetBy: anchor.sourceLength)
-        let text = String(scalars[start..<end])
+        guard let source = sourceRange(anchor, in: chapterText) else { return nil }
+        let text = String(chapterText.unicodeScalars[source])
         return match(text, sourceOffset: anchor.sourceOffset,
                      chapterText: chapterText, renderedText: renderedText).map { (text, $0) }
     }
 
-    /// A streamed chunk on the rendered page.
+    /// The chapter text a chunk speaks; nil when the anchor does not fit this text.
+    private static func sourceRange(_ anchor: SpeechAudioAlignment.ChunkAnchor,
+                                    in chapterText: String) -> Range<String.Index>? {
+        let scalars = chapterText.unicodeScalars
+        guard anchor.sourceOffset >= 0, anchor.sourceLength > 0, anchor.sourceOffset < scalars.count,
+              anchor.sourceLength <= scalars.count - anchor.sourceOffset else { return nil }
+        let start = scalars.index(scalars.startIndex, offsetBy: anchor.sourceOffset)
+        return start..<scalars.index(start, offsetBy: anchor.sourceLength)
+    }
+
+    /// A narrated chunk on the rendered page.
     struct ChunkTimeline {
         let range: NSRange
         /// Rendered sentence starts with known times, ascending in both.
         let points: [(location: Int, seconds: Double)]
+        /// A narrated footnote has no text of its own at this point of the chapter: the end of the text
+        /// spoken before it is held while the note is read.
+        var holdsEnd = false
 
         /// Even speed between neighbouring known points; the chunk's ends are always known.
         func location(itemSeconds: Double, itemDuration: Double) -> Int? {
             guard range.length > 0, itemSeconds.isFinite, itemDuration.isFinite, itemDuration > 0 else { return nil }
+            if holdsEnd { return NSMaxRange(range) - 1 }
             var from = (location: range.location, seconds: 0.0)
             var to = (location: NSMaxRange(range), seconds: itemDuration)
             for point in points where point.seconds < itemDuration {
@@ -96,7 +106,51 @@ enum ReaderSpokenTextResolver {
                   location > (points.last?.location ?? found.match.range.location) else { continue }
             points.append((location, mark.audioStart))
         }
-        return ChunkTimeline(range: found.match.range, points: points)
+        let isNote = anchor.note != nil
+        return ChunkTimeline(range: found.match.range, points: isNote ? [] : points, holdsEnd: isNote)
+    }
+
+    /// The chunk on the chapter text itself, in its UTF-16 offsets, for a page that shows the narrated
+    /// text differently and so has no match for it.
+    static func sourceTimeline(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String) -> ChunkTimeline? {
+        guard let source = sourceRange(anchor, in: chapterText) else { return nil }
+        let scalars = chapterText.unicodeScalars
+        let range = NSRange(source, in: chapterText)
+        var points: [(location: Int, seconds: Double)] = []
+        for mark in anchor.marks ?? [] where anchor.note == nil {
+            let relative = mark.sourceOffset - anchor.sourceOffset
+            guard relative > 0, relative < anchor.sourceLength, mark.audioStart > (points.last?.seconds ?? 0) else { continue }
+            let location = scalars.index(source.lowerBound, offsetBy: relative).utf16Offset(in: chapterText)
+            guard location > (points.last?.location ?? range.location) else { continue }
+            points.append((location, mark.audioStart))
+        }
+        return ChunkTimeline(range: range, points: points, holdsEnd: anchor.note != nil)
+    }
+
+    /// The rendered passage narrated at `location` of a chunk: the sentence that contains it. `sentences` are
+    /// the chapter's sentences in reading order, nil where the page shows one differently (a picture inside
+    /// it). The narrated text between its neighbours then stands for such a sentence, so the highlight never
+    /// stays on a sentence that was already read.
+    static func narratedPassage(at location: Int, sentences: [NSRange?], chunk: NSRange,
+                                rendered: NSString) -> NSRange? {
+        let shown = sentences.enumerated().compactMap { index, range in range.map { (index: index, range: $0) } }
+        if let sentence = shown.first(where: { NSLocationInRange(location, $0.range) }) { return sentence.range }
+        let before = shown.last { NSMaxRange($0.range) <= location }
+        let after = shown.first { $0.range.location > location }
+        let lower = max(chunk.location, before.map { NSMaxRange($0.range) } ?? chunk.location)
+        let upper = min(NSMaxRange(chunk), after?.range.location ?? NSMaxRange(chunk), rendered.length)
+        if (before?.index ?? -1) + 1 < (after?.index ?? sentences.count), upper > lower {
+            let between = rendered.substring(with: NSRange(location: lower, length: upper - lower))
+            let text = between.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                return NSRange(location: lower + (between as NSString).range(of: text).location,
+                               length: (text as NSString).length)
+            }
+        }
+        // Between two sentences: the one just read, or the first of the chunk when nothing was read yet.
+        if let before, NSMaxRange(before.range) > chunk.location { return before.range }
+        if let after, after.range.location < NSMaxRange(chunk) { return after.range }
+        return nil
     }
 
     /// An estimate inside a chunk at the speed of its own audio; never a measured word.
