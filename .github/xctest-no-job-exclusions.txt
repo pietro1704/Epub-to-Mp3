@@ -1,0 +1,2 @@
+# XCTestCase classes in EpubToMp3Tests that deliberately run in no CI job (scripts/xctest_class_coverage.rb).
+# Prefer the Simulator list or a macOS -only-testing list; add a class here only with a comment saying why. One per line, sorted.

@@ -626,8 +626,6 @@ jobs:
             -only-testing:EpubToMp3Tests/MacLibraryTileSizeTests
             -only-testing:EpubToMp3Tests/LibraryPDFCoverRefreshTests
             -only-testing:EpubToMp3Tests/LibraryStoreTests
-            -only-testing:EpubToMp3Tests/MacModelInstallationResponsivenessTests
-            -only-testing:EpubToMp3Tests/MacSpeechModelProductActionsTests
             -only-testing:EpubToMp3Tests/AudioPlayerDivergenceTests
             -only-testing:EpubToMp3Tests/AudioPlayerDurationTests
             -only-testing:EpubToMp3Tests/AudioPlayerEnqueueSegmentTests
@@ -642,6 +640,53 @@ jobs:
             -only-testing:EpubToMp3Tests/MacLibraryCollectionLayoutTests
             -only-testing:EpubToMp3Tests/ReaderSearchScopeTests
             -only-testing:EpubToMp3Tests/FaberNativeInferenceTests
+            -only-testing:EpubToMp3Tests/AppKitMigrationTests
+            -only-testing:EpubToMp3Tests/AudioStorageMaintenanceTests
+            -only-testing:EpubToMp3Tests/BookLanguageSheetSnapshotTests
+            -only-testing:EpubToMp3Tests/ChapterRenameTests
+            -only-testing:EpubToMp3Tests/DownloadManagerCleanupRaceTests
+            -only-testing:EpubToMp3Tests/DownloadManagerStorageTests
+            -only-testing:EpubToMp3Tests/IncomingBookImportNavigationTests
+            -only-testing:EpubToMp3Tests/LibraryBookRemovalCharacterizationTests
+            -only-testing:EpubToMp3Tests/LibraryGridModelTests
+            -only-testing:EpubToMp3Tests/LocalAudioArtifactRemovalFailureTests
+            -only-testing:EpubToMp3Tests/LocalReaderFormatTests
+            -only-testing:EpubToMp3Tests/MacBookDownloadActionTests
+            -only-testing:EpubToMp3Tests/MacBookPronunciationEditorTests
+            -only-testing:EpubToMp3Tests/MacConvertScreenControllerTests
+            -only-testing:EpubToMp3Tests/MacConverterAcceptanceTests
+            -only-testing:EpubToMp3Tests/MacFallbackResponsivenessTests
+            -only-testing:EpubToMp3Tests/MacMiniPlayerCancellationTests
+            -only-testing:EpubToMp3Tests/MacModelsLanguagesScreenTests
+            -only-testing:EpubToMp3Tests/MacMouseInteractionTests
+            -only-testing:EpubToMp3Tests/MacPiperVoiceComparisonTests
+            -only-testing:EpubToMp3Tests/MacReaderAccessibilityTests
+            -only-testing:EpubToMp3Tests/MacReaderActiveChapterTests
+            -only-testing:EpubToMp3Tests/MacReaderAppKitTests
+            -only-testing:EpubToMp3Tests/MacReaderChapterNavigationTests
+            -only-testing:EpubToMp3Tests/MacReaderContinuousScrollTests
+            -only-testing:EpubToMp3Tests/MacReaderEscapeTests
+            -only-testing:EpubToMp3Tests/MacReaderImagePageTests
+            -only-testing:EpubToMp3Tests/MacReaderLinkTests
+            -only-testing:EpubToMp3Tests/MacReaderListeningRestartTests
+            -only-testing:EpubToMp3Tests/MacReaderOpeningReadinessTests
+            -only-testing:EpubToMp3Tests/MacReaderPDFChromeTests
+            -only-testing:EpubToMp3Tests/MacReaderPDFContentsTests
+            -only-testing:EpubToMp3Tests/MacReaderPDFSearchAndArrowsTests
+            -only-testing:EpubToMp3Tests/MacReaderPagePlaybackChoiceTests
+            -only-testing:EpubToMp3Tests/MacReaderPositionPersistenceTests
+            -only-testing:EpubToMp3Tests/MacReaderSearchTests
+            -only-testing:EpubToMp3Tests/MacReaderThemeTests
+            -only-testing:EpubToMp3Tests/MacReaderWindowHeightTests
+            -only-testing:EpubToMp3Tests/MacSettingsStorageFailureTests
+            -only-testing:EpubToMp3Tests/MacSingleWindowChromeTests
+            -only-testing:EpubToMp3Tests/MacTtsMissingVoiceAlertTests
+            -only-testing:EpubToMp3Tests/MacVoiceAuditionAcceptanceTests
+            -only-testing:EpubToMp3Tests/ModelsScreenSnapshotTests
+            -only-testing:EpubToMp3Tests/ReaderDocumentPreparationTests
+            -only-testing:EpubToMp3Tests/ReaderDocumentTests
+            -only-testing:EpubToMp3Tests/ReaderVoiceChangeTests
+            -only-testing:EpubToMp3Tests/ReaderVoiceMenuSnapshotTests
           )
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild build-for-testing "${test_arguments[@]}" \
             | tee ../../.reports/tts-preferences/macos-prefs-build.log
