@@ -31,6 +31,30 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackAutoStartOptions() => null;
 
+  /// Mirrors `converter_core::reading_position::decide_save`, whose rules are tested in Rust.
+  @override
+  Map<String, dynamic>? readingPositionDecideSave(Map<String, dynamic> request) {
+    final chapter = (request['candidate'] as Map)['chapterIndex'] as int;
+    final count = request['chapterCount'] as int?;
+    if (request['restoreResolved'] != true) {
+      return {'write': false, 'reason': 'restore-pending'};
+    }
+    if (chapter < 0 || (count != null && chapter >= count)) {
+      return {'write': false, 'reason': 'out-of-range'};
+    }
+    return {'write': true, 'reason': 'accepted'};
+  }
+
+  /// Mirrors `converter_core::reading_position::restore_target`, whose rules are tested in Rust.
+  @override
+  Map<String, dynamic>? readingPositionRestoreTarget(Map<String, dynamic> request) {
+    final count = request['chapterCount'] as int;
+    if (count <= 0) return null;
+    final saved = request['savedChapterIndex'] as int;
+    final chapter = saved.clamp(0, count - 1);
+    return {'chapterIndex': chapter, 'exact': chapter == saved};
+  }
+
   /// Mirrors `converter_core::chapter_audio_state`, whose rules are tested in Rust.
   @override
   Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) {
