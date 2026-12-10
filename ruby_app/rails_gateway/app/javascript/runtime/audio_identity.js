@@ -1,8 +1,9 @@
 // Seals stored chapter audio against the exact source text, selection,
 // synthesis receipts and bytes, using the Rust cache-identity schema. Port of
-// the former React client's BrowserAudioIdentity.ts (removed in the Rails cutover);
-// jobs sealed by the former client must keep verifying, so the sealed format
-// must stay byte-for-byte identical.
+// the former React client's BrowserAudioIdentity.ts (removed in the Rails cutover).
+// New audio is sealed over the per-chapter digests of its book (scheme 2); jobs sealed
+// by the former client or before scheme 2 keep verifying through legacyAudioSeals, whose
+// format must stay byte-for-byte identical.
 
 /**
  * @typedef {object} AudioReceipt
@@ -32,6 +33,8 @@
  * @property {AudioRange[]} [chunks]
  * @property {string} [cacheIdentity] IndexedDB v1 integrity seal written by the former React client
  * @property {string} [synthesisCacheIdentity] seal under the producing Rust synthesis profile
+ * @property {2} [identityScheme] 2: sealed over chapter digests and stored with the blob size; absent: sealed over the whole serialized document and the blob hashed again on every restore
+ * @property {number} [blobBytes] size of the blob when it was sealed (scheme 2)
  * @property {AudioReceipt[]} [ttsReceipts]
  */
 /**
@@ -51,17 +54,54 @@ async function digest(value) {
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
+const encoder = new TextEncoder()
+/** @param {string} text */
+const digestText = (text) => digest(encoder.encode(text))
+
 /**
- * Returns the storage and synthesis seals for the audio, or undefined for legacy audio
- * captured without receipts, which keeps its original contract.
- * @param {AudioSource} source
- * @param {StoredAudio} audio
- * @param {CacheMaterial} cacheMaterial
- * @returns {Promise<{cacheIdentity: string, synthesisCacheIdentity: string} | undefined>}
+ * Digests of a document, computed once per document object (a document is never edited
+ * in place): the metadata around the chapters and each chapter by its index.
+ * @type {WeakMap<object, Promise<{metadata: string, chapters: Map<number, string>}>>}
  */
-export async function audioSeals(source, audio, cacheMaterial) {
-  const receipts = audio.ttsReceipts
-  if (!receipts?.length) return undefined
+const documentDigests = new WeakMap()
+
+/** @param {any} document */
+function digestsOf(document) {
+  let digests = documentDigests.get(document)
+  if (!digests) {
+    const { chapters = [], ...metadata } = document
+    digests = (async () => ({
+      metadata: await digestText(JSON.stringify(metadata)),
+      chapters: new Map(await Promise.all(chapters.map(async (/** @type {any} */ chapter, /** @type {number} */ position) =>
+        /** @type {[number, string]} */ ([ chapter.index ?? position, await digestText(JSON.stringify(chapter)) ])))),
+    }))()
+    documentDigests.set(document, digests)
+  }
+  return digests
+}
+
+/** @param {AudioSource} source @param {StoredAudio} audio */
+async function chapterSource(source, audio) {
+  const digests = await digestsOf(source.document)
+  const chapter = digests.chapters.get(audio.chapterIndex)
+  if (!chapter) throw new Error("Audio has no source chapter")
+  return JSON.stringify([ "chapter-digest-v1", digests.metadata, chapter, audio.chapterIndex, audio.textOffset ?? 0, audio.chunks ?? null ])
+}
+
+/** @param {AudioSource} source @param {StoredAudio} audio */
+function wholeDocumentSource(source, audio) {
+  return JSON.stringify([ source.document, audio.chapterIndex, audio.textOffset ?? 0, audio.chunks ?? null ])
+}
+
+/**
+ * @param {StoredAudio} audio
+ * @param {string} serializedSource
+ * @param {AudioSource} source
+ * @param {CacheMaterial} cacheMaterial
+ * @returns {Promise<{profileHash: string, storageHash: string}>}
+ */
+async function materialHashes(audio, serializedSource, source, cacheMaterial) {
+  const receipts = audio.ttsReceipts ?? []
   const conflicting = receipts.some((receipt, index) =>
     receipt.version !== 2 ||
     receipt.format.encoding !== "mp3" ||
@@ -73,7 +113,7 @@ export async function audioSeals(source, audio, cacheMaterial) {
   if (new Set(receipts.map((receipt) => receipt.session_id)).size !== 1)
     throw new Error("Audio mixes retired synthesis sessions")
   const material = cacheMaterial(
-    JSON.stringify([ source.document, audio.chapterIndex, audio.textOffset ?? 0, audio.chunks ?? null ]),
+    serializedSource,
     source.language,
     JSON.stringify(source.preferences),
     JSON.stringify(receipts.map((receipt) => JSON.stringify(receipt))),
@@ -83,10 +123,76 @@ export async function audioSeals(source, audio, cacheMaterial) {
   // invalidate synthesis cache hits. Keep that profile for reuse, and preserve every
   // original serialized byte after the header for readers of the older storage format.
   const storageMaterial = material.replace(/^\[2,"text-v1","digital-silence-[a-zA-Z0-9.-]+",/, '[2,"text-v1",')
-  const encoder = new TextEncoder()
-  const [profileHash, blobHash] = await Promise.all([digest(encoder.encode(material)), digest(await audio.blob.arrayBuffer())])
-  const storageHash = material === storageMaterial ? profileHash : await digest(encoder.encode(storageMaterial))
-  return { cacheIdentity: storageHash + ":" + blobHash, synthesisCacheIdentity: profileHash + ":" + blobHash }
+  const profileHash = await digestText(material)
+  return { profileHash, storageHash: material === storageMaterial ? profileHash : await digestText(storageMaterial) }
+}
+
+/** @param {StoredAudio} audio */
+const blobDigest = async (audio) => digest(await audio.blob.arrayBuffer())
+
+/** @param {string | undefined} identity @returns {[string, string]} */
+function splitIdentity(identity) {
+  const [ material = "", blob = "" ] = (identity ?? "").split(":")
+  return [ material, blob ]
+}
+
+/**
+ * Returns the storage and synthesis seals for the audio, or undefined for legacy audio
+ * captured without receipts, which keeps its original contract. The seal covers the
+ * chapter through its digest (computed once per book), not the serialized document,
+ * and records the blob size so a restore need not hash the bytes again.
+ * @param {AudioSource} source
+ * @param {StoredAudio} audio
+ * @param {CacheMaterial} cacheMaterial
+ * @returns {Promise<{cacheIdentity: string, synthesisCacheIdentity: string, identityScheme: 2, blobBytes: number} | undefined>}
+ */
+export async function audioSeals(source, audio, cacheMaterial) {
+  if (!audio.ttsReceipts?.length) return undefined
+  const [ hashes, blobHash ] = await Promise.all([
+    chapterSource(source, audio).then((serialized) => materialHashes(audio, serialized, source, cacheMaterial)),
+    blobDigest(audio),
+  ])
+  return {
+    cacheIdentity: hashes.storageHash + ":" + blobHash,
+    synthesisCacheIdentity: hashes.profileHash + ":" + blobHash,
+    identityScheme: 2,
+    blobBytes: audio.blob.size,
+  }
+}
+
+/**
+ * The seals as written before scheme 2: over the whole serialized document, with the
+ * blob hashed. Kept to verify (and in tests to fabricate) audio stored that way.
+ * @param {AudioSource} source
+ * @param {StoredAudio} audio
+ * @param {CacheMaterial} cacheMaterial
+ * @returns {Promise<{cacheIdentity: string, synthesisCacheIdentity: string} | undefined>}
+ */
+export async function legacyAudioSeals(source, audio, cacheMaterial) {
+  if (!audio.ttsReceipts?.length) return undefined
+  const [ hashes, blobHash ] = await Promise.all([
+    materialHashes(audio, wholeDocumentSource(source, audio), source, cacheMaterial),
+    blobDigest(audio),
+  ])
+  return { cacheIdentity: hashes.storageHash + ":" + blobHash, synthesisCacheIdentity: hashes.profileHash + ":" + blobHash }
+}
+
+/**
+ * Scheme 2 trusts the stored identity: only the material digest is recomputed, and
+ * the blob is hashed only when its size no longer matches the recorded one.
+ * @param {AudioSource} source
+ * @param {StoredAudio} audio
+ * @param {CacheMaterial} cacheMaterial
+ * @returns {Promise<boolean | "playback">}
+ */
+async function chapterSealUse(source, audio, cacheMaterial) {
+  const hashes = await materialHashes(audio, await chapterSource(source, audio), source, cacheMaterial)
+  const [ storedMaterial, storedBlob ] = splitIdentity(audio.cacheIdentity)
+  const [ synthesisMaterial, synthesisBlob ] = splitIdentity(audio.synthesisCacheIdentity ?? audio.cacheIdentity)
+  if (storedMaterial !== hashes.storageHash && storedMaterial !== hashes.profileHash) return false
+  if (synthesisBlob !== storedBlob) return false
+  if (audio.blobBytes !== audio.blob.size && await blobDigest(audio) !== storedBlob) return false
+  return synthesisMaterial === hashes.profileHash ? true : "playback"
 }
 
 /**
@@ -104,7 +210,8 @@ export async function storedAudioUse(source, audio, cacheMaterial) {
   }
   if (!audio.cacheIdentity) return false
   try {
-    const seals = await audioSeals(source, audio, cacheMaterial)
+    if (audio.identityScheme === 2) return await chapterSealUse(source, audio, cacheMaterial)
+    const seals = await legacyAudioSeals(source, audio, cacheMaterial)
     if (!seals) return false
     if (audio.cacheIdentity !== seals.cacheIdentity && audio.cacheIdentity !== seals.synthesisCacheIdentity) return false
     return (audio.synthesisCacheIdentity ?? audio.cacheIdentity) === seals.synthesisCacheIdentity ? true : "playback"

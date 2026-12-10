@@ -172,7 +172,7 @@ export class JobRepository {
     return this.store.save({
       jobId: snapshot.jobId,
       snapshot,
-      document: structuredClone(job.document),
+      document: job.document,
       ...(job.bookId ? { bookId: job.bookId } : {}),
       preferences: structuredClone(job.preferences),
       language: job.language,
