@@ -65,9 +65,12 @@ import '../views/reader_toc_audio_state.dart' show ReaderDownloadActions;
 import '../services/reader/pdf_reading_audio_map.dart';
 import '../views/reader_toc_rows.dart';
 import 'pdf_reader_screen.dart';
+import '../services/playback/playback_window_publisher.dart';
 
 part 'book_content_session.dart';
 part 'book_playback_session.dart';
+part 'book_playback_resume.dart';
+part 'book_player_binding.dart';
 part 'book_local_playback_execution.dart';
 part 'book_reader_body.dart';
 

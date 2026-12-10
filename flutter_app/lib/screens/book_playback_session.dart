@@ -10,11 +10,9 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   StreamSubscription<int?>? _chapterIndexSub;
   StreamSubscription<Duration>? _positionSub;
   Future<void> Function()? _playbackRequest;
-  StreamController<int> _playbackWindowChanges =
-      StreamController<int>.broadcast();
   Future<void>? _localPlaybackConversion;
   int _localConversionGeneration = 0;
-  int? _requestedPlaybackChapterIndex;
+  final _playbackWindow = PlaybackWindowPublisher();
   ReaderListeningPosition? _readerListeningPosition;
   // Start of the conversion now running; the reader clears its own position while listening.
   ReaderListeningPosition? _activeListeningStart;
@@ -42,27 +40,6 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     if (message == null) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  /// Cold launch with the book stopped mid-way: play on from the saved place when the setting
-  /// is on and converter-core agrees (never started, finished and other audio stay paused).
-  /// The play path seeks to the saved place before it plays.
-  Future<void> _autoResumeOnOpen() async {
-    final fulltext = _fulltext;
-    if (!mounted || _isConverting || fulltext == null) return;
-    final playable = [
-      for (var i = 0; i < fulltext.chapters.length; i++)
-        if (fulltext.chapters[i].text.trim().isNotEmpty) i,
-    ];
-    if (playable.isEmpty) return;
-    final start = AutoStartOnOpen.shouldStart(
-      enabled: ref.read(settingsProvider).resumePlaybackOnOpenStored,
-      coldOpen: true,
-      saved: ref.read(resumeStoreProvider).loadBookPosition(widget.bookId),
-      firstChapterIndex: playable.first,
-      lastChapterIndex: playable.last,
-    );
-    if (start) await _startConversion();
   }
 
   Future<void> _startConversion() async {
@@ -324,171 +301,11 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     );
   }
 
-  void _setCoverOnPlayer(AudioPlayerInterface player) {
-    _boundPlayer = player;
-    player.currentBookId = widget.bookId;
-    final source = _fulltext?.chapters ?? const [];
-    player.sourceChapterIndices = [
-      for (var index = 0; index < source.length; index++)
-        if (source[index].text.trim().isNotEmpty) index,
-    ];
-    player.onPrepareSourceChapter = (target, {required seekable}) {
-      if (!mounted || player.currentBookId != widget.bookId) {
-        return Future.value(false);
-      }
-      _playbackStartup.invalidate();
-      final ready = _chapterPreparation.start(target, seekable: seekable);
-      unawaited(
-        _startLocalConversion(
-          playbackChapterIndex: target,
-          prepareOnly: true,
-        ).whenComplete(() {
-          if (_chapterPreparation.target == target) {
-            _chapterPreparation.finish(false);
-          }
-        }),
-      );
-      return ready;
-    };
-    // This book's own narration speed (Reading preferences) applies while it plays.
-    unawaited(
-      player.setSpeed(
-        ref.read(readerSettingsProvider(widget.bookId)).audioRate,
-      ),
-    );
-    if (!_speedFollowsReadingPreferences) {
-      _speedFollowsReadingPreferences = true;
-      ref.listenManual(
-        readerSettingsProvider(widget.bookId)
-            .select((settings) => settings.audioRate),
-        (_, rate) {
-          if (player.currentBookId == widget.bookId) {
-            unawaited(player.setSpeed(rate));
-          }
-        },
-      );
-    }
-    player.onSkipOutsideCache = (sourceChapter, target) async {
-      final chapters = _fulltext?.chapters;
-      if (!mounted ||
-          player.currentBookId != widget.bookId ||
-          chapters == null ||
-          sourceChapter < 0 ||
-          sourceChapter >= chapters.length ||
-          ref.read(embeddedConverterProvider) is! PositionedChapterConverter) {
-        return false;
-      }
-      final start = _activeListeningStart;
-      final restart = skipRestartPosition(
-        chapter: chapters[sourceChapter],
-        position: sourceChapter,
-        startSourceOffset: start != null && start.chapterIndex == sourceChapter
-            ? start.textOffset
-            : 0,
-        targetSeconds: target.inMilliseconds / 1000,
-      );
-      if (restart == null) return false;
-      debugPrint(
-        'BookOpenScreen: skip outside the audio that exists -> restart '
-        '${restart.chapterIndex}:${restart.textOffset} (target ${target.inSeconds}s)',
-      );
-      unawaited(
-        _startLocalConversion(
-          readerPosition: restart,
-          playbackChapterIndex: restart.chapterIndex,
-          explicitNarration: true,
-        ),
-      );
-      return true;
-    };
-    final library = ref.read(libraryStoreProvider);
-    final idx = library.books.indexWhere((b) => b.id == widget.bookId);
-    if (idx < 0) return;
-    final book = library.books[idx];
-    if (book.coverBase64 != null && player.coverArtData == null) {
-      try {
-        player.coverArtData = base64Decode(book.coverBase64!);
-      } catch (error) {
-        debugPrint('BookOpenScreen: ignoring unreadable cover art: $error');
-      }
-    }
-  }
-
   void _chapterQueueUpdated() =>
       _chapterPreparation.queueUpdated(_playableChapters);
 
   void _finishChapterPreparation(bool ready) =>
       _chapterPreparation.finish(ready);
-
-  void _startResumeListener(AudioPlayerInterface player) {
-    _positionSub?.cancel();
-    _positionSub = null;
-    _chapterIndexSub?.cancel();
-    _chapterIndexSub = player.currentIndex
-        .where((index) => index != null)
-        .map((index) => _sourceChapterIndexForPlayerIndex(player, index!))
-        .distinct()
-        .listen((chapter) {
-          // The decoder can report its old item while we append a new one.
-          // Keep the explicitly requested conversion inside the window.
-          if (_chapterPreparation.target == null) {
-            _publishPlaybackWindow(chapter);
-          }
-        });
-    _positionSub = player.position.listen((_) {
-      final index = player.currentIndexValue;
-      if (index == null || player.durationSeconds <= 0) return;
-      final chapter = _sourceChapterIndexForPlayerIndex(player, index);
-      if (!_playableChapters.any(
-        (entry) => entry.index == chapter && entry.status == 'completed',
-      )) {
-        return;
-      }
-      _activeConversionService?.playbackFeedback(
-        chapterIndex: chapter,
-        remainingSeconds: (player.durationSeconds - player.positionSeconds)
-            .clamp(0, double.infinity),
-        playbackRate: player.speed,
-      );
-    });
-  }
-
-  int _sourceChapterIndexForPlayerIndex(
-    AudioPlayerInterface player,
-    int playerIndex,
-  ) {
-    final queueIndex = player.chapterIndexForPlayerIndex(playerIndex);
-    if (queueIndex < 0 || queueIndex >= player.chapters.length) {
-      return queueIndex;
-    }
-    return player.chapters[queueIndex].index;
-  }
-
-  Future<void> _restoreResumePosition(AudioPlayerInterface player) async {
-    if (_resumeGuard.hasRestored) return;
-    final resume = ref.read(resumeStoreProvider);
-    final saved = resume.loadBookPosition(widget.bookId);
-    if (saved == null) {
-      return;
-    }
-
-    final router = ResumePositionRouter(
-      playableChapters: List.of(_playableChapters),
-    );
-    // The guard latches: returns the queue index exactly once, when
-    // the saved chapter has finally landed in the playable queue.
-    // Subsequent calls (later SSE batches) return null so we never
-    // jump the player backwards if the user already pressed play.
-    final target = _resumeGuard.resolve(() => router.restoreTarget(
-        saved: saved,
-        savedTextOffset: resume.loadBookTextOffset(widget.bookId),
-      ));
-    if (target == null) return;
-    await player.seek(
-      Duration(milliseconds: (target.positionSeconds * 1000).round()),
-      index: target.queueIndex,
-    );
-  }
 
   void _markBookOffline() {
     final library = ref.read(libraryStoreProvider);
@@ -514,7 +331,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     _isConverting = false;
     _localConversionGeneration++;
     _localPlaybackConversion = null;
-    _requestedPlaybackChapterIndex = null;
+    _playbackWindow.requestedChapterIndex = null;
     _readerListeningPosition = null;
     _activeListeningStart = null;
     _readerStartGeneration = null;
@@ -555,34 +372,16 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     }
   }
 
-  void _publishPlaybackWindow(int chapterIndex) {
-    if (chapterIndex < 0 || _requestedPlaybackChapterIndex == chapterIndex) {
-      return;
-    }
-    _requestedPlaybackChapterIndex = chapterIndex;
-    if (!_playbackWindowChanges.isClosed) {
-      _playbackWindowChanges.add(chapterIndex);
-    }
-  }
+  void _publishPlaybackWindow(int chapterIndex) =>
+      _playbackWindow.publish(chapterIndex);
 
   /// Chapter changes from now on, preceded by one chosen while the job for
   /// [initial] was still starting: nobody was listening when it was published.
-  Stream<int> _playbackWindowChangesSince(int initial) {
-    final changes = _playbackWindowChanges.stream;
-    return Stream<int>.multi((controller) {
-      final subscription = changes.listen(controller.add, onDone: controller.close);
-      final latest = _requestedPlaybackChapterIndex;
-      if (latest != null && latest != initial) controller.add(latest);
-      controller.onCancel = subscription.cancel;
-    });
-  }
+  Stream<int> _playbackWindowChangesSince(int initial) =>
+      _playbackWindow.changesSince(initial);
 
-  void _closePlaybackWindowChanges({bool recreate = false}) {
-    final stream = _playbackWindowChanges;
-    _playbackWindowChanges = StreamController<int>.broadcast();
-    unawaited(stream.close());
-    if (!recreate) _playbackWindowChanges.close();
-  }
+  void _closePlaybackWindowChanges({bool recreate = false}) =>
+      _playbackWindow.close(recreate: recreate);
 
   Future<void> _runLocalPlaybackConversion({
     required int playbackChapterIndex,
