@@ -136,7 +136,6 @@ class MainActivity : AudioServiceActivity() {
     external fun nativeLibraryShelf(request: String): String?
     external fun nativeChapterNames(path: String, index: String?, name: String?): String?
     external fun nativeFilenameCover(fileName: String): String?
-    external fun nativeReaderScrollPlan(request: String): String?
     external fun nativePdfImagePages(path: String): String?
     external fun nativePdfOcrPageSet(path: String, page: String, text: String?): String?
     external fun nativePdfOcrPageWordsSet(path: String, page: String, words: String): String?

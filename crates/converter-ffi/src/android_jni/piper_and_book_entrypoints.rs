@@ -210,29 +210,6 @@ pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_n
     )
 }
 
-/// One continuous-scroll operation of the shared reader model (JSON in, JSON out); see
-/// `converter_core::reader::continuous`.
-#[no_mangle]
-pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_nativeReaderScrollPlan(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    request: JString<'_>,
-) -> jstring {
-    super::panic_boundary::jni_guard(
-        env.get_raw(),
-        "Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_nativeReaderScrollPlan",
-        std::ptr::null_mut(),
-        || match read_string(&mut env, request)
-            .and_then(|request| converter_core::reader::continuous::scroll_plan_json(&request))
-        {
-            Ok(json) => env
-                .new_string(json)
-                .map_or(std::ptr::null_mut(), |value| value.into_raw()),
-            Err(error) => fail(error),
-        },
-    )
-}
-
 /// Exports a finished book as MP3 from a JSON request; returns `{"files": [...]}`.
 #[no_mangle]
 pub extern "system" fn Java_com_pietrocode_epubtomp3_flutter_1app_MainActivity_nativeExportMp3(
