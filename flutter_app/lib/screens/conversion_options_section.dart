@@ -4,6 +4,7 @@ import '../widgets/silence_trim_field.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/tts_preferences.dart';
+import 'chapter_range_picker.dart';
 
 class ConversionOptionsSection extends StatelessWidget {
   const ConversionOptionsSection({
@@ -13,6 +14,7 @@ class ConversionOptionsSection extends StatelessWidget {
     required this.voice,
     required this.language,
     required this.rangeController,
+    this.chapterLabels,
     required this.includeCover,
     required this.normalizeAudio,
     required this.silenceTrim,
@@ -35,6 +37,9 @@ class ConversionOptionsSection extends StatelessWidget {
   final String voice;
   final String language;
   final TextEditingController rangeController;
+
+  /// The chosen book's chapter labels for the range picker; null until a book is loaded.
+  final List<String>? chapterLabels;
   final bool includeCover;
   final bool normalizeAudio;
   final SilenceTrim silenceTrim;
@@ -102,6 +107,10 @@ class ConversionOptionsSection extends StatelessWidget {
             labelText: t.convertChapterRange,
             helperText: t.convertChapterRangeHelp,
           ),
+        ),
+        ChapterRangePicker(
+          controller: rangeController,
+          chapterLabels: chapterLabels,
         ),
         const SizedBox(height: 12),
         Text(

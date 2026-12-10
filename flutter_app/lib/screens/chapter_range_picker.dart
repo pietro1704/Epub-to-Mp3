@@ -1,0 +1,174 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import '../services/conversion/desktop_embedded_converter.dart'
+    show desktopBookStructure;
+import '../state/providers.dart';
+import 'manual_conversion_inputs.dart';
+
+/// Loads the "number title" label of each chapter of the book at a path, in source order.
+typedef ChapterLabelsLoader = Future<List<String>> Function(String path);
+
+/// Linux/Windows read Rust's `converter_session_structure_json`, whose `index` is the
+/// chapter's own index (`2.1` for a nested chapter), the one Rust's range selectors use.
+/// Android parses the book through its channel, which carries no nested index; its labels
+/// count positions from 1.
+final chapterLabelsLoaderProvider = Provider<ChapterLabelsLoader>((ref) {
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows)) {
+    return (path) async {
+      final structure = await desktopBookStructure(path);
+      final chapters = (structure['chapters'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      return chapterRangeLabels(chapters);
+    };
+  }
+  return (path) async {
+    final book = await ref.read(embeddedConverterProvider).parse(inputPath: path);
+    return [
+      for (final (position, chapter) in book.chapters.indexed)
+        '${position + 1} ${chapter.displayTitle}'.trim(),
+    ];
+  };
+});
+
+/// "index title" for each Rust chapter entry; an entry without an index uses its 1-based
+/// position.
+List<String> chapterRangeLabels(List<Map> chapters) => const [];
+
+/// The picker's reading of the range text, in the zero-based chapter positions the text
+/// uses: empty text is every chapter; text that names no chapter of a [count]-chapter book
+/// is a range without bounds.
+({bool all, int? from, int? to}) chapterRangeFromText(String text, int count) {
+  return (all: true, from: null, to: null);
+}
+
+/// The range text for zero-based positions [from]..[to].
+String chapterRangeText(int from, int to) => '';
+
+/// A print-dialog style chapter choice: "All chapters" or a "From"/"To" range of the chosen
+/// book's chapters. It reads and writes [controller], the range field's own text, so the two
+/// always agree. Disabled while [chapterLabels] is null or empty (no book yet).
+class ChapterRangePicker extends StatelessWidget {
+  const ChapterRangePicker({
+    super.key,
+    required this.controller,
+    required this.chapterLabels,
+  });
+
+  final TextEditingController controller;
+  final List<String>? chapterLabels;
+
+  void _write(String text) {
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final labels = chapterLabels ?? const <String>[];
+    const enabled = false; // RED stub: not wired yet
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final range = chapterRangeFromText(controller.text, labels.length);
+        final from = range.from;
+        final to = range.to;
+        final rangeEnabled = enabled && !range.all;
+        Widget list({
+          required String key,
+          required String label,
+          required String semantics,
+          required int? value,
+          required ValueChanged<int> onChanged,
+          bool Function(int position)? allowed,
+        }) => Semantics(
+          key: ValueKey(key),
+          container: true,
+          label: semantics,
+          child: InputDecorator(
+            isEmpty: value == null,
+            decoration: InputDecoration(
+              labelText: label,
+              enabled: rangeEnabled,
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                isExpanded: true,
+                isDense: true,
+                value: value,
+                items: [
+                  for (final (position, text) in labels.indexed)
+                    DropdownMenuItem(
+                      value: position,
+                      enabled: allowed?.call(position) ?? true,
+                      child: Text(text, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: rangeEnabled
+                    ? (position) {
+                        if (position != null) onChanged(position);
+                      }
+                    : null,
+              ),
+            ),
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            Text(t.convertChapterPicker, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: true, label: Text(t.convertChapterPickerAll)),
+                ButtonSegment(value: false, label: Text(t.convertChapterPickerRange)),
+              ],
+              selected: {range.all},
+              onSelectionChanged: enabled
+                  ? (selection) => _write(
+                      selection.first ? '' : chapterRangeText(0, labels.length - 1),
+                    )
+                  : null,
+            ),
+            if (!enabled)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(t.convertChapterPickerNoBook),
+              ),
+            const SizedBox(height: 8),
+            list(
+              key: 'chapter-range-from',
+              label: t.convertChapterPickerFrom,
+              semantics: t.convertChapterPickerFromA11y,
+              value: from,
+              onChanged: (position) =>
+                  _write(chapterRangeText(position, math.max(position, to ?? position))),
+            ),
+            const SizedBox(height: 8),
+            list(
+              key: 'chapter-range-to',
+              label: t.convertChapterPickerTo,
+              semantics: t.convertChapterPickerToA11y,
+              value: to,
+              allowed: (position) => from == null || position >= from,
+              onChanged: (position) => _write(
+                chapterRangeText(math.min(from ?? position, position), position),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

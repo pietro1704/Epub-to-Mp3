@@ -979,6 +979,31 @@ class AppLocalizationsEs extends AppLocalizations {
       'Déjalo vacío para convertir todo el libro.';
 
   @override
+  String get convertChapterPicker => 'Capítulos';
+
+  @override
+  String get convertChapterPickerAll => 'Todos los capítulos';
+
+  @override
+  String get convertChapterPickerRange => 'Intervalo';
+
+  @override
+  String get convertChapterPickerFrom => 'Desde';
+
+  @override
+  String get convertChapterPickerTo => 'Hasta';
+
+  @override
+  String get convertChapterPickerFromA11y => 'Primer capítulo';
+
+  @override
+  String get convertChapterPickerToA11y => 'Último capítulo';
+
+  @override
+  String get convertChapterPickerNoBook =>
+      'Elige un libro para seleccionar sus capítulos.';
+
+  @override
   String get convertOptions => 'Opciones';
 
   @override

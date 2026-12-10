@@ -1780,6 +1780,54 @@ abstract class AppLocalizations {
   /// **'Leave empty to convert the whole book.'**
   String get convertChapterRangeHelp;
 
+  /// No description provided for @convertChapterPicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get convertChapterPicker;
+
+  /// No description provided for @convertChapterPickerAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All chapters'**
+  String get convertChapterPickerAll;
+
+  /// No description provided for @convertChapterPickerRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get convertChapterPickerRange;
+
+  /// No description provided for @convertChapterPickerFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get convertChapterPickerFrom;
+
+  /// No description provided for @convertChapterPickerTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get convertChapterPickerTo;
+
+  /// No description provided for @convertChapterPickerFromA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'First chapter'**
+  String get convertChapterPickerFromA11y;
+
+  /// No description provided for @convertChapterPickerToA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'Last chapter'**
+  String get convertChapterPickerToA11y;
+
+  /// No description provided for @convertChapterPickerNoBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a book to pick its chapters.'**
+  String get convertChapterPickerNoBook;
+
   /// No description provided for @convertOptions.
   ///
   /// In en, this message translates to:

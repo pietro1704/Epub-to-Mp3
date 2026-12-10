@@ -24,6 +24,7 @@ import '../l10n/app_localizations.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../models/tts_preferences.dart';
 
+import 'chapter_range_picker.dart';
 import 'conversion_options_section.dart';
 import 'conversion_request.dart';
 import 'convert_queue_row.dart';
@@ -82,6 +83,23 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   Timer? _voicePoll;
   String? _runningLog;
   int _skippedPages = 0;
+  List<String>? _chapterLabels;
+
+  /// The range picker lists the chosen book's chapters, as Rust indexes and names them.
+  Future<void> _refreshChapterLabels() async {
+    final path = _filePath;
+    if (_chapterLabels != null) setState(() => _chapterLabels = null);
+    if (path == null) return;
+    List<String> labels;
+    try {
+      labels = await ref.read(chapterLabelsLoaderProvider)(path);
+    } catch (_) {
+      // An unreadable book keeps the picker disabled; the range field still works.
+      labels = const [];
+    }
+    if (!mounted || _filePath != path) return;
+    setState(() => _chapterLabels = labels);
+  }
 
   /// PDF pages without selectable text are left out of the narration; the person is told how
   /// many, like on the iPhone. An unreadable book reports its own error through the conversion.
@@ -110,7 +128,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _refreshSkippedPages();
+      if (mounted) {
+        _refreshSkippedPages();
+        _refreshChapterLabels();
+      }
     });
     if (defaultTargetPlatform == TargetPlatform.android) {
       _voiceSubscription = _voiceSession.listen((engine) {
@@ -143,6 +164,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       _jobId = null;
     });
     _refreshSkippedPages();
+    _refreshChapterLabels();
   }
 
   String _titleOf(String path) => path.split(RegExp(r'[\\/]')).last;
@@ -208,6 +230,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     if (widget.initialFilePath != oldWidget.initialFilePath &&
         widget.initialFilePath != null) {
       _filePath = widget.initialFilePath;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refreshChapterLabels();
+      });
     }
   }
 
@@ -223,6 +248,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
           _jobId = null;
         });
         _refreshSkippedPages();
+        _refreshChapterLabels();
       } on PlatformException catch (error) {
         if (mounted) setState(() => _error = error.message ?? error.code);
       }
@@ -247,6 +273,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       _jobId = null;
     });
     _refreshSkippedPages();
+    _refreshChapterLabels();
   }
 
   Future<void> _cancel() async {
@@ -534,6 +561,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             voice: _voice,
             language: _language,
             rangeController: _rangeController,
+            chapterLabels: _chapterLabels,
             includeCover: _includeCover,
             normalizeAudio: _normalizeAudio,
             silenceTrim:

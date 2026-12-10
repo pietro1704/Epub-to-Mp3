@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
+import 'package:flutter_app/screens/chapter_range_picker.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -32,6 +33,8 @@ Future<void> _pump(WidgetTester tester, String path, _ParsingConverter converter
       overrides: [
         sharedPrefsProvider.overrideWithValue(prefs),
         embeddedConverterProvider.overrideWithValue(converter),
+        // The range picker's chapter list is a separate read; this file counts notice parses.
+        chapterLabelsLoaderProvider.overrideWithValue((_) async => const []),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
