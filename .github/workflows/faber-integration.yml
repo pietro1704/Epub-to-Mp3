@@ -341,7 +341,7 @@ jobs:
 
   macos-preferences:
     name: Faber macOS preferences and installation (${{ matrix.arch }})
-    if: inputs.macos_preferences != false
+    if: format('{0}', inputs.macos_preferences) != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -803,5 +803,5 @@ jobs:
           retention-days: 14
 
   rails-browser-runtime:
-    if: ${{ inputs.macos_only != true && inputs.browser_runtime != false && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}
+    if: ${{ inputs.macos_only != true && format('{0}', inputs.browser_runtime) != 'false' && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}
     uses: ./.github/workflows/rails-real-model.yml

@@ -139,7 +139,7 @@ jobs:
 
   swift:
     name: CodeQL · swift (${{ matrix.coverage }} · ${{ matrix.platform }})
-    if: inputs.swift != false
+    if: format('{0}', inputs.swift) != 'false'
     # Xcode 16.4 is available on macOS 15; newer images may omit it.
     runs-on: macos-15
     env:

@@ -587,7 +587,7 @@ jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
     needs: [changes]
-    if: needs.changes.outputs.apple == 'true' && inputs.ios_simulator != false
+    if: needs.changes.outputs.apple == 'true' && format('{0}', inputs.ios_simulator) != 'false'
     uses: ./.github/workflows/ios-simulator-tests.yml
     with:
       tests: ${{ inputs.test_filter }}
@@ -632,7 +632,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           INTEGRATED_VALIDATION: ${{ inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@') }}
-          IOS_SIMULATOR_ENABLED: ${{ inputs.ios_simulator != false }}
+          IOS_SIMULATOR_ENABLED: ${{ format('{0}', inputs.ios_simulator) != 'false' }}
         shell: ruby {0}
         run: |
           require 'json'

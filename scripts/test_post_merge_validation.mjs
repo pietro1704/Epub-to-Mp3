@@ -236,7 +236,7 @@ test('the publication aggregate requires exactly the surfaces the Space needs, w
   assert.equal(post.jobs.faber.with.browser_runtime, false);
   const faber = workflow('faber-integration.yml');
   assert.equal((faber.on ?? faber.true).workflow_call.inputs.browser_runtime.default, true);
-  assert.match(faber.jobs['rails-browser-runtime'].if, /inputs\.browser_runtime != false/);
+  assert.match(faber.jobs['rails-browser-runtime'].if, /format\('\{0\}', inputs\.browser_runtime\) != 'false'/);
 
   const subset = Object.fromEntries(PUBLICATION_VALIDATIONS.map(name => [name, { result: 'success' }]));
   subset.scope = { result: 'success', outputs: { selection: JSON.stringify(Object.fromEntries(Object.keys(SCOPED).map(name => [name, true]))) } };

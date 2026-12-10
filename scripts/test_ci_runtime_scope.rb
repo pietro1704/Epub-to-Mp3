@@ -292,8 +292,8 @@ def test_reusable_jobs_cannot_share_the_callers_concurrency_group
     assert_equal "${{ inputs.macos_only != true && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}", jobs.fetch(job).fetch('if')
   end
   # Post-merge runs the browser conversion as its own job and passes browser_runtime: false.
-  assert_equal "${{ inputs.macos_only != true && inputs.browser_runtime != false && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}", jobs.fetch('rails-browser-runtime').fetch('if')
-  assert_equal 'inputs.macos_preferences != false', jobs.fetch('macos-preferences').fetch('if')
+  assert_equal "${{ inputs.macos_only != true && format('{0}', inputs.browser_runtime) != 'false' && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}", jobs.fetch('rails-browser-runtime').fetch('if')
+  assert_equal "format('{0}', inputs.macos_preferences) != 'false'", jobs.fetch('macos-preferences').fetch('if')
   group = faber.fetch('concurrency').fetch('group')
   assert_includes group, "github.event_name == 'workflow_dispatch'"
   assert_includes group, 'inputs.intel_only == true'
@@ -477,6 +477,18 @@ end
                      jobs.fetch('pr-gate').fetch('timeout-minutes')
   end
 
+  def test_workflows_never_compare_boolean_inputs_with_not_equal_false
+    # In GitHub Actions expressions, null != false is false (both coerce to 0), so
+    # pull_request and schedule runs silently skip jobs guarded by `inputs.x != false`.
+    Dir.glob(File.expand_path('../.github/workflows/*.yml', __dir__)).each do |path|
+      refute_match(/inputs\.[a-zA-Z0-9_-]+\s*!=\s*false/, File.read(path),
+        "#{File.basename(path)} must use format('{0}', inputs.<name>) != 'false'")
+    end
+    assert_equal "needs.changes.outputs.apple == 'true' && format('{0}', inputs.ios_simulator) != 'false'",
+      @workflow.fetch('jobs').fetch('ios-simulator').fetch('if')
+    assert_equal "${{ format('{0}', inputs.ios_simulator) != 'false' }}",
+      @workflow.fetch('jobs').fetch('pr-gate').fetch('steps').first.fetch('env').fetch('IOS_SIMULATOR_ENABLED')
+  end
 end
 
 require_relative "ci_native_artifact_cases"
