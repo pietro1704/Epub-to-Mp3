@@ -17,6 +17,10 @@ pub const MAX_FINISHED: usize = 50;
 pub enum QueueEntryState {
     Queued,
     Running,
+    /// Waits in its place in the queue but is never picked as `next` until it
+    /// is resumed. A running conversion that is paused stops (the client stops
+    /// its job) and keeps its progress.
+    Paused,
     Completed,
     Failed,
     Cancelled,
@@ -25,6 +29,11 @@ pub enum QueueEntryState {
 impl QueueEntryState {
     pub fn is_finished(self) -> bool {
         matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
+    }
+
+    /// Queued or paused: it still has its turn in the waiting list.
+    pub fn is_waiting(self) -> bool {
+        matches!(self, Self::Queued | Self::Paused)
     }
 }
 
@@ -89,6 +98,23 @@ pub enum QueueEvent {
     Remove {
         id: String,
     },
+    /// Moves a waiting (queued or paused) conversion to position `to` of the
+    /// waiting list, counted from 0 without it; a larger `to` moves it last.
+    /// The running conversion and the history keep their places.
+    Move {
+        id: String,
+        to: usize,
+    },
+    /// A queued or running conversion keeps its place but does not run until
+    /// it is resumed. Late progress, completion, failure or cancellation from
+    /// the job it stopped are ignored.
+    Pause {
+        id: String,
+    },
+    /// A paused conversion waits for its turn again, in the same place.
+    Resume {
+        id: String,
+    },
     ClearFinished,
     /// The app started again: a conversion that was running did not finish.
     Recover,
@@ -99,9 +125,12 @@ pub enum QueueEvent {
 pub struct QueueSummary {
     /// The running conversion, highlighted in the list.
     pub current: Option<String>,
-    /// The conversion to start now: the first waiting one while nothing runs.
+    /// The conversion to start now: the first queued one (paused ones are
+    /// skipped) while nothing runs. Clients start exactly this one.
     pub next: Option<String>,
     pub queued: usize,
+    /// Waiting conversions that are paused; they keep their place in `order`.
+    pub paused: usize,
     pub finished: usize,
     /// Display order: the running one, the waiting ones in turn, then the
     /// history with the newest first.
@@ -171,7 +200,8 @@ impl ConversionQueue {
             Event::Remove { id } => self
                 .entries
                 .retain(|entry| entry.id != id || entry.state == QueueEntryState::Running),
-            Event::ClearFinished => self.entries.retain(|entry| !entry.state.is_finished()),
+            Event::Move { .. } | Event::Pause { .. } | Event::Resume { .. } => {}
+            Event::ClearFinished =>self.entries.retain(|entry| !entry.state.is_finished()),
             Event::Recover => {
                 for entry in &mut self.entries {
                     if entry.state == QueueEntryState::Running {
@@ -207,6 +237,11 @@ impl ConversionQueue {
             },
             current: running,
             queued: waiting.count(),
+            paused: self
+                .entries
+                .iter()
+                .filter(|entry| entry.state == QueueEntryState::Paused)
+                .count(),
             finished: finished.count(),
             order,
         }
@@ -450,6 +485,118 @@ mod tests {
         }
         assert_eq!(queue.entries.len(), MAX_FINISHED);
         assert_eq!(queue.entries[0].id, "5");
+    }
+
+    fn ids(queue: &ConversionQueue) -> Vec<String> {
+        queue.summary().order
+    }
+
+    fn move_to(id: &str, to: usize) -> QueueEvent {
+        Move { id: id.into(), to }
+    }
+
+    #[test]
+    fn a_waiting_conversion_moves_within_the_waiting_list() {
+        let mut queue = queue(vec![add("a"), add("b"), add("c"), add("d")]);
+        queue.apply(Start { id: "a".into() });
+        queue.apply(move_to("d", 0));
+        assert_eq!(ids(&queue), ["a", "d", "b", "c"]);
+        queue.apply(move_to("d", 1));
+        assert_eq!(ids(&queue), ["a", "b", "d", "c"]);
+        queue.apply(move_to("b", 99));
+        assert_eq!(ids(&queue), ["a", "d", "c", "b"], "a large position moves it last");
+        queue.apply(move_to("a", 3));
+        assert_eq!(ids(&queue), ["a", "d", "c", "b"], "the running one keeps its place");
+        queue.apply(Complete {
+            id: "a".into(),
+            job_id: "j".into(),
+        });
+        assert_eq!(queue.summary().next.as_deref(), Some("d"), "the next follows the new order");
+        queue.apply(move_to("a", 0));
+        assert_eq!(ids(&queue), ["d", "c", "b", "a"], "the history keeps its place");
+    }
+
+    #[test]
+    fn a_paused_conversion_keeps_its_place_and_is_skipped_until_resumed() {
+        let mut queue = queue(vec![add("a"), add("b"), add("c")]);
+        queue.apply(Pause { id: "a".into() });
+        let summary = queue.summary();
+        assert_eq!(summary.order, ["a", "b", "c"]);
+        assert_eq!(summary.next.as_deref(), Some("b"));
+        assert_eq!((summary.queued, summary.paused), (2, 1));
+        queue.apply(Start { id: "a".into() });
+        assert_eq!(queue.entries[0].state, QueueEntryState::Paused, "a paused one never starts");
+        queue.apply(Resume { id: "a".into() });
+        assert_eq!(queue.summary().next.as_deref(), Some("a"));
+        assert_eq!(queue.summary().paused, 0);
+    }
+
+    #[test]
+    fn pausing_the_running_conversion_frees_the_slot_and_ignores_its_late_events() {
+        let mut queue = queue(vec![add("a"), add("b")]);
+        queue.apply(Start { id: "a".into() });
+        queue.apply(Progress {
+            id: "a".into(),
+            ratio: 0.4,
+        });
+        queue.apply(Pause { id: "a".into() });
+        let summary = queue.summary();
+        assert_eq!((summary.current, summary.next.as_deref()), (None, Some("b")));
+        assert_eq!(summary.order, ["a", "b"]);
+        // The stopped job reports late; none of it reaches the paused entry.
+        queue.apply(Progress {
+            id: "a".into(),
+            ratio: 0.9,
+        });
+        queue.apply(Cancel { id: "a".into() });
+        queue.apply(Fail {
+            id: "a".into(),
+            error: "stopped".into(),
+        });
+        queue.apply(Complete {
+            id: "a".into(),
+            job_id: "late".into(),
+        });
+        assert_eq!(queue.entries[0].state, QueueEntryState::Paused);
+        assert_eq!(queue.entries[0].progress, 0.4, "progress is kept, not advanced");
+        assert_eq!(queue.entries[0].job_id, None);
+        queue.apply(Start { id: "b".into() });
+        queue.apply(Resume { id: "a".into() });
+        assert_eq!(queue.summary().next, None, "a resumed one waits for the running one");
+        queue.apply(Recover);
+        assert_eq!(queue.entries[0].state, QueueEntryState::Queued, "a restart keeps the resumed one");
+        assert_eq!(queue.summary().next.as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn a_paused_conversion_can_be_moved_and_removed_but_not_resumed_twice() {
+        let mut queue = queue(vec![add("a"), add("b"), add("c")]);
+        queue.apply(Pause { id: "c".into() });
+        queue.apply(move_to("c", 0));
+        assert_eq!(ids(&queue), ["c", "a", "b"]);
+        assert_eq!(queue.summary().next.as_deref(), Some("a"));
+        queue.apply(Resume { id: "b".into() });
+        assert_eq!(queue.entries.iter().find(|e| e.id == "b").unwrap().state, QueueEntryState::Queued);
+        queue.apply(Remove { id: "c".into() });
+        assert_eq!(ids(&queue), ["a", "b"]);
+        queue.apply(Pause { id: "missing".into() });
+        queue.apply(move_to("missing", 0));
+        assert_eq!(ids(&queue), ["a", "b"]);
+    }
+
+    #[test]
+    fn finished_conversions_are_not_paused_resumed_or_moved() {
+        let mut queue = queue(vec![add("a"), add("b")]);
+        queue.apply(Start { id: "a".into() });
+        queue.apply(Fail {
+            id: "a".into(),
+            error: "boom".into(),
+        });
+        queue.apply(Pause { id: "a".into() });
+        queue.apply(Resume { id: "a".into() });
+        queue.apply(move_to("a", 0));
+        assert_eq!(states(&queue), [("a", QueueEntryState::Failed), ("b", QueueEntryState::Queued)]);
+        assert_eq!(ids(&queue), ["b", "a"]);
     }
 
     #[test]

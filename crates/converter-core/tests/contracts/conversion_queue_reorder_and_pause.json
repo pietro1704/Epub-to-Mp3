@@ -1,0 +1,27 @@
+{
+  "operation": "conversionQueue",
+  "input": {
+    "events": [
+      { "type": "add", "entry": { "id": "a", "title": "Book A", "source": "/a.epub" } },
+      { "type": "add", "entry": { "id": "b", "title": "Book B", "source": "/b.epub" } },
+      { "type": "add", "entry": { "id": "c", "title": "Book C", "source": "/c.epub" } },
+      { "type": "add", "entry": { "id": "d", "title": "Book D", "source": "/d.epub" } },
+      { "type": "start", "id": "a" },
+      { "type": "move", "id": "d", "to": 0 },
+      { "type": "pause", "id": "b" },
+      { "type": "progress", "id": "a", "ratio": 0.5 },
+      { "type": "pause", "id": "a" },
+      { "type": "cancel", "id": "a" },
+      { "type": "progress", "id": "a", "ratio": 0.9 }
+    ]
+  },
+  "expected": {
+    "entries": [
+      { "id": "a", "title": "Book A", "source": "/a.epub", "payload": null, "state": "paused", "progress": 0.5 },
+      { "id": "d", "title": "Book D", "source": "/d.epub", "payload": null, "state": "queued", "progress": 0.0 },
+      { "id": "b", "title": "Book B", "source": "/b.epub", "payload": null, "state": "paused", "progress": 0.0 },
+      { "id": "c", "title": "Book C", "source": "/c.epub", "payload": null, "state": "queued", "progress": 0.0 }
+    ],
+    "summary": { "current": null, "next": "d", "queued": 2, "paused": 2, "finished": 0, "order": ["a", "d", "b", "c"] }
+  }
+}
