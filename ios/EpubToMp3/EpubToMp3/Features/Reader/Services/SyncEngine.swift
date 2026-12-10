@@ -3,14 +3,11 @@ import Foundation
 /// Builds a chapter's sentence timing table: sentence ids in the source text
 /// with their audio boundaries relative to chapter start.
 ///
-/// Two timing modes:
-///
-/// 1. **Segment table** — when the backend emits `chapter.segments[]`
-///    with `startMs`/`endMs`, the table follows those segments.
-/// 2. **WPM estimation** — when no segment metadata is present, the
-///    chapter is split on `.?!` boundaries and each sentence is given a
-///    duration proportional to its character length, scaled by the
-///    configured words-per-minute (default 200).
+/// The spans and the table come from converter-core
+/// (`converter_sentence_timing_json_v1`), shared with every client: the
+/// backend `chapter.segments[]` when every segment carries `startMs`/`endMs`,
+/// otherwise the chapter duration spread over the sentences by length (or a
+/// words-per-minute estimate, default 200, when the duration is unknown).
 ///
 /// The table is built once on chapter load. Readers look the playback
 /// position up in `timing` themselves (`ReaderAudioHighlightPresentation`,
@@ -35,16 +32,22 @@ final class SyncEngine: @unchecked Sendable {
         case empty
     }
 
+    /// The `converter_sentence_timing_json_v1` call: request JSON in, response JSON out.
+    typealias TimingJSON = (Data) throws -> Data
+
+    /// The embedded converter-ffi. Swift keeps no copy of the splitter or the estimate:
+    /// when the converter library cannot answer, the chapter has no sentences.
+    static let embeddedTiming: TimingJSON = {
+        let adapter = ConverterFFIAdapter.shared
+        return { try adapter.sentenceTimingJSON(request: $0) }
+    }()
+
     // MARK: Configuration
 
-    /// Default WPM matches `EXPECTED_WPM=200` from the backend's Edge
-    /// neural voices. Configurable per-instance for slower TTS engines
-    /// (e.g. Piper around 160 WPM).
+    /// Narration speed used when the chapter duration is unknown; converter-core
+    /// raises it to its minimum of 60.
     let wpm: Int
-
-    /// Average characters per word, used to translate sentence char
-    /// length into word count. 5 is the standard English/PT-BR average.
-    private let charsPerWord: Double = 5.0
+    private let call: TimingJSON
 
     // MARK: State
 
@@ -57,60 +60,25 @@ final class SyncEngine: @unchecked Sendable {
 
     // MARK: Init
 
-    init(wpm: Int = 200) {
-        self.wpm = max(60, wpm)
+    init(wpm: Int = 200, timing call: @escaping TimingJSON = SyncEngine.embeddedTiming) {
+        self.wpm = wpm
+        self.call = call
     }
 
     // MARK: Loading
 
-    /// Load a chapter into the engine. Recomputes the timing table from
-    /// segments when present, otherwise falls back to WPM estimation
-    /// using `chapterDurationSeconds` as the total budget. If the
-    /// duration is unknown (`<= 0`), the table is built without
-    /// scaling — sentences are still ordered, just with proportional
-    /// fake durations so the algorithm still walks linearly.
+    /// Load a chapter into the engine. `chapterDurationSeconds <= 0` means the
+    /// duration is unknown: the table then follows the words-per-minute estimate.
     func load(chapter: EbookFulltext.Chapter, chapterDurationSeconds: Double) {
-        let computedSpans = chapter.splitSentences()
-        spans = computedSpans
-
-        guard !computedSpans.isEmpty else {
-            timing = []
-            readerIDsByTimingID = [:]
-            source = .empty
-            return
-        }
-
-        if let segments = chapter.segments, !segments.isEmpty,
-           segments.allSatisfy({ $0.startMs != nil && $0.endMs != nil }) {
-            let orderedSegments = segments.enumerated().map { idx, seg in (idx, seg) }
-                .sorted { ($0.1.startMs ?? 0) < ($1.1.startMs ?? 0) }
-            timing = orderedSegments.map { idx, seg in
-                TimingEntry(
-                    id: seg.id ?? "\(chapter.index):\(idx)",
-                    startMs: seg.startMs ?? 0,
-                    endMs: seg.endMs ?? (seg.startMs ?? 0)
-                )
-            }
-            readerIDsByTimingID = orderedSegments.enumerated().reduce(into: [:]) { result, item in
-                let position = item.offset
-                let segment = item.element.1
-                let timingID = timing[position].id
-                let readerID = computedSpans.first(where: { span in
-                    let segmentText = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let spanText = span.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return !segmentText.isEmpty && (spanText == segmentText || spanText.contains(segmentText) || segmentText.contains(spanText))
-                })?.id ?? (computedSpans.indices.contains(position) ? computedSpans[position].id : nil)
-                if let readerID { result[timingID] = readerID }
-            }
-            source = .segments
-        } else {
-            readerIDsByTimingID = Dictionary(uniqueKeysWithValues: computedSpans.map { ($0.id, $0.id) })
-            timing = estimateTiming(
-                spans: computedSpans,
-                durationSeconds: chapterDurationSeconds
-            )
-            source = .wpmEstimate
-        }
+        let response = Self.timing(
+            chapterIndex: chapter.index, text: chapter.text,
+            durationSeconds: chapterDurationSeconds, wpm: wpm,
+            segments: chapter.segments ?? [], using: call)
+        spans = response?.spans ?? []
+        timing = response?.timing.map { TimingEntry(id: $0.id, startMs: $0.startMs, endMs: $0.endMs) } ?? []
+        readerIDsByTimingID = Dictionary(
+            (response?.timing ?? []).map { ($0.id, $0.sentenceId) }, uniquingKeysWith: { first, _ in first })
+        source = response.flatMap { TimingSource(rawValue: $0.source) } ?? .empty
     }
 
     /// Resolve a timing id into the id used by ReaderView's sentence spans.
@@ -120,36 +88,38 @@ final class SyncEngine: @unchecked Sendable {
         return readerIDsByTimingID[timingID] ?? timingID
     }
 
-    /// Pure helper used by `load(chapter:)` and tests. Distributes
-    /// `durationSeconds` across `spans` proportional to character count.
-    /// If `durationSeconds <= 0`, falls back to a WPM-derived duration
-    /// per sentence (so tests can drive the engine without fake audio).
-    func estimateTiming(spans: [SentenceSpan], durationSeconds: Double) -> [TimingEntry] {
-        let totalChars = spans.reduce(0) { $0 + max(1, $1.text.count) }
-        guard totalChars > 0 else { return [] }
+    // MARK: converter-core
 
-        let totalMs: Double
-        if durationSeconds > 0 {
-            totalMs = durationSeconds * 1000.0
-        } else {
-            // Fallback: pure WPM. words = chars / charsPerWord;
-            // duration_ms = words / wpm * 60_000.
-            let words = Double(totalChars) / charsPerWord
-            totalMs = words / Double(wpm) * 60_000.0
+    struct Response: Decodable {
+        struct Entry: Decodable {
+            let id: String
+            let startMs: Int
+            let endMs: Int
+            let sentenceId: String
         }
+        let source: String
+        let spans: [SentenceSpan]
+        let timing: [Entry]
+    }
 
-        var entries: [TimingEntry] = []
-        var cursor: Double = 0
-        for span in spans {
-            let share = Double(max(1, span.text.count)) / Double(totalChars)
-            let dur = totalMs * share
-            entries.append(TimingEntry(
-                id: span.id,
-                startMs: Int(cursor.rounded()),
-                endMs: Int((cursor + dur).rounded())
-            ))
-            cursor += dur
+    /// converter-core's sentences and timing for one chapter; nil when the library cannot answer.
+    static func timing(
+        chapterIndex: Int, text: String, durationSeconds: Double = 0, wpm: Int? = nil,
+        segments: [EbookFulltext.Segment] = [], using call: TimingJSON = embeddedTiming
+    ) -> Response? {
+        struct Request: Encodable {
+            let chapterIndex: Int
+            let text: String
+            let durationSeconds: Double
+            let wpm: Int?
+            let segments: [EbookFulltext.Segment]
         }
-        return entries
+        let request = Request(
+            chapterIndex: chapterIndex, text: text,
+            durationSeconds: durationSeconds.isFinite ? max(0, durationSeconds) : 0,
+            wpm: wpm.map { max(0, $0) }, segments: segments)
+        guard let body = try? JSONEncoder().encode(request),
+              let output = try? call(body) else { return nil }
+        return try? JSONDecoder().decode(Response.self, from: output)
     }
 }

@@ -113,6 +113,7 @@ let production = [
     "Shared/Integrations/ConversionActivityAttributes.swift",
     "Shared/Integrations/ConversionLiveActivitySession.swift",
     "Features/Reader/Models/EbookFulltext.swift",
+    "Features/Reader/Services/SyncEngine.swift",
     "Features/Documents/Services/EpubArchivePath.swift",
     "Features/Conversion/Services/ConversionCallbackReceipt.swift",
     "Features/Conversion/Services/ConversionEventDelivery.swift",
