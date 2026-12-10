@@ -1,3 +1,7 @@
+import 'package:flutter/foundation.dart';
+
+import '../../services/conversion/converter_core_json.dart';
+
 /// The chapter the reader opens (card READING-POSITION-LOST-ON-RETURN).
 ///
 /// [savedChapter] is where the reading stopped (0 when nothing was saved) and
@@ -13,7 +17,18 @@ int readerOpeningChapter({
 }) {
   final last = chapterCount > 0 ? chapterCount - 1 : 0;
   if (savedChapter != null && savedChapter > 0) {
-    // A reparse with fewer chapters opens the last one, never the first.
+    // A reparse with fewer chapters opens the last one, never the first: converter-core's
+    // `reading_position::restore_target`, as on the iPhone.
+    try {
+      final target = ConverterCoreJson.shared.readingPositionRestoreTarget({
+        'savedChapterIndex': savedChapter,
+        'chapterCount': chapterCount,
+      });
+      final chapter = target?['chapterIndex'];
+      if (chapter is int) return chapter;
+    } on Object catch (error) {
+      debugPrint('Reading position restore unavailable: $error');
+    }
     return savedChapter > last ? last : savedChapter;
   }
   return initialChapterIndex == 0 ? firstReadable : initialChapterIndex;

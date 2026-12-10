@@ -149,7 +149,6 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     _chapterIndexSub = null;
     _positionSub?.cancel();
     _positionSub = null;
-    _resumeSaveTimer?.cancel();
     _closePlaybackWindowChanges();
     super.dispose();
   }

@@ -253,6 +253,18 @@ class ConverterCoreJson {
               'converter_playback_resume_rewind_options_json_v1',
             )
           : null,
+      _readingSaveDecision =
+          library.providesSymbol('converter_reading_position_decide_save_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_reading_position_decide_save_json_v1',
+            )
+          : null,
+      _readingRestoreTarget =
+          library.providesSymbol('converter_reading_position_restore_target_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_reading_position_restore_target_json_v1',
+            )
+          : null,
       _autoStart = library.providesSymbol('converter_playback_auto_start_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playback_auto_start_json_v1',
@@ -280,6 +292,8 @@ class ConverterCoreJson {
   final _ReadingProgressDart? _readingProgress;
   final _JsonNative? _resumeRewind;
   final _NoArgumentJsonNative? _resumeRewindOptions;
+  final _JsonNative? _readingSaveDecision;
+  final _JsonNative? _readingRestoreTarget;
   final _JsonNative? _autoStart;
   final _NoArgumentJsonNative? _autoStartOptions;
   final _FreeDart _free;
@@ -392,6 +406,22 @@ class ConverterCoreJson {
     final call = _resumeRewindOptions;
     final json = call == null ? null : _take(call());
     return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
+  }
+
+  /// converter-core's `reading_position::decide_save`: whether the reading position may replace
+  /// the saved one. Request `{restoreResolved, candidate:{chapterIndex}, chapterCount?}`,
+  /// response `{write, reason}`. Null with an older library.
+  Map<String, dynamic>? readingPositionDecideSave(Map<String, dynamic> request) {
+    final call = _readingSaveDecision;
+    return call == null ? null : _callJson(call, request, 'reading position save request');
+  }
+
+  /// converter-core's `reading_position::restore_target`: the chapter a saved reading position
+  /// opens. Request `{savedChapterIndex, chapterCount}`, response `{chapterIndex, exact}`.
+  /// Null for a book without chapters or with an older library.
+  Map<String, dynamic>? readingPositionRestoreTarget(Map<String, dynamic> request) {
+    final call = _readingRestoreTarget;
+    return call == null ? null : _callJson(call, request, 'reading position restore request');
   }
 
   /// converter-core's decision whether a reopened book starts playing by itself
