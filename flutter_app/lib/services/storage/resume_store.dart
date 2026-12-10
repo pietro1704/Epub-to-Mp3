@@ -70,16 +70,15 @@ class ResumeStore {
         : DateTime.fromMillisecondsSinceEpoch(milliseconds);
   }
 
-  /// [textOffset] is where the saved chapter's audio starts in its text; null for a save made
-  /// before it was recorded.
-  ({int chapter, double seconds, int? textOffset})? loadBookPosition(String bookId) {
+  ({int chapter, double seconds})? loadBookPosition(String bookId) {
     final ch = _prefs.getInt('resume:book:$bookId:chapter');
     if (ch == null) return null;
     final pos = _prefs.getDouble('resume:book:$bookId:position') ?? 0.0;
-    return (
-      chapter: ch,
-      seconds: pos,
-      textOffset: _prefs.getInt('resume:book:$bookId:textOffset'),
-    );
+    return (chapter: ch, seconds: pos);
   }
+
+  /// Where the saved chapter's audio starts in its text; null for a save made before it was
+  /// recorded.
+  int? loadBookTextOffset(String bookId) =>
+      _prefs.getInt('resume:book:$bookId:textOffset');
 }

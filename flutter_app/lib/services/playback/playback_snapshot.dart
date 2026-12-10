@@ -72,7 +72,7 @@ class PlaybackSnapshot {
 
 /// Single source of truth for playback UI and system integrations.
 class PlaybackCoordinator {
-  PlaybackCoordinator(this.player, {ConverterCoreJson? core}) : _core = core {
+  PlaybackCoordinator(this.player, {this._core}) {
     _changes = player.stateChanges.listen((_) => _onPlayerChange());
     _durationChanges = player.durationChanges.listen((_) => _publish());
     _publish();
@@ -190,6 +190,12 @@ class PlaybackCoordinator {
       playerIndex,
       chapterIndex,
       player.speed,
+      // What the mini player shows besides the transport: the book that owns the
+      // queue and the chapter in it.
+      player.currentBookId,
+      player.hasQueuedAudio,
+      chapter?.index,
+      chapter?.displayTitle,
     );
     if (!force && key == _publishedKey) return;
     _publishedKey = key;

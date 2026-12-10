@@ -242,13 +242,14 @@ class _BookReaderBody extends ConsumerWidget {
                       ? 0
                       : ResumePositionRouter(
                               playableChapters: List.of(playableChapters),
-                            ).queueIndexForSavedValue(
-                              ref
-                                      .read(resumeStoreProvider)
-                                      .loadBookPosition(bookId)
-                                      ?.chapter ??
-                                  0,
-                            ) ??
+                            ).restoreTarget(
+                              saved: ref
+                                  .read(resumeStoreProvider)
+                                  .loadBookPosition(bookId),
+                              savedTextOffset: ref
+                                  .read(resumeStoreProvider)
+                                  .loadBookTextOffset(bookId),
+                            )?.queueIndex ??
                             0,
                 ),
                 if (isConverting)

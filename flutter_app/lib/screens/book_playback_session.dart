@@ -479,11 +479,14 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     // the saved chapter has finally landed in the playable queue.
     // Subsequent calls (later SSE batches) return null so we never
     // jump the player backwards if the user already pressed play.
-    final queueIdx = _resumeGuard.targetForSavedValue(saved.chapter, router);
-    if (queueIdx == null) return;
+    final target = _resumeGuard.resolve(() => router.restoreTarget(
+        saved: saved,
+        savedTextOffset: resume.loadBookTextOffset(widget.bookId),
+      ));
+    if (target == null) return;
     await player.seek(
-      Duration(milliseconds: (saved.seconds * 1000).round()),
-      index: queueIdx,
+      Duration(milliseconds: (target.positionSeconds * 1000).round()),
+      index: target.queueIndex,
     );
   }
 

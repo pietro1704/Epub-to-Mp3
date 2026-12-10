@@ -31,12 +31,4 @@ class ResumeRestorationGuard {
     _restored = true;
     return target;
   }
-
-  int? targetForSavedValue(int savedValue, ResumePositionRouter router) {
-    if (_restored) return null;
-    final idx = router.queueIndexForSavedValue(savedValue);
-    if (idx == null) return null;
-    _restored = true;
-    return idx;
-  }
 }

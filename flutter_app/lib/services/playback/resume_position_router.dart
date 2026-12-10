@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../models/job_snapshot.dart';
 import '../conversion/converter_core_json.dart';
 import '../reader/chapter_index_mapper.dart';
@@ -26,32 +28,54 @@ class ResumePositionRouter {
   int? saveValueForPlayerIndex(int playerIndex) =>
       _mapper.epubIndexForPlayableIndex(playerIndex);
 
-  /// Where the rebuilt queue opens, from converter-core's `playback_resume::restore_target`.
+  /// Where the rebuilt queue opens, from converter-core's `playback_resume::restore_target`, as
+  /// on the iPhone. Null when the queue must not be loaded: the library cannot answer, the queue
+  /// is empty, or it lacks the chapter that was heard.
   ResumeTarget? restoreTarget({
-    ({int chapter, double seconds, int? textOffset})? saved,
+    ({int chapter, double seconds})? saved,
+    int? savedTextOffset,
     int? readerChapterIndex,
     ConverterCoreJson? core,
   }) {
-    if (saved == null) return null;
-    final index = queueIndexForSavedValue(saved.chapter);
-    return index == null
-        ? null
-        : ResumeTarget(queueIndex: index, positionSeconds: saved.seconds, exact: true);
-  }
-
-  /// Translates a stored save value back into a queue index suitable
-  /// for `player.seek(..., index: queueIndex)`. Tries the EPUB-axis
-  /// interpretation first (new format) and falls back to treating the
-  /// stored value as a playable-axis position (legacy format from
-  /// before this slice). Returns null when neither resolves — caller
-  /// should skip the restore.
-  int? queueIndexForSavedValue(int savedValue) {
-    final viaEpub = _mapper.playableIndexForEpubIndex(savedValue);
-    if (viaEpub != null) return viaEpub;
-    if (savedValue >= 0 && savedValue < _playableChapters.length) {
-      return savedValue;
+    final engine = core ?? (ConverterCoreJson.available ? ConverterCoreJson.shared : null);
+    if (engine == null) return null;
+    final queue = [
+      for (final chapter in _playableChapters)
+        if (chapter.downloadUrl != null)
+          (chapterIndex: chapter.index, textOffset: chapter.textOffset ?? 0),
+    ];
+    try {
+      final reply = engine.playbackResumeRestoreTarget({
+        if (saved != null)
+          'saved': {
+            'chapterIndex': saved.chapter,
+            'positionSeconds': saved.seconds.isFinite ? saved.seconds : 0.0,
+            // A save from before the offset was recorded matches the queued start.
+            'textOffset':
+                savedTextOffset ??
+                queue
+                    .where((queued) => queued.chapterIndex == saved.chapter)
+                    .map((queued) => queued.textOffset)
+                    .firstOrNull ??
+                0,
+            'estimated': !saved.seconds.isFinite,
+          },
+        'readerChapterIndex': ?readerChapterIndex,
+        'queue': [
+          for (final queued in queue)
+            {'chapterIndex': queued.chapterIndex, 'textOffset': queued.textOffset},
+        ],
+      });
+      if (reply == null) return null;
+      return ResumeTarget(
+        queueIndex: (reply['queueIndex'] as num).toInt(),
+        positionSeconds: (reply['positionSeconds'] as num).toDouble(),
+        exact: reply['exact'] == true,
+      );
+    } on Object catch (error) {
+      debugPrint('Playback restore target unavailable: $error');
+      return null;
     }
-    return null;
   }
 }
 

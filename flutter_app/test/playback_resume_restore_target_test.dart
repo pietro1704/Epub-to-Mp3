@@ -23,7 +23,7 @@ void main() {
 
     test('same chapter and same start: the saved time, exact', () {
       final target = ResumePositionRouter(playableChapters: sparse).restoreTarget(
-        saved: (chapter: 4, seconds: 184.5, textOffset: 0),
+        saved: (chapter: 4, seconds: 184.5), savedTextOffset: 0,
       );
       expect(target?.queueIndex, 2);
       expect(target?.positionSeconds, 184.5);
@@ -35,7 +35,7 @@ void main() {
         playableChapters: [_audio(0), _audio(2), _audio(4, textOffset: 500)],
       );
       final target = router.restoreTarget(
-        saved: (chapter: 4, seconds: 184.5, textOffset: 0),
+        saved: (chapter: 4, seconds: 184.5), savedTextOffset: 0,
       );
       expect(target?.queueIndex, 2);
       expect(target?.positionSeconds, 0);
@@ -44,7 +44,7 @@ void main() {
 
     test('a chapter without audio in the queue is never replaced by another', () {
       final target = ResumePositionRouter(playableChapters: sparse).restoreTarget(
-        saved: (chapter: 3, seconds: 10, textOffset: 0),
+        saved: (chapter: 3, seconds: 10), savedTextOffset: 0,
       );
       expect(target, isNull);
     });
@@ -54,7 +54,7 @@ void main() {
         playableChapters: [_audio(0), _audio(2, textOffset: 300)],
       );
       final target = router.restoreTarget(
-        saved: (chapter: 2, seconds: 7, textOffset: null),
+        saved: (chapter: 2, seconds: 7), savedTextOffset: null,
       );
       expect(target?.queueIndex, 1);
       expect(target?.positionSeconds, 7);
@@ -70,14 +70,14 @@ void main() {
     test('the guard latches after the first resolved target', () {
       final guard = ResumeRestorationGuard();
       final early = ResumePositionRouter(playableChapters: [_audio(0)]);
-      const saved = (chapter: 4, seconds: 9.0, textOffset: 0);
-      expect(guard.resolve(() => early.restoreTarget(saved: saved)), isNull);
+      const saved = (chapter: 4, seconds: 9.0);
+      expect(guard.resolve(() => early.restoreTarget(saved: saved, savedTextOffset: 0)), isNull);
       expect(guard.hasRestored, isFalse);
 
       final later = ResumePositionRouter(playableChapters: [_audio(0), _audio(4)]);
-      expect(guard.resolve(() => later.restoreTarget(saved: saved))?.queueIndex, 1);
+      expect(guard.resolve(() => later.restoreTarget(saved: saved, savedTextOffset: 0))?.queueIndex, 1);
       expect(guard.hasRestored, isTrue);
-      expect(guard.resolve(() => later.restoreTarget(saved: saved)), isNull);
+      expect(guard.resolve(() => later.restoreTarget(saved: saved, savedTextOffset: 0)), isNull);
     });
   });
 }

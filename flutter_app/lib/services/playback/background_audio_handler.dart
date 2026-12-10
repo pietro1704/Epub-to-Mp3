@@ -74,8 +74,8 @@ class BackgroundAudioHandler extends BaseAudioHandler {
   BackgroundAudioHandler(
     this.player, {
     this._snapshotStore,
-    ConverterCoreJson? core,
-  }) : _core = core {
+    this._core,
+  }) {
     _changes = player.stateChanges.listen((_) => _onPlayerChange());
     _publishState();
   }
