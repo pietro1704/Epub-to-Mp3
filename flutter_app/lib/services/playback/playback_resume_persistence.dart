@@ -64,15 +64,23 @@ class PlaybackResumePersistence with WidgetsBindingObserver {
     // A queue can start mid-book or skip chapters: save the chapter's own number.
     final queueIndex = _player.chapterIndexForPlayerIndex(playerIndex);
     final queue = _player.chapters;
-    final chapter = queueIndex >= 0 && queueIndex < queue.length
-        ? queue[queueIndex].index
-        : queueIndex;
+    final queued = queueIndex >= 0 && queueIndex < queue.length
+        ? queue[queueIndex]
+        : null;
+    final chapter = queued?.index ?? queueIndex;
+    final textOffset = queued?.textOffset ?? 0;
     final seconds = _player.positionSeconds;
     final heardAt = heard || _player.isPlaying ? _now() : null;
     final previous = _pendingSave;
     final next = () async {
       if (previous != null) await previous;
-      await _store.saveBookPosition(id, chapter, seconds, heardAt: heardAt);
+      await _store.saveBookPosition(
+        id,
+        chapter,
+        seconds,
+        heardAt: heardAt,
+        textOffset: textOffset,
+      );
     }();
     _pendingSave = next;
     return next;

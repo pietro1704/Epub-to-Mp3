@@ -55,6 +55,46 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     return {'chapterIndex': chapter, 'exact': chapter == saved};
   }
 
+  /// Mirrors `converter_core::playback_resume::restore_target`, whose rules are tested in Rust.
+  @override
+  Map<String, dynamic>? playbackResumeRestoreTarget(Map<String, dynamic> request) {
+    final queue = (request['queue'] as List).cast<Map>();
+    int? position(int chapter) {
+      final i = queue.indexWhere((q) => q['chapterIndex'] == chapter);
+      return i < 0 ? null : i;
+    }
+
+    final saved = request['saved'] as Map?;
+    if (saved == null) {
+      if (queue.isEmpty) return null;
+      final reader = request['readerChapterIndex'] as int?;
+      return {
+        'queueIndex': (reader == null ? null : position(reader)) ?? 0,
+        'positionSeconds': 0.0,
+        'exact': false,
+      };
+    }
+    final offset = saved['textOffset'] as int? ?? 0;
+    final same = queue.indexWhere(
+      (q) =>
+          q['chapterIndex'] == saved['chapterIndex'] &&
+          (q['textOffset'] as int? ?? 0) == offset,
+    );
+    if (same >= 0) {
+      final seconds = (saved['positionSeconds'] as num).toDouble();
+      final known = seconds.isFinite && seconds >= 0;
+      return {
+        'queueIndex': same,
+        'positionSeconds': known ? seconds : 0.0,
+        'exact': known && saved['estimated'] != true,
+      };
+    }
+    final other = position(saved['chapterIndex'] as int);
+    return other == null
+        ? null
+        : {'queueIndex': other, 'positionSeconds': 0.0, 'exact': false};
+  }
+
   /// Mirrors `converter_core::chapter_audio_state`, whose rules are tested in Rust.
   @override
   Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) {

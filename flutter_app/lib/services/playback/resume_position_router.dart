@@ -1,4 +1,5 @@
 import '../../models/job_snapshot.dart';
+import '../conversion/converter_core_json.dart';
 import '../reader/chapter_index_mapper.dart';
 
 /// Routes resume-position saves and restores between the
@@ -25,6 +26,19 @@ class ResumePositionRouter {
   int? saveValueForPlayerIndex(int playerIndex) =>
       _mapper.epubIndexForPlayableIndex(playerIndex);
 
+  /// Where the rebuilt queue opens, from converter-core's `playback_resume::restore_target`.
+  ResumeTarget? restoreTarget({
+    ({int chapter, double seconds, int? textOffset})? saved,
+    int? readerChapterIndex,
+    ConverterCoreJson? core,
+  }) {
+    if (saved == null) return null;
+    final index = queueIndexForSavedValue(saved.chapter);
+    return index == null
+        ? null
+        : ResumeTarget(queueIndex: index, positionSeconds: saved.seconds, exact: true);
+  }
+
   /// Translates a stored save value back into a queue index suitable
   /// for `player.seek(..., index: queueIndex)`. Tries the EPUB-axis
   /// interpretation first (new format) and falls back to treating the
@@ -39,4 +53,19 @@ class ResumePositionRouter {
     }
     return null;
   }
+}
+
+/// Where a rebuilt playback queue opens, paused.
+class ResumeTarget {
+  const ResumeTarget({
+    required this.queueIndex,
+    required this.positionSeconds,
+    required this.exact,
+  });
+
+  final int queueIndex;
+  final double positionSeconds;
+
+  /// True when [positionSeconds] is the saved time, measured on this queue's own audio.
+  final bool exact;
 }

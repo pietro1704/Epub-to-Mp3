@@ -23,6 +23,15 @@ class ResumeRestorationGuard {
   bool _restored = false;
   bool get hasRestored => _restored;
 
+  /// The restore target the first time [resolver] finds one, then null for good.
+  ResumeTarget? resolve(ResumeTarget? Function() resolver) {
+    if (_restored) return null;
+    final target = resolver();
+    if (target == null) return null;
+    _restored = true;
+    return target;
+  }
+
   int? targetForSavedValue(int savedValue, ResumePositionRouter router) {
     if (_restored) return null;
     final idx = router.queueIndexForSavedValue(savedValue);
