@@ -17,6 +17,9 @@ class TimingEntry {
   final String id;
   final int startMs;
   final int endMs;
+
+  /// The sentence span the reader highlights for this entry.
+  String get sentenceId => id;
 }
 
 enum TimingSource { segments, wpmEstimate, empty }
