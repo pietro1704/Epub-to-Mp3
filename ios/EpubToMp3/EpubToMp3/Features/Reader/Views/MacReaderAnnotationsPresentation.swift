@@ -367,6 +367,11 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
            let height = textView.enclosingScrollView?.contentView.bounds.height,
            let line = MacReaderTextLayout.lineRect(forCharacterAt: range.location, in: textView) {
             textView.scroll(NSPoint(x: 0, y: (line.minY / height).rounded(.down) * height))
+        } else if composition.settings.readerLayout.scrollsAcrossChapters {
+            // Whole-book scroll: a match in a mounted neighbour must put the viewport top inside that chapter.
+            // Scrolling it only just into view would leave the top in the chapter above, and settling would
+            // then make that chapter active again and drop the selection.
+            composition.showCharacter(at: range.location)
         } else {
             textView.scrollRangeToVisible(range)
         }
