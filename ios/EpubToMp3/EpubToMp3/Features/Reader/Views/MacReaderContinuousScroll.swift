@@ -131,12 +131,23 @@ final class MacReaderContinuousScroll {
     /// Makes the chapter under the viewport top the active one, without moving any text.
     func settle() {
         guard let active = activeChapter, let window, !isSettling,
+              canSwap(viewportTop: Double(clipView.bounds.origin.y), active: active),
               let origin = origin(of: active, in: window) else { return }
         let windowOffset = origin + Double(clipView.bounds.origin.y)
         guard let position = try? planner.resolve(window: window, heights: heightsArray(), estimate: estimate,
                                                   windowOffset: windowOffset),
               position.chapter != active, siblings[position.chapter] != nil else { return }
         swapActive(to: position.chapter, offset: CGFloat(position.offset))
+    }
+
+    /// The Rust model answers either the active chapter or one on the side the viewport top left it by. Without
+    /// a mounted neighbour on that side (a bounce at a book edge, or the top still inside the active chapter)
+    /// no swap can follow, so no Rust round trip is made.
+    private func canSwap(viewportTop top: Double, active: Int) -> Bool {
+        guard let height = heights[active] else { return true }
+        if top < 0 { return siblings.keys.contains { $0 < active } }
+        if top >= height { return siblings.keys.contains { $0 > active } }
+        return false
     }
 
     /// Follow, TOC and search reach a mounted neighbour without a visible jump.
