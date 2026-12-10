@@ -5,8 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import '../support/fake_converter_core_json.dart';
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets(
     'actual Material reader pages fit at 24pt, large scale and changed viewport',
     (tester) async {

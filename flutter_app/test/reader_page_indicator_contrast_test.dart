@@ -10,6 +10,8 @@ import 'package:flutter_app/views/reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 double _luminance(Color c) => c.computeLuminance();
 
@@ -50,6 +52,10 @@ final _indicator = find.byWidgetPredicate(
 final _paragraphs = List.generate(30, (i) => 'Esta é a frase número ${i + 1} do capítulo de teste, com texto para várias páginas.');
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   for (final theme in [ReaderTheme.light, ReaderTheme.sepia, ReaderTheme.dark]) {
     testWidgets('plain reader: page indicator contrast >= 4.5 in ${theme.name}', (tester) async {
       SharedPreferences.setMockInitialValues({'readerLayout': 'paginated', 'readerTheme': theme.rawValue});

@@ -51,7 +51,7 @@ ReaderListeningPosition? liveSentenceStart({
       );
       var start = word;
       for (final span in chapter.splitSentences()) {
-        final candidate = ReaderListeningPosition.fromDisplayScalar(
+        final candidate = ReaderListeningPosition.fromSourceScalar(
           position,
           chapter.text,
           span.startChar,
@@ -66,7 +66,7 @@ ReaderListeningPosition? liveSentenceStart({
         .where((candidate) => candidate.id == liveSentenceId)
         .firstOrNull;
     if (span == null) return null;
-    return ReaderListeningPosition.fromDisplayScalar(
+    return ReaderListeningPosition.fromSourceScalar(
       position,
       chapter.text,
       span.startChar,
@@ -85,7 +85,7 @@ String? sentenceIdAtSourceOffset(
   String? found;
   try {
     for (final span in spans) {
-      final start = ReaderListeningPosition.fromDisplayScalar(
+      final start = ReaderListeningPosition.fromSourceScalar(
         0,
         chapter.text,
         span.startChar,
@@ -128,7 +128,7 @@ ReaderListeningPosition? estimatedSentenceStart({
     chosen = span;
   }
   try {
-    return ReaderListeningPosition.fromDisplayScalar(
+    return ReaderListeningPosition.fromSourceScalar(
       position,
       chapter.text,
       chosen.startChar,
@@ -159,7 +159,7 @@ ReaderListeningPosition? skipRestartPosition({
   if (!targetSeconds.isFinite) return null;
   final spans = chapter.splitSentences();
   if (spans.isEmpty) return null;
-  final startDisplay = _displayScalarForSource(chapter.text, startSourceOffset);
+  final startDisplay = startSourceOffset;
   final int target;
   if (scalarsPerSecond != null) {
     if (scalarsPerSecond <= 0) return null;
@@ -183,7 +183,7 @@ ReaderListeningPosition? skipRestartPosition({
     chosen = span;
   }
   try {
-    return ReaderListeningPosition.fromDisplayScalar(
+    return ReaderListeningPosition.fromSourceScalar(
       position,
       chapter.text,
       chosen.startChar,
@@ -191,23 +191,6 @@ ReaderListeningPosition? skipRestartPosition({
   } on FormatException {
     return null;
   }
-}
-
-/// Inverse of the source->display mapping used by
-/// [ReaderListeningPosition.fromDisplayScalar].
-int _displayScalarForSource(String source, int sourceOffset) {
-  final raw = source.runes.toList();
-  var display = 0;
-  for (var index = 0; index < raw.length && index < sourceOffset; index++) {
-    if (raw[index] == 0x0D &&
-        index + 1 < raw.length &&
-        raw[index + 1] == 0x0A) {
-      continue;
-    }
-    display++;
-    if (raw[index] == 0xFFFE) display++;
-  }
-  return display;
 }
 
 /// [estimatedSentenceStart] for the queued chapter [audio]. Its audio narrates the

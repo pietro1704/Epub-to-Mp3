@@ -241,4 +241,131 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       ],
     };
   }
+
+  /// Approximates `converter_core::sentence_spans::sentence_timing` for widget tests:
+  /// splits after `.?!` followed by whitespace or the end, weighs sentences by scalars.
+  /// The exact rules (hard wraps, page-number artifacts, graphemes) are converter-core's,
+  /// pinned by the shared `sentenceTiming` contract and the library-backed Dart test.
+  @override
+  Map<String, dynamic>? sentenceTiming(Map<String, dynamic> request) {
+    final chapter = request['chapterIndex'] as int;
+    final runes = (request['text'] as String).runes.toList();
+    bool isBreak(int rune) =>
+        rune == 0x20 || rune == 0x09 || rune == 0x0A || rune == 0x0D;
+    final spans = <Map<String, Object>>[];
+    void add(int start, int end) {
+      final text = String.fromCharCodes(runes.sublist(start, end)).trim();
+      if (text.isEmpty) return;
+      spans.add({
+        'id': '$chapter:${spans.length}',
+        'text': text,
+        'startChar': start,
+        'endChar': end,
+      });
+    }
+
+    var start = 0;
+    var i = 0;
+    while (i < runes.length) {
+      final terminator =
+          runes[i] == 0x2E || runes[i] == 0x3F || runes[i] == 0x21;
+      if (terminator && (i + 1 == runes.length || isBreak(runes[i + 1]))) {
+        add(start, i + 1);
+        i++;
+        while (i < runes.length && isBreak(runes[i])) {
+          i++;
+        }
+        start = i;
+        continue;
+      }
+      i++;
+    }
+    if (start < runes.length) add(start, runes.length);
+    final textOffset = request['textOffset'] as int? ?? 0;
+    if (textOffset > 0) {
+      spans.removeWhere((span) => (span['endChar'] as int) <= textOffset);
+    }
+    if (spans.isEmpty) {
+      return {'source': 'empty', 'spans': spans, 'timing': const []};
+    }
+
+    final segments = (request['segments'] as List? ?? const []).cast<Map>();
+    if (segments.isNotEmpty &&
+        segments.every(
+          (segment) => segment['startMs'] != null && segment['endMs'] != null,
+        )) {
+      final ordered =
+          [for (var i = 0; i < segments.length; i++) (i, segments[i])]..sort(
+            (a, b) =>
+                (a.$2['startMs'] as int).compareTo(b.$2['startMs'] as int),
+          );
+      return {
+        'source': 'segments',
+        'spans': spans,
+        'timing': [
+          for (var position = 0; position < ordered.length; position++)
+            () {
+              final (index, segment) = ordered[position];
+              final id = segment['id'] as String? ?? '$chapter:$index';
+              final text = (segment['text'] as String).trim();
+              final match = spans.where((span) {
+                final spanText = span['text'] as String;
+                return text.isNotEmpty &&
+                    (spanText.contains(text) || text.contains(spanText));
+              }).firstOrNull;
+              return {
+                'id': id,
+                'startMs': segment['startMs'],
+                'endMs': segment['endMs'],
+                'sentenceId':
+                    match?['id'] ??
+                    (position < spans.length ? spans[position]['id'] : id),
+              };
+            }(),
+        ],
+      };
+    }
+
+    int weight(Map span) {
+      final length = (span['text'] as String).runes.length;
+      return length < 1 ? 1 : length;
+    }
+
+    final total = spans.fold<int>(0, (sum, span) => sum + weight(span));
+    final duration = (request['durationSeconds'] as num? ?? 0).toDouble();
+    final wpm = ((request['wpm'] as int?) ?? 200).clamp(60, 1 << 31);
+    final totalMs = duration > 0 ? duration * 1000 : total / 5.0 / wpm * 60000;
+    var cursor = 0.0;
+    return {
+      'source': 'wpmEstimate',
+      'spans': spans,
+      'timing': [
+        for (final span in spans)
+          () {
+            final length = totalMs * weight(span) / total;
+            final entry = {
+              'id': span['id'],
+              'startMs': cursor.round(),
+              'endMs': (cursor + length).round(),
+              'sentenceId': span['id'],
+            };
+            cursor += length;
+            return entry;
+          }(),
+      ],
+    };
+  }
+
+  /// Mirrors `converter_core::narration_pairing::follow_target`, tested in Rust and by the
+  /// shared `followPairing` contract with the real library.
+  @override
+  int? followTargetPage({
+    required bool suspended,
+    required int shown,
+    required int? narrated,
+    required bool follow,
+  }) {
+    if (narrated == null || narrated == shown) return null;
+    return follow && !suspended ? narrated : null;
+  }
 }

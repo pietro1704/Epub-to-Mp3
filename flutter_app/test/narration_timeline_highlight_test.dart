@@ -177,6 +177,10 @@ Future<int?> _reported(AudioPlayerService player, Duration position) async {
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(

@@ -29,6 +29,8 @@ import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 SentenceSpan _span(int i, String text) =>
     SentenceSpan(id: 's$i', text: text, startChar: 0, endChar: text.length);
@@ -68,6 +70,10 @@ Widget _wrap(
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   group('spansContentEqual (iOS d473109 content-vs-pointer gate)', () {
     test('identical reference is equal', () {
       final a = [_span(0, 'one'), _span(1, 'two')];

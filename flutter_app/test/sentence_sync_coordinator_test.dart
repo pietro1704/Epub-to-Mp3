@@ -4,8 +4,14 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/playback/sentence_sync_coordinator.dart';
 import 'package:flutter_app/services/playback/sync_engine.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   final fulltext = EbookFulltext(
     jobId: 'j',
     bookTitle: 'Sparse Book',

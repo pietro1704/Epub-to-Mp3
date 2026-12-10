@@ -7,6 +7,8 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/features/reader/rich_reader_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 final _paragraphs = List.generate(40, (i) => 'Esta é a frase número ${i + 1} do capítulo em HTML.');
 final _text = _paragraphs.join('\n');
@@ -68,6 +70,10 @@ double _offset(WidgetTester tester) => tester
     .offset;
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets('the page turns forward to the spoken sentence', (tester) async {
     final rig = await _pump(tester);
     expect(_offset(tester), 0);

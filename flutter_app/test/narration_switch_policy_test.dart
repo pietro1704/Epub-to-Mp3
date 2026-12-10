@@ -4,8 +4,14 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/services/reader/narration_switch_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   const position = ReaderListeningPosition(3, 120);
 
   test('restarts at the same reader position while listening', () {

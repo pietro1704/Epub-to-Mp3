@@ -1,11 +1,13 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import '../services/conversion/converter_core_json.dart';
 import 'fallback_chapter_name.dart';
 
 part 'ebook_fulltext.freezed.dart';
 part 'ebook_fulltext.g.dart';
 
-/// Sentence span — produced by `splitSentences()` or projected from a backend
-/// segment table. Used by SyncEngine for highlight + ReaderView for rendering.
+/// Sentence span of a chapter, split by converter-core (`sentence_spans`).
+/// [startChar]/[endChar] are Unicode scalar offsets in the chapter's own text.
+/// Used by SyncEngine for highlight + ReaderView for rendering.
 @freezed
 abstract class SentenceSpan with _$SentenceSpan {
   const factory SentenceSpan({
@@ -87,72 +89,40 @@ abstract class FulltextChapter with _$FulltextChapter {
         normalized.startsWith('video/');
   }
 
-  static String collapseHardWraps(String text) {
-    return text
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\n\n', '￾')
-        .replaceAll('\n', ' ')
-        .replaceAll('￾', '\n\n');
-  }
-
-  /// Counts splits so a test can prove a rebuild does not repeat the work.
+  /// Counts the splits converter-core actually ran, so a test can prove a rebuild
+  /// does not repeat the work.
   @visibleForTesting
   static int splitSentencesCalls = 0;
 
+  /// This chapter's sentences as converter-core splits them; empty when the converter
+  /// library is unavailable. Kept per chapter instance and library.
   List<SentenceSpan> splitSentences() {
+    final core = ConverterCoreJson.sharedIfAvailable;
+    if (core == null) return const [];
+    final cached = _sentenceSpans[this];
+    if (cached != null && identical(cached.$1, core)) return cached.$2;
     splitSentencesCalls++;
-    final collapsed = collapseHardWraps(text);
-    final spans = <SentenceSpan>[];
-    final chars = collapsed.runes.toList();
-    var start = 0;
-    var i = 0;
-    var sentenceIdx = 0;
-    bool isWs(int code) =>
-        code == 0x20 || code == 0x09 || code == 0x0A || code == 0x0D;
-
-    while (i < chars.length) {
-      final c = chars[i];
-      final isTerminator = c == 0x2E || c == 0x3F || c == 0x21;
-      final nextIsBoundary =
-          (i + 1 >= chars.length) ? true : isWs(chars[i + 1]);
-      if (isTerminator && nextIsBoundary) {
-        final endExclusive = i + 1;
-        final raw = String.fromCharCodes(chars.sublist(start, endExclusive));
-        final trimmed = raw.trim();
-        if (trimmed.isNotEmpty) {
-          spans.add(SentenceSpan(
-            id: '$index:$sentenceIdx',
-            text: trimmed,
-            startChar: start,
-            endChar: endExclusive,
-          ));
-          sentenceIdx++;
-        }
-        var j = endExclusive;
-        while (j < chars.length && isWs(chars[j])) {
-          j++;
-        }
-        start = j;
-        i = j;
-        continue;
-      }
-      i++;
-    }
-    if (start < chars.length) {
-      final raw = String.fromCharCodes(chars.sublist(start));
-      final trimmed = raw.trim();
-      if (trimmed.isNotEmpty) {
-        spans.add(SentenceSpan(
-          id: '$index:$sentenceIdx',
-          text: trimmed,
-          startChar: start,
-          endChar: chars.length,
-        ));
-      }
-    }
+    final response = core.sentenceTiming({'chapterIndex': index, 'text': text});
+    final spans = List<SentenceSpan>.unmodifiable(
+      sentenceSpansFromJson(response?['spans']),
+    );
+    if (response != null) _sentenceSpans[this] = (core, spans);
     return spans;
   }
 }
+
+final _sentenceSpans = Expando<(ConverterCoreJson, List<SentenceSpan>)>('sentenceSpans');
+
+/// The `spans` of a converter-core sentence timing response.
+List<SentenceSpan> sentenceSpansFromJson(Object? spans) => [
+  for (final span in (spans as List? ?? const []).cast<Map>())
+    SentenceSpan(
+      id: span['id'] as String,
+      text: span['text'] as String,
+      startChar: span['startChar'] as int,
+      endChar: span['endChar'] as int,
+    ),
+];
 
 /// One nav/NCX entry; [chapterIndex] is the 1-based position in `chapters`.
 @freezed

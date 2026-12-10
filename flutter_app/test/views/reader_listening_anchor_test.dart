@@ -6,8 +6,14 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import '../support/fake_converter_core_json.dart';
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets('page navigation publishes the visible raw source anchor without starting audio', (tester) async {
     SharedPreferences.setMockInitialValues({'readerLayout': 'paginated'});
     final prefs = await SharedPreferences.getInstance();
@@ -26,7 +32,7 @@ void main() {
     expect(offsets.last, greaterThan(0));
     final anchor = offsets.last!;
     final visible = tester.widgetList<Text>(find.byType(Text)).map((text) => text.data ?? '').where((text) => text.contains('selected source words')).first;
-    expect(String.fromCharCodes(source.runes.skip(ReaderListeningPosition.fromDisplayScalar(0, source, anchor).textOffset)).startsWith(visible.trim()), isTrue);
+    expect(String.fromCharCodes(source.runes.skip(ReaderListeningPosition.fromSourceScalar(0, source, anchor).textOffset)).startsWith(visible.trim()), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

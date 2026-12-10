@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 final _text = [for (var i = 0; i < 20; i++) 'Sentence number $i is here. '].join();
 
@@ -72,6 +74,10 @@ Future<void> _playFrom(
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets('the highlight appears on the visible page when audio starts', (
     tester,
   ) async {
