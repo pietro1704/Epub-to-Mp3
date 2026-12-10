@@ -45,7 +45,7 @@ enum LanguageModelPlayback {
         static func live(library: LibraryStore) -> Self {
             Self(
                 bookLanguage: { await ReaderModelSwitch.bookLanguage(of: $0, library: library) },
-                resolve: { try ConverterFFIAdapter().resolveLanguageModel($0) },
+                resolve: { try ConverterFFIAdapter.shared.resolveLanguageModel($0) },
                 installedModelIDs: {
                     guard let snapshot = try? await SpeechModelLibraryClient.shared.snapshot(probeRuntime: false) else { return [] }
                     return snapshot.entries.filter { $0.installation.state == .installed }.map(\.identity.modelID)

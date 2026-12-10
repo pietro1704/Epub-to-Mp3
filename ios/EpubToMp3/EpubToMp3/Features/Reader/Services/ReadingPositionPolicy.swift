@@ -9,7 +9,7 @@ struct ReadingPositionPolicy {
 
     /// The embedded converter-ffi, loaded once.
     static let embeddedCall: Call = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return { try adapter.readingPositionDecideSaveJSON(request: $0) }
     }()
 

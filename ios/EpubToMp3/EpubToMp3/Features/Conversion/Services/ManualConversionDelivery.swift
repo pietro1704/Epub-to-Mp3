@@ -62,7 +62,7 @@ enum ManualConversionDelivery {
     /// Rust splits, names and joins the MP3 files. M4A uses Apple's AAC encoder on those
     /// same files, so both formats share chapter names and order. Never overwrites.
     static func export(_ book: Audiobook, layout: Layout, format: Format, to directory: URL,
-                       adapter: ConverterFFIAdapter = ConverterFFIAdapter()) async throws -> [URL] {
+                       adapter: ConverterFFIAdapter = ConverterFFIAdapter.shared) async throws -> [URL] {
         switch format {
         case .mp3:
             return try await exportMP3(book, layout: layout, to: directory, adapter: adapter)

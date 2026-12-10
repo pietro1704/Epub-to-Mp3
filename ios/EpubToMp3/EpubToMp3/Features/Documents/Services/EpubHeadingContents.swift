@@ -81,7 +81,7 @@ enum EpubHeadingContents {
     }
 
     private static func metadata(url: URL) -> Metadata? {
-        guard let book = try? ConverterFFIAdapter().openBook(at: url) else { return nil }
+        guard let book = try? ConverterFFIAdapter.shared.openBook(at: url) else { return nil }
         return try? JSONDecoder().decode(Metadata.self, from: book.metadataJSON)
     }
 

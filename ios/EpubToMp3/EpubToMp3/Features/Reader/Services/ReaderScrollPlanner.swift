@@ -20,7 +20,7 @@ struct ReaderScrollPlanner {
 
     let transport: (Data) throws -> Data
 
-    private static let adapter = ConverterFFIAdapter()
+    private static let adapter = ConverterFFIAdapter.shared
     static let live = ReaderScrollPlanner { try adapter.readerScrollPlanJSON(request: $0) }
 
     private struct WindowRequest: Encodable {

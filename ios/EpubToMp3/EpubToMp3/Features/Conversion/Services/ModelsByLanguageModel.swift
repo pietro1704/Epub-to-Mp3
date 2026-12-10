@@ -416,7 +416,7 @@ extension ModelsByLanguageModel {
             installedIDs.append(contentsOf: ready.compactMap(\.selection.modelID))
         }
         let systemVoices = Array(systemVoiceLanguages()).sorted()
-        let resolver = resolve ?? { try? ConverterFFIAdapter().resolveLanguageModel($0) }
+        let resolver = resolve ?? { try? ConverterFFIAdapter.shared.resolveLanguageModel($0) }
         var input = ModelsRootRows.Input()
         input.systemLanguages = systemLanguages
         input.bookLanguages = bookLanguages

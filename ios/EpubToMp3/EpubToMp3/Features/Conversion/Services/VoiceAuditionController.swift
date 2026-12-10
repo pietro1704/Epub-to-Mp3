@@ -88,7 +88,7 @@ final class VoiceAuditionController: NSObject, AVAudioPlayerDelegate {
                 }
                 let options = try Self.renderOptions(selection: selection, language: language,
                     allowOnlineFallback: allowOnlineFallback, modelsRoot: modelsRoot)
-                let adapter = ConverterFFIAdapter()
+                let adapter = ConverterFFIAdapter.shared
                 let control = try adapter.makePlaybackControl()
                 self.control = control
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent("voice-audition-\(attempt.uuidString)")

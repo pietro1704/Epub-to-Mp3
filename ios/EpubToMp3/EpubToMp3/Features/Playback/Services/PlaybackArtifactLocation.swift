@@ -46,7 +46,7 @@ enum PlaybackArtifactLocation {
     private static func prepared(_ url: URL) -> URL? {
         guard url.isFileURL else { return url }
         do {
-            try ConverterFFIAdapter().prepareCompletedAudio(at: url)
+            try ConverterFFIAdapter.shared.prepareCompletedAudio(at: url)
             return url
         } catch {
             return nil

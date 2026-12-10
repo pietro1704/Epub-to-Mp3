@@ -14,6 +14,13 @@ struct FilenameCover: Decodable, Equatable {
 final class ConverterFFIAdapter: EmbeddedConverter {
     /// Rust sessions opened per source path; every open parses the book (test seam for the one-parse contract).
     static let sessionOpens = PathCounter()
+    /// Adapters constructed from the default bundle search (each probes bundles and `dlopen`s); test seam for the
+    /// load-once contract of `shared`.
+    static let defaultLoads = LoadCounter()
+    /// The process-wide adapter: the library is probed, opened and its symbols bound once. It is immutable after
+    /// `init` (every function pointer is bound there), so it is safe to call from any thread. Tests that need another
+    /// library build their own with `init(libraryURL:)`.
+    static let shared = ConverterFFIAdapter()
     private var setPlatformTts: ConverterSetPlatformTts?
     private var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?)?
@@ -72,6 +79,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var loadError: String?
 
     init(bundle: Bundle = .main, libraryURL overrideURL: URL? = nil) {
+        if overrideURL == nil { Self.defaultLoads.increment() }
         let productsAppFramework = URL(fileURLWithPath: CommandLine.arguments[0])
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -658,4 +666,14 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         guard let text = String(validatingCString: value) else { return "unknown converter-ffi error" }
         return text
     }
+}
+
+/// Thread-safe event counter for load-once test seams.
+final class LoadCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+
+    func increment() { lock.lock(); value += 1; lock.unlock() }
+
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
 }

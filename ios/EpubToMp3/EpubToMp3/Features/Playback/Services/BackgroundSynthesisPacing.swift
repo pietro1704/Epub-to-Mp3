@@ -22,7 +22,7 @@ final class BackgroundSynthesisPacing {
         self.center = center
         // Resolved here, not as default arguments, which are evaluated outside the main actor.
         self.isBackgrounded = isBackgrounded ?? { UIApplication.shared.applicationState == .background }
-        self.setLimit = setLimit ?? { percent in _ = ConverterFFIAdapter().setBackgroundCPULimit(percent: percent) }
+        self.setLimit = setLimit ?? { percent in _ = ConverterFFIAdapter.shared.setBackgroundCPULimit(percent: percent) }
     }
 
     func start() {

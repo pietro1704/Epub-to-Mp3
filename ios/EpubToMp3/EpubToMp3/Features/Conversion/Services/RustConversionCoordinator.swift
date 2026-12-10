@@ -40,11 +40,11 @@ final class RustConversionCoordinator {
 
     @MainActor
     static func makePlaybackControl() throws -> ConverterPlaybackControl {
-        try ConverterFFIAdapter().makePlaybackControl()
+        try ConverterFFIAdapter.shared.makePlaybackControl()
     }
 
     init(
-        adapter: ConverterFFIAdapter = ConverterFFIAdapter(),
+        adapter: ConverterFFIAdapter = ConverterFFIAdapter.shared,
         fileManager: FileManager = .default,
         outputStore: RustConversionOutputStore = .shared,
         recoveryStore: BookConversionRecoveryStore? = nil

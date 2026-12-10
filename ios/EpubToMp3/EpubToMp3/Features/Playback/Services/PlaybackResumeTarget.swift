@@ -32,7 +32,7 @@ enum PlaybackResumeTarget {
 
     /// The embedded converter-ffi, loaded once.
     static let embeddedCall: Call = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return { try adapter.playbackResumeRestoreTargetJSON(request: $0) }
     }()
 
