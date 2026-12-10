@@ -3,105 +3,78 @@ import AppKit
 import PDFKit
 import Combine
 
-/// Clips the sliding pages and lets every click reach the reader underneath.
-private final class MacPageSlideView: NSView {
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.masksToBounds = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-}
-
-/// Paints the page background itself, so cached page snapshots include it.
-private final class MacReaderPageMaskView: NSView {
-    var color = NSColor.clear {
-        didSet { needsDisplay = true }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        color.setFill()
-        bounds.intersection(dirtyRect).fill()
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-}
-
 /// Owns Mac chapter mounting and saved-position restoration after committed layout.
 @MainActor
 final class MacReaderTextPresentation {
-    private let location: ReaderLocation
-    private let document: MacReaderDocument
-    private let composition: MacReaderViewComposition
-    private let settings: AppSettings
-    private let preparedRenderer: PreparedChapterRenderer
-    private let initialPositionScheduler: (@escaping @MainActor () -> Void) -> Void
-    private let reducesMotion: () -> Bool
-    private let repaintSavedHighlights: (Int) -> Void
-    private let prepareChapterProjection: (String, Int) -> Void
-    private let selectCurrentTOCRow: () -> Void
-    private let closeReader: () -> Void
+    let location: ReaderLocation
+    let document: MacReaderDocument
+    let composition: MacReaderViewComposition
+    let settings: AppSettings
+    let preparedRenderer: PreparedChapterRenderer
+    let initialPositionScheduler: (@escaping @MainActor () -> Void) -> Void
+    let reducesMotion: () -> Bool
+    let repaintSavedHighlights: (Int) -> Void
+    let prepareChapterProjection: (String, Int) -> Void
+    let selectCurrentTOCRow: () -> Void
+    let closeReader: () -> Void
     /// A chapter shown from the same scroll offset moves no viewport, so it must be announced.
     var onChapterShown: () -> Void = {}
-    private let observeOpenStage: (String) -> Void
-    private var settingsCancellables: Set<AnyCancellable> = []
-    private lazy var pageMask: MacReaderPageMaskView = {
+    let observeOpenStage: (String) -> Void
+    var settingsCancellables: Set<AnyCancellable> = []
+    lazy var pageMask: MacReaderPageMaskView = {
         let mask = MacReaderPageMaskView(frame: .zero)
         mask.setAccessibilityIdentifier("reader.pageMask")
         return mask
     }()
+    weak var pageSlide: NSView?
     var onPlayPDF: ((PDFReadingAudioMap.Anchor) -> Void)?
-    private var pageIndicator: NSTextField { composition.pageIndicator }
-    private var textView: MacReaderTextView { composition.textView }
-    private var contentScrollView: NSScrollView { composition.contentScrollView }
-    private var toolbar: NSStackView { composition.toolbar }
-    private var bookTitleLabel: NSTextField { composition.bookTitleLabel }
-    private var chapterTitleLabel: NSTextField { composition.chapterTitleLabel }
-    private var statusLabel: NSTextField { composition.statusLabel }
-    private var view: NSView { composition.view }
-    private var loadGeneration: UUID {
+    var pageIndicator: NSTextField { composition.pageIndicator }
+    var textView: MacReaderTextView { composition.textView }
+    var contentScrollView: NSScrollView { composition.contentScrollView }
+    var toolbar: NSStackView { composition.toolbar }
+    var bookTitleLabel: NSTextField { composition.bookTitleLabel }
+    var chapterTitleLabel: NSTextField { composition.chapterTitleLabel }
+    var statusLabel: NSTextField { composition.statusLabel }
+    var view: NSView { composition.view }
+    var loadGeneration: UUID {
         get { document.loadGeneration }
         set { document.loadGeneration = newValue }
     }
-    private var presentationGeneration: UUID {
+    var presentationGeneration: UUID {
         get { document.presentationGeneration }
         set { document.presentationGeneration = newValue }
     }
-    private var activeBookOpenJourneyID: UUID? { document.openJourney.activeBookOpenJourneyID }
-    private var fulltext: EbookFulltext? {
+    var activeBookOpenJourneyID: UUID? { document.openJourney.activeBookOpenJourneyID }
+    var fulltext: EbookFulltext? {
         get { document.fulltext }
         set { document.fulltext = newValue }
     }
-    private var activePreparedChapter: PreparedReaderChapterStore.Snapshot? {
+    var activePreparedChapter: PreparedReaderChapterStore.Snapshot? {
         get { document.activePreparedChapter }
         set { document.activePreparedChapter = newValue }
     }
-    private var selectedChapter: Int {
+    var selectedChapter: Int {
         get { document.selectedChapter }
         set { document.selectedChapter = newValue }
     }
-    private var currentBookId: String? {
+    var currentBookId: String? {
         get { document.currentBookId }
         set { document.currentBookId = newValue }
     }
-    private var hasRestoredInitialPosition: Bool {
+    var hasRestoredInitialPosition: Bool {
         get { document.hasRestoredInitialPosition }
         set { document.hasRestoredInitialPosition = newValue }
     }
-    private var isRestoringInitialPosition: Bool {
+    var isRestoringInitialPosition: Bool {
         get { document.isRestoringInitialPosition }
         set { document.isRestoringInitialPosition = newValue }
     }
-    private var pendingAppearanceRefresh: Bool {
+    var pendingAppearanceRefresh: Bool {
         get { document.pendingAppearanceRefresh }
         set { document.pendingAppearanceRefresh = newValue }
     }
 
-    private let positionPolicy: ReadingPositionPolicy
+    let positionPolicy: ReadingPositionPolicy
 
     init(document: MacReaderDocument, composition: MacReaderViewComposition, settings: AppSettings, location: ReaderLocation,
          renderer: PreparedChapterRenderer,
@@ -127,7 +100,7 @@ final class MacReaderTextPresentation {
     }
 
     /// Whole-book scrolling: neighbouring chapters mounted around the active one.
-    private lazy var continuous = MacReaderContinuousScroll(
+    lazy var continuous = MacReaderContinuousScroll(
         scrollView: composition.contentScrollView,
         textView: composition.textView,
         chapterCount: { [weak self] in self?.document.fulltext?.chapters.count ?? 0 },
@@ -148,7 +121,7 @@ final class MacReaderTextPresentation {
         }
     }
 
-    private func continuousDidActivate(_ index: Int) {
+    func continuousDidActivate(_ index: Int) {
         guard let chapter = chapter(at: index) else { return }
         selectedChapter = index
         heldPassage = nil
@@ -164,7 +137,7 @@ final class MacReaderTextPresentation {
     }
 
     /// A neighbour is rendered exactly like the active chapter.
-    private func renderNeighbour(_ index: Int) -> NSAttributedString? {
+    func renderNeighbour(_ index: Int) -> NSAttributedString? {
         guard let chapter = chapter(at: index), let bookID = currentBookId else { return nil }
         if let rendered = preparedRenderer.render(
             bookID: bookID, chapterIndex: index, chapter: chapter,
@@ -178,7 +151,7 @@ final class MacReaderTextPresentation {
         ])
     }
 
-    private func isActiveLoad(_ id: UUID, bookID: String) -> Bool { document.isActiveLoad(id, bookID: bookID) }
+    func isActiveLoad(_ id: UUID, bookID: String) -> Bool { document.isActiveLoad(id, bookID: bookID) }
 
     func observeAppearance() {
         // Scrolling, page turns and window resizes all move or resize the viewport.
@@ -235,18 +208,18 @@ final class MacReaderTextPresentation {
     }
 
     /// The first character on screen, and where the viewport sat relative to its line.
-    private struct Passage {
+    struct Passage {
         let chapter: Int
         let character: Int
         let offsetFromLine: CGFloat
         var restoredOffset: CGFloat
     }
 
-    private var heldPassage: Passage?
+    var heldPassage: Passage?
 
     /// A font or margin change moves the text, so the reader follows the passage, not the offset. Until the person
     /// moves, successive changes keep the same passage; picking a new one each time would drift backwards.
-    private func visiblePassage() -> Passage? {
+    func visiblePassage() -> Passage? {
         let clipView = contentScrollView.contentView
         guard contentScrollView.documentView === textView else { return nil }
         let y = clipView.bounds.origin.y
@@ -267,7 +240,7 @@ final class MacReaderTextPresentation {
         return nil
     }
 
-    private func offset(showing passage: Passage, maximumY: CGFloat) -> CGFloat? {
+    func offset(showing passage: Passage, maximumY: CGFloat) -> CGFloat? {
         guard contentScrollView.documentView === textView, let manager = textView.layoutManager else { return nil }
         // A line read before the whole text is laid out can still move.
         textView.textContainer.map { manager.ensureLayout(for: $0) }
@@ -349,7 +322,7 @@ final class MacReaderTextPresentation {
         onChapterShown()
     }
 
-    private func chapter(at ordinal: Int) -> EbookFulltext.Chapter? { document.chapter(at: ordinal) }
+    func chapter(at ordinal: Int) -> EbookFulltext.Chapter? { document.chapter(at: ordinal) }
 
     func handleKeyboardEvent(_ event: NSEvent) -> Bool {
         switch event.keyCode {
@@ -443,271 +416,6 @@ final class MacReaderTextPresentation {
         updatePageMask()
         slidePage(from: outgoing, forward: forward)
         persistReadingProgress()
-    }
-
-    // MARK: - Page turn
-
-    private weak var pageSlide: NSView?
-
-    /// The page on screen, or nil when the turn must be instant. A turn that interrupts a slide ends it first.
-    private func pageSlideSnapshot() -> NSImage? {
-        pageSlide?.removeFromSuperview()
-        guard settings.readerLayout == .paginated, settings.pageTurnStyle.onMac == .slide,
-              !reducesMotion() else { return nil }
-        return visiblePageImage()
-    }
-
-    private func visiblePageImage() -> NSImage? {
-        let bounds = contentScrollView.bounds
-        guard !bounds.isEmpty, let bitmap = contentScrollView.bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
-        contentScrollView.cacheDisplay(in: bounds, to: bitmap)
-        let image = NSImage(size: bounds.size)
-        image.addRepresentation(bitmap)
-        return image
-    }
-
-    /// The destination is already committed; two pictures slide over it, so reading state never waits for motion.
-    private func slidePage(from outgoing: NSImage?, forward: Bool) {
-        guard let outgoing, let host = contentScrollView.superview else { return }
-        contentScrollView.layoutSubtreeIfNeeded()
-        guard let incoming = visiblePageImage() else { return }
-        let overlay = MacPageSlideView(frame: contentScrollView.frame)
-        overlay.layer?.backgroundColor = settings.readerColors.background.cgColor
-        let travel = forward ? overlay.bounds.width : -overlay.bounds.width
-        let old = NSImageView(frame: overlay.bounds)
-        old.image = outgoing
-        old.setAccessibilityIdentifier("reader.pageSlide.outgoing")
-        let new = NSImageView(frame: overlay.bounds.offsetBy(dx: travel, dy: 0))
-        new.image = incoming
-        overlay.addSubview(old)
-        overlay.addSubview(new)
-        host.addSubview(overlay, positioned: .above, relativeTo: contentScrollView)
-        pageSlide = overlay
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.35
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            old.animator().setFrameOrigin(NSPoint(x: -travel, y: 0))
-            new.animator().setFrameOrigin(.zero)
-        }, completionHandler: { [weak overlay] in
-            MainActor.assumeIsolated { overlay?.removeFromSuperview() }
-        })
-    }
-
-    // MARK: - Pagination (viewport snap) + progress restoration
-
-    /// The line-aligned page starts of paginated one-column text, nil for every other surface.
-    private func pageStarts() -> [CGFloat]? {
-        guard settings.readerLayout == .paginated, contentScrollView.documentView === textView,
-              !MacReaderTextLayout.showsColumns(textView) else { return nil }
-        return MacReaderTextLayout.pageStarts(of: textView,
-                                              viewportHeight: contentScrollView.contentView.bounds.height)
-    }
-
-    private func pageAligned(_ offset: CGFloat) -> CGFloat {
-        guard let starts = pageStarts() else { return offset }
-        return starts[MacReaderTextLayout.pageIndex(of: offset, in: starts)]
-    }
-
-    /// Covers the lines at the bottom of a page that belong to the next one. A free scroll shows everything.
-    private func updatePageMask() {
-        let bounds = contentScrollView.contentView.bounds
-        guard let starts = pageStarts() else { pageMask.isHidden = true; return }
-        let index = MacReaderTextLayout.pageIndex(of: bounds.origin.y, in: starts)
-        guard abs(starts[index] - bounds.origin.y) <= 1, index + 1 < starts.count,
-              starts[index + 1] < bounds.maxY else { pageMask.isHidden = true; return }
-        if pageMask.superview !== textView { textView.addSubview(pageMask) }
-        pageMask.color = settings.readerColors.background
-        pageMask.frame = NSRect(x: 0, y: starts[index + 1], width: textView.frame.width,
-                                height: bounds.maxY - starts[index + 1])
-        pageMask.isHidden = false
-    }
-
-    /// Column pages are exact viewport pages; one column scrolls with an overlap.
-    private static func pageStep(viewportHeight: CGFloat, columnar: Bool) -> CGFloat {
-        max(1, viewportHeight * (columnar ? 1 : 0.9))
-    }
-
-    /// Numbers pages by the same step a page turn moves, ending where the text ends.
-    func updatePageIndicator() {
-        updatePageMask()
-        guard !pageIndicator.isHidden, contentScrollView.documentView === textView,
-              let container = textView.textContainer, let manager = textView.layoutManager else { return }
-        let bounds = contentScrollView.contentView.bounds
-        if let starts = pageStarts() {
-            showPage(MacReaderTextLayout.pageIndex(of: bounds.origin.y, in: starts) + 1, of: starts.count)
-            return
-        }
-        let columnar = MacReaderTextLayout.showsColumns(textView)
-        let step = Self.pageStep(viewportHeight: bounds.height, columnar: columnar)
-        var end = max(0, textView.frame.height - bounds.height)
-        if !columnar {
-            manager.ensureLayout(for: container)
-            let textBottom = manager.usedRect(for: container).maxY + textView.textContainerOrigin.y
-            end = min(end, max(0, textBottom - bounds.height))
-        }
-        let total = max(0, Int(((end - 1) / step).rounded(.up))) + 1
-        let page = bounds.origin.y >= end - 1 ? total
-            : min(total, max(1, Int((bounds.origin.y / step).rounded()) + 1))
-        showPage(page, of: total)
-    }
-
-    private func showPage(_ page: Int, of total: Int) {
-        let value = L10n.string("reader.pageOf", page, total)
-        if pageIndicator.stringValue != value { pageIndicator.stringValue = value }
-    }
-
-    /// In `.paginated` mode, after a trackpad/scroll-wheel gesture ends,
-    /// snaps the scroll position to the nearest page start so it lands on a
-    /// "page" boundary. `.scrolling` mode is untouched (free continuous
-    /// scroll).
-    func handleScrollDidEndLiveScroll(_ notification: Notification) {
-        guard settings.readerLayout == .paginated,
-              let documentView = contentScrollView.documentView else { return }
-        let clipView = contentScrollView.contentView
-        let maxY = max(0, documentView.frame.height - clipView.bounds.height)
-        let y = clipView.bounds.origin.y
-        guard let snappedY = pageStarts()?.min(by: { abs($0 - y) < abs($1 - y) })
-            ?? Self.pageSnapOffset(for: y, pageHeight: clipView.bounds.height, maximumOffset: maxY) else { return }
-        clipView.scroll(to: NSPoint(x: clipView.bounds.origin.x, y: snappedY))
-        contentScrollView.reflectScrolledClipView(clipView)
-        persistReadingProgress()
-    }
-
-    /// Page starts are multiples of the viewport height plus the final page,
-    /// which starts at the maximum offset so a chapter tail shorter than a
-    /// full page stays reachable. Returns the page start nearest to `offset`.
-    static func pageSnapOffset(for offset: CGFloat, pageHeight: CGFloat, maximumOffset: CGFloat) -> CGFloat? {
-        guard pageHeight > 0 else { return nil }
-        let maximum = max(0, maximumOffset)
-        let clamped = min(max(offset, 0), maximum)
-        let lower = min((clamped / pageHeight).rounded(.down) * pageHeight, maximum)
-        let upper = min(lower + pageHeight, maximum)
-        return clamped - lower < upper - clamped ? lower : upper
-    }
-
-    func persistReadingProgress() {
-        guard activeBookOpenJourneyID == nil || (activePreparedChapter != nil && hasRestoredInitialPosition),
-              !isRestoringInitialPosition,
-              let bookId = currentBookId, let documentView = contentScrollView.documentView else { return }
-        // Until the saved position is applied the reader only holds defaults (chapter 0, offset 0); writing them
-        // back would replace where the user stopped. converter-core owns the rule.
-        guard positionPolicy.shouldWrite(restoreResolved: hasRestoredInitialPosition, chapterIndex: selectedChapter,
-                                         chapterCount: fulltext?.chapters.count) else { return }
-        let clipView = contentScrollView.contentView
-        let scrollable = max(documentView.frame.height - clipView.bounds.height, 1)
-        let fraction = min(max(clipView.bounds.origin.y / scrollable, 0), 1)
-        ReaderProgressStore.save(bookId: bookId, chapterIndex: selectedChapter, offsetFraction: fraction)
-        if let chapter = chapter(at: selectedChapter) {
-            var playbackFraction = clipView.bounds.origin.y / max(documentView.frame.height, 1)
-            if let text = documentView as? NSTextView,
-               text.string.utf16.count > 0 {
-                if let visible = MacReaderTextLayout.characterRange(in: clipView.documentVisibleRect, of: text) {
-                    playbackFraction = ReaderPageSourcePosition.ratio(renderedAt: visible.location,
-                            in: text.string, source: chapter.text)
-                        ?? Double(visible.location) / Double(text.string.utf16.count)
-                }
-            }
-            ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: playbackFraction, defaults: location.defaults)
-        }
-    }
-
-    /// Called once, right after a fresh `loadCurrentBook()`, to jump back to
-    /// the exact chapter + scroll fraction the user left off at. Runs on the
-    /// next runloop tick so the scroll view has already been laid out.
-    func restoreReadingProgressIfNeeded(bookId: String, completion: @escaping () -> Void) {
-        let entry = hasRestoredInitialPosition ? nil : ReaderProgressStore.read(bookId: bookId)
-        let generation = loadGeneration
-        let presentation = presentationGeneration
-        let chapterIndex = selectedChapter
-        isRestoringInitialPosition = true
-        initialPositionScheduler { [weak self] in
-            guard let self, self.isActiveLoad(generation, bookID: bookId),
-                  self.presentationGeneration == presentation else { return }
-            if self.pendingAppearanceRefresh {
-                self.pendingAppearanceRefresh = false
-                self.applyCurrentReaderTheme()
-                self.showChapter(self.selectedChapter)
-            }
-            self.view.layoutSubtreeIfNeeded()
-            if self.contentScrollView.documentView === self.textView {
-                MacReaderTextLayout.fit(self.textView, in: self.contentScrollView, columns: self.settings.readerColumns,
-                                        paginated: self.settings.readerLayout == .paginated)
-            }
-            guard let documentView = self.contentScrollView.documentView else {
-                self.isRestoringInitialPosition = false
-                return
-            }
-            let clipView = self.contentScrollView.contentView
-            let scrollable = max(documentView.frame.height - clipView.bounds.height, 0)
-            // A navigation performed while layout was pending wins over
-            // initial restoration; never move a newer chapter's viewport.
-            if let entry, self.selectedChapter == chapterIndex {
-                clipView.scroll(to: NSPoint(x: 0, y: self.pageAligned(entry.offsetFraction * scrollable)))
-                self.contentScrollView.reflectScrolledClipView(clipView)
-                self.updatePageIndicator()
-                if let chapter = self.chapter(at: chapterIndex) {
-                    ReaderPlaybackAnchor.publish(chapter: chapter, offsetFraction: entry.offsetFraction, defaults: self.location.defaults)
-                }
-            }
-            self.isRestoringInitialPosition = false
-            self.hasRestoredInitialPosition = true
-            completion()
-            if self.isActiveLoad(generation, bookID: bookId), self.selectedChapter != chapterIndex {
-                self.persistReadingProgress()
-            }
-        }
-    }
-
-    var pdfChapterEstimates: [Int: TimeInterval] {
-        (contentScrollView.documentView as? MacReaderPDFView)?.audioMap?.chapterEstimates ?? [:]
-    }
-
-    func playFromVisiblePDFPosition(presentUnavailable: @escaping () -> Void) -> Bool {
-        guard let pdf = contentScrollView.documentView as? MacReaderPDFView else { return false }
-        let listen = { [weak pdf] in
-            if pdf?.playFromVisiblePosition() == false { presentUnavailable() }
-        }
-        if pdf.isMappingNarration { pdf.pendingListen = listen } else { listen() }
-        return true
-    }
-
-    /// `onShown` runs once the pages are on screen; the call returns when listening is ready too.
-    func showPDF(_ url: URL, onShown: (Bool) -> Void = { _ in }) async -> Bool? {
-        let generation = loadGeneration
-        let bookID = currentBookId
-        let view = MacReaderPDFView(frame: contentScrollView.contentView.bounds)
-        // PDFKit owns page scrolling; its outer surface fills the reader viewport.
-        view.autoresizingMask = [.width, .height]
-        view.autoScales = true
-        view.applyLayout(settings.readerLayout)
-        view.displayDirection = .vertical
-        view.displaysPageBreaks = true
-        view.pageShadowsEnabled = true
-        view.onPlayFrom = { [weak self, weak view] anchor in
-            guard let self, let view, self.contentScrollView.documentView === view,
-                  self.loadGeneration == generation, self.currentBookId == bookID else { return }
-            self.onPlayPDF?(anchor)
-        }
-        composition.setPageIndicatorShown(false)
-        statusLabel.stringValue = L10n.string("reader.pdf")
-        chapterTitleLabel.stringValue = ""
-        contentScrollView.documentView = view
-        let prepared = await Task.detached(priority: .userInitiated) { MacReaderPDFView.prepare(url) }.value
-        guard contentScrollView.documentView === view, loadGeneration == generation,
-              currentBookId == bookID, !Task.isCancelled else { return nil }
-        view.isMappingNarration = prepared.hasText
-        view.document = prepared.document
-        composition.protectPDFOpeningPosition(view)
-        if let bookID { view.keepPosition(bookID: bookID, location: location) }
-        onShown(prepared.wasNormalized)
-        guard prepared.hasText else { return prepared.wasNormalized }
-        let map = await Task.detached(priority: .userInitiated) { MacReaderPDFView.narrationMap(of: url) }.value
-        guard contentScrollView.documentView === view, loadGeneration == generation,
-              currentBookId == bookID, !Task.isCancelled else { return nil }
-        view.finishMappingNarration(map)
-        // A contents list opened meanwhile has no rows yet.
-        composition.chaptersTable.reloadData()
-        return prepared.wasNormalized
     }
 }
 #endif
