@@ -49,16 +49,18 @@ final class MacVoiceModelSettingsNavigationTests: XCTestCase {
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
         let models = try XCTUnwrap(descendants(root.view).compactMap { $0 as? NSButton }
             .first { $0.accessibilityIdentifier() == "settings.speechModels.disclosure" })
-        XCTAssertTrue(root.children.isEmpty)
+        // The inline Models child (wide windows) is not a pushed detail.
+        func pushed() -> [MacSettingsDetailNavigation] { root.children.compactMap { $0 as? MacSettingsDetailNavigation } }
+        XCTAssertTrue(pushed().isEmpty)
         models.performClick(nil)
-        let detail = try XCTUnwrap(root.children.first as? MacSettingsDetailNavigation)
+        let detail = try XCTUnwrap(pushed().first)
         let child = try XCTUnwrap(detail.children.first as? MacModelsViewController,
                                   "The single Models button opens the Models screen")
         XCTAssertEqual(child.title, L10n.string("models.title"))
         let back = try XCTUnwrap(descendants(detail.view).compactMap { $0 as? NSButton }
             .first { $0.accessibilityIdentifier() == "settings.voiceModels.back" })
         back.performClick(nil)
-        XCTAssertTrue(root.children.isEmpty)
+        XCTAssertTrue(pushed().isEmpty)
         XCTAssertFalse(models.isHidden)
         XCTAssertEqual(settings.primaryEngine, TtsSelection.piperEngine)
     }

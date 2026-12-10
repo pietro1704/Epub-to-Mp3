@@ -92,8 +92,13 @@ final class MacSettingsViewController: NSViewController {
             MacSettingsSections.header(L10n.string("settings.about")),
             MacSettingsSections.card(aboutRows()),
         ]
+        // Wide windows show the Models screen itself in the left column, as one screen with the
+        // preferences (MAC-SETTINGS-MODELS-INLINE); narrow ones keep the row that opens it.
+        let inlineModels = MacModelsViewController(settings: settings, source: SpeechModelsSource(client: speechModels),
+                                                   termsAcceptance: termsAcceptance)
+        addChild(inlineModels)
         let columns = MacSettingsColumns(narration: [MacSettingsSections.card([models.row])],
-                                         preferences: preferences)
+                                         preferences: preferences, wideNarration: inlineModels.view)
         columns.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(columns)
         NSLayoutConstraint.activate([
