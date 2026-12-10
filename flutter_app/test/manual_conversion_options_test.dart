@@ -38,7 +38,7 @@ void converter_job_control_free(Control* control) {
 char* converter_session_convert_streaming_job_options_json_v1(void* session,
  const char* output, const char* job, const char* options, int start, int end,
  void* progress, void* chapter, void* chunk, void* context, Control* control) {
- if (strcmp(session, "/owned/options.epub") || start != 5 || end != 6 ||
+ if (strcmp(session, "/owned/options.epub") || start != 4 || end != 5 ||
      !strstr(options, "piper-auto") || !strstr(options, "tts-models")) return NULL;
  const char* name = strrchr(output, '/');
  if (!name || strcmp(name + 1, job)) return NULL;
@@ -263,8 +263,8 @@ void main() {
           arguments['outputPath'],
           startsWith('${directory.path}/audiobooks/'),
         );
-        expect(arguments['chapterStart'], 5);
-        expect(arguments['chapterEnd'], 6);
+        expect(arguments['chapterStart'], 4);
+        expect(arguments['chapterEnd'], 5);
         expect(arguments.containsKey('includeCover'), isFalse);
         expect(arguments.containsKey('normalizeAudio'), isFalse);
         final options = jsonDecode(arguments['optionsJson'] as String) as Map;
@@ -411,8 +411,8 @@ void main() {
         expect(request!['input'], '/owned/options.epub');
         expect(request['output'], output);
         expect(request['job'], job);
-        expect(request['start'], 5);
-        expect(request['end'], 6);
+        expect(request['start'], 4);
+        expect(request['end'], 5);
         expect((request['options'] as Map).containsKey('language'), isFalse);
         expect(
           request['options']['models_root'],
@@ -479,8 +479,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests, hasLength(1));
         expect(requests.single.filePath, '/owned/options.epub');
-        expect(requests.single.chapterStart, 5);
-        expect(requests.single.chapterEnd, 6);
+        expect(requests.single.chapterStart, 4);
+        expect(requests.single.chapterEnd, 5);
         expect(requests.single.includeCover, isFalse);
         expect(requests.single.normalizeAudio, isFalse);
         expect(find.text('legacy-options-result'), findsOneWidget);

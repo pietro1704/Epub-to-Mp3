@@ -294,7 +294,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   Future<void> _submit({String? entryId}) async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
-    final range = parseChapterRange(_rangeController.text);
+    final range = parseChapterRange(
+      _rangeController.text,
+      chapterLabels: _chapterLabels,
+    );
     final start = range.start;
     final end = range.end;
     final rangeError = range.error;

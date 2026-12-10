@@ -244,6 +244,12 @@ class ConverterCoreJson {
               'converter_chapter_duration_estimates_json_v1',
             )
           : null,
+      _chapterRange =
+          library.providesSymbol('converter_chapter_range_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_chapter_range_json_v1',
+            )
+          : null,
       _readingProgress = library.providesSymbol('converter_library_reading_progress_percent_v1')
           ? library.lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
               'converter_library_reading_progress_percent_v1',
@@ -312,6 +318,7 @@ class ConverterCoreJson {
   final _JsonNative _queue;
   final _JsonNative _recentOrder;
   final _JsonNative? _chapterDurationEstimates;
+  final _JsonNative? _chapterRange;
   final _ReadingProgressDart? _readingProgress;
   final _JsonNative? _resumeRewind;
   final _NoArgumentJsonNative? _resumeRewindOptions;
@@ -412,6 +419,15 @@ class ConverterCoreJson {
     final call = _chapterDurationEstimates;
     if (call == null) return null;
     return _callJson(call, request, 'chapter duration estimates request');
+  }
+
+  /// The response of `converter_chapter_range_json_v1` for
+  /// `{chapters: [{index?, name?, level?}], text?, from?, to?, all?}`, or null
+  /// when the loaded library predates this symbol.
+  Map<String, dynamic>? chapterRange(Map<String, dynamic> request) {
+    final call = _chapterRange;
+    if (call == null) return null;
+    return _callJson(call, request, 'chapter range request');
   }
 
   /// Whole-book percentage, or null for an invalid position or an older library.

@@ -5,6 +5,7 @@
 // this page.
 
 import { isTerminal } from "runtime/job_execution"
+import { parseBookChapterRange } from "runtime/chapter_range_picker"
 
 /**
  * @typedef {import("./job_repository.js").ConversionJob} ConversionJob
@@ -26,20 +27,21 @@ export const CHAPTER_RANGE_ERROR = "Invalid chapter range."
 export const EDGE_UNAVAILABLE_ERROR = "Edge is unavailable in this browser. Choose a compatible offline audio model without an online secondary voice."
 
 /**
- * Selects the chapters of a one-based inclusive range.
+ * Selects the chapters of a 1-based book-numbered inclusive range (including nested like "2.1-2.2").
  * @template T
  * @param {T[]} chapters
  * @param {string | undefined} range
+ * @param {{rule?: (request: object) => any}} [options]
  * @returns {T[]}
  */
-export function selectChapters(chapters, range) {
+export function selectChapters(chapters, range, options = {}) {
   if (!range?.trim()) return chapters
-  const match = /^(\d+)(?:-(\d+))?$/.exec(range.trim())
-  if (!match) throw new Error(CHAPTER_RANGE_FORMAT_ERROR)
-  const start = Number(match[1])
-  const end = Number(match[2] ?? match[1])
-  if (start < 1 || end < start || end > chapters.length) throw new Error(CHAPTER_RANGE_ERROR)
-  return chapters.slice(start - 1, end)
+  const parsed = parseBookChapterRange(chapters, range, options)
+  if (parsed.error || parsed.start === null || parsed.end === null || parsed.end >= chapters.length) {
+    const validSyntax = /^\d+(?:\.\d+)*(?:\s*(?:-|\.\.|–|—)\s*\d+(?:\.\d+)*)?$/.test(range.trim())
+    throw new Error(validSyntax ? CHAPTER_RANGE_ERROR : CHAPTER_RANGE_FORMAT_ERROR)
+  }
+  return chapters.slice(parsed.start, parsed.end + 1)
 }
 
 /**
@@ -61,14 +63,15 @@ export function snapshotRevision(snapshot) {
 
 export class ConversionClient {
   /**
-   * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, languageVoice?: (preferences: TtsPreferences, language?: string) => Promise<TtsPreferences>, randomId?: () => string}} dependencies
+   * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, languageVoice?: (preferences: TtsPreferences, language?: string) => Promise<TtsPreferences>, chapterRangeRule?: () => Promise<((request: object) => any) | null>, randomId?: () => string}} dependencies
    */
-  constructor({ runtime, repository, execution, loadPreferences, languageVoice = async (preferences) => { const { languages: _languages, ...base } = preferences; return base }, randomId = () => crypto.randomUUID() }) {
+  constructor({ runtime, repository, execution, loadPreferences, languageVoice = async (preferences) => { const { languages: _languages, ...base } = preferences; return base }, chapterRangeRule = async () => null, randomId = () => crypto.randomUUID() }) {
     this.runtime = runtime
     this.repository = repository
     this.execution = execution
     this.loadPreferences = loadPreferences
     this.languageVoice = languageVoice
+    this.chapterRangeRule = chapterRangeRule
     this.randomId = randomId
   }
 
@@ -83,9 +86,10 @@ export class ConversionClient {
     preferences = await this.runtime.capturePreferences(preferences)
     await this.repository.ensureRestored()
     if (!request.document) throw new Error("Select an EPUB in this browser session.")
-    // Same normalisation as the React upload: positional index, UTF-16 length.
-    const all = request.document.chapters.map((chapter, index) => ({ ...chapter, index, charCount: chapter.text.length }))
-    const chapters = selectChapters(all, request.chapters)
+    // Same normalisation as the React upload: positional index, UTF-16 length, keeping Rust bookIndex for range parsing.
+    const all = request.document.chapters.map((chapter, index) => ({ ...chapter, bookIndex: chapter.index, index, charCount: chapter.text.length }))
+    const rule = request.chapters?.trim() ? await this.chapterRangeRule().catch(() => null) : null
+    const chapters = selectChapters(all, request.chapters, { rule })
     if (!chapters.some((chapter) => chapter.text.trim())) throw new Error("Selected chapters contain no readable text.")
     const jobId = this.randomId()
     const document = { ...request.document, chapters, jobId }

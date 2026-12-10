@@ -28,6 +28,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) => null;
 
+  /// No native chapter range: manual_conversion_inputs uses its mirror when null.
+  @override
+  Map<String, dynamic>? chapterRange(Map<String, dynamic> request) => null;
+
   @override
   Map<String, dynamic>? playbackAutoStartOptions() => null;
 
