@@ -4,12 +4,22 @@
 // audio, receipt} or {version, requestId, error}. Rust encodes the MP3.
 import initConverter, * as converter from "../wasm/converter_wasm.js"
 import { PiperRuntime } from "./piper_runtime.js"
+import { createRequestQueue } from "./request_queue.js"
 
 /** @type {{key: string, runtime: PiperRuntime} | undefined} */
 let prepared
 const port = /** @type {any} */ (self)
 
-port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
+// One synthesis at a time; {version: 2, cancel: requestId} skips a queued
+// segment or drops the reply of the running one. The prepared voice survives.
+const queue = createRequestQueue(handle)
+
+port.onmessage = (/** @type {MessageEvent} */ { data }) => {
+  if (data.version === 2 && data.cancel !== undefined) queue.cancel(data.cancel)
+  else queue.push(data)
+}
+
+async function handle(/** @type {any} */ data, /** @type {() => boolean} */ isCancelled) {
   try {
     if (data.version !== 2) throw new Error("Unsupported synthesis contract")
     await initConverter()
@@ -28,6 +38,7 @@ port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
     if (typeof converter.encode_pcm_f32_mp3 !== "function") throw new Error("The embedded converter does not support float PCM")
     const mp3 = converter.encode_pcm_f32_mp3(audio.samples, audio.sampleRate)
     if (!(mp3 instanceof Uint8Array)) throw new Error("The embedded converter returned invalid MP3")
+    if (isCancelled()) return
     const encoded = mp3.slice().buffer
     const marks = sentenceMarks(audio.marksRequest)
     port.postMessage({
@@ -35,7 +46,7 @@ port.onmessage = async (/** @type {MessageEvent} */ { data }) => {
       receipt: { runtime: "piper-web", modelRevision: audio.modelRevision, voice: audio.voice },
     }, [ encoded ])
   } catch (error) {
-    port.postMessage({ version: 2, requestId: data.requestId, error: String(error) })
+    if (!isCancelled()) port.postMessage({ version: 2, requestId: data.requestId, error: String(error) })
   }
 }
 

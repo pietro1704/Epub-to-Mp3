@@ -30,20 +30,62 @@ test("a runtime that never answers is terminated at the deadline and the next se
   assert.deepEqual((await next).audio, new Uint8Array([ 1, 2 ]))
 })
 
-test("late callbacks from a cancelled worker are ignored and undeclared audio is rejected", async () => {
+test("late callbacks from a cancelled request are ignored and undeclared audio is rejected", async () => {
   const pool = workers()
   const client = new PiperClient(pool.create)
   const first = client.synthesize("First", "model-a")
   client.cancel()
   await assert.rejects(first, /cancelled/)
-  const second = client.synthesize("Second", "model-b")
-  assert.deepEqual(pool.instances[1].posted.at(-1), { version: 2, requestId: 2, text: "Second", modelId: "model-b", modelRevision: undefined, voice: undefined })
-  pool.reply(0, [ 9 ])
-  // Even a retired worker that echoes the current request ID cannot answer it.
-  pool.instances[0].onmessage?.({ data: { version: 2, requestId: 2, modelId: "model-b", format: "mp3", audio: new Uint8Array([ 7 ]).buffer } })
-  pool.instances[0].onerror?.({ message: "Retired worker error" })
-  pool.reply(1, [ 1 ], { format: "wav" })
+  const second = client.synthesize("Second", "model-a")
+  assert.deepEqual(pool.instances[0].posted.at(-1), { version: 2, requestId: 2, text: "Second", modelId: "model-a", modelRevision: undefined, voice: undefined })
+  // The worker answers the cancelled request late: it must not resolve the new one.
+  pool.instances[0].onmessage?.({ data: { version: 2, requestId: 1, modelId: "model-a", format: "mp3", audio: new Uint8Array([ 9 ]).buffer } })
+  pool.reply(0, [ 1 ], { format: "wav" })
   await assert.rejects(second, /no audio with the requested identity/)
+  assert.equal(pool.instances[0].terminated, 1)
+})
+
+test("seeking keeps one worker alive: cancel does not terminate and tells the worker which request to drop", async () => {
+  const pool = workers()
+  const client = new PiperClient(pool.create)
+  for (let seek = 0; seek < 4; seek += 1) {
+    const active = client.synthesize(`Segment ${seek}`, "model-a", "rev-a")
+    client.cancel()
+    await assert.rejects(active, /cancelled/)
+  }
+  const last = client.synthesize("After the seeks", "model-a", "rev-a")
+  pool.reply(0, [ 5 ], { receipt: { modelRevision: "rev-a", voice: "0" } })
+  assert.deepEqual((await last).audio, new Uint8Array([ 5 ]))
+  assert.equal(pool.instances.length, 1)
+  assert.equal(pool.instances[0].terminated, 0)
+  const cancels = pool.instances[0].posted.filter((message) => message.cancel !== undefined)
+  assert.deepEqual(cancels.map((message) => message.cancel), [ 1, 2, 3, 4 ])
+})
+
+test("a stale reply to a cancelled request never reaches the next request", async () => {
+  const pool = workers()
+  const client = new PiperClient(pool.create)
+  const stale = client.synthesize("Old", "model-a")
+  client.cancel()
+  await assert.rejects(stale, /cancelled/)
+  const current = client.synthesize("New", "model-a")
+  pool.instances[0].onmessage?.({ data: { version: 2, requestId: 1, modelId: "model-a", format: "mp3", audio: new Uint8Array([ 1 ]).buffer } })
+  pool.reply(0, [ 2 ])
+  assert.deepEqual((await current).audio, new Uint8Array([ 2 ]))
+})
+
+test("a different voice model replaces the worker; dispose terminates it", async () => {
+  const pool = workers()
+  const client = new PiperClient(pool.create)
+  const first = client.synthesize("A", "model-a")
+  pool.reply(0, [ 1 ])
+  await first
+  const second = client.synthesize("B", "model-b")
+  assert.equal(pool.instances.length, 2)
+  assert.equal(pool.instances[0].terminated, 1)
+  pool.reply(1, [ 2 ])
+  await second
+  client.dispose()
   assert.equal(pool.instances[1].terminated, 1)
 })
 
