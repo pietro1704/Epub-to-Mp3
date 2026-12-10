@@ -1,3 +1,4 @@
+import { reduceQueue } from "./conversion_queue_for_tests.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { MemoryJobStore } from "../app/javascript/runtime/job_store.js"
@@ -83,7 +84,7 @@ test("a range converts exactly the selected chapters with the immutable captured
 
 test("download history keeps the queued book ID across reload and removes legacy jobs individually", async () => {
   const { client, store } = fixture()
-  const workspace = new ConversionWorkspace({ client, pollIntervalMs: 1 })
+  const workspace = new ConversionWorkspace({ reduceQueue, client, pollIntervalMs: 1 })
   // Titles can coincide across library books and conversions made before the ID was stored.
   await workspace.submit([
     { document: book(1), bookId: "library-book-a" },
@@ -397,7 +398,7 @@ function memoryStorage() {
 test("a batch converts in order, moves to progress then downloads, and clears the pending batch", async () => {
   const { client, calls } = fixture()
   const storage = memoryStorage()
-  const workspace = new ConversionWorkspace({ client, storage, pollIntervalMs: 1 })
+  const workspace = new ConversionWorkspace({ reduceQueue, client, storage, pollIntervalMs: 1 })
   const tabs = []
   workspace.subscribe((state) => { if (tabs.at(-1) !== state.tab) tabs.push(state.tab) })
   assert.equal(workspace.state.canViewProgress, false)
@@ -417,7 +418,7 @@ test("skip moves to the next book; cancel pauses the batch and returns to setup;
   let started
   const { client, calls } = fixture({ synthesize: async (text) => { calls.synthesized.push(text); started?.(); await new Promise((resolve) => { release = resolve }); return new Uint8Array([ 1 ]) } })
   const storage = memoryStorage()
-  const workspace = new ConversionWorkspace({ client, storage, pollIntervalMs: 1 })
+  const workspace = new ConversionWorkspace({ reduceQueue, client, storage, pollIntervalMs: 1 })
   const waitForSynthesis = () => new Promise((resolve) => { started = resolve })
   let synthesis = waitForSynthesis()
   const batch = workspace.submit([ "One", "Two", "Three" ].map((title) => ({ document: { ...book(1), bookTitle: title } })))
@@ -451,7 +452,7 @@ test("a book added during a conversion runs after it; reorder changes the order"
   let release
   let started
   const { client, calls } = fixture({ synthesize: async () => { started?.(); await new Promise((resolve) => { release = resolve }); return new Uint8Array([ 1 ]) } })
-  const workspace = new ConversionWorkspace({ client, storage: memoryStorage(), pollIntervalMs: 1 })
+  const workspace = new ConversionWorkspace({ reduceQueue, client, storage: memoryStorage(), pollIntervalMs: 1 })
   let synthesis = new Promise((resolve) => { started = resolve })
   const batch = workspace.submit([ { document: { ...book(1), bookTitle: "One" } } ])
   await synthesis
@@ -469,20 +470,86 @@ test("a book added during a conversion runs after it; reorder changes the order"
   assert.equal(calls.created.length, 3)
 })
 
+test("cancelled batches pause and resume in Rust while browser requests retain identity", async () => {
+  const transitions = []
+  const observed = (request) => {
+    const { events } = JSON.parse(request)
+    const response = reduceQueue(request)
+    transitions.push({ events, result: JSON.parse(response) })
+    return response
+  }
+
+  const jobs = []
+  let cancelFirst
+  let startedFirst
+  const firstStarted = new Promise((resolve) => { startedFirst = resolve })
+  const error = new Error("The input was rejected")
+  const client = {
+    async submit(item) {
+      jobs.push(item)
+      if (item.bookId === "invalid") throw error
+      return { jobId: item.bookId }
+    },
+    async poll(jobId, { onSnapshot }) {
+      onSnapshot({ jobId, state: "running", progressPercent: 50 })
+      const state = jobId === "first"
+        ? await new Promise((resolve) => { cancelFirst = resolve; startedFirst() })
+        : "finished"
+      const result = { jobId, state }
+      onSnapshot(result)
+      return result
+    },
+    async cancel(jobId) {
+      assert.equal(jobId, "first")
+      cancelFirst("cancelled")
+    },
+    async removeJob() {
+      assert.deepEqual(jobs.map(({ bookId }) => bookId), [ "first" ])
+    },
+  }
+  const workspace = new ConversionWorkspace({ client, reduceQueue: observed })
+  const options = { document: book(1), file: new Blob(["do not encode the file"]), chapters: "1" }
+  const items = [ "first", "invalid", "last" ].map(bookId => ({ ...options, bookId }))
+  const batch = workspace.submit(items)
+  await firstStarted
+  await workspace.cancelCurrent()
+  await batch
+  assert.equal(workspace.state.queuePaused, true)
+  assert.deepEqual(workspace.state.queue, items.slice(1))
+  const paused = transitions.find(({ events }) => events.every(({ type }) => type === "pause"))
+  assert.deepEqual(paused.events.map(({ id }) => id), [ "2", "3" ])
+  assert.equal(paused.result.summary.next, null)
+  assert.equal(paused.result.summary.paused, 2)
+
+  await workspace.resumeQueue()
+  const resumed = transitions.find(({ events }) => events.every(({ type }) => type === "resume"))
+  assert.equal(resumed.result.summary.next, "2")
+  assert.deepEqual(jobs, items)
+  assert.equal(jobs[2], items[2], "the original browser request is passed to the executor")
+  const events = transitions.flatMap(({ events }) => events)
+  assert.ok(events.filter(({ type }) => type === "add").every(({ entry }) => !("document" in entry) && !("file" in entry)))
+  assert.deepEqual(events.filter(({ type }) => [ "cancel", "fail", "complete" ].includes(type)),
+    [{ type: "cancel", id: "1", attempt: 0 }, { type: "fail", id: "2", attempt: 0, error: error.message },
+     { type: "complete", id: "3", attempt: 0, job_id: "last" }])
+  assert.ok(events.some(({ type, id, attempt, ratio }) => type === "progress" && id === "3" && attempt === 0 && ratio === 0.5))
+  assert.deepEqual(workspace.state.queue, [])
+  assert.equal(workspace.state.queuePaused, false)
+})
+
 test("a batch left by a previous page shows its count and can only be dismissed", () => {
   const storage = memoryStorage()
   storage.setItem(PENDING_BATCH_KEY, JSON.stringify({ queue: [ { fileName: "a.epub", file: null }, { fileName: "b.epub", file: null } ], savedAt: 1 }))
-  const workspace = new ConversionWorkspace({ client: fixture().client, storage })
+  const workspace = new ConversionWorkspace({ reduceQueue, client: fixture().client, storage })
   assert.deepEqual(workspace.state.savedBatch, { total: 2, needsFiles: 2 })
   workspace.dismissSavedBatch()
   assert.equal(workspace.state.savedBatch, null)
   assert.equal(storage.values.has(PENDING_BATCH_KEY), false)
   storage.setItem(PENDING_BATCH_KEY, "{broken")
-  assert.equal(new ConversionWorkspace({ client: fixture().client, storage }).state.savedBatch, null)
+  assert.equal(new ConversionWorkspace({ reduceQueue, client: fixture().client, storage }).state.savedBatch, null)
 })
 
 test("a rejected submit shows an alert and does not open the progress tab", async () => {
-  const workspace = new ConversionWorkspace({ client: fixture().client, storage: memoryStorage(), pollIntervalMs: 1 })
+  const workspace = new ConversionWorkspace({ reduceQueue, client: fixture().client, storage: memoryStorage(), pollIntervalMs: 1 })
   await workspace.submit([ { document: book(), chapters: "5" } ])
   assert.equal(workspace.state.error, CHAPTER_RANGE_ERROR)
   assert.equal(workspace.state.tab, "setup")

@@ -11,6 +11,8 @@ import { isTerminal } from "runtime/job_execution"
  * @typedef {import("./conversion_client.js").ConversionClient} ConversionClient
  * @typedef {import("./conversion_client.js").SubmitRequest} SubmitRequest
  * @typedef {SubmitRequest & {fileName?: string, keepTab?: boolean}} BatchItem
+ * @typedef {{id: string, state: string, attempt?: number}} QueueEntry
+ * @typedef {{entries: QueueEntry[], summary: {order: string[], next: string | null, queued: number, paused?: number}}} QueueProjection
  * @typedef {{at: number, key: string, params?: Record<string, string | number>}} LogEntry
  * @typedef {"setup" | "progress" | "downloads"} Tab
  * @typedef {object} WorkspaceState
@@ -42,20 +44,23 @@ const phaseFor = (state) =>
 
 export class ConversionWorkspace {
   /**
-   * @param {{client: ConversionClient, storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">, now?: () => number, pollIntervalMs?: number}} dependencies
+   * @param {{client: ConversionClient, reduceQueue?: (input: string) => string, storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">, now?: () => number, pollIntervalMs?: number}} dependencies
    */
-  constructor({ client, storage, now = () => Date.now(), pollIntervalMs = 100 }) {
+  constructor({ client, reduceQueue, storage, now = () => Date.now(), pollIntervalMs = 100 }) {
     this.client = client
     this.storage = storage
     this.now = now
     this.pollIntervalMs = pollIntervalMs
     /** @type {Set<(state: WorkspaceState) => void>} */
     this.listeners = new Set()
-    /** @type {BatchItem[]} */
-    this.queue = []
+    this.reduceQueue = reduceQueue
+    /** @type {QueueProjection} */
+    this.batch = { entries: [], summary: { order: [], next: null, queued: 0 } }
+    /** @type {Map<string, BatchItem>} Browser request objects never cross the JSON boundary. */
+    this.requests = new Map()
+    this.queueSequence = 0
     this.draining = false
-    this.paused = false
-    this.skipping = false
+    this.skippingJobId = undefined
     this.processed = 0
     /** @type {WorkspaceState} */
     this.state = {
@@ -77,8 +82,49 @@ export class ConversionWorkspace {
 
   /** @param {Partial<WorkspaceState>} values */
   update(values) {
-    this.state = { ...this.state, ...values, queue: [ ...this.queue ], queuePaused: this.paused }
+    this.state = { ...this.state, ...values, queue: [ ...this.queue ], queuePaused: this.queuePaused }
     for (const listener of this.listeners) listener(this.state)
+  }
+
+  get waitingEntries() {
+    const waiting = new Map(this.batch.entries.filter(({ state }) => state === "queued" || state === "paused")
+      .map((entry) => [ entry.id, entry ]))
+    return this.batch.summary.order.flatMap((id) => {
+      const entry = waiting.get(id)
+      return entry ? [ entry ] : []
+    })
+  }
+
+  get queue() {
+    return this.waitingEntries.flatMap(({ id }) => {
+      const item = this.requests.get(id)
+      return item ? [ item ] : []
+    })
+  }
+
+  get queuePaused() {
+    return this.batch.summary.queued === 0 && (this.batch.summary.paused ?? 0) > 0
+  }
+
+  /** @param {Array<{type: string, [key: string]: unknown}>} events */
+  applyQueue(events) {
+    if (!events.length) return
+    if (!this.reduceQueue) throw new Error("The converter runtime does not provide the conversion queue.")
+    this.batch = JSON.parse(this.reduceQueue(JSON.stringify({ state: { entries: this.batch.entries }, events })))
+  }
+
+  /** @param {BatchItem[]} items @param {boolean} [paused] */
+  addQueueItems(items, paused = false) {
+    const events = []
+    for (const item of items) {
+      const id = String(++this.queueSequence)
+      this.requests.set(id, item)
+      events.push({ type: "add", entry: {
+        id, title: item.document.bookTitle ?? item.fileName ?? "", source: item.bookId ?? item.fileName ?? id,
+      } })
+      if (paused) events.push({ type: "pause", id })
+    }
+    this.applyQueue(events)
   }
 
   /** @param {string} key @param {Record<string, string | number>} [params] */
@@ -109,8 +155,8 @@ export class ConversionWorkspace {
 
   resetConversion() {
     if (this.draining || this.state.phase === "converting") return false
-    this.queue = []
-    this.paused = false
+    this.batch = { entries: [], summary: { order: [], next: null, queued: 0 } }
+    this.requests.clear()
     this.sessionDownloads.clear()
     this.clearPendingBatch()
     this.update({
@@ -133,9 +179,9 @@ export class ConversionWorkspace {
    */
   async submit(items) {
     if (!items.length) return
-    this.queue = [ ...items ]
-    this.paused = false
-    this.processed = 0
+    this.removeWaitingItems()
+    this.addQueueItems(items)
+    if (!this.draining) this.processed = 0
     this.savePendingBatch()
     this.update({ savedBatch: null, error: undefined })
     await this.drain()
@@ -144,55 +190,55 @@ export class ConversionWorkspace {
   /** Adds books to the running batch; they run after the current one. @param {BatchItem[]} items */
   async enqueue(items) {
     if (!items.length) return
-    this.queue.push(...items)
+    this.addQueueItems(items, this.queuePaused)
+    this.savePendingBatch()
     this.update({})
-    if (!this.draining && !this.paused) {
-      this.processed = 0
-      await this.drain()
-    }
+    await this.drain()
   }
 
   async drain() {
-    if (this.draining || this.paused) return
+    if (this.draining) return
     this.draining = true
     try {
-      while (this.queue.length > 0 && !this.paused) {
+      while (this.batch.summary.next) {
+        const id = this.batch.summary.next
+        const item = this.requests.get(id)
+        if (!item) throw new Error("The next conversion has no browser request.")
         this.savePendingBatch()
-        const item = /** @type {BatchItem} */ (this.queue.shift())
+        this.applyQueue([{ type: "start", id }])
+        const entry = this.batch.entries.find((entry) => entry.id === id)
+        if (entry?.state !== "running") throw new Error("The converter queue did not start its next item.")
+        const attempt = entry.attempt ?? 0
         const index = this.processed + 1
         const total = index + this.queue.length
         this.update({ batchPosition: total > 1 ? { index, total } : undefined })
-        const result = await this.run(item)
-        if (result === "cancelled") {
-          if (this.skipping) {
-            this.skipping = false
-          } else {
-            // A plain cancel pauses the batch and drops the cancelled book.
-            this.paused = true
-            this.savePendingBatch()
-            this.record("batch_cancelled", { remaining: this.queue.length })
-            this.update({ tab: "setup" })
-            break
-          }
+        const snapshot = await this.run(item, { id, attempt })
+        const { state, jobId, error } = snapshot
+        const wasSkipped = jobId !== undefined && jobId === this.skippingJobId
+        if (wasSkipped) this.skippingJobId = undefined
+        if (state === "finished") this.applyQueue([{ type: "complete", id, attempt, job_id: jobId }])
+        else if (state === "cancelled") this.applyQueue([{ type: "cancel", id, attempt }])
+        else this.applyQueue([{ type: "fail", id, attempt, error: error ?? "" }])
+        this.requests.delete(id)
+        if (state === "cancelled" && !wasSkipped) {
+          this.applyQueue(this.waitingEntries.map(({ id }) => ({ type: "pause", id })))
+          this.savePendingBatch()
+          this.record("batch_cancelled", { remaining: this.queue.length })
+          this.update({ tab: "setup" })
+          break
         }
         this.processed += 1
       }
     } finally {
       this.draining = false
-      if (this.queue.length === 0) {
-        this.paused = false
-        this.clearPendingBatch()
-      }
+      this.savePendingBatch()
       this.processed = 0
       this.update({ batchPosition: this.queue.length ? this.state.batchPosition : undefined })
     }
   }
 
-  /**
-   * @param {BatchItem} item
-   * @returns {Promise<string>} terminal state, or "failed" when the job could not start
-   */
-  async run(item) {
+  /** @param {BatchItem} item @param {{id: string, attempt: number}} identity */
+  async run(item, identity) {
     let jobId
     try {
       ({ jobId } = await this.client.submit(item))
@@ -200,28 +246,28 @@ export class ConversionWorkspace {
       const message = String(/** @type {any} */ (error)?.message ?? error)
       this.record("job_rejected", { message })
       this.update({ error: message, phase: this.state.activeJobId ? this.state.phase : "idle" })
-      return "failed"
+      return { state: "failed", jobId: undefined, error: message }
     }
     this.record("job_started", { title: item.document.bookTitle ?? item.fileName ?? "" })
     this.update({
       activeJobId: jobId, activeBookId: item.bookId, snapshot: undefined, viewedDownloadId: undefined, phase: "converting", canViewProgress: true, canViewDownloads: false, tab: item.keepTab ? this.state.tab : "progress", error: undefined,
       eta: undefined, cancelling: false,
     })
-    const snapshot = await this.follow(jobId, true)
+    const snapshot = await this.follow(jobId, true, identity)
     if (snapshot.state === "cancelled" && this.removeWhenCancelled.delete(jobId)) await this.removeJob(jobId).catch(() => undefined)
     if (this.state.activeJobId === jobId) {
       if (snapshot.state === "finished") this.publishDownloads(jobId, item.keepTab)
-      else if (snapshot.state === "cancelled" && !this.skipping) this.update({ tab: "setup" })
+      else if (snapshot.state === "cancelled" && this.skippingJobId !== jobId) this.update({ tab: "setup" })
     }
-    return snapshot.state
+    return { state: snapshot.state, jobId, error: snapshot.error }
   }
 
   /**
    * Polls one job into the state: flow events, state transitions for the log,
    * phase, and a new ETA reading whenever progress moves (P-27, P-28).
-   * @param {string} jobId @param {boolean} logEvents
+   * @param {string} jobId @param {boolean} logEvents @param {{id: string, attempt: number}} [identity]
    */
-  follow(jobId, logEvents) {
+  follow(jobId, logEvents, identity) {
     const startedAt = this.now()
     let seenEvents = 0
     let lastState = ""
@@ -243,6 +289,9 @@ export class ConversionWorkspace {
         const values = { snapshot: next, phase: phaseFor(next.state) }
         if (progress !== lastProgress) {
           lastProgress = progress
+          if (identity && Number.isFinite(progress)) {
+            this.applyQueue([{ type: "progress", ...identity, ratio: progress / 100 }])
+          }
           const seconds = estimateEtaSeconds(next, startedAt, this.now())
           values.eta = typeof seconds === "number" ? { seconds, at: this.now() } : undefined
         }
@@ -295,31 +344,37 @@ export class ConversionWorkspace {
   async skipCurrent() {
     const jobId = this.state.activeJobId
     if (!jobId || !this.draining) return
-    this.skipping = true
+    this.skippingJobId = jobId
     this.removeWhenCancelled.add(jobId)
     await this.client.cancel(jobId)
   }
 
   /** Resumes a paused batch. */
   async resumeQueue() {
-    if (!this.paused) return
-    this.paused = false
+    if (!this.queuePaused) return
+    this.applyQueue(this.waitingEntries.map(({ id }) => ({ type: "resume", id })))
     this.update({})
     await this.drain()
   }
 
+  removeWaitingItems() {
+    const waiting = this.waitingEntries
+    this.applyQueue(waiting.map(({ id }) => ({ type: "remove", id })))
+    for (const { id } of waiting) this.requests.delete(id)
+  }
+
   clearQueue() {
-    this.queue = []
-    this.paused = false
+    this.removeWaitingItems()
     this.clearPendingBatch()
     this.update({})
   }
 
   /** @param {number} from @param {number} to */
   reorderQueue(from, to) {
-    if (from < 0 || from >= this.queue.length || to < 0 || to >= this.queue.length) return
-    const [ item ] = this.queue.splice(from, 1)
-    this.queue.splice(to, 0, item)
+    const waiting = this.waitingEntries
+    if (!Number.isInteger(from) || !Number.isInteger(to) ||
+        from < 0 || from >= waiting.length || to < 0 || to >= waiting.length) return
+    this.applyQueue([{ type: "move", id: waiting[from].id, to }])
     this.savePendingBatch()
     this.update({})
   }

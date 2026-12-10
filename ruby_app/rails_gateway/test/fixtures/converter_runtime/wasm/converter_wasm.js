@@ -118,3 +118,36 @@ export function tts_manual_catalog_json_v2() {
   })
   return JSON.stringify(catalog)
 }
+
+// Isolated fixture for Rails tests that run without a compiler. Built-runtime
+// tests run the same workspace against the actual Rust WASM export.
+export function conversion_queue_json_v1(input) {
+  const { state, events } = JSON.parse(input)
+  const entries = state.entries
+  const waiting = entry => entry.state === "queued" || entry.state === "paused"
+  for (const event of events) {
+    const index = entries.findIndex(entry => entry.id === event.id)
+    const entry = entries[index]
+    if (event.type === "add") entries.push({ ...event.entry, state: "queued", attempt: 0 })
+    else if (event.type === "start") entry.state = "running"
+    else if (event.type === "progress") entry.progress = event.ratio
+    else if (event.type === "complete") entry.state = "completed"
+    else if (event.type === "fail") entry.state = "failed"
+    else if (event.type === "cancel") entry.state = "cancelled"
+    else if (event.type === "pause") entry.state = "paused"
+    else if (event.type === "resume") entry.state = "queued"
+    else if (event.type === "remove") entries.splice(index, 1)
+    else if (event.type === "move") {
+      const [ moved ] = entries.splice(index, 1)
+      const target = entries.filter(waiting)[event.to]
+      entries.splice(target ? entries.indexOf(target) : entries.length, 0, moved)
+    } else throw new Error(`Unexpected queue event: ${event.type}`)
+  }
+  const queued = entries.filter(entry => entry.state === "queued")
+  const current = entries.find(entry => entry.state === "running")
+  return JSON.stringify({ entries, summary: {
+    order: entries.filter(waiting).map(entry => entry.id),
+    queued: queued.length, paused: entries.filter(entry => entry.state === "paused").length,
+    next: current ? null : queued[0]?.id ?? null,
+  } })
+}

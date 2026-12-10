@@ -1,3 +1,4 @@
+import { reduceQueue } from "./conversion_queue_for_tests.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { ConversionWorkspace } from "../app/javascript/runtime/conversion_workspace.js"
@@ -9,7 +10,7 @@ const client = {
 }
 
 test("a conversion started for listening does not leave the current tab", async () => {
-  const workspace = new ConversionWorkspace({ client })
+  const workspace = new ConversionWorkspace({ reduceQueue, client })
   const tabs = []
   workspace.subscribe(state => tabs.push(state.tab))
   await workspace.submit([ { document: { bookTitle: "A", chapters: [] }, keepTab: true } ])
