@@ -49,6 +49,12 @@ pub fn chapter_duration_estimates_json_v1(request_json: &str) -> Result<String, 
         .map_err(js_error)
 }
 
+/// `{chapters:[{index?,name?,level?}],text?,from?,to?,all?}` in, `{all,start,end,text,error,options}` out.
+#[wasm_bindgen]
+pub fn chapter_range_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::chapter_range::chapter_range_json(request_json).map_err(js_error)
+}
+
 /// `{chapterIndex,text,textOffset?,durationSeconds?,wpm?,segments?}` in, `{source,spans,timing}` out.
 #[wasm_bindgen]
 pub fn sentence_timing_json_v1(request_json: &str) -> Result<String, JsValue> {
@@ -81,5 +87,30 @@ impl FollowPairing {
 
     pub fn target_page(&mut self, shown: u32, narrated: Option<u32>, follow: bool) -> Option<u32> {
         self.0.target_page(shown, narrated, follow)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chapter_range_json_v1_uses_book_numbering() {
+        let request = serde_json::json!({
+            "chapters": [
+                {"index": "1", "name": "Intro", "level": 0},
+                {"index": "2.1", "name": "Frutas", "level": 1}
+            ],
+            "from": 0,
+            "to": 0
+        })
+        .to_string();
+        let reply: serde_json::Value =
+            serde_json::from_str(&chapter_range_json_v1(&request).expect("formatted"))
+                .expect("json");
+        assert_eq!(reply["text"], "1");
+        assert_eq!(reply["start"], 0);
+        assert_eq!(reply["end"], 0);
+        assert_eq!(reply["options"][0]["label"], "1 Intro");
     }
 }
