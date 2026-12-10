@@ -25,9 +25,12 @@ async function write(directory, name, blob) {
   catch (error) { await writer.abort().catch(() => {}); throw error }
 }
 
-async function matches(blob, artifact) {
-  if (!blob || blob.size !== artifact.bytes) return false
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))
+/** Checks a stored Blob or freshly received bytes against the catalog size and digest. */
+async function matches(body, artifact) {
+  if (!body) return false
+  const isBlob = body instanceof Blob
+  if ((isBlob ? body.size : body.byteLength) !== artifact.bytes) return false
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", isBlob ? await body.arrayBuffer() : body))
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("") === artifact.sha256
 }
 
@@ -45,22 +48,32 @@ export async function installedModel(model, directory) {
   return true
 }
 
-/** Reads a body chunk by chunk so the page can show progress; falls back to one blob. */
-async function receive(response, onChunk) {
+/**
+ * Reads a body chunk by chunk so the page can show progress, straight into one buffer of the
+ * catalog size: the same bytes are hashed and written, with no Blob copy to read back. A body
+ * longer than the catalog size returns null, which fails the checksum.
+ */
+async function receive(response, bytes, onChunk) {
   if (!response.body?.getReader) {
-    const blob = await response.blob()
-    onChunk(blob.size)
-    return blob
+    const body = new Uint8Array(await response.arrayBuffer())
+    onChunk(body.byteLength)
+    return body
   }
   const reader = response.body.getReader()
-  const parts = []
+  const buffer = new Uint8Array(Number.isSafeInteger(bytes) && bytes > 0 ? bytes : 0)
+  let length = 0
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
-    parts.push(value)
     onChunk(value.byteLength)
+    if (length + value.byteLength > buffer.length) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    buffer.set(value, length)
+    length += value.byteLength
   }
-  return new Blob(parts)
+  return length === buffer.length ? buffer : buffer.subarray(0, length)
 }
 
 export async function installArtifacts(model, directory, download = fetch, { onProgress, now = () => performance.now() } = {}) {
@@ -78,9 +91,9 @@ export async function installArtifacts(model, directory, download = fetch, { onP
     for (const artifact of artifacts) {
       const response = await download(artifact.url)
       if (!response.ok) throw new Error("Model download failed: HTTP " + response.status)
-      const blob = await receive(response, size => { loaded += size; onProgress?.(meter.record(loaded, now())) })
-      if (!await matches(blob, artifact)) throw new Error("Model checksum validation failed: " + artifact.name)
-      await write(directory, stage(artifact.name), blob)
+      const body = await receive(response, artifact.bytes, size => { loaded += size; onProgress?.(meter.record(loaded, now())) })
+      if (!await matches(body, artifact)) throw new Error("Model checksum validation failed: " + artifact.name)
+      await write(directory, stage(artifact.name), body)
       const old = await read(directory, artifact.name)
       if (old) {
         await write(directory, backup(artifact.name), old)

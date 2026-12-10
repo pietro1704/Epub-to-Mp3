@@ -4,6 +4,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { installArtifacts, installedModel } from "../app/javascript/runtime/model_installation.js"
+import { browserArtifacts } from "../app/javascript/runtime/tts_catalog.js"
 import { MemoryJobStore } from "../app/javascript/runtime/job_store.js"
 import { JobRepository } from "../app/javascript/runtime/job_repository.js"
 import { JobExecution } from "../app/javascript/runtime/job_execution.js"
@@ -80,7 +81,7 @@ test("installing a model reads each artifact back once, only for the final verif
   const reads = await blobReads(() => installArtifacts(model, directory, async (url) => chunked(content.get(url))))
   assert.equal(reads, model.artifacts.length, `read ${reads} Blob copies installing ${model.artifacts.length} artifacts`)
   assert.equal(await installedModel(model, directory), true)
-  for (const artifact of model.artifacts) {
+  for (const artifact of browserArtifacts(model)) {
     assert.deepEqual(new Uint8Array(await directory.files.get(artifact.name).arrayBuffer()), content.get(artifact.url))
   }
 })

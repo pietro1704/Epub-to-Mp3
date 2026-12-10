@@ -39,7 +39,9 @@ async function handle(/** @type {any} */ data, /** @type {() => boolean} */ isCa
     const mp3 = converter.encode_pcm_f32_mp3(audio.samples, audio.sampleRate)
     if (!(mp3 instanceof Uint8Array)) throw new Error("The embedded converter returned invalid MP3")
     if (isCancelled()) return
-    const encoded = mp3.slice().buffer
+    // wasm-bindgen already copied the Vec<u8> out of wasm memory: transfer that buffer as is.
+    const owned = mp3.buffer instanceof ArrayBuffer && mp3.byteOffset === 0 && mp3.byteLength === mp3.buffer.byteLength
+    const encoded = owned ? mp3.buffer : mp3.slice().buffer
     const marks = sentenceMarks(audio.marksRequest)
     port.postMessage({
       version: 2, requestId: data.requestId, modelId: data.modelId, format: "mp3", audio: encoded, marks,
