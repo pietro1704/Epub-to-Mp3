@@ -139,6 +139,11 @@ class _DesktopFakeConverter extends UnavailableEmbeddedConverter {
 
 class _ThreeChapterConverter extends _DesktopFakeConverter {
   final List<int> converted = [];
+  int inFlight = 0;
+
+  /// Time a chapter takes to write its audio, so a conversion is still running
+  /// when the test ends (the real engine is never instantaneous either).
+  static const _writeDelay = Duration(milliseconds: 300);
 
   @override
   Future<EbookFulltext> parse({required String inputPath, String jobId = ''}) async =>
@@ -157,14 +162,20 @@ class _ThreeChapterConverter extends _DesktopFakeConverter {
     required String outputPath,
     required int chapterIndex,
     String? optionsJson,
-  }) {
+  }) async {
     converted.add(chapterIndex);
-    return super.convertChapter(
-      inputPath: inputPath,
-      outputPath: outputPath,
-      chapterIndex: chapterIndex,
-      optionsJson: optionsJson,
-    );
+    inFlight++;
+    try {
+      await Future<void>.delayed(_writeDelay);
+      return await super.convertChapter(
+        inputPath: inputPath,
+        outputPath: outputPath,
+        chapterIndex: chapterIndex,
+        optionsJson: optionsJson,
+      );
+    } finally {
+      inFlight--;
+    }
   }
 }
 
@@ -289,6 +300,9 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
       await t.runAsync(() async {
         await directory.delete(recursive: true);
+        // Nothing may write into the removed directory afterwards.
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        expect(directory.existsSync(), isFalse, reason: 'a conversion outlived the test');
       });
     }
   });
