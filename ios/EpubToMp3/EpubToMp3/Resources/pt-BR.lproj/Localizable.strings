@@ -279,6 +279,14 @@
 "convert.chapters" = "Capítulos";
 "convert.chapterRangeOptional" = "Intervalo de capítulos (ex.: 3-7) — opcional";
 "convert.chapterRangeHelp" = "Deixe vazio para converter o livro inteiro.";
+"convert.chapters.selection" = "Capítulos a converter";
+"convert.chapters.all" = "Todos os capítulos";
+"convert.chapters.range" = "Intervalo";
+"convert.chapters.from" = "De";
+"convert.chapters.to" = "Até";
+"convert.chapters.fromHint" = "Escolha o primeiro capítulo do intervalo.";
+"convert.chapters.toHint" = "Escolha o último capítulo do intervalo.";
+"convert.chapters.pickBookHint" = "Escolha um livro primeiro para selecionar capítulos da lista dele.";
 "convert.error.invalidChapterRange" = "Informe um índice de capítulo não negativo ou um intervalo inclusivo (ex.: 3-7). Deixe vazio para o livro inteiro.";
 "convert.flags" = "Opções";
 "convert.clearCache" = "Limpar cache antes da execução";

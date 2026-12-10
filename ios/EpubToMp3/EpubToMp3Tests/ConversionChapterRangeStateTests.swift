@@ -12,7 +12,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
                                                          title: $0.element.1, level: $0.element.2) }
     }
 
-    private func state(text: String = "") -> ConversionChapterRangeState {
+    private func makeState(text: String = "") -> ConversionChapterRangeState {
         var state = ConversionChapterRangeState()
         state.setOptions(book(), matching: text)
         return state
@@ -23,17 +23,17 @@ final class ConversionChapterRangeStateTests: XCTestCase {
         XCTAssertFalse(empty.isAvailable)
         empty.select(from: 1)
         XCTAssertEqual(empty.text, "")
-        XCTAssertTrue(state().isAvailable)
+        XCTAssertTrue(makeState().isAvailable)
     }
 
     func testAllChaptersIsTheEmptyFieldAndTheDefault() {
-        let state = state()
+        let state = makeState()
         XCTAssertEqual(state.mode, .all)
         XCTAssertEqual(state.text, "")
     }
 
     func testChoosingRangeStartsWithTheWholeBookAndFillsTheField() {
-        var state = state()
+        var state = makeState()
         state.selectRange()
         XCTAssertEqual(state.mode, .range)
         XCTAssertEqual(state.text, "0-4")
@@ -42,7 +42,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testPickingFromAndToWritesTheFieldText() {
-        var state = state()
+        var state = makeState()
         state.selectRange()
         state.select(from: 1)
         state.select(to: 3)
@@ -52,7 +52,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testToNeverFallsBeforeFrom() {
-        var state = state()
+        var state = makeState()
         state.selectRange()
         state.select(from: 2)
         state.select(to: 4)
@@ -71,7 +71,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testPositionsOutsideTheBookAreRefused() {
-        var state = state()
+        var state = makeState()
         state.selectRange()
         state.select(from: 9)
         state.select(to: -1)
@@ -79,7 +79,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testTypingAValidRangeUpdatesThePickers() {
-        var state = state()
+        var state = makeState()
         state.apply(text: " 1 - 3 ")
         XCTAssertEqual(state.mode, .range)
         XCTAssertEqual(state.from, 1)
@@ -92,7 +92,7 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testTypingAnInvalidOrOutOfBookRangeLeavesThePickersAlone() {
-        var state = state()
+        var state = makeState()
         state.apply(text: "1-3")
         for typed in ["3-1", "1-", "x", "2-9", "9", "-1"] {
             state.apply(text: typed)
@@ -102,10 +102,10 @@ final class ConversionChapterRangeStateTests: XCTestCase {
     }
 
     func testOptionsLoadedAfterTheFieldWasFilledAdoptItsRange() {
-        let state = state(text: "2-3")
+        let state = makeState(text: "2-3")
         XCTAssertEqual(state.mode, .range)
         XCTAssertEqual([state.from, state.to], [2, 3])
-        XCTAssertEqual(self.state(text: "7-9").mode, .all, "a range outside the new book is not shown")
+        XCTAssertEqual(self.makeState(text: "7-9").mode, .all, "a range outside the new book is not shown")
     }
 
     func testMetadataChaptersBecomeNumberedOptionsInSourceOrder() throws {

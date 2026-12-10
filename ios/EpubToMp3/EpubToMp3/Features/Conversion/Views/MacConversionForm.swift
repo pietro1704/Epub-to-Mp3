@@ -12,6 +12,12 @@ final class MacConversionForm: NSView {
     let voice = NSTextField()
     let language = NSTextField()
     let chapters = NSTextField()
+    let chapterScope = NSPopUpButton()
+    let chapterFrom = NSPopUpButton()
+    let chapterTo = NSPopUpButton()
+    private var chapterRangeRows: NSView?
+    private var fromMenuKey = -1
+    private var toMenuKey = [-1, -1]
     let silenceTrim = NSPopUpButton()
     let clearCache = NSButton(checkboxWithTitle: L10n.string("convert.clearCache"), target: nil, action: nil)
     let forceReprocess = NSButton(checkboxWithTitle: L10n.string("convert.forceReprocess"), target: nil, action: nil)
@@ -71,6 +77,23 @@ final class MacConversionForm: NSView {
         configure(language, key: "convert.languageOptional", identifier: "convert.language")
         configure(chapters, key: "convert.chapterRangeOptional", identifier: "convert.chapters")
         chapters.placeholderString = L10n.string("convert.chapterRangeHelp")
+        chapterScope.addItems(withTitles: [L10n.string("convert.chapters.all"), L10n.string("convert.chapters.range")])
+        for (popUp, key, identifier) in [(chapterScope, "convert.chapters.selection", "convert.chapters.scope"),
+                                         (chapterFrom, "convert.chapters.from", "convert.chapters.from"),
+                                         (chapterTo, "convert.chapters.to", "convert.chapters.to")] {
+            popUp.setAccessibilityLabel(L10n.string(key))
+            popUp.setAccessibilityIdentifier(identifier)
+        }
+        chapterFrom.setAccessibilityHelp(L10n.string("convert.chapters.fromHint"))
+        chapterTo.setAccessibilityHelp(L10n.string("convert.chapters.toHint"))
+        chapterScope.isEnabled = false
+        let rangeRows = NSStackView(views: [field(L10n.string("convert.chapters.from"), chapterFrom),
+                                            field(L10n.string("convert.chapters.to"), chapterTo)])
+        rangeRows.orientation = .vertical
+        rangeRows.alignment = .leading
+        rangeRows.spacing = 12
+        rangeRows.isHidden = true
+        chapterRangeRows = rangeRows
         silenceTrim.addItems(withTitles: SilenceTrim.allCases.map(\.title))
         silenceTrim.setAccessibilityIdentifier("convert.silenceTrim")
         silenceTrim.setAccessibilityLabel(L10n.string("silenceTrim.title"))
@@ -92,6 +115,7 @@ final class MacConversionForm: NSView {
             field(L10n.string("settings.audioEngineChoice"), engine), secondary,
             field(L10n.string("convert.voiceOptional"), voice),
             field(L10n.string("convert.languageOptional"), language),
+            field(L10n.string("convert.chapters.selection"), chapterScope), rangeRows,
             field(L10n.string("convert.chapterRangeOptional"), chapters),
             field(L10n.string("silenceTrim.title"), silenceTrim), silenceTrimDescription,
             clearCache, forceReprocess, actions, status, failure, result,
@@ -112,6 +136,41 @@ final class MacConversionForm: NSView {
     var editableControls: [NSControl] {
         [pickFile, pronunciation, engine, secondary, voice, language, chapters, silenceTrim,
          clearCache, forceReprocess]
+    }
+
+    /// Shows the print-dialog style chapter choice: All or Range, with From and To once a range is chosen.
+    /// The pull-downs are rebuilt only when the book or the From bound changed.
+    func showChapterRange(_ state: ConversionChapterRangeState, enabled: Bool) {
+        chapterScope.isEnabled = enabled && state.isAvailable
+        chapterScope.selectItem(at: state.mode == .range && state.isAvailable ? 1 : 0)
+        let showsRange = state.mode == .range && state.isAvailable
+        chapterRangeRows?.isHidden = !showsRange
+        guard showsRange else {
+            if !state.isAvailable { fromMenuKey = -1; toMenuKey = [-1, -1] }
+            return
+        }
+        if fromMenuKey != state.options.count {
+            fillChapterMenu(chapterFrom, with: state.options)
+            fromMenuKey = state.options.count
+        }
+        let toKey = [state.options.count, state.from]
+        if toMenuKey != toKey {
+            fillChapterMenu(chapterTo, with: state.toOptions)
+            toMenuKey = toKey
+        }
+        chapterFrom.selectItem(withTag: state.from)
+        chapterTo.selectItem(withTag: state.to)
+        chapterFrom.isEnabled = enabled
+        chapterTo.isEnabled = enabled
+    }
+
+    private func fillChapterMenu(_ popUp: NSPopUpButton, with options: [ConversionChapterOption]) {
+        popUp.removeAllItems()
+        for option in options {
+            popUp.addItem(withTitle: option.menuTitle)
+            popUp.lastItem?.tag = option.position
+            popUp.lastItem?.indentationLevel = option.indentation
+        }
     }
 
     private func configure(_ button: NSButton, key: String, identifier: String) {

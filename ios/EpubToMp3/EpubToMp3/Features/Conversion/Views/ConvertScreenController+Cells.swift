@@ -83,18 +83,107 @@ extension ConvertScreenController {
         return cell
     }
 
-    func chaptersCell() -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "TextField", for: IndexPath(row: 0, section: 0)) as! IOSInlineTextFieldCell
-        cell.configure(
-            title: L10n.string("convert.chapterRangeOptional"),
-            value: viewModel.chapters,
-            placeholder: L10n.string("convert.chapterRangeHelp"),
-            keyboardType: .numbersAndPunctuation,
-            autocapitalization: .none
-        )
-        cell.onTextChanged = { [weak self] text in self?.viewModel.chapters = text }
+    /// The chapter section: the All/Range choice, From and To while a range is chosen, then the text field.
+    enum ChapterRow { case scope, from, to, text }
+
+    var chapterRows: [ChapterRow] {
+        viewModel.chapterRange.mode == .range && viewModel.chapterRange.isAvailable
+            ? [.scope, .from, .to, .text] : [.scope, .text]
+    }
+
+    func chaptersCell(for indexPath: IndexPath) -> UITableViewCell {
+        let rows = chapterRows
+        guard rows.indices.contains(indexPath.row) else { return UITableViewCell() }
+        switch rows[indexPath.row] {
+        case .scope: return chapterPickerCell(.scope, at: indexPath)
+        case .from: return chapterPickerCell(.from, at: indexPath)
+        case .to: return chapterPickerCell(.to, at: indexPath)
+        case .text:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "TextField", for: indexPath) as! IOSInlineTextFieldCell
+            cell.configure(
+                title: L10n.string("convert.chapterRangeOptional"),
+                value: viewModel.chapters,
+                placeholder: L10n.string("convert.chapterRangeHelp"),
+                keyboardType: .numbersAndPunctuation,
+                autocapitalization: .none
+            )
+            cell.onTextChanged = { [weak self] text in self?.viewModel.chapters = text }
+            return cell
+        }
+    }
+
+    private func chapterPickerCell(_ row: ChapterRow, at indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "MenuPicker", for: indexPath) as! IOSMenuPickerCell
+        configureChapterPicker(cell, row: row)
         return cell
     }
+
+    func configureChapterPicker(_ cell: IOSMenuPickerCell, row: ChapterRow) {
+        let state = viewModel.chapterRange
+        switch row {
+        case .scope:
+            let selection = L10n.string(state.mode == .range ? "convert.chapters.range" : "convert.chapters.all")
+            cell.configure(
+                title: L10n.string("convert.chapters.selection"), selection: selection,
+                choices: [
+                    .init(title: L10n.string("convert.chapters.all"), isSelected: state.mode == .all) { [weak self] in
+                        self?.viewModel.chooseAllChapters(); self?.refreshChapterText()
+                    },
+                    .init(title: L10n.string("convert.chapters.range"), isSelected: state.mode == .range) { [weak self] in
+                        self?.viewModel.chooseChapterRange(); self?.refreshChapterText()
+                    },
+                ],
+                isEnabled: state.isAvailable,
+                hint: state.isAvailable ? nil : L10n.string("convert.chapters.pickBookHint"),
+                accessibilityIdentifier: "convert.chapters.scope")
+        case .from, .to:
+            let isFrom = row == .from
+            let current = state.options.indices.contains(isFrom ? state.from : state.to)
+                ? state.options[isFrom ? state.from : state.to] : nil
+            let offered = isFrom ? state.options : state.toOptions
+            cell.configure(
+                title: L10n.string(isFrom ? "convert.chapters.from" : "convert.chapters.to"),
+                selection: current?.menuTitle ?? "",
+                choices: offered.map { option in
+                    .init(title: option.displayTitle,
+                          isSelected: option.position == (isFrom ? state.from : state.to)) { [weak self] in
+                        if isFrom { self?.viewModel.chooseChapter(from: option.position) }
+                        else { self?.viewModel.chooseChapter(to: option.position) }
+                        self?.refreshChapterText()
+                    }
+                },
+                isEnabled: true,
+                hint: L10n.string(isFrom ? "convert.chapters.fromHint" : "convert.chapters.toHint"),
+                accessibilityIdentifier: isFrom ? "convert.chapters.from" : "convert.chapters.to")
+        case .text:
+            break
+        }
+    }
+
+    /// Brings the section in line with the view model: From and To appear with a range and the
+    /// pickers show the current bounds. The text field is left alone unless a picker changed it,
+    /// so typing keeps its caret; when From and To appear while typing, the field keeps focus.
+    func syncChapterRows(includingText: Bool) {
+        guard isViewLoaded else { return }
+        let section = Section.chapters.rawValue
+        let rows = chapterRows
+        let textPath = IndexPath(row: rows.count - 1, section: section)
+        if tableView.numberOfRows(inSection: section) != rows.count {
+            let wasTyping = (tableView.cellForRow(at: IndexPath(row: tableView.numberOfRows(inSection: section) - 1,
+                                                                section: section)) as? IOSInlineTextFieldCell)?
+                .textField.isFirstResponder ?? false
+            tableView.reloadSections(IndexSet(integer: section), with: .none)
+            if wasTyping { (tableView.cellForRow(at: textPath) as? IOSInlineTextFieldCell)?.textField.becomeFirstResponder() }
+            return
+        }
+        for (row, kind) in rows.enumerated() where kind != .text {
+            let path = IndexPath(row: row, section: section)
+            if let cell = tableView.cellForRow(at: path) as? IOSMenuPickerCell { configureChapterPicker(cell, row: kind) }
+        }
+        if includingText { tableView.reconfigureRows(at: [textPath]) }
+    }
+
+    private func refreshChapterText() { syncChapterRows(includingText: true) }
 
     /// Clear cache, force reprocess, then the silence-trim picker. Synthesis speed has no switch:
     /// Rust always runs at full performance.

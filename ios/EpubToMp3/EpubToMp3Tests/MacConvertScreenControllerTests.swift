@@ -82,6 +82,36 @@ final class MacConvertScreenControllerTests: XCTestCase {
         XCTAssertEqual(MacSidebarPresentation.Destination.convert.title, L10n.string("convert.title"))
     }
 
+    func testChapterPickersFillTheChapterFieldAndTypingMovesThem() async throws {
+        let fixture = try fixture()
+        let model = ConvertViewModel(session: ManualConversionSession(executor: { _, jobID, _, _, _, _, _ in
+            self.result(jobID: jobID, directory: fixture.directory)
+        }))
+        model.chapterOptionsLoader = { _ in
+            (0..<4).map { ConversionChapterOption(position: $0, number: "\($0 + 1)", title: "Chapter \($0 + 1)", level: 0) }
+        }
+        let controller = MacConvertScreenController(settings: fixture.settings, library: fixture.library, viewModel: model)
+        _ = controller.view
+        XCTAssertFalse(controller.form.chapterScope.isEnabled, "no book yet")
+        await controller.selectLibraryBook(fixture.book.id, startImmediately: false)
+        await model.reloadChapterOptions()?.value
+        XCTAssertTrue(controller.form.chapterScope.isEnabled)
+        func send(_ popUp: NSPopUpButton, tag: Int) {
+            popUp.selectItem(withTag: tag)
+            XCTAssertTrue(NSApp.sendAction(popUp.action!, to: popUp.target, from: popUp))
+        }
+        controller.form.chapterScope.selectItem(at: 1)
+        XCTAssertTrue(NSApp.sendAction(controller.form.chapterScope.action!, to: controller.form.chapterScope.target,
+                                       from: controller.form.chapterScope))
+        send(controller.form.chapterFrom, tag: 1)
+        send(controller.form.chapterTo, tag: 2)
+        XCTAssertEqual(controller.form.chapters.stringValue, "1-2")
+        controller.form.chapters.stringValue = "0-3"
+        controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.form.chapters))
+        XCTAssertEqual(controller.form.chapterFrom.selectedItem?.tag, 0)
+        XCTAssertEqual(controller.form.chapterTo.selectedItem?.tag, 3)
+    }
+
     func testOpeningALibraryBookShowsItWithoutStartingAndWaitsBehindARunningConversion() async throws {
         let fixture = try fixture()
         var calls = 0
