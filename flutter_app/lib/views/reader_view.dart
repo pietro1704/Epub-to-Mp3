@@ -24,7 +24,6 @@ import 'reader_typography.dart';
 import 'reader_chapter_content.dart';
 
 export 'reader_typography.dart';
-export 'chapter_advance_model.dart';
 
 part 'reader_paginated_layout.dart';
 part 'reader_listening_anchor.dart';

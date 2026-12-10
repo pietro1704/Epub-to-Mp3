@@ -10,9 +10,8 @@ final class ReaderPlaybackSeek {
         case pending(PendingPlaybackSeek.ChapterRequest, waitingForFirstAudio: Bool)
         case chapter(Int, Anchor)
     }
-    /// Per-chapter sentence-id → audio-ms timing maps. Populated by the
-    /// `SentenceSyncEngine` host when the native reader loads a
-    /// chapter. Lookup is cheap and only used by `startFromReaderPage`
+    /// Per-chapter sentence-id → audio-ms timing maps, injected through
+    /// `AudioPlayer.setSentenceTiming`. Lookup is cheap and only used by `startFromReaderPage`
     /// when a precise sentence-anchored seek is preferred over the
     /// char-uniform ratio approximation. Capped at the most-recent ~8
     /// chapters to keep memory bounded.
