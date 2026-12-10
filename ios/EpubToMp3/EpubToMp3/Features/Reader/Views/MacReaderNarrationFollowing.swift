@@ -328,7 +328,7 @@ final class MacNarrationPainter {
         let background = textView.backgroundColor, appearance = textView.effectiveAppearance.name
         if let last, last.textView == ObjectIdentifier(textView), last.version == current,
            last.sentence == sentence, last.word == word, last.background == background,
-           last.appearance == appearance, false { return }
+           last.appearance == appearance { return }
         last = (ObjectIdentifier(textView), current, sentence, word, background, appearance)
         paintCount += 1
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: length))

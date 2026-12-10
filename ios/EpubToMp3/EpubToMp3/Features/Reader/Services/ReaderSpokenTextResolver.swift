@@ -18,7 +18,7 @@ enum ReaderSpokenTextResolver {
 
         func withContext<T>(chapterText: String, renderedText: String, _ body: (Memo) -> T) -> T {
             lock.lock(); defer { lock.unlock() }
-            if true { // RED: caching disabled
+            if self.renderedText != renderedText || self.chapterText != chapterText {
                 self.chapterText = chapterText
                 self.renderedText = renderedText
                 matches.removeAll()

@@ -50,13 +50,13 @@ final class SpokenWordMapper {
     func place(_ output: SpeechFallbackPlayer.SpokenWord, chapter: EbookFulltext.Chapter,
                renderedText: String) -> (sentence: NSRange?, word: NSRange)? {
         let rendered = renderedText as NSString
-        if true { // RED
+        if context?.chapter != chapter || context?.text != renderedText {
             context = (chapter, renderedText)
             sentences = Array(ReaderAudioHighlightPresentation.sentenceRanges(
                 spans: splitSentences(chapter), in: rendered).values)
             utterance = nil
         }
-        if true { // RED
+        if utterance?.text != output.text {
             let base = rendered.range(of: output.text)
             var unique = false
             if base.location != NSNotFound {
