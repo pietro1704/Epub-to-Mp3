@@ -16,7 +16,7 @@ extension ConvertScreenController {
         queue.add(
             title: queueTitle(for: file),
             source: file.path,
-            payload: ["chapters": viewModel.chapters, "bookID": currentBookID ?? ""]
+            payload: viewModel.queuedChapterSelection.merging(["bookID": currentBookID ?? ""]) { _, bookID in bookID }
         )
         return true
     }
@@ -55,10 +55,9 @@ extension ConvertScreenController {
         viewModel.recoverySelection = nil
         viewModel.recoveryLanguage = nil
         viewModel.selectedFile = URL(fileURLWithPath: entry.source)
-        viewModel.chapters = entry.payload?["chapters"] ?? ""
         currentBookID = entry.payload?["bookID"].flatMap { $0.isEmpty ? nil : $0 }
         queue.start(id)
-        run(entryID: id)
+        run(entryID: id, payload: entry.payload)
     }
 
     func submit() {
@@ -68,15 +67,23 @@ extension ConvertScreenController {
         reloadData()
     }
 
-    func run(entryID: String) {
+    func run(entryID: String, payload: [String: String]?) {
         view.endEditing(true)
         Task { [weak self] in
             guard let self else { return }
             let converted = self.viewModel.selectedFile
             let bookID = self.currentBookID
-            await self.viewModel.submit(
-                player: self.player
-            )
+            do {
+                let chapters = try await self.viewModel.queuedChapterText(payload)
+                if self.viewModel.selectedFile == converted {
+                    self.viewModel.chapters = chapters
+                    await self.viewModel.submit(player: self.player)
+                } else {
+                    self.viewModel.session.reportValidationFailure(L10n.string("library.error.changedWhileOpening"))
+                }
+            } catch {
+                self.viewModel.session.reportValidationFailure(L10n.string("convert.error.invalidChapterRange"))
+            }
             self.finishQueueEntry(entryID)
             self.queueEntryID = nil
             if let jobId = self.viewModel.submittedJobId, let bookID {

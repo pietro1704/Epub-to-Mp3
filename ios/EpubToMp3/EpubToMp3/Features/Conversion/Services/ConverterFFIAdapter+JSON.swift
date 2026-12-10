@@ -60,6 +60,9 @@ extension ConverterFFIAdapter {
     /// Continuous-scroll window/position model, as the JSON of `converter_reader_scroll_plan_json_v1`.
     func readerScrollPlanJSON(request: Data) throws -> Data { try callJSON(readerScrollPlan, request: request) }
 
+    /// Parses and formats conversion ranges using the book's chapter numbers.
+    func chapterRangeJSON(request: Data) throws -> Data { try callJSON(chapterRange, request: request) }
+
     /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
     func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }
 

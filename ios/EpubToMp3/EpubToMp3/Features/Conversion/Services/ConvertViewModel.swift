@@ -94,9 +94,30 @@ final class ConvertViewModel {
         onChapterRangeChanged?()
     }
 
-    static func parseChapterSelection(_ input: String) throws -> (start: Int32, end: Int32) {
+    var queuedChapterSelection: [String: String] {
+        ["chapters": chapters, "chapterRangeFormat": "book-number"]
+    }
+
+    /// Old queue entries kept zero-based source positions in the same text field.
+    func queuedChapterText(_ payload: [String: String]?) async throws -> String {
+        let text = payload?["chapters"] ?? ""
+        guard payload?["chapterRangeFormat"] == nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return text }
+
+        let bounds = try ConversionChapterSelection.parse(text)
+        await chapterOptionsTask?.value
+        if chapterRange.isAvailable {
+            return try chapterRange.formattedRange(from: Int(bounds.start), to: Int(bounds.end))
+        }
+        let first = Int64(bounds.start) + 1
+        let last = Int64(bounds.end) + 1
+        return first == last ? "\(first)" : "\(first)-\(last)"
+    }
+
+    func parseChapterSelection(_ input: String) throws -> (start: Int32, end: Int32) {
         do {
-            return try ConversionChapterSelection.parse(input)
+            let bounds = try chapterRange.bounds(for: input)
+            return (bounds.start, bounds.end)
         } catch {
             throw EmbeddedConverterError.conversionFailed(L10n.string("convert.error.invalidChapterRange"))
         }
@@ -111,7 +132,11 @@ final class ConvertViewModel {
         _ = player // Manual conversion never owns or changes the playback session.
 
         do {
-            let chapterRange = try Self.parseChapterSelection(chapters)
+            if !chapters.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                await chapterOptionsTask?.value
+                guard !Task.isCancelled, selectedFile == file, !isSubmitting else { return }
+            }
+            let chapterRange = try parseChapterSelection(chapters)
 #if os(iOS)
             let accessing = file.startAccessingSecurityScopedResource()
             defer { if accessing { file.stopAccessingSecurityScopedResource() } }
