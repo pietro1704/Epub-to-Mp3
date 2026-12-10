@@ -16,8 +16,9 @@ final class ConvertViewModelRoutingTests: XCTestCase {
         model.chapters = "8-9"
         await model.submit()
         XCTAssertEqual(captured?.0, input)
-        XCTAssertEqual(captured?.1, 8)
-        XCTAssertEqual(captured?.2, 9)
+        // The converter receives zero-based positions for the 1-based input.
+        XCTAssertEqual(captured?.1, 7)
+        XCTAssertEqual(captured?.2, 8)
         XCTAssertNotNil(requestedJobID)
         XCTAssertEqual(model.submittedJobId, requestedJobID)
         XCTAssertNil(model.error)
