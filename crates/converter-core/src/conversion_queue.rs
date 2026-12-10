@@ -201,7 +201,7 @@ impl ConversionQueue {
                 .entries
                 .retain(|entry| entry.id != id || entry.state == QueueEntryState::Running),
             Event::Move { .. } | Event::Pause { .. } | Event::Resume { .. } => {}
-            Event::ClearFinished =>self.entries.retain(|entry| !entry.state.is_finished()),
+            Event::ClearFinished => self.entries.retain(|entry| !entry.state.is_finished()),
             Event::Recover => {
                 for entry in &mut self.entries {
                     if entry.state == QueueEntryState::Running {
@@ -504,16 +504,32 @@ mod tests {
         queue.apply(move_to("d", 1));
         assert_eq!(ids(&queue), ["a", "b", "d", "c"]);
         queue.apply(move_to("b", 99));
-        assert_eq!(ids(&queue), ["a", "d", "c", "b"], "a large position moves it last");
+        assert_eq!(
+            ids(&queue),
+            ["a", "d", "c", "b"],
+            "a large position moves it last"
+        );
         queue.apply(move_to("a", 3));
-        assert_eq!(ids(&queue), ["a", "d", "c", "b"], "the running one keeps its place");
+        assert_eq!(
+            ids(&queue),
+            ["a", "d", "c", "b"],
+            "the running one keeps its place"
+        );
         queue.apply(Complete {
             id: "a".into(),
             job_id: "j".into(),
         });
-        assert_eq!(queue.summary().next.as_deref(), Some("d"), "the next follows the new order");
+        assert_eq!(
+            queue.summary().next.as_deref(),
+            Some("d"),
+            "the next follows the new order"
+        );
         queue.apply(move_to("a", 0));
-        assert_eq!(ids(&queue), ["d", "c", "b", "a"], "the history keeps its place");
+        assert_eq!(
+            ids(&queue),
+            ["d", "c", "b", "a"],
+            "the history keeps its place"
+        );
     }
 
     #[test]
@@ -525,7 +541,11 @@ mod tests {
         assert_eq!(summary.next.as_deref(), Some("b"));
         assert_eq!((summary.queued, summary.paused), (2, 1));
         queue.apply(Start { id: "a".into() });
-        assert_eq!(queue.entries[0].state, QueueEntryState::Paused, "a paused one never starts");
+        assert_eq!(
+            queue.entries[0].state,
+            QueueEntryState::Paused,
+            "a paused one never starts"
+        );
         queue.apply(Resume { id: "a".into() });
         assert_eq!(queue.summary().next.as_deref(), Some("a"));
         assert_eq!(queue.summary().paused, 0);
@@ -541,7 +561,10 @@ mod tests {
         });
         queue.apply(Pause { id: "a".into() });
         let summary = queue.summary();
-        assert_eq!((summary.current, summary.next.as_deref()), (None, Some("b")));
+        assert_eq!(
+            (summary.current, summary.next.as_deref()),
+            (None, Some("b"))
+        );
         assert_eq!(summary.order, ["a", "b"]);
         // The stopped job reports late; none of it reaches the paused entry.
         queue.apply(Progress {
@@ -558,13 +581,24 @@ mod tests {
             job_id: "late".into(),
         });
         assert_eq!(queue.entries[0].state, QueueEntryState::Paused);
-        assert_eq!(queue.entries[0].progress, 0.4, "progress is kept, not advanced");
+        assert_eq!(
+            queue.entries[0].progress, 0.4,
+            "progress is kept, not advanced"
+        );
         assert_eq!(queue.entries[0].job_id, None);
         queue.apply(Start { id: "b".into() });
         queue.apply(Resume { id: "a".into() });
-        assert_eq!(queue.summary().next, None, "a resumed one waits for the running one");
+        assert_eq!(
+            queue.summary().next,
+            None,
+            "a resumed one waits for the running one"
+        );
         queue.apply(Recover);
-        assert_eq!(queue.entries[0].state, QueueEntryState::Queued, "a restart keeps the resumed one");
+        assert_eq!(
+            queue.entries[0].state,
+            QueueEntryState::Queued,
+            "a restart keeps the resumed one"
+        );
         assert_eq!(queue.summary().next.as_deref(), Some("a"));
     }
 
@@ -576,10 +610,15 @@ mod tests {
         assert_eq!(ids(&queue), ["c", "a", "b"]);
         assert_eq!(queue.summary().next.as_deref(), Some("a"));
         queue.apply(Resume { id: "b".into() });
-        assert_eq!(queue.entries.iter().find(|e| e.id == "b").unwrap().state, QueueEntryState::Queued);
+        assert_eq!(
+            queue.entries.iter().find(|e| e.id == "b").unwrap().state,
+            QueueEntryState::Queued
+        );
         queue.apply(Remove { id: "c".into() });
         assert_eq!(ids(&queue), ["a", "b"]);
-        queue.apply(Pause { id: "missing".into() });
+        queue.apply(Pause {
+            id: "missing".into(),
+        });
         queue.apply(move_to("missing", 0));
         assert_eq!(ids(&queue), ["a", "b"]);
     }
@@ -595,7 +634,13 @@ mod tests {
         queue.apply(Pause { id: "a".into() });
         queue.apply(Resume { id: "a".into() });
         queue.apply(move_to("a", 0));
-        assert_eq!(states(&queue), [("a", QueueEntryState::Failed), ("b", QueueEntryState::Queued)]);
+        assert_eq!(
+            states(&queue),
+            [
+                ("a", QueueEntryState::Failed),
+                ("b", QueueEntryState::Queued)
+            ]
+        );
         assert_eq!(ids(&queue), ["b", "a"]);
     }
 
