@@ -205,18 +205,21 @@ class CiRuntimeScopeTest < Minitest::Test
     refute status.success?
   end
 
-  def gate(scopes, results = {}, integrated = false)
+  def gate(scopes, results = {}, integrated = false, ios_simulator_enabled = true)
     needs = { 'changes' => { 'result' => 'success', 'outputs' => scopes },
       'production-packaging-guard' => { 'result' => 'success' } }
     { 'rust' => 'rust', 'flutter' => 'flutter', 'android-jvm' => 'android',
       'apple-app' => 'apple', 'ios-simulator' => 'apple', 'rails-web' => 'rails', 'jni-contracts' => 'rust', 'rails-browser' => 'rails',
       'rust-audit' => 'lockfile' }.each do |job, name|
-      selected = scopes[name] == 'true' && !(%w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) && integrated == true)
+      skip_integrated = %w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) ||
+        (job == 'ios-simulator' && ios_simulator_enabled == false)
+      selected = scopes[name] == 'true' && !(skip_integrated && integrated == true)
       needs[job] = { 'result' => selected ? 'success' : 'skipped' }
     end
     results.each { |job, result| needs.fetch(job)['result'] = result }
     script = @workflow.fetch('jobs').fetch('pr-gate').fetch('steps').first.fetch('run')
-    Open3.capture3({ 'NEEDS_JSON' => JSON.generate(needs), 'INTEGRATED_VALIDATION' => integrated.to_s }, RbConfig.ruby, '-e', script).last
+    Open3.capture3({ 'NEEDS_JSON' => JSON.generate(needs), 'INTEGRATED_VALIDATION' => integrated.to_s,
+      'IOS_SIMULATOR_ENABLED' => ios_simulator_enabled.to_s }, RbConfig.ruby, '-e', script).last
   end
 
   def test_native_app_gate_rejects_failures_and_integrated_validation_avoids_duplicate_app_runs
@@ -224,8 +227,11 @@ class CiRuntimeScopeTest < Minitest::Test
     assert gate(scopes).success?
     %w[failure cancelled skipped].each { |result| refute gate(scopes, 'apple-app' => result).success? }
     %w[failure cancelled skipped].each { |result| refute gate(scopes, 'ios-simulator' => result).success? }
-    refute gate(scopes, { 'ios-simulator' => 'skipped' }, true).success?
-    assert gate(scopes, {}, true).success?
+    refute gate(scopes, { 'ios-simulator' => 'skipped' }, false, false).success?, 'PR gate never skips ios-simulator'
+    refute gate(scopes, { 'ios-simulator' => 'skipped' }, true, true).success?
+    assert gate(scopes, {}, true, true).success?
+    assert gate(scopes, {}, true, false).success?, 'post-merge may skip ios-simulator when scope marks it validated'
+    refute gate(scopes, { 'ios-simulator' => 'success' }, true, false).success?
     refute gate(scopes, { 'apple-app' => 'success' }, true).success?
     refute gate(scopes, {}, 'unknown').success?
   end
@@ -287,7 +293,7 @@ def test_reusable_jobs_cannot_share_the_callers_concurrency_group
   end
   # Post-merge runs the browser conversion as its own job and passes browser_runtime: false.
   assert_equal "${{ inputs.macos_only != true && inputs.browser_runtime != false && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}", jobs.fetch('rails-browser-runtime').fetch('if')
-  refute jobs.fetch('macos-preferences').key?('if')
+  assert_equal 'inputs.macos_preferences != false', jobs.fetch('macos-preferences').fetch('if')
   group = faber.fetch('concurrency').fetch('group')
   assert_includes group, "github.event_name == 'workflow_dispatch'"
   assert_includes group, 'inputs.intel_only == true'
