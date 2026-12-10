@@ -55,11 +55,25 @@ fi
 # An incremental build must not rewrite an embedded dylib that is already the
 # artifact and still validly signed: the app bundle's seal covers it, and a
 # rewrite after the app was signed ("a sealed resource is missing or invalid")
-# fails the install. Replace it only when the bytes differ.
-if [[ -f "$embedded" ]] && cmp -s "$artifact" "$embedded" && codesign --verify --strict "$embedded" 2>/dev/null; then
+# fails the install. Signing rewrites the embedded copy, so it never matches the
+# artifact byte for byte; compare against a record of what was embedded, kept
+# outside the bundle, and replace the dylib only when the artifact or the
+# signing identity changed.
+stamp_dir="${TARGET_TEMP_DIR:-}"
+stamp_source="$stamp_dir/converter_ffi_embedded.dylib"
+stamp_identity="$stamp_dir/converter_ffi_embedded.identity"
+if [[ -n "$stamp_dir" && -f "$embedded" && -f "$stamp_source" && -f "$stamp_identity" ]] \
+  && cmp -s "$artifact" "$stamp_source" \
+  && [[ "$(cat "$stamp_identity")" == "$identity" ]] \
+  && codesign --verify --strict "$embedded" 2>/dev/null; then
   echo "note: embedded converter-ffi dylib is current; left untouched"
   exit 0
 fi
 cp "$artifact" "$embedded"
 codesign --force --sign "$identity" "$embedded"
 codesign --verify --strict "$embedded"
+if [[ -n "$stamp_dir" ]]; then
+  mkdir -p "$stamp_dir"
+  cp "$artifact" "$stamp_source"
+  printf '%s' "$identity" > "$stamp_identity"
+fi
