@@ -5,6 +5,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/services/playback/chapter_duration_estimate.dart';
 import 'package:flutter_app/services/playback/playback_clock.dart';
 import 'package:flutter_app/services/reader/narration_pairing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,16 @@ Map<String, Object?> _playbackClock(Map<String, dynamic> input) => {
       clockSeconds(
         ((time as Map)['audioSeconds'] as num).toDouble(),
         (time['speed'] as num).toDouble(),
+      ),
+  ],
+};
+
+Map<String, Object?> _chapterWordCount(Map<String, dynamic> input) => {
+  'words': [
+    for (final entry in (input['texts'] as List).cast<Map>())
+      chapterWordCount(
+        entry['text'] as String,
+        textOffset: entry['textOffset'] as int? ?? 0,
       ),
   ],
 };
@@ -70,8 +81,9 @@ void main() {
     final cases = _runCases({
       'playbackClock': _playbackClock,
       'followPairing': _followPairing,
+      'chapterWordCount': _chapterWordCount,
     });
-    expect(cases, 2);
+    expect(cases, 3);
   });
 
   test(

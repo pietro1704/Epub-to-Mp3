@@ -43,7 +43,7 @@ struct PDFReadingAudioMap: Sendable {
     let skippedPages: Int
     /// Provisional chapter lengths for the playback timeline while narration is still streaming.
     var chapterEstimates: [Int: TimeInterval] {
-        chapters.enumerated().reduce(into: [:]) { $0[$1.offset] = ChapterPlaybackTimeline.estimate(text: $1.element.text) }
+        ChapterPlaybackTimeline.estimates(for: chapters.enumerated().map { (index: $0.offset, text: $0.element.text) })
     }
     var skippedPagesNotice: String? {
         guard skippedPages > 0 else { return nil }

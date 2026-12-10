@@ -40,18 +40,46 @@ struct ChapterPlaybackTimeline: Equatable {
         )
     }
 
-    private static func estimates(
+    /// Words of `text` from Unicode scalar `offset` on: runs of scalars without the Unicode
+    /// `White_Space` property, as `converter_core::chapter_duration::word_count` counts them
+    /// (pinned by the shared `chapterWordCount` contract case).
+    static func wordCount(_ text: String, fromScalarOffset offset: Int = 0) -> Int {
+        var words = 0
+        var inWord = false
+        var skipped = 0
+        for scalar in text.unicodeScalars {
+            if skipped < offset {
+                skipped += 1
+                continue
+            }
+            let value = scalar.value
+            let isWhitespace = value < 0x80 ? value == 0x20 || (0x09...0x0D).contains(value)
+                : scalar.properties.isWhitespace
+            if isWhitespace {
+                inWord = false
+            } else if !inWord {
+                inWord = true
+                words += 1
+            }
+        }
+        return words
+    }
+
+    /// One converter-core call for every entry. Only word counts cross the boundary: the
+    /// request stays a few bytes per chapter however long the book is.
+    static func estimates(
         for entries: [(index: Int, text: String)],
-        using call: EstimateJSON
+        using call: EstimateJSON = embeddedEstimate
     ) -> [Int: TimeInterval] {
         guard !entries.isEmpty else { return [:] }
         struct Entry: Encodable {
             let index: Int
-            let text: String
+            let words: Int
         }
         struct Request: Encodable { let chapters: [Entry] }
         struct Response: Decodable { let byIndex: [String: Double] }
-        guard let payload = try? JSONEncoder().encode(Request(chapters: entries.map { Entry(index: $0.index, text: $0.text) })),
+        let request = Request(chapters: entries.map { Entry(index: $0.index, words: wordCount($0.text)) })
+        guard let payload = try? JSONEncoder().encode(request),
               let reply = try? call(payload),
               let decoded = try? JSONDecoder().decode(Response.self, from: reply) else {
             return [:]

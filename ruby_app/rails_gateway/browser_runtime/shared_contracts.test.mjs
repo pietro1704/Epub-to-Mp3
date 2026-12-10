@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import test from "node:test"
 import { loadTestWasm, withoutWasm } from "./converter_wasm_for_tests.mjs"
+import { chapterWordCount } from "../app/javascript/runtime/chapter_duration.js"
 
 const contracts = new URL("../../../crates/converter-core/tests/contracts/", import.meta.url)
 
@@ -17,6 +18,9 @@ function operations(wasm) {
       rewinds: resumes.map((resume) => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(resume)))),
     }),
     chapterDurationEstimate: (input) => JSON.parse(wasm.chapter_duration_estimates_json_v1(JSON.stringify(input))),
+    chapterWordCount: ({ texts }) => ({
+      words: texts.map(({ text, textOffset }) => chapterWordCount(text, textOffset ?? 0)),
+    }),
     playbackClock: ({ times }) => ({
       seconds: times.map((time) => wasm.playback_clock_seconds_v1(time.audioSeconds, time.speed)),
     }),

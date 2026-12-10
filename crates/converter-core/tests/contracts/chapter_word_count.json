@@ -1,0 +1,60 @@
+{
+  "operation": "chapterWordCount",
+  "input": {
+    "texts": [
+      {
+        "text": ""
+      },
+      {
+        "text": " \t\n\r\u000b\f "
+      },
+      {
+        "text": "um dois tres"
+      },
+      {
+        "text": "olá mundo novo",
+        "textOffset": 4
+      },
+      {
+        "text": "olá mundo novo",
+        "textOffset": 2
+      },
+      {
+        "text": "olá mundo",
+        "textOffset": 99
+      },
+      {
+        "text": "a b c d e f g h i j　kl"
+      },
+      {
+        "text": "zero​width﻿joined᠎not⁠space"
+      },
+      {
+        "text": "line\r\nbreaks\n\nand  spaces  "
+      },
+      {
+        "text": "emoji 👋🏽 família ✨ fim",
+        "textOffset": 6
+      },
+      {
+        "text": "👋🏽 x",
+        "textOffset": 1
+      }
+    ]
+  },
+  "expected": {
+    "words": [
+      0,
+      0,
+      3,
+      2,
+      3,
+      0,
+      12,
+      1,
+      4,
+      4,
+      2
+    ]
+  }
+}

@@ -36,6 +36,22 @@ fn run(operation: &str, input: &Value) -> Value {
             .unwrap();
             serde_json::from_str(&output).unwrap()
         }
+        "chapterWordCount" => {
+            let words: Vec<usize> = input["texts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| {
+                    let text = entry["text"].as_str().unwrap();
+                    let offset = entry["textOffset"].as_u64().unwrap_or(0);
+                    converter_core::chapter_duration::word_count_from_offset(
+                        text,
+                        usize::try_from(offset).unwrap(),
+                    )
+                })
+                .collect();
+            json!({ "words": words })
+        }
         "playbackClock" => {
             let times = input["times"].as_array().unwrap().iter();
             let seconds: Vec<f64> = times
