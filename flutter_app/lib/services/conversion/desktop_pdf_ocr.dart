@@ -1,4 +1,15 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'converter_core_json.dart';
+import 'desktop_ffi_bindings.dart';
+import 'linux_page_ocr.dart';
+import 'pdf_ocr_preparer.dart';
+import 'windows_page_ocr.dart';
 
 typedef _PdfOcrPagesNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 typedef _PdfOcrSetNative = ffi.Pointer<Utf8> Function(
@@ -9,13 +20,13 @@ typedef _PdfOcrSetNative = ffi.Pointer<Utf8> Function(
 
 /// `{"pages": [n, ...]}`: the PDF pages a platform OCR must read; null when unusable.
 Future<String?> desktopPdfImagePagesJson(String path, {String? libraryPath}) {
-  final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+  final library = libraryPath ?? converterLibraryPath();
   return Isolate.run(() {
     final lib = ffi.DynamicLibrary.open(library);
     final pages = lib.lookupFunction<_PdfOcrPagesNative, _PdfOcrPagesNative>(
       'converter_pdf_image_pages_json_v1',
     );
-    final free = lib.lookupFunction<_StringNative, _StringDart>(
+    final free = lib.lookupFunction<FfiStringNative, FfiStringDart>(
       'converter_string_free',
     );
     final nativePath = path.toNativeUtf8();
@@ -68,11 +79,11 @@ Future<String?> _desktopPdfOcrWrite(
   String? text,
   String? libraryPath,
 ) {
-  final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+  final library = libraryPath ?? converterLibraryPath();
   return Isolate.run(() {
     final lib = ffi.DynamicLibrary.open(library);
     final set = lib.lookupFunction<_PdfOcrSetNative, _PdfOcrSetNative>(symbol);
-    final free = lib.lookupFunction<_StringNative, _StringDart>(
+    final free = lib.lookupFunction<FfiStringNative, FfiStringDart>(
       'converter_string_free',
     );
     final nativePath = path.toNativeUtf8();
@@ -92,4 +103,27 @@ Future<String?> _desktopPdfOcrWrite(
       if (nativeText != ffi.nullptr) malloc.free(nativeText);
     }
   });
+}
+
+/// The desktop scanned-PDF reader: Tesseract on Linux, Windows.Media.Ocr on Windows.
+PdfOcrPreparer desktopPdfOcrPreparer(String libraryPath) {
+  final windows = Platform.isWindows;
+  final linux = LinuxPageOcr();
+  final win = WindowsPageOcr();
+  return PdfOcrPreparer.withWords(
+    available: windows ? win.isAvailable : linux.isAvailable,
+    listPages: (path) async {
+      final raw = await desktopPdfImagePagesJson(
+        path,
+        libraryPath: libraryPath,
+      );
+      final pages = (jsonDecode(raw ?? '{}') as Map)['pages'] as List? ?? [];
+      return pages.cast<num>().map((page) => page.toInt()).toList();
+    },
+    read: windows ? win.recognizeWords : linux.recognizeWords,
+    storeText: (path, page, text) =>
+        desktopPdfOcrPageSet(path, page, text, libraryPath: libraryPath),
+    storeWords: (path, page, words) =>
+        desktopPdfOcrPageWordsSet(path, page, words, libraryPath: libraryPath),
+  );
 }

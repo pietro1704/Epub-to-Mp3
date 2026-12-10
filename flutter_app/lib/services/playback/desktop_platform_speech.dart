@@ -1,9 +1,12 @@
-part of '../conversion/desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+
+import '../conversion/desktop_ffi_bindings.dart';
+import '../conversion/embedded_converter.dart';
 
 /// Registers installed system speech inside the worker-owned session only.
-bool _installDesktopPlatformSpeech(
+bool installDesktopPlatformSpeech(
   ffi.DynamicLibrary library,
-  ffi.Pointer<_NativeSession> session,
+  ffi.Pointer<FfiNativeSession> session,
   Map<String, dynamic> options,
 ) {
   final preferences = options['tts_preferences'];
@@ -30,5 +33,5 @@ bool _installDesktopPlatformSpeech(
   return true;
 }
 
-typedef _PlatformTtsNative = ffi.Bool Function(ffi.Pointer<_NativeSession>);
-typedef _PlatformTtsDart = bool Function(ffi.Pointer<_NativeSession>);
+typedef _PlatformTtsNative = ffi.Bool Function(ffi.Pointer<FfiNativeSession>);
+typedef _PlatformTtsDart = bool Function(ffi.Pointer<FfiNativeSession>);

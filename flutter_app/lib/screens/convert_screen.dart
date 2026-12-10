@@ -9,19 +9,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../services/conversion/running_progress_log.dart';
 import '../services/storage/chapter_layout_switch.dart';
 import '../services/conversion/conversion_failure_message.dart';
-import '../services/audio_share.dart' show availableAudioPaths;
-import '../services/conversion/audio_export.dart';
-import '../services/conversion/local_conversion_record.dart';
 import '../services/conversion/manual_conversion_output.dart';
 import '../services/playback/platform_voice_notice.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/desktop_embedded_converter.dart';
 import 'library_screen.dart' show libraryStoreProvider;
 import 'active_voice_line.dart';
-import '../widgets/silence_trim_field.dart';
 
 import '../state/providers.dart';
 import '../state/conversion_queue.dart';
@@ -29,39 +24,17 @@ import '../l10n/app_localizations.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../models/tts_preferences.dart';
 
-part 'conversion_options_section.dart';
-part 'manual_conversion_progress.dart';
-part 'manual_conversion_actions.dart';
+import 'conversion_options_section.dart';
+import 'conversion_request.dart';
+import 'convert_queue_row.dart';
+import 'manual_conversion_actions.dart';
+import 'manual_conversion_inputs.dart';
+import 'manual_conversion_progress.dart';
 
-class ConversionRequest {
-  const ConversionRequest({
-    required this.filePath,
-    required this.engine,
-    required this.voice,
-    required this.language,
-    this.ttsPreferences = const TtsPreferences.appDefaults(),
-    this.chapterStart,
-    this.chapterEnd,
-    this.includeCover = true,
-    this.normalizeAudio = true,
-    this.clearCache = false,
-    this.forceReprocess = false,
-  });
-
-  final TtsPreferences ttsPreferences;
-  final String filePath;
-  final String engine;
-  final String voice;
-  final String? language;
-  final int? chapterStart;
-  final int? chapterEnd;
-  final bool includeCover;
-  final bool normalizeAudio;
-  final bool clearCache;
-  final bool forceReprocess;
-}
-
-typedef ConversionStarter = Future<String> Function(ConversionRequest request);
+export 'conversion_options_section.dart' show ConversionOptionsSection;
+export 'conversion_request.dart' show ConversionRequest, ConversionStarter;
+export 'manual_conversion_actions.dart' show ManualConversionActions;
+export 'manual_conversion_progress.dart' show ManualConversionProgress;
 
 class ConvertScreen extends ConsumerStatefulWidget {
   const ConvertScreen({
@@ -210,16 +183,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     final root = _activeNativeOutputPath;
     if (root == null) return;
     try {
-      var file = File('$root/conversion.log');
-      if (!file.existsSync()) {
-        final nested = Directory(root)
-            .listSync()
-            .whereType<Directory>()
-            .map((d) => File('${d.path}/conversion.log'));
-        file = nested.firstWhere((f) => f.existsSync(), orElse: () => file);
-      }
-      if (!file.existsSync()) return;
-      final text = file.readAsStringSync();
+      final text = readRunningConversionLog(root);
+      if (text == null) return;
       if (mounted && text != _runningLog) setState(() => _runningLog = text);
     } on FileSystemException {
       // The job directory may not exist yet or may be mid-write.
@@ -302,29 +267,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   Future<void> _submit({String? entryId}) async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
-    // "5" is one chapter, "3-7" a range; anything else is reported as invalid.
-    final rangeMatch = RegExp(r'^([^-]*?)\s*(?:-\s*([^-]*?))?$')
-        .firstMatch(_rangeController.text.trim());
-    final startText = rangeMatch == null
-        ? _rangeController.text.trim()
-        : rangeMatch.group(1)!;
-    final endText = rangeMatch?.group(2) ?? '';
-    final start = int.tryParse(startText);
-    final end = int.tryParse(endText);
-    bool validPosition(String text, int? position) =>
-        text.isEmpty ||
-        (RegExp(r'^[0-9]+$').hasMatch(text) &&
-            position != null &&
-            position <= 2147483647);
-    String? rangeError;
-    if (!validPosition(startText, start) || !validPosition(endText, end)) {
-      rangeError =
-          'Chapter positions must be non-negative integers up to 2147483647.';
-    } else if (start == null && end != null) {
-      rangeError = 'Enter From when specifying To.';
-    } else if (start != null && end != null && end < start) {
-      rangeError = 'To must be greater than or equal to From.';
-    }
+    final range = parseChapterRange(_rangeController.text);
+    final start = range.start;
+    final end = range.end;
+    final rangeError = range.error;
     if (rangeError != null) {
       setState(() {
         _error = rangeError;
@@ -362,34 +308,13 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     try {
       final settings = ref.read(settingsProvider);
       final saved = settings.ttsPreferences;
-      final manualPrimary = switch (engine) {
-        'piper' => TtsSelection.automaticPiper,
-        'system' => TtsSelection.system,
-        _ => TtsSelection(
-          engine: 'edge',
-          voice: voice.isEmpty ? 'pt-BR-AntonioNeural' : voice,
-        ),
-      };
-      final selected =
-          (engine == 'preferences'
-                  ? saved
-                  : TtsPreferences(
-                      primary: manualPrimary,
-                      secondary:
-                          allowSecondary &&
-                              saved.secondary?.representsSameRequest(
-                                    manualPrimary,
-                                  ) !=
-                                  true
-                          ? saved.secondary
-                          : null,
-                      allowOnlineFallback:
-                          allowSecondary && saved.allowOnlineFallback,
-                      policyVersion: saved.policyVersion,
-                      footnoteNarration: saved.footnoteNarration,
-                      silenceTrim: saved.silenceTrim,
-                    ))
-              .withSilenceTrim(_silenceTrim ?? saved.silenceTrim);
+      final selected = manualConversionPreferences(
+        engine: engine,
+        voice: voice,
+        allowSecondary: allowSecondary,
+        saved: saved,
+        silenceTrim: _silenceTrim,
+      );
       final request = ConversionRequest(
         filePath: path,
         ttsPreferences: selected,
@@ -675,7 +600,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             for (final entry in queue.rows)
-              _QueueRow(
+              ConvertQueueRow(
                 key: ValueKey('queue-${entry['id']}'),
                 entry: entry,
                 onRemove: entry['state'] == 'running'
@@ -687,46 +612,6 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// One row of the conversion history; the running conversion is highlighted.
-class _QueueRow extends StatelessWidget {
-  const _QueueRow({super.key, required this.entry, this.onRemove});
-
-  final Map<String, dynamic> entry;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final state = entry['state'] as String;
-    final (icon, label) = switch (state) {
-      'running' => (Icons.autorenew, t.convertQueueRunning),
-      'completed' => (Icons.check_circle_outline, t.convertQueueDone),
-      'failed' => (Icons.error_outline, t.convertQueueFailed),
-      'cancelled' => (Icons.cancel_outlined, t.convertQueueCancelled),
-      _ => (Icons.schedule, t.convertQueueWaiting),
-    };
-    return ListTile(
-      selected: state == 'running',
-      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Icon(icon),
-      title: Text(
-        entry['title'] as String,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(label),
-      trailing: onRemove == null
-          ? null
-          : IconButton(
-              tooltip: t.remove,
-              icon: const Icon(Icons.close),
-              onPressed: onRemove,
-            ),
     );
   }
 }

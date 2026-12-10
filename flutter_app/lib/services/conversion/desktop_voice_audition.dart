@@ -1,4 +1,12 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'converter_core_json.dart';
+import 'desktop_ffi_bindings.dart';
+import 'embedded_converter.dart';
+import 'voice_audition.dart';
 
 typedef _AuditionNative = ffi.Bool Function(
   ffi.Pointer<Utf8>,
@@ -17,10 +25,10 @@ typedef _AuditionDart = bool Function(
 /// sample owns an independent cancellation control, shared with the worker only by address.
 AuditionRender desktopVoiceAuditionRender({String? libraryPath}) {
   return (optionsJson, text, output, cancel) async {
-    final path = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+    final path = libraryPath ?? converterLibraryPath();
     final lib = ffi.DynamicLibrary.open(path);
     final control = lib
-        .lookupFunction<_ControlCreateNative, _ControlCreateDart>(
+        .lookupFunction<FfiControlCreateNative, FfiControlCreateDart>(
           'converter_job_control_create',
         )();
     if (control == ffi.nullptr) {
@@ -30,7 +38,7 @@ AuditionRender desktopVoiceAuditionRender({String? libraryPath}) {
       );
     }
     final cancelControl = lib
-        .lookupFunction<_ControlActionNative, _ControlActionDart>(
+        .lookupFunction<FfiControlActionNative, FfiControlActionDart>(
           'converter_job_control_cancel',
         );
     cancel.onCancel = () => cancelControl(control);
@@ -43,10 +51,10 @@ AuditionRender desktopVoiceAuditionRender({String? libraryPath}) {
           'converter_voice_audition_v1',
         );
         final lastError = worker
-            .lookupFunction<_LastErrorNative, _LastErrorDart>(
+            .lookupFunction<FfiLastErrorNative, FfiLastErrorDart>(
               'converter_last_error',
             );
-        final free = worker.lookupFunction<_StringNative, _StringDart>(
+        final free = worker.lookupFunction<FfiStringNative, FfiStringDart>(
           'converter_string_free',
         );
         return using((arena) {
@@ -71,7 +79,7 @@ AuditionRender desktopVoiceAuditionRender({String? libraryPath}) {
       }
     } finally {
       cancel.onCancel = null;
-      lib.lookupFunction<_ControlActionNative, _ControlActionDart>(
+      lib.lookupFunction<FfiControlActionNative, FfiControlActionDart>(
         'converter_job_control_free',
       )(control);
     }

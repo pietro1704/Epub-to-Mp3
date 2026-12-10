@@ -1,4 +1,16 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:convert';
+import 'dart:ffi' as ffi;
+import 'dart:io' show Directory, File, Platform;
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import '../../models/ebook_fulltext.dart';
+import '../playback/desktop_platform_speech.dart';
+import 'desktop_ffi_bindings.dart';
+import 'desktop_session_reader.dart';
+import 'desktop_tts_model_adapter.dart';
+import 'embedded_converter.dart';
 
 /// Only strings and integers cross the worker boundary.
 class DesktopConversionRequest {
@@ -29,16 +41,16 @@ String _convertOnWorker(DesktopConversionRequest request) {
     }
   }
   final library = ffi.DynamicLibrary.open(request.libraryPath);
-  final open = library.lookupFunction<_OpenNative, _OpenDart>(
+  final open = library.lookupFunction<FfiOpenNative, FfiOpenDart>(
     'converter_session_open_per_file_v1',
   );
-  final close = library.lookupFunction<_FreeSessionNative, _FreeSessionDart>(
+  final close = library.lookupFunction<FfiFreeSessionNative, FfiFreeSessionDart>(
     'converter_session_free',
   );
-  final free = library.lookupFunction<_StringNative, _StringDart>(
+  final free = library.lookupFunction<FfiStringNative, FfiStringDart>(
     'converter_string_free',
   );
-  final error = library.lookupFunction<_LastErrorNative, _LastErrorDart>(
+  final error = library.lookupFunction<FfiLastErrorNative, FfiLastErrorDart>(
     'converter_last_error',
   );
   String readOwned(ffi.Pointer<Utf8> value) {
@@ -66,13 +78,13 @@ String _convertOnWorker(DesktopConversionRequest request) {
         throw EmbeddedConversionFailure('ABI_UNAVAILABLE', 'The embedded converter lacks version 2 TTS session contracts');
       }
       options.putIfAbsent('contract_version', () => 2);
-      final validate = library.lookupFunction<_OptionsValidateNative, _OptionsValidateDart>('converter_conversion_options_validate_json_v2');
+      final validate = library.lookupFunction<FfiOptionsValidateNative, FfiOptionsValidateDart>('converter_conversion_options_validate_json_v2');
       if (!validate(jsonEncode(options).toNativeUtf8(allocator: arena))) return readOwned(ffi.nullptr);
     }
     final session = open(request.inputPath.toNativeUtf8(allocator: arena));
     if (session == ffi.nullptr) return readOwned(ffi.nullptr);
     try {
-      if (!_installDesktopPlatformSpeech(library, session, options)) {
+      if (!installDesktopPlatformSpeech(library, session, options)) {
         return readOwned(ffi.nullptr);
       }
       final output = request.outputPath.toNativeUtf8(allocator: arena);
@@ -83,7 +95,7 @@ String _convertOnWorker(DesktopConversionRequest request) {
       final captured = jsonEncode(options).toNativeUtf8(allocator: arena);
       final control = ffi.Pointer<ffi.Void>.fromAddress(request.controlAddress);
       final convert = library
-          .lookupFunction<_StreamingConvertNative, _StreamingConvertDart>(
+          .lookupFunction<FfiStreamingConvertNative, FfiStreamingConvertDart>(
             'converter_session_convert_streaming_job_options_json_v1',
           );
       return readOwned(
@@ -114,9 +126,9 @@ Future<EbookFulltext> runDesktopParseWorker(
   bool folded = false,
   String? cacheDirectoryPath,
 }) => Isolate.run(
-  () => DesktopEmbeddedConverter(
-    libraryPath: libraryPath,
-  )._parseSync(
+  () => DesktopSessionReader(
+    ffi.DynamicLibrary.open(libraryPath),
+  ).parseSync(
     inputPath,
     jobId,
     folded,

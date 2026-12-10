@@ -1,4 +1,10 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'converter_core_json.dart';
+import 'desktop_ffi_bindings.dart';
 
 typedef _FilenameCoverNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 
@@ -8,7 +14,7 @@ Future<String?> desktopFilenameCoverJson(
   String fileName, {
   String? libraryPath,
 }) {
-  final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+  final library = libraryPath ?? converterLibraryPath();
   return Isolate.run(() => _filenameCover(library, fileName));
 }
 
@@ -18,7 +24,7 @@ String? _filenameCover(String libraryPath, String fileName) {
       .lookupFunction<_FilenameCoverNative, _FilenameCoverNative>(
         'converter_filename_cover_json_v1',
       );
-  final free = library.lookupFunction<_StringNative, _StringDart>(
+  final free = library.lookupFunction<FfiStringNative, FfiStringDart>(
     'converter_string_free',
   );
   final nativeName = fileName.toNativeUtf8();

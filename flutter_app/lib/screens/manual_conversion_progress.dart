@@ -1,4 +1,8 @@
-part of 'convert_screen.dart';
+import 'package:flutter/material.dart';
+
+import '../services/conversion/running_progress_log.dart';
+
+import '../l10n/app_localizations.dart';
 
 class ManualConversionProgress extends StatelessWidget {
   const ManualConversionProgress({

@@ -1,4 +1,10 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'converter_core_json.dart';
+import 'desktop_ffi_bindings.dart';
 
 typedef _ChapterNamesNative = ffi.Pointer<Utf8> Function(
   ffi.Pointer<Utf8>,
@@ -15,7 +21,7 @@ Future<String?> desktopChapterNamesJson(
   String? name,
   String? libraryPath,
 }) {
-  final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+  final library = libraryPath ?? converterLibraryPath();
   return Isolate.run(() => _updateChapterNames(library, path, index, name));
 }
 
@@ -30,7 +36,7 @@ String? _updateChapterNames(
       .lookupFunction<_ChapterNamesNative, _ChapterNamesNative>(
         'converter_chapter_names_update_json_v1',
       );
-  final free = library.lookupFunction<_StringNative, _StringDart>(
+  final free = library.lookupFunction<FfiStringNative, FfiStringDart>(
     'converter_string_free',
   );
   final nativePath = path.toNativeUtf8();
