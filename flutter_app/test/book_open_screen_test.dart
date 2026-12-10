@@ -239,6 +239,25 @@ Widget _wrap(
   );
 }
 
+/// Waits until the conversion job that outlives the widget has wound down: no
+/// chapter is being written and the directory tree stopped changing. A job that
+/// never settles fails the test instead of being deleted underneath.
+Future<void> _awaitConversionSettled(Directory directory, _ThreeChapterConverter converter) async {
+  String snapshot() => directory
+      .listSync(recursive: true)
+      .map((e) => '${e.path}:${e is File ? e.lengthSync() : 0}')
+      .join('|');
+  var previous = snapshot();
+  var stable = 0;
+  for (var i = 0; i < 150 && stable < 5; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final current = snapshot();
+    stable = converter.inFlight == 0 && current == previous ? stable + 1 : 0;
+    previous = current;
+  }
+  expect(stable, greaterThanOrEqualTo(5), reason: 'the conversion job never settled');
+}
+
 void main() {
   testWidgets('a chapter chosen while the job is starting is converted', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -299,6 +318,7 @@ void main() {
           .setMockMethodCallHandler(channel, null);
       debugDefaultTargetPlatformOverride = null;
       await t.runAsync(() async {
+        await _awaitConversionSettled(directory, converter);
         await directory.delete(recursive: true);
         // Nothing may write into the removed directory afterwards.
         await Future<void>.delayed(const Duration(milliseconds: 600));
