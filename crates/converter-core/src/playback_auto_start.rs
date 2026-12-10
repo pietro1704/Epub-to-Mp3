@@ -5,8 +5,9 @@
 //! its own preferences ("Resume playback when the app opens", on by default) and asks
 //! [`decide`] on a cold launch, again until the restored seek has landed. The rule is
 //! conservative: it never starts a book that was never started or is finished, never starts while
-//! something else is playing (this app, another app) or after the listener paused on purpose, and
-//! never before the player holds the restored chapter at the restored time.
+//! this app is playing or after the listener paused on purpose, and
+//! never before the player holds the restored chapter at the restored time. Other apps' audio is not an
+//! input: the start interrupts it, like a Play tap (decision 2026-12-10).
 use serde::{Deserialize, Serialize};
 
 use crate::playback_resume::ResumePoint;
@@ -53,9 +54,6 @@ pub struct AutoStartRequest {
     /// This app is already playing.
     #[serde(default)]
     pub playing: bool,
-    /// Another app is playing audio.
-    #[serde(default)]
-    pub other_audio_playing: bool,
     /// The listener paused in this session.
     #[serde(default)]
     pub paused_by_user: bool,
@@ -122,9 +120,6 @@ pub fn decide(request: &AutoStartRequest) -> Decision {
     }
     if request.paused_by_user {
         return skip("paused_by_user");
-    }
-    if request.other_audio_playing {
-        return skip("other_audio_playing");
     }
     if !request.foreground {
         return skip("not_foreground");

@@ -42,7 +42,6 @@ class AutoStartOnOpen {
     required int? lastChapterIndex,
     double? savedChapterSeconds,
     bool playing = false,
-    bool otherAudioPlaying = false,
   }) {
     final request = <String, dynamic>{
       'enabled': enabled,
@@ -58,7 +57,6 @@ class AutoStartOnOpen {
       'loadedChapterIndex': saved?.chapter,
       'currentSeconds': saved?.seconds,
       'playing': playing,
-      'otherAudioPlaying': otherAudioPlaying,
     };
     try {
       final decision = (core ?? ConverterCoreJson.shared).playbackAutoStart(request);

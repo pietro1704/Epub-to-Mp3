@@ -19,7 +19,6 @@ fn reopened() -> AutoStartRequest {
         loaded_chapter_index: Some(6),
         current_seconds: Some(754.25),
         playing: false,
-        other_audio_playing: false,
         paused_by_user: false,
         foreground: true,
     }
@@ -132,13 +131,6 @@ fn nothing_else_playing_and_no_deliberate_pause() {
         ),
         (
             AutoStartRequest {
-                other_audio_playing: true,
-                ..reopened()
-            },
-            "other_audio_playing",
-        ),
-        (
-            AutoStartRequest {
                 paused_by_user: true,
                 ..reopened()
             },
@@ -183,4 +175,23 @@ fn the_json_boundary_answers_and_refuses_bad_input() {
     .unwrap();
     assert_eq!(reply, r#"{"action":"start","reason":"resume_on_open"}"#);
     assert!(decide_json(r#"{"saved":{}}"#).is_err());
+}
+
+#[test]
+fn other_apps_audio_does_not_stop_the_start() {
+    // Pietro 12/10: the automatic start interrupts other apps. A client that still reports
+    // `otherAudioPlaying` must not change the decision.
+    let json = serde_json::json!({
+        "coldOpen": true,
+        "saved": {"chapterIndex": 6, "positionSeconds": 754.25},
+        "firstChapterIndex": 0,
+        "lastChapterIndex": 9,
+        "targetSeconds": 754.25,
+        "targetExact": true,
+        "loadedChapterIndex": 6,
+        "currentSeconds": 754.25,
+        "otherAudioPlaying": true,
+    });
+    let answer = decide_json(&json.to_string()).unwrap();
+    assert!(answer.contains("\"start\""), "{answer}");
 }

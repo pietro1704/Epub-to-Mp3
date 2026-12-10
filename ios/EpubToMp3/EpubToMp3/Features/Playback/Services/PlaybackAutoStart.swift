@@ -1,6 +1,5 @@
 import Foundation
 #if os(iOS)
-import AVFAudio
 import UIKit
 #endif
 
@@ -12,9 +11,10 @@ import UIKit
 /// Swift keeps no copy of it: when the library cannot answer, nothing starts. The core answers `wait` until the
 /// player holds the restored chapter at the restored time, so a start never plays from 0 s or from another chapter.
 ///
-/// Audio-session choice: restoring a queue never activates the session (it would interrupt another app). Starting
-/// does, so on iOS a book does not start while another app is playing audio, nor while the app is not active (a
-/// background launch). The book then stays paused and one Play continues from the same place.
+/// Audio-session choice: restoring a queue never activates the session. Starting does (the normal non-mixable
+/// `.playback` session), so an automatic start interrupts other apps' audio like a Play tap (decision 2026-12-10).
+/// It still does not start while the app is not active (a background launch): the book then stays paused and one
+/// Play continues from the same place.
 enum PlaybackAutoStart {
     typealias Call = (Data) throws -> Data
 
@@ -22,7 +22,6 @@ enum PlaybackAutoStart {
     struct Gate {
         /// The stored setting; nil before the user chose.
         var enabled: Bool?
-        var isOtherAudioPlaying: @MainActor () -> Bool = PlaybackAutoStart.otherAudioPlaying
         var isForeground: @MainActor () -> Bool = PlaybackAutoStart.appIsForeground
         var call: Call = PlaybackAutoStart.embeddedCall
         /// How long to wait for the restored seek to land: `maxPolls` looks, `pollNanoseconds` apart.
@@ -42,7 +41,6 @@ enum PlaybackAutoStart {
         let loadedChapterIndex: Int?
         let currentSeconds: Double?
         let playing: Bool
-        let otherAudioPlaying: Bool
         let pausedByUser: Bool
         let foreground: Bool
     }
@@ -78,14 +76,6 @@ enum PlaybackAutoStart {
         }
     }
 
-    static func otherAudioPlaying() -> Bool {
-        #if os(iOS)
-        return AVAudioSession.sharedInstance().isOtherAudioPlaying
-        #else
-        return false
-        #endif
-    }
-
     @MainActor static func appIsForeground() -> Bool {
         #if os(iOS)
         return UIApplication.shared.applicationState == .active
@@ -115,7 +105,7 @@ enum PlaybackAutoStart {
                     savedChapterSeconds: chapters.first { $0.index == saved.chapterIndex }?.durationSeconds,
                     targetSeconds: target.positionSeconds, targetExact: target.exact,
                     loadedChapterIndex: loaded, currentSeconds: player.playbackClock.positionSeconds,
-                    playing: player.isPlaying, otherAudioPlaying: gate.isOtherAudioPlaying(),
+                    playing: player.isPlaying,
                     pausedByUser: false, foreground: gate.isForeground())
                 guard let decision = decide(request, call: gate.call) else { return }
                 switch decision.action {
