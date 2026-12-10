@@ -26,6 +26,17 @@ final class ConversionChapterRangeStateTests: XCTestCase {
         XCTAssertTrue(makeState().isAvailable)
     }
 
+    func testPickerWritesSingleAndNestedBookNumbers() throws {
+        var state = makeState()
+        state.selectRange()
+        state.select(to: 0)
+        XCTAssertEqual(state.text, "1")
+        XCTAssertEqual(state.options[0].displayTitle, "1 Intro")
+
+        state.apply(text: "2.1-2.2")
+        XCTAssertEqual([state.from, state.to], [2, 3])
+        XCTAssertEqual(state.text, "2.1-2.2")
+    }
     func testAllChaptersIsTheEmptyFieldAndTheDefault() {
         let state = makeState()
         XCTAssertEqual(state.mode, .all)
