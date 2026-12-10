@@ -10,7 +10,9 @@ class CoverDecoder {
   @visibleForTesting
   static int decodeCalls = 0;
 
-  static const _capacity = 8;
+  /// Covers of a whole visible library plus the player: a grid of a few dozen books scrolls
+  /// without decoding the same cover again. Bytes are small next to the stored base64 text.
+  static const _capacity = 64;
   static final _cache = <String, Uint8List?>{};
 
   /// Playback and library notifications rebuild the covers several times a second; the

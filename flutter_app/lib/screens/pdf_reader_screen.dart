@@ -3,7 +3,6 @@ import '../services/reader/narration_pairing.dart';
 import '../services/reader/pdf_reading_audio_map.dart';
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -18,6 +17,7 @@ import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../services/latency_observation.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
+import '../services/conversion/pdf_ocr_sidecar.dart';
 import '../services/reader/pdf_highlight_geometry.dart';
 import '../views/reader_toc_rows.dart';
 import 'pdf_paged_layout.dart';
@@ -98,7 +98,7 @@ List<PdfRect> pdfOcrCharacterRects(
   double pageHeight,
 ) {
   try {
-    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    final map = PdfOcrSidecar.read(pdfPath);
     final text = (map['pages'] as Map)['$page'] as String?;
     final raw = (map['words'] as Map?)?['$page'] as List?;
     if (text == null || raw == null) return const [];
@@ -126,7 +126,7 @@ List<PdfHighlight> pdfOcrSearchHits(String pdfPath, String query) {
   final needle = foldForSearch(query);
   if (needle.isEmpty) return const [];
   try {
-    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    final map = PdfOcrSidecar.read(pdfPath);
     final hits = <PdfHighlight>[];
     for (final entry in (map['pages'] as Map).entries) {
       final page = int.parse('${entry.key}') - 1;
@@ -182,7 +182,7 @@ Future<PdfPageRawText?> pdfPageRawText(PdfPage page) async =>
 /// OCR text of one-based [page] from the sidecar next to [pdfPath], or empty.
 String pdfOcrPageText(String pdfPath, int page) {
   try {
-    final map = jsonDecode(File('$pdfPath.ocr.json').readAsStringSync()) as Map;
+    final map = PdfOcrSidecar.read(pdfPath);
     return (map['pages'] as Map)['$page'] as String? ?? '';
   } on Object {
     return '';

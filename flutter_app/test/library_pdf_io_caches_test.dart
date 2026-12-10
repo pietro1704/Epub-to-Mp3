@@ -114,7 +114,10 @@ void main() {
       final image = tester.widget<Image>(find.byType(Image)).image;
       expect(image, isA<ResizeImage>());
       final dpr = tester.view.devicePixelRatio;
-      expect((image as ResizeImage).width, lessThanOrEqualTo((240 * dpr).ceil()));
+      expect(
+        (image as ResizeImage).width,
+        lessThanOrEqualTo((240 * dpr).ceil()),
+      );
     });
   });
 
@@ -125,8 +128,7 @@ void main() {
       final pdf = '${dir.path}/scan.pdf';
       final pages = {for (var p = 1; p <= 20; p++) '"$p"': '"page $p words"'};
       final words = {
-        for (var p = 1; p <= 20; p++)
-          '"$p"': '[{"start":0,"length":4,"x":0.1,"y":0.1,"width":0.2,"height":0.05}]',
+        for (var p = 1; p <= 20; p++) '"$p"': '[{"start":0,"length":4,"x":0.1,"y":0.1,"width":0.2,"height":0.05}]',
       };
       String object(Map<String, String> m) =>
           '{${[for (final e in m.entries) '${e.key}:${e.value}'].join(',')}}';

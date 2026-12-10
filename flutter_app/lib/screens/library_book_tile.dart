@@ -181,9 +181,8 @@ class LibraryBookTile extends StatelessWidget {
     if (book.coverBase64 != null) {
       final bytes = CoverDecoder.decode(book.coverBase64);
       if (bytes != null) {
-        return Image.memory(
+        return CoverImage(
           bytes,
-          fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _placeholderCover(cs),
         );
       }
