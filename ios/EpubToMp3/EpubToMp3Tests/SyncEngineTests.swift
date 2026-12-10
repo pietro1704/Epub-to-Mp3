@@ -85,3 +85,53 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertGreaterThan(slow.first!.endMs, fast.first!.endMs)
     }
 }
+
+// MARK: - Shared sentenceTiming contract
+
+final class SyncEngineSentenceTimingContractTests: XCTestCase {
+    /// Runs `crates/converter-core/tests/contracts/sentence_timing.json` through the reader's own
+    /// `splitSentences` and `SyncEngine`, so the sentences and timing the reader highlights are
+    /// the ones converter-core defines for every client.
+    func testReaderSentencesAndTimingMatchTheSharedContract() throws {
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let file = root.appendingPathComponent("crates/converter-core/tests/contracts/sentence_timing.json")
+        #if os(iOS) && !targetEnvironment(simulator)
+        throw XCTSkip("The contract files live in the source checkout")
+        #endif
+        let contract = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let chapters = try XCTUnwrap((contract["input"] as? [String: Any])?["chapters"] as? [[String: Any]])
+        let results = try XCTUnwrap((contract["expected"] as? [String: Any])?["results"] as? [[String: Any]])
+        XCTAssertEqual(chapters.count, results.count)
+        var checked = 0
+        for (request, expected) in zip(chapters, results) {
+            // The Apple reader starts narration timing at the chapter start.
+            if let offset = request["textOffset"] as? Int, offset > 0 { continue }
+            let segments = (request["segments"] as? [[String: Any]])?.map {
+                EbookFulltext.Segment(
+                    id: $0["id"] as? String, text: $0["text"] as? String ?? "",
+                    startMs: $0["startMs"] as? Int, endMs: $0["endMs"] as? Int)
+            }
+            let chapter = EbookFulltext.Chapter(
+                index: try XCTUnwrap(request["chapterIndex"] as? Int), name: nil,
+                text: try XCTUnwrap(request["text"] as? String),
+                html: nil, css: nil, charCount: nil, segments: segments)
+            let engine = SyncEngine(wpm: request["wpm"] as? Int ?? 200)
+            engine.load(chapter: chapter, chapterDurationSeconds: (request["durationSeconds"] as? Double) ?? 0)
+            func spanJSON(_ span: SentenceSpan) -> NSDictionary {
+                ["id": span.id, "text": span.text, "startChar": span.startChar, "endChar": span.endChar]
+            }
+            let actual: NSDictionary = [
+                "source": engine.source.rawValue,
+                "spans": engine.spans.map(spanJSON),
+                "timing": engine.timing.map { entry -> NSDictionary in
+                    ["id": entry.id, "startMs": entry.startMs, "endMs": entry.endMs,
+                     "sentenceId": engine.readerSentenceID(forTimingID: entry.id) ?? entry.id]
+                },
+            ]
+            XCTAssertEqual(actual, expected as NSDictionary, "chapter \(request["chapterIndex"] ?? "?")")
+            XCTAssertEqual(chapter.splitSentences().map(spanJSON), expected["spans"] as? [NSDictionary])
+            checked += 1
+        }
+        XCTAssertGreaterThan(checked, 0)
+    }
+}
