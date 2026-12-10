@@ -28,7 +28,7 @@ class Directory {
       createWritable: async () => {
         let pending
         return {
-          write: async blob => { pending = blob },
+          write: async data => { pending = data instanceof Blob ? data : new Blob([ data ]) },
           close: async () => {
             if (name === this.failName) { this.failName = null; throw new Error("Quota exceeded") }
             this.files.set(name, pending)

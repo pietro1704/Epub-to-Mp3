@@ -173,7 +173,7 @@ export class JobExecution {
           durationSeconds: job.session.audio_duration_seconds_v2?.(mp3),
           index: manifest.chunks.length,
           file: `${segment.index}.mp3`,
-          url: URL.createObjectURL(new Blob([ mp3.slice().buffer ], { type: "audio/mpeg" })),
+          url: URL.createObjectURL(new Blob([ mp3 ], { type: "audio/mpeg" })),
           text: segment.text,
           ...(marks ? { marks } : {}),
         })
@@ -196,7 +196,7 @@ export class JobExecution {
         if (chapter) chapter.status = complete ? "completed" : "processing"
         if (!complete) continue
         const audio = job.session.chapter_audio()
-        const blob = new Blob([ audio.slice().buffer ], { type: "audio/mpeg" })
+        const blob = new Blob([ audio ], { type: "audio/mpeg" })
         const name = `chapter-${segment.chapter + 1}.mp3`
         releaseSegmentUrls(manifest, chapterRanges, blob, audio.length)
         /** @type {StoredAudio} */
