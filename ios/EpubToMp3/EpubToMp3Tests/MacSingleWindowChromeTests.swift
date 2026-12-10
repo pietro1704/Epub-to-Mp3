@@ -62,10 +62,20 @@ final class MacSingleWindowChromeTests: XCTestCase {
         XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
         XCTAssertEqual(window.toolbarStyle, .unified)
         XCTAssertTrue(window.contentViewController === root)
-        // The usable area below the toolbar keeps the default size.
+        // The usable area below the toolbar keeps the default size. AppKit clamps a window to
+        // the screen, so a small CI display (for example 1024x768) can only be asserted as
+        // "never larger than the default and inside the visible frame".
         let defaultSize = EpubToMp3WindowConfiguration.macOSDefaultSize
-        XCTAssertEqual(window.contentLayoutRect.width, defaultSize.width, accuracy: 0.5)
-        XCTAssertEqual(window.contentLayoutRect.height, defaultSize.height, accuracy: 0.5)
+        let wanted = window.frameRect(forContentRect: NSRect(origin: .zero, size: defaultSize)).size
+        let visible = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? wanted
+        if wanted.width <= visible.width, wanted.height <= visible.height {
+            XCTAssertEqual(window.contentLayoutRect.width, defaultSize.width, accuracy: 0.5)
+            XCTAssertEqual(window.contentLayoutRect.height, defaultSize.height, accuracy: 0.5)
+        } else {
+            XCTAssertLessThanOrEqual(window.contentLayoutRect.width, defaultSize.width + 0.5)
+            XCTAssertLessThanOrEqual(window.contentLayoutRect.height, defaultSize.height + 0.5)
+            XCTAssertLessThanOrEqual(window.frame.width, visible.width + 0.5)
+        }
     }
 
     @MainActor
