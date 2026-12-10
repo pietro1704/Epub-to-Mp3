@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/rendering.dart';
 
 /// Geometry measured from the actual rich text, including inline resources.
@@ -233,9 +234,16 @@ class ReaderDocumentGeometry {
     return null;
   }
 
-  List<Rect> boxesFor(TextRange sourceRange) => [
-    for (final paragraph in paragraphs) ...paragraph.boxesFor(sourceRange),
-  ];
+  /// Test seam: how many times boxes were computed (the perf test counts work per scroll).
+  @visibleForTesting
+  static int debugBoxesForCalls = 0;
+
+  List<Rect> boxesFor(TextRange sourceRange) {
+    debugBoxesForCalls++;
+    return [
+      for (final paragraph in paragraphs) ...paragraph.boxesFor(sourceRange),
+    ];
+  }
 
   /// Glyph tops (ascenders, parentheses) can pass the edge of their line box by about a
   /// pixel; the guards hide that too. Less than the leading between lines, so the
