@@ -24,6 +24,7 @@ final class PlaybackSystemSession {
     }
     private let actions: Actions
     private var wasPlayingBeforeInterruption = false
+    private var interruptionAwaitsForeground = false
     private var remoteCommandsConfigured = false
     // `nonisolated(unsafe)` (matching `player`/`timeObserverToken`/`endObserver`
     // above) so `deinit` — non-isolated under Swift 6 on a `@MainActor` class —
@@ -239,23 +240,45 @@ final class PlaybackSystemSession {
         case categoryChange = 3
     }
     #if os(iOS)
-    func interruptionAction(typeRaw: UInt?, optionRaw: UInt, isPlaying: Bool) -> InterruptionRecoveryAction {
+    func interruptionAction(typeRaw: UInt?, optionRaw: UInt, isPlaying: Bool,
+                            isForeground: Bool) -> InterruptionRecoveryAction {
         guard let raw = typeRaw, let type = AVAudioSession.InterruptionType(rawValue: raw) else { return .none }
         switch type {
         case .began:
-            wasPlayingBeforeInterruption = isPlaying
-            return isPlaying ? .pause : .none
+            guard isPlaying else { return .none }
+            // iOS deactivated the session. Keep observing the matching end.
+            audioSessionConfigured = false
+            wasPlayingBeforeInterruption = true
+            interruptionAwaitsForeground = !isForeground
+            return .pause
         case .ended:
-            let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionRaw).contains(.shouldResume)
-            guard shouldResume, wasPlayingBeforeInterruption else { return .none }
-            ensureAudioSession()
-            wasPlayingBeforeInterruption = false
-            return .resume
+            guard wasPlayingBeforeInterruption else { return .none }
+            if !isForeground { interruptionAwaitsForeground = true }
+            guard !interruptionAwaitsForeground else { return .none }
+            clearInterruptedPlayback()
+            return AVAudioSession.InterruptionOptions(rawValue: optionRaw).contains(.shouldResume) ? .resume : .none
         @unknown default: return .none
         }
     }
+
+    func deferInterruptedPlaybackUntilForeground() {
+        interruptionAwaitsForeground = wasPlayingBeforeInterruption
+    }
+
+    func consumeForegroundInterruption(enabled: Bool) -> Bool {
+        guard interruptionAwaitsForeground else { return false }
+        let shouldResume = enabled && wasPlayingBeforeInterruption
+        clearInterruptedPlayback()
+        return shouldResume
+    }
+
+    func clearInterruptedPlayback() {
+        wasPlayingBeforeInterruption = false
+        interruptionAwaitsForeground = false
+    }
+
     func recoverMediaServices(isPlaying: Bool) -> Bool {
-        let shouldResume = isPlaying || wasPlayingBeforeInterruption
+        let shouldResume = isPlaying || (wasPlayingBeforeInterruption && !interruptionAwaitsForeground)
         invalidateAudioSession()
         guard shouldResume else { return false }
         ensureAudioSession()

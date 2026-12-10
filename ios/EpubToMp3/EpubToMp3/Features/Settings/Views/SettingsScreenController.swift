@@ -10,7 +10,7 @@ final class SettingsScreenController: UITableViewController {
     }
     private lazy var choicePresentation = ReaderPlaybackSettingsChoices(
         controller: self, settings: settings, player: player,
-        playbackSection: Section.playback.rawValue, readerSection: Section.reader.rawValue)
+        playbackSection: Section.playback.rawValue, resumeSection: Section.playbackResume.rawValue, readerSection: Section.reader.rawValue)
 
     private lazy var storageActions = StorageSettingsActions(
         controller: self, library: library, storageSection: Section.storage.rawValue,
@@ -97,8 +97,9 @@ final class SettingsScreenController: UITableViewController {
             return modelsCell(at: indexPath)
         case .reader:
             return ReaderSettingsRows(tableView: tableView, settings: settings).cell(for: indexPath)
-        case .playback:
-            return PlaybackSettingsRows(tableView: tableView, settings: settings).cell(for: indexPath)
+        case .playback, .playbackResume:
+            let row = section == .playback ? indexPath.row : indexPath.row + PlaybackSettingsRows.resumeFirstRow
+            return PlaybackSettingsRows(tableView: tableView, settings: settings).cell(for: indexPath, row: row)
         case .storage:
             return cellPresentation.storageCell(for: indexPath)
         case .advanced:
@@ -116,8 +117,9 @@ final class SettingsScreenController: UITableViewController {
             navigationController?.pushViewController(makeModelsScreen(), animated: true)
         case .reader:
             choicePresentation.handleReaderSelection(row: indexPath.row)
-        case .playback:
-            choicePresentation.handlePlaybackSelection(row: indexPath.row)
+        case .playback, .playbackResume:
+            let row = section == .playback ? indexPath.row : indexPath.row + PlaybackSettingsRows.resumeFirstRow
+            choicePresentation.handlePlaybackSelection(row: row)
         case .storage:
             storageActions.handleSelection(row: indexPath.row)
         case .advanced:

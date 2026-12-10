@@ -144,9 +144,7 @@ final class PlaybackTransportCommands {
             return
         }
         if isUsingSpeechFallback {
-            // Speech fallback already configured the audio session for
-            // `.spokenAudio` when `playFallbackSpeech` ran — no extra
-            // session work here. Resume just continues the utterance.
+            systemPlayback.ensureAudioSession()
             speechFallback.resume()
             isPlaying = true
             actions.paused(false)
@@ -278,14 +276,15 @@ final class PlaybackTransportCommands {
 
     #if os(iOS)
     func handleInterruption(typeRaw: UInt?, optionRaw: UInt) {
-        switch systemPlayback.interruptionAction(typeRaw: typeRaw, optionRaw: optionRaw, isPlaying: isPlaying) {
+        switch systemPlayback.interruptionAction(typeRaw: typeRaw, optionRaw: optionRaw, isPlaying: isPlaying,
+                                                 isForeground: UIApplication.shared.applicationState == .active) {
         case .pause:
+            if isUsingSpeechFallback { speechFallback.pause() }
             player?.pause()
             isPlaying = false
-        case .resume:
-            player?.rate = rate.rawValue
-            isPlaying = player?.rate ?? 0 > 0
             actions.publish()
+        case .resume:
+            resume()
         case .none: break
         }
     }

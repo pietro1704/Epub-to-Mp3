@@ -4,6 +4,7 @@ import Foundation
 enum SettingsSection: Int, CaseIterable {
     case runtime
     case playback
+    case playbackResume
     case reader
     case storage
     case advanced
@@ -13,7 +14,9 @@ enum SettingsSection: Int, CaseIterable {
         case .runtime:
             return 1
         case .playback:
-            return PlaybackSettingsRows.resumeOnOpenRow + 1
+            return PlaybackSettingsRows.resumeFirstRow
+        case .playbackResume:
+            return PlaybackSettingsRows.resumeRowCount
         case .reader:
             return 8
         case .storage:
@@ -31,6 +34,8 @@ enum SettingsSection: Int, CaseIterable {
             return L10n.string("settings.audioEngine")
         case .playback:
             return L10n.string("settings.playback")
+        case .playbackResume:
+            return L10n.string("settings.playbackResume")
         case .reader:
             return L10n.string("settings.reader")
         case .storage:
@@ -47,7 +52,9 @@ enum SettingsSection: Int, CaseIterable {
         case .runtime:
             return L10n.string("settings.audioEngineFooter")
         case .playback:
-            return L10n.string("settings.playbackFooter") + "\n\n" + L10n.string("settings.resumeRewindFooter")
+            return L10n.string("settings.playbackFooter")
+        case .playbackResume:
+            return L10n.string("settings.resumeRewindFooter")
         case .reader:
             return L10n.string("settings.readerFooter")
         case .storage:

@@ -61,22 +61,23 @@ final class RemoteButtonModeRowTests: XCTestCase {
         let table = UITableView()
         table.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
         let rows = PlaybackSettingsRows(tableView: table, settings: settings)
-        XCTAssertEqual(SettingsSection.playback.rowCount, 7, "Six rows and the resume-on-open switch.")
+        XCTAssertEqual(SettingsSection.playback.rowCount, 3)
+        XCTAssertEqual(SettingsSection.playbackResume.rowCount, 5)
 
-        let cell = rows.cell(for: IndexPath(row: 2, section: 0))
+        let cell = rows.cell(for: IndexPath(row: 2, section: 0), row: 2)
         XCTAssertEqual(cell.accessibilityIdentifier, "settings.remoteButtons")
         var content = try XCTUnwrap(cell.contentConfiguration as? UIListContentConfiguration)
         XCTAssertEqual(content.text, L10n.string("settings.remoteButtons"))
         XCTAssertEqual(content.secondaryText, RemoteButtonMode.chapter.title)
 
         settings.remoteButtonMode = .skip
-        content = try XCTUnwrap(rows.cell(for: IndexPath(row: 2, section: 0)).contentConfiguration as? UIListContentConfiguration)
+        content = try XCTUnwrap(rows.cell(for: IndexPath(row: 2, section: 0), row: 2).contentConfiguration as? UIListContentConfiguration)
         XCTAssertEqual(content.secondaryText, RemoteButtonMode.skip.title)
-        XCTAssertEqual(rows.cell(for: IndexPath(row: 0, section: 0)).accessibilityIdentifier, "settings.skipForward",
+        XCTAssertEqual(rows.cell(for: IndexPath(row: 0, section: 0), row: 0).accessibilityIdentifier, "settings.skipForward",
                        "The skip-interval rows keep their place")
         for (row, key) in [(3, "settings.resumeRewindMicro"), (4, "settings.resumeRewindShort"),
                            (5, "settings.resumeRewindLong")] {
-            let rewind = rows.cell(for: IndexPath(row: row, section: 0))
+            let rewind = rows.cell(for: IndexPath(row: row - 3, section: 1), row: row)
             XCTAssertEqual(rewind.accessibilityIdentifier, key, "The resume rewind rows follow")
             XCTAssertEqual((rewind.contentConfiguration as? UIListContentConfiguration)?.text, L10n.string(key))
         }
