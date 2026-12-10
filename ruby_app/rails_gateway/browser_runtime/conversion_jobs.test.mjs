@@ -46,7 +46,7 @@ function sessionFor(chapters, calls) {
   }
 }
 
-function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = async () => true } = {}) {
+function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = async () => true, languageVoice } = {}) {
   const calls = { next: 0, accepted: 0, providerFailed: 0, cancelled: 0, freed: 0, created: [], synthesized: [], positions: [] }
   const runtime = {
     validateSelection: async () => {},
@@ -62,7 +62,7 @@ function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = 
   const execution = new JobExecution({ runtime, repository, seal: async () => undefined })
   let saved = strict()
   let ids = 0
-  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, randomId: () => `job-${++ids}` })
+  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, languageVoice, randomId: () => `job-${++ids}` })
   return { client, runtime, calls, store, setSaved: (value) => { saved = value } }
 }
 const poll = (client, jobId) => client.poll(jobId, { intervalMs: 1 })
@@ -142,6 +142,20 @@ test("an unavailable selection is rejected before queuing; the saved default is 
   assert.equal((await client.fetch(jobId)).voice, "pt_BR-custom-low")
   await poll(client, jobId)
   assert.equal(calls.created.length, 1)
+})
+
+test("the voice for the book language comes from the language resolver, not from the saved preferences alone", async () => {
+  const english = { engine: "piper", model_id: "en_US-lessac-medium", voice: null }
+  const asked = []
+  const { client, calls } = fixture({ languageVoice: async (preferences, language) => {
+    asked.push([ preferences.primary.model_id, language ])
+    return { ...preferences, primary: english, secondary: null }
+  } })
+  const { jobId } = await client.submit({ document: { ...book(1), language: "en-GB" } })
+  assert.deepEqual(asked, [ [ faber.model_id, "en-GB" ] ])
+  assert.equal((await client.fetch(jobId)).voice, english.model_id)
+  await poll(client, jobId)
+  assert.equal(calls.created[0].preferences.primary.model_id, english.model_id)
 })
 
 test("a failing primary with a model secondary continues and logs the secondary voice", async () => {
