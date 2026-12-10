@@ -1,4 +1,9 @@
-part of 'convert_screen.dart';
+import 'package:flutter/material.dart';
+
+import '../widgets/silence_trim_field.dart';
+
+import '../l10n/app_localizations.dart';
+import '../models/tts_preferences.dart';
 
 class ConversionOptionsSection extends StatelessWidget {
   const ConversionOptionsSection({

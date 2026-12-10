@@ -1,4 +1,8 @@
-part of 'desktop_embedded_converter.dart';
+import 'dart:ffi' as ffi;
+import 'dart:isolate';
+
+import 'converter_core_json.dart';
+import 'desktop_session_reader.dart';
 
 /// The chapter list of the book at [path] without chapter text, as Rust's
 /// `converter_session_structure_json` returns it: `{"title", "chapters": [{"index",
@@ -9,22 +13,10 @@ Future<Map<String, dynamic>> desktopBookStructure(
   String path, {
   String? libraryPath,
 }) {
-  final library = libraryPath ?? DesktopEmbeddedConverter._resolveLibraryPath();
+  final library = libraryPath ?? converterLibraryPath();
   return Isolate.run(
-    () => DesktopEmbeddedConverter(libraryPath: library)._structureSync(path),
+    () =>
+        DesktopSessionReader(ffi.DynamicLibrary.open(library))
+            .structureSync(path),
   );
-}
-
-extension on DesktopEmbeddedConverter {
-  Map<String, dynamic> _structureSync(String path) {
-    // Looked up on use: libraries built before this export still open for everything else.
-    final structure = _library.lookupFunction<_MetadataNative, _MetadataDart>(
-      'converter_session_structure_json',
-    );
-    return _withSession(
-      path,
-      (session) =>
-          jsonDecode(_readString(structure(session))) as Map<String, dynamic>,
-    );
-  }
 }
