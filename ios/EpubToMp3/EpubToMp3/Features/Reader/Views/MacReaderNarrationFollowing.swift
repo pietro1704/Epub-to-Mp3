@@ -40,8 +40,12 @@ final class MacReaderNarrationFollowing {
             renderedText: { [weak self] in (self?.scrollView.documentView as? NSTextView)?.string },
             paint: { [weak self] sentence, word in
                 guard let self else { return }
-                MacNarrationPaint.apply(sentence: sentence, word: word, to: self.composition.textView)
+                self.painter.apply(sentence: sentence, word: word, to: self.composition.textView)
+            },
+            textVersion: { [weak self] in
+                self?.painter.version.current(for: (self?.scrollView.documentView as? NSTextView)?.textStorage)
             }))
+    private let painter = MacNarrationPainter()
 
     private lazy var pdfHighlight = PDFNarrationHighlight(player: player, settings: settings, surface: .init(
         bookID: { [weak self] in self?.document.currentBookId },
@@ -94,13 +98,11 @@ final class MacReaderNarrationFollowing {
         composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
         pdfHighlight.observe()
-        player.playbackClock.audioOutput.$position
+        // One throttled stream: the first change refreshes at once, later ones coalesce to at most 2.5 Hz.
+        player.playbackClock.audioOutput.$position.map { _ in () }
+            .merge(with: player.objectWillChange.receive(on: DispatchQueue.main))
             .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in self?.refresh() }
-            .store(in: &observations)
-        player.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refresh() }
             .store(in: &observations)
         let clip = scrollView.contentView
         clip.postsBoundsChangedNotifications = true
@@ -139,10 +141,10 @@ final class MacReaderNarrationFollowing {
     }
 
     /// Publishes the pairing and follows the narration when it left the visible area.
-    func refresh() {
+    func refresh(computedPairing: Bool? = nil) {
         guard isObserving else { return }
         updateResumeFollowingOffer()
-        let paired = computePaired()
+        let paired = computedPairing ?? computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
         let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { narratedPage(in: $0) }
         follower.evaluate(paired: paired, spokenPage: pdfPage)
@@ -175,8 +177,9 @@ final class MacReaderNarrationFollowing {
     private func viewportMoved() {
         guard isObserving, !follower.isRevealing, document.hasRestoredInitialPosition,
               !document.isRestoringInitialPosition, isUserInput() else { return }
-        if !computePaired() { follower.userTurnedThePage() }
-        refresh()
+        let paired = computePaired()
+        if !paired { follower.userTurnedThePage() }
+        refresh(computedPairing: paired)
     }
 
     // MARK: Page numbers
@@ -310,14 +313,29 @@ final class MacReaderNarrationFollowing {
 /// Temporary layout attributes tint the narrated passage without touching the text storage, so saved
 /// highlights, typography and the scroll position stay as they are.
 @MainActor
-private enum MacNarrationPaint {
-    static func apply(sentence: NSRange?, word: NSRange?, to textView: NSTextView) {
+final class MacNarrationPainter {
+    let version = RenderedTextVersion()
+    /// How many times the whole chapter range was repainted. Test seam.
+    private(set) var paintCount = 0
+    private var last: (textView: ObjectIdentifier, version: Int?, sentence: NSRange?, word: NSRange?,
+                       background: NSColor, appearance: NSAppearance.Name)?
+
+    /// Repaints only when the narrated passage or the text under it changed: a repeat of the same passage
+    /// (every clock tick inside one word) leaves the layout untouched.
+    func apply(sentence: NSRange?, word: NSRange?, to textView: NSTextView) {
         guard let manager = textView.layoutManager, let length = textView.textStorage?.length else { return }
+        let current = version.current(for: textView.textStorage)
+        let background = textView.backgroundColor, appearance = textView.effectiveAppearance.name
+        if let last, last.textView == ObjectIdentifier(textView), last.version == current,
+           last.sentence == sentence, last.word == word, last.background == background,
+           last.appearance == appearance, false { return }
+        last = (ObjectIdentifier(textView), current, sentence, word, background, appearance)
+        paintCount += 1
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: length))
         for (range, alpha) in [(sentence, 0.20), (word, 0.65)] {
             guard let range, NSMaxRange(range) <= length else { continue }
             manager.addTemporaryAttribute(.backgroundColor,
-                value: NSColor.systemYellow.withAlphaComponent(contrastSafeAlpha(alpha, at: range.location, in: textView)),
+                value: NSColor.systemYellow.withAlphaComponent(Self.contrastSafeAlpha(alpha, at: range.location, in: textView)),
                 forCharacterRange: range)
         }
     }

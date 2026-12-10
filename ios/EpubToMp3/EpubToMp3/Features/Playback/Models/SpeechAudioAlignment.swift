@@ -4,14 +4,14 @@ import Foundation
 /// embedded by Rust in the exact MP3 being played. Missing/invalid metadata never becomes a
 /// proportional word estimate.
 struct SpeechAudioAlignment: Equatable, Sendable {
-    struct Word: Codable, Equatable, Sendable {
+    struct Word: Codable, Equatable, Hashable, Sendable {
         let location: Int
         let length: Int
         let start: Double
         let end: Double
         var range: NSRange { NSRange(location: location, length: length) }
     }
-    struct Passage: Codable, Equatable, Sendable {
+    struct Passage: Codable, Equatable, Hashable, Sendable {
         let version: Int
         let text: String
         let words: [Word]
