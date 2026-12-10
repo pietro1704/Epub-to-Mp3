@@ -34,6 +34,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'reader_toc_rows.dart';
 import 'reader_toc_audio_state.dart';
+part 'instant_reader_contents.dart';
+part 'instant_reader_follow.dart';
+part 'instant_reader_links.dart';
 part 'instant_reader_tools.dart';
 
 typedef Chapter = FulltextChapter;
@@ -108,53 +111,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   FulltextChapter? _spansChapter;
   List<SentenceSpan> _spans = const [];
 
-  /// A highlight change rebuilds the reader; the split is O(chapter), so it is kept per chapter.
-  List<SentenceSpan> _sentenceSpans(FulltextChapter chapter) {
-    if (!identical(_spansChapter, chapter)) {
-      _spansChapter = chapter;
-      _spans = chapter.splitSentences();
-    }
-    return _spans;
-  }
-
-  void _bindMeasuredPlayback(FulltextChapter chapter) {
-    final identity = (
-      widget.bookId,
-      chapter.index,
-      chapter.text,
-      widget.player,
-    );
-    if (identity == _measuredIdentity) return;
-    _measuredIdentity = identity;
-    // Writes the offset the user stopped at, still waiting for its debounce.
-    unawaited(_positionSaver?.dispose());
-    _measuredBinding?.dispose();
-    _measuredSubscription?.cancel();
-    _anchorSubscription?.cancel();
-    _measuredRange = null;
-    _anchoredSentenceId = null;
-    final player = widget.player;
-    if (player == null) return;
-    final binding = MeasuredPlaybackBinding(
-      player: player,
-      bookId: widget.bookId ?? '',
-      // The audio queue names chapters by their place in the book.
-      chapterIndex: widget.fulltext.chapters.indexOf(chapter),
-      source: chapter.text,
-    );
-    _measuredBinding = binding;
-    _measuredSubscription = binding.changes.listen((range) {
-      if (mounted) setState(() => _measuredRange = range);
-    });
-    _anchorSubscription = binding.anchoredOffsets.listen((offset) {
-      if (!mounted) return;
-      final id = offset == null
-          ? null
-          : sentenceIdAtSourceOffset(chapter, _sentenceSpans(chapter), offset);
-      if (id != _anchoredSentenceId) setState(() => _anchoredSentenceId = id);
-    });
-    binding.update(player.positionSeconds);
-  }
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   void _update(VoidCallback update) => setState(update);
 
@@ -190,125 +147,6 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     // A cover tap that opened this reader leaves its request pending.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _applyPlaybackJump(ref.read(readerPlaybackJumpProvider));
-    });
-  }
-
-  void _wireSentenceSync() {
-    final player = widget.player;
-    final id = widget.bookId;
-    if (player == null || id == null) return;
-    // Initial coordinator + position subscription. The build() pass
-    // below ref.watches `syncEngineProvider(id)` and rebinds the
-    // coordinator + re-attaches the sentence stream whenever the
-    // engine instance changes (e.g. settings.wpm edited mid-playback).
-    final engine = ref.read(syncEngineProvider(id));
-    _sentenceSync = SentenceSyncCoordinator(engine);
-    _positionSub = player.position.listen((pos) {
-      if (!mounted) return;
-      final seconds = pos.inMilliseconds / 1000.0;
-      _followPlayingChapter();
-      // A new queue changes no widget state, so nothing else would load it.
-      _loadSentenceSync();
-      _sentenceSync?.updatePosition(seconds);
-      if (player.isPlaying) {
-        _heldSeconds = seconds;
-      } else if (!_sentenceReleased && (seconds - _heldSeconds).abs() > 0.25) {
-        setState(() => _sentenceReleased = true);
-      }
-    });
-    _playingSub = player.playing.listen((playing) {
-      if (!mounted || !playing) return;
-      _followPlayingChapter();
-      _heldSeconds = player.positionSeconds;
-      if (_sentenceReleased) setState(() => _sentenceReleased = false);
-    });
-    // A new queue can start on another chapter without a position tick.
-    _indexSub = player.currentIndex.listen((_) => _followPlayingChapter());
-    _attachSentenceStream(engine);
-  }
-
-  void _loadSentenceSync() {
-    _sentenceSync?.loadIfChanged(
-      fulltext: widget.fulltext,
-      playableChapters: widget.player?.chapters ?? const [],
-      playableIndex: widget.player?.currentIndexValue ?? -1,
-    );
-  }
-
-  void _followPlayingChapter() {
-    final player = widget.player;
-    if (!mounted ||
-        player == null ||
-        !player.isPlaying ||
-        player.currentBookId != widget.bookId ||
-        !ref.read(settingsProvider).readerAutoScroll) {
-      return;
-    }
-    final index = player.currentIndexValue;
-    if (index == null) return;
-    final queue = player.chapterIndexForPlayerIndex(index);
-    if (queue < 0 || queue >= player.chapters.length) return;
-    // The audio queue names chapters by their place in the book.
-    final playing = player.chapters[queue].index;
-    if (playing < 0 || playing >= widget.fulltext.chapters.length) return;
-    // The reader opened another chapter by hand: following waits to be asked.
-    if (_followedChapter != null && _currentChapterIndex != _followedChapter) {
-      _publishLeftPlayingChapter(playing != _currentChapterIndex);
-      if (playing != _currentChapterIndex) return;
-      _followedChapter = playing;
-    }
-    _publishLeftPlayingChapter(false);
-    if (playing == _followedChapter) return;
-    _followedChapter = playing;
-    if (playing == _currentChapterIndex) return;
-    setState(() {
-      _currentChapterIndex = playing;
-      _requestedSourceOffset = null;
-      _visibleTextOffset = 0;
-    });
-    _savePosition();
-  }
-
-  void _publishLeftPlayingChapter(bool left) {
-    final away = ref.read(readerLeftPlayingChapterProvider.notifier);
-    if (away.state != left) away.state = left;
-  }
-
-  /// Back to following: the narrated chapter, even with following switched off.
-  void _resumeFollowing() {
-    _followedChapter = null;
-    _publishLeftPlayingChapter(false);
-    final player = widget.player;
-    final index = player?.currentIndexValue;
-    if (player == null ||
-        index == null ||
-        player.currentBookId != widget.bookId) {
-      return;
-    }
-    final queue = player.chapterIndexForPlayerIndex(index);
-    if (queue < 0 || queue >= player.chapters.length) return;
-    final playing = player.chapters[queue].index;
-    if (playing == _currentChapterIndex ||
-        playing < 0 ||
-        playing >= widget.fulltext.chapters.length) {
-      return;
-    }
-    _followedChapter = playing;
-    setState(() {
-      _currentChapterIndex = playing;
-      _requestedSourceOffset = null;
-      _visibleTextOffset = 0;
-    });
-    _savePosition();
-  }
-
-  void _attachSentenceStream(SyncEngine engine) {
-    _sentenceSub?.cancel();
-    _sentenceSub = engine.currentSentence.listen((id) {
-      if (!mounted) return;
-      if (id != _liveSentenceId) {
-        setState(() => _liveSentenceId = id);
-      }
     });
   }
 
@@ -375,103 +213,6 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     // matter, and must not reinterpret position 1 as chapter index 1.
     final clamped = index.clamp(0, chapters.length - 1).toInt();
     return chapters[clamped];
-  }
-
-  void _openLink(String? href, FulltextChapter chapter) {
-    final destination = ReaderLinkResolver.destination(
-      href,
-      currentChapter: chapter,
-      chapters: widget.fulltext.chapters,
-    );
-    switch (destination) {
-      case ReaderLinkExternal(:final uri):
-        unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
-      case ReaderLinkChapter(:final position, :final fragment):
-        final target = widget.fulltext.chapters[position];
-        final anchors = target.anchors;
-        final offset = fragment == null ? null : anchors?[fragment];
-        if (fragment != null && anchors != null && offset == null) {
-          // The book records every element id of the chapter: an id it lacks is a broken link.
-          _noticeBrokenLink();
-          return;
-        }
-        unawaited(
-          _previewLink(
-            target,
-            position,
-            offset,
-            targetIsNote: linkLeadsToNote(chapter, href),
-          ),
-        );
-      case ReaderLinkUnresolved():
-        _noticeBrokenLink();
-    }
-  }
-
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
-
-  void _noticeBrokenLink() {
-    _messenger.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)!.readerLinkUnavailable),
-      ),
-    );
-  }
-
-  Future<void> _previewLink(
-    FulltextChapter target,
-    int position,
-    int? offset, {
-    required bool targetIsNote,
-  }) async {
-    final preview = notePreviewText(target, offset);
-    // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
-    final offersJump = noteShowsJump(
-      originPosition: _currentChapterIndex,
-      targetPosition: position,
-      targetIsNote: targetIsNote,
-    );
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final go = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      constraints: BoxConstraints(maxHeight: noteSheetMaxHeight(screenHeight)),
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          key: const ValueKey('reader-note-sheet'),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                target.displayTitle,
-                style: Theme.of(sheet).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Flexible(child: SingleChildScrollView(child: Text(preview))),
-              if (offersJump) ...[
-                const SizedBox(height: 12),
-                FilledButton(
-                  key: const ValueKey('reader-link-preview-go'),
-                  onPressed: () => Navigator.of(sheet).pop(true),
-                  child: Text(
-                    AppLocalizations.of(sheet)!.readerLinkGoToPosition,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-    if (go != true || !mounted) return;
-    setState(() {
-      _currentChapterIndex = position;
-      _requestedSourceOffset = offset;
-    });
-    _savePosition();
   }
 
   bool advanceToNextChapter() {
