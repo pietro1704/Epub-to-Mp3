@@ -50,7 +50,7 @@ final class NarrationTimelineHighlightTests: XCTestCase {
     }
 
     /// `rendered` is the page when it differs from the chapter text; `textOffset` is where the file starts.
-    private func showing(_ text: String, rendered: String? = nil, textOffset: Int = 0) throws -> Reader {
+    private func showing(_ text: String, rendered: String? = nil, textOffset: Int = 0, html: String? = nil) throws -> Reader {
         let id = "timeline-highlight-fixture"
         let suite = "timeline-highlight-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -69,7 +69,7 @@ final class NarrationTimelineHighlightTests: XCTestCase {
         XCTAssertTrue(player.isPlaybackForReaderBook(id))
         let document = ReaderBookDocument(book: BookEntity(id: id, title: "Fixture", bookmark: Data(),
             displayFilename: "fixture.epub", addedAt: Date(), fileType: .epub))
-        let chapter = EbookFulltext.Chapter(index: 1, name: "Chapter", text: text, html: nil, css: nil,
+        let chapter = EbookFulltext.Chapter(index: 1, name: "Chapter", text: text, html: html, css: nil,
             charCount: nil, segments: nil)
         document.fulltext = EbookFulltext(jobId: id, bookTitle: nil, bookAuthor: nil, chapters: [chapter])
         let textView = ReaderTextViewFactory.make()
@@ -124,6 +124,53 @@ final class NarrationTimelineHighlightTests: XCTestCase {
         XCTAssertEqual(reader.heard(12.4, of: file.seconds, file.timing), "Nets dry along the wall in the afternoon sun.")
         XCTAssertEqual(reader.heard(13.9, of: file.seconds, file.timing), "Children count the boats.")
         XCTAssertEqual(reader.heard(14.5, of: file.seconds, file.timing), "Lamps come on along the quay at dusk.")
+    }
+
+    func testEPUBNarrationHighlightsTheBodyWithoutSweepingUpItsHeadings() throws {
+        let sentence = "Que respondeu o Prof. Silva ao aviso?"
+        let html = """
+            <html><head><title>document-42</title></head><body>
+            <h1>Crônicas 👋🏽</h1><p>Ana de Souza</p><h3>Introdução</h3>
+            <p>Que respondeu o Prof. <em>Silva</em> ao aviso? Nada.</p>
+            </body></html>
+            """
+        let rawReaderText = "document-42\nCrônicas 👋🏽\n\nAna de Souza\n\nIntrodução\n Que respondeu o Prof. Silva ao aviso? Nada."
+        let rendered = "Crônicas 👋🏽\nAna de Souza\nIntrodução\n\(sentence) Nada."
+        let narration = "Crônicas 👋🏽 Ana de Souza Introdução \(sentence) Nada."
+        let reader = try showing(rawReaderText, rendered: rendered, html: html)
+        let file = try narrated(narration, [("Crônicas 👋🏽", 1, nil), ("Ana de Souza", 1, nil),
+                                            ("Introdução", 1, nil), (sentence, 3, nil), ("Nada.", 1, nil)])
+
+        XCTAssertEqual(reader.heard(1.5, of: file.seconds, file.timing), "Ana de Souza")
+        XCTAssertEqual(reader.heard(2.5, of: file.seconds, file.timing), "Introdução")
+        XCTAssertEqual(reader.heard(3.5, of: file.seconds, file.timing), sentence)
+        XCTAssertEqual(reader.heard(5.9, of: file.seconds, file.timing), sentence)
+        XCTAssertEqual(reader.heard(6.1, of: file.seconds, file.timing), "Nada.")
+    }
+
+    func testRepeatedEPUBPassageKeepsItsOccurrenceWhenTheReaderTextIsRebuilt() throws {
+        let sentence = "Espere pelo trem."
+        let html = "<body><h1>Estação</h1><p>\(sentence)</p><p>Pátio 👋🏽</p><p>\(sentence)</p></body>"
+        let rendered = "Estação\n\(sentence)\nPátio 👋🏽\n\(sentence)"
+        let reader = try showing("unspoken-epub-title\n\(rendered)", rendered: rendered, html: html)
+        let alignment = Alignment(chunk: .init(version: 1,
+            sourceOffset: "Estação \(sentence) Pátio 👋🏽 ".unicodeScalars.count,
+            sourceLength: sentence.unicodeScalars.count))
+
+        XCTAssertEqual(reader.heard(1, of: 3, alignment), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rendered as NSString).range(of: sentence, options: .backwards))
+
+        let rebuilt = rendered.replacingOccurrences(of: "Pátio 👋🏽\n", with: "Pátio 👋🏽\n\n\n")
+        reader.textView.attributedText = NSAttributedString(string: rebuilt)
+        XCTAssertEqual(reader.heard(1.5, of: 3, alignment), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rebuilt as NSString).range(of: sentence, options: .backwards))
+
+        reader.seek()
+        XCTAssertNil(reader.manager.activeSentenceRange)
+        let first = Alignment(chunk: .init(version: 1, sourceOffset: "Estação ".unicodeScalars.count,
+                                          sourceLength: sentence.unicodeScalars.count))
+        XCTAssertEqual(reader.heard(1, of: 3, first), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rebuilt as NSString).range(of: sentence))
     }
 
     /// Root causes 2 and 5: a narrated footnote holds the sentence it annotates, and the text after it,

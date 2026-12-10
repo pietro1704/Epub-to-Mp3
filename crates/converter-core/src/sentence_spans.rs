@@ -1,16 +1,16 @@
 //! The reader's sentences of a chapter and their estimated audio timing, shared by iOS, macOS
 //! and Flutter. The reader highlights one of these sentences while the chapter is narrated.
 //!
-//! The rules are the iPhone reader's: single hard line wraps read as spaces, a leading EPUB
-//! file identifier ("c34" followed by a blank line) is skipped, and a sentence ends at `.`, `?` or
-//! `!` followed by a space, tab, line break or the end of the text. Offsets count Unicode scalar
-//! values of the chapter text as given (before the line wraps are joined); the end is exclusive.
+//! With EPUB markup, use the synthesis text axis and keep block boundaries and abbreviations
+//! intact. Plain text retains the reader's rules for hard wraps and leading EPUB identifiers.
+//! Offsets count Unicode scalars of the selected chapter text. The end is exclusive.
 //!
-//! These are not the synthesis sentence marks of `speech_alignment::sentence_marks`, which also
-//! end at `…` and closing quotes: the reader's ids must not move with the synthesis rules.
+//! The reader's ids are independent of the synthesis sentence marks in the audio tags.
 
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
+
+mod epub;
 
 /// Words per minute of the estimate when no chapter duration is known.
 pub const DEFAULT_WORDS_PER_MINUTE: u32 = 200;
@@ -70,6 +70,7 @@ pub struct TimedSegment {
 struct SentenceTimingRequest {
     chapter_index: i64,
     text: String,
+    narration_html: Option<String>,
     /// Scalar offset where the audio starts: sentences that end before it are left out.
     #[serde(default)]
     text_offset: usize,
@@ -89,6 +90,9 @@ pub struct SentenceTiming {
     pub source: TimingSource,
     pub spans: Vec<SentenceSpan>,
     pub timing: Vec<TimingEntry>,
+    /// The conversion worker's normalized EPUB text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_text: Option<String>,
 }
 
 fn is_break(c: char) -> bool {
@@ -156,9 +160,18 @@ fn leading_artifact(text: &[(char, usize)]) -> usize {
 
 /// The sentences of chapter `chapter_index` in `text`.
 pub fn sentence_spans(chapter_index: i64, text: &str) -> Vec<SentenceSpan> {
+    spans_on_axis(chapter_index, text, None)
+}
+
+fn spans_on_axis(
+    chapter_index: i64,
+    text: &str,
+    paragraph_ends: Option<&[usize]>,
+) -> Vec<SentenceSpan> {
     let joined = joined_wraps(text);
     let total = text.chars().count();
-    let scalars = &joined[leading_artifact(&joined)..];
+    let start = paragraph_ends.map_or_else(|| leading_artifact(&joined), |_| 0);
+    let scalars = &joined[start..];
     let source_offset = |index: usize| scalars.get(index).map_or(total, |(_, offset)| *offset);
     let mut spans = Vec::new();
     let mut push = |start: usize, end: usize, end_char: usize| {
@@ -176,16 +189,25 @@ pub fn sentence_spans(chapter_index: i64, text: &str) -> Vec<SentenceSpan> {
     let (mut start, mut index) = (0, 0);
     while index < scalars.len() {
         let (c, offset) = scalars[index];
-        let ends = matches!(c, '.' | '?' | '!')
-            && scalars
-                .get(index + 1)
-                .is_none_or(|(next, _)| is_break(*next));
-        if !ends {
+        let paragraph_end =
+            paragraph_ends.is_some_and(|ends| ends.binary_search(&(offset + 1)).is_ok());
+        let end = if paragraph_end {
+            Some(index)
+        } else if paragraph_ends.is_some() {
+            epub::sentence_end(scalars, start, index)
+        } else {
+            (matches!(c, '.' | '?' | '!')
+                && scalars
+                    .get(index + 1)
+                    .is_none_or(|(next, _)| is_break(*next)))
+            .then_some(index)
+        };
+        let Some(end) = end else {
             index += 1;
             continue;
-        }
-        push(start, index + 1, offset + 1);
-        index += 1;
+        };
+        push(start, end + 1, scalars[end].1 + 1);
+        index = end + 1;
         while scalars.get(index).is_some_and(|(next, _)| is_break(*next)) {
             index += 1;
         }
@@ -284,7 +306,24 @@ pub fn sentence_timing(
     wpm: u32,
     segments: &[TimedSegment],
 ) -> SentenceTiming {
-    let mut spans = sentence_spans(chapter_index, text);
+    time_spans(
+        chapter_index,
+        sentence_spans(chapter_index, text),
+        text_offset,
+        duration_seconds,
+        wpm,
+        segments,
+    )
+}
+
+fn time_spans(
+    chapter_index: i64,
+    mut spans: Vec<SentenceSpan>,
+    text_offset: usize,
+    duration_seconds: f64,
+    wpm: u32,
+    segments: &[TimedSegment],
+) -> SentenceTiming {
     if text_offset > 0 {
         spans.retain(|span| span.end_char > text_offset);
     }
@@ -309,21 +348,33 @@ pub fn sentence_timing(
         source,
         spans,
         timing,
+        source_text: None,
     }
 }
 
-/// `{chapterIndex, text, textOffset?, durationSeconds?, wpm?, segments?}` in,
-/// `{source, spans, timing}` out.
+/// `{chapterIndex, text, narrationHtml?, textOffset?, durationSeconds?, wpm?, segments?}` in,
+/// `{source, spans, timing, sourceText?}` out.
 pub fn sentence_timing_json(request_json: &str) -> Result<String, serde_json::Error> {
     let request: SentenceTimingRequest = serde_json::from_str(request_json)?;
-    serde_json::to_string(&sentence_timing(
+    let projection = request
+        .narration_html
+        .as_deref()
+        .map(crate::epub::html_to_text_projection)
+        .filter(|(text, _, _)| !text.is_empty());
+    let spans = match &projection {
+        Some((text, paragraphs, _)) => spans_on_axis(request.chapter_index, text, Some(paragraphs)),
+        None => sentence_spans(request.chapter_index, &request.text),
+    };
+    let mut timing = time_spans(
         request.chapter_index,
-        &request.text,
+        spans,
         request.text_offset,
         request.duration_seconds,
         request.wpm.unwrap_or(DEFAULT_WORDS_PER_MINUTE),
         &request.segments,
-    ))
+    );
+    timing.source_text = projection.map(|(text, _, _)| text);
+    serde_json::to_string(&timing)
 }
 
 #[cfg(test)]

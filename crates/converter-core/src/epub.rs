@@ -8,9 +8,7 @@ mod epub_opening_toc;
 mod epub_package;
 mod epub_resources;
 pub mod footnote_narration;
-use epub_chapter_content::{
-    first_heading, hierarchy_indices, html_to_text_projection, toc_levels, toc_qualified_title,
-};
+use epub_chapter_content::{first_heading, hierarchy_indices, toc_levels, toc_qualified_title};
 pub use epub_footnotes::Footnote;
 pub use epub_library_metadata::{read_library_metadata, LibraryMetadata};
 #[cfg(not(target_arch = "wasm32"))]
@@ -27,6 +25,8 @@ use thiserror::Error;
 use zip::ZipArchive;
 
 use crate::toc::{parse_nav, parse_ncx, TocItem};
+
+pub(crate) use epub_chapter_content::html_to_text_projection;
 
 #[derive(Debug, Error)]
 pub enum EpubError {

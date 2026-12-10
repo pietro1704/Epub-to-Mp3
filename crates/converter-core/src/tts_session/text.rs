@@ -322,22 +322,24 @@ fn sentence_ends(text: &str, ceiling: usize) -> Vec<usize> {
                     .trim_end_matches('.')
                     .rsplit(|character: char| !character.is_alphabetic())
                     .next()
-                    .unwrap_or("")
-                    .to_lowercase();
-                if token.chars().count() == 1
-                    || [
-                        "sr", "sra", "srta", "dr", "dra", "prof", "profa", "etc", "ex", "pág",
-                        "págs", "av", "art", "arts", "cap", "caps", "fig", "figs", "vol", "núm",
-                        "vs",
-                    ]
-                    .contains(&token.as_str())
-                {
+                    .unwrap_or("");
+                if is_abbreviation(token) {
                     return None;
                 }
             }
             Some(end)
         })
         .collect()
+}
+
+/// A word (without its period) that can continue into the next token.
+pub(crate) fn is_abbreviation(token: &str) -> bool {
+    token.chars().count() == 1
+        || [
+            "sr", "sra", "srta", "dr", "dra", "prof", "profa", "etc", "ex", "pág", "págs", "av",
+            "art", "arts", "cap", "caps", "fig", "figs", "vol", "núm", "vs",
+        ]
+        .contains(&token.to_lowercase().as_str())
 }
 
 fn clause_end(prefix: &str) -> Option<usize> {

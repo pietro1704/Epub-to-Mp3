@@ -1,8 +1,8 @@
 //! The reader's sentences, their estimated timing and the follow-narration page turn.
 use super::*;
 
-/// Takes `{chapterIndex, text, textOffset?, durationSeconds?, wpm?, segments?}` and returns
-/// `{source, spans, timing}` from `converter_core::sentence_spans::sentence_timing_json`, or null
+/// Takes `{chapterIndex, text, narrationHtml?, textOffset?, durationSeconds?, wpm?, segments?}`
+/// and returns `{source, spans, timing, sourceText?}` from the shared sentence timing, or null
 /// with a stored error. Free the result with `converter_string_free`.
 ///
 /// # Safety

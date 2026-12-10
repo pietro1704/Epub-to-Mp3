@@ -54,6 +54,7 @@ final class SyncEngine: @unchecked Sendable {
     private(set) var spans: [SentenceSpan] = []
     private(set) var timing: [TimingEntry] = []
     private(set) var source: TimingSource = .empty
+    private(set) var narrationSourceText: String?
     /// Maps backend timing identifiers to the stable ids rendered by ReaderView.
     /// Backend segment ids are not guaranteed to use SentenceSpan's id scheme.
     private var readerIDsByTimingID: [String: String] = [:]
@@ -69,9 +70,10 @@ final class SyncEngine: @unchecked Sendable {
 
     /// Load a chapter into the engine. `chapterDurationSeconds <= 0` means the
     /// duration is unknown: the table then follows the words-per-minute estimate.
-    func load(chapter: EbookFulltext.Chapter, chapterDurationSeconds: Double) {
+    func load(chapter: EbookFulltext.Chapter, chapterDurationSeconds: Double, usesNarrationSource: Bool = false) {
         let response = Self.timing(
             chapterIndex: chapter.index, text: chapter.text,
+            narrationHTML: usesNarrationSource ? chapter.html : nil,
             durationSeconds: chapterDurationSeconds, wpm: wpm,
             segments: chapter.segments ?? [], using: call)
         spans = response?.spans ?? []
@@ -79,6 +81,7 @@ final class SyncEngine: @unchecked Sendable {
         readerIDsByTimingID = Dictionary(
             (response?.timing ?? []).map { ($0.id, $0.sentenceId) }, uniquingKeysWith: { first, _ in first })
         source = response.flatMap { TimingSource(rawValue: $0.source) } ?? .empty
+        narrationSourceText = response?.sourceText
     }
 
     /// Resolve a timing id into the id used by ReaderView's sentence spans.
@@ -100,22 +103,25 @@ final class SyncEngine: @unchecked Sendable {
         let source: String
         let spans: [SentenceSpan]
         let timing: [Entry]
+        let sourceText: String?
     }
 
     /// converter-core's sentences and timing for one chapter; nil when the library cannot answer.
     static func timing(
-        chapterIndex: Int, text: String, durationSeconds: Double = 0, wpm: Int? = nil,
+        chapterIndex: Int, text: String, narrationHTML: String? = nil,
+        durationSeconds: Double = 0, wpm: Int? = nil,
         segments: [EbookFulltext.Segment] = [], using call: TimingJSON = embeddedTiming
     ) -> Response? {
         struct Request: Encodable {
             let chapterIndex: Int
             let text: String
+            let narrationHtml: String?
             let durationSeconds: Double
             let wpm: Int?
             let segments: [EbookFulltext.Segment]
         }
         let request = Request(
-            chapterIndex: chapterIndex, text: text,
+            chapterIndex: chapterIndex, text: text, narrationHtml: narrationHTML,
             durationSeconds: durationSeconds.isFinite ? max(0, durationSeconds) : 0,
             wpm: wpm.map { max(0, $0) }, segments: segments)
         guard let body = try? JSONEncoder().encode(request),
