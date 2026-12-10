@@ -138,6 +138,14 @@ or device stays idle.
   soak, monkey) whenever no worker holds it, and the A8 joins when Pietro is
   not using it. Each device shows exactly one EpubToMp3 app; test builds leave no
   second launcher icon and are closed after each run.
+- Every agent is proactive (Pietro, 2026-12-10). When its current step ends,
+  an agent on either host takes the next open `TODO_APP.md` card it can do on
+  its own host, claims it on the board and starts, without waiting to be
+  assigned or asked. It also runs automated tests on the real devices (16e,
+  macOS, tablet, A8, Linux) as soon as a device is free and a merged change
+  needs device proof, following the device and safety rules above. It asks
+  Pietro only for a decision or a human-only step, and meanwhile continues
+  with other cards.
 - The coordinator keeps each worker's board queue at least two cards deep, so a
   worker takes its next card without waiting. It does not poll for idle workers
   ([token economy](mac-arch-collaboration.md#token-economy)).
