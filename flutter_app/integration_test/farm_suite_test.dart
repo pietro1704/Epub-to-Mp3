@@ -89,17 +89,20 @@ void main() {
     }
 
     if (mine('b')) {
-      // Settings → Models → Languages: the route opens with ordered groups and language rows.
+      // Settings → Models → Languages: narrow layouts open Models from its row;
+      // wide layouts (>= 960 dp) already embed Models in the left column.
       _step('b-models-languages');
       await _openTab(tester, Icons.settings_outlined);
-      final modelsRow = find.byKey(const ValueKey('settings-models-row'));
-      await tester.scrollUntilVisible(
-        modelsRow,
-        -300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(modelsRow);
-      await _settle(tester, 15);
+      if (find.byKey(const ValueKey('tablet-settings-columns')).evaluate().isEmpty) {
+        final modelsRow = find.byKey(const ValueKey('settings-models-row'));
+        await tester.scrollUntilVisible(
+          modelsRow,
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(modelsRow);
+        await _settle(tester, 15);
+      }
       // The row closes the fallback group, as on the iPhone; a small phone scrolls to it.
       final languagesRow = find.byKey(const ValueKey('models-languages-row'));
       await tester.scrollUntilVisible(

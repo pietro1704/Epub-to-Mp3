@@ -18,11 +18,15 @@ import 'settings_screen.dart' show VoiceSelectionSettings;
 /// row that opens all languages, then the voice of each language. Installing a model is always an
 /// explicit tap on its row of the language page.
 class ModelsScreen extends ConsumerStatefulWidget {
-  const ModelsScreen({super.key, this.initialLanguage});
+  const ModelsScreen({super.key, this.initialLanguage, this.embedded = false});
 
   /// Base language to open on (from the missing-model alert): the languages route opens with
   /// its section expanded.
   final String? initialLanguage;
+
+  /// True when hosted inside wide Settings' left column: omits the outer app bar and aligns
+  /// padding/headers with the adjacent preferences column.
+  final bool embedded;
 
   @override
   ConsumerState<ModelsScreen> createState() => _ModelsScreenState();
@@ -77,11 +81,19 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
   }
 
   void _openLanguages([String? initialLanguage]) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ModelsLanguagesScreen(initialLanguage: initialLanguage),
-      ),
-    );
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => ModelsLanguagesScreen(initialLanguage: initialLanguage),
+          ),
+        )
+        .then((_) {
+          if (!mounted) return;
+          final next = _loadRows();
+          setState(() {
+            _rows = next;
+          });
+        });
   }
 
   void _openLanguage(String language) {
@@ -226,58 +238,75 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final headerStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final embedded = widget.embedded;
+    final body = ListView(
+      padding: embedded ? const EdgeInsets.all(20) : EdgeInsets.zero,
+      children: [
+        if (embedded)
+          Semantics(
+            header: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(t.modelsTitle, style: headerStyle),
+            ),
+          ),
+        // The iPhone root: the fallback switches and All languages first, then the voice of each
+        // language (ModelsScreenController.swift:96-107).
+        Padding(
+          padding: embedded
+              ? EdgeInsets.zero
+              : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VoiceSelectionSettings(
+            trailing: [
+              ListTile(
+                key: const ValueKey('models-languages-row'),
+                leading: const Icon(Icons.translate),
+                title: Text(t.modelsAllLanguages),
+                subtitle: Text(t.modelsSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openLanguages,
+              ),
+            ],
+          ),
+        ),
+        Semantics(
+          header: true,
+          child: Padding(
+            padding: embedded
+                ? const EdgeInsets.fromLTRB(16, 20, 16, 4)
+                : const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(t.modelsVoiceForEachLanguage, style: headerStyle),
+          ),
+        ),
+        FutureBuilder<_LanguageRows>(
+          future: _rows,
+          builder: (context, snapshot) {
+            final rows = snapshot.data?.rows ?? const <_LanguageRow>[];
+            // The choices are watched so a row follows the language page at once.
+            final choices = ref.watch(languageModelChoicesProvider);
+            return Card(
+              margin: embedded ? null : const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  for (final row in rows) _languageTile(row, choices, t),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(t.modelsTitle)),
+      appBar: embedded ? null : AppBar(title: Text(t.modelsTitle)),
       // Default/reserve voice and the online consent live here, as on the
       // Apple Models screen (Settings keeps a single row). They stay available
       // even when the language catalog cannot be loaded.
-      body: ListView(
-        children: [
-          // The iPhone root: the fallback switches and All languages first, then the voice of each
-          // language (ModelsScreenController.swift:96-107).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VoiceSelectionSettings(
-              trailing: [
-                ListTile(
-                  key: const ValueKey('models-languages-row'),
-                  leading: const Icon(Icons.translate),
-                  title: Text(t.modelsAllLanguages),
-                  subtitle: Text(t.modelsSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openLanguages,
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              t.modelsVoiceForEachLanguage,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-          FutureBuilder<_LanguageRows>(
-            future: _rows,
-            builder: (context, snapshot) {
-              final rows = snapshot.data?.rows ?? const <_LanguageRow>[];
-              // The choices are watched so a row follows the language page at once.
-              final choices = ref.watch(languageModelChoicesProvider);
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    for (final row in rows) _languageTile(row, choices, t),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-        ],
-      ),
+      body: body,
     );
   }
 }

@@ -38,6 +38,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _exportingDiagnostics = false;
+  final GlobalKey<NavigatorState> _modelsNavigatorKey =
+      GlobalKey<NavigatorState>();
 
   Future<void> _exportPerformanceDiagnostics() async {
     if (_exportingDiagnostics) return;
@@ -84,6 +86,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsTitle)),
       body: AdaptiveSettingsLayout(
+        wideNarration: _InlineModelsPane(navigatorKey: _modelsNavigatorKey),
         narration: [
           Card(
             child: ListTile(
@@ -281,6 +284,24 @@ class _SectionHeader extends StatelessWidget {
             color: Theme.of(context).colorScheme.primary,
             fontWeight: FontWeight.w600,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineModelsPane extends StatelessWidget {
+  const _InlineModelsPane({required this.navigatorKey});
+
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Navigator(
+        key: navigatorKey,
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => const ModelsScreen(embedded: true),
         ),
       ),
     );
