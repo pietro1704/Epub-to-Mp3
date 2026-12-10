@@ -94,6 +94,12 @@ class FakeAudioPlayerService extends AudioPlayerInterface {
     }
   }
 
+  /// A natural playback tick: the position moves on without a seek.
+  void tick(Duration position) {
+    _position = position;
+    _positionController.add(position);
+  }
+
   @override
   Future<void> setSpeed(double speed) async {
     _speed = speed;

@@ -31,6 +31,7 @@ class ResumeStore {
     int chapterIndex,
     double seconds, {
     DateTime? heardAt,
+    int textOffset = 0,
   }) async {
     // Decide the move before writing, then write the position first: the
     // flag must not delay the position other readers wait for.
@@ -42,6 +43,7 @@ class ResumeStore {
             (previous.seconds - seconds).abs() > _sameplaceSeconds);
     await _prefs.setInt('resume:book:$bookId:chapter', chapterIndex);
     await _prefs.setDouble('resume:book:$bookId:position', seconds);
+    await _prefs.setInt('resume:book:$bookId:textOffset', textOffset);
     if (heardAt != null) {
       await _prefs.setInt(
         'resume:book:$bookId:heardAt',
@@ -74,4 +76,9 @@ class ResumeStore {
     final pos = _prefs.getDouble('resume:book:$bookId:position') ?? 0.0;
     return (chapter: ch, seconds: pos);
   }
+
+  /// Where the saved chapter's audio starts in its text; null for a save made before it was
+  /// recorded.
+  int? loadBookTextOffset(String bookId) =>
+      _prefs.getInt('resume:book:$bookId:textOffset');
 }

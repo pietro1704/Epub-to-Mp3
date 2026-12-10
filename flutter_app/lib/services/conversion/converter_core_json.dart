@@ -265,6 +265,12 @@ class ConverterCoreJson {
               'converter_reading_position_restore_target_json_v1',
             )
           : null,
+      _playbackRestoreTarget =
+          library.providesSymbol('converter_playback_resume_restore_target_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_playback_resume_restore_target_json_v1',
+            )
+          : null,
       _autoStart = library.providesSymbol('converter_playback_auto_start_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playback_auto_start_json_v1',
@@ -294,6 +300,7 @@ class ConverterCoreJson {
   final _NoArgumentJsonNative? _resumeRewindOptions;
   final _JsonNative? _readingSaveDecision;
   final _JsonNative? _readingRestoreTarget;
+  final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
   final _NoArgumentJsonNative? _autoStartOptions;
   final _FreeDart _free;
@@ -422,6 +429,27 @@ class ConverterCoreJson {
   Map<String, dynamic>? readingPositionRestoreTarget(Map<String, dynamic> request) {
     final call = _readingRestoreTarget;
     return call == null ? null : _callJson(call, request, 'reading position restore request');
+  }
+
+  /// converter-core's `playback_resume::restore_target`: where a rebuilt playback queue opens.
+  /// Request `{saved?:{chapterIndex, positionSeconds, textOffset?, estimated?},
+  /// readerChapterIndex?, queue:[{chapterIndex, textOffset?}]}`, response
+  /// `{queueIndex, positionSeconds, exact}`. Null when the queue must not be loaded (empty, or
+  /// without the chapter that was heard) or with an older library.
+  Map<String, dynamic>? playbackResumeRestoreTarget(Map<String, dynamic> request) {
+    final call = _playbackRestoreTarget;
+    if (call == null) return null;
+    final text = jsonEncode(request).toNativeUtf8();
+    try {
+      final json = _take(call(text));
+      if (json == null) {
+        throw StateError('converter-core rejected the playback restore request');
+      }
+      final decoded = jsonDecode(json);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } finally {
+      malloc.free(text);
+    }
   }
 
   /// converter-core's decision whether a reopened book starts playing by itself

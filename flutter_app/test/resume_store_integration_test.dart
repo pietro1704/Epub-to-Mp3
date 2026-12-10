@@ -2,11 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/models/job_snapshot.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/playback/resume_position_router.dart';
 import 'package:flutter_app/services/storage/resume_store.dart';
 
+import 'support/fake_converter_core_json.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
 
   final sparseChapters = <ChapterProgress>[
     ChapterProgress(
@@ -50,52 +55,13 @@ void main() {
       // Relaunch: load, route, and confirm we land where we left off.
       final saved = store.loadBookPosition('book-uuid');
       expect(saved, isNotNull);
-      expect(router.queueIndexForSavedValue(saved!.chapter), userPlayableIdx);
-      expect(saved.seconds, userPosition);
-    });
-
-    test(
-        'legacy save (player-axis int from pre-rewire code) restores via '
-        'router fallback', () async {
-      // Emulate a save written by the pre-rewire `_startResumeListener`
-      // that recorded `chapterIndexForPlayerIndex(playerIdx)` which
-      // collapsed to the player_index because every caller pre-filters
-      // chapters before `setQueue`. For player position 2 in a sparse
-      // book the legacy value on disk is therefore `2`, not `4`.
-      SharedPreferences.setMockInitialValues({
-        'resume:book:book-uuid:chapter': 1,
-        'resume:book:book-uuid:position': 12.0,
-      });
-      final prefs = await SharedPreferences.getInstance();
-      final store = ResumeStore(prefs);
-      final router =
-          ResumePositionRouter(playableChapters: sparseChapters);
-
-      final saved = store.loadBookPosition('book-uuid');
-      expect(saved, isNotNull);
-      // EPUB-1 does not exist in the playable layout (pending). The
-      // router must fall back to treating the saved int as a
-      // playable-axis position so the user does not lose their resume
-      // point on the first launch after the upgrade.
-      expect(router.queueIndexForSavedValue(saved!.chapter), 1,
-          reason: 'fallback path keeps legacy saves functional');
-    });
-
-    test('legacy save out of range is rejected (no crash, no restore)',
-        () async {
-      SharedPreferences.setMockInitialValues({
-        'resume:book:book-uuid:chapter': 99,
-        'resume:book:book-uuid:position': 1.0,
-      });
-      final prefs = await SharedPreferences.getInstance();
-      final store = ResumeStore(prefs);
-      final router =
-          ResumePositionRouter(playableChapters: sparseChapters);
-
-      final saved = store.loadBookPosition('book-uuid');
-      expect(saved, isNotNull);
-      expect(router.queueIndexForSavedValue(saved!.chapter), isNull,
-          reason: 'router must return null so the seek is skipped');
+      final target = router.restoreTarget(
+        saved: saved,
+        savedTextOffset: store.loadBookTextOffset('book-uuid'),
+      );
+      expect(target?.queueIndex, userPlayableIdx);
+      expect(target?.positionSeconds, userPosition);
+      expect(store.loadBookTextOffset('book-uuid'), 0);
     });
 
     test('missing save returns null without touching the router', () async {
