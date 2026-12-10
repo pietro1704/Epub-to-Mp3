@@ -26,7 +26,12 @@ class BundleConverterFfiIosIncrementalTest < Minitest::Test
     @trace = File.join(@temporary, 'signs')
     File.write(File.join(bin, 'codesign'), <<~SH)
       #!/bin/sh
-      case "$*" in *--force*) printf 'sign\\n' >> "$FFI_TEST_TRACE" ;; esac
+      # Like the real tool, signing rewrites the file it signs.
+      case "$*" in *--force*)
+        printf 'sign\\n' >> "$FFI_TEST_TRACE"
+        eval "file=\\${$#}"
+        printf 'signature' >> "$file" ;;
+      esac
       exit 0
     SH
     File.chmod(0o755, File.join(bin, 'codesign'))
@@ -34,7 +39,8 @@ class BundleConverterFfiIosIncrementalTest < Minitest::Test
     @embedded = File.join(@build, 'Fixture.app/Frameworks/libconverter_ffi.dylib')
     @environment = {
       'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'PLATFORM_NAME' => 'iphoneos', 'SRCROOT' => @srcroot,
-      'TARGET_BUILD_DIR' => @build, 'FRAMEWORKS_FOLDER_PATH' => 'Fixture.app/Frameworks',
+      'TARGET_BUILD_DIR' => @build, 'TARGET_TEMP_DIR' => File.join(@temporary, 'build temp'),
+      'FRAMEWORKS_FOLDER_PATH' => 'Fixture.app/Frameworks',
       'EXPANDED_CODE_SIGN_IDENTITY' => 'Fixture Identity', 'FFI_TEST_TRACE' => @trace
     }
   end
@@ -66,6 +72,6 @@ class BundleConverterFfiIosIncrementalTest < Minitest::Test
     File.write(@artifact, 'dylib-new!!!')
     bundle
     assert_equal 2, signs
-    assert_equal 'dylib-new!!!', File.read(@embedded)
+    assert_equal 'dylib-new!!!signature', File.read(@embedded)
   end
 end
