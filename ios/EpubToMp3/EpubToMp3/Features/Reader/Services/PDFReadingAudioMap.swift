@@ -57,7 +57,7 @@ struct PDFReadingAudioMap: Sendable {
         skippedPages = decoded.skippedPages ?? 0
         let request = try JSONEncoder().encode(PlacementRequest(
             chapters: chapters.map { .init(sourcePath: $0.sourcePath, text: $0.text) }, pageTexts: pageTexts))
-        let placed = try PlacementResponse(ConverterFFIAdapter().pdfReadingMapJSON(request: request))
+        let placed = try PlacementResponse(ConverterFFIAdapter.shared.pdfReadingMapJSON(request: request))
         pages = Dictionary(uniqueKeysWithValues: placed.pages.map { ($0.page, $0.expanded) })
         textlessPages = Set(placed.textlessPages)
     }
@@ -238,7 +238,7 @@ extension PDFReadingAudioMap {
     static func read(_ url: URL) -> PDFReadingAudioMap? {
         guard let document = PDFDocument(url: url) else { return nil }
         // Rust supplies the same native text used for narration.
-        let inputs = readInputs(metadata: { try? ConverterFFIAdapter().openBook(at: url).metadataJSON },
+        let inputs = readInputs(metadata: { try? ConverterFFIAdapter.shared.openBook(at: url).metadataJSON },
                                 pageTexts: { Self.pageTexts(of: document) })
         guard let metadata = inputs.metadata else { return nil }
         return try? PDFReadingAudioMap(metadata: metadata, pageTexts: inputs.pageTexts)

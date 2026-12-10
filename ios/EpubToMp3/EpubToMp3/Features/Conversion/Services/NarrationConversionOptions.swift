@@ -38,7 +38,7 @@ enum NarrationConversionOptions {
 
     static func prepare(
         _ preferences: TtsPreferences,
-        loadCatalog: () throws -> TtsCatalog = { try ConverterFFIAdapter().ttsCatalog() },
+        loadCatalog: () throws -> TtsCatalog = { try ConverterFFIAdapter.shared.ttsCatalog() },
         modelsRoot: URL? = LocalSpeechModelReadiness.ttsModelsRoot(),
         espeakDataDirectory: String? = Bundle.main.resourceURL?.path,
         target: String = platformTarget

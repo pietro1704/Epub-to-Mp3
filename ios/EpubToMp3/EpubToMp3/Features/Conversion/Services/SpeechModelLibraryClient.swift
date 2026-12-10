@@ -32,7 +32,7 @@ actor SpeechModelLibraryClient {
 
     init(
         target: SpeechModelLibraryTarget = .current(),
-        adapter: ConverterFFIAdapter = ConverterFFIAdapter(),
+        adapter: ConverterFFIAdapter = ConverterFFIAdapter.shared,
         transfer: SpeechModelBackgroundTransfer = .shared,
         availableCapacity: @escaping @Sendable (URL) throws -> UInt64 = {
             try SpeechModelLibraryClient.volumeCapacity($0)

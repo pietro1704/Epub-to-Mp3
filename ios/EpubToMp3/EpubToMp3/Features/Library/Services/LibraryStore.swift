@@ -474,7 +474,7 @@ final class LibraryStore: ObservableObject {
     private func drawMissingCovers() {
         let missing = books.indices.filter { Self.lacksCover(books[$0]) }
         guard !missing.isEmpty else { return }
-        let converter = ConverterFFIAdapter()
+        let converter = ConverterFFIAdapter.shared
         var drawn = books
         for index in missing {
             guard let cover = try? converter.filenameCover(for: drawn[index].displayFilename) else { continue }

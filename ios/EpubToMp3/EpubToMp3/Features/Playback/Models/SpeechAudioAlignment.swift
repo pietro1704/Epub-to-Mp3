@@ -66,7 +66,7 @@ struct SpeechAudioAlignment: Equatable, Sendable {
     /// Which text each stretch of the item speaks, in playing order. A streamed chunk is a single stretch.
     var timeline: [NarrationSpan]? = nil
     private static let maximumTagBytes = 4 * 1024 * 1024 + 1024
-    private static let reader = ConverterFFIAdapter()
+    private static let reader = ConverterFFIAdapter.shared
 
     init(passages: [Passage] = [], chunk: ChunkAnchor? = nil, timeline: [NarrationSpan]? = nil) {
         self.passages = passages

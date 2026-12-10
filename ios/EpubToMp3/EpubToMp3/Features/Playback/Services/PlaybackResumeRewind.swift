@@ -78,7 +78,7 @@ struct PlaybackResumeRewind {
 
     /// The embedded converter-ffi, loaded once.
     private static let embeddedCalls: (rewind: Rewind, options: OptionsCall) = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return ({ try adapter.playbackResumeRewindJSON(request: $0) }, { try adapter.playbackResumeRewindOptionsJSON() })
     }()
     static var embeddedRewind: Rewind { embeddedCalls.rewind }

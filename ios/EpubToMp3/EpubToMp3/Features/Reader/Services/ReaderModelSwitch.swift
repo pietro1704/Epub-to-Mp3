@@ -50,7 +50,7 @@ enum ReaderModelSwitch {
         if let cached = cachedAnalyses[book.id] { return cached }
         guard let url = try? await library.openBookFileAsync(id: book.id) else { return nil }
         guard let analysis = try? await Task.detached(priority: .userInitiated, operation: {
-            try ConverterFFIAdapter().bookLanguage(at: url)
+            try ConverterFFIAdapter.shared.bookLanguage(at: url)
         }).value else { return nil }
         cachedAnalyses[book.id] = analysis
         BookLanguageSummaries().record(analysis.resolvedLanguage(userCorrection: nil), bookID: book.id)

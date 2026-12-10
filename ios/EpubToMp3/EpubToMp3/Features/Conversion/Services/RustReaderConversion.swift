@@ -62,14 +62,14 @@ extension RustConversionCoordinator {
     /// Opens the book once for a listening start and reads its chapter map from that session.
     nonisolated static func openListeningSession(bookURL: URL) throws
         -> (map: ReaderConversionChapterMap, session: ConverterBookSession) {
-        let session = try ConverterFFIAdapter().openSession(at: bookURL, chapterPerFile: true)
+        let session = try ConverterFFIAdapter.shared.openSession(at: bookURL, chapterPerFile: true)
         return (try listeningChapterMap(bookURL: bookURL, session: session), session)
     }
 
     /// The map listening uses between the reader's chapters and the Rust conversion chapters.
     nonisolated static func listeningChapterMap(bookURL: URL) throws -> ReaderConversionChapterMap {
         try listeningChapterMap(bookURL: bookURL,
-                                session: ConverterFFIAdapter().openSession(at: bookURL, chapterPerFile: true))
+                                session: ConverterFFIAdapter.shared.openSession(at: bookURL, chapterPerFile: true))
     }
 
     nonisolated static func listeningChapterMap(bookURL: URL, session: ConverterBookSession) throws

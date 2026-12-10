@@ -110,7 +110,7 @@ struct LibraryRecency {
 
     /// The embedded converter-ffi, loaded once.
     static let embedded: Order = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return { try adapter.libraryRecentOrderJSON(request: $0) }
     }()
 

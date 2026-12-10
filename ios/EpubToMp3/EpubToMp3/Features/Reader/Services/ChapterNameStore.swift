@@ -13,14 +13,14 @@ struct ChapterNameStore: Sendable {
     func names(bookID: String) -> [Int: String] {
         let file = fileURL(bookID)
         guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
-        return (try? ConverterFFIAdapter().chapterNames(at: file, index: nil, name: nil)) ?? [:]
+        return (try? ConverterFFIAdapter.shared.chapterNames(at: file, index: nil, name: nil)) ?? [:]
     }
 
     /// A nil or blank `name` restores the automatic name.
     @discardableResult
     func set(bookID: String, chapter: Int, name: String?) throws -> [Int: String] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return try ConverterFFIAdapter().chapterNames(at: fileURL(bookID), index: String(chapter), name: name)
+        return try ConverterFFIAdapter.shared.chapterNames(at: fileURL(bookID), index: String(chapter), name: name)
     }
 
     private func fileURL(_ bookID: String) -> URL {

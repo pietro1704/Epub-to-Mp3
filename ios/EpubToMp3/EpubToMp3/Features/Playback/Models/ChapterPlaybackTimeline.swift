@@ -21,7 +21,7 @@ struct ChapterPlaybackTimeline: Equatable {
     /// The embedded converter-ffi, loaded once. Swift keeps no copy of the duration formula:
     /// when the converter library cannot answer, the estimate is 0.
     static let embeddedEstimate: EstimateJSON = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return { try adapter.chapterDurationEstimatesJSON(request: $0) }
     }()
 

@@ -17,7 +17,10 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     /// Adapters constructed from the default bundle search (each probes bundles and `dlopen`s); test seam for the
     /// load-once contract of `shared`.
     static let defaultLoads = LoadCounter()
-    static var shared: ConverterFFIAdapter { ConverterFFIAdapter() }
+    /// The process-wide adapter: the library is probed, opened and its symbols bound once. It is immutable after
+    /// `init` (every function pointer is bound there), so it is safe to call from any thread. Tests that need another
+    /// library build their own with `init(libraryURL:)`.
+    static let shared = ConverterFFIAdapter()
     private var setPlatformTts: ConverterSetPlatformTts?
     private var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?)?

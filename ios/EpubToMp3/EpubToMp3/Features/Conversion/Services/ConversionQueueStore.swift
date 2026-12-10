@@ -50,7 +50,7 @@ final class ConversionQueueStore {
     init(
         defaults: UserDefaults = .standard,
         key: String = "conversionQueue.v1",
-        reduce: @escaping Reducer = { try ConverterFFIAdapter().conversionQueueJSON(request: $0) }
+        reduce: @escaping Reducer = { try ConverterFFIAdapter.shared.conversionQueueJSON(request: $0) }
     ) {
         self.defaults = defaults
         self.key = key

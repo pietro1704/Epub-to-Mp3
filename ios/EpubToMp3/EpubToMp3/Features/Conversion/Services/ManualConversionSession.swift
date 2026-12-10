@@ -101,7 +101,7 @@ final class ManualConversionSession: ObservableObject {
 
     /// An unreadable book reports its own error through the conversion itself.
     private nonisolated static func skippedPageCount(in file: URL) -> Int {
-        guard let data = try? ConverterFFIAdapter().openBook(at: file).metadataJSON,
+        guard let data = try? ConverterFFIAdapter.shared.openBook(at: file).metadataJSON,
               let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return 0 }
         return metadata["skipped_pages"] as? Int ?? 0
     }

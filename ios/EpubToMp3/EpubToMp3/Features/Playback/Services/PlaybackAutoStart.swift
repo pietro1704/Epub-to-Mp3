@@ -56,7 +56,7 @@ enum PlaybackAutoStart {
 
     /// The embedded converter-ffi, loaded once.
     static let embeddedCall: Call = {
-        let adapter = ConverterFFIAdapter()
+        let adapter = ConverterFFIAdapter.shared
         return { try adapter.playbackAutoStartJSON(request: $0) }
     }()
 
@@ -64,7 +64,7 @@ enum PlaybackAutoStart {
     /// only shows the switch: the start itself then waits for the same library.
     static var defaultEnabled: Bool {
         struct Options: Decodable { let defaultEnabled: Bool }
-        guard let data = try? ConverterFFIAdapter().playbackAutoStartOptionsJSON(),
+        guard let data = try? ConverterFFIAdapter.shared.playbackAutoStartOptionsJSON(),
               let options = try? JSONDecoder().decode(Options.self, from: data) else { return true }
         return options.defaultEnabled
     }

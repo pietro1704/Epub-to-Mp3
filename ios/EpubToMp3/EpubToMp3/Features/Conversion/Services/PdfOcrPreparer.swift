@@ -83,7 +83,7 @@ struct PdfOcrPreparer: Sendable {
 
 #if canImport(Vision)
 extension PdfOcrPreparer {
-    static func vision(adapter: ConverterFFIAdapter = ConverterFFIAdapter()) -> PdfOcrPreparer {
+    static func vision(adapter: ConverterFFIAdapter = ConverterFFIAdapter.shared) -> PdfOcrPreparer {
         let positions = RecognizedPositions()
         return PdfOcrPreparer(
             listPages: { try adapter.pdfImagePages(at: $0) },
@@ -108,7 +108,7 @@ extension PdfOcrPreparer {
     /// An earlier build stored only the text of a scanned page. Reads the page again and keeps
     /// the word positions on that text, which stays as it is: the narration offsets point into it.
     static func addVisionPositions(to url: URL, page: Int,
-                                   adapter: ConverterFFIAdapter = ConverterFFIAdapter()) async -> Bool {
+                                   adapter: ConverterFFIAdapter = ConverterFFIAdapter.shared) async -> Bool {
         await Task.detached(priority: .utility) {
             guard let stored = storedText(url)[page] else { return false }
             let bookLanguage = (try? adapter.bookLanguage(at: url))?.resolvedLanguage(userCorrection: nil)

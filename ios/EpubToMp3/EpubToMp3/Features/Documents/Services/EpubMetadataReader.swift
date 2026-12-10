@@ -26,7 +26,7 @@ enum EpubMetadataReader {
                        cover: metadata.coverBase64.flatMap { Data(base64Encoded: $0) })
     }
 
-    private static let reader = ConverterFFIAdapter()
+    private static let reader = ConverterFFIAdapter.shared
 
     private struct Metadata: Decodable {
         let title: String?
