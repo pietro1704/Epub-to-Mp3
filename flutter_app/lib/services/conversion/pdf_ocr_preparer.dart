@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'ocr_word_positions.dart';
+import 'pdf_ocr_sidecar.dart';
 
 typedef PdfOcrListPages = Future<List<int>> Function(String path);
 typedef PdfOcrRecognize = Future<String?> Function(String path, int page);
@@ -131,7 +131,7 @@ class PdfOcrPreparer {
     final Map<String, String> pages;
     final Set<String> boxed;
     try {
-      final map = jsonDecode(File('$path.ocr.json').readAsStringSync()) as Map;
+      final map = PdfOcrSidecar.read(path);
       pages = {
         for (final e in (map['pages'] as Map).entries) '${e.key}': '${e.value}',
       };
@@ -194,7 +194,7 @@ class PdfOcrPreparer {
 
   Set<int> _storedPages(String path) {
     try {
-      final map = jsonDecode(File('$path.ocr.json').readAsStringSync()) as Map;
+      final map = PdfOcrSidecar.read(path);
       return (map['pages'] as Map).keys.map((k) => int.parse('$k')).toSet();
     } on Object {
       return {};

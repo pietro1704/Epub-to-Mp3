@@ -24,6 +24,7 @@ import '../services/playback/now_playing_artwork.dart';
 
 import '../services/playback/background_audio_handler.dart' as background_audio;
 import '../state/providers.dart';
+import 'cover_image.dart';
 import 'full_player_sheet.dart';
 import '../screens/library_screen.dart';
 
@@ -109,7 +110,7 @@ class MiniPlayerBar extends ConsumerWidget {
                   child: coverArt != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(6),
-                          child: Image.memory(
+                          child: CoverImage(
                             coverArt,
                             width: 44,
                             height: 44,

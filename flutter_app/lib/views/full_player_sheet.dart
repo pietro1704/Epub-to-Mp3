@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 
+import 'cover_image.dart';
 import 'seek_interval_icon.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -302,7 +303,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
             aspectRatio: 2.0 / 3.0,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: Image.memory(widget.coverArt!, fit: BoxFit.cover),
+              child: CoverImage(widget.coverArt!),
             ),
           ),
         ),

@@ -1,5 +1,6 @@
 import '../services/conversion/filename_cover.dart';
 import '../services/cover_decoder.dart';
+import '../views/cover_image.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -23,6 +24,7 @@ import '../services/conversion/library_shelf_reader.dart';
 import '../services/conversion/local_conversion_record.dart';
 import '../services/linux_book_import.dart';
 import '../services/storage/library_store.dart';
+import '../services/storage/local_conversion_store.dart';
 import '../state/providers.dart';
 import '../services/playback/playback_recency_recorder.dart';
 
@@ -40,6 +42,22 @@ import 'pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 part 'library_book_tile.dart';
 part 'library_filter_controls.dart';
 
+/// The conversion history the library cards share: one load for every tile instead of one per
+/// tile. Cards read it without watching, so a job update does not recompute every card; it is
+/// loaded again on the next read after a job changes or the Library is entered again.
+final libraryConversionHistoryProvider = FutureProvider<LocalConversionHistory>(
+  (ref) {
+    final changes = LocalConversionJobStore.changes.listen(
+      (_) => ref.invalidateSelf(),
+    );
+    ref.onDispose(changes.cancel);
+    ref.listen(appDestinationProvider, (_, destination) {
+      if (destination == AppDestination.library) ref.invalidateSelf();
+    });
+    return ref.watch(localConversionJobStoreProvider).loadHistory();
+  },
+);
+
 /// Card facts for one book, read from data the app already keeps (never converts or parses).
 final libraryBookFactsProvider =
     FutureProvider.family<LibraryBookFacts, BookEntity>((ref, book) async {
@@ -47,7 +65,9 @@ final libraryBookFactsProvider =
       final settings = ref.read(settingsProvider);
       final pdfPages = PdfPageStore(ref.watch(sharedPrefsProvider));
       final resumeStore = ref.watch(resumeStoreProvider);
-      final readingPosition = isPdf ? null : settings.savedReadingPosition(book.id);
+      final readingPosition = isPdf
+          ? null
+          : settings.savedReadingPosition(book.id);
       final pdfPage = isPdf ? pdfPages.savedPage(book.id) : null;
       final resume = isPdf ? null : resumeStore.loadBookPosition(book.id);
       ref.listen(appDestinationProvider, (_, destination) {
@@ -56,15 +76,14 @@ final libraryBookFactsProvider =
             ? pdfPages.savedPage(book.id) != pdfPage
             : settings.savedReadingPosition(book.id) != readingPosition ||
                   (readingPosition == null &&
-                      resumeStore.loadBookPosition(book.id)?.chapter != resume?.chapter);
+                      resumeStore.loadBookPosition(book.id)?.chapter !=
+                          resume?.chapter);
         if (changed) ref.invalidateSelf();
       });
       final fulltext = await ref
           .watch(localFulltextCacheProvider)
           .read(book.id);
-      final history = await ref
-          .watch(localConversionJobStoreProvider)
-          .loadHistory();
+      final history = await ref.read(libraryConversionHistoryProvider.future);
       final job = history.jobs.where((j) => j.bookId == book.id).firstOrNull;
       final corrected = ref
           .watch(bookLanguageCorrectionsProvider)
@@ -107,7 +126,8 @@ final libraryStoreProvider = ChangeNotifierProvider<LibraryStore>((ref) {
   );
   unawaited(
     getApplicationSupportDirectory().then(
-      (support) => store.useCoverDirectory(Directory('${support.path}/library-covers')),
+      (support) =>
+          store.useCoverDirectory(Directory('${support.path}/library-covers')),
       // Without a platform directory the covers simply stay in preferences.
       onError: (Object _) {},
     ),
@@ -127,7 +147,6 @@ _SortMode _savedSortMode(SharedPreferences prefs) {
     orElse: () => _SortMode.lastPlayed,
   );
 }
-
 
 /// Records playback recency for the book whose audio is audible.
 final playbackRecencyProvider = Provider<PlaybackRecencyRecorder>((ref) {
