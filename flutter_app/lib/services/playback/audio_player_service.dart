@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
@@ -9,6 +8,8 @@ import '../../models/job_snapshot.dart';
 import '../latency_observation.dart';
 import 'file_narration_timelines.dart';
 import 'growing_chapter_audio_source.dart';
+import 'playback_sleep_timer.dart';
+import 'produced_chapter_audio.dart';
 
 import 'audio_player_interface.dart';
 import 'audio_playback_state.dart';
@@ -77,7 +78,7 @@ class AudioPlayerService extends AudioPlayerInterface
     final source = _player.sequenceState.currentSource;
     final live = source is LiveChapterAudioSource
         ? source.live
-        : _producedAudio[source]?.live;
+        : _producedCopies.liveOf(source);
     if (live != null) return live.sourceOffsetAt(mediaPosition);
     // A finished chapter file says itself which text each stretch of its audio speaks.
     return source is UriAudioSource
@@ -112,14 +113,14 @@ class AudioPlayerService extends AudioPlayerInterface
   @override
   Uint8List? coverArtData;
 
-  Timer? _sleepTimer;
-  double _sleepTimerRemaining = 0;
+  late final PlaybackSleepTimer _sleepTimer = PlaybackSleepTimer(
+    () => _player.pause(),
+  );
   @override
-  double get sleepTimerRemaining => _sleepTimerRemaining;
+  double get sleepTimerRemaining => _sleepTimer.remaining;
 
-  final _sleepController = StreamController<double>.broadcast();
   @override
-  Stream<double> get sleepTimerStream => _sleepController.stream;
+  Stream<double> get sleepTimerStream => _sleepTimer.stream;
 
   double _speed = 1.0;
   @override
@@ -147,7 +148,7 @@ class AudioPlayerService extends AudioPlayerInterface
     }
     _growingChapters[chapterIndex] = _GrowingChapterEntry(source);
     source.onReload = () => unawaited(
-      _keepPositionOnReload(source).catchError((Object error) {
+      _producedCopies.keepPositionOnReload(source).catchError((Object error) {
         debugPrint('AudioPlayer: stream reload recovery failed: $error');
       }),
     );
@@ -166,7 +167,8 @@ class AudioPlayerService extends AudioPlayerInterface
   ) {
     if (!identical(_growingChapters[chapterIndex]?.source, source)) return;
     final current = _player.sequenceState.currentSource;
-    if (current is! LiveChapterAudioSource || !identical(current.live, source)) {
+    if (current is! LiveChapterAudioSource ||
+        !identical(current.live, source)) {
       return;
     }
     if (!_player.playing && _player.processingState == ProcessingState.idle) {
@@ -305,7 +307,7 @@ class AudioPlayerService extends AudioPlayerInterface
     _playableMap = const [];
     _chapterQueueURLs = const [];
     _growingChapters.clear();
-    _producedAudio.clear();
+    _producedCopies.clear();
     await _segmentUpdates;
     await _player.stop();
     await _player.clearAudioSources();
@@ -513,155 +515,21 @@ class AudioPlayerService extends AudioPlayerInterface
   }
 
   /// Seekable stand-ins for growing chapters, each with the live source it was copied from.
-  final Map<AudioSource, ({GrowingChapterAudioSource live, int chunks})>
-  _producedAudio = {};
-  Directory? _producedDirectory;
+  late final ProducedChapterAudio _producedCopies = ProducedChapterAudio(
+    _player,
+    _updateChapterQueue,
+  );
 
   /// Whether [playerIndex] already holds a seekable copy that reaches [target].
   @override
-  bool _isInsideProducedAudio(int playerIndex, Duration target) {
-    if (playerIndex != _player.currentIndex ||
-        playerIndex >= _player.sequence.length ||
-        !_producedAudio.containsKey(_player.sequence[playerIndex])) {
-      return false;
-    }
-    final duration = _player.duration;
-    return duration != null && target < duration;
-  }
+  bool _isInsideProducedAudio(int playerIndex, Duration target) =>
+      _producedCopies.isInside(playerIndex, target);
 
   /// A live stream cannot be sought: a rewind plays the audio produced so far from a seekable
   /// copy instead. False when [playerIndex] is not a chapter that is still growing.
   @override
-  Future<bool> _useProducedAudio(int playerIndex) async {
-    if (playerIndex < 0 || playerIndex >= _player.sequence.length) return false;
-    final source = _player.sequence[playerIndex];
-    if (_producedAudio.containsKey(source)) return true;
-    if (source is! LiveChapterAudioSource ||
-        source.live.isComplete ||
-        source.live.chunkCount == 0) {
-      return false;
-    }
-    final copy = await _produced(source.live);
-    if (!await _replaceSource(source, copy, _player.position)) return false;
-    _startFollowing(copy);
-    return true;
-  }
-
-  void _startFollowing(AudioSource copy) => unawaited(
-    _followProducedAudio(copy).catchError((Object error) {
-      debugPrint('AudioPlayer: produced audio follow failed: $error');
-    }),
-  );
-
-  /// The platform player is starting the playing stream over: continue from a seekable copy at
-  /// the position it had, which is read before the restart moves it.
-  Future<void> _keepPositionOnReload(GrowingChapterAudioSource live) async {
-    final index = _player.currentIndex;
-    if (index == null || index >= _player.sequence.length) return;
-    final playing = _player.sequence[index];
-    if (playing is! LiveChapterAudioSource || !identical(playing.live, live)) {
-      return;
-    }
-    final position = _player.position;
-    if (position < const Duration(seconds: 1) ||
-        live.hasFailed ||
-        live.chunkCount == 0) {
-      return;
-    }
-    final path = live.completedPath;
-    final copy = path != null
-        ? AudioSource.uri(Uri.file(path))
-        : await _produced(live);
-    if (await _replaceSource(playing, copy, position) && path == null) {
-      _startFollowing(copy);
-    }
-  }
-
-  Future<AudioSource> _produced(GrowingChapterAudioSource live) async {
-    final directory = _producedDirectory ??= await Directory.systemTemp
-        .createTemp('epub2mp3-produced-');
-    final chunks = live.chunkCount;
-    final file = await live.snapshot(await directory.createTemp('chapter-'));
-    final copy = AudioSource.uri(Uri.file(file.path));
-    _producedAudio[copy] = (live: live, chunks: chunks);
-    return copy;
-  }
-
-  /// Removes a snapshot nothing plays any more; each one is a full copy of the chapter so far.
-  void _discardProduced(AudioSource copy) {
-    _producedAudio.remove(copy);
-    if (copy is! UriAudioSource) return;
-    try {
-      File.fromUri(copy.uri).parent.deleteSync(recursive: true);
-    } on FileSystemException {
-      // The directory is removed with the rest in dispose().
-    }
-  }
-
-  Future<bool> _replaceSource(
-    AudioSource from,
-    AudioSource to,
-    Duration position,
-  ) async {
-    var replaced = false;
-    await _updateChapterQueue(() async {
-      final sources = List<AudioSource>.of(_player.audioSources);
-      final index = sources.indexOf(from);
-      if (index < 0) return;
-      sources[index] = to;
-      final current = _player.currentIndex;
-      await _player.setAudioSources(
-        sources,
-        initialIndex: current,
-        initialPosition: current == index ? position : _player.position,
-      );
-      replaced = true;
-    });
-    return replaced;
-  }
-
-  /// Hands the copy over to the finished file. If playback reaches the end of the copy first,
-  /// it continues from there in a longer one once more audio exists.
-  Future<void> _followProducedAudio(AudioSource copy) async {
-    while (_player.sequence.contains(copy)) {
-      final entry = _producedAudio[copy];
-      if (entry == null) return;
-      final live = entry.live;
-      if (live.hasFailed) return;
-      final path = live.completedPath;
-      if (path != null) {
-        if (await _replaceSource(
-          copy,
-          AudioSource.uri(Uri.file(path)),
-          _player.position,
-        )) {
-          _discardProduced(copy);
-        }
-        return;
-      }
-      if (live.isComplete) return;
-      final ranOut = _player.processingState == ProcessingState.completed;
-      if (ranOut && live.chunkCount > entry.chunks) {
-        final end = _player.duration ?? _player.position;
-        final longer = await _produced(live);
-        if (!await _replaceSource(copy, longer, end)) {
-          _discardProduced(longer);
-          return;
-        }
-        _discardProduced(copy);
-        copy = longer;
-        continue;
-      }
-      await Future.any<Object?>([
-        live.changed,
-        if (!ranOut)
-          _player.processingStateStream.firstWhere(
-            (state) => state == ProcessingState.completed,
-            orElse: () => ProcessingState.idle,
-          ),
-      ]);
-    }
-  }
+  Future<bool> _useProducedAudio(int playerIndex) =>
+      _producedCopies.use(playerIndex);
 
   @override
   Future<void> _waitForChapterSeek(int playerIndex) async {
@@ -748,22 +616,7 @@ class AudioPlayerService extends AudioPlayerInterface
   }
 
   @override
-  void setSleepTimer({required double seconds}) {
-    _sleepTimer?.cancel();
-    _sleepTimerRemaining = seconds;
-    _sleepController.add(_sleepTimerRemaining);
-    if (seconds <= 0) return;
-    _sleepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _sleepTimerRemaining -= 1;
-      _sleepController.add(_sleepTimerRemaining);
-      if (_sleepTimerRemaining <= 0) {
-        _sleepTimer?.cancel();
-        _sleepTimerRemaining = 0;
-        _sleepController.add(0);
-        _player.pause();
-      }
-    });
-  }
+  void setSleepTimer({required double seconds}) => _sleepTimer.set(seconds);
 
   @override
   double get positionSeconds => _player.position.inMilliseconds / 1000.0;
@@ -792,18 +645,14 @@ class AudioPlayerService extends AudioPlayerInterface
     for (final entry in _growingChapters.values) {
       entry.source.fail(StateError('Audio player disposed'));
     }
-    final produced = _producedDirectory;
-    if (produced != null && produced.existsSync()) {
-      produced.deleteSync(recursive: true);
-    }
-    _producedAudio.clear();
+    _producedCopies.dispose();
     _growingChapters.clear();
-    _sleepTimer?.cancel();
+    _sleepTimer.cancel();
     _indexSub?.cancel();
     await _playabilitySub?.cancel();
     await _audibilitySub?.cancel();
     await _sentenceController.close();
-    await _sleepController.close();
+    await _sleepTimer.close();
     await _playbackState.dispose();
     await _player.dispose();
   }
