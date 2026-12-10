@@ -4,12 +4,12 @@ on:
   workflow_call:
     inputs:
       swift:
-        # Post-merge passes false when the batch changed no Apple, Flutter or shared code
-        # (docs only); the weekly schedule still analyzes Swift.
+        # Post-merge passes false so PRs do not wait on hosted macOS runners;
+        # the nightly schedule on master runs Swift (app · macOS and app · iOS).
         type: boolean
         default: true
   schedule:
-    - cron: "27 3 * * 1"
+    - cron: "27 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -139,7 +139,7 @@ jobs:
 
   swift:
     name: CodeQL · swift (${{ matrix.coverage }} · ${{ matrix.platform }})
-    if: inputs.swift != false
+    if: format('{0}', inputs.swift) != 'false'
     # Xcode 16.4 is available on macOS 15; newer images may omit it.
     runs-on: macos-15
     env:

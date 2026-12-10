@@ -18,6 +18,10 @@ on:
         description: Also run the Mac host and native fixture regressions in the ARM64 job
         type: boolean
         default: false
+      macos_preferences:
+        description: Run the macOS preferences and installation matrix (post-merge passes false when untouched or already green on the merged PR head)
+        type: boolean
+        default: true
       intel_prebuilt:
         description: Use the verified Intel macOS FFI artifact instead of compiling converter-ffi
         type: boolean
@@ -337,6 +341,7 @@ jobs:
 
   macos-preferences:
     name: Faber macOS preferences and installation (${{ matrix.arch }})
+    if: format('{0}', inputs.macos_preferences) != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -798,5 +803,5 @@ jobs:
           retention-days: 14
 
   rails-browser-runtime:
-    if: ${{ inputs.macos_only != true && inputs.browser_runtime != false && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}
+    if: ${{ inputs.macos_only != true && format('{0}', inputs.browser_runtime) != 'false' && !(github.event_name == 'workflow_dispatch' && inputs.intel_only == true) }}
     uses: ./.github/workflows/rails-real-model.yml

@@ -146,11 +146,13 @@ test('postmerge finishes active CodeQL validation while keeping a single pending
   assert.equal(post.concurrency.queue ?? 'single', 'single');
   assert.equal(codeql.concurrency['cancel-in-progress'], false);
   assert.notEqual(post.concurrency.group, codeql.concurrency.group);
-  // CodeQL always runs; scope only decides whether the macOS Swift analysis runs, and a
-  // failed scope skips CodeQL, which the validation gate then rejects (fail closed).
+  // CodeQL always runs; Swift analysis runs nightly on master (codeql.yml schedule),
+  // so post-merge keeps non-Swift CodeQL with swift: false.
   assert.deepEqual(post.jobs.codeql.needs, ['merge', 'scope']);
   assert.equal(post.jobs.codeql.if, undefined);
-  assert.equal(post.jobs.codeql.with.swift, "${{ fromJSON(needs.scope.outputs.selection)['faber'] }}");
+  assert.equal(post.jobs.codeql.with.swift, false);
+  const codeqlEvents = codeql.on ?? codeql.true;
+  assert.deepEqual(codeqlEvents.schedule, [{ cron: '27 3 * * *' }]);
   for (const name of ['merge', 'validated']) {
     assert.equal(post.jobs[name].steps[0].with.ref, '${{ github.sha }}');
   }
@@ -204,7 +206,13 @@ test('postmerge runs every always-on job and gates each scoped job on its scope 
     assert.deepEqual(post.jobs[name].needs, ['merge', 'scope'], name);
     assert.equal(post.jobs[name].if, `fromJSON(needs.scope.outputs.selection)['${name}']`, name);
   }
-  assert.deepEqual(post.jobs.scope.outputs, { selection: '${{ steps.scope.outputs.selection }}' });
+  assert.deepEqual(post.jobs.scope.outputs, {
+    selection: '${{ steps.scope.outputs.selection }}',
+    macos: '${{ steps.scope.outputs.macos }}',
+  });
+  assert.deepEqual(post.jobs.ci.needs, ['merge', 'scope']);
+  assert.equal(post.jobs.ci.with.ios_simulator, "${{ fromJSON(needs.scope.outputs.macos)['ios-simulator'] }}");
+  assert.equal(post.jobs.faber.with.macos_preferences, "${{ fromJSON(needs.scope.outputs.macos)['faber-native'] }}");
   const checkout = post.jobs.scope.steps[0];
   assert.equal(checkout.with.ref, '${{ github.sha }}');
   assert.equal(checkout.with['fetch-depth'], 0);
@@ -228,7 +236,7 @@ test('the publication aggregate requires exactly the surfaces the Space needs, w
   assert.equal(post.jobs.faber.with.browser_runtime, false);
   const faber = workflow('faber-integration.yml');
   assert.equal((faber.on ?? faber.true).workflow_call.inputs.browser_runtime.default, true);
-  assert.match(faber.jobs['rails-browser-runtime'].if, /inputs\.browser_runtime != false/);
+  assert.match(faber.jobs['rails-browser-runtime'].if, /format\('\{0\}', inputs\.browser_runtime\) != 'false'/);
 
   const subset = Object.fromEntries(PUBLICATION_VALIDATIONS.map(name => [name, { result: 'success' }]));
   subset.scope = { result: 'success', outputs: { selection: JSON.stringify(Object.fromEntries(Object.keys(SCOPED).map(name => [name, true]))) } };

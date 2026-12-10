@@ -10,6 +10,10 @@ on:
       full_validation:
         type: boolean
         default: false
+      ios_simulator:
+        description: Run iOS Simulator UIKit tests (post-merge passes false when untouched or already green on the merged PR head)
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       full_validation:
@@ -578,11 +582,12 @@ jobs:
       actions: read
 
   # iOS-only UIKit code (#if os(iOS), alerts, menus) runs on a real iOS Simulator; macOS tests and an
-  # iOS compile do not execute it. Unlike apple-app it also runs in the integrated post-merge run.
+  # iOS compile do not execute it. Post-merge skips it only when scope confirms it is untouched or
+  # already validated on the merged PR's exact tree.
   ios-simulator:
     name: iOS Simulator UIKit tests
     needs: [changes]
-    if: needs.changes.outputs.apple == 'true'
+    if: needs.changes.outputs.apple == 'true' && format('{0}', inputs.ios_simulator) != 'false'
     uses: ./.github/workflows/ios-simulator-tests.yml
     with:
       tests: ${{ inputs.test_filter }}
@@ -627,20 +632,25 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           INTEGRATED_VALIDATION: ${{ inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@') }}
+          IOS_SIMULATOR_ENABLED: ${{ format('{0}', inputs.ios_simulator) != 'false' }}
         shell: ruby {0}
         run: |
           require 'json'
           needs = JSON.parse(ENV.fetch('NEEDS_JSON'))
           integrated = ENV.fetch('INTEGRATED_VALIDATION')
-          abort 'Missing validation mode' unless %w[true false].include?(integrated)
+          ios_simulator_enabled = ENV.fetch('IOS_SIMULATOR_ENABLED', 'true')
+          abort 'Missing validation mode' unless %w[true false].include?(integrated) && %w[true false].include?(ios_simulator_enabled)
           %w[changes production-packaging-guard].each { |job| abort "Required job failed: #{job}" unless needs.fetch(job).fetch('result') == 'success' }
           scopes = needs.fetch('changes').fetch('outputs')
           { 'rust' => 'rust', 'flutter' => 'flutter', 'android-jvm' => 'android', 'apple-app' => 'apple', 'ios-simulator' => 'apple', 'rails-web' => 'rails',
             'jni-contracts' => 'rust', 'rails-browser' => 'rails', 'rust-audit' => 'lockfile' }.each do |job, scope|
             selected = scopes.fetch(scope)
             abort "Missing scope evidence: #{scope}" unless %w[true false].include?(selected)
-            # Full post-merge validation already runs these as its own Faber, browser and audit jobs.
-            required = selected == 'true' && !(%w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) && integrated == 'true')
+            # Full post-merge validation already runs these as its own Faber, browser and audit jobs,
+            # and skips ios-simulator when scope confirmed it was untouched or green on the merged PR head.
+            skip_integrated = %w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) ||
+              (job == 'ios-simulator' && ios_simulator_enabled == 'false')
+            required = selected == 'true' && !(skip_integrated && integrated == 'true')
             expected = required ? 'success' : 'skipped'
             abort "Unexpected runtime result: #{job}" unless needs.fetch(job).fetch('result') == expected
           end
