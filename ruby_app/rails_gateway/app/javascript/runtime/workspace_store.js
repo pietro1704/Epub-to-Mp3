@@ -1,34 +1,22 @@
 import { BookQueue } from "runtime/book_queue"
-import { loadConverterRuntime } from "runtime/converter_runtime"
+import { runtimeBaseUrl } from "runtime/converter_runtime"
+import { createBookInspection } from "runtime/book_inspection"
+import { createInspectionClient } from "runtime/inspection_client"
 import { Highlights } from "runtime/highlights"
 import { ReaderSession } from "runtime/reader_session"
-import { inspectReaderBook, renderReaderAudio, renderReaderChapter } from "runtime/reader_runtime"
+import { renderReaderAudio, renderReaderChapter } from "runtime/reader_runtime"
 import { loadReaderPreferences, saveReaderPreferences } from "runtime/reader_preferences"
 import { createConversionPlatform } from "runtime/conversion_platform"
 import { ConversionWorkspace } from "runtime/conversion_workspace"
 import { latencyObservations } from "runtime/latency_observation"
 import { browserOcr } from "runtime/ocr_engine"
 
-/** Inspect locally. Neither File nor its bytes are sent to a server. */
-export async function inspectBook(file) {
-  if (/\.pdf$/i.test(file.name)) {
-    // A PDF without readable text is still listed and read; it only has nothing to convert.
-    return inspectPdfBook(file).catch(() => ({ bookTitle: pdfTitle(file), bookAuthor: "", chapters: [] }))
-  }
-  const runtime = await loadConverterRuntime()
-  const document = JSON.parse(runtime.inspect_epub(new Uint8Array(await file.arrayBuffer())))
-  if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid EPUB inspection result.")
-  return document
-}
-
-const pdfTitle = (file) => file.name.replace(/\.pdf$/i, "")
-
-async function inspectPdfBook(file) {
-  const runtime = await loadConverterRuntime()
-  const document = JSON.parse(runtime.inspect_pdf(new Uint8Array(await file.arrayBuffer()), file.name))
-  if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid PDF inspection result.")
-  return { ...document, bookTitle: document.bookTitle || pdfTitle(file) }
-}
+const INSPECT_WORKER_PATH = "workers/inspect_worker.js"
+const PAGE_INSPECTION = createBookInspection({
+  inspectInWorker: createInspectionClient(() => new Worker(new URL(INSPECT_WORKER_PATH, runtimeBaseUrl()), { type: "module" })),
+})
+export const inspectBook = PAGE_INSPECTION.inspectBook
+const { inspectPdfBook, inspectReaderBook } = PAGE_INSPECTION
 
 // Turbo replaces the document body for preferences, but keeps this module and
 // the File objects alive. Controllers subscribe again when their view mounts.

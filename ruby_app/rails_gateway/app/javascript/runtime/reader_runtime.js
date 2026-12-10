@@ -1,15 +1,6 @@
 import { loadConverterRuntime } from "runtime/converter_runtime"
 import { readerPaginationPreferences } from "runtime/reader_preferences"
 
-/** Additive reader API; the legacy inspect_epub export remains unchanged. */
-export async function inspectReaderBook(file) {
-  const runtime = await loadConverterRuntime()
-  if (typeof runtime.reader_inspect_epub_json_v1 !== "function") throw new Error("The embedded runtime does not provide reader_inspect_epub_json_v1.")
-  const document = JSON.parse(runtime.reader_inspect_epub_json_v1(new Uint8Array(await file.arrayBuffer())))
-  if (!document || !Array.isArray(document.chapters)) throw new Error("Invalid reader book document.")
-  return document
-}
-
 /** Rust alone produces the HTML, safe CSS and UTF-16 offset mappings. */
 export async function renderReaderChapter(request) {
   const runtime = await loadConverterRuntime()

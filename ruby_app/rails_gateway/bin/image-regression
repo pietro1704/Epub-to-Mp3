@@ -95,7 +95,7 @@ served "$origin${runtime_base}tts/ort-wasm-simd-threaded.wasm" '^application/was
 served "$origin${runtime_base}tts/piper_phonemize.js" '^text/javascript'
 served "$origin${runtime_base}tts/piper_phonemize.wasm" '^application/wasm'
 served "$origin${runtime_base}tts/piper_phonemize.data" '^application/octet-stream'
-for worker in piper_worker.js piper_model.js piper_runtime.js; do
+for worker in piper_worker.js piper_model.js piper_runtime.js inspect_worker.js; do
   served "$origin${runtime_base}workers/$worker" '^text/javascript'
 done
 
