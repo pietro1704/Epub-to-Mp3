@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { loadTtsCatalog } from "runtime/converter_runtime"
+import { loadConverterRuntime, loadTtsCatalog } from "runtime/converter_runtime"
 import { chapterRangeChange, chapterRangeView } from "runtime/chapter_range_picker"
 import { convertReadiness } from "runtime/convert_readiness"
 import { installedModel, pendingModelInstallation } from "runtime/model_installation"
@@ -27,6 +27,14 @@ export default class extends Controller {
     document.addEventListener("model-installation:changed", this.modelsChanged)
     window.addEventListener("focus", this.modelsChanged)
     for (const type of [ "change", "models:chosen", "narration-policy:rendered" ]) this.element.addEventListener(type, this.choicesChanged)
+    this.chapterRangeRule = null
+    loadConverterRuntime().then((wasm) => {
+      if (!this.element.isConnected) return
+      this.chapterRangeRule = typeof wasm.chapter_range_json_v1 === "function"
+        ? (request) => JSON.parse(wasm.chapter_range_json_v1(JSON.stringify(request)))
+        : null
+      this.renderRange()
+    }).catch(() => undefined)
     this.unsubscribe = bookQueue.subscribe((books) => { this.render(books); this.renderRange(); this.refreshReadiness() })
     conversionWorkspace().then((workspace) => {
       if (!this.element.isConnected) return
@@ -53,7 +61,7 @@ export default class extends Controller {
 
   /** Shows the chapters field's range in the All chapters / From-To picker. */
   renderRange() {
-    const view = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot())
+    const view = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot(), { rule: this.chapterRangeRule })
     this.rangeAllTarget.checked = view.all
     this.rangeSomeTarget.checked = !view.all
     this.rangeAllTarget.disabled = this.rangeSomeTarget.disabled = !view.enabled
@@ -76,9 +84,9 @@ export default class extends Controller {
   rangeTo(event) { this.writeRange({ to: Number(event.target.value) }) }
 
   writeRange(change) {
-    const count = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot()).options.length
-    if (!count) return
-    this.chaptersTarget.value = chapterRangeChange(this.chaptersTarget.value, count, change)
+    const view = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot(), { rule: this.chapterRangeRule })
+    if (!view.chapters.length) return
+    this.chaptersTarget.value = chapterRangeChange(this.chaptersTarget.value, view.chapters, change, { rule: this.chapterRangeRule })
     this.renderRange()
   }
 

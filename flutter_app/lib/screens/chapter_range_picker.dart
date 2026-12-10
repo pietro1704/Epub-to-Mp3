@@ -42,12 +42,17 @@ List<String> chapterRangeLabels(List<Map> chapters) => [
     }(),
 ];
 
-/// The picker's reading of the range text, in the zero-based chapter positions the text
-/// uses: empty text is every chapter; text that names no chapter of a [count]-chapter book
-/// is a range without bounds.
-({bool all, int? from, int? to}) chapterRangeFromText(String text, int count) {
+/// The picker's reading of the 1-based book-numbered range text into internal zero-based
+/// positions: empty text is every chapter; text that names no chapter of the book is a range
+/// without bounds. [chaptersOrCount] may be the book's formatted chapter labels or a chapter count.
+({bool all, int? from, int? to}) chapterRangeFromText(
+  String text,
+  Object chaptersOrCount,
+) {
   if (text.trim().isEmpty) return (all: true, from: null, to: null);
-  final range = parseChapterRange(text);
+  final labels = chaptersOrCount is List<String> ? chaptersOrCount : null;
+  final count = labels?.length ?? (chaptersOrCount as int);
+  final range = parseChapterRange(text, chapterLabels: labels);
   final from = range.start;
   final to = range.end ?? from;
   if (range.error != null || from == null || to == null || to >= count) {
@@ -56,8 +61,9 @@ List<String> chapterRangeLabels(List<Map> chapters) => [
   return (all: false, from: from, to: to);
 }
 
-/// The range text for zero-based positions [from]..[to].
-String chapterRangeText(int from, int to) => from == to ? '$from' : '$from-$to';
+/// The 1-based book-numbered range text for internal zero-based positions [from]..[to].
+String chapterRangeText(int from, int to, [List<String>? chapterLabels]) =>
+    formatBookChapterRange(from, to, chapterLabels: chapterLabels);
 
 /// A print-dialog style chapter choice: "All chapters" or a "From"/"To" range of the chosen
 /// book's chapters. It reads and writes [controller], the range field's own text, so the two
@@ -87,7 +93,7 @@ class ChapterRangePicker extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final range = chapterRangeFromText(controller.text, labels.length);
+        final range = chapterRangeFromText(controller.text, labels);
         final from = range.from;
         final to = range.to;
         final rangeEnabled = enabled && !range.all;
@@ -152,7 +158,7 @@ class ChapterRangePicker extends StatelessWidget {
                   ? (selection) => _write(
                       selection.first
                           ? ''
-                          : chapterRangeText(0, labels.length - 1),
+                          : chapterRangeText(0, labels.length - 1, labels),
                     )
                   : null,
             ),
@@ -172,6 +178,7 @@ class ChapterRangePicker extends StatelessWidget {
                   chapterRangeText(
                     position,
                     math.max(position, to ?? position),
+                    labels,
                   ),
                 ),
               ),
@@ -186,6 +193,7 @@ class ChapterRangePicker extends StatelessWidget {
                   chapterRangeText(
                     math.min(from ?? position, position),
                     position,
+                    labels,
                   ),
                 ),
               ),

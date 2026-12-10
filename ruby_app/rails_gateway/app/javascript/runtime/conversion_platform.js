@@ -38,6 +38,14 @@ async function languageVoice(preferences, language) {
   return preferencesForBook(preferences, language, { resolve: bindings.tts_resolve_language_model_json_v1, installedIds })
 }
 
+/** The Rust chapter range resolver from WASM, or null when running on a stub fixture. */
+async function chapterRangeRule() {
+  const bindings = await loadConverterRuntime()
+  return typeof bindings.chapter_range_json_v1 === "function"
+    ? (request) => JSON.parse(bindings.chapter_range_json_v1(JSON.stringify(request)))
+    : null
+}
+
 /**
  * @param {{storage?: Storage, synthesis?: import("./conversion_runtime.js").Synthesizer, pendingInstallation?: (modelId: string) => Promise<void> | undefined}} [options]
  */
@@ -55,6 +63,6 @@ export function createConversionPlatform({ storage, synthesis, pendingInstallati
   const repository = new JobRepository(new IndexedDBJobStore(), matches)
   const execution = new JobExecution({ runtime, repository, seal })
   const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => loadTtsPreferences(storage),
-    languageVoice: languageVoice })
+    languageVoice: languageVoice, chapterRangeRule: chapterRangeRule })
   return { client, integrity, repository }
 }

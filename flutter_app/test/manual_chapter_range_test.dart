@@ -91,17 +91,19 @@ void main() {
     await submitRange(tester, 'NaN', '6');
     expect(converterCalls, isEmpty);
     expect(find.text('range-result'), findsNothing);
-    expect(find.textContaining('non-negative integers'), findsOneWidget);
+    expect(find.textContaining('positive integers starting at 1'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final (description, start, end, message) in [
-    ('negative From', '-1', '6', 'non-negative integers'),
-    ('negative To', '5', '-1', 'non-negative integers'),
-    ('invalid To', '5', 'NaN', 'non-negative integers'),
-    ('fractional From', '1.5', '6', 'non-negative integers'),
-    ('nondecimal From', '0x5', '6', 'non-negative integers'),
-    ('overflow From', '2147483648', '', 'non-negative integers'),
-    ('overflow To', '5', '2147483648', 'non-negative integers'),
+    ('zero-based From', '0', '1', 'starting at 1'),
+    ('zero-based single', '0', '', 'starting at 1'),
+    ('negative From', '-1', '6', 'invalid'),
+    ('negative To', '5', '-1', 'invalid'),
+    ('invalid To', '5', 'NaN', 'positive integers starting at 1'),
+    ('fractional From without chapter list', '1.5', '6', 'positive integers starting at 1'),
+    ('nondecimal From', '0x5', '6', 'positive integers starting at 1'),
+    ('overflow From', '2147483648', '', 'positive integers starting at 1'),
+    ('overflow To', '5', '2147483648', 'positive integers starting at 1'),
     ('inverted range', '6', '5', 'greater than or equal to From'),
     ('To without From', '', '6', 'Enter From when specifying To'),
   ]) {
@@ -116,17 +118,17 @@ void main() {
   }
 
   for (final (description, start, end, expectedStart, expectedEnd) in [
-    ('zero-based range', '0', '1', 0, 1),
-    ('literal selected range', '5', '6', 5, 6),
-    ('single chapter', '5', '5', 5, 5),
+    ('first chapter 1-based', '1', '2', 0, 1),
+    ('literal selected range (1-based to 0-based)', '5', '6', 4, 5),
+    ('single chapter', '5', '5', 4, 4),
     ('empty range', '', '', -1, -1),
-    ('From without To selects one chapter', '5', '', 5, 5),
+    ('From without To selects one chapter', '5', '', 4, 4),
     (
       'native integer boundary',
       '2147483647',
       '2147483647',
-      2147483647,
-      2147483647,
+      2147483646,
+      2147483646,
     ),
   ]) {
     testWidgets('$description reaches the Android adapter unchanged', (

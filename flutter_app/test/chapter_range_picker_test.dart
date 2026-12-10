@@ -79,13 +79,16 @@ void main() {
 
   test('range text and picker positions convert both ways', () {
     expect(chapterRangeFromText('', 5), (all: true, from: null, to: null));
-    expect(chapterRangeFromText(' 1-3 ', 5), (all: false, from: 1, to: 3));
-    expect(chapterRangeFromText('2', 5), (all: false, from: 2, to: 2));
+    expect(chapterRangeFromText(' 1-3 ', 5), (all: false, from: 0, to: 2));
+    expect(chapterRangeFromText('2', 5), (all: false, from: 1, to: 1));
+    expect(chapterRangeFromText('0', 5), (all: false, from: null, to: null));
     expect(chapterRangeFromText('3-9', 5), (all: false, from: null, to: null));
     expect(chapterRangeFromText('3-1', 5), (all: false, from: null, to: null));
     expect(chapterRangeFromText('x', 5), (all: false, from: null, to: null));
-    expect(chapterRangeText(1, 3), '1-3');
-    expect(chapterRangeText(2, 2), '2');
+    expect(chapterRangeText(0, 2), '1-3');
+    expect(chapterRangeText(1, 1), '2');
+    expect(chapterRangeText(0, 0, _labels), '1');
+    expect(chapterRangeText(2, 3, _labels), '2.1-2.2');
   });
 
   testWidgets('without a book the picker is disabled', (tester) async {
@@ -109,12 +112,12 @@ void main() {
 
     await tester.tap(find.text('Range'));
     await tester.pumpAndSettle();
-    expect(controller.text, '0-4', reason: 'Range starts as the whole book');
+    expect(controller.text, '1-3', reason: 'Range starts as the whole book');
 
     await _choose(tester, 'chapter-range-from', '2 Mercado');
-    expect(controller.text, '1-4');
+    expect(controller.text, '2-3');
     await _choose(tester, 'chapter-range-to', '2.2 Pães');
-    expect(controller.text, '1-3');
+    expect(controller.text, '2-2.2');
 
     await tester.tap(find.text('All chapters'));
     await tester.pumpAndSettle();
@@ -123,7 +126,7 @@ void main() {
 
   testWidgets('typing in the range field moves the picker', (tester) async {
     await _pumpPicker(tester);
-    await tester.enterText(find.byKey(const ValueKey('range-text')), '2-3');
+    await tester.enterText(find.byKey(const ValueKey('range-text')), '2.1-2.2');
     await tester.pumpAndSettle();
     expect(_button(tester, 'chapter-range-from').value, 2);
     expect(_button(tester, 'chapter-range-to').value, 3);
@@ -134,7 +137,7 @@ void main() {
   });
 
   testWidgets('To cannot be before From', (tester) async {
-    final controller = await _pumpPicker(tester, text: '2-4');
+    final controller = await _pumpPicker(tester, text: '2.1-3');
     final to = _button(tester, 'chapter-range-to');
     expect(
       [for (final item in to.items!) item.enabled],
@@ -142,7 +145,7 @@ void main() {
     );
 
     await _choose(tester, 'chapter-range-from', '3 Conclusão');
-    expect(controller.text, '4', reason: 'a From past To moves To along');
+    expect(controller.text, '3', reason: 'a From past To moves To along');
   });
 
   testWidgets('the screen lists the chosen book chapters from Rust', (
