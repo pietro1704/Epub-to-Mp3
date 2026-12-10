@@ -1,21 +1,26 @@
 // Book inspection for the page: the queue's conversion document, the reader's
-// document and the PDF document. Each (file, kind) is parsed once.
+// document and the PDF document. Parsing runs in the inspection worker, never
+// on the page thread, and each (file, kind) is parsed once.
 
 const pdfTitle = (file) => file.name.replace(/\.pdf$/i, "")
 
 /**
- * @param {{loadRuntime: () => Promise<any>}} dependencies
+ * @param {{inspectInWorker: (kind: "epub" | "reader" | "pdf", file: File) => Promise<any>}} dependencies
  */
-export function createBookInspection({ loadRuntime }) {
-  const parse = async (kind, file) => {
-    const runtime = await loadRuntime()
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    if (kind === "pdf") return JSON.parse(runtime.inspect_pdf(bytes, file.name))
-    if (kind === "reader") {
-      if (typeof runtime.reader_inspect_epub_json_v1 !== "function") throw new Error("The embedded runtime does not provide reader_inspect_epub_json_v1.")
-      return JSON.parse(runtime.reader_inspect_epub_json_v1(bytes))
+export function createBookInspection({ inspectInWorker }) {
+  /** @type {WeakMap<object, Map<string, Promise<any>>>} */
+  const parsed = new WeakMap()
+  const parse = (kind, file) => {
+    let kinds = parsed.get(file)
+    if (!kinds) parsed.set(file, kinds = new Map())
+    let result = kinds.get(kind)
+    if (!result) {
+      result = inspectInWorker(kind, file)
+      kinds.set(kind, result)
+      // A failure is retried by the next caller.
+      result.catch(() => { if (kinds.get(kind) === result) kinds.delete(kind) })
     }
-    return JSON.parse(runtime.inspect_epub(bytes))
+    return result
   }
 
   async function inspectPdfBook(file) {

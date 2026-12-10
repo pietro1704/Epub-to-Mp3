@@ -54,21 +54,23 @@ export default class extends Controller {
     }
     const entries = snapshot?.chapterProgress ?? []
     this.element.hidden = !entries.length
-    this.totalTarget.textContent = entries.filter(entry => entry.status === "completed").length + "/" + entries.length
+    const total = entries.filter(entry => entry.status === "completed").length + "/" + entries.length
+    if (this.totalTarget.textContent !== total) this.totalTarget.textContent = total
     for (const entry of entries) {
       const row = this.rows.get(entry.index) ?? this.addRow(entry)
-      row.status.textContent = this.stringsValue.statuses[entry.status] ?? entry.status
+      // Only a row whose state, audio or segment count moved is touched; the other rows keep their nodes.
+      const revision = [ snapshot.completedSegments, entry.status, entry.downloadUrl ].join(":")
+      if (row.revision === revision) continue
+      row.revision = revision
+      const label = this.stringsValue.statuses[entry.status] ?? entry.status
+      if (row.status.textContent !== label) row.status.textContent = label
       row.state = entry.status
       if (row.url !== entry.downloadUrl) {
         row.url = entry.downloadUrl
         row.full.replaceChildren()
         if (row.url) row.full.append(audioPlayer(row.url, this.stringsValue.audio, "chapter-audio"))
       }
-      const revision = [ snapshot.completedSegments, entry.status, entry.downloadUrl ].join(":")
-      if (row.revision !== revision) {
-        row.revision = revision
-        if (row.details.open) this.load(row)
-      }
+      if (row.details.open) this.load(row)
     }
     this.controls()
   }

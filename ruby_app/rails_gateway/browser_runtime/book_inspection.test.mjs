@@ -14,7 +14,7 @@ function harness() {
     reader_inspect_epub_json_v1: () => { log.push("reader"); return JSON.stringify(epubDocument) },
   })
   const worker = async (kind) => { calls.worker.push(kind); return JSON.parse(run([])[{ epub: "inspect_epub", pdf: "inspect_pdf", reader: "reader_inspect_epub_json_v1" }[kind]]()) }
-  const inspection = createBookInspection({ loadRuntime: async () => run(calls.mainThread), inspectInWorker: worker })
+  const inspection = createBookInspection({ inspectInWorker: worker })
   return { calls, inspection }
 }
 
@@ -38,7 +38,6 @@ test("a file is parsed once per document kind however many callers ask", async (
 test("a failed parse is not cached", async () => {
   let attempts = 0
   const inspection = createBookInspection({
-    loadRuntime: async () => assert.fail("main thread"),
     inspectInWorker: async () => { if (++attempts === 1) throw new Error("boom"); return epubDocument },
   })
   const file = new File([ "x" ], "a.epub")

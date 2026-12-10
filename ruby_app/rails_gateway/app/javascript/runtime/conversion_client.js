@@ -43,6 +43,23 @@ export function selectChapters(chapters, range) {
   return chapters.slice(start - 1, end)
 }
 
+/**
+ * Cheap change marker of a live snapshot: every scalar field, the length of each
+ * list and each chapter's status and download. The execution mutates the
+ * snapshot in place, so only a changed marker is worth a clone.
+ * @param {any} snapshot
+ */
+export function snapshotRevision(snapshot) {
+  const parts = []
+  for (const key in snapshot) {
+    const value = snapshot[key]
+    if (Array.isArray(value)) parts.push(key, value.length)
+    else if (value === null || typeof value !== "object") parts.push(key, value)
+  }
+  for (const chapter of snapshot.chapterProgress ?? []) parts.push(chapter.status, chapter.downloadUrl, chapter.error)
+  return JSON.stringify(parts)
+}
+
 export class ConversionClient {
   /**
    * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, randomId?: () => string}} dependencies
@@ -112,11 +129,18 @@ export class ConversionClient {
    * @param {{signal?: AbortSignal, intervalMs?: number, onSnapshot?: (snapshot: any) => void}} [options]
    */
   async poll(jobId, options = {}) {
+    let revision
     for (;;) {
       if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError")
-      const snapshot = await this.fetch(jobId)
-      options.onSnapshot?.(snapshot)
-      if (isTerminal(snapshot.state)) return snapshot
+      await this.repository.ensureRestored()
+      const live = this.repository.get(jobId).snapshot
+      const current = snapshotRevision(live)
+      // Unchanged ticks neither clone the snapshot nor reach the page.
+      if (current !== revision) {
+        revision = current
+        options.onSnapshot?.(structuredClone(live))
+      }
+      if (isTerminal(live.state)) return structuredClone(live)
       await new Promise((resolve) => setTimeout(resolve, options.intervalMs ?? 100))
     }
   }
