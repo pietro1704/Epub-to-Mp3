@@ -24,6 +24,7 @@ pub mod chapter_audio_state;
 pub mod chapter_downloads;
 pub mod chapter_duration;
 pub mod chapter_names;
+pub mod chapter_range;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod config;
 #[cfg(not(target_arch = "wasm32"))]
