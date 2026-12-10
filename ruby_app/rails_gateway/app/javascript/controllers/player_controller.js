@@ -18,7 +18,9 @@ export default class extends Controller {
     loadConverterRuntime().then(wasm => {
       if (this.lifecycle !== lifecycle) return
       this.estimateDurations = wasmChapterDurationEstimates(wasm)
-      this.resumeRule = request => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(request)))
+      this.resumeRule = typeof wasm.playback_resume_rewind_json_v1 === "function"
+        ? request => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(request)))
+        : null
       if (this.player) this.player.resumeRule = this.resumeRule
       this.render()
     }).catch(() => undefined)
