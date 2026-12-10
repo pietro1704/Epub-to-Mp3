@@ -22,10 +22,20 @@ impl NarrationPairing {
 
     /// The page to turn to, or `None` to stay where the reader is.
     pub fn target_page(&mut self, shown: u32, narrated: Option<u32>, follow: bool) -> Option<u32> {
-        let narrated = narrated?;
-        if narrated == shown {
-            return None;
-        }
-        (follow && !self.suspended).then_some(narrated)
+        follow_target(self.suspended, shown, narrated, follow)
     }
+}
+
+/// [`NarrationPairing::target_page`] for a client that keeps the suspension itself.
+pub fn follow_target(
+    suspended: bool,
+    shown: u32,
+    narrated: Option<u32>,
+    follow: bool,
+) -> Option<u32> {
+    let narrated = narrated?;
+    if narrated == shown {
+        return None;
+    }
+    (follow && !suspended).then_some(narrated)
 }

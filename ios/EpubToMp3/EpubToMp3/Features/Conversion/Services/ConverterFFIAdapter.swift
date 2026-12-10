@@ -45,6 +45,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     private var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     private var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    private var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     private var auditionVoice: ConverterVoiceAudition?
@@ -160,6 +161,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",
                                            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         chapterDurationEstimates = symbol("converter_chapter_duration_estimates_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
+        sentenceTiming = symbol("converter_sentence_timing_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         structure = symbol("converter_session_structure_json", as: ConverterSessionMetadata.self)
         close = { value in dispose(value) }
@@ -558,6 +561,11 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     /// Pre-synthesis chapter duration estimates, as the JSON of `converter_chapter_duration_estimates_json_v1`.
     func chapterDurationEstimatesJSON(request: Data) throws -> Data {
         try callJSON(chapterDurationEstimates, request: request)
+    }
+
+    /// A chapter's reader sentences and their timing, as the JSON of `converter_sentence_timing_json_v1`.
+    func sentenceTimingJSON(request: Data) throws -> Data {
+        try callJSON(sentenceTiming, request: request)
     }
     private func callJSON(
         _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,
