@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../services/conversion/desktop_embedded_converter.dart'
     show desktopBookStructure;
-import '../state/providers.dart';
 import 'manual_conversion_inputs.dart';
 
 /// Loads the "number title" label of each chapter of the book at a path, in source order.
@@ -15,8 +14,8 @@ typedef ChapterLabelsLoader = Future<List<String>> Function(String path);
 
 /// Linux/Windows read Rust's `converter_session_structure_json`, whose `index` is the
 /// chapter's own index (`2.1` for a nested chapter), the one Rust's range selectors use.
-/// Android parses the book through its channel, which carries no nested index; its labels
-/// count positions from 1.
+/// Android has no chapter-list binding without the whole book text yet (Android is paused),
+/// so its picker stays disabled there; the range field still works.
 final chapterLabelsLoaderProvider = Provider<ChapterLabelsLoader>((ref) {
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.linux ||
@@ -29,28 +28,36 @@ final chapterLabelsLoaderProvider = Provider<ChapterLabelsLoader>((ref) {
       return chapterRangeLabels(chapters);
     };
   }
-  return (path) async {
-    final book = await ref.read(embeddedConverterProvider).parse(inputPath: path);
-    return [
-      for (final (position, chapter) in book.chapters.indexed)
-        '${position + 1} ${chapter.displayTitle}'.trim(),
-    ];
-  };
+  return (_) async => const [];
 });
 
 /// "index title" for each Rust chapter entry; an entry without an index uses its 1-based
 /// position.
-List<String> chapterRangeLabels(List<Map> chapters) => const [];
+List<String> chapterRangeLabels(List<Map> chapters) => [
+  for (final (position, chapter) in chapters.indexed)
+    () {
+      final index = '${chapter['index'] ?? ''}'.trim();
+      final name = '${chapter['name'] ?? ''}'.trim();
+      return '${index.isEmpty ? position + 1 : index} $name'.trim();
+    }(),
+];
 
 /// The picker's reading of the range text, in the zero-based chapter positions the text
 /// uses: empty text is every chapter; text that names no chapter of a [count]-chapter book
 /// is a range without bounds.
 ({bool all, int? from, int? to}) chapterRangeFromText(String text, int count) {
-  return (all: true, from: null, to: null);
+  if (text.trim().isEmpty) return (all: true, from: null, to: null);
+  final range = parseChapterRange(text);
+  final from = range.start;
+  final to = range.end ?? from;
+  if (range.error != null || from == null || to == null || to >= count) {
+    return (all: false, from: null, to: null);
+  }
+  return (all: false, from: from, to: to);
 }
 
 /// The range text for zero-based positions [from]..[to].
-String chapterRangeText(int from, int to) => '';
+String chapterRangeText(int from, int to) => from == to ? '$from' : '$from-$to';
 
 /// A print-dialog style chapter choice: "All chapters" or a "From"/"To" range of the chosen
 /// book's chapters. It reads and writes [controller], the range field's own text, so the two
@@ -76,7 +83,7 @@ class ChapterRangePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final labels = chapterLabels ?? const <String>[];
-    const enabled = false; // RED stub: not wired yet
+    final enabled = labels.isNotEmpty;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -127,17 +134,28 @@ class ChapterRangePicker extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 12),
-            Text(t.convertChapterPicker, style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              t.convertChapterPicker,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 8),
             SegmentedButton<bool>(
               segments: [
-                ButtonSegment(value: true, label: Text(t.convertChapterPickerAll)),
-                ButtonSegment(value: false, label: Text(t.convertChapterPickerRange)),
+                ButtonSegment(
+                  value: true,
+                  label: Text(t.convertChapterPickerAll),
+                ),
+                ButtonSegment(
+                  value: false,
+                  label: Text(t.convertChapterPickerRange),
+                ),
               ],
               selected: {range.all},
               onSelectionChanged: enabled
                   ? (selection) => _write(
-                      selection.first ? '' : chapterRangeText(0, labels.length - 1),
+                      selection.first
+                          ? ''
+                          : chapterRangeText(0, labels.length - 1),
                     )
                   : null,
             ),
@@ -152,8 +170,9 @@ class ChapterRangePicker extends StatelessWidget {
               label: t.convertChapterPickerFrom,
               semantics: t.convertChapterPickerFromA11y,
               value: from,
-              onChanged: (position) =>
-                  _write(chapterRangeText(position, math.max(position, to ?? position))),
+              onChanged: (position) => _write(
+                chapterRangeText(position, math.max(position, to ?? position)),
+              ),
             ),
             const SizedBox(height: 8),
             list(
@@ -163,7 +182,10 @@ class ChapterRangePicker extends StatelessWidget {
               value: to,
               allowed: (position) => from == null || position >= from,
               onChanged: (position) => _write(
-                chapterRangeText(math.min(from ?? position, position), position),
+                chapterRangeText(
+                  math.min(from ?? position, position),
+                  position,
+                ),
               ),
             ),
           ],

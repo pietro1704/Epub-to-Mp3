@@ -11,7 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // CONVERT-CHAPTER-RANGE-PICKER: a print-dialog style "All chapters / Range" choice with From and
 // To lists of the book's chapters. It fills the same text the range field uses, both ways.
-const _labels = ['1 Introdução', '2 Mercado', '2.1 Frutas', '2.2 Pães', '3 Conclusão'];
+const _labels = [
+  '1 Introdução',
+  '2 Mercado',
+  '2.1 Frutas',
+  '2.2 Pães',
+  '3 Conclusão',
+];
 
 Future<TextEditingController> _pumpPicker(
   WidgetTester tester, {
@@ -27,7 +33,10 @@ Future<TextEditingController> _pumpPicker(
       home: Scaffold(
         body: ListView(
           children: [
-            TextField(key: const ValueKey('range-text'), controller: controller),
+            TextField(
+              key: const ValueKey('range-text'),
+              controller: controller,
+            ),
             ChapterRangePicker(controller: controller, chapterLabels: labels),
           ],
         ),
@@ -40,9 +49,13 @@ Future<TextEditingController> _pumpPicker(
 
 Finder _dropdown(String key) => find.byKey(ValueKey(key));
 
-DropdownButton<int> _button(WidgetTester tester, String key) => tester.widget<DropdownButton<int>>(
-  find.descendant(of: _dropdown(key), matching: find.byType(DropdownButton<int>)),
-);
+DropdownButton<int> _button(WidgetTester tester, String key) =>
+    tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: _dropdown(key),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
 
 Future<void> _choose(WidgetTester tester, String key, String label) async {
   await tester.tap(_dropdown(key));
@@ -79,14 +92,20 @@ void main() {
     await _pumpPicker(tester, labels: null);
     expect(_button(tester, 'chapter-range-from').onChanged, isNull);
     expect(_button(tester, 'chapter-range-to').onChanged, isNull);
-    final choice = tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
+    final choice = tester.widget<SegmentedButton<bool>>(
+      find.byType(SegmentedButton<bool>),
+    );
     expect(choice.onSelectionChanged, isNull);
     expect(find.text('Choose a book to pick its chapters.'), findsOneWidget);
   });
 
   testWidgets('choosing From and To fills the range text', (tester) async {
     final controller = await _pumpPicker(tester);
-    expect(_button(tester, 'chapter-range-from').onChanged, isNull, reason: 'All chapters is selected');
+    expect(
+      _button(tester, 'chapter-range-from').onChanged,
+      isNull,
+      reason: 'All chapters is selected',
+    );
 
     await tester.tap(find.text('Range'));
     await tester.pumpAndSettle();
@@ -117,13 +136,18 @@ void main() {
   testWidgets('To cannot be before From', (tester) async {
     final controller = await _pumpPicker(tester, text: '2-4');
     final to = _button(tester, 'chapter-range-to');
-    expect([for (final item in to.items!) item.enabled], [false, false, true, true, true]);
+    expect(
+      [for (final item in to.items!) item.enabled],
+      [false, false, true, true, true],
+    );
 
     await _choose(tester, 'chapter-range-from', '3 Conclusão');
     expect(controller.text, '4', reason: 'a From past To moves To along');
   });
 
-  testWidgets('the screen lists the chosen book chapters from Rust', (tester) async {
+  testWidgets('the screen lists the chosen book chapters from Rust', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final loaded = <String>[];
@@ -131,7 +155,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPrefsProvider.overrideWithValue(prefs),
-          embeddedConverterProvider.overrideWithValue(const _NoParseConverter()),
+          embeddedConverterProvider.overrideWithValue(
+            const _NoParseConverter(),
+          ),
           chapterLabelsLoaderProvider.overrideWithValue((path) async {
             loaded.add(path);
             return _labels;
@@ -146,7 +172,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(loaded, ['/tmp/book.epub']);
-    final choice = tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
+    final choice = tester.widget<SegmentedButton<bool>>(
+      find.byType(SegmentedButton<bool>),
+    );
     expect(choice.onSelectionChanged, isNotNull);
   });
 
@@ -158,7 +186,12 @@ void main() {
         locale: const Locale('pt'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ChapterRangePicker(controller: controller, chapterLabels: _labels)),
+        home: Scaffold(
+          body: ChapterRangePicker(
+            controller: controller,
+            chapterLabels: _labels,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -173,6 +206,8 @@ final class _NoParseConverter extends UnavailableEmbeddedConverter {
   const _NoParseConverter();
 
   @override
-  Future<EbookFulltext> parse({required String inputPath, String jobId = ''}) async =>
-      EbookFulltext.fromJson({'jobId': jobId, 'chapters': <Object>[]});
+  Future<EbookFulltext> parse({
+    required String inputPath,
+    String jobId = '',
+  }) async => EbookFulltext.fromJson({'jobId': jobId, 'chapters': <Object>[]});
 }

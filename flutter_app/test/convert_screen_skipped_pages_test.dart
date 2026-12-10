@@ -15,7 +15,10 @@ final class _ParsingConverter extends UnavailableEmbeddedConverter {
   final parsed = <String>[];
 
   @override
-  Future<EbookFulltext> parse({required String inputPath, String jobId = ''}) async {
+  Future<EbookFulltext> parse({
+    required String inputPath,
+    String jobId = '',
+  }) async {
     parsed.add(inputPath);
     return EbookFulltext.fromJson({
       'jobId': jobId,
@@ -25,7 +28,11 @@ final class _ParsingConverter extends UnavailableEmbeddedConverter {
   }
 }
 
-Future<void> _pump(WidgetTester tester, String path, _ParsingConverter converter) async {
+Future<void> _pump(
+  WidgetTester tester,
+  String path,
+  _ParsingConverter converter,
+) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -47,10 +54,14 @@ Future<void> _pump(WidgetTester tester, String path, _ParsingConverter converter
 }
 
 void main() {
-  testWidgets('a PDF with text-less pages shows how many were skipped', (tester) async {
+  testWidgets('a PDF with text-less pages shows how many were skipped', (
+    tester,
+  ) async {
     await _pump(tester, '/tmp/book.pdf', _ParsingConverter(3));
     expect(
-      find.text('We skipped 3 PDF pages without selectable text (cover, images, or blank pages). We narrate the rest of the book.'),
+      find.text(
+        'We skipped 3 PDF pages without selectable text (cover, images, or blank pages). We narrate the rest of the book.',
+      ),
       findsOneWidget,
     );
   });
@@ -58,7 +69,9 @@ void main() {
   testWidgets('one skipped page uses the singular text', (tester) async {
     await _pump(tester, '/tmp/book.pdf', _ParsingConverter(1));
     expect(
-      find.text('We skipped 1 PDF page without selectable text (cover, image, or blank page). We narrate the rest of the book.'),
+      find.text(
+        'We skipped 1 PDF page without selectable text (cover, image, or blank page). We narrate the rest of the book.',
+      ),
       findsOneWidget,
     );
   });

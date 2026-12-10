@@ -513,9 +513,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     );
     final queue = ref.watch(conversionQueueProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.convertTitle),
-      ),
+      appBar: AppBar(title: Text(t.convertTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
