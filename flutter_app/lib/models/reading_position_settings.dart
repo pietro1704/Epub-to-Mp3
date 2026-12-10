@@ -27,10 +27,25 @@ extension ReadingPositionSettings on MirrorAppSettings {
       ? _prefs.getInt('readPos_offset_$bookId') ?? 0
       : 0;
 
+  /// The chapter and offset the source position was last recorded for, if any.
+  ({int chapter, int offset})? recordedSourcePosition(String bookId) {
+    final chapter = _prefs.getInt('readPos_sourceChapter_$bookId');
+    return chapter == null
+        ? null
+        : (
+            chapter: chapter,
+            offset: _prefs.getInt('readPos_offset_$bookId') ?? 0,
+          );
+  }
+
+  /// Writes only what changed: Android rewrites the whole preferences file per write.
   Future<void> saveSourceOffset(String bookId, int chapter, int offset) async {
+    final recorded = recordedSourcePosition(bookId);
     await Future.wait([
-      _prefs.setInt('readPos_sourceChapter_$bookId', chapter),
-      _prefs.setInt('readPos_offset_$bookId', offset),
+      if (recorded?.chapter != chapter)
+        _prefs.setInt('readPos_sourceChapter_$bookId', chapter),
+      if (recorded?.offset != offset || recorded?.chapter != chapter)
+        _prefs.setInt('readPos_offset_$bookId', offset),
     ]);
   }
 }

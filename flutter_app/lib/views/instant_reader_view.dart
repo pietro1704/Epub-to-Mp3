@@ -16,6 +16,7 @@ import '../models/ebook_fulltext.dart';
 import '../services/playback/audio_player_service.dart';
 import '../services/playback/sentence_sync_coordinator.dart';
 import '../services/playback/sync_engine.dart';
+import '../services/reader/reading_position_saver.dart';
 import '../state/providers.dart';
 
 import '../features/reader/reader_opening_chapter.dart';
@@ -79,6 +80,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   late int _currentChapterIndex;
   bool _chromeVisible = true;
   int _visibleTextOffset = 0;
+  ReadingPositionSaver? _positionSaver;
   int? _requestedSourceOffset;
   int _contentsJumpCount = 0;
   StreamSubscription<Duration>? _positionSub;
@@ -124,6 +126,8 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     );
     if (identity == _measuredIdentity) return;
     _measuredIdentity = identity;
+    // Writes the offset the user stopped at, still waiting for its debounce.
+    unawaited(_positionSaver?.dispose());
     _measuredBinding?.dispose();
     _measuredSubscription?.cancel();
     _anchorSubscription?.cancel();
@@ -166,6 +170,13 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     });
     final settings = ref.read(settingsProvider);
     final bookId = widget.bookId;
+    if (bookId != null) {
+      _positionSaver = ReadingPositionSaver(
+        settings: settings,
+        bookId: bookId,
+        chapterCount: widget.fulltext.chapters.length,
+      );
+    }
     _currentChapterIndex = readerOpeningChapter(
       savedChapter: bookId == null ? null : settings.savedChapterIndex(bookId),
       initialChapterIndex: widget.initialChapterIndex,
@@ -484,10 +495,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
   }
 
   void _savePosition() {
-    final bookId = widget.bookId;
-    if (bookId == null) return;
-    final settings = ref.read(settingsProvider);
-    settings.saveChapterIndex(_currentChapterIndex, bookId);
+    _positionSaver?.chapterChanged(_currentChapterIndex);
   }
 
   void _showReaderSettings() {
@@ -671,12 +679,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                       _visibleTextOffset = offset ?? _visibleTextOffset;
                       final book = widget.bookId;
                       if (book != null && offset != null) {
-                        unawaited(
-                          settings.saveSourceOffset(
-                            book,
-                            _currentChapterIndex,
-                            offset,
-                          ),
+                        _positionSaver?.offsetChanged(
+                          _currentChapterIndex,
+                          offset,
                         );
                       }
                       widget.onVisibleTextOffset?.call(

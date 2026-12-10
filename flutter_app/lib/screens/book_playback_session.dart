@@ -9,7 +9,6 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   ResumeRestorationGuard _resumeGuard = ResumeRestorationGuard();
   StreamSubscription<int?>? _chapterIndexSub;
   StreamSubscription<Duration>? _positionSub;
-  Timer? _resumeSaveTimer;
   Future<void> Function()? _playbackRequest;
   StreamController<int> _playbackWindowChanges =
       StreamController<int>.broadcast();
@@ -452,10 +451,6 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         playbackRate: player.speed,
       );
     });
-    _resumeSaveTimer?.cancel();
-    _resumeSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _saveResumePosition(player);
-    });
   }
 
   int _sourceChapterIndexForPlayerIndex(
@@ -467,19 +462,6 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
       return queueIndex;
     }
     return player.chapters[queueIndex].index;
-  }
-
-  void _saveResumePosition(AudioPlayerInterface player) {
-    if (!mounted) return;
-    final resume = ref.read(resumeStoreProvider);
-    final playerIdx = player.currentIndexValue;
-    if (playerIdx == null || !player.isPlaying) return;
-    final router = ResumePositionRouter(
-      playableChapters: List.of(_playableChapters),
-    );
-    final epubIdx = router.saveValueForPlayerIndex(playerIdx);
-    if (epubIdx == null) return;
-    resume.saveBookPosition(widget.bookId, epubIdx, player.positionSeconds);
   }
 
   Future<void> _restoreResumePosition(AudioPlayerInterface player) async {
@@ -526,7 +508,6 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     _chapterIndexSub = null;
     _positionSub?.cancel();
     _positionSub = null;
-    _resumeSaveTimer?.cancel();
     _isConverting = false;
     _localConversionGeneration++;
     _localPlaybackConversion = null;
