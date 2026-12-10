@@ -29,7 +29,17 @@ test("cancelling the running request lets it finish but reports it as cancelled"
   const seen = []
   const queue = createRequestQueue(async (request, isCancelled) => { await Promise.resolve(); seen.push(isCancelled()) })
   const done = queue.push({ requestId: 9 })
+  await Promise.resolve()
   queue.cancel(9)
   await done
   assert.deepEqual(seen, [ true ])
+})
+
+test("cancelling an id that already finished leaves no residue", async () => {
+  const seen = []
+  const queue = createRequestQueue(async (request, isCancelled) => { seen.push([ request.requestId, isCancelled() ]) })
+  await queue.push({ requestId: 1 })
+  queue.cancel(1)
+  await queue.push({ requestId: 1 })
+  assert.deepEqual(seen, [ [ 1, false ], [ 1, false ] ])
 })

@@ -4,6 +4,7 @@
 // (ADR R-02); it never fetches weights: models come only from OPFS piper/.
 import { env, InferenceSession, Tensor } from "../tts/ort.wasm.min.mjs"
 import createPiperPhonemize from "../tts/piper_phonemize.js"
+import { createPhonemizerSession } from "./phonemizer_session.js"
 import { assertInstalledModelId, assertSegmentLength, modelRevision, speakerFor, validatedConfig, validatedPhonemeIds, withDurationOutput } from "./piper_model.js"
 
 const TTS_BASE = new URL("../tts/", import.meta.url).href
@@ -26,6 +27,12 @@ export class PiperRuntime {
     this.session = session
     this.config = config
     this.modelRevision = modelRevision
+    // One phonemizer module per loaded voice, reused by every segment.
+    this.phonemizer = createPhonemizerSession(async (sink) => createPiperPhonemize({
+      print: (/** @type {string} */ message) => { ({ phoneme_ids: sink.ids, phonemes: sink.phonemes } = JSON.parse(message)) },
+      printErr: (/** @type {string} */ message) => { sink.error = message },
+      locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
+    }))
   }
 
   /**
@@ -59,18 +66,7 @@ export class PiperRuntime {
    */
   async synthesize(text, requestedVoice, phonemizerText = (/** @type {string} */ original) => original, leadSpaceIds = (/** @type {string} */ ids) => ids) {
     assertSegmentLength(text)
-    /** @type {unknown} */
-    let phonemeIds
-    /** @type {unknown} */
-    let phonemes
-    /** @type {string | undefined} */
-    let phonemeError
-    const module = await createPiperPhonemize({
-      print: (/** @type {string} */ message) => ({ phoneme_ids: phonemeIds, phonemes } = JSON.parse(message)),
-      printErr: (/** @type {string} */ message) => { phonemeError = message },
-      locateFile: (/** @type {string} */ name) => `${TTS_BASE}${name.split("/").pop()}`,
-    })
-    module.callMain([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text: phonemizerText(text, this.config.espeak.voice) } ]), "--espeak_data", "/espeak-ng-data" ])
+    const { ids: phonemeIds, phonemes, error: phonemeError } = await this.phonemizer.phonemize([ "-l", this.config.espeak.voice, "--input", JSON.stringify([ { text: phonemizerText(text, this.config.espeak.voice) } ]), "--espeak_data", "/espeak-ng-data" ])
     const ids = validatedPhonemeIds(JSON.parse(leadSpaceIds(JSON.stringify(validatedPhonemeIds(phonemeIds, phonemeError)), JSON.stringify(this.config.phoneme_id_map ?? {}))), phonemeError)
     const { speaker, voice } = speakerFor(this.config, requestedVoice)
     const { noise_scale, length_scale, noise_w } = this.config.inference
@@ -94,5 +90,8 @@ export class PiperRuntime {
     return { samples: output, sampleRate, modelRevision: this.modelRevision, voice, marksRequest }
   }
 
-  dispose() { return this.session.release() }
+  dispose() {
+    this.phonemizer.reset()
+    return this.session.release()
+  }
 }
