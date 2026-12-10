@@ -115,8 +115,13 @@ enum EpubFallbackResources {
                   let targetHTML = String(data: data, encoding: .utf8)
                     ?? String(data: data, encoding: .isoLatin1),
                   let body = elementBody(withID: fragment, in: targetHTML) else { continue }
-            let text = EpubFallbackText.stripHTML(body).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { continue }
+            var text = EpubFallbackText.stripHTML(body).trimmingCharacters(in: .whitespacesAndNewlines)
+            if isNoteLabel(text),
+               let rest = paragraphRemainder(afterLabelLinkWithID: fragment, label: text, in: targetHTML) {
+                text = rest
+            }
+            // A body that is only a number is a back link, not a note.
+            guard !text.isEmpty, !isNoteLabel(text) else { continue }
             let number = EpubFallbackText.stripHTML(String(html[labelRange]))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let key = "\(number)|\(text)"
@@ -131,6 +136,27 @@ enum EpubFallbackResources {
         let clean = String(href.prefix { $0 != "#" && $0 != "?" })
         let decoded = clean.removingPercentEncoding ?? clean
         return EpubArchivePath.normalize(chapterDirectory.isEmpty ? decoded : "\(chapterDirectory)/\(decoded)")
+    }
+
+    /// "1", "[3]", "*": a footnote marker rather than note text.
+    private static func isNoteLabel(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= 6
+            && trimmed.allSatisfy { $0.isNumber || "[]()*†‡§.".contains($0) }
+    }
+
+    /// `<p><a id="fn1" href="#ref1">1</a> Body</p>`: the id names the number link that opens
+    /// its paragraph, so the note is the paragraph text after the number.
+    private static func paragraphRemainder(afterLabelLinkWithID identifier: String, label: String,
+                                           in html: String) -> String? {
+        let escaped = NSRegularExpression.escapedPattern(for: identifier)
+        let pattern = #"(?is)<(p|div|li|aside|dd|td|blockquote|section)\b[^>]*>\s*<a\b[^>]*(?:xml:)?id\s*=\s*([\"'])"#
+            + escaped
+            + #"\2[^>]*>.*?</a\s*>(.*?)</\1\s*>"#
+        guard let expression = try? NSRegularExpression(pattern: pattern),
+              let match = expression.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+              let range = Range(match.range(at: 3), in: html) else { return nil }
+        return EpubFallbackText.stripHTML(String(html[range])).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func elementBody(withID identifier: String, in html: String) -> String? {

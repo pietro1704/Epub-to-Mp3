@@ -28,6 +28,7 @@ ConversionOptionsInteropTests
 ConversionQueueStoreTests
 ConversionSettingsAccessibilityTests
 DownloadManagerBackgroundTests
+EpubFallbackParserTests
 EpubHeadingContentsTests
 EpubHtmlRendererTests
 EpubImageOnlyDocumentTests
