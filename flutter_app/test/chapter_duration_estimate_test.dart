@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
@@ -39,6 +41,34 @@ void main() {
       );
     },
   );
+
+  test('estimate requests carry word counts, never the chapter text', () {
+    final core = _RecordingCore();
+    const marker = 'palavrasintetica';
+    final text = List.filled(5000, marker).join(' ');
+    expect(
+      estimateChapterDurationSeconds(text: text, core: core),
+      closeTo(1500.0, 1e-6),
+    );
+    expect(
+      estimateChapterDurationSeconds(
+        text: 'one two three four',
+        textOffset: 8,
+        core: core,
+      ),
+      closeTo(0.6, 1e-6),
+    );
+    expect(core.requests, hasLength(2));
+    for (final request in core.requests) {
+      final encoded = jsonEncode(request);
+      expect(encoded, isNot(contains(marker)));
+      expect(encoded.length, lessThan(128));
+      final entry = (request['chapters'] as List).single as Map;
+      expect(entry.containsKey('text'), isFalse);
+    }
+    expect(((core.requests[0]['chapters'] as List).single as Map)['words'], 5000);
+    expect(((core.requests[1]['chapters'] as List).single as Map)['words'], 2);
+  });
 
   testWidgets(
     'Now Playing, PlaybackCoordinator and in-app remaining time show identical pre-synthesis duration',
@@ -154,4 +184,15 @@ void main() {
       expect(find.text('≈ −1:30'), findsOneWidget);
     },
   );
+}
+
+/// Records every estimate request on its way to the converter library.
+class _RecordingCore extends FakeConverterCoreJson {
+  final requests = <Map<String, dynamic>>[];
+
+  @override
+  Map<String, dynamic> chapterDurationEstimates(Map<String, dynamic> request) {
+    requests.add(request);
+    return super.chapterDurationEstimates(request);
+  }
 }
