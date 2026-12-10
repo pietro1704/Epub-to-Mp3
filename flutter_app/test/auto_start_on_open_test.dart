@@ -65,9 +65,12 @@ void main() {
       );
     }, skip: _withoutCore);
 
-    test('a foreground return and other audio do not start it', () {
+    test('a foreground return does not start it', () {
       expect(_start(coldOpen: false), isFalse);
-      expect(_start(otherAudio: true), isFalse);
+    }, skip: _withoutCore);
+
+    test("other apps' audio does not stop it (it interrupts them)", () {
+      expect(_start(otherAudio: true), isTrue);
     }, skip: _withoutCore);
   });
 }

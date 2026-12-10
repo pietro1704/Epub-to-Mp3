@@ -166,7 +166,7 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
         XCTAssertFalse(reopened.isPlaying, "A book heard to its end does not start again by itself.")
     }
 
-    func testAnotherAppPlayingAudioKeepsTheReopenedBookPaused() async throws {
+    func testAnotherAppPlayingAudioIsInterruptedByTheReopenedBook() async throws {
         let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
         let listening = launch()
         try await listen(listening, to: kept, queueIndex: 1, until: Self.savedSeconds)
@@ -177,7 +177,7 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
         other.isOtherAudioPlaying = { true }
         await reopen(reopened, with: kept, autoStart: other)
         try await Task.sleep(nanoseconds: 1_500_000_000)
-        XCTAssertFalse(reopened.isPlaying, "Another app's audio is not interrupted by an automatic start.")
+        XCTAssertTrue(reopened.isPlaying, "An automatic start interrupts another app's audio, like a Play tap.")
     }
 
     func testTheSettingIsOnByDefault() {
