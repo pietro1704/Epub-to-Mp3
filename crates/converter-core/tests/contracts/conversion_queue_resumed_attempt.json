@@ -3,7 +3,7 @@
   "input": {
     "state": {
       "entries": [
-        { "id": "a", "title": "Book A", "source": "/a.epub", "payload": { "chapters": "2.1-3" }, "state": "paused", "progress": 0.5, "attempt": 1 }
+        { "id": "a", "title": "Book A", "source": "/a.epub", "payload": { "chapters": "2.1-3" }, "state": "paused", "progress": 0.5, "attempt": 1, "resume_job_id": "checkpoint-a" }
       ]
     },
     "events": [

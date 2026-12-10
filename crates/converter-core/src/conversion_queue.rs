@@ -57,6 +57,9 @@ pub struct QueueEntry {
     /// The conversion job, once it finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job_id: Option<String>,
+    /// Interrupted job whose artifacts can be recovered by the next attempt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_job_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -125,6 +128,8 @@ pub enum QueueEvent {
     /// the job it stopped are ignored.
     Pause {
         id: String,
+        #[serde(default)]
+        job_id: Option<String>,
     },
     /// A paused conversion waits for its turn again, in the same place.
     Resume {
@@ -176,6 +181,7 @@ impl ConversionQueue {
                     progress: 0.0,
                     attempt: 0,
                     job_id: None,
+                    resume_job_id: None,
                     error: None,
                 });
                 self.trim_history();
@@ -207,6 +213,7 @@ impl ConversionQueue {
                     entry.state = QueueEntryState::Completed;
                     entry.progress = 1.0;
                     entry.job_id = Some(job_id);
+                    entry.resume_job_id = None;
                 }
                 self.trim_history();
             }
@@ -214,12 +221,14 @@ impl ConversionQueue {
                 if let Some(entry) = self.active_attempt_mut(&id, attempt) {
                     entry.state = QueueEntryState::Failed;
                     entry.error = Some(error);
+                    entry.resume_job_id = None;
                 }
                 self.trim_history();
             }
             Event::Cancel { id, attempt } => {
                 if let Some(entry) = self.active_attempt_mut(&id, attempt) {
                     entry.state = QueueEntryState::Cancelled;
+                    entry.resume_job_id = None;
                 }
                 self.trim_history();
             }
@@ -227,13 +236,14 @@ impl ConversionQueue {
                 .entries
                 .retain(|entry| entry.id != id || entry.state == QueueEntryState::Running),
             Event::Move { id, to } => self.move_waiting(&id, to),
-            Event::Pause { id } => {
+            Event::Pause { id, job_id } => {
                 if let Some(entry) = self.active_mut(&id) {
                     if entry.state == QueueEntryState::Running {
                         let Some(next_attempt) = entry.attempt.checked_add(1) else {
                             return;
                         };
                         entry.attempt = next_attempt;
+                        entry.resume_job_id = job_id.filter(|id| !id.is_empty());
                     }
                     entry.state = QueueEntryState::Paused;
                 }
@@ -252,6 +262,7 @@ impl ConversionQueue {
                 for entry in &mut self.entries {
                     if entry.state == QueueEntryState::Running {
                         entry.state = QueueEntryState::Cancelled;
+                        entry.resume_job_id = None;
                     }
                 }
             }
@@ -623,7 +634,10 @@ mod tests {
     #[test]
     fn a_paused_conversion_keeps_its_place_and_is_skipped_until_resumed() {
         let mut queue = queue(vec![add("a"), add("b"), add("c")]);
-        queue.apply(Pause { id: "a".into() });
+        queue.apply(Pause {
+            id: "a".into(),
+            job_id: None,
+        });
         let summary = queue.summary();
         assert_eq!(summary.order, ["a", "b", "c"]);
         assert_eq!(summary.next.as_deref(), Some("b"));
@@ -648,7 +662,10 @@ mod tests {
             attempt: None,
             ratio: 0.4,
         });
-        queue.apply(Pause { id: "a".into() });
+        queue.apply(Pause {
+            id: "a".into(),
+            job_id: None,
+        });
         let summary = queue.summary();
         assert_eq!(
             (summary.current, summary.next.as_deref()),
@@ -700,7 +717,10 @@ mod tests {
     #[test]
     fn a_paused_conversion_can_be_moved_and_removed_but_not_resumed_twice() {
         let mut queue = queue(vec![add("a"), add("b"), add("c")]);
-        queue.apply(Pause { id: "c".into() });
+        queue.apply(Pause {
+            id: "c".into(),
+            job_id: None,
+        });
         queue.apply(move_to("c", 0));
         assert_eq!(ids(&queue), ["c", "a", "b"]);
         assert_eq!(queue.summary().next.as_deref(), Some("a"));
@@ -713,6 +733,7 @@ mod tests {
         assert_eq!(ids(&queue), ["a", "b"]);
         queue.apply(Pause {
             id: "missing".into(),
+            job_id: None,
         });
         queue.apply(move_to("missing", 0));
         assert_eq!(ids(&queue), ["a", "b"]);
@@ -727,7 +748,10 @@ mod tests {
             attempt: None,
             error: "boom".into(),
         });
-        queue.apply(Pause { id: "a".into() });
+        queue.apply(Pause {
+            id: "a".into(),
+            job_id: None,
+        });
         queue.apply(Resume { id: "a".into() });
         queue.apply(move_to("a", 0));
         assert_eq!(
@@ -745,7 +769,10 @@ mod tests {
         let mut queue = queue(vec![
             add("a"),
             Start { id: "a".into() },
-            Pause { id: "a".into() },
+            Pause {
+                id: "a".into(),
+                job_id: None,
+            },
             Resume { id: "a".into() },
         ]);
         queue.apply(Fail {

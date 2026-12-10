@@ -10,14 +10,14 @@
       { "type": "move", "id": "d", "to": 0 },
       { "type": "pause", "id": "b" },
       { "type": "progress", "id": "a", "ratio": 0.5 },
-      { "type": "pause", "id": "a" },
+      { "type": "pause", "id": "a", "job_id": "checkpoint-a" },
       { "type": "cancel", "id": "a" },
       { "type": "progress", "id": "a", "ratio": 0.9 }
     ]
   },
   "expected": {
     "entries": [
-      { "id": "a", "title": "Book A", "source": "/a.epub", "payload": null, "state": "paused", "progress": 0.5, "attempt": 1 },
+      { "id": "a", "title": "Book A", "source": "/a.epub", "payload": null, "state": "paused", "progress": 0.5, "attempt": 1, "resume_job_id": "checkpoint-a" },
       { "id": "d", "title": "Book D", "source": "/d.epub", "payload": null, "state": "queued", "progress": 0.0 },
       { "id": "b", "title": "Book B", "source": "/b.epub", "payload": null, "state": "paused", "progress": 0.0 },
       { "id": "c", "title": "Book C", "source": "/c.epub", "payload": null, "state": "queued", "progress": 0.0 }
