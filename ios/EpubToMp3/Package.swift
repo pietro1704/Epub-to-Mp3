@@ -85,6 +85,8 @@ let production = [
     "Features/Conversion/Services/PlatformSpeechSynthesizer.swift",
     "Features/Conversion/Services/PlatformFallbackNotice.swift",
     "Features/Conversion/Services/ConverterFFIAdapter.swift",
+    "Features/Conversion/Services/ConverterFFIAdapter+JSON.swift",
+    "Features/Conversion/Services/ConverterFFIAdapter+Models.swift",
     "Features/Conversion/Services/ConverterBookSession.swift",
     "Features/Conversion/Services/ConversionQueueStore.swift",
     "Features/Conversion/Services/ConversionQueuePresentation.swift",

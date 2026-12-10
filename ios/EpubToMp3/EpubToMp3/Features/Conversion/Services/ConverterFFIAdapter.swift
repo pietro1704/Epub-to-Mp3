@@ -21,63 +21,63 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     /// `init` (every function pointer is bound there), so it is safe to call from any thread. Tests that need another
     /// library build their own with `init(libraryURL:)`.
     static let shared = ConverterFFIAdapter()
-    private var setPlatformTts: ConverterSetPlatformTts?
-    private var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
+    var setPlatformTts: ConverterSetPlatformTts?
+    var chapterNamesUpdate: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?)
         -> UnsafeMutablePointer<CChar>?)?
-    private var libraryMetadata: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var filenameCoverJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var pdfImagePagesJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
+    var libraryMetadata: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var filenameCoverJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var pdfImagePagesJSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var pdfOcrPageSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var pdfOcrPageWordsSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
+    var pdfOcrPageWordsSet: (@convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?,
         UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var speechAlignment: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
-    private var chunkAnchor: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
-    private var narrationTimeline: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
-    private var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
-    private var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
-    private var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
-    private var auditionVoice: ConverterVoiceAudition?
-    private var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
+    var speechAlignment: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
+    var chunkAnchor: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
+    var narrationTimeline: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?
+    var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
+    var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
+    var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var auditionVoice: ConverterVoiceAudition?
+    var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
     /// `converter_set_background_cpu_limit_v1`: absent in older libraries (then pacing is simply unavailable).
-    private var setBackgroundCPULimitSymbol: (@convention(c) (UInt32) -> Void)?
-    private var handle: UnsafeMutableRawPointer?
-    private let close: (UnsafeMutableRawPointer?) -> Void
-    private let metadata: (UnsafeRawPointer?) -> UnsafeMutablePointer<CChar>?
+    var setBackgroundCPULimitSymbol: (@convention(c) (UInt32) -> Void)?
+    var handle: UnsafeMutableRawPointer?
+    let close: (UnsafeMutableRawPointer?) -> Void
+    let metadata: (UnsafeRawPointer?) -> UnsafeMutablePointer<CChar>?
     /// `converter_session_structure_json`: chapter structure without chapter text; absent in an older library.
-    private var structure: ConverterSessionMetadata?
-    private let freeString: (UnsafeMutablePointer<CChar>?) -> Void
-    private let lastError: () -> UnsafeMutablePointer<CChar>?
-    private var modelCatalog = ConverterModelCatalog()
-    private var languageModels = ConverterLanguageModels()
-    private var _open: ConverterSessionOpen = { _ in nil }
-    private var _openPerFile: ConverterSessionOpen?
-    private var convertStreamingJobOptionsJSON: ConverterSessionConvertStreamingJobOptionsV1?
-    private var jobControlCreate: ConverterJobControlCreate?
-    private var jobControlFree: ConverterJobControlFree?
-    private var jobControlCancel: ConverterJobControlCancel?
-    private var jobControlPrioritize: ConverterJobControlPrioritize?
-    private var jobControlWindow: ConverterJobControlWindow?
-    private var jobControlWindowContains: ConverterJobControlWindowContains?
+    var structure: ConverterSessionMetadata?
+    let freeString: (UnsafeMutablePointer<CChar>?) -> Void
+    let lastError: () -> UnsafeMutablePointer<CChar>?
+    var modelCatalog = ConverterModelCatalog()
+    var languageModels = ConverterLanguageModels()
+    var _open: ConverterSessionOpen = { _ in nil }
+    var _openPerFile: ConverterSessionOpen?
+    var convertStreamingJobOptionsJSON: ConverterSessionConvertStreamingJobOptionsV1?
+    var jobControlCreate: ConverterJobControlCreate?
+    var jobControlFree: ConverterJobControlFree?
+    var jobControlCancel: ConverterJobControlCancel?
+    var jobControlPrioritize: ConverterJobControlPrioritize?
+    var jobControlWindow: ConverterJobControlWindow?
+    var jobControlWindowContains: ConverterJobControlWindowContains?
     /// Additive (STREAM-SEEK-PRIORITY): absent in an older library, where nothing is ever preempted.
-    private var jobControlPreempted: ConverterJobControlWindowContains?
-    private var jobControlListeningPosition: ConverterJobControlJSON?
-    private var jobControlPlaybackFeedback: ConverterJobControlJSON?
-    private var jobControlListeningGeneration: ConverterJobControlGeneration?
-    private var validateOptionsJSON: ConverterOptionsValidateV1? = nil
-    private var validateSessionOptionsJSON: ConverterOptionsValidateV1? = nil
-    private var loadError: String?
+    var jobControlPreempted: ConverterJobControlWindowContains?
+    var jobControlListeningPosition: ConverterJobControlJSON?
+    var jobControlPlaybackFeedback: ConverterJobControlJSON?
+    var jobControlListeningGeneration: ConverterJobControlGeneration?
+    var validateOptionsJSON: ConverterOptionsValidateV1? = nil
+    var validateSessionOptionsJSON: ConverterOptionsValidateV1? = nil
+    var loadError: String?
 
     init(bundle: Bundle = .main, libraryURL overrideURL: URL? = nil) {
         if overrideURL == nil { Self.defaultLoads.increment() }
@@ -320,14 +320,14 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         })
     }
 
-    private func ownedJSON(_ value: UnsafeMutablePointer<CChar>?) throws -> Data {
+    func ownedJSON(_ value: UnsafeMutablePointer<CChar>?) throws -> Data {
         guard let value else { throw EmbeddedConverterError.conversionFailed(readError()) }
         defer { freeString(value) }
         return Data(String(cString: value).utf8)
     }
 
     /// `chapterPerFile` opens the structure reader listening uses: one chapter per EPUB file.
-    private func sessionOpener(chapterPerFile: Bool) throws -> ConverterSessionOpen {
+    func sessionOpener(chapterPerFile: Bool) throws -> ConverterSessionOpen {
         guard chapterPerFile else { return _open }
         guard let _openPerFile else {
             throw EmbeddedConverterError.artifactInvalid("Loaded converter library lacks the per-file session ABI.")
@@ -335,7 +335,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         return _openPerFile
     }
 
-    private static func openCounted(_ open: ConverterSessionOpen, _ url: URL) -> UnsafeMutableRawPointer? {
+    static func openCounted(_ open: ConverterSessionOpen, _ url: URL) -> UnsafeMutableRawPointer? {
         sessionOpens.record(url)
         return open(url.path)
     }
@@ -351,7 +351,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                     readStructure: { [self] in try structureJSON(of: $0) })
     }
 
-    private func structureJSON(of session: UnsafeMutableRawPointer) throws -> Data {
+    func structureJSON(of session: UnsafeMutableRawPointer) throws -> Data {
         guard let value = structure.map({ $0(session) }) ?? metadata(session) else {
             throw EmbeddedConverterError.conversionFailed(readError())
         }
@@ -460,125 +460,6 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         }
     }
 
-    /// Title, author, language and cover of an EPUB as JSON, or nil when it cannot be read.
-    func libraryMetadataJSON(at url: URL) -> Data? {
-        guard let read = libraryMetadata, let result = url.path.withCString({ read($0) }) else { return nil }
-        defer { freeString(result) }
-        return Data(String(cString: result).utf8)
-    }
-
-    /// Reads (`index == nil`), sets or resets (`name == nil`) a chapter name override.
-    func chapterNames(at file: URL, index: String?, name: String?) throws -> [Int: String] {
-        guard let update = chapterNamesUpdate else { throw EmbeddedConverterError.artifactUnavailable }
-        func optional<T>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> T) -> T {
-            value.map { $0.withCString(body) } ?? body(nil)
-        }
-        let result = file.path.withCString { path in
-            optional(index) { index in optional(name) { update(path, index, $0) } }
-        }
-        guard let result else { throw EmbeddedConverterError.conversionFailed(readError()) }
-        defer { freeString(result) }
-        struct Overrides: Decodable { let names: [String: String] }
-        let overrides = try JSONDecoder().decode(Overrides.self, from: Data(String(cString: result).utf8))
-        return Dictionary(uniqueKeysWithValues: overrides.names.compactMap { key, value in
-            Int(key).map { ($0, value) }
-        })
-    }
-
-    /// The validated word timing of a whole ID3 tag as a JSON array, or nil when there is none.
-    func speechAlignmentJSON(tag: Data) -> Data? { tagJSON(tag, read: speechAlignment) }
-
-    /// The text anchor of a streamed chunk's ID3 tag as a JSON object, or nil when there is none.
-    func chunkAnchorJSON(tag: Data) -> Data? { tagJSON(tag, read: chunkAnchor) }
-
-    /// Which text each stretch of a chapter file speaks; nil for audio made before the timeline existed.
-    func narrationTimelineJSON(tag: Data) -> Data? { tagJSON(tag, read: narrationTimeline) }
-
-    private func tagJSON(_ tag: Data,
-        read: (@convention(c) (UnsafePointer<UInt8>?, Int) -> UnsafeMutablePointer<CChar>?)?) -> Data? {
-        guard let read else { return nil }
-        guard let result = tag.withUnsafeBytes({ read($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }) else {
-            return nil
-        }
-        defer { freeString(result) }
-        return Data(String(cString: result).utf8)
-    }
-
-    func filenameCover(for fileName: String) throws -> FilenameCover {
-        guard let cover = filenameCoverJSON else { throw EmbeddedConverterError.artifactUnavailable }
-        guard let result = fileName.withCString({ cover($0) }) else {
-            throw EmbeddedConverterError.conversionFailed(readError())
-        }
-        defer { freeString(result) }
-        return try JSONDecoder().decode(FilenameCover.self, from: Data(String(cString: result).utf8))
-    }
-
-    /// Where each PDF page sits in the narration, as the JSON of `converter_pdf_reading_map_json_v1`.
-    func pdfReadingMapJSON(request: Data) throws -> Data { try callJSON(pdfReadingMap, request: request) }
-
-    /// Continuous-scroll window/position model, as the JSON of `converter_reader_scroll_plan_json_v1`.
-    func readerScrollPlanJSON(request: Data) throws -> Data { try callJSON(readerScrollPlan, request: request) }
-
-    /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
-    func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }
-
-    /// Applies conversion queue events, as the JSON of `converter_conversion_queue_json_v1`.
-    func conversionQueueJSON(request: Data) throws -> Data { try callJSON(conversionQueue, request: request) }
-
-    /// The library's recent order and read dates, as the JSON of `converter_library_recent_order_json_v1`.
-    func libraryRecentOrderJSON(request: Data) throws -> Data { try callJSON(libraryRecentOrder, request: request) }
-
-    /// The rewind when a book resumes after a pause, as the JSON of `converter_playback_resume_rewind_json_v1`.
-    func playbackResumeRewindJSON(request: Data) throws -> Data { try callJSON(resumeRewind, request: request) }
-
-    /// Where a rebuilt queue opens after a relaunch, as the JSON of `converter_playback_resume_restore_target_json_v1`.
-    func playbackResumeRestoreTargetJSON(request: Data) throws -> Data {
-        try callJSON(resumeRestoreTarget, request: request)
-    }
-
-    /// Whether a reopened book starts by itself, as the JSON of `converter_playback_auto_start_json_v1`.
-    func playbackAutoStartJSON(request: Data) throws -> Data { try callJSON(autoStart, request: request) }
-
-    /// The "resume playback when the app opens" default, as the JSON of `converter_playback_auto_start_options_json_v1`.
-    func playbackAutoStartOptionsJSON() throws -> Data {
-        guard let autoStartOptions else { throw EmbeddedConverterError.artifactUnavailable }
-        guard let result = autoStartOptions() else { throw EmbeddedConverterError.conversionFailed(readError()) }
-        defer { freeString(result) }
-        return Data(String(cString: result).utf8)
-    }
-
-    /// Whether a reading position may be written, as the JSON of `converter_reading_position_decide_save_json_v1`.
-    func readingPositionDecideSaveJSON(request: Data) throws -> Data { try callJSON(readingPositionDecideSave, request: request) }
-
-    /// The resume rewind choices and defaults, as the JSON of `converter_playback_resume_rewind_options_json_v1`.
-    func playbackResumeRewindOptionsJSON() throws -> Data {
-        guard let resumeRewindOptions else { throw EmbeddedConverterError.artifactUnavailable }
-        guard let result = resumeRewindOptions() else { throw EmbeddedConverterError.conversionFailed(readError()) }
-        defer { freeString(result) }
-        return Data(String(cString: result).utf8)
-    }
-
-    /// Pre-synthesis chapter duration estimates, as the JSON of `converter_chapter_duration_estimates_json_v1`.
-    func chapterDurationEstimatesJSON(request: Data) throws -> Data {
-        try callJSON(chapterDurationEstimates, request: request)
-    }
-
-    /// A chapter's reader sentences and their timing, as the JSON of `converter_sentence_timing_json_v1`.
-    func sentenceTimingJSON(request: Data) throws -> Data {
-        try callJSON(sentenceTiming, request: request)
-    }
-    private func callJSON(
-        _ symbol: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?,
-        request: Data
-    ) throws -> Data {
-        guard let symbol else { throw EmbeddedConverterError.artifactUnavailable }
-        guard let result = String(decoding: request, as: UTF8.self).withCString({ symbol($0) }) else {
-            throw EmbeddedConverterError.conversionFailed(readError())
-        }
-        defer { freeString(result) }
-        return Data(String(cString: result).utf8)
-    }
-
     /// Writes MP3 files for a finished book and returns them in chapter order.
     func exportMP3(request: String) throws -> [URL] {
         guard let export = exportMP3JSON else { throw EmbeddedConverterError.artifactUnavailable }
@@ -591,84 +472,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             .files.map { URL(fileURLWithPath: $0) }
     }
 
-    func ttsCatalog() throws -> TtsCatalog { try modelCatalog.ttsCatalog() }
-    func catalogLanguages(platform: String, androidAPI: UInt32 = 0) throws -> [CatalogLanguage] {
-        try languageModels.catalogLanguages(platform: platform, androidAPI: androidAPI)
-    }
-    func resolveLanguageModel(_ request: LanguageModelResolutionRequest) throws -> LanguageModelResolution {
-        try languageModels.resolve(request)
-    }
-    /// Blocking: call off the main actor.
-    func bookLanguage(at url: URL) throws -> BookLanguageAnalysis { try languageModels.bookLanguage(at: url) }
-    func narrationPlan(bookLanguageJSON: Data, inputs: NarrationPlanInputs) throws -> NarrationPlan {
-        try languageModels.narrationPlan(bookLanguageJSON: bookLanguageJSON, inputs: inputs)
-    }
-    func speechModelSnapshot(target: SpeechModelLibraryTarget, probeRuntime: Bool = false) throws -> SpeechModelSnapshot {
-        try modelCatalog.speechModelSnapshot(target: target, probeRuntime: probeRuntime)
-    }
-
-    func manualSpeechModelSnapshot(target: SpeechModelLibraryTarget) throws -> SpeechModelSnapshot {
-        try modelCatalog.manualSpeechModelSnapshot(target: target)
-    }
-
-    func probeSpeechModel(modelID: String, target: SpeechModelLibraryTarget) throws -> SpeechModelSnapshot {
-        try modelCatalog.probeSpeechModel(modelID: modelID, target: target)
-    }
-
-    func ttsDefaultEngine(language: String, platform: String, androidAPI: UInt32 = 0) throws -> String {
-        try modelCatalog.ttsDefaultEngine(language: language, platform: platform, androidAPI: androidAPI)
-    }
-
-    func ttsInstalledReadyEngine(language: String, platform: String, installedModelIDsJSON: String, readyModelIDsJSON: String, androidAPI: UInt32 = 0) throws -> String {
-        try modelCatalog.ttsInstalledReadyEngine(language: language, platform: platform,
-            installedModelIDsJSON: installedModelIDsJSON, readyModelIDsJSON: readyModelIDsJSON, androidAPI: androidAPI)
-    }
-
-    func installTtsModel(modelID: String, url: String, sha256: String, root: String) throws -> URL {
-        try modelCatalog.installTtsModel(modelID: modelID, url: url, sha256: sha256, root: root)
-    }
-
-    func installTtsModelManifest(modelID: String, artifactsJSON: String, root: String) throws -> URL {
-        try modelCatalog.installTtsModelManifest(modelID: modelID, artifactsJSON: artifactsJSON, root: root)
-    }
-
-    func installTtsModelFromCatalog(modelID: String, root: String) throws -> URL {
-        try modelCatalog.installTtsModelFromCatalog(modelID: modelID, root: root)
-    }
-
-    func makeModelInstallOperation(
-        modelID: String,
-        root: URL,
-        availableBytes: UInt64
-    ) throws -> ConverterModelInstallOperation {
-        try modelCatalog.makeInstallOperation(
-            modelID: modelID,
-            root: root,
-            availableBytes: availableBytes
-        )
-    }
-
-    func recoverModelInstallOperation(
-        modelID: String,
-        root: URL,
-        availableBytes: UInt64
-    ) throws -> ConverterModelInstallOperation? {
-        try modelCatalog.recoverInstallOperation(
-            modelID: modelID,
-            root: root,
-            availableBytes: availableBytes
-        )
-    }
-
-    func removeTtsModel(modelID: String, root: String) throws {
-        try modelCatalog.removeTtsModel(modelID: modelID, root: root)
-    }
-
-    func ttsModelMetadata(modelID: String, root: String) throws -> Data? {
-        try modelCatalog.ttsModelMetadata(modelID: modelID, root: root)
-    }
-
-    private func readError() -> String {
+    func readError() -> String {
         guard let value = lastError() else { return "unknown converter-ffi error" }
         defer { freeString(value) }
         guard let text = String(validatingCString: value) else { return "unknown converter-ffi error" }
@@ -678,8 +482,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
 
 /// Thread-safe event counter for load-once test seams.
 final class LoadCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = 0
+    let lock = NSLock()
+    var value = 0
 
     func increment() { lock.lock(); value += 1; lock.unlock() }
 

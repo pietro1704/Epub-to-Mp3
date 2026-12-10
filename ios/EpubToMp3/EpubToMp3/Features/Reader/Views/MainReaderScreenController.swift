@@ -4,38 +4,38 @@ import UIKit
 
 @MainActor
 final class MainReaderScreenController: UIViewController {
-    private var library: LibraryStore
-    private var settings: AppSettings
-    private let player: AudioPlayer
-    private let playerPresentation: PlayerPresentation
-    private let bookmarkStore: BookmarkStore
-    private let location: ReaderLocation
-    private var sessionDefaults: UserDefaults { location.defaults }
-    private var pendingLaunchRestoreBookID: String?
-    private let conversionExecutor: RustConversionCoordinator.StreamingExecutor
-    private let readerControllerFactory: (@MainActor (BookEntity, Bool) -> BookOpenScreenController)?
-    private let openStageObserver: (@Sendable (String, UInt64) -> Void)?
-    private lazy var listeningSession = ReaderListeningSession(
+    var library: LibraryStore
+    var settings: AppSettings
+    let player: AudioPlayer
+    let playerPresentation: PlayerPresentation
+    let bookmarkStore: BookmarkStore
+    let location: ReaderLocation
+    var sessionDefaults: UserDefaults { location.defaults }
+    var pendingLaunchRestoreBookID: String?
+    let conversionExecutor: RustConversionCoordinator.StreamingExecutor
+    let readerControllerFactory: (@MainActor (BookEntity, Bool) -> BookOpenScreenController)?
+    let openStageObserver: (@Sendable (String, UInt64) -> Void)?
+    lazy var listeningSession = ReaderListeningSession(
         player: player, playerPresentation: playerPresentation, conversionExecutor: conversionExecutor,
         currentBookID: { [weak self] in self?.currentBook?.id }, library: { [weak self] in self?.library },
         reportFailure: { [weak self] in self?.reportListeningFailure($0) })
-    private let listeningRecovery = ReaderListeningRecovery()
-    private var languageResolutionTask: Task<Void, Never>?
-    private var onBrowseLibrary: (() -> Void)?
+    let listeningRecovery = ReaderListeningRecovery()
+    var languageResolutionTask: Task<Void, Never>?
+    var onBrowseLibrary: (() -> Void)?
     var onReaderChromeVisibilityChanged: ((Bool) -> Void)?
     var onReaderLoadingChanged: ((Bool) -> Void)?
 
-    private let emptyPresentation = ReaderEmptyPresentation()
-    private let readerNavigation = ReaderNavigationPresentation()
-    private var cancellables: Set<AnyCancellable> = []
-    private var appearanceCancellable: AnyCancellable?
-    private var readerController: BookOpenScreenController?
-    private var readerBookID: String?
-    private var playbackLocationRequest: (bookID: String, location: ReaderPlaybackLocation, generation: UUID)?
-    private var openingReaderBookID: String?
-    private var needsRenderAfterReaderOpen = false
-    private var readerTopToNavigation: NSLayoutConstraint!
-    private var readerTopToRoot: NSLayoutConstraint!
+    let emptyPresentation = ReaderEmptyPresentation()
+    let readerNavigation = ReaderNavigationPresentation()
+    var cancellables: Set<AnyCancellable> = []
+    var appearanceCancellable: AnyCancellable?
+    var readerController: BookOpenScreenController?
+    var readerBookID: String?
+    var playbackLocationRequest: (bookID: String, location: ReaderPlaybackLocation, generation: UUID)?
+    var openingReaderBookID: String?
+    var needsRenderAfterReaderOpen = false
+    var readerTopToNavigation: NSLayoutConstraint!
+    var readerTopToRoot: NSLayoutConstraint!
     /// Loading is a reader-content fact, not duplicated presentation state.
     var isLoadingBookContent: Bool { readerController?.isLoadingBookContent ?? false }
 
@@ -81,7 +81,7 @@ final class MainReaderScreenController: UIViewController {
         return true
     }
 
-    private func applyPlaybackLocationIfReady() {
+    func applyPlaybackLocationIfReady() {
         guard let request = playbackLocationRequest else { return }
         guard currentBook?.id == request.bookID, request.generation == player.remotePlaybackGeneration else {
             playbackLocationRequest = nil
@@ -92,7 +92,7 @@ final class MainReaderScreenController: UIViewController {
         readerController.revealPlaybackLocation(request.location)
     }
 
-    private var currentBook: BookEntity? {
+    var currentBook: BookEntity? {
         guard let id = location.readingBookID,
               !id.isEmpty else { return nil }
         return library.books.first(where: { $0.id == id })
@@ -163,7 +163,7 @@ final class MainReaderScreenController: UIViewController {
         render()
     }
 
-    private func bindAppearance() {
+    func bindAppearance() {
         appearanceCancellable = settings.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -176,7 +176,7 @@ final class MainReaderScreenController: UIViewController {
     func refreshMiniPlayerReservation() { readerController?.view.setNeedsLayout() }
 
     /// Paginated layout reserves the top bar's space (see the 2026-11-23 ADR); scrolling layout overlays it.
-    private func refreshBarReservation() {
+    func refreshBarReservation() {
         guard let readerTopToNavigation, let readerTopToRoot else { return }
         let reserves = settings.readerLayout == .paginated
         guard readerTopToNavigation.isActive != reserves else { return }
@@ -185,7 +185,7 @@ final class MainReaderScreenController: UIViewController {
         view.setNeedsLayout()
     }
 
-    private func applyReaderColors() {
+    func applyReaderColors() {
         let style: UIUserInterfaceStyle
         switch settings.readerPreferredColorScheme {
         case .dark: style = .dark
@@ -201,7 +201,7 @@ final class MainReaderScreenController: UIViewController {
         // Keep the native transparent navigation appearance and system material.
     }
 
-    private func bind() {
+    func bind() {
         listeningSession.observePlayback()
         player.restartReaderListening = { [weak self] chapter, ratio in
             guard let self, let book = self.currentBook,
@@ -228,9 +228,9 @@ final class MainReaderScreenController: UIViewController {
             .store(in: &cancellables)
     }
 
-    private var warmedModelMenuBookID: String?
+    var warmedModelMenuBookID: String?
 
-    private func render() {
+    func render() {
         if let book = currentBook {
             showBook(book)
         } else {
@@ -245,7 +245,7 @@ final class MainReaderScreenController: UIViewController {
         emptyPresentation.listenButton.isHidden = currentBook == nil || isLoadingBookContent
     }
 
-    private func showEmptyState() {
+    func showEmptyState() {
         removeReaderControllerIfNeeded()
         emptyPresentation.isHidden = false
         emptyPresentation.listenButton.isHidden = true
@@ -253,7 +253,7 @@ final class MainReaderScreenController: UIViewController {
         readerNavigation.readerNavigationBackground.isHidden = true
     }
 
-    private func warmModelMenu(for book: BookEntity) {
+    func warmModelMenu(for book: BookEntity) {
         guard warmedModelMenuBookID != book.id else { return }
         warmedModelMenuBookID = book.id
         let bookID = book.id
@@ -264,7 +264,7 @@ final class MainReaderScreenController: UIViewController {
             }, restart: { _, _ in }))
     }
 
-    private func showBook(_ book: BookEntity) {
+    func showBook(_ book: BookEntity) {
         warmModelMenu(for: book)
         emptyPresentation.isHidden = true
         readerNavigation.readerNavigationItem.title = book.resolvedTitle
@@ -375,7 +375,7 @@ final class MainReaderScreenController: UIViewController {
     /// Keep the mini player, its queue, and the reader on one book instead
     /// of leaving an old AVQueuePlayer behind while the new reader updates
     /// the persisted book pointer.
-    private func replaceActivePlaybackIfNeeded(for book: BookEntity) {
+    func replaceActivePlaybackIfNeeded(for book: BookEntity) {
         if let listeningBookID = listeningSession.listeningBookID, listeningBookID != book.id { listeningSession.cancel() }
         let activeBookID = location.playingBookID
         let hasActivePlayback = player.snapshot != nil || player.hasLoadedAudioQueue || player.isConverting
@@ -432,7 +432,7 @@ final class MainReaderScreenController: UIViewController {
         readerController?.prepareForViewportTransition()
     }
 
-    private func removeReaderControllerIfNeeded() {
+    func removeReaderControllerIfNeeded() {
         guard let readerController else { return }
         readerController.cancelBookOpen()
         readerController.installNavigationBarButtonItems(in: nil)
@@ -446,142 +446,21 @@ final class MainReaderScreenController: UIViewController {
         readerNavigation.readerNavigationItem.rightBarButtonItems = nil
     }
 
-    private func autoClearMissingBookIfNeeded() {
+    func autoClearMissingBookIfNeeded() {
         guard let id = location.readingBookID,
               !library.books.contains(where: { $0.id == id }) else { return }
         location.setReadingBook(nil)
     }
 
     @objc
-    private func closeReaderTapped() {
+    func closeReaderTapped() {
         location.setReadingBook(nil)
         onBrowseLibrary?()
     }
 
     @objc
-    private func browseLibraryTapped() {
+    func browseLibraryTapped() {
         onBrowseLibrary?()
-    }
-
-    // The reader is the only iOS entry point for starting/resuming playback
-    // (Book Detail no longer sits between the library grid and the reader).
-    @objc
-    private func listenTapped() {
-        startListening(presentsFullPlayer: true)
-    }
-
-    /// The compact player's play button starts local conversion for a newly
-    /// opened book. It deliberately keeps the reader visible; tapping the
-    /// mini player's content remains the explicit route to the full player.
-    func startListeningFromMiniPlayer() {
-        startListening(presentsFullPlayer: false)
-    }
-
-    func dismissListeningSession() {
-        listeningRecovery.invalidate()
-        listeningSession.cancel()
-        player.pause()
-        player.persistResumePoint(force: true)
-        player.stop()
-        player.clearConversionState()
-    }
-
-    private func reportListeningFailure(_ error: Error) {
-        listeningRecovery.report(error, bookID: currentBook?.id,
-            isVisible: { [weak self] in self?.viewIfLoaded?.window != nil },
-            currentBookID: { [weak self] in self?.currentBook?.id }) { error in
-                ReaderListeningAlerts.present(error, from: self, library: { [weak self] in self?.library })
-            }
-    }
-
-    private func presentVoiceModels(bookID: String) {
-        let request = ReaderVoicePickerRequest(settings: settings, library: library, player: player,
-            currentContext: { [weak self] in
-                guard let self, let book = currentBook, book.id == bookID else { return nil }
-                return listeningSession.voicePickerContext(for: book)
-            }) { [weak self] target, options in
-                self?.startListening(presentsFullPlayer: false, requestedChapter: target.chapter,
-                    optionsOverride: options, voiceChange: target)
-            }
-        ReaderVoicePickerPresentation.present(from: self, anchor: readerNavigation.readerNavigationItem.rightBarButtonItems?.first,
-            request: request)
-    }
-
-    private func resolveLanguageModelThenStart(book: BookEntity, presentsFullPlayer: Bool, requestedChapter: Int?,
-                                               requestedRatio: Double?, voiceChange: ReaderVoiceChange?,
-                                               pdfAnchor: PDFReadingAudioMap.Anchor?, textAnchor: String?) {
-        languageResolutionTask?.cancel()
-        languageResolutionTask = Task { [weak self] in
-            guard let self else { return }
-            let outcome = await LanguageModelPlayback.outcome(
-                for: book, settings: settings, hasExplicitSelection: false, dependencies: .live(library: library))
-            let isCurrent = { [weak self] in self?.currentBook?.id == book.id && !Task.isCancelled }
-            guard isCurrent() else { return }
-            if case .missing = outcome {} else {
-                // BOOK-LANGUAGE-PROFILE: warn about the profile's languages without a voice, before playing, never blocking.
-                let dependencies = LanguageModelPlayback.Dependencies.live(library: library)
-                Task { @MainActor [settings] in
-                    PlatformFallbackNotice.showMissingProfileLanguages(
-                        await LanguageModelPlayback.missingProfileLanguages(for: book, settings: settings, dependencies: dependencies))
-                }
-            }
-            @MainActor func begin(options: ConversionOptions? = nil, recovery: TtsRecoveryAlert.Choice? = nil) {
-                startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: requestedChapter,
-                               requestedRatio: requestedRatio, recovery: recovery, optionsOverride: options,
-                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor,
-                               languageResolved: true)
-            }
-            switch outcome {
-            case .useSettings: begin()
-            case let .use(preferences): begin(options: NarrationConversionOptions.current(for: preferences))
-            case let .missing(language):
-                // Never downloads on its own: the recovery alert asks (download, system voice, Models).
-                let error = LanguageModelPlayback.missingModelError(language: language)
-                if let choice = await TtsRecoveryAlert.choose(for: error, isCurrent: isCurrent), isCurrent() {
-                    begin(recovery: choice)
-                }
-            }
-        }
-    }
-
-    private func startListening(presentsFullPlayer: Bool, requestedChapter: Int? = nil, requestedRatio: Double? = nil, recovery: TtsRecoveryAlert.Choice? = nil,
-                                optionsOverride: ConversionOptions? = nil, voiceChange: ReaderVoiceChange? = nil,
-                                pdfAnchor: PDFReadingAudioMap.Anchor? = nil, textAnchor: String? = nil, languageResolved: Bool = false) {
-        guard let book = currentBook, book.fileType.supportsAudioConversion else { return }
-        guard !isLoadingBookContent else { return }
-        guard readerController == nil || readerBookID == book.id else { return }
-        MiniPlayerDismissal(defaults: sessionDefaults).allowPlayback(bookID: book.id)
-        let priority = requestedChapter ?? readerController?.currentReaderChapterIndex
-            ?? ReaderPlaybackPriorityChapter.index(bookID: book.id, location: location, progressDefaults: sessionDefaults)
-        let pageRatio = ReaderListeningStartLocation.pageRatio(bookID: book.id, chapter: priority,
-            explicitRatio: requestedRatio, voiceChange: voiceChange, pdfAnchor: pdfAnchor, location: location)
-        // The book's language is resolved first (analysis off the main thread, cached per book), unless
-        // the listener made an explicit per-job selection or this is the retry after a recovery. The Play
-        // intent (chapter and page) is captured now, not after the asynchronous resolution.
-        if optionsOverride == nil, recovery == nil, !languageResolved {
-            resolveLanguageModelThenStart(book: book, presentsFullPlayer: presentsFullPlayer, requestedChapter: priority,
-                requestedRatio: pageRatio, voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
-            return
-        }
-        let catalog = readerController?.playbackChapterCatalog
-            ?? LocalFulltextCache.inMemoryPayload(bookId: book.id)?.chapters.map {
-                (index: $0.zeroBasedEpubIndex, title: $0.displayTitle)
-            } ?? []
-        listeningRecovery.begin { [weak self] choice in
-            guard let self, currentBook?.id == book.id else { return }
-            startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: priority, requestedRatio: pageRatio,
-                recovery: choice, optionsOverride: optionsOverride, voiceChange: voiceChange, pdfAnchor: pdfAnchor,
-                textAnchor: textAnchor)
-        }
-        var options = optionsOverride ?? NarrationConversionOptions.current(for: settings.ttsPreferences)
-        if let recovery { options = options.recovering(with: recovery.candidate, language: recovery.language) }
-        listeningSession.start(book: book, priority: priority, pageRatio: pageRatio,
-                               catalog: catalog, conversionOptions: options,
-                               presentsFullPlayer: presentsFullPlayer,
-                               chapterEstimates: readerController?.playbackChapterEstimates
-                                   ?? ChapterPlaybackTimeline.estimates(for:
-                                       LocalFulltextCache.inMemoryPayload(bookId: book.id)?.chapters ?? []),
-                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
     }
 }
 #endif
