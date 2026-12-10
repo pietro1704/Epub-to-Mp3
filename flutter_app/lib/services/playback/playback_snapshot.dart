@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'audio_player_service.dart';
 import 'chapter_duration_estimate.dart';
+import 'position_jump_detector.dart';
+import '../conversion/converter_core_json.dart';
 
 const _unchangedIdentity = Object();
 
@@ -70,13 +72,18 @@ class PlaybackSnapshot {
 
 /// Single source of truth for playback UI and system integrations.
 class PlaybackCoordinator {
-  PlaybackCoordinator(this.player) {
-    _changes = player.stateChanges.listen((_) => _publish());
+  PlaybackCoordinator(this.player, {ConverterCoreJson? core}) : _core = core {
+    _changes = player.stateChanges.listen((_) => _onPlayerChange());
+    _durationChanges = player.durationChanges.listen((_) => _publish());
     _publish();
   }
 
   final AudioPlayerInterface player;
+  final ConverterCoreJson? _core;
   late final StreamSubscription<void> _changes;
+  late final StreamSubscription<Duration?> _durationChanges;
+  final _jumps = PositionJumpDetector();
+  Object? _publishedKey;
   final _controller = StreamController<PlaybackSnapshot>.broadcast();
   PlaybackSnapshot _snapshot = const PlaybackSnapshot.initial();
   bool _disposed = false;
@@ -98,8 +105,42 @@ class PlaybackCoordinator {
     return true;
   }
 
-  PlaybackSnapshot get snapshot => _snapshot;
+  /// The published coarse state with the player's live position. Coarse state
+  /// (chapter, playing, duration, speed) changes seldom; a position tick alone
+  /// never publishes, so it is read here instead.
+  PlaybackSnapshot get snapshot {
+    final live = _livePosition();
+    if (live == _snapshot.position) return _snapshot;
+    return PlaybackSnapshot(
+      revision: _snapshot.revision,
+      isPlaying: _snapshot.isPlaying,
+      phase: _snapshot.phase,
+      isLoading: _snapshot.isLoading,
+      position: live,
+      duration: _snapshot.duration,
+      playerIndex: _snapshot.playerIndex,
+      chapterIndex: _snapshot.chapterIndex,
+      speed: _snapshot.speed,
+    );
+  }
+
+  /// Coarse state: emits on a change of phase, chapter, duration or speed, and
+  /// on a seek. Never on a plain position tick.
   Stream<PlaybackSnapshot> get stream => _controller.stream;
+
+  /// The fine position for a progress widget: at most 4 Hz of media time, and
+  /// every seek.
+  Stream<Duration> get positionTicks => player.position
+      .map((p) => Duration(milliseconds: p.inMilliseconds - p.inMilliseconds % 250))
+      .distinct();
+
+  Duration _livePosition() =>
+      Duration(milliseconds: (player.positionSeconds * 1000).round());
+
+  void _onPlayerChange() {
+    final jumped = _jumps.observe(_livePosition());
+    _publish(force: jumped);
+  }
 
   void beginInitialAudioRequest() {
     if (player.isPlaying || player.hasQueuedAudio || _initialAudioPending) {
@@ -121,7 +162,7 @@ class PlaybackCoordinator {
     _publish();
   }
 
-  void _publish() {
+  void _publish({bool force = false}) {
     if (_disposed) return;
     final playerIndex = player.currentIndexValue;
     final chapterIndex = playerIndex == null
@@ -133,19 +174,38 @@ class PlaybackCoordinator {
             chapterIndex < player.chapters.length
         ? player.chapters[chapterIndex]
         : null;
-    final seconds = effectiveChapterDurationSeconds(player, chapter);
+    final seconds = effectiveChapterDurationSeconds(
+      player,
+      chapter,
+      core: _core,
+    );
+    final phase = _initialAudioPending ? PlaybackPhase.loading : player.phase;
+    final isLoading = _initialAudioPending || player.isLoading;
+    final duration = Duration(milliseconds: (seconds * 1000).round());
+    final key = (
+      player.isPlaying,
+      phase,
+      isLoading,
+      duration,
+      playerIndex,
+      chapterIndex,
+      player.speed,
+    );
+    if (!force && key == _publishedKey) return;
+    _publishedKey = key;
     final next = PlaybackSnapshot(
       revision: _snapshot.revision + 1,
       isPlaying: player.isPlaying,
-      phase: _initialAudioPending ? PlaybackPhase.loading : player.phase,
-      isLoading: _initialAudioPending || player.isLoading,
-      position: Duration(milliseconds: (player.positionSeconds * 1000).round()),
-      duration: Duration(milliseconds: (seconds * 1000).round()),
+      phase: phase,
+      isLoading: isLoading,
+      position: _livePosition(),
+      duration: duration,
       playerIndex: playerIndex,
       chapterIndex: chapterIndex,
       speed: player.speed,
     );
     _snapshot = next;
+    _jumps.markPublished(next.position);
     _controller.add(next);
   }
 
@@ -153,6 +213,7 @@ class PlaybackCoordinator {
     if (_disposed) return;
     _disposed = true;
     await _changes.cancel();
+    await _durationChanges.cancel();
     await _controller.close();
   }
 }

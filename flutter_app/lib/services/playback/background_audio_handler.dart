@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/app_settings.dart' show RemoteButtonMode;
 import 'audio_player_service.dart';
+import '../conversion/converter_core_json.dart';
 import 'chapter_duration_estimate.dart';
+import 'position_jump_detector.dart';
 import 'widget_playback_snapshot.dart';
 
 /// Metadata shared by the Flutter player and Android MediaSession.
@@ -69,9 +71,27 @@ class BackgroundAudioMetadataMapper {
 /// [AudioPlayerInterface], preserving the desktop/iOS implementation and its
 /// fake test double.
 class BackgroundAudioHandler extends BaseAudioHandler {
-  BackgroundAudioHandler(this.player, {this._snapshotStore}) {
-    _changes = player.stateChanges.listen((_) => _publishState());
+  BackgroundAudioHandler(
+    this.player, {
+    this._snapshotStore,
+    ConverterCoreJson? core,
+  }) : _core = core {
+    _changes = player.stateChanges.listen((_) => _onPlayerChange());
     _publishState();
+  }
+
+  final ConverterCoreJson? _core;
+  final _jumps = PositionJumpDetector();
+  Object? _publishedKey;
+
+  /// A position tick alone does not change what the MediaSession shows: the
+  /// system extrapolates the position from `updatePosition` and `speed`.
+  /// Publish on a state change, a seek, or a long drift only.
+  void _onPlayerChange() {
+    final jumped = _jumps.observe(
+      Duration(milliseconds: (player.positionSeconds * 1000).round()),
+    );
+    _publishState(onlyIfChanged: !jumped);
   }
 
   final AudioPlayerInterface player;
@@ -221,18 +241,35 @@ class BackgroundAudioHandler extends BaseAudioHandler {
         chapter?.index != metadata.chapterIndex) {
       return metadata.duration;
     }
-    final seconds = effectiveChapterDurationSeconds(player, chapter);
+    final seconds = effectiveChapterDurationSeconds(
+      player,
+      chapter,
+      core: _core,
+    );
     return seconds > 0
         ? Duration(milliseconds: (seconds * 1000).round())
         : metadata.duration;
   }
 
-  void _publishState() {
+  void _publishState({bool onlyIfChanged = false}) {
     if (_disposed) return;
     final metadata = _metadata;
     final currentDuration = metadata == null
         ? null
         : _chapterDuration(metadata);
+    final key = (
+      player.phase,
+      player.isPlaying,
+      player.speed,
+      player.currentIndexValue,
+      _remoteButtonMode,
+      currentDuration,
+    );
+    if (onlyIfChanged && key == _publishedKey) return;
+    _publishedKey = key;
+    _jumps.markPublished(
+      Duration(milliseconds: (player.positionSeconds * 1000).round()),
+    );
     final state = PlaybackState(
       controls: [
         if (_remoteButtonMode == RemoteButtonMode.seconds)

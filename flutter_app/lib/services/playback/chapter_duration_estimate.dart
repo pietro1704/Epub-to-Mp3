@@ -2,6 +2,11 @@ import '../../models/job_snapshot.dart';
 import '../conversion/converter_core_json.dart';
 import 'audio_player_interface.dart';
 
+/// Estimates by character count already answered, per library: the formula only
+/// depends on `(chars, textOffset)`, so a chapter whose inputs did not change
+/// never crosses the JSON boundary twice.
+final _charEstimates = Expando<Map<(int, int), double>>('charEstimates');
+
 /// Pre-synthesis chapter duration estimate from `converter-core`.
 ///
 /// Prefers [text] (200 wpm baseline shared with iOS/macOS) and falls back to
@@ -16,6 +21,12 @@ double estimateChapterDurationSeconds({
   if (text == null && (chars == null || chars <= 0)) return 0;
   final engine = core ?? (ConverterCoreJson.available ? ConverterCoreJson.shared : null);
   if (engine == null) return 0;
+  final cache = text == null
+      ? (_charEstimates[engine] ??= <(int, int), double>{})
+      : null;
+  final key = (chars ?? 0, textOffset);
+  final cached = cache?[key];
+  if (cached != null) return cached;
   final entry = <String, Object>{
     'text': ?text,
     'chars': ?chars,
@@ -25,7 +36,9 @@ double estimateChapterDurationSeconds({
   final seconds = (response?['seconds'] as List?)?.firstOrNull;
   if (seconds is! num) return 0;
   final value = seconds.toDouble();
-  return value.isFinite && value > 0 ? value : 0;
+  final result = value.isFinite && value > 0 ? value : 0.0;
+  cache?[key] = result;
+  return result;
 }
 
 /// Active chapter duration shared by Now Playing, the in-app scrubber and

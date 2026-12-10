@@ -118,4 +118,16 @@ void main() {
     await settle();
     expect(coordinator.snapshot.position, const Duration(seconds: 2));
   });
+
+  test('the fine tick stream is bounded to 4 Hz', () async {
+    final ticks = <Duration>[];
+    final sub = coordinator.positionTicks.listen(ticks.add);
+    for (var tick = 1; tick <= 1000; tick++) {
+      player.tick(Duration(milliseconds: tick * 16));
+    }
+    await settle();
+    await sub.cancel();
+    expect(ticks.length, lessThanOrEqualTo(70)); // 16 s at 4 Hz
+    expect(ticks.length, greaterThan(40));
+  });
 }
