@@ -191,87 +191,12 @@ struct EbookFulltext: Codable, Equatable, Sendable {
             return decoded.isEmpty ? nil : decoded
         }
 
-        /// Naive sentence splitter — breaks on `.`, `?`, `!` followed by
-        /// whitespace. Good enough for highlight granularity; not
-        /// publication-quality. Used when `segments` is absent.
-        ///
-        /// Returns `(id, text, startCharOffset, endCharOffset)` tuples.
-        func splitSentences() -> [SentenceSpan] {
-            let normalized = Self.stripLeadingArtifact(Self.collapseHardWraps(text))
-            var spans: [SentenceSpan] = []
-            let chars = Array(normalized)
-            var start = 0
-            var i = 0
-            var sentenceIdx = 0
-
-            while i < chars.count {
-                let c = chars[i]
-                let isTerminator = (c == "." || c == "?" || c == "!")
-                let nextIsBoundary: Bool = {
-                    guard i + 1 < chars.count else { return true }
-                    let n = chars[i + 1]
-                    return n == " " || n == "\t" || n == "\n" || n == "\r"
-                }()
-
-                if isTerminator && nextIsBoundary {
-                    let endExclusive = i + 1
-                    let raw = String(chars[start..<endExclusive])
-                    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmed.isEmpty {
-                        spans.append(SentenceSpan(
-                            id: "\(index):\(sentenceIdx)",
-                            text: trimmed,
-                            startChar: start,
-                            endChar: endExclusive
-                        ))
-                        sentenceIdx += 1
-                    }
-                    var j = endExclusive
-                    while j < chars.count && (chars[j] == " " || chars[j] == "\t" || chars[j] == "\n" || chars[j] == "\r") {
-                        j += 1
-                    }
-                    start = j
-                    i = j
-                    continue
-                }
-                i += 1
-            }
-            if start < chars.count {
-                let raw = String(chars[start..<chars.count])
-                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    spans.append(SentenceSpan(
-                        id: "\(index):\(sentenceIdx)",
-                        text: trimmed,
-                        startChar: start,
-                        endChar: chars.count
-                    ))
-                }
-            }
-            return spans
-        }
-
-        /// Strip EPUB artifact codes from the start of chapter text.
-        /// These are file-level identifiers like "c34", "c4H7", "c60"
-        /// that some EPUB converters embed as visible text.
-        static func stripLeadingArtifact(_ text: String) -> String {
-            let pattern = #"^[a-z][A-Z0-9][A-Za-z0-9]*\s*(\n|$)"#
-            guard let range = text.range(of: pattern, options: .regularExpression) else {
-                return text
-            }
-            var result = String(text[range.upperBound...])
-            while result.hasPrefix("\n") { result.removeFirst() }
-            return result
-        }
-
-        /// Join hard line-wraps (single `\n` mid-paragraph) into spaces.
-        /// Preserves paragraph breaks (`\n\n`). Handles PDF-style column
-        /// wrapping where words are split across lines ("f\ncado" → "ficado").
-        static func collapseHardWraps(_ text: String) -> String {
-            text.replacingOccurrences(of: "\r\n", with: "\n")
-                .replacingOccurrences(of: "\n\n", with: "\u{FFFE}")
-                .replacingOccurrences(of: "\n", with: " ")
-                .replacingOccurrences(of: "\u{FFFE}", with: "\n\n")
+        /// This chapter's sentences as converter-core splits them
+        /// (`converter_sentence_timing_json_v1`): breaks after `.`, `?`, `!` followed by
+        /// whitespace, with hard wraps joined and a leading EPUB artifact code dropped.
+        /// Offsets count Unicode scalars of `text`. Empty when the converter library cannot answer.
+        func splitSentences(using call: SyncEngine.TimingJSON = SyncEngine.embeddedTiming) -> [SentenceSpan] {
+            SyncEngine.timing(chapterIndex: index, text: text, using: call)?.spans ?? []
         }
     }
 
@@ -376,11 +301,11 @@ struct EbookFulltext: Codable, Equatable, Sendable {
     }
 }
 
-/// Sentence span produced either by `Chapter.splitSentences()` or by
-/// projecting `EbookFulltext.Segment` onto character offsets. Used by
-/// `SyncEngine` to build its lookup table and by `ReaderView` to render
+/// Sentence span of a chapter, split by converter-core (`Chapter.splitSentences()`,
+/// `SyncEngine`). `startChar`/`endChar` count Unicode scalars of the chapter text.
+/// Used by `SyncEngine` to build its lookup table and by `ReaderView` to render
 /// individual `Text` rows with stable identity.
-struct SentenceSpan: Equatable, Hashable, Identifiable {
+struct SentenceSpan: Equatable, Hashable, Identifiable, Decodable {
     let id: String
     let text: String
     let startChar: Int
