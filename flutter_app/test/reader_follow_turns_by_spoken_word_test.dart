@@ -6,6 +6,8 @@ import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 final _words = List.generate(300, (i) => 'palavra$i');
 final _text = _words.join(' ');
@@ -16,6 +18,10 @@ TextRange _word(int i) {
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets('the page turns at the first spoken word of the next page', (
     tester,
   ) async {

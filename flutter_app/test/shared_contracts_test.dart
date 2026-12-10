@@ -80,16 +80,17 @@ void main() {
   test("Flutter's rules match their contract cases", () {
     final cases = _runCases({
       'playbackClock': _playbackClock,
-      'followPairing': _followPairing,
       'chapterWordCount': _chapterWordCount,
     });
-    expect(cases, 3);
+    expect(cases, 2);
   });
 
   test(
     'converter-ffi matches every contract case it binds',
     () {
       final core = ConverterCoreJson(DynamicLibrary.open(library!));
+      ConverterCoreJson.shared = core;
+      addTearDown(() => ConverterCoreJson.shared = null);
       expect(
         _runCases({
           'pdfReadingMap': core.pdfReadingMap,
@@ -105,6 +106,14 @@ void main() {
             ],
           },
           'chapterDurationEstimate': core.chapterDurationEstimates,
+          // NarrationPairing and SyncEngine reach the library through ConverterCoreJson.shared.
+          'followPairing': _followPairing,
+          'sentenceTiming': (input) => {
+            'results': [
+              for (final chapter in (input['chapters'] as List).cast<Map>())
+                core.sentenceTiming(chapter.cast<String, dynamic>()),
+            ],
+          },
         }),
         greaterThan(0),
       );

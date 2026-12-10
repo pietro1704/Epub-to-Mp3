@@ -14,6 +14,8 @@ import 'package:flutter_app/views/reader_view.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 
 import 'support/fake_audio_player_service.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 EbookFulltext _sampleFulltext() => EbookFulltext.fromJson({
   'jobId': 'test-job',
@@ -54,6 +56,10 @@ Widget _wrap(SharedPreferences prefs, Widget child) {
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   group('InstantReaderView', () {
     testWidgets('renders short non-empty front matter', (t) async {
       final prefs = await _mockPrefs();

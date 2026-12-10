@@ -225,7 +225,7 @@ class _BookReaderBody extends ConsumerWidget {
                         fulltext!.chapters[chapter].html?.trim().isNotEmpty ==
                                 true
                             ? ReaderListeningPosition(chapter, offset)
-                            : ReaderListeningPosition.fromDisplayScalar(
+                            : ReaderListeningPosition.fromSourceScalar(
                                 chapter,
                                 fulltext!.chapters[chapter].text,
                                 offset,

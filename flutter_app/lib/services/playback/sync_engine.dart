@@ -1,34 +1,40 @@
 import 'dart:async';
 
 import '../../models/ebook_fulltext.dart';
+import '../conversion/converter_core_json.dart';
 
-/// Pure-Dart port of `ios/.../Services/SyncEngine.swift`.
+/// Maps a chapter audio position (seconds) to a sentence id.
 ///
-/// Maps a chapter audio position (seconds) to a sentence id. Two timing
-/// modes: real backend `segments[]` table (preferred) or WPM estimation.
-/// Default WPM 200 mirrors backend `EXPECTED_WPM`. Linear walk is fine
-/// at 4Hz for sub-2K-sentence chapters.
+/// The sentence spans and their timing table come from converter-core
+/// (`sentence_spans::sentence_timing`), shared with iOS/macOS: the backend
+/// `segments[]` when every segment is timed, otherwise an estimate that spreads
+/// the chapter duration (or [wpm] when it is unknown) over the sentences.
 class TimingEntry {
   const TimingEntry({
     required this.id,
     required this.startMs,
     required this.endMs,
-  });
+    String? sentenceId,
+  }) : sentenceId = sentenceId ?? id;
   final String id;
   final int startMs;
   final int endMs;
 
   /// The sentence span the reader highlights for this entry.
-  String get sentenceId => id;
+  final String sentenceId;
 }
 
 enum TimingSource { segments, wpmEstimate, empty }
 
 class SyncEngine {
-  SyncEngine({int wpm = 200}) : wpm = wpm < 60 ? 60 : wpm;
+  SyncEngine({this.wpm = 200, this.core});
 
+  /// Narration speed for a chapter whose duration is unknown; converter-core
+  /// raises it to its minimum.
   final int wpm;
-  static const double _charsPerWord = 5.0;
+
+  /// The converter library; [ConverterCoreJson.shared] when null.
+  final ConverterCoreJson? core;
 
   List<SentenceSpan> spans = const [];
   List<TimingEntry> timing = const [];
@@ -48,68 +54,38 @@ class SyncEngine {
     double chapterDurationSeconds, {
     int textOffset = 0,
   }) {
-    final all = chapter.splitSentences();
-    spans = textOffset > 0
-        ? all.where((span) => span.endChar > textOffset).toList()
-        : all;
-    if (spans.isEmpty) {
-      timing = const [];
-      source = TimingSource.empty;
-      _emit(null);
-      return;
-    }
-    final segs = chapter.segments;
-    final hasFullTiming = segs != null &&
-        segs.isNotEmpty &&
-        segs.every((s) => s.startMs != null && s.endMs != null);
-    if (hasFullTiming) {
-      final list = <TimingEntry>[];
-      for (var i = 0; i < segs.length; i++) {
-        final s = segs[i];
-        list.add(TimingEntry(
-          id: s.id ?? '${chapter.index}:$i',
-          startMs: s.startMs ?? 0,
-          endMs: s.endMs ?? s.startMs ?? 0,
-        ));
-      }
-      list.sort((a, b) => a.startMs.compareTo(b.startMs));
-      timing = list;
-      source = TimingSource.segments;
-    } else {
-      timing = estimateTiming(spans, chapterDurationSeconds);
-      source = TimingSource.wpmEstimate;
-    }
+    final response = (core ?? ConverterCoreJson.sharedIfAvailable)?.sentenceTiming({
+      'chapterIndex': chapter.index,
+      'text': chapter.text,
+      'textOffset': textOffset,
+      'durationSeconds': chapterDurationSeconds.isFinite ? chapterDurationSeconds : 0,
+      'wpm': wpm,
+      'segments': [
+        for (final segment in chapter.segments ?? const <FulltextSegment>[])
+          {
+            if (segment.id != null) 'id': segment.id,
+            'text': segment.text,
+            if (segment.startMs != null) 'startMs': segment.startMs,
+            if (segment.endMs != null) 'endMs': segment.endMs,
+          },
+      ],
+    });
+    spans = List.unmodifiable(sentenceSpansFromJson(response?['spans']));
+    timing = List.unmodifiable([
+      for (final entry in (response?['timing'] as List? ?? const []).cast<Map>())
+        TimingEntry(
+          id: entry['id'] as String,
+          startMs: entry['startMs'] as int,
+          endMs: entry['endMs'] as int,
+          sentenceId: entry['sentenceId'] as String,
+        ),
+    ]);
+    source = switch (response?['source']) {
+      'segments' => TimingSource.segments,
+      'wpmEstimate' => TimingSource.wpmEstimate,
+      _ => TimingSource.empty,
+    };
     _emit(null);
-  }
-
-  /// Pure helper — distributes `durationSeconds` across spans by char share.
-  List<TimingEntry> estimateTiming(
-      List<SentenceSpan> spans, double durationSeconds) {
-    if (spans.isEmpty) return const [];
-    final totalChars =
-        spans.fold<int>(0, (acc, s) => acc + (s.text.isEmpty ? 1 : s.text.length));
-    if (totalChars <= 0) return const [];
-    final double totalMs;
-    if (durationSeconds > 0) {
-      totalMs = durationSeconds * 1000.0;
-    } else {
-      final words = totalChars / _charsPerWord;
-      totalMs = words / wpm * 60000.0;
-    }
-    final out = <TimingEntry>[];
-    var cursor = 0.0;
-    for (final span in spans) {
-      final share =
-          (span.text.isEmpty ? 1 : span.text.length) / totalChars;
-      final dur = totalMs * share;
-      out.add(TimingEntry(
-        id: span.id,
-        startMs: cursor.round(),
-        endMs: (cursor + dur).round(),
-      ));
-      cursor += dur;
-    }
-    return out;
   }
 
   String? update(double positionSeconds) {
@@ -136,7 +112,7 @@ class SyncEngine {
       _emit(null);
       return null;
     }
-    final id = active?.id;
+    final id = active?.sentenceId;
     _emit(id);
     return id;
   }

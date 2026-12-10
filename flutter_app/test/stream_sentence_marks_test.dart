@@ -37,6 +37,10 @@ class _AnchoredPlayer extends FakeAudioPlayerService {
 }
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   test('reads the sentence marks of the anchor', () {
     final anchor = ChunkAnchor.fromJson({
       'version': 1,

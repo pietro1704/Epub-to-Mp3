@@ -130,16 +130,9 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
   /// Whether the raw source scalar [offset] lies on the page (paginated) or among the
   /// sentences intersecting the viewport (continuous).
   bool _isSentenceOnPage(int offset) {
-    // Spans count scalars after hard-wrap collapsing: map raw to display like
-    // ReaderListeningPosition.fromDisplayScalar in reverse.
-    final raw = widget.chapter.text.runes.toList();
-    var display = 0;
-    for (var i = 0; i < offset && i < raw.length; i++) {
-      if (raw[i] == 0x0D && i + 1 < raw.length && raw[i + 1] == 0x0A) continue;
-      display += raw[i] == 0xFFFE ? 2 : 1;
-    }
+    // Spans count source scalars, like [offset].
     bool contains(SentenceSpan span) =>
-        span.startChar <= display && display < span.endChar;
+        span.startChar <= offset && offset < span.endChar;
     if (_usesPaginatedSurface) {
       if (_pages.isEmpty) return false;
       final page = _pages[_currentPage.clamp(0, _pages.length - 1)];
@@ -603,7 +596,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
         .firstOrNull;
     if (span == null) return null;
     try {
-      final start = ReaderListeningPosition.fromDisplayScalar(
+      final start = ReaderListeningPosition.fromSourceScalar(
         0,
         widget.chapter.text,
         span.startChar,

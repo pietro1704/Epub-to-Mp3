@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/services/reader/viewport_paginator.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'support/fake_converter_core_json.dart';
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   List<ReaderPage> paginateSample(String text, {double width = 300, double height = 400}) =>
       ViewportPaginator.paginate(

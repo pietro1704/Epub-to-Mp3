@@ -19,6 +19,13 @@ typedef _ReadingProgressNative = ffi.Int32 Function(
   ffi.Int32,
 );
 typedef _ReadingProgressDart = int Function(int, int, int, int);
+typedef _FollowTargetNative = ffi.Int32 Function(
+  ffi.Bool,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Bool,
+);
+typedef _FollowTargetDart = int Function(bool, int, int, bool);
 typedef _FreeNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeDart = void Function(ffi.Pointer<Utf8>);
 
@@ -282,6 +289,16 @@ class ConverterCoreJson {
               'converter_playback_auto_start_options_json_v1',
             )
           : null,
+      _sentenceTiming = library.providesSymbol('converter_sentence_timing_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_sentence_timing_json_v1',
+            )
+          : null,
+      _followTarget = library.providesSymbol('converter_follow_target_page_v1')
+          ? library.lookupFunction<_FollowTargetNative, _FollowTargetDart>(
+              'converter_follow_target_page_v1',
+            )
+          : null,
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -303,6 +320,8 @@ class ConverterCoreJson {
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
   final _NoArgumentJsonNative? _autoStartOptions;
+  final _JsonNative? _sentenceTiming;
+  final _FollowTargetDart? _followTarget;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -314,6 +333,9 @@ class ConverterCoreJson {
 
   /// Replaces [shared] (tests); null restores the platform library.
   static set shared(ConverterCoreJson? value) => _shared = value;
+
+  /// [shared] when it can be opened here, otherwise null.
+  static ConverterCoreJson? get sharedIfAvailable => available ? shared : null;
 
   /// Whether [shared] can be opened here.
   static bool get available {
@@ -464,6 +486,27 @@ class ConverterCoreJson {
     final call = _autoStartOptions;
     final json = call == null ? null : _take(call());
     return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
+  }
+
+  /// converter-core's `sentence_spans::sentence_timing` for one chapter: request
+  /// `{chapterIndex, text, textOffset?, durationSeconds?, wpm?, segments?}`, response
+  /// `{source, spans:[{id, text, startChar, endChar}], timing:[{id, startMs, endMs, sentenceId}]}`
+  /// with offsets in Unicode scalars of `text`. Null with an older library.
+  Map<String, dynamic>? sentenceTiming(Map<String, dynamic> request) {
+    final call = _sentenceTiming;
+    return call == null ? null : _callJson(call, request, 'sentence timing request');
+  }
+
+  /// converter-core's `narration_pairing::follow_target`: the page to turn to so the reader
+  /// shows the narrated page, or null to stay (also with an older library).
+  int? followTargetPage({
+    required bool suspended,
+    required int shown,
+    required int? narrated,
+    required bool follow,
+  }) {
+    final page = _followTarget?.call(suspended, shown, narrated ?? -1, follow);
+    return page == null || page < 0 ? null : page;
   }
 
   Map<String, dynamic> _callJson(

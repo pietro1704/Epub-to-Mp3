@@ -10,6 +10,8 @@ import 'package:flutter_app/views/reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import '../support/fake_converter_core_json.dart';
 
 FulltextChapter _chapter() => FulltextChapter.fromJson({
   'index': 0,
@@ -65,6 +67,10 @@ Future<void> _speak(WidgetTester tester, _Harness h, int n) async {
 bool _shows(int n) => find.textContaining('frase número $n do', findRichText: true).evaluate().isNotEmpty;
 
 void main() {
+  // Sentences and follow-narration page turns come from converter-core.
+  setUp(FakeConverterCoreJson.install);
+  tearDown(() => ConverterCoreJson.shared = null);
+
   testWidgets('the page turns forward by itself when the spoken sentence leaves the screen', (tester) async {
     final h = await _pump(tester);
     expect(_shows(1), isTrue);
