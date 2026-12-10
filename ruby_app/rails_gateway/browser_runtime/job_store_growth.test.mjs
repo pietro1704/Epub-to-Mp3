@@ -57,7 +57,7 @@ test("a chapter retired from the job is deleted from storage and removal clears 
   assert.deepEqual((await store.list())[0].audio.map((audio) => audio.chapterIndex), [ 0, 2 ])
   await store.remove("book")
   assert.deepEqual(await store.list(), [])
-  assert.deepEqual([ ...database.stores.values() ].map((rows) => rows.size), [ 0, 0 ])
+  assert.deepEqual([ ...database.stores.values() ].map((rows) => rows.size), [ 0, 0, 0 ])
 })
 
 test("a job stored with inline audio by the previous layout still restores and is rewritten per chapter", async () => {

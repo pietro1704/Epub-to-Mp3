@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { IndexedDBJobStore, MemoryJobStore, JOB_DATABASE, JOB_DATABASE_VERSION, JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE } from "../app/javascript/runtime/job_store.js"
-import { audioSeals, storedAudioUse } from "../app/javascript/runtime/audio_identity.js"
+import { IndexedDBJobStore, MemoryJobStore, JOB_DATABASE, JOB_DATABASE_VERSION, JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE, DOCUMENT_OBJECT_STORE } from "../app/javascript/runtime/job_store.js"
+import { audioSeals, legacyAudioSeals, storedAudioUse } from "../app/javascript/runtime/audio_identity.js"
 import { JobRepository } from "../app/javascript/runtime/job_repository.js"
 
 const faber = { engine: "piper", model_id: "pt_BR-faber-medium", voice: null }
@@ -141,12 +141,13 @@ test("IndexedDB store keeps the React database identity and commits through tran
   const store = new IndexedDBJobStore(indexedDB.factory)
   await store.save({ ...storedJob(), bookId: "library-book" })
   assert.deepEqual(indexedDB.opened, [ { name: JOB_DATABASE, version: JOB_DATABASE_VERSION } ])
-  assert.deepEqual([ JOB_DATABASE, JOB_DATABASE_VERSION ], [ "ebook-tts.jobs.v1", 2 ])
+  assert.deepEqual([ JOB_DATABASE, JOB_DATABASE_VERSION ], [ "ebook-tts.jobs.v1", 3 ])
   assert.deepEqual(indexedDB.created, [
     { name: JOB_OBJECT_STORE, options: { keyPath: "jobId" } },
     { name: CHAPTER_OBJECT_STORE, options: { keyPath: [ "jobId", "chapterIndex" ] } },
+    { name: DOCUMENT_OBJECT_STORE, options: { keyPath: "documentKey" } },
   ])
-  assert.deepEqual([ JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE ], [ "jobs", "chapters" ])
+  assert.deepEqual([ JOB_OBJECT_STORE, CHAPTER_OBJECT_STORE, DOCUMENT_OBJECT_STORE ], [ "jobs", "chapters", "documents" ])
   const [ restored ] = await store.list()
   assert.equal(restored.jobId, "book")
   assert.equal(restored.bookId, "library-book")
@@ -179,7 +180,7 @@ test("sealed audio identity covers source, range, settings, receipts and exact b
   assert.equal(await storedAudioUse(changedSettings, audio, cacheMaterial), false)
   for (const changed of [
     { ...audio, textOffset: 0 },
-    { ...audio, blob: new Blob([ new Uint8Array([ 1, 2, 4 ]) ]) },
+    { ...audio, blob: new Blob([ new Uint8Array([ 1, 2, 3, 4 ]) ]) },
     { ...audio, chunks: [ { index: 0, text: "different range", byteOffset: 0, byteLength: 3 } ] },
     { ...audio, ttsReceipts: audio.ttsReceipts.map((receipt) => ({ ...receipt, identity: { ...receipt.identity, runtime_revision: "other" } })) },
   ]) assert.equal(await storedAudioUse(source, changed, cacheMaterial), false)
@@ -189,8 +190,8 @@ test("IndexedDB v1 authenticates the same job and chapter; only current processi
   const { source, audio } = sealedFixture()
   const shipped = (...args) => JSON.stringify([ 2, "text-v1", ...args ])
   const current = (...args) => JSON.stringify([ 2, "text-v1", "digital-silence-v1-600ms-300ms", ...args ])
-  const seals = await audioSeals(source, audio, current)
-  const original = await audioSeals(source, audio, shipped)
+  const seals = await legacyAudioSeals(source, audio, current)
+  const original = await legacyAudioSeals(source, audio, shipped)
   assert.equal(seals.cacheIdentity, original.cacheIdentity)
   assert.notEqual(seals.synthesisCacheIdentity, original.cacheIdentity)
   const oldRecording = { ...audio, cacheIdentity: original.cacheIdentity }
@@ -218,7 +219,7 @@ test("retired sessions are rejected and missing receipts never downgrade a sessi
 test("restore interrupts unfinished jobs, drops tampered or untiled audio and persists the change", async () => {
   const { source, audio } = sealedFixture()
   Object.assign(audio, await audioSeals(source, audio, cacheMaterial))
-  const tampered = { ...audio, chapterIndex: 0, blob: new Blob([ new Uint8Array([ 9, 9, 9 ]) ]) }
+  const tampered = { ...audio, chapterIndex: 0, blob: new Blob([ new Uint8Array([ 9, 9, 9, 9 ]) ]) }
   // Legacy audio passes identity, so only the range check can reject it.
   const gap = { chapterIndex: 0, name: "chapter-1.mp3", blob: audio.blob, chunks: [ { index: 0, byteOffset: 1, byteLength: 2 } ] }
   const store = new MemoryJobStore()
