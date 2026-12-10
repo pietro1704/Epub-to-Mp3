@@ -107,6 +107,7 @@ extension ConvertScreenController {
                 keyboardType: .numbersAndPunctuation,
                 autocapitalization: .none
             )
+            cell.textField.accessibilityIdentifier = "convert.chapters.text"
             cell.onTextChanged = { [weak self] text in self?.viewModel.chapters = text }
             return cell
         }

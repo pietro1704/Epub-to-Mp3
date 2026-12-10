@@ -128,13 +128,24 @@ final class IOSRootContainerController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    private func restorePlayback() {
+        let onRestored: @MainActor () -> Void = { [weak self] in self?.refreshOverlayState() }
+        #if DEBUG
+        if UITestPlaybackFixture.restoreIfRequested(
+            library: library, player: player, settings: settings, owner: self, onRestored: onRestored
+        ) { return }
+        #endif
+        PlaybackRelaunchRestoration.restore(
+            settings: settings, library: library, player: player, owner: self, onRestored: onRestored)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         readerOpenStageProfiler?.recordStartupStage("root_view_did_load_started")
         view.backgroundColor = .systemBackground
         IOSReaderPlaybackPreparation.hydrateCachedChapterTitles(player: player, owner: self)
         readerOpenStageProfiler?.recordStartupStage("root_chapter_titles_hydrated")
-        PlaybackRelaunchRestoration.restore(settings: settings, library: library, player: player, owner: self) { [weak self] in self?.refreshOverlayState() }
+        restorePlayback()
         readerOpenStageProfiler?.recordStartupStage("root_playback_controls_restored")
         let openingBookIDs = Set([
             player.location.readingBookID,

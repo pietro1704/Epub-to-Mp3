@@ -44,6 +44,41 @@ enum UITestPlaybackFixture {
         player.play(snapshot: snapshot, restoreAutoplay: !testReaderLocation)
     }
 
+    #if DEBUG
+    static func restoreIfRequested(library: LibraryStore, player: AudioPlayer, settings: AppSettings,
+                                   owner: AnyObject, onRestored: @escaping @MainActor () -> Void) -> Bool {
+        guard AppIsolation.isActive, ProcessInfo.processInfo.arguments.contains("-uiTestAutoResumeFixture")
+        else { return false }
+
+        if library.books.isEmpty { library.showUITestPlaceholderBook() }
+        guard let book = library.books.first, let root = AppIsolation.root else { return false }
+        let url = root.appendingPathComponent("resume-fixture.wav")
+        do {
+            try makeWAV(seconds: 60, frequency: 440).write(to: url, options: .atomic)
+        } catch {
+            return false
+        }
+        let chapter = JobSnapshot.Chapter(
+            index: 0, name: "Resume Fixture Chapter", status: "completed", downloadUrl: url.absoluteString,
+            chars: 100, charsProcessed: 100, progressRatio: 1, durationSeconds: 60,
+            startedAt: nil, completedAt: nil, textOffset: 0
+        )
+        let snapshot = JobSnapshot(
+            jobId: "embedded-\(book.id)", state: "finished", bookTitle: book.title, bookAuthor: book.author,
+            coverUrl: nil, coverMimeType: nil, engine: "fixture", voice: nil, language: "en",
+            progressPercent: 100, chaptersTotal: 1, chaptersCompleted: 1, chapterProgress: [chapter],
+            outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil, chapterIndexBase: nil
+        )
+        player.location.bindPlayingBook(book.id, chapter: 0)
+        player.services.resume.persist(snapshot: snapshot, chapterIndex: 0, sourceChapterIndex: 0,
+            positionSeconds: 20, isPlaying: false, heard: true, force: true)
+        PlaybackRelaunchRestoration.restore(bookID: book.id, player: player, owner: owner,
+            isListeningActive: { false }, autoStart: .init(enabled: settings.resumePlaybackOnOpenStored),
+            loadSnapshot: { snapshot }, onRestored: onRestored)
+        return true
+    }
+    #endif
+
     /// Two locally generated tone chapters (70 s and 180 s) for the physical-device
     /// background/lock journey. No Piper, model or network is involved. Chapter
     /// names are fixed so UI tests can identify the active chapter.
