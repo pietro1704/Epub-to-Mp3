@@ -1,14 +1,58 @@
+// The Unicode `White_Space` property (Rust `char::is_whitespace`).
+function isUnicodeWhiteSpace(codePoint) {
+  return (codePoint >= 0x09 && codePoint <= 0x0d) || codePoint === 0x20 || codePoint === 0x85
+    || codePoint === 0xa0 || codePoint === 0x1680 || (codePoint >= 0x2000 && codePoint <= 0x200a)
+    || codePoint === 0x2028 || codePoint === 0x2029 || codePoint === 0x202f || codePoint === 0x205f
+    || codePoint === 0x3000
+}
+
+/**
+ * Words of `text` from Unicode scalar `textOffset` on: runs of scalars without the Unicode
+ * `White_Space` property, as `converter_core::chapter_duration::word_count` counts them
+ * (pinned by the shared `chapterWordCount` contract case).
+ */
+export function chapterWordCount(text, textOffset = 0) {
+  let words = 0
+  let inWord = false
+  let skipped = 0
+  for (const scalar of text) {
+    if (skipped < textOffset) {
+      skipped++
+      continue
+    }
+    if (isUnicodeWhiteSpace(scalar.codePointAt(0))) inWord = false
+    else if (!inWord) {
+      inWord = true
+      words++
+    }
+  }
+  return words
+}
+
 /**
  * converter-core's pre-synthesis chapter duration estimates through converter-wasm
- * (`chapter_duration_estimates_json_v1`). The web keeps no copy of the formula.
+ * (`chapter_duration_estimates_json_v1`). The web keeps no copy of the formula, and only
+ * word counts cross the boundary, never the chapter text. The last count is kept, so the
+ * MediaSession tick does not recount an unchanged chapter.
  */
 export function wasmChapterDurationEstimates(wasm) {
+  let counted = null
+  const words = (text, textOffset) => {
+    if (counted?.text !== text || counted.textOffset !== textOffset) {
+      counted = { text, textOffset, words: chapterWordCount(text, textOffset) }
+    }
+    return counted.words
+  }
   return chapters => JSON.parse(wasm.chapter_duration_estimates_json_v1(JSON.stringify({
-    chapters: chapters.map(({ index, text, chars, textOffset }) => ({
+    chapters: chapters.map(({ index, text, words: given, chars, textOffset }) => ({
       ...(index === undefined ? {} : { index }),
-      ...(text === undefined ? {} : { text }),
-      ...(chars === undefined ? {} : { chars }),
-      ...(textOffset === undefined ? {} : { textOffset }),
+      ...(text === undefined
+        ? {
+            ...(given === undefined ? {} : { words: given }),
+            ...(chars === undefined ? {} : { chars }),
+            ...(textOffset === undefined ? {} : { textOffset }),
+          }
+        : { words: words(text, textOffset ?? 0) }),
     })),
   })))
 }

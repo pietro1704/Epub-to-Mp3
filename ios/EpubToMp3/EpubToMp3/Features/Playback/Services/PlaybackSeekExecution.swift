@@ -88,7 +88,7 @@ final class PlaybackSeekExecution {
     /// the snapshot at the reader's chapter, then seeks (in priority
     /// order):
     /// 1. **`sentenceId`** + injected timing → precise per-sentence
-    ///    seek using `SentenceSyncEngine`-grade data.
+    ///    seek using the map injected through `setSentenceTiming`.
     /// 2. **`sentenceOffsetRatio`** + known `durationSeconds` →
     ///    char-uniform approximation.
     /// 3. **fallback** → seek to 0 (chapter start).

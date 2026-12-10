@@ -19,11 +19,11 @@ final class SyncEngineTests: XCTestCase {
         engine.load(chapter: chapter, chapterDurationSeconds: 3.0)
 
         XCTAssertEqual(engine.source, .segments)
-        XCTAssertEqual(engine.update(positionSeconds: 0.5), "s0")
-        XCTAssertEqual(engine.update(positionSeconds: 1.5), "s1")
-        XCTAssertEqual(engine.update(positionSeconds: 2.999), "s2")
-        // After the last segment ends, no current sentence.
-        XCTAssertNil(engine.update(positionSeconds: 3.1))
+        XCTAssertEqual(engine.timing, [
+            SyncEngine.TimingEntry(id: "s0", startMs: 0, endMs: 1000),
+            SyncEngine.TimingEntry(id: "s1", startMs: 1000, endMs: 2000),
+            SyncEngine.TimingEntry(id: "s2", startMs: 2000, endMs: 3000),
+        ])
     }
 
     // MARK: WPM fallback
@@ -45,9 +45,8 @@ final class SyncEngineTests: XCTestCase {
         let firstDur = engine.timing[0].endMs - engine.timing[0].startMs
         let secondDur = engine.timing[1].endMs - engine.timing[1].startMs
         XCTAssertGreaterThan(secondDur, firstDur)
-
-        XCTAssertEqual(engine.update(positionSeconds: 0.1), engine.timing[0].id)
-        XCTAssertEqual(engine.update(positionSeconds: 9.5), engine.timing[1].id)
+        XCTAssertEqual(engine.timing[1].startMs, engine.timing[0].endMs)
+        XCTAssertEqual(engine.timing[1].endMs, 10_000)
     }
 
     func testWPMEstimateWithoutDurationFallsBackToPureWPM() {
@@ -73,56 +72,7 @@ final class SyncEngineTests: XCTestCase {
         let engine = SyncEngine()
         engine.load(chapter: chapter, chapterDurationSeconds: 5)
         XCTAssertEqual(engine.source, .empty)
-        XCTAssertNil(engine.update(positionSeconds: 1.0))
-    }
-
-    // MARK: Sentence-change stream
-
-    func testStreamEmitsOnlyOnChange() async throws {
-        let chapter = EbookFulltext.Chapter(
-            index: 1, name: "Ch", text: "A. B.",
-            html: nil, css: nil, charCount: nil,
-            segments: [
-                EbookFulltext.Segment(id: "s0", text: "A.", startMs: 0,    endMs: 1000),
-                EbookFulltext.Segment(id: "s1", text: "B.", startMs: 1000, endMs: 2000),
-            ]
-        )
-        let engine = SyncEngine()
-        engine.load(chapter: chapter, chapterDurationSeconds: 2)
-
-        // Subscribe BEFORE pushing updates. Without this ordering the
-        // synchronous `update()` calls fire before the consumer
-        // suspends on the AsyncStream, the yields go to /dev/null,
-        // and the `for await` blocks forever.
-        let stream = engine.currentSentence
-        let collector = Task { () -> [String?] in
-            var got: [String?] = []
-            for await id in stream {
-                got.append(id)
-                if got.count >= 3 { break }
-            }
-            return got
-        }
-        // Give the collector one tick to enter `for await`.
-        await Task.yield()
-        _ = engine.update(positionSeconds: 0.1)
-        _ = engine.update(positionSeconds: 0.2)
-        _ = engine.update(positionSeconds: 0.3)
-        _ = engine.update(positionSeconds: 1.5)
-        _ = engine.update(positionSeconds: 2.5)
-
-        // 2-second wall-clock guard so a missing yield surfaces as a
-        // test failure instead of a stuck CI runner.
-        let received = try await withThrowingTaskGroup(of: [String?].self) { group in
-            group.addTask { await collector.value }
-            group.addTask {
-                try await Task.sleep(nanoseconds: 2_000_000_000)
-                throw XCTestError(.timeoutWhileWaiting)
-            }
-            defer { group.cancelAll() }
-            return try await group.next() ?? []
-        }
-        XCTAssertEqual(received.prefix(3).map { $0 ?? "nil" }, ["nil", "s0", "s1"])
+        XCTAssertTrue(engine.timing.isEmpty)
     }
 
     func testWPMConfigurableForSlowerEngines() {

@@ -17,6 +17,28 @@ test("web sends converter-core its own chapter duration contract case", { skip: 
   assert.deepEqual(estimateDurations(contract.input.chapters), contract.expected)
 })
 
+test("estimate requests carry word counts, never the chapter text", () => {
+  const requests = []
+  const wasm = {
+    chapter_duration_estimates_json_v1: json => {
+      requests.push(json)
+      return JSON.stringify({ seconds: [ 1 ], byIndex: {} })
+    },
+  }
+  const estimateDurations = wasmChapterDurationEstimates(wasm)
+  const marker = "palavrasintetica"
+  estimateDurations([ { index: 0, text: Array(5000).fill(marker).join(" ") } ])
+  estimateDurations([ { index: 1, text: "one two three four", textOffset: 8 } ])
+  assert.equal(requests.length, 2)
+  for (const request of requests) {
+    assert.ok(!request.includes(marker))
+    assert.ok(request.length < 128, request)
+    assert.equal(JSON.parse(request).chapters[0].text, undefined)
+  }
+  assert.equal(JSON.parse(requests[0]).chapters[0].words, 5000)
+  assert.equal(JSON.parse(requests[1]).chapters[0].words, 2)
+})
+
 test("pre-synthesis estimate uses converter-core and feeds MediaSession position state", () => {
   const estimateDurations = chapters => ({
     seconds: chapters.map(entry => {

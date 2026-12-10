@@ -31,6 +31,29 @@ final class ChapterPlaybackTimelineTests: XCTestCase {
         XCTAssertEqual(ChapterPlaybackTimeline.estimates(for: chapters), [0: 60, 3: 120])
     }
 
+    /// Review item 11: the estimate request carries word counts, never the chapter text.
+    func testEstimateRequestCarriesWordCountsNotChapterText() throws {
+        let marker = "palavrasintetica"
+        let text = Array(repeating: marker, count: 5_000).joined(separator: " ")
+        let chapter = try JSONDecoder().decode(EbookFulltext.Chapter.self,
+            from: JSONSerialization.data(withJSONObject: ["index": 1, "text": text]))
+        var requests: [Data] = []
+        let estimates = ChapterPlaybackTimeline.estimates(for: [chapter]) { request in
+            requests.append(request)
+            return Data(#"{"seconds":[1500],"byIndex":{"0":1500}}"#.utf8)
+        }
+        XCTAssertEqual(estimates, [0: 1500])
+        XCTAssertEqual(requests.count, 1)
+        let body = try XCTUnwrap(requests.first)
+        XCTAssertFalse(String(decoding: body, as: UTF8.self).contains(marker))
+        XCTAssertLessThan(body.count, 128, "the request must not grow with the chapter text")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let entry = try XCTUnwrap((object["chapters"] as? [[String: Any]])?.first)
+        XCTAssertNil(entry["text"])
+        XCTAssertEqual(entry["words"] as? Int, 5_000)
+        XCTAssertEqual(entry["index"] as? Int, 0)
+    }
+
     func testSpeechPayloadIsUsedWhenItDiffersFromReaderText() throws {
         try requireEmbeddedEstimate()
         let value = try chapter(words: 200, speech: "nota de rodapé")

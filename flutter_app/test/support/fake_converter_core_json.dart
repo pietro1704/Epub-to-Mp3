@@ -161,6 +161,8 @@ class FakeConverterCoreJson implements ConverterCoreJson {
             ? 0
             : slice.trim().split(RegExp(r'\s+')).length;
         estimate = words == 0 ? 0.0 : words / 200.0 * 60.0;
+      } else if (chapter['words'] case final int words) {
+        estimate = words == 0 ? 0.0 : words / 200.0 * 60.0;
       } else {
         final chars = chapter['chars'] as int? ?? 0;
         final remaining = chars > offset ? chars - offset : 0;

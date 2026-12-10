@@ -113,7 +113,7 @@ final class AudioPlayer: ObservableObject {
     /// Mutable backend base URL for relative artifact paths.
     var backendBaseURL: URL?
     // Segment-mode cumulative position tracking: AVQueuePlayer reports
-    // per-item position, but SyncEngine needs chapter-relative time.
+    // per-item position, but the reader highlight needs chapter-relative time.
     private var isSegmentMode = false { didSet { scheduleTransportPublication() } }
     /// Invalidates remote deliveries after stop or transport replacement, even
     /// when a newly opened session has the same backend job identifier.
