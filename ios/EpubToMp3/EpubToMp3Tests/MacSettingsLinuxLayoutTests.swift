@@ -138,7 +138,9 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
         for (width, columns) in [(CGFloat(1200), true), (900, false), (1100, true)] {
             window.setContentSize(NSSize(width: width, height: 700))
             controller.view.layoutSubtreeIfNeeded()
-            let models = try XCTUnwrap(control(in: controller.view, identifier: "settings.speechModels.disclosure"))
+            // Wide, the left column is the Models screen itself; narrow, Models is a row that opens it.
+            let models = try XCTUnwrap(control(in: controller.view,
+                                               identifier: columns ? "models.table" : "settings.speechModels.disclosure"))
             let reader = try XCTUnwrap(control(in: controller.view, identifier: "settings.reader.autoScroll"))
             let modelsScroll = try XCTUnwrap(models.enclosingScrollView)
             let readerScroll = try XCTUnwrap(reader.enclosingScrollView)
@@ -152,6 +154,39 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
             }
             XCTAssertEqual(window.contentView?.bounds.width ?? 0, width, accuracy: 1, "layout must not resize the window")
         }
+    }
+
+    /// MAC-SETTINGS-MODELS-INLINE (Pietro, 2026-12-10): wide, the left column shows the Models
+    /// screen itself instead of one row over an empty half, and a language page opens inside
+    /// that column while the preferences stay on screen.
+    func testWideSettingsShowTheModelsScreenInTheLeftColumn() throws {
+        let (controller, window) = host(AppSettings(defaults: defaults))
+        defer { window.close() }
+        window.setContentSize(NSSize(width: 1200, height: 800))
+        controller.view.layoutSubtreeIfNeeded()
+
+        XCTAssertNil(control(in: controller.view, identifier: "settings.speechModels.disclosure"),
+                     "No lone Models row over an empty column")
+        let fallback = try XCTUnwrap(control(in: controller.view, identifier: "settings.tts.automaticSystemFallback"),
+                                     "The Models options are in the left column without a click")
+        let reader = try XCTUnwrap(control(in: controller.view, identifier: "settings.reader.autoScroll"))
+        let left = fallback.convert(fallback.bounds, to: controller.view)
+        let right = reader.convert(reader.bounds, to: controller.view)
+        XCTAssertLessThan(left.maxX, right.minX, "Models on the left, preferences on the right")
+        XCTAssertNotNil(control(in: controller.view, identifier: "models.languages"))
+        attach(window, name: "mac-settings-models-inline")
+
+        let languages = try XCTUnwrap(control(in: controller.view, identifier: "models.languages") as? NSButton)
+        languages.performClick(nil)
+        controller.view.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(control(in: controller.view, identifier: "settings.reader.autoScroll"),
+                        "Opening a Models page keeps the preferences column on the same screen")
+
+        window.setContentSize(NSSize(width: 900, height: 800))
+        controller.view.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(control(in: controller.view, identifier: "settings.speechModels.disclosure"),
+                        "Narrow, Models is the row that opens its page")
+        XCTAssertNil(control(in: controller.view, identifier: "models.table"))
     }
 
     /// PARITY-MAC-SETTINGS-4: the Reading preferences page carries the same preferences as on Linux.
