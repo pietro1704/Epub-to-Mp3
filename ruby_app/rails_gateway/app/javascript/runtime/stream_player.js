@@ -5,8 +5,10 @@ const RATES = [ 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3 ]
 const positionKey = jobId => "epub-to-mp3:player-pos:" + jobId
 
 export class StreamPlayer {
-  constructor({ client, audio, storage, latency, render, publish, interval = 300 }) {
-    Object.assign(this, { client, audio, storage, latency, render, publish, interval })
+  // `resumeRule` is the Rust playback_resume_rewind_json_v1 contract (request in, {rewindSeconds} out).
+  constructor({ client, audio, storage, latency, render, publish, interval = 300, resumeRule = null, now = Date.now }) {
+    Object.assign(this, { client, audio, storage, latency, render, publish, interval, resumeRule, now })
+    this.pausedAt = null
     this.chapters = []
     this.started = false
     this.generation = 0
@@ -92,6 +94,7 @@ export class StreamPlayer {
 
   resetSegment() {
     this.generation++
+    this.pausedAt = null
     clearTimeout(this.timer)
     this.url = null
     this.chunks = []
@@ -150,6 +153,35 @@ export class StreamPlayer {
     offset = Math.max(0, offset)
     if (chapter === this.chapter && segment === this.segment) { this.audio.currentTime = offset; return }
     await this.select(chapter, segment, false, false, { offset, paused: Boolean(this.audio.paused) })
+  }
+
+  // Seconds into the current chapter: the finished segments before this one plus the playhead.
+  chapterPosition() {
+    const before = this.chunks.filter(entry => entry.index < this.segment).map(entry => entry.durationSeconds)
+    return (before.every(Number.isFinite) ? before.reduce((a, b) => a + b, 0) : 0) + this.audio.currentTime
+  }
+
+  // The listener paused: remember when and where. The end of a segment and internal source swaps are not pauses.
+  paused() {
+    if (!this.resumeRule || !this.hasCurrentAudio() || this.audio.ended) return
+    this.pausedAt = { ms: this.now(), position: this.chapterPosition() }
+  }
+
+  // The listener resumed: the shared rule decides how far to step back, never past the chapter start.
+  resumed() {
+    const paused = this.pausedAt
+    this.pausedAt = null
+    if (!paused || !this.resumeRule || !this.hasCurrentAudio()) return
+    const position = this.chapterPosition()
+    let result
+    try {
+      result = this.resumeRule({
+        pausedAtMs: paused.ms, nowMs: this.now(), positionSeconds: position,
+        movedAfterPause: Math.abs(position - paused.position) > 0.5,
+      })
+    } catch { return }
+    const seconds = position - (Number.isFinite(result?.positionSeconds) ? result.positionSeconds : position)
+    if (seconds > 0) return this.rewind(seconds)
   }
 
   // Skips ahead through audio that already exists; it never calls listenFrom, so synthesis keeps running.

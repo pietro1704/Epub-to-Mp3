@@ -14,6 +14,8 @@ import { JobExecution } from "runtime/job_execution"
 import { ConversionClient } from "runtime/conversion_client"
 import { audioSeals, storedAudioUse } from "runtime/audio_identity"
 import { loadTtsPreferences } from "runtime/tts_preferences"
+import { installedModel } from "runtime/model_installation"
+import { installedModelIds, preferencesForBook } from "runtime/language_voice"
 
 const PIPER_WORKER_PATH = "workers/piper_worker.js"
 
@@ -27,6 +29,13 @@ async function seal(source, audio) {
 async function matches(saved, audio) {
   const bindings = await loadConverterRuntime()
   return storedAudioUse(saved, audio, bindings.tts_request_cache_material_v2)
+}
+
+/** The Rust language resolver, with the models installed in this browser. @param {any} preferences @param {string} [language] */
+async function languageVoice(preferences, language) {
+  const bindings = await loadConverterRuntime()
+  const installedIds = await installedModelIds(await loadTtsCatalog(), installedModel)
+  return preferencesForBook(preferences, language, { resolve: bindings.tts_resolve_language_model_json_v1, installedIds })
 }
 
 /**
@@ -45,6 +54,7 @@ export function createConversionPlatform({ storage, synthesis, pendingInstallati
   })
   const repository = new JobRepository(new IndexedDBJobStore(), matches)
   const execution = new JobExecution({ runtime, repository, seal })
-  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => loadTtsPreferences(storage) })
+  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => loadTtsPreferences(storage),
+    languageVoice: languageVoice })
   return { client, integrity, repository }
 }

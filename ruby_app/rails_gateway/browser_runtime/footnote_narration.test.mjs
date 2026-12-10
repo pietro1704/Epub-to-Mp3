@@ -1,7 +1,8 @@
+import { preferencesForBook } from "../app/javascript/runtime/language_voice.js"
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-  FOOTNOTE_NARRATIONS, effectiveTtsPreferences, footnoteNarration, loadTtsPreferences, preferencesForLanguage,
+  FOOTNOTE_NARRATIONS, effectiveTtsPreferences, footnoteNarration, loadTtsPreferences,
   saveTtsPreferences, withFootnoteNarration,
 } from "../app/javascript/runtime/tts_preferences.js"
 
@@ -32,7 +33,7 @@ test("a per-job voice override keeps skipping notes", () => {
   assert.equal(footnoteNarration(used), "skip")
 })
 
-test("a language default keeps skipping notes", () => {
+test("a language default keeps skipping notes", async () => {
   const saved = { ...withFootnoteNarration(base, "skip"), languages: { pt: { engine: "piper", model_id: "pt_BR-faber-medium", voice: null } } }
-  assert.equal(footnoteNarration(preferencesForLanguage(saved, "pt-BR")), "skip")
+  assert.equal(footnoteNarration(await preferencesForBook(saved, "pt-BR", { resolve: () => JSON.stringify({ status: "selected", selection: saved.languages.pt }) })), "skip")
 })
