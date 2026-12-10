@@ -5,6 +5,42 @@ import XCTest
 
 @MainActor
 final class FullPlayerContentsTests: XCTestCase {
+    func testPlayerOpensReaderContentsWithoutAnAudioSnapshot() async throws {
+        let suite = "PlayerReaderContents-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        player.location.bindPlayingBook(suite, chapter: 0)
+        let expanded = FullPlayerScreenController(player: player,
+            library: LibraryStore(defaults: defaults),
+            playerPresentation: PlayerPresentation(defaults: defaults),
+            settings: AppSettings(defaults: defaults), onStartListening: {})
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let previousWindow = scene?.windows.first(where: \.isKeyWindow)
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = expanded
+        window.makeKeyAndVisible()
+        defer {
+            expanded.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKey()
+        }
+
+        let requestedSheet = expectation(description: "Reader contents presentation")
+        let sheet = UINavigationController(rootViewController: UIViewController())
+        expanded.onPresentReaderContents = { bookID, _, present in
+            XCTAssertEqual(bookID, suite)
+            present(sheet)
+            requestedSheet.fulfill()
+            return true
+        }
+        XCTAssertNil(player.snapshot)
+        expanded.perform(NSSelectorFromString("tocTapped"))
+        await fulfillment(of: [requestedSheet], timeout: 3)
+        XCTAssertTrue(expanded.presentedViewController === sheet)
+    }
+
     func testPlayerOnlyContentsKeepsDownloadAvailableForAnUnconvertedChapter() async throws {
         let bookID = "PlayerContents-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: bookID))

@@ -339,27 +339,34 @@ final class FullPlayerScreenController: UIViewController {
         Task { [weak self] in await self?.presentPlaybackContents() }
     }
 
+    private func presentReaderContents(for bookID: String, select: @escaping (Int) -> Void) -> Bool {
+        onPresentReaderContents?(bookID, select, { [weak self] in self?.present($0, animated: true) }) ?? false
+    }
+
     private func presentPlaybackContents() async {
-        guard let snapshot = player.snapshot else { return }
-        let owner = await RetainedAudioOwner.resolve(snapshot)
-        guard player.snapshot?.jobId == snapshot.jobId, presentedViewController == nil,
-              viewIfLoaded?.window != nil else { return }
-        let jobID = snapshot.jobId
-        let playableChapters = snapshot.playableChapters
-        let playingEpubIndex = playableChapters.indices.contains(player.currentChapterIndex)
-            ? playableChapters[player.currentChapterIndex].index
-            : -1
+        guard presentedViewController == nil, viewIfLoaded?.window != nil else { return }
+        let snapshot = player.snapshot
+        let jobID = snapshot?.jobId
         let select: (Int) -> Void = { [weak self] index in
             guard let self, let current = self.player.snapshot, current.jobId == jobID,
                   let playable = current.playableChapters.firstIndex(where: { $0.index == index }) else { return }
             self.player.play(snapshot: current, startingAt: playable)
         }
+        let readerBookID = currentBookID ?? (snapshot == nil ? player.location.readingBookID : nil)
+        if let readerBookID, presentReaderContents(for: readerBookID, select: select) { return }
+
+        guard let snapshot else { return }
+        let owner = await RetainedAudioOwner.resolve(snapshot)
+        guard player.snapshot?.jobId == jobID, presentedViewController == nil,
+              viewIfLoaded?.window != nil else { return }
+        let playableChapters = snapshot.playableChapters
+        let playingEpubIndex = playableChapters.indices.contains(player.currentChapterIndex)
+            ? playableChapters[player.currentChapterIndex].index
+            : -1
         if let owner, owner.indexBase == 0,
            currentBookID == nil || owner.bookID == currentBookID,
            let book = library.books.first(where: { $0.id == owner.bookID }) {
-            if onPresentReaderContents?(book.id, select, { [weak self] in self?.present($0, animated: true) }) == true {
-                return
-            }
+            if book.id != readerBookID, presentReaderContents(for: book.id, select: select) { return }
             let rows: [ReaderTocRow]
             if let fulltext = LocalFulltextCache.read(bookId: book.id) {
                 rows = ReaderContentsPresentation.sourceRows(
