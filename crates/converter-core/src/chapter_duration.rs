@@ -119,6 +119,31 @@ mod tests {
     }
 
     #[test]
+    fn json_boundary_estimates_from_word_counts_without_text() {
+        // Clients send the narrated word count instead of the chapter text; `words`
+        // already covers only the narrated suffix, so `textOffset` does not apply to it.
+        let input = json!({
+            "chapters": [
+                {"index": 0, "words": 200},
+                {"index": 2, "words": 2, "chars": 9999, "textOffset": 4},
+                {"index": 3, "words": 0, "chars": 1500}
+            ]
+        });
+        let raw = chapter_duration_estimates_json(&input.to_string()).unwrap();
+        let parsed: Value = serde_json::from_str(&raw).unwrap();
+        let seconds: Vec<f64> = parsed["seconds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect();
+        assert_eq!(seconds.len(), 3);
+        assert_eq!(seconds[0], 60.0);
+        assert!((seconds[1] - 0.6).abs() < 1e-9, "{seconds:?}");
+        assert_eq!(seconds[2], 0.0);
+    }
+
+    #[test]
     fn json_boundary_prefers_text_and_indexes_canonically() {
         let input = json!({
             "chapters": [
