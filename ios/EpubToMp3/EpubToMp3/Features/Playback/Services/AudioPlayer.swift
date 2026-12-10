@@ -221,7 +221,20 @@ final class AudioPlayer: ObservableObject {
         if isLastItem { isPlaying = false }
     }
     func playbackStreamingChapterChanged(_ value: Int?) { activeStreamingChapterIndex = value }
-    func invalidatePlaybackGeneration() { remotePlaybackGeneration = UUID() }
+    private var didRequestColdLaunchPlayback = false
+
+    func claimColdLaunchPlayback() -> Bool {
+        guard !didRequestColdLaunchPlayback else { return false }
+        didRequestColdLaunchPlayback = true
+        return true
+    }
+
+    func invalidatePlaybackGeneration() {
+        remotePlaybackGeneration = UUID()
+        #if os(iOS)
+        services.system.clearInterruptedPlayback()
+        #endif
+    }
     func playbackNavigationChanged(_ value: PendingNavigation?) {
         guard pendingNavigation != value else { return }
         pendingNavigation = value
@@ -288,9 +301,22 @@ final class AudioPlayer: ObservableObject {
         services.chapter.finishStreaming(snapshot: snapshot)
     }
     func pause() {
+        #if os(iOS)
+        services.system.clearInterruptedPlayback()
+        #endif
         services.transport.pause()
     }
+
+    #if os(iOS)
+    func resumeAfterBackgroundAudioInterruption(enabled: Bool) {
+        if services.system.consumeForegroundInterruption(enabled: enabled), !isPlaying { resume() }
+    }
+    #endif
+
     func resume() {
+        #if os(iOS)
+        services.system.clearInterruptedPlayback()
+        #endif
         // AVFoundation never plays an item it marked failed (a corrupt or missing file) and gives no signal when
         // asked to: say so instead of claiming playback.
         if !isUsingSpeechFallback, let queue = player, queue.currentItem?.status == .failed {

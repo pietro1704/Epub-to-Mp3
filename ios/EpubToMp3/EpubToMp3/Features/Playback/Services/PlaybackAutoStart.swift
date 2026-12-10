@@ -23,6 +23,7 @@ enum PlaybackAutoStart {
         /// The stored setting; nil before the user chose.
         var enabled: Bool?
         var isForeground: @MainActor () -> Bool = PlaybackAutoStart.appIsForeground
+        var canWaitForForeground: @MainActor () -> Bool = PlaybackAutoStart.appIsOpening
         var call: Call = PlaybackAutoStart.embeddedCall
         /// How long to wait for the restored seek to land: `maxPolls` looks, `pollNanoseconds` apart.
         var pollNanoseconds: UInt64 = 100_000_000
@@ -84,6 +85,14 @@ enum PlaybackAutoStart {
         #endif
     }
 
+    @MainActor static func appIsOpening() -> Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .inactive
+        #else
+        return false
+        #endif
+    }
+
     /// After the rebuilt queue of `jobID` was loaded paused, plays it once the restored seek landed. Gives up when
     /// the core says skip, when the listener or another start took over (another job, playing, a listening start),
     /// or when the seek never lands.
@@ -93,9 +102,16 @@ enum PlaybackAutoStart {
         chapters: [JobSnapshot.Chapter], gate: Gate, isListeningActive: @escaping @MainActor () -> Bool
     ) {
         guard let saved, chapters.indices.contains(target.queueIndex) else { return }
+        let generation = player.remotePlaybackGeneration
         Task { @MainActor in
             for _ in 0..<gate.maxPolls {
-                guard player.snapshot?.jobId == jobID, !isListeningActive() else { return }
+                guard !Task.isCancelled, player.remotePlaybackGeneration == generation,
+                      player.snapshot?.jobId == jobID, !isListeningActive() else { return }
+                let foreground = gate.isForeground()
+                if !foreground, gate.canWaitForForeground() {
+                    try? await Task.sleep(nanoseconds: gate.pollNanoseconds)
+                    continue
+                }
                 let queue = player.snapshot?.playableChapters ?? []
                 let loaded = queue.indices.contains(player.currentChapterIndex)
                     ? queue[player.currentChapterIndex].index : nil
@@ -106,7 +122,7 @@ enum PlaybackAutoStart {
                     targetSeconds: target.positionSeconds, targetExact: target.exact,
                     loadedChapterIndex: loaded, currentSeconds: player.playbackClock.positionSeconds,
                     playing: player.isPlaying,
-                    pausedByUser: false, foreground: gate.isForeground())
+                    pausedByUser: player.hasPausedPlaybackToResume, foreground: foreground)
                 guard let decision = decide(request, call: gate.call) else { return }
                 switch decision.action {
                 case .start:

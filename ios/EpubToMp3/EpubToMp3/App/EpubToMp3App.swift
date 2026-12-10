@@ -256,9 +256,11 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 
     func activateRuntimeForScene() {
         activateRuntime()
+        player.resumeAfterBackgroundAudioInterruption(enabled: settings.resumePlaybackAfterInterruption)
     }
 
     func deactivateRuntimeForScene() {
+        player.services.system.deferInterruptedPlaybackUntilForeground()
         deactivateRuntime()
         guard libraryPersistenceWindow == .invalid else { return }
         let generation = UUID()

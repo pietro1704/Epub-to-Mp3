@@ -7,26 +7,32 @@ final class ReaderPlaybackSettingsChoices {
     private let settings: AppSettings
     private let player: AudioPlayer
     private let playbackSection: Int
+    private let resumeSection: Int
     private let readerSection: Int
 
     init(controller: UITableViewController, settings: AppSettings, player: AudioPlayer,
-         playbackSection: Int, readerSection: Int) {
+         playbackSection: Int, resumeSection: Int, readerSection: Int) {
         self.controller = controller
         self.settings = settings
         self.player = player
         self.playbackSection = playbackSection
+        self.resumeSection = resumeSection
         self.readerSection = readerSection
     }
 
     func handlePlaybackSelection(row: Int) {
-        if row == PlaybackSettingsRows.resumeOnOpenRow {
-            settings.resumePlaybackOnOpen.toggle()
-            controller?.tableView.reloadSections(IndexSet(integer: playbackSection), with: .none)
+        if row >= PlaybackSettingsRows.resumeOnOpenRow {
+            if row == PlaybackSettingsRows.resumeOnOpenRow {
+                settings.resumePlaybackOnOpen.toggle()
+            } else {
+                settings.resumePlaybackAfterInterruption.toggle()
+            }
+            controller?.tableView.reloadSections(IndexSet(integer: resumeSection), with: .none)
             return
         }
-        if row >= 3 {
+        if row >= PlaybackSettingsRows.resumeFirstRow {
             let lengths = PlaybackResumeRewind.Length.allCases
-            let length = lengths[min(row - 3, lengths.count - 1)]
+            let length = lengths[row - PlaybackSettingsRows.resumeFirstRow]
             let choices = PlaybackResumeRewind.embedded.choices(length)
             guard !choices.isEmpty else { return }
             SettingsChoicePresentation.present(
@@ -37,7 +43,7 @@ final class ReaderPlaybackSettingsChoices {
             ) { [weak self] value in
                 guard let self else { return }
                 self.settings.setResumeRewindSeconds(value, for: length)
-                self.controller?.tableView.reloadSections(IndexSet(integer: self.playbackSection), with: .none)
+                self.controller?.tableView.reloadSections(IndexSet(integer: self.resumeSection), with: .none)
             }
             return
         }

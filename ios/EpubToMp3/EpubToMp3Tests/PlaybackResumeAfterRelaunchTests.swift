@@ -178,12 +178,72 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
         XCTAssertTrue(reopened.isPlaying, "An automatic start interrupts another app's audio, like a Play tap.")
     }
 
+    func testRecreatingTheSceneDoesNotGrantAnotherColdLaunch() {
+        let player = launch()
+        XCTAssertTrue(player.claimColdLaunchPlayback())
+        XCTAssertFalse(player.claimColdLaunchPlayback())
+        XCTAssertTrue(launch().claimColdLaunchPlayback())
+    }
+
+    func testColdLaunchWaitsForInitialActivationBeforePlaying() async throws {
+        let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
+        let listening = launch()
+        try await listen(listening, to: kept, queueIndex: 1, until: Self.savedSeconds)
+        close(listening)
+
+        let reopened = launch()
+        var active = false
+        var openingGate = gate(enabled: true, asked: AskedLog())
+        openingGate.isForeground = { active }
+        openingGate.canWaitForForeground = { !active }
+        await reopen(reopened, with: kept, autoStart: openingGate)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertFalse(reopened.isPlaying)
+        active = true
+        try await waitUntilPlaying(reopened)
+    }
+
+    #if os(iOS)
+    func testBackgroundAudioInterruptionResumesOnlyOnceAndOnlyWhenEnabled() {
+        let session = launch().services.system
+        let began = AVAudioSession.InterruptionType.began.rawValue
+        let ended = AVAudioSession.InterruptionType.ended.rawValue
+        let shouldResume = AVAudioSession.InterruptionOptions.shouldResume.rawValue
+        XCTAssertEqual(session.interruptionAction(typeRaw: began, optionRaw: 0,
+                                                  isPlaying: false, isForeground: false), .none)
+        XCTAssertFalse(session.consumeForegroundInterruption(enabled: true),
+                       "An already paused book never becomes an interrupted book.")
+
+        XCTAssertEqual(session.interruptionAction(typeRaw: began, optionRaw: 0,
+                                                  isPlaying: true, isForeground: false), .pause)
+        XCTAssertEqual(session.interruptionAction(typeRaw: ended, optionRaw: shouldResume,
+                                                  isPlaying: false, isForeground: false), .none)
+        XCTAssertFalse(session.consumeForegroundInterruption(enabled: false))
+        XCTAssertFalse(session.consumeForegroundInterruption(enabled: true))
+
+        XCTAssertEqual(session.interruptionAction(typeRaw: began, optionRaw: 0,
+                                                  isPlaying: true, isForeground: true), .pause)
+        session.deferInterruptedPlaybackUntilForeground()
+        XCTAssertTrue(session.consumeForegroundInterruption(enabled: true))
+        XCTAssertFalse(session.consumeForegroundInterruption(enabled: true))
+
+        XCTAssertEqual(session.interruptionAction(typeRaw: began, optionRaw: 0,
+                                                  isPlaying: true, isForeground: false), .pause)
+        session.clearInterruptedPlayback()
+        XCTAssertFalse(session.consumeForegroundInterruption(enabled: true),
+                       "Manual pause or playback replacement cancels the pending return.")
+    }
+    #endif
+
     func testTheSettingIsOnByDefault() {
         let fresh = UserDefaults(suiteName: "\(suite).fresh")!
         defer { fresh.removePersistentDomain(forName: "\(suite).fresh") }
         let settings = AppSettings(defaults: fresh)
         XCTAssertTrue(settings.resumePlaybackOnOpen, "Resume playback when the app opens is on until the user turns it off.")
         XCTAssertNil(settings.resumePlaybackOnOpenStored, "Nothing is stored before the user chooses.")
+        XCTAssertFalse(settings.resumePlaybackAfterInterruption)
+        settings.resumePlaybackAfterInterruption = true
+        XCTAssertTrue(AppSettings(defaults: fresh).resumePlaybackAfterInterruption)
         settings.resumePlaybackOnOpen = false
         XCTAssertFalse(AppSettings(defaults: fresh).resumePlaybackOnOpen, "The choice persists.")
     }

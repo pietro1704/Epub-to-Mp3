@@ -20,6 +20,7 @@ import AppKit
 /// and republishes their changes through its `objectWillChange`.
 final class AppSettings: ObservableObject {
     static let playbackForwardSecondsKey = "playbackForwardSeconds"
+    static let resumePlaybackAfterInterruptionKey = "resumePlaybackAfterInterruption"
     static let resumePlaybackOnOpenKey = "resumePlaybackOnOpen"
     static let playbackBackwardSecondsKey = "playbackBackwardSeconds"
     static let playbackSkipIntervals: Set<Double> = [15, 30, 45, 60]
@@ -41,6 +42,7 @@ final class AppSettings: ObservableObject {
             defaults.object(forKey: Self.playbackBackwardSecondsKey) as? Double
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
+        self.resumePlaybackAfterInterruption = defaults.bool(forKey: Self.resumePlaybackAfterInterruptionKey)
         self.resumePlaybackOnOpen = defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool ?? PlaybackAutoStart.defaultEnabled
         self.resumeRewindMicroSeconds = defaults.object(forKey: PlaybackResumeRewind.microRewindKey) as? Int
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
@@ -190,6 +192,10 @@ final class AppSettings: ObservableObject {
             guard !loadingPersistedValues else { return }
             defaults.set(resumePlaybackOnOpen, forKey: Self.resumePlaybackOnOpenKey)
         }
+    }
+
+    @Published var resumePlaybackAfterInterruption = false {
+        didSet { defaults.set(resumePlaybackAfterInterruption, forKey: Self.resumePlaybackAfterInterruptionKey) }
     }
 
     /// The stored choice; nil before the user chose, which the core reads as its default.

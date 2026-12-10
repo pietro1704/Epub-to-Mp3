@@ -456,7 +456,10 @@
 "settings.resumeRewindLong" = "Rewind after a long pause";
 "settings.resumeRewindOff" = "Off";
 "settings.resumePlaybackOnOpen" = "Resume playback when the app opens";
-"settings.resumePlaybackOnOpenDescription" = "A book you stopped part-way keeps playing from where you left off when you open the app. It stays paused if another app is playing audio.";
+"settings.resumePlaybackOnOpenDescription" = "A book stopped part-way resumes from its saved place when you launch the app again. This may interrupt audio from another app.";
+"settings.playbackResume" = "Pause and Resume";
+"settings.resumePlaybackAfterInterruption" = "Resume playback after an interruption";
+"settings.resumePlaybackAfterInterruptionDescription" = "When you return to the app, resume audio that iOS paused when another app took over.";
 "settings.resumeRewindFooter" = "When you resume a book you paused for under 5 minutes (brief), 5 minutes or more (short) or 1 day or more (long), it goes back this much, never past the start of the chapter. A brief pause does not rewind after you move to another place. Each book keeps its own pause time and can use its own values from the reader settings.";
 "settings.remoteButtons" = "Headset and car buttons";
 "settings.remoteButtons.chapter" = "Next / previous chapter";
