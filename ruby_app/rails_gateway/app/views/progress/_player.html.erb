@@ -34,7 +34,7 @@
     </label>
     <button type="button" data-action="player#stop"><%= t("player.stop") %></button>
     <audio controls preload="auto" aria-label="<%= t("player.title") %>" data-player-target="audio"
-           data-action="canplay->player#canPlay playing->player#playing timeupdate->player#timeUpdate ended->player#ended error->player#mediaError"></audio>
+           data-action="canplay->player#canPlay playing->player#playing pause->player#paused play->player#resumed timeupdate->player#timeUpdate ended->player#ended error->player#mediaError"></audio>
     <output data-player-target="status"></output>
     <p data-player-target="text" aria-label="<%= t("player.text") %>"></p>
     <ol data-player-target="chips" aria-label="<%= t("player.segments") %>"></ol>

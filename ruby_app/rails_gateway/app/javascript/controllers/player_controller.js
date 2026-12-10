@@ -18,6 +18,10 @@ export default class extends Controller {
     loadConverterRuntime().then(wasm => {
       if (this.lifecycle !== lifecycle) return
       this.estimateDurations = wasmChapterDurationEstimates(wasm)
+      this.resumeRule = typeof wasm.playback_resume_rewind_json_v1 === "function"
+        ? request => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(request)))
+        : null
+      if (this.player) this.player.resumeRule = this.resumeRule
       this.render()
     }).catch(() => undefined)
     const workspace = await conversionWorkspace()
@@ -27,7 +31,7 @@ export default class extends Controller {
     this.storage = storage
     this.player = new StreamPlayer({
       client: workspace.client, audio: this.audioTarget, storage, latency: latencyObservations,
-      publish: detail => this.publish(detail), render: () => this.render(),
+      publish: detail => this.publish(detail), render: () => this.render(), resumeRule: this.resumeRule,
     })
     this.sleepTimer = new SleepTimer({ audio: this.audioTarget })
     const starter = new ListenStarter({
@@ -108,6 +112,8 @@ export default class extends Controller {
   }
   jump() { readerSession.followAgain(); this.player?.jump(Number(this.chapterTarget.value)) }
   speed() { this.player?.setRate(Number(this.rateTarget.value)) }
+  paused() { this.player?.paused() }
+  resumed() { this.player?.resumed() }
   canPlay() { this.player?.canPlay() }
   playing() {
     this.player?.playing()

@@ -132,8 +132,8 @@ export default class extends Controller {
       const catalog = await loadTtsCatalog(true)
       const language = this.languageTarget.value
       const books = bookQueue.snapshot().filter(book => book.status === "ready")
-      const choices = (books.length ? books : [ undefined ]).map(book => this.hasNarrationPolicyOutlet
-        ? this.narrationPolicyOutlet.capture(language === "auto" ? book?.document?.language : language) : undefined)
+      const choices = await Promise.all((books.length ? books : [ undefined ]).map(async book => this.hasNarrationPolicyOutlet
+        ? this.narrationPolicyOutlet.capture(language === "auto" ? book?.document?.language : language) : undefined))
       readiness = await convertReadiness(choices.filter(Boolean), {
         catalog, pendingInstallation: pendingModelInstallation, installed: model => this.isInstalled(model),
       })
@@ -196,15 +196,29 @@ export default class extends Controller {
    * Starts a batch, or queues the books after the running one (P-16, P-17).
    * The workspace reports a rejected start as state.error.
    */
-  start(books, workspace, overrides = {}) {
+  async start(books, workspace, overrides = {}) {
     const language = this.languageTarget.value
-    const items = books.map((book) => ({
+    let items
+    try {
+      items = await this.captureItems(books, language, overrides)
+    } catch (error) {
+      this.showError(error instanceof Error ? error.message : String(error))
+      return
+    }
+    this.enqueue(items, workspace)
+  }
+
+  captureItems(books, language, overrides) {
+    return Promise.all(books.map(async (book) => ({
       preferences: this.hasNarrationPolicyOutlet
-        ? this.narrationPolicyOutlet.capture(language === "auto" ? book.document?.language : language) : undefined,
+        ? await this.narrationPolicyOutlet.capture(language === "auto" ? book.document?.language : language) : undefined,
       document: book.document, fileName: book.file.name, bookId: book.id,
       chapters: this.chaptersTarget.value.trim() || undefined, language: language === "auto" ? undefined : language,
       ...overrides,
-    }))
+    })))
+  }
+
+  enqueue(items, workspace) {
     let started
     if (workspace.state.phase === "converting") started = workspace.enqueue(items)
     // A paused batch keeps its books; the new ones join it and it resumes.

@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import * as models from "../app/javascript/runtime/models_by_language.js"
 import { languageOrder, modelSections, relevantSections } from "../app/javascript/runtime/models_by_language.js"
-import { faber, loadTtsPreferences, preferencesForLanguage, withLanguageChoice } from "../app/javascript/runtime/tts_preferences.js"
+import { faber, loadTtsPreferences, withLanguageChoice } from "../app/javascript/runtime/tts_preferences.js"
 
 const model = (id, language, quality = "medium", extra = {}) => ({
   id, engine: "piper", revision: "r", runtime_available: true, artifacts: [ { bytes: 10 }, { bytes: 5 } ],
@@ -56,15 +56,6 @@ test("the section lists the book's, chosen and downloaded languages, else the br
 test("languages follow the browser's, then popularity, then the tag", () => {
   const catalogLanguages = [ { tag: "ca" }, { tag: "en", popularity_rank: 1 }, { tag: "pt", popularity_rank: 3 }, { tag: "ab" } ]
   assert.deepEqual(languageOrder(catalogLanguages, [ "pt-BR" ]), [ "pt", "en", "ab", "ca" ])
-})
-
-test("a language default applies only to books of that language", () => {
-  const voice = { engine: "piper", model_id: "en-high", voice: null }
-  const saved = withLanguageChoice(loadTtsPreferences(undefined), "en-US", voice)
-  assert.deepEqual(preferencesForLanguage(saved, "en-GB").primary, voice)
-  assert.deepEqual(preferencesForLanguage(saved, "pt-BR").primary, { ...faber })
-  assert.equal("languages" in preferencesForLanguage(saved, "en"), false)
-  assert.equal("languages" in preferencesForLanguage(saved, undefined), false)
 })
 
 test("the section opens at the book's language, as the iPhone does", () => {

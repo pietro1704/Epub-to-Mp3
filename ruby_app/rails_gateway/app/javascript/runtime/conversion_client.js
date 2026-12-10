@@ -4,7 +4,6 @@
 // by the book queue, so there is no upload step: the document never leaves
 // this page.
 
-import { preferencesForLanguage } from "runtime/tts_preferences"
 import { isTerminal } from "runtime/job_execution"
 
 /**
@@ -62,20 +61,21 @@ export function snapshotRevision(snapshot) {
 
 export class ConversionClient {
   /**
-   * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, randomId?: () => string}} dependencies
+   * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, languageVoice?: (preferences: TtsPreferences, language?: string) => Promise<TtsPreferences>, randomId?: () => string}} dependencies
    */
-  constructor({ runtime, repository, execution, loadPreferences, randomId = () => crypto.randomUUID() }) {
+  constructor({ runtime, repository, execution, loadPreferences, languageVoice = async (preferences) => { const { languages: _languages, ...base } = preferences; return base }, randomId = () => crypto.randomUUID() }) {
     this.runtime = runtime
     this.repository = repository
     this.execution = execution
     this.loadPreferences = loadPreferences
+    this.languageVoice = languageVoice
     this.randomId = randomId
   }
 
   /** @param {SubmitRequest} request @returns {Promise<{jobId: string}>} */
   async submit(request) {
     const bookLanguage = request.language || request.document?.language
-    let preferences = structuredClone(request.preferences ?? preferencesForLanguage(this.loadPreferences(), bookLanguage))
+    let preferences = structuredClone(request.preferences ?? await this.languageVoice(this.loadPreferences(), bookLanguage))
     // A system or Edge primary, or an online secondary, is rejected rather than switched (P-25).
     if (preferences.primary.engine === "system" || preferences.primary.engine === "edge" || preferences.secondary?.engine === "edge")
       throw new Error(EDGE_UNAVAILABLE_ERROR)
