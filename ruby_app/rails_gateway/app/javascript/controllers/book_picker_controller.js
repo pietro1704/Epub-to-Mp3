@@ -1,12 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadTtsCatalog } from "runtime/converter_runtime"
+import { chapterRangeChange, chapterRangeView } from "runtime/chapter_range_picker"
 import { convertReadiness } from "runtime/convert_readiness"
 import { installedModel, pendingModelInstallation } from "runtime/model_installation"
 import { skippedPagesNotice } from "runtime/pdf_skipped_notice"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
-  static targets = ["files", "folder", "list", "row", "empty", "count", "error", "submit", "chapters", "language", "readiness", "reason", "install"]
+  static targets = ["files", "folder", "list", "row", "empty", "count", "error", "submit", "chapters", "language", "readiness", "reason", "install",
+    "rangeAll", "rangeSome", "rangeFrom", "rangeTo", "rangeHint"]
   static outlets = [ "narration-policy" ]
   static values = {
     uploading: String, ready: String, failed: String, idle: String, busy: String, missing: String,
@@ -25,7 +27,7 @@ export default class extends Controller {
     document.addEventListener("model-installation:changed", this.modelsChanged)
     window.addEventListener("focus", this.modelsChanged)
     for (const type of [ "change", "models:chosen", "narration-policy:rendered" ]) this.element.addEventListener(type, this.choicesChanged)
-    this.unsubscribe = bookQueue.subscribe((books) => { this.render(books); this.refreshReadiness() })
+    this.unsubscribe = bookQueue.subscribe((books) => { this.render(books); this.renderRange(); this.refreshReadiness() })
     conversionWorkspace().then((workspace) => {
       if (!this.element.isConnected) return
       this.workspace = workspace
@@ -46,6 +48,38 @@ export default class extends Controller {
     this.element.reset()
     for (const book of bookQueue.snapshot()) bookQueue.remove(book.id)
     this.showError("")
+    this.renderRange()
+  }
+
+  /** Shows the chapters field's range in the All chapters / From-To picker. */
+  renderRange() {
+    const view = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot())
+    this.rangeAllTarget.checked = view.all
+    this.rangeSomeTarget.checked = !view.all
+    this.rangeAllTarget.disabled = this.rangeSomeTarget.disabled = !view.enabled
+    for (const [ select, bound ] of [ [ this.rangeFromTarget, "from" ], [ this.rangeToTarget, "to" ] ]) {
+      const blank = new Option("", "")
+      blank.disabled = true
+      select.replaceChildren(blank, ...view.options.map((option) => {
+        const element = new Option(option.label, String(option.value))
+        element.disabled = bound === "to" && option.toDisabled
+        return element
+      }))
+      select.value = view[bound] === null ? "" : String(view[bound])
+      select.disabled = !view.listsEnabled
+    }
+    this.rangeHintTarget.hidden = view.enabled
+  }
+
+  rangeMode(event) { this.writeRange({ all: event.target.value === "all" }) }
+  rangeFrom(event) { this.writeRange({ from: Number(event.target.value) }) }
+  rangeTo(event) { this.writeRange({ to: Number(event.target.value) }) }
+
+  writeRange(change) {
+    const count = chapterRangeView(this.chaptersTarget.value, bookQueue.snapshot()).options.length
+    if (!count) return
+    this.chaptersTarget.value = chapterRangeChange(this.chaptersTarget.value, count, change)
+    this.renderRange()
   }
 
   choose(event) {

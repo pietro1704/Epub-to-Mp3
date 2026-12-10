@@ -36,13 +36,16 @@ void main() {
     );
     await tester.ensureVisible(field);
     await tester.enterText(field, 'fr');
+    await tester.pumpAndSettle();
+    final startButton = find.text('Start conversion');
     await tester.scrollUntilVisible(
-      find.text('Start conversion'),
+      startButton,
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(startButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start conversion'));
+    await tester.tap(startButton);
     await tester.pumpAndSettle();
 
     expect(request?.language, 'fr');

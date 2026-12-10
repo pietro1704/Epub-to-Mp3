@@ -77,6 +77,15 @@ en:
     chaptersLabel: "Which chapters do you want? (optional)"
     chaptersPlaceholder: "Example: 2 or 1-3 (leave blank for all)"
     chaptersHint: "Use one chapter number or an inclusive range. All chapters are used if left blank."
+    chapterPicker:
+      legend: "Chapters"
+      all: "All chapters"
+      range: "Range"
+      from: "From"
+      to: "To"
+      fromA11y: "First chapter"
+      toA11y: "Last chapter"
+      noBook: "Choose one book to pick its chapters."
     languageLabel: "Audio language"
     languageHint: "Automatic uses the language of the book, then Portuguese (Brazil)."
     languageOptions:

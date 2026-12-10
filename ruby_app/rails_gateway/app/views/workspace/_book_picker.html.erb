@@ -50,8 +50,23 @@
   <div class="book-picker__options">
     <label for="chapters"><%= t('form.chaptersLabel') %></label>
     <input id="chapters" type="text" inputmode="numeric" autocomplete="off" placeholder="<%= t('form.chaptersPlaceholder') %>"
-           aria-describedby="chapters-hint" data-book-picker-target="chapters">
+           aria-describedby="chapters-hint" data-book-picker-target="chapters" data-action="input->book-picker#renderRange">
     <p id="chapters-hint"><%= t('form.chaptersHint') %></p>
+    <%# Print-dialog style choice; it reads and writes the chapters field above. %>
+    <fieldset class="chapter-range" aria-describedby="chapter-range-hint">
+      <legend><%= t('form.chapterPicker.legend') %></legend>
+      <label><input type="radio" name="chapter-range-mode" value="all" checked disabled
+                    data-book-picker-target="rangeAll" data-action="change->book-picker#rangeMode"> <%= t('form.chapterPicker.all') %></label>
+      <label><input type="radio" name="chapter-range-mode" value="range" disabled
+                    data-book-picker-target="rangeSome" data-action="change->book-picker#rangeMode"> <%= t('form.chapterPicker.range') %></label>
+      <label for="chapter-range-from"><%= t('form.chapterPicker.from') %></label>
+      <select id="chapter-range-from" aria-label="<%= t('form.chapterPicker.fromA11y') %>" disabled
+              data-book-picker-target="rangeFrom" data-action="change->book-picker#rangeFrom"></select>
+      <label for="chapter-range-to"><%= t('form.chapterPicker.to') %></label>
+      <select id="chapter-range-to" aria-label="<%= t('form.chapterPicker.toA11y') %>" disabled
+              data-book-picker-target="rangeTo" data-action="change->book-picker#rangeTo"></select>
+      <p id="chapter-range-hint" data-book-picker-target="rangeHint"><%= t('form.chapterPicker.noBook') %></p>
+    </fieldset>
     <label for="language"><%= t('form.languageLabel') %></label>
     <select id="language" aria-describedby="language-hint" data-book-picker-target="language">
       <% %w[auto pt en].each do |code| %><option value="<%= code %>"><%= t("form.languageOptions.#{code}") %></option><% end %>

@@ -42,6 +42,8 @@ void registerManualConversionHistoryCases() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Iniciar conversão'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Iniciar conversão'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -71,9 +73,7 @@ void registerManualConversionHistoryCases() {
         final prefs = await SharedPreferences.getInstance();
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              sharedPrefsProvider.overrideWithValue(prefs),
-            ],
+            overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -116,8 +116,7 @@ void registerManualConversionHistoryCases() {
         expect(
           job.chapters.single.outputPath,
           isNull,
-          reason:
-              'An injected manifest alone does not establish an audio directory',
+          reason: 'An injected manifest alone does not establish an audio directory',
         );
         expect(job.usedSelections.single.modelId, 'pt_BR-faber-medium');
       } finally {
@@ -125,8 +124,6 @@ void registerManualConversionHistoryCases() {
       }
     },
   );
-
-
 
   for (final secondaryVoice in <String?>[null, 'pt-BR-AntonioNeural']) {
     testWidgets(
@@ -191,5 +188,4 @@ void registerManualConversionHistoryCases() {
       },
     );
   }
-
 }
