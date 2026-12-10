@@ -92,8 +92,13 @@ final class MacSettingsViewController: NSViewController {
             MacSettingsSections.header(L10n.string("settings.about")),
             MacSettingsSections.card(aboutRows()),
         ]
+        // Wide windows show the Models screen itself in the left column, as one screen with the
+        // preferences (MAC-SETTINGS-MODELS-INLINE); narrow ones keep the row that opens it.
+        let inlineModels = MacModelsViewController(settings: settings, source: SpeechModelsSource(client: speechModels),
+                                                   termsAcceptance: termsAcceptance)
+        addChild(inlineModels)
         let columns = MacSettingsColumns(narration: [MacSettingsSections.card([models.row])],
-                                         preferences: preferences)
+                                         preferences: preferences, wideNarration: inlineModels.view)
         columns.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(columns)
         NSLayoutConstraint.activate([
@@ -251,13 +256,16 @@ final class MacSettingsViewController: NSViewController {
 
     private static let skipIntervals = [15, 30, 45, 60]
 
+    /// A pushed page is open. The inline Models screen of wide windows is always a child, so it does not count.
+    private var isShowingDetail: Bool { children.contains { $0 is MacSettingsDetailNavigation } }
+
     @objc private func showReadingPreferences() {
-        guard voiceModelDestination == nil, children.isEmpty else { return }
+        guard voiceModelDestination == nil, !isShowingDetail else { return }
         pushDetail(MacReadingPreferencesViewController(settings: settings)) { [weak self] in self?.refresh() }
     }
 
     @objc private func showDownloads() {
-        guard voiceModelDestination == nil, children.isEmpty else { return }
+        guard voiceModelDestination == nil, !isShowingDetail else { return }
         pushDetail(MacLocalAudioDownloadsViewController(library: library)) { [weak self] in self?.refresh() }
     }
 

@@ -24,15 +24,20 @@ final class MacSettingsCard: NSView {
 
 /// One scrolling column or, from `breakpoint` points, two independently scrolling
 /// ones, like the Linux client's `AdaptiveSettingsLayout` (PARITY-MAC-SETTINGS-2).
+/// With `wideNarration`, the left column is that view (the Models screen itself) instead of
+/// the narration rows, so a wide window has no lone row over an empty half and Models pages
+/// open inside the column (MAC-SETTINGS-MODELS-INLINE).
 final class MacSettingsColumns: NSView {
     static let breakpoint: CGFloat = 960
     private let narration: [NSView]
     private let preferences: [NSView]
+    private let wideNarration: NSView?
     private var showsTwoColumns: Bool?
 
-    init(narration: [NSView], preferences: [NSView]) {
+    init(narration: [NSView], preferences: [NSView], wideNarration: NSView? = nil) {
         self.narration = narration
         self.preferences = preferences
+        self.wideNarration = wideNarration
         super.init(frame: .zero)
         arrange(twoColumns: false)
     }
@@ -49,6 +54,7 @@ final class MacSettingsColumns: NSView {
         guard twoColumns != showsTwoColumns else { return }
         showsTwoColumns = twoColumns
         (narration + preferences).forEach { $0.removeFromSuperview() }
+        wideNarration?.removeFromSuperview()
         subviews.forEach { $0.removeFromSuperview() }
         guard twoColumns else {
             install(narration + preferences, in: self)
@@ -72,7 +78,18 @@ final class MacSettingsColumns: NSView {
             right.trailingAnchor.constraint(equalTo: trailingAnchor),
             left.widthAnchor.constraint(equalTo: right.widthAnchor),
         ])
-        install(narration, in: left)
+        if let wideNarration {
+            wideNarration.translatesAutoresizingMaskIntoConstraints = false
+            left.addSubview(wideNarration)
+            NSLayoutConstraint.activate([
+                wideNarration.topAnchor.constraint(equalTo: left.topAnchor),
+                wideNarration.bottomAnchor.constraint(equalTo: left.bottomAnchor),
+                wideNarration.leadingAnchor.constraint(equalTo: left.leadingAnchor),
+                wideNarration.trailingAnchor.constraint(equalTo: left.trailingAnchor),
+            ])
+        } else {
+            install(narration, in: left)
+        }
         install(preferences, in: right)
     }
 
