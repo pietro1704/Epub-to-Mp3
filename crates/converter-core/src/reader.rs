@@ -59,41 +59,103 @@ pub fn audio_pages_json(request: &str) -> Result<String> {
     bounded(request.len(), MAX_CHAPTER_BYTES * 4, "request bytes")?;
     let request: ChapterRequest =
         serde_json::from_str(request).map_err(|error| ReaderError::Invalid(error.to_string()))?;
-    let chapter = render_chapter(request)?;
-    let pages: Vec<_> = match &chapter.audio_match {
-        Some(found) => chapter
-            .pages
-            .iter()
-            .enumerate()
-            .filter(|(_, page)| page.end > found.start && page.start < found.end.max(found.start + 1))
-            .map(|(index, page)| {
-                serde_json::json!({"index": index, "html": page.html, "start": page.start, "end": page.end})
-            })
-            .collect(),
-        None => Vec::new(),
-    };
-    encode(&serde_json::json!({"version": 1, "audioMatch": chapter.audio_match, "pages": pages}))
+    validate(&request)?;
+    let (audio_match, pages) = FOLLOWED.with(|cached| -> Result<_> {
+        let mut cached = cached.borrow_mut();
+        if !cached
+            .as_ref()
+            .is_some_and(|(key, _)| key.matches(&request))
+        {
+            // Drop the previous chapter before laying out the next one.
+            *cached = None;
+            let layout = layout::follow(document(&request)?, &request)?;
+            *cached = Some((FollowKey::of(&request), layout));
+        }
+        let (_, layout) = cached.as_ref().expect("laid out above");
+        layout::audio_pages(layout, &request)
+    })?;
+    let pages: Vec<_> = pages
+        .into_iter()
+        .map(|(index, page)| {
+            serde_json::json!({"index": index, "html": page.html, "start": page.start, "end": page.end})
+        })
+        .collect();
+    encode(&serde_json::json!({"version": 1, "audioMatch": audio_match, "pages": pages}))
+}
+
+/// Everything in a chapter request except the narration: equal keys lay the chapter out alike.
+struct FollowKey {
+    html: Option<String>,
+    text: String,
+    css: Option<String>,
+    preferences: [u64; 3],
+    search_text: String,
+    highlights: Vec<[usize; 2]>,
+}
+
+impl FollowKey {
+    fn of(request: &ChapterRequest) -> Self {
+        Self {
+            html: request.html.clone(),
+            text: request.text.clone(),
+            css: request.css.clone(),
+            preferences: Self::preferences(request),
+            search_text: request.search_text.clone(),
+            highlights: request.highlights.clone(),
+        }
+    }
+
+    fn preferences(request: &ChapterRequest) -> [u64; 3] {
+        let preferences = &request.preferences;
+        [
+            preferences.font_scale.to_bits(),
+            preferences.line_height.to_bits(),
+            preferences.width_rem.to_bits(),
+        ]
+    }
+
+    fn matches(&self, request: &ChapterRequest) -> bool {
+        self.preferences == Self::preferences(request)
+            && self.html == request.html
+            && self.text == request.text
+            && self.css == request.css
+            && self.search_text == request.search_text
+            && self.highlights == request.highlights
+    }
+}
+
+thread_local! {
+    /// The last chapter a narration update laid out: follow updates repeat it sentence after sentence.
+    static FOLLOWED: std::cell::RefCell<Option<(FollowKey, layout::Followed)>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 pub fn render_chapter(request: ChapterRequest) -> Result<ReaderChapter> {
+    validate(&request)?;
+    layout::build(document(&request)?, &request)
+}
+
+fn validate(request: &ChapterRequest) -> Result<()> {
     if request.version != 1 {
         return Err(ReaderError::Invalid("Unsupported reader version".into()));
     }
     bounded(request.text.len(), MAX_CHAPTER_BYTES, "fallback text bytes")?;
     bounded(request.search_text.len(), 4096, "search bytes")?;
-    bounded(request.audio_text.len(), 64 * 1024, "audio text bytes")?;
+    bounded(request.audio_text.len(), 64 * 1024, "audio text bytes")
+}
+
+fn document(request: &ChapterRequest) -> Result<markup::Document> {
     #[cfg(test)]
     CHAPTER_LAYOUTS.with(|count| count.set(count.get() + 1));
     let stylesheet = request.css.as_deref().unwrap_or("");
-    let document = match request
+    match request
         .html
         .as_deref()
         .filter(|html| !html.trim().is_empty())
     {
-        Some(html) => markup::sanitize(html, stylesheet)?,
-        None => markup::fallback(&request.text, stylesheet)?,
-    };
-    layout::build(document, &request)
+        Some(html) => markup::sanitize(html, stylesheet),
+        None => markup::fallback(&request.text, stylesheet),
+    }
 }
 
 fn encode(value: &impl serde::Serialize) -> Result<String> {
@@ -103,9 +165,9 @@ fn encode(value: &impl serde::Serialize) -> Result<String> {
     Ok(json)
 }
 
-/// Chapter documents parsed and laid out on this thread, for the cost tests.
 #[cfg(test)]
 thread_local! {
+    /// Chapter documents parsed and laid out on this thread, for the cost tests.
     pub(crate) static CHAPTER_LAYOUTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
