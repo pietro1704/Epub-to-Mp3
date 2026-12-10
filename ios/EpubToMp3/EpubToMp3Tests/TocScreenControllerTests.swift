@@ -4,6 +4,29 @@ import XCTest
 
 final class TocScreenControllerTests: XCTestCase {
     @MainActor
+    func testOnlyOneContentsRowUsesTheCurrentChapterTint() throws {
+        let rows = [
+            ReaderTocRow(title: "Part", level: 0, chapterIndex: 4),
+            ReaderTocRow(title: "Playing chapter", level: 1, chapterIndex: 4),
+            ReaderTocRow(title: "Reading chapter", level: 1, chapterIndex: 5)
+        ]
+        let controller = TocScreenController(fulltext: nil, snapshot: snapshot(),
+            currentChapterIndex: 4, readingChapterIndex: 5,
+            onJump: { _ in }, onDownload: nil, onDownloadAll: nil,
+            onCancelDownloads: nil, onClearDownloads: nil, sourceRows: rows)
+        controller.loadViewIfNeeded()
+
+        let cells = rows.indices.map {
+            controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: $0, section: 0))
+        }
+        XCTAssertEqual(cells.map { $0.accessibilityTraits.contains(.selected) }, [false, true, false])
+        let colors = try cells.map { cell in
+            try XCTUnwrap(cell.contentConfiguration as? UIListContentConfiguration).textProperties.color
+        }
+        XCTAssertEqual(colors, [.label, controller.view.tintColor, .label])
+    }
+
+    @MainActor
     func testChapterSelectionPolicyLeavesItsDownloadAccessoryIndependent() throws {
         var selected: [Int] = []
         var downloads: [Int] = []
