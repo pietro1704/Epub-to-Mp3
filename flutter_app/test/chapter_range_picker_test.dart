@@ -90,8 +90,8 @@ void main() {
 
   testWidgets('without a book the picker is disabled', (tester) async {
     await _pumpPicker(tester, labels: null);
-    expect(_button(tester, 'chapter-range-from').onChanged, isNull);
-    expect(_button(tester, 'chapter-range-to').onChanged, isNull);
+    expect(find.byKey(const ValueKey('chapter-range-from')), findsNothing);
+    expect(find.byKey(const ValueKey('chapter-range-to')), findsNothing);
     final choice = tester.widget<SegmentedButton<bool>>(
       find.byType(SegmentedButton<bool>),
     );
@@ -102,9 +102,9 @@ void main() {
   testWidgets('choosing From and To fills the range text', (tester) async {
     final controller = await _pumpPicker(tester);
     expect(
-      _button(tester, 'chapter-range-from').onChanged,
-      isNull,
-      reason: 'All chapters is selected',
+      find.byKey(const ValueKey('chapter-range-from')),
+      findsNothing,
+      reason: 'All chapters hides From and To, like iOS and macOS',
     );
 
     await tester.tap(find.text('Range'));
@@ -130,7 +130,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('range-text')), '');
     await tester.pumpAndSettle();
-    expect(_button(tester, 'chapter-range-from').onChanged, isNull);
+    expect(find.byKey(const ValueKey('chapter-range-from')), findsNothing);
   });
 
   testWidgets('To cannot be before From', (tester) async {
@@ -179,7 +179,7 @@ void main() {
   });
 
   testWidgets('pt-BR labels the picker in Portuguese', (tester) async {
-    final controller = TextEditingController();
+    final controller = TextEditingController(text: '1-3');
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(

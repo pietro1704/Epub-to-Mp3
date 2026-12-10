@@ -104,10 +104,7 @@ class ChapterRangePicker extends StatelessWidget {
           label: semantics,
           child: InputDecorator(
             isEmpty: value == null,
-            decoration: InputDecoration(
-              labelText: label,
-              enabled: rangeEnabled,
-            ),
+            decoration: InputDecoration(labelText: label),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
                 isExpanded: true,
@@ -164,30 +161,35 @@ class ChapterRangePicker extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(t.convertChapterPickerNoBook),
               ),
-            const SizedBox(height: 8),
-            list(
-              key: 'chapter-range-from',
-              label: t.convertChapterPickerFrom,
-              semantics: t.convertChapterPickerFromA11y,
-              value: from,
-              onChanged: (position) => _write(
-                chapterRangeText(position, math.max(position, to ?? position)),
-              ),
-            ),
-            const SizedBox(height: 8),
-            list(
-              key: 'chapter-range-to',
-              label: t.convertChapterPickerTo,
-              semantics: t.convertChapterPickerToA11y,
-              value: to,
-              allowed: (position) => from == null || position >= from,
-              onChanged: (position) => _write(
-                chapterRangeText(
-                  math.min(from ?? position, position),
-                  position,
+            if (rangeEnabled) ...[
+              const SizedBox(height: 8),
+              list(
+                key: 'chapter-range-from',
+                label: t.convertChapterPickerFrom,
+                semantics: t.convertChapterPickerFromA11y,
+                value: from,
+                onChanged: (position) => _write(
+                  chapterRangeText(
+                    position,
+                    math.max(position, to ?? position),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              list(
+                key: 'chapter-range-to',
+                label: t.convertChapterPickerTo,
+                semantics: t.convertChapterPickerToA11y,
+                value: to,
+                allowed: (position) => from == null || position >= from,
+                onChanged: (position) => _write(
+                  chapterRangeText(
+                    math.min(from ?? position, position),
+                    position,
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       },
