@@ -22,8 +22,17 @@ final class ReaderContinuousScrollTests: XCTestCase {
     }
 
     private final class Box { var chapters: [Int] = [] }
+    private final class Counter { var calls = 0 }
 
-    private func makeRig(chapters: Int = 6, active: Int = 2) -> Rig {
+    /// The live Rust planner, counting every JSON round trip.
+    private func countingPlanner(_ counter: Counter) -> ReaderScrollPlanner {
+        ReaderScrollPlanner { request in
+            counter.calls += 1
+            return try ReaderScrollPlanner.live.transport(request)
+        }
+    }
+
+    private func makeRig(chapters: Int = 6, active: Int = 2, planner: ReaderScrollPlanner = .live) -> Rig {
         let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let textView = UITextView(frame: CGRect(x: 10, y: 0, width: 300, height: 1000))
         textView.isScrollEnabled = false
@@ -32,7 +41,7 @@ final class ReaderContinuousScrollTests: XCTestCase {
         let activations = Box()
         var controller: ReaderContinuousScroll!
         controller = ReaderContinuousScroll(
-            scrollView: scrollView, textView: textView,
+            scrollView: scrollView, textView: textView, planner: planner,
             chapterCount: { chapters },
             render: { [unowned self] in self.text($0) },
             activated: { chapter in
@@ -118,6 +127,28 @@ final class ReaderContinuousScrollTests: XCTestCase {
         rig.scrollView.contentOffset.y = 1200
         rig.controller.settle()
         XCTAssertEqual(rig.controller.activeChapter, 3)
+    }
+
+    /// Review item 20: an overscroll at the book top, or a settle with the viewport top still inside the
+    /// active chapter, cannot change the active chapter and must not cross into Rust on every tick.
+    func testScrollTicksThatCannotSwapMakeNoRustCalls() throws {
+        let counter = Counter()
+        let rig = makeRig(active: 0, planner: countingPlanner(counter))
+        XCTAssertTrue(rig.controller.isMounted(1))
+        counter.calls = 0
+        for tick in 1...10 {
+            rig.scrollView.contentOffset.y = CGFloat(-10 * tick)
+            rig.controller.didScroll()
+        }
+        rig.scrollView.contentOffset.y = 300
+        rig.controller.settle()
+        XCTAssertEqual(rig.controller.activeChapter, 0)
+        XCTAssertEqual(counter.calls, 0, "\(counter.calls) Rust round trips for scroll ticks that cannot swap")
+
+        let activeHeight = try XCTUnwrap(rig.controller.height(of: 0))
+        rig.scrollView.contentOffset.y = CGFloat(activeHeight) + 50
+        rig.controller.didScroll()
+        XCTAssertEqual(rig.controller.activeChapter, 1, "a mounted neighbour below still takes over")
     }
 
     func testDisablingRestoresPlainChapterScrolling() {

@@ -14,6 +14,15 @@ final class MacReaderContinuousScrollTests: XCTestCase {
     }
 
     private final class Box { var chapters: [Int] = [] }
+    private final class Counter { var calls = 0 }
+
+    /// The live Rust planner, counting every JSON round trip.
+    private func countingPlanner(_ counter: Counter) -> ReaderScrollPlanner {
+        ReaderScrollPlanner { request in
+            counter.calls += 1
+            return try ReaderScrollPlanner.live.transport(request)
+        }
+    }
 
     private struct Rig {
         let scrollView: NSScrollView
@@ -22,7 +31,7 @@ final class MacReaderContinuousScrollTests: XCTestCase {
         let activations: Box
     }
 
-    private func makeRig(chapters: Int = 6, active: Int = 2) -> Rig {
+    private func makeRig(chapters: Int = 6, active: Int = 2, planner: ReaderScrollPlanner = .live) -> Rig {
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 480))
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 1000))
         textView.isEditable = false
@@ -32,7 +41,7 @@ final class MacReaderContinuousScrollTests: XCTestCase {
         let activations = Box()
         var controller: MacReaderContinuousScroll!
         controller = MacReaderContinuousScroll(
-            scrollView: scrollView, textView: textView,
+            scrollView: scrollView, textView: textView, planner: planner,
             chapterCount: { chapters },
             render: { [unowned self] in self.text($0) },
             activated: { chapter in
@@ -80,6 +89,25 @@ final class MacReaderContinuousScrollTests: XCTestCase {
         // Chapter 3 now starts where chapter 2 ended: the same text is 700 points above its origin.
         XCTAssertEqual(clip.bounds.origin.y, 300 - 1000, accuracy: 1)
         XCTAssertFalse(rig.controller.activateMounted(5), "an unmounted chapter is loaded the ordinary way")
+    }
+
+    /// Review item 20: a settle with the viewport top still inside the active chapter cannot change the
+    /// active chapter and must not cross into Rust.
+    func testASettleThatCannotSwapMakesNoRustCalls() {
+        let counter = Counter()
+        let rig = makeRig(planner: countingPlanner(counter))
+        let clip = rig.scrollView.contentView
+        clip.scroll(to: NSPoint(x: 0, y: 300))
+        rig.scrollView.reflectScrolledClipView(clip)
+        counter.calls = 0
+        for _ in 1...5 { rig.controller.settle() }
+        XCTAssertEqual(rig.controller.activeChapter, 2)
+        XCTAssertEqual(counter.calls, 0, "\(counter.calls) Rust round trips for settles that cannot swap")
+
+        clip.scroll(to: NSPoint(x: 0, y: 1050))
+        rig.scrollView.reflectScrolledClipView(clip)
+        rig.controller.settle()
+        XCTAssertEqual(rig.controller.activeChapter, 3, "a mounted neighbour below still takes over")
     }
 
     func testDisablingReleasesNeighboursAndInsets() {
