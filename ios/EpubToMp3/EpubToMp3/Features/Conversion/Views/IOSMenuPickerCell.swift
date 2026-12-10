@@ -24,7 +24,6 @@ final class IOSMenuPickerCell: UITableViewCell {
         titleLabel.isAccessibilityElement = false
 
         var configuration = UIButton.Configuration.plain()
-        configuration.indicator = .none
         configuration.image = UIImage(systemName: "chevron.up.chevron.down")
         configuration.imagePlacement = .trailing
         configuration.imagePadding = 6
