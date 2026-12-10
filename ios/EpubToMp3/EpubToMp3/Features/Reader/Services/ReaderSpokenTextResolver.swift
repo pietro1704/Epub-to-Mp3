@@ -3,6 +3,61 @@ import Foundation
 /// Maps measured utterance ranges to publisher-rendered text without choosing
 /// another occurrence of a repeated phrase. Whitespace may differ after HTML import.
 enum ReaderSpokenTextResolver {
+    /// Memoized work for one (chapter text, rendered text) pair. The narration follower and the highlight ask for
+    /// the same passage several times a second; the regex compile and the whole-chapter scan run once per passage.
+    private final class Memo: @unchecked Sendable {
+        private let lock = NSRecursiveLock()
+        private var chapterText = ""
+        private var renderedText = ""
+        private var matches: [MatchKey: NSTextCheckingResult?] = [:]
+        private var wordRanges: [SpeechAudioAlignment.Passage: [Int: NSRange]] = [:]
+        private(set) var matchComputations = 0
+        private let limit = 24
+
+        struct MatchKey: Hashable { let text: String; let sourceOffset: Int? }
+
+        func withContext<T>(chapterText: String, renderedText: String, _ body: (Memo) -> T) -> T {
+            lock.lock(); defer { lock.unlock() }
+            if self.renderedText != renderedText || self.chapterText != chapterText {
+                self.chapterText = chapterText
+                self.renderedText = renderedText
+                matches.removeAll()
+                wordRanges.removeAll()
+            }
+            return body(self)
+        }
+
+        func cachedMatch(_ key: MatchKey, compute: () -> NSTextCheckingResult?) -> NSTextCheckingResult? {
+            if let hit = matches[key] { return hit }
+            if matches.count >= limit { matches.removeAll() }
+            matchComputations += 1
+            let value = compute()
+            matches[key] = .some(value)
+            return value
+        }
+
+        func cachedRanges(_ passage: SpeechAudioAlignment.Passage, compute: () -> [Int: NSRange]) -> [Int: NSRange] {
+            if let hit = wordRanges[passage] { return hit }
+            if wordRanges.count >= limit { wordRanges.removeAll() }
+            let value = compute()
+            wordRanges[passage] = value
+            return value
+        }
+
+        func reset() {
+            lock.lock(); defer { lock.unlock() }
+            chapterText = ""; renderedText = ""
+            matches.removeAll(); wordRanges.removeAll(); matchComputations = 0
+        }
+
+        var computations: Int { lock.lock(); defer { lock.unlock() }; return matchComputations }
+    }
+    private static let memo = Memo()
+
+    /// How many full-chapter passage matches ran since `resetMemoForTesting()`. Test seam.
+    static var matchComputationCount: Int { memo.computations }
+    static func resetMemoForTesting() { memo.reset() }
+
     static func word(_ spoken: SpeechAudioAlignment.Word, passage: SpeechAudioAlignment.Passage,
                      chapterText: String, renderedText: String) -> NSRange? {
         ranges(passage: passage, chapterText: chapterText, renderedText: renderedText)[spoken.location]
@@ -10,6 +65,13 @@ enum ReaderSpokenTextResolver {
 
     static func ranges(passage: SpeechAudioAlignment.Passage, chapterText: String,
                        renderedText: String) -> [Int: NSRange] {
+        memo.withContext(chapterText: chapterText, renderedText: renderedText) { memo in
+            memo.cachedRanges(passage) { computeRanges(passage: passage, chapterText: chapterText, renderedText: renderedText) }
+        }
+    }
+
+    private static func computeRanges(passage: SpeechAudioAlignment.Passage, chapterText: String,
+                                      renderedText: String) -> [Int: NSRange] {
         guard let match = match(passage.text, sourceOffset: passage.sourceOffset,
                                 chapterText: chapterText, renderedText: renderedText) else { return [:] }
         // Each non-whitespace run has a capture, so changes in HTML whitespace
@@ -165,6 +227,15 @@ enum ReaderSpokenTextResolver {
     /// The occurrence of `text` that starts at `sourceOffset`, when it is not unique.
     private static func match(_ text: String, sourceOffset: Int?, chapterText: String,
                               renderedText: String) -> NSTextCheckingResult? {
+        memo.withContext(chapterText: chapterText, renderedText: renderedText) { memo in
+            memo.cachedMatch(.init(text: text, sourceOffset: sourceOffset)) {
+                computeMatch(text, sourceOffset: sourceOffset, chapterText: chapterText, renderedText: renderedText)
+            }
+        }
+    }
+
+    private static func computeMatch(_ text: String, sourceOffset: Int?, chapterText: String,
+                                     renderedText: String) -> NSTextCheckingResult? {
         guard let expression = expression(for: text) else { return nil }
         var rendered = expression.matches(in: renderedText, range: NSRange(renderedText.startIndex..., in: renderedText))
         if rendered.isEmpty, let displayed = self.expression(for: text, separator: displayedSeparator) {

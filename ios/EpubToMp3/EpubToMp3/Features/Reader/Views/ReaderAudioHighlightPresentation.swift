@@ -2,7 +2,77 @@ import Combine
 import Foundation
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
+
+#if os(iOS) || os(macOS)
+/// A counter that moves whenever a text storage is edited, so a reader can tell "same text" without copying
+/// and comparing the whole chapter string on every paint tick.
+final class RenderedTextVersion: @unchecked Sendable {
+    private weak var storage: NSTextStorage?
+    private var token: NSObjectProtocol?
+    private let lock = NSLock()
+    private var counter = 0
+
+    private func bump() { lock.lock(); counter += 1; lock.unlock() }
+
+    func current(for storage: NSTextStorage?) -> Int? {
+        guard let storage else { return nil }
+        if self.storage !== storage {
+            if let token { NotificationCenter.default.removeObserver(token) }
+            self.storage = storage
+            bump()
+            // Posted synchronously on the editing thread, so a read right after an edit sees it.
+            token = NotificationCenter.default.addObserver(
+                forName: NSTextStorage.didProcessEditingNotification, object: storage, queue: nil) { [weak self] _ in
+                self?.bump()
+            }
+        }
+        lock.lock(); defer { lock.unlock() }
+        return counter
+    }
+
+    deinit { if let token { NotificationCenter.default.removeObserver(token) } }
+}
+#endif
+
+/// Maps a system-voice word to its rendered sentence. The chapter's sentences and the utterance's position
+/// are resolved once per (chapter, rendered text) and utterance, not once per spoken word.
+@MainActor
+final class SpokenWordMapper {
+    var splitSentences: (EbookFulltext.Chapter) -> [SentenceSpan] = { $0.splitSentences() }
+    private var context: (chapter: EbookFulltext.Chapter, text: String)?
+    private var sentences: [NSRange] = []
+    private var utterance: (text: String, base: NSRange, isUnique: Bool)?
+
+    /// nil when the word cannot be placed unambiguously: the caller clears the paint.
+    func place(_ output: SpeechFallbackPlayer.SpokenWord, chapter: EbookFulltext.Chapter,
+               renderedText: String) -> (sentence: NSRange?, word: NSRange)? {
+        let rendered = renderedText as NSString
+        if context?.chapter != chapter || context?.text != renderedText {
+            context = (chapter, renderedText)
+            sentences = Array(ReaderAudioHighlightPresentation.sentenceRanges(
+                spans: splitSentences(chapter), in: rendered).values)
+            utterance = nil
+        }
+        if utterance?.text != output.text {
+            let base = rendered.range(of: output.text)
+            var unique = false
+            if base.location != NSNotFound {
+                // Reject ambiguous partial utterances rather than highlighting another
+                // occurrence of the same paragraph in this chapter.
+                let tail = NSRange(location: NSMaxRange(base), length: rendered.length - NSMaxRange(base))
+                unique = rendered.range(of: output.text, range: tail).location == NSNotFound
+            }
+            utterance = (output.text, base, unique)
+        }
+        guard let utterance, utterance.base.location != NSNotFound, output.range.location >= 0,
+              NSMaxRange(output.range) <= utterance.base.length, utterance.isUnique else { return nil }
+        let word = NSRange(location: utterance.base.location + output.range.location, length: output.range.length)
+        return (sentences.first { NSIntersectionRange($0, word).length > 0 }, word)
+    }
+}
 
 /// Paint-only TextKit attributes preserve annotations, typography and the raw
 /// reader offset. Clock samples may never navigate or repaginate the reader.
@@ -15,7 +85,21 @@ final class ReaderAudioHighlightPresentation {
         /// `nil` while no text surface is on screen.
         let renderedText: @MainActor () -> String?
         let paint: @MainActor (_ sentence: NSRange?, _ word: NSRange?) -> Void
+        /// Moves whenever the rendered text may have changed; nil when the surface cannot tell, so the text is
+        /// fetched and compared on every use.
+        var textVersion: @MainActor () -> Int? = { nil }
     }
+
+    private var cachedText: (version: Int, text: String)?
+    /// The rendered text, copied from the surface only when its version moved.
+    private func currentRenderedText() -> String? {
+        guard let version = surface.textVersion() else { cachedText = nil; return surface.renderedText() }
+        if let cachedText, cachedText.version == version { return cachedText.text }
+        guard let text = surface.renderedText() else { cachedText = nil; return nil }
+        cachedText = (version, text)
+        return text
+    }
+    private let speechWords = SpokenWordMapper()
 
     private let player: AudioPlayer
     private let surface: Surface
@@ -87,7 +171,7 @@ final class ReaderAudioHighlightPresentation {
         if player.isSeeking { held = nil }
         guard let held, trackingEnabled, !player.isPlaying, player.isPlaybackForReaderBook(held.bookID),
               surface.bookID() == held.bookID, surface.chapter() == held.chapter,
-              surface.renderedText() == held.text else {
+              currentRenderedText() == held.text else {
             paint(sentence: nil, word: nil)
             return
         }
@@ -96,7 +180,7 @@ final class ReaderAudioHighlightPresentation {
 
     private func narrate(sentence: NSRange?, word: NSRange?) {
         if sentence != nil || word != nil, let bookID = surface.bookID(), let chapter = surface.chapter(),
-           let text = surface.renderedText() {
+           let text = currentRenderedText() {
             held = (bookID, chapter, text, sentence, word)
         }
         paint(sentence: sentence, word: word)
@@ -147,7 +231,7 @@ final class ReaderAudioHighlightPresentation {
     private func paintPosition(_ position: PlaybackAudioOutput.Position?) {
         guard trackingEnabled, let position, player.isPlaying, !player.isSeeking,
               let bookID = surface.bookID(), player.isPlaybackForReaderBook(bookID),
-              let renderedText = surface.renderedText(),
+              let renderedText = currentRenderedText(),
               let chapter = surface.chapter(),
               chapter.zeroBasedEpubIndex == position.chapterIndex - ReaderPlaybackLocation.reportedIndexBase(
                 job: player.snapshot, usesSegmentQueue: player.usesSegmentQueue) else { clear(); return }
@@ -246,20 +330,10 @@ final class ReaderAudioHighlightPresentation {
     private func renderSpeech(_ output: SpeechFallbackPlayer.SpokenWord?) {
         guard trackingEnabled, let output, player.isUsingSpeechFallback, player.isPlaying, !player.isSeeking,
               let bookID = surface.bookID(), player.isPlaybackForReaderBook(bookID),
-              let renderedText = surface.renderedText(), let chapter = surface.chapter(),
+              let renderedText = currentRenderedText(), let chapter = surface.chapter(),
               output.chapterIndex == chapter.zeroBasedEpubIndex else { clear(); return }
-        let rendered = renderedText as NSString
-        let base = rendered.range(of: output.text)
-        guard base.location != NSNotFound, output.range.location >= 0,
-              NSMaxRange(output.range) <= base.length else { clear(); return }
-        // Reject ambiguous partial utterances rather than highlighting another
-        // occurrence of the same paragraph in this chapter.
-        let tail = NSRange(location: NSMaxRange(base), length: rendered.length - NSMaxRange(base))
-        guard rendered.range(of: output.text, range: tail).location == NSNotFound else { clear(); return }
-        let word = NSRange(location: base.location + output.range.location, length: output.range.length)
-        let sentence = Self.sentenceRanges(spans: chapter.splitSentences(), in: rendered).values
-            .first { NSIntersectionRange($0, word).length > 0 }
-        narrate(sentence: sentence, word: sentence == nil ? nil : word)
+        guard let placed = speechWords.place(output, chapter: chapter, renderedText: renderedText) else { clear(); return }
+        narrate(sentence: placed.sentence, word: placed.sentence == nil ? nil : placed.word)
     }
 
     private func paint(sentence: NSRange?, word: NSRange?) {
@@ -270,6 +344,7 @@ final class ReaderAudioHighlightPresentation {
 #if os(iOS)
 extension ReaderAudioHighlightPresentation {
     convenience init(document: ReaderBookDocument, player: AudioPlayer, textView: UITextView, settings: AppSettings) {
+        let version = RenderedTextVersion()
         self.init(player: player, settings: settings, surface: Surface(
             bookID: { document.book.id },
             chapter: {
@@ -281,7 +356,8 @@ extension ReaderAudioHighlightPresentation {
             renderedText: { [weak textView] in textView?.text },
             paint: { [weak textView] sentence, word in
                 (textView?.layoutManager as? ReaderPlaybackLayoutManager)?.paint(sentence: sentence, word: word)
-            }))
+            },
+            textVersion: { [weak textView] in version.current(for: textView?.textStorage) }))
     }
 }
 
