@@ -253,7 +253,17 @@ final class MacReaderContinuousScroll {
         scrollView.automaticallyAdjustsContentInsets = false
         let current = scrollView.contentInsets
         guard current.top != top || current.bottom != bottom else { return }
+        // Reserving scroll range must never move the text: AppKit may re-pin the clip view to the new inset (to
+        // `-top`), which would make a neighbour the viewport top and swap the active chapter back and forth.
+        let origin = clipView.bounds.origin
+        let wasSettling = isSettling
+        isSettling = true
+        defer { isSettling = wasSettling }
         scrollView.contentInsets = NSEdgeInsets(top: top, left: current.left, bottom: bottom, right: current.right)
+        if clipView.bounds.origin != origin {
+            clipView.scroll(to: origin)
+            scrollView.reflectScrolledClipView(clipView)
+        }
     }
 
     private func dropSiblings() {
