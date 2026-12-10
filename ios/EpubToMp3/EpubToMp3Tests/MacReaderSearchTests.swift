@@ -20,8 +20,8 @@ final class MacReaderSearchTests: XCTestCase {
         defer { reader.close() }
         reader.controller.annotations.performSearch(query: "haystack")
         await reader.controller.annotations.searchTask?.value
-        XCTAssertEqual(reader.selectedText(), "haystack")
-        XCTAssertTrue(reader.text.string.contains("Second chapter preface"))
+        XCTAssertEqual(reader.selectedText(), "haystack", reader.diagnostic())
+        XCTAssertTrue(reader.text.string.contains("Second chapter preface"), reader.diagnostic())
     }
 
     func testSearchIgnoresAccentsAndSurroundingSpacesLikeIOS() async throws {
@@ -31,12 +31,20 @@ final class MacReaderSearchTests: XCTestCase {
         let selected = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in reader.selectedText() == "haystack" }, object: nil)
         await fulfillment(of: [selected], timeout: 5)
+        XCTAssertEqual(reader.selectedText(), "haystack", reader.diagnostic())
     }
 
     private struct OpenReader {
         let controller: MacReaderViewController
         let text: MacReaderTextView
         let close: () -> Void
+
+        func diagnostic() -> String {
+            let scroll = text.enclosingScrollView
+            return "text=\(text.string.prefix(50).debugDescription) clip=\(String(describing: scroll?.contentView.bounds)) "
+                + "insets=\(String(describing: scroll?.contentInsets)) frame=\(text.frame) "
+                + "selected=\(text.selectedRange()) sheet=\(String(describing: text.window?.attachedSheet))"
+        }
 
         func selectedText() -> String {
             (text.string as NSString).substring(with: text.selectedRange())
