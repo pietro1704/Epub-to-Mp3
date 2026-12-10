@@ -19,7 +19,9 @@ enum PlaybackRelaunchRestoration {
         isListeningActive: @escaping @MainActor () -> Bool = { false },
         onRestored: @escaping @MainActor () -> Void
     ) {
-        let gate = PlaybackAutoStart.Gate(enabled: settings.resumePlaybackOnOpenStored)
+        let gate = player.claimColdLaunchPlayback()
+            ? PlaybackAutoStart.Gate(enabled: settings.resumePlaybackOnOpenStored)
+            : nil
         guard let bookID = currentBookID(location: player.location) else { return }
         let engine = settings.primaryEngine
         restore(

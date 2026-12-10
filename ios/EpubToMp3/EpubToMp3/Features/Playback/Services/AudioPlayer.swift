@@ -221,6 +221,14 @@ final class AudioPlayer: ObservableObject {
         if isLastItem { isPlaying = false }
     }
     func playbackStreamingChapterChanged(_ value: Int?) { activeStreamingChapterIndex = value }
+    private var didRequestColdLaunchPlayback = false
+
+    func claimColdLaunchPlayback() -> Bool {
+        guard !didRequestColdLaunchPlayback else { return false }
+        didRequestColdLaunchPlayback = true
+        return true
+    }
+
     func invalidatePlaybackGeneration() {
         remotePlaybackGeneration = UUID()
         #if os(iOS)

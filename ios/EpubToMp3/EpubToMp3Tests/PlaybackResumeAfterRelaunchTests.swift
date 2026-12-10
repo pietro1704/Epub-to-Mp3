@@ -178,6 +178,13 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
         XCTAssertTrue(reopened.isPlaying, "An automatic start interrupts another app's audio, like a Play tap.")
     }
 
+    func testRecreatingTheSceneDoesNotGrantAnotherColdLaunch() {
+        let player = launch()
+        XCTAssertTrue(player.claimColdLaunchPlayback())
+        XCTAssertFalse(player.claimColdLaunchPlayback())
+        XCTAssertTrue(launch().claimColdLaunchPlayback())
+    }
+
     func testColdLaunchWaitsForInitialActivationBeforePlaying() async throws {
         let kept = snapshot(job: "embedded-\(Self.book)", chapters: [0, 4])
         let listening = launch()
