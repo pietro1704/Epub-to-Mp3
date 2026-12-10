@@ -9,61 +9,23 @@ use super::{
 use std::collections::{BTreeMap, HashSet};
 
 pub(super) fn build(document: Document, request: &ChapterRequest) -> Result<ReaderChapter> {
-    let preferences = &request.preferences;
-    if !preferences.font_scale.is_finite()
-        || !preferences.line_height.is_finite()
-        || !preferences.width_rem.is_finite()
-    {
-        return Err(ReaderError::Invalid(
-            "Reader typography must be finite".into(),
-        ));
-    }
-    let budget = (2200.0 * preferences.width_rem.clamp(34.0, 68.0) / 48.0 * 1.05
-        / preferences.font_scale.clamp(0.9, 1.4)
-        * 1.75
-        / preferences.line_height.clamp(1.45, 2.1))
-    .round()
-    .clamp(900.0, 4200.0) as usize;
-    let (mut blocks, wrappers) = pagination_blocks(document.nodes);
-    if !blocks.iter().any(has_content) {
-        blocks.clear();
-    }
-    let mut text = String::new();
-    markup::text(&blocks, &mut text);
-    let search = matches::search(&text, &request.search_text)?;
-    let marks: Vec<TextRange> = request
-        .highlights
-        .iter()
-        .filter(|[start, end]| start < end)
-        .map(|[start, end]| TextRange {
-            start: *start,
-            end: *end,
-        })
-        .collect();
-    let audio =
-        matches::audio(&text, &[], &request.audio_text, request.audio_sentence).or_else(|| {
-            let alts = markup::alt_ranges(&blocks);
-            matches::audio(&text, &alts, &request.audio_text, request.audio_sentence)
-        });
+    let Paginated {
+        text,
+        search,
+        marks,
+        blocks,
+        wrappers,
+        budget,
+    } = paginate(document.nodes, request)?;
+    let audio = audio_range(&text, || markup::alt_ranges(&blocks), request);
     let groups = group_blocks(blocks, budget);
     let mut pages = Vec::new();
     let mut anchors = Vec::new();
     let mut anchor_ids = HashSet::new();
     let mut offset = 0;
     let mut output_size = 0;
-    for (page_index, mut nodes) in groups.into_iter().enumerate() {
-        for (tag, attrs) in wrappers.iter().rev() {
-            let mut attrs = attrs.clone();
-            if page_index > 0 {
-                attrs.remove("id");
-                attrs.remove("name");
-            }
-            nodes = vec![Node::Element {
-                tag: tag.clone(),
-                attrs,
-                children: nodes,
-            }];
-        }
+    for (page_index, nodes) in groups.into_iter().enumerate() {
+        let nodes = wrap(nodes, &wrappers, page_index);
         collect_anchors(&nodes, page_index, &mut anchors, &mut anchor_ids);
         let start = offset;
         let mut html = String::new();
@@ -112,6 +74,189 @@ pub(super) fn build(document: Document, request: &ChapterRequest) -> Result<Read
         audio_match,
         anchors,
     })
+}
+
+/// A chapter laid out once for narration follow updates: everything but the spoken range.
+pub(super) struct Followed {
+    text: String,
+    search: Vec<TextRange>,
+    marks: Vec<TextRange>,
+    alts: Vec<(usize, usize)>,
+    pages: Vec<FollowedPage>,
+    /// Serialized markup of every page without a spoken range.
+    bytes: usize,
+}
+
+struct FollowedPage {
+    nodes: Vec<Node>,
+    start: usize,
+    end: usize,
+    bytes: usize,
+}
+
+/// Lays the chapter out as `build` does, keeping each page's nodes and text range so a narration
+/// update renders only the pages its spoken range touches.
+pub(super) fn follow(document: Document, request: &ChapterRequest) -> Result<Followed> {
+    let Paginated {
+        text,
+        search,
+        marks,
+        blocks,
+        wrappers,
+        budget,
+    } = paginate(document.nodes, request)?;
+    let alts = markup::alt_ranges(&blocks);
+    let mut pages = Vec::new();
+    let mut offset = 0;
+    let mut bytes = 0;
+    for (page_index, nodes) in group_blocks(blocks, budget).into_iter().enumerate() {
+        let nodes = wrap(nodes, &wrappers, page_index);
+        let start = offset;
+        let mut html = String::new();
+        render_nodes(&nodes, &search, None, &marks, &mut offset, &mut html)?;
+        bytes += html.len();
+        bounded(bytes, MAX_OUTPUT_BYTES, "page markup bytes")?;
+        pages.push(FollowedPage {
+            nodes,
+            start,
+            end: offset,
+            bytes: html.len(),
+        });
+    }
+    Ok(Followed {
+        text,
+        search,
+        marks,
+        alts,
+        pages,
+        bytes,
+    })
+}
+
+pub(super) type AudioPages = (Option<ReaderMatch>, Vec<(usize, ReaderPage)>);
+
+/// The spoken range and the indexed pages it paints, identical to those pages of a full render.
+pub(super) fn audio_pages(layout: &Followed, request: &ChapterRequest) -> Result<AudioPages> {
+    let Some(found) = audio_range(&layout.text, || layout.alts.clone(), request) else {
+        return Ok((None, Vec::new()));
+    };
+    let mut bytes = layout.bytes;
+    let mut pages = Vec::new();
+    for (index, page) in layout.pages.iter().enumerate() {
+        if page.end <= found.start || page.start >= found.end.max(found.start + 1) {
+            continue;
+        }
+        let mut offset = page.start;
+        let mut html = String::new();
+        render_nodes(
+            &page.nodes,
+            &layout.search,
+            Some(&found),
+            &layout.marks,
+            &mut offset,
+            &mut html,
+        )?;
+        bytes = bytes - page.bytes + html.len();
+        pages.push((
+            index,
+            ReaderPage {
+                html,
+                start: page.start,
+                end: page.end,
+            },
+        ));
+    }
+    // Only the touched pages change size; the chapter total keeps the full render's bound.
+    bounded(bytes, MAX_OUTPUT_BYTES, "page markup bytes")?;
+    let page_index = layout
+        .pages
+        .iter()
+        .position(|page| page.start <= found.start && page.end > found.start)
+        .unwrap_or(0);
+    Ok((
+        Some(ReaderMatch {
+            start: found.start,
+            end: found.end,
+            page_index,
+        }),
+        pages,
+    ))
+}
+
+struct Paginated {
+    text: String,
+    search: Vec<TextRange>,
+    marks: Vec<TextRange>,
+    blocks: Vec<Node>,
+    wrappers: Vec<Wrapper>,
+    budget: usize,
+}
+
+fn paginate(nodes: Vec<Node>, request: &ChapterRequest) -> Result<Paginated> {
+    let preferences = &request.preferences;
+    if !preferences.font_scale.is_finite()
+        || !preferences.line_height.is_finite()
+        || !preferences.width_rem.is_finite()
+    {
+        return Err(ReaderError::Invalid(
+            "Reader typography must be finite".into(),
+        ));
+    }
+    let budget = (2200.0 * preferences.width_rem.clamp(34.0, 68.0) / 48.0 * 1.05
+        / preferences.font_scale.clamp(0.9, 1.4)
+        * 1.75
+        / preferences.line_height.clamp(1.45, 2.1))
+    .round()
+    .clamp(900.0, 4200.0) as usize;
+    let (mut blocks, wrappers) = pagination_blocks(nodes);
+    if !blocks.iter().any(has_content) {
+        blocks.clear();
+    }
+    let mut text = String::new();
+    markup::text(&blocks, &mut text);
+    let search = matches::search(&text, &request.search_text)?;
+    let marks: Vec<TextRange> = request
+        .highlights
+        .iter()
+        .filter(|[start, end]| start < end)
+        .map(|[start, end]| TextRange {
+            start: *start,
+            end: *end,
+        })
+        .collect();
+    Ok(Paginated {
+        text,
+        search,
+        marks,
+        blocks,
+        wrappers,
+        budget,
+    })
+}
+
+fn audio_range(
+    text: &str,
+    alts: impl FnOnce() -> Vec<(usize, usize)>,
+    request: &ChapterRequest,
+) -> Option<TextRange> {
+    matches::audio(text, &[], &request.audio_text, request.audio_sentence)
+        .or_else(|| matches::audio(text, &alts(), &request.audio_text, request.audio_sentence))
+}
+
+fn wrap(mut nodes: Vec<Node>, wrappers: &[Wrapper], page_index: usize) -> Vec<Node> {
+    for (tag, attrs) in wrappers.iter().rev() {
+        let mut attrs = attrs.clone();
+        if page_index > 0 {
+            attrs.remove("id");
+            attrs.remove("name");
+        }
+        nodes = vec![Node::Element {
+            tag: tag.clone(),
+            attrs,
+            children: nodes,
+        }];
+    }
+    nodes
 }
 
 type Wrapper = (String, BTreeMap<String, String>);
