@@ -363,6 +363,7 @@ final class ConvertViewModelTests: XCTestCase {
         (0..<count).map { ConversionChapterOption(position: $0, number: "\($0 + 1)", title: "Chapter \($0 + 1)", level: 0) }
     }
 
+    @MainActor
     func testPickerChoicesFillTheChapterTextTheSubmitUses() async throws {
         let model = ConvertViewModel()
         model.chapterOptionsLoader = { _ in Self.options(6) }
@@ -379,6 +380,7 @@ final class ConvertViewModelTests: XCTestCase {
         XCTAssertEqual(model.chapters, "")
     }
 
+    @MainActor
     func testTypedChaptersMovePickersAndInvalidTextLeavesThem() async {
         let model = ConvertViewModel()
         model.chapterOptionsLoader = { _ in Self.options(6) }
@@ -392,6 +394,7 @@ final class ConvertViewModelTests: XCTestCase {
         XCTAssertEqual(model.chapterRange.mode, .all)
     }
 
+    @MainActor
     func testPickingAnotherBookDropsTheOldChaptersUntilTheNewOnesLoad() async {
         let model = ConvertViewModel()
         model.chapterOptionsLoader = { url in url.lastPathComponent == "a.epub" ? Self.options(6) : Self.options(2) }
