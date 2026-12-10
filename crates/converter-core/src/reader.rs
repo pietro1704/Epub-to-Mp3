@@ -82,6 +82,8 @@ pub fn render_chapter(request: ChapterRequest) -> Result<ReaderChapter> {
     bounded(request.text.len(), MAX_CHAPTER_BYTES, "fallback text bytes")?;
     bounded(request.search_text.len(), 4096, "search bytes")?;
     bounded(request.audio_text.len(), 64 * 1024, "audio text bytes")?;
+    #[cfg(test)]
+    CHAPTER_LAYOUTS.with(|count| count.set(count.get() + 1));
     let stylesheet = request.css.as_deref().unwrap_or("");
     let document = match request
         .html
@@ -99,6 +101,12 @@ fn encode(value: &impl serde::Serialize) -> Result<String> {
         serde_json::to_string(value).map_err(|error| ReaderError::Invalid(error.to_string()))?;
     bounded(json.len(), MAX_OUTPUT_BYTES, "serialized output bytes")?;
     Ok(json)
+}
+
+/// Chapter documents parsed and laid out on this thread, for the cost tests.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static CHAPTER_LAYOUTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

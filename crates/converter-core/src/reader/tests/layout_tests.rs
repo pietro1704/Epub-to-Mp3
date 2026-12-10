@@ -331,3 +331,68 @@ fn audio_pages_json_returns_only_the_pages_the_narration_paints() {
         serde_json::from_str(&crate::reader::audio_pages_json(&none.to_string()).unwrap()).unwrap();
     assert!(found["audioMatch"].is_null() && found["pages"].as_array().unwrap().is_empty());
 }
+
+/// Review follow-up of #2423: a narration update keeps the chapter layout, so Rust must not
+/// parse and paginate the whole chapter again for every sentence.
+#[test]
+fn audio_pages_json_lays_out_a_chapter_once_across_narration_updates() {
+    let html: String = (0..120)
+        .map(|index| format!("<p>Sentence number {index} of the chapter. A clause follows it.</p>"))
+        .collect();
+    let request = |audio: &str, font_scale: f64| {
+        serde_json::json!({
+            "version": 1, "html": html, "audioText": audio, "searchText": "clause",
+            "highlights": [[40, 90]],
+            "preferences": {"fontScale": font_scale, "lineHeight": 1.75, "widthRem": 48.0},
+        })
+    };
+    let layouts = || crate::reader::CHAPTER_LAYOUTS.with(|count| count.get());
+    let audio_pages = |value: &serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&crate::reader::audio_pages_json(&value.to_string()).unwrap()).unwrap()
+    };
+    let sentences = [3, 57, 118, 57, 4];
+    let before = layouts();
+    let followed: Vec<_> = sentences
+        .iter()
+        .map(|index| {
+            audio_pages(&request(
+                &format!("Sentence number {index} of the chapter."),
+                1.05,
+            ))
+        })
+        .collect();
+    assert_eq!(
+        layouts() - before,
+        1,
+        "{} layouts for {} narration updates of one chapter",
+        layouts() - before,
+        sentences.len()
+    );
+
+    // The pages are the ones a full render paints, byte for byte.
+    for (index, found) in sentences.iter().zip(&followed) {
+        let full = render_chapter(
+            serde_json::from_value(request(
+                &format!("Sentence number {index} of the chapter."),
+                1.05,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let expected = full.audio_match.as_ref().unwrap();
+        assert_eq!(found["audioMatch"], serde_json::to_value(expected).unwrap());
+        let pages = found["pages"].as_array().unwrap();
+        assert!(!pages.is_empty());
+        for page in pages {
+            let painted = &full.pages[page["index"].as_u64().unwrap() as usize];
+            assert_eq!(page["html"], painted.html.as_str());
+            assert_eq!(page["start"], painted.start);
+            assert_eq!(page["end"], painted.end);
+        }
+    }
+
+    // Another layout input (typography here) lays the chapter out again.
+    let before = layouts();
+    audio_pages(&request("Sentence number 3 of the chapter.", 1.3));
+    assert_eq!(layouts() - before, 1);
+}
