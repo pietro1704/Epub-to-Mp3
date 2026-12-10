@@ -59,11 +59,13 @@ final class ReaderNarrationPairingPresentation {
         player.readerPages = ReaderPageSource(current: { [weak self] in self?.currentPageNumber() },
                                               narrated: { [weak self] in self?.pageNumber(of: $0) })
         follower.start { [weak self] in self?.refresh() }
-        // One throttled stream: the first change refreshes at once, later ones coalesce to at most 2.5 Hz.
-        player.playbackClock.audioOutput.$position.map { _ in () }
-            .merge(with: player.objectWillChange.receive(on: DispatchQueue.main))
+        player.playbackClock.audioOutput.$position
             .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in self?.refresh() }
+            .store(in: &observations)
+        player.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.refresh() }
             .store(in: &observations)
         refresh()
     }
