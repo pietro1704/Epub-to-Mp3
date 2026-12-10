@@ -7,14 +7,25 @@ final class ConvertViewModel {
     init(session: ManualConversionSession? = nil) {
         self.session = session ?? ManualConversionSession()
     }
-    var selectedFile: URL?
+    var selectedFile: URL? {
+        didSet {
+            guard oldValue != selectedFile else { return }
+            reloadChapterOptions()
+        }
+    }
     var engine = TtsSelection.piperEngine
     var inheritedPreferences: TtsPreferences?
     var usesPreferences = true
     var allowSecondary = false
     var voice = ""
     var language = ""
-    var chapters = ""
+    var chapters = "" {
+        didSet {
+            guard chapters != chapterRange.text else { return }
+            chapterRange.apply(text: chapters)
+            onChapterRangeChanged?()
+        }
+    }
     var clearCache = false
     var forceReprocess = false
     /// Set only when this conversion picks its own level; Settings stays untouched.
@@ -38,6 +49,50 @@ final class ConvertViewModel {
     var error: String? { session.errorMessage }
 
     func cancel() { session.cancel() }
+
+    // MARK: - Chapter range picker
+
+    /// The print-dialog style selection kept in step with `chapters`.
+    var chapterRange = ConversionChapterRangeState()
+    /// Reads the chapters of a picked book; replaced by tests.
+    var chapterOptionsLoader: @Sendable (URL) async -> [ConversionChapterOption] = { file in
+        await Task.detached(priority: .userInitiated) { () -> [ConversionChapterOption] in
+            guard let data = try? ConverterFFIAdapter.shared.openBook(at: file).metadataJSON else { return [] }
+            return ConversionChapterRangeState.options(fromMetadata: data)
+        }.value
+    }
+    /// Called after the chapter options or the picked range changed, so the screen can redraw.
+    var onChapterRangeChanged: (() -> Void)?
+    private var chapterOptionsTask: Task<Void, Never>?
+
+    /// Forgets the old book's chapters at once and reads the picked book's off the main actor.
+    @discardableResult
+    func reloadChapterOptions() -> Task<Void, Never>? {
+        chapterOptionsTask?.cancel()
+        chapterRange.setOptions([], matching: chapters)
+        onChapterRangeChanged?()
+        guard let file = selectedFile else { return nil }
+        let loader = chapterOptionsLoader
+        let task = Task { [weak self] in
+            let options = await loader(file)
+            guard !Task.isCancelled, let self, self.selectedFile == file else { return }
+            self.chapterRange.setOptions(options, matching: self.chapters)
+            self.onChapterRangeChanged?()
+        }
+        chapterOptionsTask = task
+        return task
+    }
+
+    func chooseAllChapters() { update { $0.selectAll() } }
+    func chooseChapterRange() { update { $0.selectRange() } }
+    func chooseChapter(from position: Int) { update { $0.select(from: position) } }
+    func chooseChapter(to position: Int) { update { $0.select(to: position) } }
+
+    private func update(_ change: (inout ConversionChapterRangeState) -> Void) {
+        change(&chapterRange)
+        chapters = chapterRange.text
+        onChapterRangeChanged?()
+    }
 
     static func parseChapterSelection(_ input: String) throws -> (start: Int32, end: Int32) {
         do {

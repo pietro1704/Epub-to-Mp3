@@ -94,6 +94,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         tableView.register(IOSContentCell.self, forCellReuseIdentifier: "Cell")
         tableView.register(IOSInlineTextFieldCell.self, forCellReuseIdentifier: "TextField")
         tableView.register(IOSSwitchCell.self, forCellReuseIdentifier: "Switch")
+        tableView.register(IOSMenuPickerCell.self, forCellReuseIdentifier: "MenuPicker")
+        viewModel.onChapterRangeChanged = { [weak self] in self?.syncChapterRows(includingText: false) }
         tableView.register(IOSContentCell.self, forCellReuseIdentifier: "SilenceTrim")
         submissionObserver = viewModel.session.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -128,7 +130,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .engine:
             return 4
         case .chapters:
-            return 1
+            return chapterRows.count
         case .flags:
             return Self.silenceTrimFlagRow + 1
         case .result:
@@ -166,7 +168,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .engine:
             cell = engineCell(for: indexPath)
         case .chapters:
-            cell = chaptersCell()
+            cell = chaptersCell(for: indexPath)
         case .flags:
             cell = flagCell(for: indexPath)
         case .result:

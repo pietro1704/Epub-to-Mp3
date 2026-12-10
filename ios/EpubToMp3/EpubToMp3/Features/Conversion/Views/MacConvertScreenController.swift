@@ -105,6 +105,11 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             button.action = #selector(optionsChanged)
         }
         for field in [form.voice, form.language, form.chapters] { field.delegate = self }
+        for popUp in [form.chapterScope, form.chapterFrom, form.chapterTo] {
+            popUp.target = self
+            popUp.action = #selector(chapterRangeChanged(_:))
+        }
+        viewModel.onChapterRangeChanged = { [weak self] in self?.refresh() }
         updatePreferences()
         queue.recover()
         observation = viewModel.session.objectWillChange.receive(on: RunLoop.main)
@@ -328,6 +333,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             return
         }
         form.chapters.stringValue = entry.payload?["chapters"] ?? ""
+        viewModel.chapters = form.chapters.stringValue
         pendingQueueEntryID = id
         await submit()
     }
@@ -439,9 +445,21 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         viewModel.allowSecondary = !viewModel.usesPreferences && form.secondary.state == .on
     }
 
+    @objc private func chapterRangeChanged(_ sender: NSPopUpButton) {
+        switch sender {
+        case form.chapterScope:
+            if sender.indexOfSelectedItem == 1 { viewModel.chooseChapterRange() } else { viewModel.chooseAllChapters() }
+        case form.chapterFrom: viewModel.chooseChapter(from: sender.selectedItem?.tag ?? 0)
+        default: viewModel.chooseChapter(to: sender.selectedItem?.tag ?? 0)
+        }
+        form.chapters.stringValue = viewModel.chapters
+        refresh()
+    }
+
     private func refresh() {
         guard isViewLoaded else { return }
         let busy = isPreparingSource || viewModel.isSubmitting
+        form.showChapterRange(viewModel.chapterRange, enabled: !busy)
         form.fileLabel.stringValue = viewModel.selectedFile?.lastPathComponent ?? L10n.string("convert.noFilePicked")
         for control in form.editableControls { control.isEnabled = !busy }
         form.pronunciation.isEnabled = !busy && selectedBookID != nil

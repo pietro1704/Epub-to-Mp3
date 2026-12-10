@@ -282,6 +282,14 @@
 "convert.chapters" = "Chapters";
 "convert.chapterRangeOptional" = "Chapter range (e.g. 3-7) — optional";
 "convert.chapterRangeHelp" = "Leave empty to convert the whole book.";
+"convert.chapters.selection" = "Chapters to convert";
+"convert.chapters.all" = "All chapters";
+"convert.chapters.range" = "Range";
+"convert.chapters.from" = "From";
+"convert.chapters.to" = "To";
+"convert.chapters.fromHint" = "Choose the first chapter of the range.";
+"convert.chapters.toHint" = "Choose the last chapter of the range.";
+"convert.chapters.pickBookHint" = "Choose a book first to pick chapters from its list.";
 "convert.error.invalidChapterRange" = "Enter a nonnegative chapter index or an inclusive range (e.g. 3-7). Leave empty for the whole book.";
 "convert.flags" = "Flags";
 "convert.clearCache" = "Clear cache before run";

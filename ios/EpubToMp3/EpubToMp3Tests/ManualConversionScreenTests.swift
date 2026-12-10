@@ -39,6 +39,33 @@ final class ManualConversionScreenTests: XCTestCase {
         """.utf8), outputDirectory: URL(fileURLWithPath: "/fixture-only/output"))
     }
 
+    func testChapterPickersAppearWithARangeAndFillTheChapterField() async throws {
+        let session = ManualConversionSession(executor: { _, id, _, _, _, _, _ in self.result(id) })
+        let (controller, _, _) = try makeScreen(session)
+        let model = controller.viewModel
+        model.chapterOptionsLoader = { _ in
+            (0..<5).map { ConversionChapterOption(position: $0, number: "\($0 + 1)", title: "Chapter \($0 + 1)", level: 0) }
+        }
+        model.selectedFile = URL(fileURLWithPath: "/fixture-only/second.epub")
+        await model.reloadChapterOptions()?.value
+        let chapters = ConvertScreenController.Section.chapters.rawValue
+        XCTAssertEqual(controller.tableView(controller.tableView, numberOfRowsInSection: chapters), 2)
+        model.chooseChapterRange()
+        XCTAssertEqual(controller.tableView(controller.tableView, numberOfRowsInSection: chapters), 4)
+        model.chooseChapter(from: 1)
+        model.chooseChapter(to: 3)
+        let field = try XCTUnwrap(controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: 3, section: chapters))
+            as? IOSInlineTextFieldCell)
+        XCTAssertEqual(field.textField.text, "1-3")
+        model.chapters = ""
+        XCTAssertEqual(controller.tableView(controller.tableView, numberOfRowsInSection: chapters), 2,
+                       "clearing the field returns to all chapters")
+        let scope = try XCTUnwrap(controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: 0, section: chapters))
+            as? IOSMenuPickerCell)
+        XCTAssertEqual(scope.menuButton.accessibilityIdentifier, "convert.chapters.scope")
+        XCTAssertTrue(scope.menuButton.isEnabled)
+    }
+
     func testFinishedConversionOffersAddToLibraryAndExportWithoutAddingAnything() async throws {
         let session = ManualConversionSession(executor: { _, id, _, _, _, _, _ in
             .init(jobID: id, manifestJSON: Data("""
