@@ -318,6 +318,25 @@ final class EpubFallbackParserTests: XCTestCase {
         ])
     }
 
+    /// The id sits on the number back link that opens the note paragraph: the note is the
+    /// whole paragraph without its number, not the number alone.
+    func testFootnoteIdOnNumberLinkTakesTheEnclosingParagraph() throws {
+        let html = """
+        <html xmlns="http://www.w3.org/1999/xhtml"><body>
+        <p>Synthetic claim<a id="ref1" href="#footnote1">1</a> in a sentence.</p>
+        <p><a id="footnote1" href="#ref1">1</a> Synthetic note text for the claim.</p>
+        </body></html>
+        """
+        let url = try EpubFixture.createWithNavigation(documents: [(path: "Text/one.xhtml", html: html)])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let chapter = try XCTUnwrap(EpubFallbackParser.parse(url: url, bookId: "link-id-note").chapters.first)
+
+        XCTAssertEqual(chapter.footnotes, [
+            .init(number: "1", text: "Synthetic note text for the claim.")
+        ])
+    }
+
     // MARK: - Large single paragraph
 
     func testLargeSingleParagraphPreservesText() throws {
