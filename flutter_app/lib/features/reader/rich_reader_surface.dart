@@ -98,6 +98,14 @@ this.onSetLanguage,
 
   @override
   State<RichReaderSurface> createState() => _RichReaderSurfaceState();
+
+  /// Test seams: surface builds and characters scanned to turn a scroll offset into a
+  /// scalar offset (the perf test counts work per scroll event).
+  @visibleForTesting
+  static int debugBuilds = 0;
+  @visibleForTesting
+  static int debugScalarScanned = 0;
+
 }
 
 class _RichReaderSurfaceState extends State<RichReaderSurface>
@@ -301,6 +309,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
               .substring(0, utf16.clamp(0, widget.chapter.text.length))
               .runes
               .length;
+    RichReaderSurface.debugScalarScanned += utf16 ?? 0;
     widget.onVisibleTextOffset?.call(scalar);
     setState(() {});
   }
@@ -586,6 +595,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      RichReaderSurface.debugBuilds++;
       final media = MediaQuery.of(context);
       final column = widget.maxColumnWidth;
       final gutter = column == null || constraints.maxWidth <= column
