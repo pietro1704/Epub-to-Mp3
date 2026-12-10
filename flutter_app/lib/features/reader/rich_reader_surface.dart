@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kDoubleTapTimeout, kLongPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollDirection, SelectedContent;
@@ -124,6 +125,17 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   bool _outgoingForward = true;
   String _outgoingStyle = 'none';
   final _scroll = ScrollController();
+
+  /// The scroll offset for the highlight painters: a scroll event repaints them without
+  /// rebuilding the surface.
+  final _offsetNotifier = ValueNotifier<double>(0);
+  final _scalarIndex = _ScalarOffsetIndex();
+  bool _followScheduled = false;
+  ReaderDocumentGeometry? _boxesGeometry;
+  Object? _savedBoxesKey;
+  List<(List<Rect>, Color)> _savedBoxes = const [];
+  TextRange? _highlightBoxesRange;
+  List<Rect> _highlightBoxes = const [];
   final _focus = FocusNode();
   final _selection = SelectionListenerNotifier();
   ReaderDocumentGeometry? _geometry;
@@ -278,6 +290,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
         oldWidget.chapter.text != widget.chapter.text) {
       _geometry = null;
       _signature = null;
+      _scalarIndex.reset();
       _pairing.resume();
       _restoreSource = widget.initialSourceOffset > 0
           ? _utf16Offset(widget.initialSourceOffset)
@@ -302,16 +315,60 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       setState(() {});
       return;
     }
+    _offsetNotifier.value = _offset;
     final utf16 = _geometry?.sourceOffsetAt(_offset);
     final scalar = utf16 == null
         ? null
-        : widget.chapter.text
-              .substring(0, utf16.clamp(0, widget.chapter.text.length))
-              .runes
-              .length;
-    RichReaderSurface.debugScalarScanned += utf16 ?? 0;
+        : _scalarIndex.scalarAt(
+            widget.chapter.text,
+            utf16.clamp(0, widget.chapter.text.length),
+          );
     widget.onVisibleTextOffset?.call(scalar);
-    setState(() {});
+    if (_paginated) {
+      // The page indicator and the edge guards read the offset; a paginated surface only
+      // moves by whole pages, so a rebuild per move is cheap.
+      setState(() {});
+    } else {
+      _scheduleFollow();
+    }
+  }
+
+  /// One narration follow per frame, however many scroll events arrived.
+  void _scheduleFollow() {
+    if (_followScheduled) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (mounted) _followNarration();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  List<Rect> _boxesOfHighlight(ReaderDocumentGeometry geometry, TextRange range) {
+    _resetBoxesFor(geometry);
+    if (_highlightBoxesRange != range) {
+      _highlightBoxesRange = range;
+      _highlightBoxes = geometry.boxesFor(range);
+    }
+    return _highlightBoxes;
+  }
+
+  List<(List<Rect>, Color)> _boxesOfSaved(ReaderDocumentGeometry geometry) {
+    _resetBoxesFor(geometry);
+    if (!identical(_savedBoxesKey, widget.savedHighlights)) {
+      _savedBoxesKey = widget.savedHighlights;
+      _savedBoxes = [
+        for (final h in widget.savedHighlights) (geometry.boxesFor(h.range), h.color),
+      ];
+    }
+    return _savedBoxes;
+  }
+
+  void _resetBoxesFor(ReaderDocumentGeometry geometry) {
+    if (identical(_boxesGeometry, geometry)) return;
+    _boxesGeometry = geometry;
+    _savedBoxesKey = null;
+    _highlightBoxesRange = null;
   }
 
   void _measure() {
@@ -360,7 +417,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       widget.onVisibleTextOffset?.call(
         utf16 == null
             ? null
-            : widget.chapter.text.substring(0, utf16).runes.length,
+            : _scalarIndex.scalarAt(widget.chapter.text, utf16),
       );
     });
   }
@@ -557,7 +614,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       _publishPairing(null);
       return;
     }
-    final top = geometry.boxesFor(highlight).firstOrNull?.top;
+    final top = _boxesOfHighlight(geometry, highlight).firstOrNull?.top;
     final pages = _pages;
     if (top == null || pages.isEmpty) {
       _publishPairing(null);
@@ -804,10 +861,10 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                         Positioned.fill(
                           child: IgnorePointer(
                             child: CustomPaint(
-                              painter: _SavedHighlightsPainter([
-                                for (final h in widget.savedHighlights)
-                                  (_geometry!.boxesFor(h.range), h.color),
-                              ], _offset),
+                              painter: _SavedHighlightsPainter(
+                                _boxesOfSaved(_geometry!),
+                                _offsetNotifier,
+                              ),
                             ),
                           ),
                         ),
@@ -816,8 +873,8 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                           child: IgnorePointer(
                             child: CustomPaint(
                               painter: _ReaderHighlightPainter(
-                                _geometry!.boxesFor(widget.highlight!),
-                                _offset,
+                                _boxesOfHighlight(_geometry!, widget.highlight!),
+                                _offsetNotifier,
                               ),
                             ),
                           ),
@@ -877,6 +934,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     _clearOutgoing();
     _selection.dispose();
     _scroll.dispose();
+    _offsetNotifier.dispose();
     _focus.dispose();
     _copySelection.dispose();
     super.dispose();
@@ -884,37 +942,39 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
 }
 
 class _SavedHighlightsPainter extends CustomPainter {
-  _SavedHighlightsPainter(this.groups, this.offset);
+  _SavedHighlightsPainter(this.groups, this.offset) : super(repaint: offset);
   final List<(List<Rect>, Color)> groups;
-  final double offset;
+  final ValueListenable<double> offset;
   @override
   void paint(Canvas canvas, Size size) {
     for (final (boxes, color) in groups) {
       final paint = Paint()..color = color;
       for (final box in boxes) {
-        canvas.drawRect(box.shift(Offset(0, -offset)), paint);
+        canvas.drawRect(box.shift(Offset(0, -offset.value)), paint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SavedHighlightsPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SavedHighlightsPainter oldDelegate) =>
+      !identical(groups, oldDelegate.groups) || offset != oldDelegate.offset;
 }
 
 class _ReaderHighlightPainter extends CustomPainter {
-  _ReaderHighlightPainter(this.boxes, this.offset);
+  _ReaderHighlightPainter(this.boxes, this.offset) : super(repaint: offset);
   final List<Rect> boxes;
-  final double offset;
+  final ValueListenable<double> offset;
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = const Color(0x55ffcc00);
     for (final box in boxes) {
-      canvas.drawRect(box.shift(Offset(0, -offset)), paint);
+      canvas.drawRect(box.shift(Offset(0, -offset.value)), paint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ReaderHighlightPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _ReaderHighlightPainter oldDelegate) =>
+      !identical(boxes, oldDelegate.boxes) || offset != oldDelegate.offset;
 }
 
 /// Builds the text that a selection of the chapter copies, without the runs that only
@@ -928,4 +988,41 @@ class ReaderCopySelectionDelegate extends StaticSelectionContainerDelegate {
       plainText: content.plainText.replaceAll(readerIndentSpace, ''),
     );
   }
+}
+
+/// Unicode scalar count of a chapter prefix, advanced from the previous answer so a scroll
+/// event costs the distance scrolled, not the length of the chapter.
+class _ScalarOffsetIndex {
+  String? _text;
+  int _utf16 = 0;
+  int _scalar = 0;
+
+  void reset() => _text = null;
+
+  int scalarAt(String text, int utf16) {
+    // A cut inside a surrogate pair counts the lone half as one scalar, as a prefix would.
+    if (utf16 > 0 &&
+        utf16 < text.length &&
+        _isHigh(text.codeUnitAt(utf16 - 1)) &&
+        _isLow(text.codeUnitAt(utf16))) {
+      return scalarAt(text, utf16 - 1) + 1;
+    }
+    if (!identical(_text, text)) {
+      _text = text;
+      _utf16 = 0;
+      _scalar = 0;
+    }
+    if (utf16 > _utf16) {
+      _scalar += text.substring(_utf16, utf16).runes.length;
+      RichReaderSurface.debugScalarScanned += utf16 - _utf16;
+    } else if (utf16 < _utf16) {
+      _scalar -= text.substring(utf16, _utf16).runes.length;
+      RichReaderSurface.debugScalarScanned += _utf16 - utf16;
+    }
+    _utf16 = utf16;
+    return _scalar;
+  }
+
+  static bool _isHigh(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
+  static bool _isLow(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 }
