@@ -68,3 +68,22 @@ test("the picker is disabled until one ready book is chosen", () => {
   assert.equal(chapterRangeView("", [ book, book ]).enabled, false)
   assert.equal(chapterRangeView("", [ book ]).enabled, true)
 })
+
+test("book numbering writes 1 for 1 Intro and supports nested 2.1 ranges end to end", () => {
+  assert.equal(chapterRangeText(0, 0, chapters), "1")
+  assert.equal(chapterRangeText(2, 3, chapters), "2.1-2.2")
+  assert.equal(chapterRangeChange("", chapters, { all: false }), "1-3")
+  assert.equal(chapterRangeChange("1-3", chapters, { to: 0 }), "1")
+  assert.equal(chapterRangeChange("1-3", chapters, { from: 2 }), "2.1-3")
+  assert.equal(chapterRangeChange("2.1-3", chapters, { to: 3 }), "2.1-2.2")
+
+  const nested = chapterRangeView("2.1-2.2", [ book ])
+  assert.equal(nested.all, false)
+  assert.equal(nested.from, 2)
+  assert.equal(nested.to, 3)
+  assert.equal(nested.options[nested.from].label, "2.1 Frutas")
+
+  assert.deepEqual(selectChapters(chapters, "1").map(c => c.name), [ "Introdução" ])
+  assert.deepEqual(selectChapters(chapters, "2.1-2.2").map(c => c.name), [ "Frutas", "Pães" ])
+  assert.throws(() => selectChapters(chapters, "0"))
+})

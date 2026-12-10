@@ -200,6 +200,42 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Primeiro capítulo')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Último capítulo')), findsOneWidget);
   });
+
+  testWidgets(
+    'choosing 1 Intro writes 1, never 0, and nested 2.1 ranges round-trip with book numbering',
+    (tester) async {
+      const book = [
+        '1 Intro',
+        '2 Mercado',
+        '2.1 Frutas',
+        '2.2 Pães',
+        '3 Conclusão',
+      ];
+      final controller = await _pumpPicker(tester, labels: book);
+
+      await tester.tap(find.text('Range'));
+      await tester.pumpAndSettle();
+      expect(controller.text, '1-3');
+
+      await _choose(tester, 'chapter-range-to', '1 Intro');
+      expect(controller.text, '1', reason: 'choosing 1 Intro must write 1, never 0');
+
+      await _choose(tester, 'chapter-range-from', '2.1 Frutas');
+      expect(controller.text, '2.1');
+      await _choose(tester, 'chapter-range-to', '2.2 Pães');
+      expect(controller.text, '2.1-2.2');
+
+      await tester.enterText(find.byKey(const ValueKey('range-text')), '2.1-3');
+      await tester.pumpAndSettle();
+      expect(_button(tester, 'chapter-range-from').value, 2);
+      expect(_button(tester, 'chapter-range-to').value, 4);
+
+      await tester.enterText(find.byKey(const ValueKey('range-text')), '0');
+      await tester.pumpAndSettle();
+      expect(_button(tester, 'chapter-range-from').value, isNull);
+      expect(_button(tester, 'chapter-range-to').value, isNull);
+    },
+  );
 }
 
 final class _NoParseConverter extends UnavailableEmbeddedConverter {
