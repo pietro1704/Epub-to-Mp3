@@ -48,6 +48,13 @@ pub fn chapter_duration_estimates_json_v1(request_json: &str) -> Result<String, 
     converter_core::chapter_duration::chapter_duration_estimates_json(request_json)
         .map_err(js_error)
 }
+
+/// `{chapterIndex,text,textOffset?,durationSeconds?,wpm?,segments?}` in, `{source,spans,timing}` out.
+#[wasm_bindgen]
+pub fn sentence_timing_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::sentence_spans::sentence_timing_json(request_json).map_err(js_error)
+}
+
 #[wasm_bindgen]
 pub fn playback_clock_seconds_v1(audio_seconds: f64, speed: f64) -> f64 {
     converter_core::playback_clock::clock_seconds(audio_seconds, speed)

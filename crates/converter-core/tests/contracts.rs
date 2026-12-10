@@ -52,6 +52,20 @@ fn run(operation: &str, input: &Value) -> Value {
                 .collect();
             json!({ "words": words })
         }
+        "sentenceTiming" => {
+            let results: Vec<Value> = input["chapters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|chapter| {
+                    let output =
+                        converter_core::sentence_spans::sentence_timing_json(&chapter.to_string())
+                            .unwrap();
+                    serde_json::from_str(&output).unwrap()
+                })
+                .collect();
+            json!({ "results": results })
+        }
         "playbackClock" => {
             let times = input["times"].as_array().unwrap().iter();
             let seconds: Vec<f64> = times

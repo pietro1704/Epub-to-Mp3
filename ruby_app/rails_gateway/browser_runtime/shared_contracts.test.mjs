@@ -21,6 +21,9 @@ function operations(wasm) {
     chapterWordCount: ({ texts }) => ({
       words: texts.map(({ text, textOffset }) => chapterWordCount(text, textOffset ?? 0)),
     }),
+    sentenceTiming: ({ chapters }) => ({
+      results: chapters.map((chapter) => JSON.parse(wasm.sentence_timing_json_v1(JSON.stringify(chapter)))),
+    }),
     playbackClock: ({ times }) => ({
       seconds: times.map((time) => wasm.playback_clock_seconds_v1(time.audioSeconds, time.speed)),
     }),

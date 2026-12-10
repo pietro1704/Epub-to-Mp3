@@ -1,0 +1,418 @@
+{
+  "operation": "sentenceTiming",
+  "input": {
+    "chapters": [
+      {
+        "chapterIndex": 1,
+        "text": "Era uma vez um gato. Ele dormia muito! Você viu? Fim sem ponto",
+        "durationSeconds": 12
+      },
+      {
+        "chapterIndex": 2,
+        "text": "Custou 3.5 reais... ou não?Talvez. Sim!",
+        "wpm": 160
+      },
+      {
+        "chapterIndex": 3,
+        "text": "Uma linha\r\nquebrada no meio.\r\n\r\nNovo parágrafo aqui.\nOutra\nlinha.",
+        "durationSeconds": 6
+      },
+      {
+        "chapterIndex": 4,
+        "text": "c34\n\nO texto começa depois do código. Segunda frase.",
+        "durationSeconds": 4
+      },
+      {
+        "chapterIndex": 5,
+        "text": "c34\nNão é código sozinho. Fica.",
+        "durationSeconds": 2
+      },
+      {
+        "chapterIndex": 6,
+        "text": "Olá 👋🏽 mundo. Café com açúcar é bom. Fim.",
+        "durationSeconds": 3
+      },
+      {
+        "chapterIndex": 7,
+        "text": "Primeira parte. Segunda parte. Terceira parte.",
+        "textOffset": 16,
+        "durationSeconds": 2
+      },
+      {
+        "chapterIndex": 8,
+        "text": "Primeira frase longa. Segunda frase.",
+        "segments": [
+          {
+            "id": "b",
+            "text": "Segunda frase.",
+            "startMs": 1500,
+            "endMs": 2600
+          },
+          {
+            "text": "Primeira frase longa.",
+            "startMs": 0,
+            "endMs": 1500
+          }
+        ]
+      },
+      {
+        "chapterIndex": 9,
+        "text": " \n\t ",
+        "durationSeconds": 5
+      },
+      {
+        "chapterIndex": 10,
+        "text": "  Espaços antes.   E depois.  ",
+        "wpm": 30
+      }
+    ]
+  },
+  "expected": {
+    "results": [
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 20,
+            "id": "1:0",
+            "startChar": 0,
+            "text": "Era uma vez um gato."
+          },
+          {
+            "endChar": 38,
+            "id": "1:1",
+            "startChar": 21,
+            "text": "Ele dormia muito!"
+          },
+          {
+            "endChar": 48,
+            "id": "1:2",
+            "startChar": 39,
+            "text": "Você viu?"
+          },
+          {
+            "endChar": 62,
+            "id": "1:3",
+            "startChar": 49,
+            "text": "Fim sem ponto"
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 4068,
+            "id": "1:0",
+            "sentenceId": "1:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 7525,
+            "id": "1:1",
+            "sentenceId": "1:1",
+            "startMs": 4068
+          },
+          {
+            "endMs": 9356,
+            "id": "1:2",
+            "sentenceId": "1:2",
+            "startMs": 7525
+          },
+          {
+            "endMs": 12000,
+            "id": "1:3",
+            "sentenceId": "1:3",
+            "startMs": 9356
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 19,
+            "id": "2:0",
+            "startChar": 0,
+            "text": "Custou 3.5 reais..."
+          },
+          {
+            "endChar": 34,
+            "id": "2:1",
+            "startChar": 20,
+            "text": "ou não?Talvez."
+          },
+          {
+            "endChar": 39,
+            "id": "2:2",
+            "startChar": 35,
+            "text": "Sim!"
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 1425,
+            "id": "2:0",
+            "sentenceId": "2:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 2475,
+            "id": "2:1",
+            "sentenceId": "2:1",
+            "startMs": 1425
+          },
+          {
+            "endMs": 2775,
+            "id": "2:2",
+            "sentenceId": "2:2",
+            "startMs": 2475
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 28,
+            "id": "3:0",
+            "startChar": 0,
+            "text": "Uma linha quebrada no meio."
+          },
+          {
+            "endChar": 52,
+            "id": "3:1",
+            "startChar": 32,
+            "text": "Novo parágrafo aqui."
+          },
+          {
+            "endChar": 65,
+            "id": "3:2",
+            "startChar": 53,
+            "text": "Outra linha."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 2746,
+            "id": "3:0",
+            "sentenceId": "3:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 4780,
+            "id": "3:1",
+            "sentenceId": "3:1",
+            "startMs": 2746
+          },
+          {
+            "endMs": 6000,
+            "id": "3:2",
+            "sentenceId": "3:2",
+            "startMs": 4780
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 37,
+            "id": "4:0",
+            "startChar": 5,
+            "text": "O texto começa depois do código."
+          },
+          {
+            "endChar": 52,
+            "id": "4:1",
+            "startChar": 38,
+            "text": "Segunda frase."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 2783,
+            "id": "4:0",
+            "sentenceId": "4:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 4000,
+            "id": "4:1",
+            "sentenceId": "4:1",
+            "startMs": 2783
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 25,
+            "id": "5:0",
+            "startChar": 0,
+            "text": "c34 Não é código sozinho."
+          },
+          {
+            "endChar": 31,
+            "id": "5:1",
+            "startChar": 26,
+            "text": "Fica."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 1667,
+            "id": "5:0",
+            "sentenceId": "5:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 2000,
+            "id": "5:1",
+            "sentenceId": "5:1",
+            "startMs": 1667
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 13,
+            "id": "6:0",
+            "startChar": 0,
+            "text": "Olá 👋🏽 mundo."
+          },
+          {
+            "endChar": 36,
+            "id": "6:1",
+            "startChar": 14,
+            "text": "Café com açúcar é bom."
+          },
+          {
+            "endChar": 41,
+            "id": "6:2",
+            "startChar": 37,
+            "text": "Fim."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 947,
+            "id": "6:0",
+            "sentenceId": "6:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 2684,
+            "id": "6:1",
+            "sentenceId": "6:1",
+            "startMs": 947
+          },
+          {
+            "endMs": 3000,
+            "id": "6:2",
+            "sentenceId": "6:2",
+            "startMs": 2684
+          }
+        ]
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 30,
+            "id": "7:1",
+            "startChar": 16,
+            "text": "Segunda parte."
+          },
+          {
+            "endChar": 46,
+            "id": "7:2",
+            "startChar": 31,
+            "text": "Terceira parte."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 966,
+            "id": "7:1",
+            "sentenceId": "7:1",
+            "startMs": 0
+          },
+          {
+            "endMs": 2000,
+            "id": "7:2",
+            "sentenceId": "7:2",
+            "startMs": 966
+          }
+        ]
+      },
+      {
+        "source": "segments",
+        "spans": [
+          {
+            "endChar": 21,
+            "id": "8:0",
+            "startChar": 0,
+            "text": "Primeira frase longa."
+          },
+          {
+            "endChar": 36,
+            "id": "8:1",
+            "startChar": 22,
+            "text": "Segunda frase."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 1500,
+            "id": "8:1",
+            "sentenceId": "8:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 2600,
+            "id": "b",
+            "sentenceId": "8:1",
+            "startMs": 1500
+          }
+        ]
+      },
+      {
+        "source": "empty",
+        "spans": [],
+        "timing": []
+      },
+      {
+        "source": "wpmEstimate",
+        "spans": [
+          {
+            "endChar": 16,
+            "id": "10:0",
+            "startChar": 0,
+            "text": "Espaços antes."
+          },
+          {
+            "endChar": 28,
+            "id": "10:1",
+            "startChar": 19,
+            "text": "E depois."
+          }
+        ],
+        "timing": [
+          {
+            "endMs": 2800,
+            "id": "10:0",
+            "sentenceId": "10:0",
+            "startMs": 0
+          },
+          {
+            "endMs": 4600,
+            "id": "10:1",
+            "sentenceId": "10:1",
+            "startMs": 2800
+          }
+        ]
+      }
+    ]
+  }
+}
