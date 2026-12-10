@@ -256,13 +256,16 @@ final class MacSettingsViewController: NSViewController {
 
     private static let skipIntervals = [15, 30, 45, 60]
 
+    /// A pushed page is open. The inline Models screen of wide windows is always a child, so it does not count.
+    private var isShowingDetail: Bool { children.contains { $0 is MacSettingsDetailNavigation } }
+
     @objc private func showReadingPreferences() {
-        guard voiceModelDestination == nil, children.isEmpty else { return }
+        guard voiceModelDestination == nil, !isShowingDetail else { return }
         pushDetail(MacReadingPreferencesViewController(settings: settings)) { [weak self] in self?.refresh() }
     }
 
     @objc private func showDownloads() {
-        guard voiceModelDestination == nil, children.isEmpty else { return }
+        guard voiceModelDestination == nil, !isShowingDetail else { return }
         pushDetail(MacLocalAudioDownloadsViewController(library: library)) { [weak self] in self?.refresh() }
     }
 
