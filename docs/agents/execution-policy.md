@@ -64,8 +64,16 @@ Arch. The branch must be based on a `master` that has the `scope` input.
 - Iterate locally in ONE warm worktree per agent: `git switch` between cards
   and keep DerivedData, `.build` and `target` so builds stay incremental. Test
   on the 16e, macOS or Arch device as fits (visible-app checks, device runs,
-  quick single-file iteration). Do not run local `xcodebuild`/`cargo`/`flutter`
-  builds to collect pre-PR test evidence; that is CI's job.
+  quick single-file iteration). Do not run the whole local suite to collect
+  pre-PR test evidence; that is CI's job.
+- Focused pre-push check (Pietro, 2026-12-10). Before every push, run only the
+  tests of the code you changed: the Dart/Rust/web test file or crate on the
+  Arch (`flutter test test/<file>_test.dart`, `cargo test -p <crate>`), and on
+  the Mac only the touched `EpubToMp3Tests` class (`-only-testing`), under the
+  heavy lease. It must compile and pass before the push. CI still holds the
+  proof. Two 20-minute red CI rounds on 2026-12-10 came from a test file that
+  did not compile (#2445) and a regression in the same screen's test class
+  (#2447).
 - The exact-head `PR gate` is the build/test evidence (Pietro, 2026-11-25): do
   not repeat the same jobs in a branch run before opening the PR. Dispatch a
   branch-evidence run only to prove a regression test red before its fix
@@ -103,6 +111,21 @@ or device stays idle.
   start the next card in the same turn; there is no cap on your own PRs waiting
   on CI (Pietro, 2026-11-28). Remove a PR's worktree only after its CI passed and
   it merged.
+- Agents never wait for CI (Pietro, 2026-12-10). Commit every file, open the PR
+  ready with `gh pr merge --auto --squash`, report it and end the turn; do not
+  poll or sleep on checks. Only the coordinator watches open PRs, with one
+  background loop that reports each new failure once per PR head and keeps
+  watching the others while the fix is under way; it fixes the failure or sends
+  the exact failing line to the PR's author.
+- Notify the coordinator through herdr (Pietro, 2026-12-10). When an agent on
+  either host finishes a card, a PR or a delegated step, it prompts the
+  coordinator's pane (`herdr agent prompt <pane> '...'`, with
+  `herdr --machine mac` from the Arch) with the PR, head SHA and local test
+  result. The coordinator does not wait on or poll other panes.
+- Batch device installs (Pietro, 2026-12-10). Install `master` on the 16e,
+  tablet, A8, macOS and Linux once per batch of related merges, when the PRs
+  that belong together have merged, not after every single merge. Install at
+  once when Pietro needs a merged fix on a device or a device run needs it.
 - Light work (editing, `gh`, reviews, docs) runs next to the heavy job and never
   starts a second compiler.
 - Other projects' background jobs on these hosts (for example course
