@@ -356,4 +356,51 @@ final class ConvertViewModelTests: XCTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: source.path))
     }
 #endif
+
+    // MARK: - Chapter range picker
+
+    private static func options(_ count: Int) -> [ConversionChapterOption] {
+        (0..<count).map { ConversionChapterOption(position: $0, number: "\($0 + 1)", title: "Chapter \($0 + 1)", level: 0) }
+    }
+
+    func testPickerChoicesFillTheChapterTextTheSubmitUses() async throws {
+        let model = ConvertViewModel()
+        model.chapterOptionsLoader = { _ in Self.options(6) }
+        model.selectedFile = URL(fileURLWithPath: "/tmp/synthetic.epub")
+        await model.reloadChapterOptions()?.value
+        XCTAssertTrue(model.chapterRange.isAvailable)
+        model.chooseChapterRange()
+        model.chooseChapter(from: 2)
+        model.chooseChapter(to: 4)
+        XCTAssertEqual(model.chapters, "2-4")
+        let parsed = try ConvertViewModel.parseChapterSelection(model.chapters)
+        XCTAssertEqual([parsed.start, parsed.end], [2, 4])
+        model.chooseAllChapters()
+        XCTAssertEqual(model.chapters, "")
+    }
+
+    func testTypedChaptersMovePickersAndInvalidTextLeavesThem() async {
+        let model = ConvertViewModel()
+        model.chapterOptionsLoader = { _ in Self.options(6) }
+        model.selectedFile = URL(fileURLWithPath: "/tmp/synthetic.epub")
+        await model.reloadChapterOptions()?.value
+        model.chapters = "1-3"
+        XCTAssertEqual([model.chapterRange.from, model.chapterRange.to], [1, 3])
+        model.chapters = "3-1"
+        XCTAssertEqual([model.chapterRange.from, model.chapterRange.to], [1, 3])
+        model.chapters = ""
+        XCTAssertEqual(model.chapterRange.mode, .all)
+    }
+
+    func testPickingAnotherBookDropsTheOldChaptersUntilTheNewOnesLoad() async {
+        let model = ConvertViewModel()
+        model.chapterOptionsLoader = { url in url.lastPathComponent == "a.epub" ? Self.options(6) : Self.options(2) }
+        model.selectedFile = URL(fileURLWithPath: "/tmp/a.epub")
+        await model.reloadChapterOptions()?.value
+        model.chooseChapterRange()
+        model.selectedFile = URL(fileURLWithPath: "/tmp/b.epub")
+        XCTAssertFalse(model.chapterRange.isAvailable)
+        await model.reloadChapterOptions()?.value
+        XCTAssertEqual(model.chapterRange.options.count, 2)
+    }
 }

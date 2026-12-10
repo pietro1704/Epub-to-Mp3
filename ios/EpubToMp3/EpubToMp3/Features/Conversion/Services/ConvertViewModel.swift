@@ -39,6 +39,23 @@ final class ConvertViewModel {
 
     func cancel() { session.cancel() }
 
+    // MARK: - Chapter range picker
+
+    /// The print-dialog style selection kept in step with `chapters`.
+    var chapterRange = ConversionChapterRangeState()
+    /// Reads the chapters of a picked book; replaced by tests.
+    var chapterOptionsLoader: @Sendable (URL) async -> [ConversionChapterOption] = { _ in [] }
+    /// Called after the chapter options or the picked range changed, so the screen can redraw.
+    var onChapterRangeChanged: (() -> Void)?
+    private var chapterOptionsTask: Task<Void, Never>?
+
+    @discardableResult
+    func reloadChapterOptions() -> Task<Void, Never>? { nil }
+    func chooseAllChapters() {}
+    func chooseChapterRange() {}
+    func chooseChapter(from position: Int) {}
+    func chooseChapter(to position: Int) {}
+
     static func parseChapterSelection(_ input: String) throws -> (start: Int32, end: Int32) {
         do {
             return try ConversionChapterSelection.parse(input)
