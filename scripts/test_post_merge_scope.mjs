@@ -103,3 +103,76 @@ test('a dispatch is scoped only when the batch asks for it', () => {
   assert.deepEqual(scoped.jobs, none);
   assert.deepEqual(decide({ sha, repo, event: 'schedule', scopedDispatch: true, api, run }).jobs, all);
 });
+
+const macosAll = { apple: true, 'ios-simulator': true, 'faber-native': true };
+const macosNone = { apple: false, 'ios-simulator': false, 'faber-native': false };
+
+test('post-merge skips macOS jobs when changes stay off Apple or match a PR head whose PR gate passed', () => {
+  const base = 'a'.repeat(40), prHead = 'b'.repeat(40), tree = 'e'.repeat(40), otherTree = 'f'.repeat(40);
+  const prRun = (patch = {}) => ({ id: 77, head_sha: prHead, status: 'completed', conclusion: 'success', event: 'pull_request',
+    repository: { full_name: repo }, head_repository: { full_name: repo }, ...patch });
+  const mergedPr = (patch = {}) => ({ number: 2445, state: 'closed', merged_at: '2026-12-10T14:00:00Z', merge_commit_sha: sha,
+    base: { ref: 'master', repo: { full_name: repo } }, head: { sha: prHead, repo: { full_name: repo } }, ...patch });
+  const makeGit = (diff, revList = `${sha}\n${base}\n`) => args =>
+    args[0] === 'rev-list' ? { status: 0, stdout: revList } : { status: 0, stdout: diff };
+  const makeApi = ({ headTree = tree, ciRuns = [prRun()], pulls = [mergedPr()], jobs = null } = {}) => path => {
+    if (path.includes('post-merge-validation.yml/runs')) return { workflow_runs: [run(1, base)] };
+    if (path.includes(`/commits/${sha}/pulls`)) return pulls;
+    if (path.includes(`/git/commits/${sha}`)) return { tree: { sha: tree } };
+    if (path.includes(`/git/commits/${prHead}`)) return { tree: { sha: headTree } };
+    if (path.includes('ci.yml/runs')) return { workflow_runs: ciRuns };
+    if (path.includes('/actions/runs/77/jobs')) return { jobs: jobs ?? [] };
+    throw new Error(`unexpected path: ${path}`);
+  };
+
+  // Docs-only and Flutter-only changes never need macOS jobs.
+  const docsOnly = decide({ sha, repo, event: 'push', api: makeApi({ headTree: otherTree }), run: makeGit('M\0docs/a.md\0') });
+  assert.deepEqual(docsOnly.jobs, none);
+  assert.deepEqual(docsOnly.macos, macosNone);
+
+  const flutterOnly = decide({ sha, repo, event: 'push', api: makeApi({ headTree: otherTree }), run: makeGit('M\0flutter_app/lib/a.dart\0') });
+  assert.deepEqual(flutterOnly.jobs, { ...none, faber: true, flutter: true, linux: true });
+  assert.deepEqual(flutterOnly.macos, macosNone);
+
+  // Single merged Apple PR whose exact tree matches PR head and PR gate passed: zero macOS jobs.
+  const appleValidated = decide({ sha, repo, event: 'push', api: makeApi(), run: makeGit('M\0ios/EpubToMp3/a.swift\0') });
+  assert.deepEqual(appleValidated.macos, macosNone);
+  assert.deepEqual(appleValidated.jobs, none);
+
+  // Shared Rust change whose exact tree passed PR gate: keeps Linux/Windows faber (Android/JNI), skips macOS jobs.
+  const sharedValidated = decide({ sha, repo, event: 'push', api: makeApi(), run: makeGit('M\0crates/converter-core/src/lib.rs\0') });
+  assert.deepEqual(sharedValidated.macos, macosNone);
+  assert.deepEqual(sharedValidated.jobs, all);
+
+  // Tree mismatch, failed/missing PR gate, fork PR, or full dispatch all fail closed and run macOS jobs.
+  for (const [label, opts] of [
+    ['tree mismatch', { headTree: otherTree }],
+    ['missing PR gate', { ciRuns: [] }],
+    ['failed PR gate', { ciRuns: [prRun({ conclusion: 'failure' })] }],
+    ['fork PR', { pulls: [mergedPr({ head: { sha: prHead, repo: { full_name: 'fork/repo' } } })] }],
+  ]) {
+    const res = decide({ sha, repo, event: 'push', api: makeApi(opts), run: makeGit('M\0ios/EpubToMp3/a.swift\0') });
+    assert.deepEqual(res.macos, macosAll, label);
+    assert.deepEqual(res.jobs, { ...none, faber: true }, label);
+  }
+  assert.deepEqual(decide({ sha, repo, event: 'workflow_dispatch', api: () => { throw new Error('unused'); } }).macos, macosAll);
+
+  // Multi-commit batch: only skip macOS if the head PR's CI run actually ran and passed both macOS jobs.
+  const mid = 'd'.repeat(40);
+  const batchDocsHead = decide({
+    sha, repo, event: 'push',
+    api: makeApi({ jobs: [{ name: 'Apple app tests', conclusion: 'skipped' }, { name: 'iOS Simulator UIKit tests', conclusion: 'skipped' }] }),
+    run: makeGit('M\0ios/EpubToMp3/a.swift\0M\0docs/x.md\0', `${sha}\n${mid}\n${base}\n`),
+  });
+  assert.deepEqual(batchDocsHead.macos, macosAll, 'docs-only head PR in a multi-PR batch cannot validate earlier Apple commits');
+
+  const batchAppleHead = decide({
+    sha, repo, event: 'push',
+    api: makeApi({ jobs: [
+      { name: 'Apple app tests / Faber macOS preferences and installation (arm64)', conclusion: 'success' },
+      { name: 'iOS Simulator UIKit tests / iOS Simulator UIKit tests', conclusion: 'success' },
+    ] }),
+    run: makeGit('M\0ios/EpubToMp3/a.swift\0M\0ios/EpubToMp3/b.swift\0', `${sha}\n${mid}\n${base}\n`),
+  });
+  assert.deepEqual(batchAppleHead.macos, macosNone, 'batch head PR that passed both macOS jobs on the exact combined tree validates macOS');
+});
