@@ -19,7 +19,6 @@ fn reopened() -> AutoStartRequest {
         loaded_chapter_index: Some(6),
         current_seconds: Some(754.25),
         playing: false,
-        other_audio_playing: false,
         paused_by_user: false,
         foreground: true,
     }

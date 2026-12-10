@@ -17,7 +17,6 @@ bool _start({
   ({int chapter, double seconds})? saved = (chapter: 3, seconds: 42.5),
   double? chapterSeconds,
   int last = 9,
-  bool otherAudio = false,
 }) => AutoStartOnOpen.shouldStart(
   enabled: enabled,
   coldOpen: coldOpen,
@@ -25,7 +24,6 @@ bool _start({
   firstChapterIndex: 0,
   lastChapterIndex: last,
   savedChapterSeconds: chapterSeconds,
-  otherAudioPlaying: otherAudio,
 );
 
 void main() {
@@ -69,8 +67,8 @@ void main() {
       expect(_start(coldOpen: false), isFalse);
     }, skip: _withoutCore);
 
-    test("other apps' audio does not stop it (it interrupts them)", () {
-      expect(_start(otherAudio: true), isTrue);
+    test("other apps' audio is not an input: the start interrupts it", () {
+      expect(_start(), isTrue);
     }, skip: _withoutCore);
   });
 }

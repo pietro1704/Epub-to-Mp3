@@ -173,9 +173,7 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
         close(listening)
 
         let reopened = launch()
-        var other = gate(enabled: true, asked: AskedLog())
-        other.isOtherAudioPlaying = { true }
-        await reopen(reopened, with: kept, autoStart: other)
+        await reopen(reopened, with: kept, autoStart: gate(enabled: true, asked: AskedLog()))
         try await Task.sleep(nanoseconds: 1_500_000_000)
         XCTAssertTrue(reopened.isPlaying, "An automatic start interrupts another app's audio, like a Play tap.")
     }
@@ -209,7 +207,6 @@ final class PlaybackResumeAfterRelaunchTests: XCTestCase {
 
     private func gate(enabled: Bool?, asked: AskedLog) -> PlaybackAutoStart.Gate {
         var gate = PlaybackAutoStart.Gate(enabled: enabled)
-        gate.isOtherAudioPlaying = { false }
         gate.isForeground = { true }
         gate.pollNanoseconds = 50_000_000
         gate.maxPolls = 100
