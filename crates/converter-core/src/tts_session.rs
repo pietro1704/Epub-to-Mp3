@@ -34,7 +34,9 @@ mod text;
 pub use text::segment_text;
 #[cfg(test)]
 pub(crate) use text::segment_text_protecting;
-pub(crate) use text::{plan_text_with_headings, SourceTextSegment, TEXT_PLANNER_PROFILE};
+pub(crate) use text::{
+    is_abbreviation, plan_text_with_headings, SourceTextSegment, TEXT_PLANNER_PROFILE,
+};
 mod listening;
 pub use listening::{ListeningPlan, ListeningPosition, PlaybackFeedback};
 

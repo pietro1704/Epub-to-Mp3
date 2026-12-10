@@ -171,7 +171,7 @@ pub(super) fn project_raw(html: &str) -> RawProjection {
     }
 }
 
-pub(in crate::epub) fn html_to_text_projection(html: &str) -> (String, Vec<usize>, Vec<usize>) {
+pub(crate) fn html_to_text_projection(html: &str) -> (String, Vec<usize>, Vec<usize>) {
     let raw = project_raw(html);
     normalize_with_paragraph_ends(&raw.out, &raw.paragraph_boundaries, &raw.heading_boundaries)
 }

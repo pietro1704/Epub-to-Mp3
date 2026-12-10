@@ -11,7 +11,8 @@ mod notes;
 mod tests;
 mod toc_titles;
 
-pub(super) use blocks::{block_classes, html_to_text_projection};
+pub(super) use blocks::block_classes;
+pub(crate) use blocks::html_to_text_projection;
 pub(super) use markup::{first_heading, is_note_label, push_reference};
 pub(super) use notes::{anchor_positions, note_positions};
 pub(super) use toc_titles::{compact_levels, hierarchy_indices, toc_levels, toc_qualified_title};

@@ -236,7 +236,7 @@ final class ReaderAudioHighlightPresentation {
               chapter.zeroBasedEpubIndex == position.chapterIndex - ReaderPlaybackLocation.reportedIndexBase(
                 job: player.snapshot, usesSegmentQueue: player.usesSegmentQueue) else { clear(); return }
         if chapter != loadedChapter || position.duration != loadedDuration {
-            sync.load(chapter: chapter, chapterDurationSeconds: position.duration)
+            sync.load(chapter: chapter, chapterDurationSeconds: position.duration, usesNarrationSource: true)
             resolvedText = nil
             sourceSentences = nil
             loadedChapter = chapter
@@ -250,11 +250,12 @@ final class ReaderAudioHighlightPresentation {
             measuredWordRanges.removeAll()
             anchoredChunk = nil
         }
+        let sourceText = sync.narrationSourceText ?? chapter.text
         if let measured = position.alignment?.spokenWord(at: position.itemSeconds) {
             if measuredPassage != measured.passage {
                 measuredPassage = measured.passage
                 measuredWordRanges = ReaderSpokenTextResolver.ranges(passage: measured.passage,
-                    chapterText: chapter.text, renderedText: renderedText)
+                    chapterText: sourceText, renderedText: renderedText)
             }
             if let word = measuredWordRanges[measured.word.location] {
                 let sentence = resolvedSentences.values.first { NSIntersectionRange($0, word).length > 0 }
@@ -268,7 +269,7 @@ final class ReaderAudioHighlightPresentation {
         if let alignment = position.alignment, alignment.timeline != nil || alignment.chunk != nil {
             if let narrated = alignment.narratedChunk(itemSeconds: position.itemSeconds,
                                                       itemDuration: position.itemDuration),
-               let sentence = narratedSentence(narrated, chapter: chapter, renderedText: renderedText) {
+               let sentence = narratedSentence(narrated, sourceText: sourceText, renderedText: renderedText) {
                 narrate(sentence: sentence, word: nil)
                 return
             }
@@ -290,13 +291,13 @@ final class ReaderAudioHighlightPresentation {
     }
 
     /// The rendered sentence a chunk is narrating, placed by the chunk's own audio time.
-    private func narratedSentence(_ narrated: SpeechAudioAlignment.NarratedChunk, chapter: EbookFulltext.Chapter,
+    private func narratedSentence(_ narrated: SpeechAudioAlignment.NarratedChunk, sourceText: String,
                                   renderedText: String) -> NSRange? {
         if anchoredChunk?.anchor != narrated.anchor {
-            let page = ReaderSpokenTextResolver.chunkTimeline(narrated.anchor, chapterText: chapter.text,
+            let page = ReaderSpokenTextResolver.chunkTimeline(narrated.anchor, chapterText: sourceText,
                                                               renderedText: renderedText)
             anchoredChunk = (narrated.anchor, page, page == nil
-                ? ReaderSpokenTextResolver.sourceTimeline(narrated.anchor, chapterText: chapter.text) : nil)
+                ? ReaderSpokenTextResolver.sourceTimeline(narrated.anchor, chapterText: sourceText) : nil)
         }
         if let page = anchoredChunk?.page {
             // A chunk whose length is not known yet is still known to start here.
@@ -309,7 +310,7 @@ final class ReaderAudioHighlightPresentation {
         // text, and the sentence it reaches there is the one shown.
         guard let location = anchoredChunk?.source?.location(itemSeconds: narrated.seconds,
                                                              itemDuration: narrated.duration) else { return nil }
-        let inSource = sourceSentences ?? Self.sentenceRanges(spans: sync.spans, in: chapter.text as NSString)
+        let inSource = sourceSentences ?? Self.sentenceRanges(spans: sync.spans, in: sourceText as NSString)
         sourceSentences = inSource
         let heard = sync.spans.last { span in inSource[span.id].map { $0.location <= location } ?? false }
         return heard.flatMap { resolvedSentences[$0.id] }

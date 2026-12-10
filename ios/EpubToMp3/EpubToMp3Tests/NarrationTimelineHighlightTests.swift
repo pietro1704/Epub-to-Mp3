@@ -148,6 +148,31 @@ final class NarrationTimelineHighlightTests: XCTestCase {
         XCTAssertEqual(reader.heard(6.1, of: file.seconds, file.timing), "Nada.")
     }
 
+    func testRepeatedEPUBPassageKeepsItsOccurrenceWhenTheReaderTextIsRebuilt() throws {
+        let sentence = "Espere pelo trem."
+        let html = "<body><h1>Estação</h1><p>\(sentence)</p><p>Pátio 👋🏽</p><p>\(sentence)</p></body>"
+        let rendered = "Estação\n\(sentence)\nPátio 👋🏽\n\(sentence)"
+        let reader = try showing("unspoken-epub-title\n\(rendered)", rendered: rendered, html: html)
+        let alignment = Alignment(chunk: .init(version: 1,
+            sourceOffset: "Estação \(sentence) Pátio 👋🏽 ".unicodeScalars.count,
+            sourceLength: sentence.unicodeScalars.count))
+
+        XCTAssertEqual(reader.heard(1, of: 3, alignment), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rendered as NSString).range(of: sentence, options: .backwards))
+
+        let rebuilt = rendered.replacingOccurrences(of: "Pátio 👋🏽\n", with: "Pátio 👋🏽\n\n\n")
+        reader.textView.attributedText = NSAttributedString(string: rebuilt)
+        XCTAssertEqual(reader.heard(1.5, of: 3, alignment), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rebuilt as NSString).range(of: sentence, options: .backwards))
+
+        reader.seek()
+        XCTAssertNil(reader.manager.activeSentenceRange)
+        let first = Alignment(chunk: .init(version: 1, sourceOffset: "Estação ".unicodeScalars.count,
+                                          sourceLength: sentence.unicodeScalars.count))
+        XCTAssertEqual(reader.heard(1, of: 3, first), sentence)
+        XCTAssertEqual(reader.manager.activeSentenceRange, (rebuilt as NSString).range(of: sentence))
+    }
+
     /// Root causes 2 and 5: a narrated footnote holds the sentence it annotates, and the text after it,
     /// label included, is highlighted when its own audio starts.
     func testANarratedFootnoteHoldsItsSentenceAndTheTextAfterItKeepsItsPlace() throws {
