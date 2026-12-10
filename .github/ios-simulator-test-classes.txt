@@ -144,6 +144,7 @@ ModelsRootModelTests
 ModelsRootRowsTests
 ModelsRootViewTests
 ModelsScreenAlertTests
+NarrationHotPathTests
 NarrationPlanContractTests
 NarrationTimelineHighlightTests
 NativeFormAccessibilityTests

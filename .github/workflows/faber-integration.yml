@@ -640,6 +640,7 @@ jobs:
             -only-testing:EpubToMp3Tests/MacLibraryCollectionLayoutTests
             -only-testing:EpubToMp3Tests/ReaderSearchScopeTests
             -only-testing:EpubToMp3Tests/FaberNativeInferenceTests
+            -only-testing:EpubToMp3Tests/MacNarrationPainterTests
             -only-testing:EpubToMp3Tests/AppKitMigrationTests
             -only-testing:EpubToMp3Tests/AudioStorageMaintenanceTests
             -only-testing:EpubToMp3Tests/BookLanguageSheetSnapshotTests
