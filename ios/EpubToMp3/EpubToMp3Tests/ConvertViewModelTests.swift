@@ -244,8 +244,8 @@ final class ConvertViewModelTests: XCTestCase {
         )
         XCTAssertEqual(captured, expected)
         XCTAssertEqual(model.manualPrimary, expected.ttsPreferences?.primary)
-        XCTAssertEqual(capturedBounds?.0, 8)
-        XCTAssertEqual(capturedBounds?.1, 9)
+        XCTAssertEqual(capturedBounds?.0, 7)
+        XCTAssertEqual(capturedBounds?.1, 8)
         XCTAssertNotNil(requestedJobID)
         XCTAssertEqual(model.submittedJobId, requestedJobID)
         XCTAssertNil(model.error)
@@ -255,16 +255,17 @@ final class ConvertViewModelTests: XCTestCase {
 
     @MainActor
     func testChapterSelectionRejectsMalformedInputInsteadOfSelectingWholeBook() throws {
-        for input in ["invalid", "8-", "-1", "9-8", "8-9-10", "2147483648", "8-bad-9"] {
-            XCTAssertThrowsError(try ConvertViewModel.parseChapterSelection(input), "Accepted malformed selection: \(input)")
+        let model = ConvertViewModel()
+        for input in ["0", "invalid", "8-", "-1", "9-8", "8-9-10", "2147483648", "8-bad-9"] {
+            XCTAssertThrowsError(try model.parseChapterSelection(input), "Accepted malformed selection: \(input)")
         }
-        let single = try ConvertViewModel.parseChapterSelection("8")
-        XCTAssertEqual(single.start, 8)
-        XCTAssertEqual(single.end, 8)
-        let range = try ConvertViewModel.parseChapterSelection(" 8 - 9 ")
-        XCTAssertEqual(range.start, 8)
-        XCTAssertEqual(range.end, 9)
-        let whole = try ConvertViewModel.parseChapterSelection("   ")
+        let single = try model.parseChapterSelection("8")
+        XCTAssertEqual(single.start, 7)
+        XCTAssertEqual(single.end, 7)
+        let range = try model.parseChapterSelection(" 8 - 9 ")
+        XCTAssertEqual(range.start, 7)
+        XCTAssertEqual(range.end, 8)
+        let whole = try model.parseChapterSelection("   ")
         XCTAssertEqual(whole.start, -1)
         XCTAssertEqual(whole.end, -1)
     }
@@ -373,8 +374,8 @@ final class ConvertViewModelTests: XCTestCase {
         model.chooseChapterRange()
         model.chooseChapter(from: 2)
         model.chooseChapter(to: 4)
-        XCTAssertEqual(model.chapters, "2-4")
-        let parsed = try ConvertViewModel.parseChapterSelection(model.chapters)
+        XCTAssertEqual(model.chapters, "3-5")
+        let parsed = try model.parseChapterSelection(model.chapters)
         XCTAssertEqual([parsed.start, parsed.end], [2, 4])
         model.chooseAllChapters()
         XCTAssertEqual(model.chapters, "")
@@ -386,14 +387,24 @@ final class ConvertViewModelTests: XCTestCase {
         model.chapterOptionsLoader = { _ in Self.options(6) }
         model.selectedFile = URL(fileURLWithPath: "/tmp/synthetic.epub")
         await model.reloadChapterOptions()?.value
-        model.chapters = "1-3"
+        model.chapters = "2-4"
         XCTAssertEqual([model.chapterRange.from, model.chapterRange.to], [1, 3])
-        model.chapters = "3-1"
+        model.chapters = "4-2"
         XCTAssertEqual([model.chapterRange.from, model.chapterRange.to], [1, 3])
         model.chapters = ""
         XCTAssertEqual(model.chapterRange.mode, .all)
     }
 
+    @MainActor
+    func testQueuedPositionalRangesKeepTheSameChapterAfterUpgrade() async throws {
+        let model = ConvertViewModel()
+        model.chapterRange.setOptions(Self.options(6), matching: "")
+        let migrated = try await model.queuedChapterText(["chapters": "0-2"])
+        XCTAssertEqual(migrated, "1-3")
+        model.chapters = "2-4"
+        let current = try await model.queuedChapterText(model.queuedChapterSelection)
+        XCTAssertEqual(current, "2-4")
+    }
     @MainActor
     func testPickingAnotherBookDropsTheOldChaptersUntilTheNewOnesLoad() async {
         let model = ConvertViewModel()

@@ -290,7 +290,7 @@
 "convert.chapters.fromHint" = "Choose the first chapter of the range.";
 "convert.chapters.toHint" = "Choose the last chapter of the range.";
 "convert.chapters.pickBookHint" = "Choose a book first to pick chapters from its list.";
-"convert.error.invalidChapterRange" = "Enter a nonnegative chapter index or an inclusive range (e.g. 3-7). Leave empty for the whole book.";
+"convert.error.invalidChapterRange" = "Enter a chapter number from the book or an inclusive range (e.g. 2.1-3). Leave empty for the whole book.";
 "convert.flags" = "Flags";
 "convert.clearCache" = "Clear cache before run";
 "convert.forceReprocess" = "Force reprocess";

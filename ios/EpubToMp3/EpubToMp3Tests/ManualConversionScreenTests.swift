@@ -56,7 +56,7 @@ final class ManualConversionScreenTests: XCTestCase {
         model.chooseChapter(to: 3)
         let field = try XCTUnwrap(controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: 3, section: chapters))
             as? IOSInlineTextFieldCell)
-        XCTAssertEqual(field.textField.text, "1-3")
+        XCTAssertEqual(field.textField.text, "2-4")
         model.chapters = ""
         XCTAssertEqual(controller.tableView(controller.tableView, numberOfRowsInSection: chapters), 2,
                        "clearing the field returns to all chapters")

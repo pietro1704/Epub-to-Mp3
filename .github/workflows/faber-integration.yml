@@ -590,6 +590,7 @@ jobs:
             -only-testing:EpubToMp3Tests/ConversionOptionsInteropTests
             -only-testing:EpubToMp3Tests/AppStartupTimingTests
             -only-testing:EpubToMp3Tests/AppWindowConfigurationTests
+            -only-testing:EpubToMp3Tests/ConversionChapterRangeStateTests
             -only-testing:EpubToMp3Tests/ConvertViewModelTests
             -only-testing:EpubToMp3Tests/ToolbarSettingsParityTests
             -only-testing:EpubToMp3Tests/PlatformSpeechSynthesizerTests

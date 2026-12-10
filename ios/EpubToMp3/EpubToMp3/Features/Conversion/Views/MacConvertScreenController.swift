@@ -299,7 +299,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         } else {
             id = UUID().uuidString
             queue.add(id: id, title: queueTitle(bookID: bookID, file: file), source: bookID,
-                      payload: ["chapters": viewModel.chapters])
+                      payload: viewModel.queuedChapterSelection)
         }
         queue.start(id)
         return id
@@ -332,7 +332,17 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             await advanceQueue()
             return
         }
-        form.chapters.stringValue = entry.payload?["chapters"] ?? ""
+        let selection = selectionID
+        let text = try? await viewModel.queuedChapterText(entry.payload)
+        guard selectionID == selection else { return }
+        guard let text else {
+            queue.start(id)
+            queue.fail(id, error: L10n.string("convert.error.invalidChapterRange"))
+            refresh()
+            await advanceQueue()
+            return
+        }
+        form.chapters.stringValue = text
         viewModel.chapters = form.chapters.stringValue
         pendingQueueEntryID = id
         await submit()
@@ -352,7 +362,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         guard !isPreparingSource, let bookID = selectedBookID, let file = viewModel.selectedFile else { return }
         readOptions()
         queue.add(title: queueTitle(bookID: bookID, file: file), source: bookID,
-                  payload: ["chapters": viewModel.chapters])
+                  payload: viewModel.queuedChapterSelection)
         refresh()
         await advanceQueue()
     }

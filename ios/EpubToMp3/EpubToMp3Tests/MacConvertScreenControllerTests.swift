@@ -105,8 +105,8 @@ final class MacConvertScreenControllerTests: XCTestCase {
                                        from: controller.form.chapterScope))
         send(controller.form.chapterFrom, tag: 1)
         send(controller.form.chapterTo, tag: 2)
-        XCTAssertEqual(controller.form.chapters.stringValue, "1-2")
-        controller.form.chapters.stringValue = "0-3"
+        XCTAssertEqual(controller.form.chapters.stringValue, "2-3")
+        controller.form.chapters.stringValue = "1-4"
         controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.form.chapters))
         XCTAssertEqual(controller.form.chapterFrom.selectedItem?.tag, 0)
         XCTAssertEqual(controller.form.chapterTo.selectedItem?.tag, 3)
@@ -168,14 +168,14 @@ final class MacConvertScreenControllerTests: XCTestCase {
         await controller.selectLibraryBook(fixture.book.id, startImmediately: false)
         controller.form.pronunciation.performClick(nil)
         XCTAssertEqual(editedBook, fixture.book.id)
-        controller.form.chapters.stringValue = "8-9"
+        controller.form.chapters.stringValue = "1-2"
         controller.form.language.stringValue = "pt-BR"
         controller.form.voice.stringValue = "speaker-0"
         controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.form.voice))
         controller.form.forceReprocess.state = .on
         await controller.submit()
-        XCTAssertEqual(bounds?.0, 8)
-        XCTAssertEqual(bounds?.1, 9)
+        XCTAssertEqual(bounds?.0, 0)
+        XCTAssertEqual(bounds?.1, 1)
         XCTAssertEqual(options?.voice, "speaker-0")
         XCTAssertEqual(options?.language, "pt-BR")
         XCTAssertEqual(options?.forceReprocess, true)
