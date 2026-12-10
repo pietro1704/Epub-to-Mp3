@@ -2,7 +2,7 @@ import { BookQueue } from "runtime/book_queue"
 import { loadConverterRuntime } from "runtime/converter_runtime"
 import { Highlights } from "runtime/highlights"
 import { ReaderSession } from "runtime/reader_session"
-import { inspectReaderBook, renderReaderChapter } from "runtime/reader_runtime"
+import { inspectReaderBook, renderReaderAudio, renderReaderChapter } from "runtime/reader_runtime"
 import { loadReaderPreferences, saveReaderPreferences } from "runtime/reader_preferences"
 import { createConversionPlatform } from "runtime/conversion_platform"
 import { ConversionWorkspace } from "runtime/conversion_workspace"
@@ -45,7 +45,7 @@ export function highlightsFor(bookId) {
 }
 export const readerSession = new ReaderSession({
   highlights: highlightsFor,
-  inspect: inspectReaderBook, inspectPdf: inspectPdfBook, render: renderReaderChapter,
+  inspect: inspectReaderBook, inspectPdf: inspectPdfBook, render: renderReaderChapter, renderAudio: renderReaderAudio,
   preferences: loadReaderPreferences(pageStorage),
   savePreferences: (preferences) => saveReaderPreferences(pageStorage, preferences),
   latency: latencyObservations,

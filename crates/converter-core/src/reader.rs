@@ -53,6 +53,28 @@ pub fn chapter_json(request: &str) -> Result<String> {
     encode(&render_chapter(request)?)
 }
 
+/// The narrated passage and the pages it paints, for a follow update that keeps the layout.
+/// Pages come with their index; the client swaps just those and never re-reads the chapter.
+pub fn audio_pages_json(request: &str) -> Result<String> {
+    bounded(request.len(), MAX_CHAPTER_BYTES * 4, "request bytes")?;
+    let request: ChapterRequest =
+        serde_json::from_str(request).map_err(|error| ReaderError::Invalid(error.to_string()))?;
+    let chapter = render_chapter(request)?;
+    let pages: Vec<_> = match &chapter.audio_match {
+        Some(found) => chapter
+            .pages
+            .iter()
+            .enumerate()
+            .filter(|(_, page)| page.end > found.start && page.start < found.end.max(found.start + 1))
+            .map(|(index, page)| {
+                serde_json::json!({"index": index, "html": page.html, "start": page.start, "end": page.end})
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    encode(&serde_json::json!({"version": 1, "audioMatch": chapter.audio_match, "pages": pages}))
+}
+
 pub fn render_chapter(request: ChapterRequest) -> Result<ReaderChapter> {
     if request.version != 1 {
         return Err(ReaderError::Invalid("Unsupported reader version".into()));

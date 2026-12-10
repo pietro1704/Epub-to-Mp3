@@ -6,7 +6,7 @@ import { PdfListening, firstPage } from "runtime/pdf_listening"
  * Module singleton ownership keeps this state alive across Turbo navigation.
  */
 export class ReaderSession {
-  constructor({ inspect, inspectPdf, render, preferences, savePreferences, latency, ocr, highlights }) {
+  constructor({ inspect, inspectPdf, render, renderAudio, preferences, savePreferences, latency, ocr, highlights }) {
     this.highlightStore = highlights
     this.ocr = ocr
     /** Page number to recognised text for the scanned pages of the open PDF. */
@@ -19,9 +19,14 @@ export class ReaderSession {
     this.journey = ""
     this.retryOpening = false
     this.render = render
+    /** Optional: narration pages for an already paginated chapter, so following never re-paginates. */
+    this.renderAudio = renderAudio
+    /** The audio-free pagination of the chapter on screen, with the layout it was made for. */
+    this.base = null
     this.savePreferences = savePreferences
     this.listeners = new Set()
     this.revision = 0
+    this.audioRevision = 0
     this.book = null
     this.document = null
     this.playback = null
@@ -395,9 +400,10 @@ export class ReaderSession {
     await this.refresh()
   }
 
-  clearAudio(playback) {
+  async clearAudio(playback) {
     if (!playback || this.playback !== playback) return
     this.playback = null
+    if (await this.refreshAudio()) return
     return this.refresh()
   }
 
@@ -426,7 +432,7 @@ export class ReaderSession {
     if (!playback) return
     this.followAgain()
     if (this.state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) this.state.chapterIndex = playback.chapterIndex
-    await this.refresh({ audio: true })
+    if (!await this.refreshAudio({ audio: true })) await this.refresh({ audio: true })
     // A counter: asking again must scroll again.
     this.state.audioReveal = (this.state.audioReveal ?? 0) + 1
     this.notify()
@@ -439,10 +445,50 @@ export class ReaderSession {
     const state = this.state
     if (state.preferences.followAudio) {
       // Only the reader's own action resumes following, never the narration moving on.
-      if (state.followPaused) return this.refresh()
+      if (state.followPaused) return (await this.refreshAudio()) ? undefined : this.refresh()
       if (state.chapters.some((chapter) => chapter.index === playback.chapterIndex)) state.chapterIndex = playback.chapterIndex
     }
-    await this.refresh({ audio: state.preferences.followAudio && !state.followPaused })
+    const audio = state.preferences.followAudio && !state.followPaused
+    if (await this.refreshAudio({ audio })) return
+    await this.refresh({ audio })
+  }
+
+  /** Layout identity: what repaginates the chapter. Narration is deliberately not part of it. */
+  layoutKey(chapter) {
+    const highlights = this.highlightStore?.(this.state.bookId)?.list(String(chapter.index)) ?? []
+    return JSON.stringify([ this.state.bookId, chapter.index, this.state.preferences, this.state.query, highlights ])
+  }
+
+  /** Updates only the narration marks on the pages already laid out. False when a full refresh is due. */
+  async refreshAudio({ audio = false } = {}) {
+    if (!this.renderAudio || this.state.pdf || this.state.phase !== "ready" || !this.base) return false
+    const chapter = this.document?.chapters.find((chapter) => chapter.index === this.state.chapterIndex)
+    if (!chapter || this.base.key !== this.layoutKey(chapter)) return false
+    const revision = this.revision
+    const token = ++this.audioRevision
+    let found
+    try { found = await this.fetchAudio(chapter) } catch (error) { if (revision === this.revision && token === this.audioRevision) this.fail(error); return true }
+    if (revision !== this.revision || token !== this.audioRevision) return true
+    if (!found) return false
+    this.state.result = this.withAudio(this.base.result, found)
+    if (audio && found.audioMatch) this.state.pageIndex = found.audioMatch.pageIndex
+    this.notify()
+    return true
+  }
+
+  /** Null when the runtime cannot answer; the session then falls back to full renders. */
+  async fetchAudio(chapter) {
+    if (!this.playbackOn(chapter)) return { audioMatch: null, pages: [] }
+    const found = await this.renderAudio(this.renderRequest(chapter, { audio: true }))
+    if (!found) this.renderAudio = null
+    return found
+  }
+
+  playbackOn(chapter) { return Boolean(this.playback && this.playback.chapterIndex === chapter.index && this.playback.segmentText) }
+
+  withAudio(base, { audioMatch, pages }) {
+    const painted = new Map(pages.map((page) => [ page.index, page ]))
+    return { ...base, audioMatch: audioMatch ?? null, pages: base.pages.map((page, index) => painted.get(index) ?? page) }
   }
 
   async refresh({ search = false, audio = false, fragment = "" } = {}) {
@@ -461,8 +507,17 @@ export class ReaderSession {
     this.state.error = ""
     this.notify()
     try {
-      const result = await this.render(this.renderRequest(chapter))
+      const key = this.layoutKey(chapter)
+      let base = await this.render(this.renderRequest(chapter, { audio: !this.renderAudio }))
       if (revision !== this.revision) return
+      let result = base
+      if (this.renderAudio && this.playbackOn(chapter)) {
+        const found = await this.fetchAudio(chapter)
+        if (revision !== this.revision) return
+        if (found) result = this.withAudio(base, found)
+        else { base = result = await this.render(this.renderRequest(chapter)); if (revision !== this.revision) return }
+      }
+      this.base = this.renderAudio ? { key, result: base } : null
       this.state.result = result
       this.state.matchIndex = Math.min(this.state.matchIndex, result.searchMatches.length - 1)
       this.state.phase = result.pages.length ? "ready" : "empty"
@@ -492,7 +547,7 @@ export class ReaderSession {
     }
   }
 
-  renderRequest(chapter) {
+  renderRequest(chapter, { audio = true } = {}) {
     return {
       version: 1, html: chapter.html, css: chapter.css, text: chapter.text,
       preferences: this.state.preferences, searchText: this.state.query,

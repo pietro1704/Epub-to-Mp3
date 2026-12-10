@@ -306,3 +306,28 @@ fn user_highlights_are_marked_by_index_on_the_text_axis() {
         "{html}"
     );
 }
+
+#[test]
+fn audio_pages_json_returns_only_the_pages_the_narration_paints() {
+    let html = format!(
+        "<p>First block.</p>{}<p>Narrated here.</p>",
+        "<p>filler text</p>".repeat(400)
+    );
+    let request = serde_json::json!({"version": 1, "html": html, "audioText": "Narrated here."});
+    let full = render_chapter(serde_json::from_value(request.clone()).unwrap()).unwrap();
+    assert!(full.pages.len() > 1);
+    let found: serde_json::Value =
+        serde_json::from_str(&crate::reader::audio_pages_json(&request.to_string()).unwrap())
+            .unwrap();
+    let pages = found["pages"].as_array().unwrap();
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0]["index"], found["audioMatch"]["pageIndex"]);
+    assert!(pages[0]["html"]
+        .as_str()
+        .unwrap()
+        .contains("data-reader-audio"));
+    let none = serde_json::json!({"version": 1, "html": "<p>x</p>", "audioText": "absent words"});
+    let found: serde_json::Value =
+        serde_json::from_str(&crate::reader::audio_pages_json(&none.to_string()).unwrap()).unwrap();
+    assert!(found["audioMatch"].is_null() && found["pages"].as_array().unwrap().is_empty());
+}
