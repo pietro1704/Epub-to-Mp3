@@ -143,10 +143,6 @@ final class TocScreenController: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
         let row = rows[indexPath.row]
-        let isFocused = TocChapterPresentation.initialFocusChapterIndex(
-            currentChapterIndex: currentChapterIndex,
-            readingChapterIndex: readingChapterIndex
-        ) == row.zeroBasedIndex
         let removeAction: ((Int, String) -> Void)?
         if let action = onRemoveDownload {
             removeAction = { [weak self] index, title in
@@ -156,7 +152,7 @@ final class TocScreenController: UITableViewController {
             removeAction = nil
         }
         TocAudioAvailabilityPresentation.configure(
-            cell, row: row, isFocused: isFocused, tintColor: view.tintColor,
+            cell, row: row, tintColor: view.tintColor,
             isSelectable: isSelectable(row.zeroBasedIndex),
             onDownload: row.zeroBasedIndex >= 0 ? onDownload : nil, onRemoveDownload: removeAction
         )
@@ -241,15 +237,17 @@ final class TocScreenController: UITableViewController {
     }
 
     private var rows: [Row] {
+        let focus = TocChapterPresentation.initialFocusChapterIndex(
+            currentChapterIndex: currentChapterIndex, readingChapterIndex: readingChapterIndex)
         if let sourceRows {
-            let marked = Set([currentChapterIndex, readingChapterIndex ?? -1]
-                .filter { $0 >= 0 && isCurrent(zeroBasedIndex: $0) }
-                .compactMap { ReaderTocFlattener.currentRow(
-                    of: $0, fraction: $0 == readingChapterIndex ? readingFraction : nil, in: sourceRows) })
+            let marked = focus.flatMap { chapter in
+                ReaderTocFlattener.currentRow(of: chapter,
+                    fraction: chapter == readingChapterIndex ? readingFraction : nil, in: sourceRows)
+            }
             return sourceRows.enumerated().map { offset, row in
                 let index = row.chapterIndex ?? -1
                 return Row(title: row.title, zeroBasedIndex: index,
-                           charCount: nil, isCurrent: marked.contains(offset),
+                           charCount: nil, isCurrent: marked == offset,
                            audioReady: downloadBookID != nil && index >= 0,
                            downloaded: locallyDownloaded.contains(index),
                            artifactState: localArtifactStates[index],
@@ -264,7 +262,7 @@ final class TocScreenController: UITableViewController {
                     title: chapter.tocTitle ?? L10n.string("toc.untitledChapter"),
                     zeroBasedIndex: zeroBased,
                     charCount: chapter.charCount,
-                    isCurrent: isCurrent(zeroBasedIndex: zeroBased),
+                    isCurrent: focus == zeroBased,
                     audioReady: usesEmbeddedAudio || snapshot.playableChapters.contains {
                         $0.index == zeroBased && $0.downloadUrl != nil
                     },
@@ -278,7 +276,7 @@ final class TocScreenController: UITableViewController {
                 title: chapter.displayTitle,
                 zeroBasedIndex: chapter.index,
                 charCount: chapter.chars,
-                isCurrent: isCurrent(zeroBasedIndex: chapter.index),
+                isCurrent: focus == chapter.index,
                 audioReady: usesEmbeddedAudio || chapter.downloadUrl != nil,
                 downloaded: locallyDownloaded.contains(chapter.index),
                 artifactState: localArtifactStates[chapter.index]
@@ -286,23 +284,9 @@ final class TocScreenController: UITableViewController {
         }
     }
 
-    private func isCurrent(zeroBasedIndex idx: Int) -> Bool {
-        let audioActive = currentChapterIndex >= 0
-        let audioMatch = audioActive && currentChapterIndex == idx
-        let readingMatch = readingChapterIndex.map { $0 == idx } ?? false
-        if audioActive {
-            return audioMatch || readingMatch
-        }
-        return readingMatch
-    }
-
     private func scrollToInitialFocusIfNeeded() {
         guard !hasScrolledToInitialFocus,
-              let chapterIndex = TocChapterPresentation.initialFocusChapterIndex(
-                  currentChapterIndex: currentChapterIndex,
-                  readingChapterIndex: readingChapterIndex
-              ),
-              let rowIndex = rows.firstIndex(where: { $0.zeroBasedIndex == chapterIndex }) else {
+              let rowIndex = rows.firstIndex(where: \.isCurrent) else {
             return
         }
         hasScrolledToInitialFocus = true

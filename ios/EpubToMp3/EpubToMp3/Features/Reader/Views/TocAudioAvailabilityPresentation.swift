@@ -14,7 +14,7 @@ enum TocAudioAvailabilityPresentation {
         var level: Int = 0
     }
 
-    static func configure(_ cell: UITableViewCell, row: Row, isFocused: Bool, tintColor: UIColor,
+    static func configure(_ cell: UITableViewCell, row: Row, tintColor: UIColor,
                           isSelectable: Bool, onDownload: ((Int) -> Void)?,
                           onRemoveDownload: ((Int, String) -> Void)?) {
         var content = cell.defaultContentConfiguration()
@@ -32,13 +32,13 @@ enum TocAudioAvailabilityPresentation {
         }
         content.secondaryText = secondary.joined(separator: " · ")
         content.secondaryTextProperties.numberOfLines = 2
-        content.textProperties.font = .preferredFont(forTextStyle: isFocused ? .headline : .body)
-        content.textProperties.color = isFocused ? tintColor : .label
-        content.secondaryTextProperties.color = isFocused ? tintColor : .secondaryLabel
+        content.textProperties.font = .preferredFont(forTextStyle: row.isCurrent ? .headline : .body)
+        content.textProperties.color = row.isCurrent ? tintColor : .label
+        content.secondaryTextProperties.color = row.isCurrent ? tintColor : .secondaryLabel
         cell.contentConfiguration = content
         cell.indentationLevel = row.level
         var background = UIBackgroundConfiguration.listPlainCell()
-        background.backgroundColor = isFocused ? tintColor.withAlphaComponent(0.12) : .clear
+        background.backgroundColor = row.isCurrent ? tintColor.withAlphaComponent(0.12) : .clear
         cell.backgroundConfiguration = background
         cell.accessoryType = row.isCurrent ? .checkmark : .none
         cell.accessoryView = makeAccessoryView(for: row, onDownload: onDownload, onRemoveDownload: onRemoveDownload)
