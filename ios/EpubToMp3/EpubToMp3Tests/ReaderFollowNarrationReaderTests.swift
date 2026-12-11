@@ -44,6 +44,42 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
 
     // MARK: EPUB / TXT
 
+    func testFollowingUsesTheSameEPUBSourceAsTheDuginHighlight() async throws {
+        let fixture = try PositionFixture(hasAudio: true)
+        defer { fixture.cleanUp() }
+        let sentence = "Que respondeu o Prof. Dugin ao aviso?"
+        let paragraphs = (1...45).map { "Parágrafo \($0): as luzes iluminavam todo o vale naquela noite." }
+        let preceding = paragraphs.joined(separator: " ") + " "
+        let html = "<html><head><title>Unspoken metadata 👋🏽</title></head><body>"
+            + paragraphs.map { "<p>\($0)</p>" }.joined() + "<p>\(sentence)</p></body></html>"
+        let text = "Unspoken metadata 👋🏽\n" + paragraphs.joined(separator: "\n\n") + "\n\n" + sentence
+        let chapter = EbookFulltext.Chapter(index: 1, name: "Fixture", text: text,
+            html: html, css: nil, charCount: nil, segments: nil)
+        LocalFulltextCache.save(.init(jobId: fixture.id, bookTitle: nil, bookAuthor: nil, chapters: [chapter]),
+                                bookId: fixture.id)
+        fixture.settings.readerAudioTrackingEnabled = true
+        try await fixture.open()
+        try narrate(fixture.player, bookID: fixture.id, textOffset: 0)
+
+        let item = NSObject()
+        let anchor = SpeechAudioAlignment.ChunkAnchor(version: 1, sourceOffset: preceding.unicodeScalars.count,
+            sourceLength: sentence.unicodeScalars.count)
+        for itemSeconds in [0.25, 0.5] {
+            fixture.player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: itemSeconds,
+                isOutputting: true, position: .init(chapterIndex: 1, seconds: itemSeconds, duration: 400,
+                    sentenceID: nil, itemSeconds: itemSeconds, itemDuration: 3, alignment: .init(chunk: anchor)))
+        }
+
+        let view = try XCTUnwrap(fixture.textView())
+        let layout = try XCTUnwrap(view.layoutManager as? ReaderPlaybackLayoutManager)
+        let highlighted = try XCTUnwrap(layout.activeSentenceRange)
+        XCTAssertEqual((view.text as NSString).substring(with: highlighted), sentence)
+        let followed = try await eventually("followed the highlighted passage", {
+            try fixture.offset() > 500 && fixture.player.readerPairing.isPaired
+        }, settle: fixture.settle)
+        XCTAssertTrue(followed, "Follow must bring the highlighted sentence on screen even when the chapter clock is near zero.")
+    }
+
     func testTextReaderTurnsThePageWithTheNarrationForwardAndBackward() async throws {
         let fixture = try PositionFixture(hasAudio: true)
         defer { fixture.cleanUp() }
