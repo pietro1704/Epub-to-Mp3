@@ -175,6 +175,7 @@ PlaybackFailedItemRecoveryTests
 PlaybackOwnershipTests
 PlaybackPlanTests
 PlaybackQueueObservationTests
+PlaybackRateSyncTests
 PlaybackReadinessPublicationTests
 PlaybackResumeAfterRelaunchTests
 PlaybackResumeRewindTests
