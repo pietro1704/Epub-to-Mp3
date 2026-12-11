@@ -178,7 +178,7 @@ void main() {
     queue
       ..add('second', 'second.epub', '/books/second.epub')
       ..add('third', 'third.epub', '/books/third.epub');
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final pauseSecond = find.byKey(const ValueKey('queue-pause-second'));
     await tester.scrollUntilVisible(
@@ -186,13 +186,16 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(pauseSecond);
+    await tester.pump();
     await tester.tap(pauseSecond);
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Paused'), findsOneWidget);
 
     // Completing first skips paused second and starts third.
     completers['/books/first.epub']!.complete('job-1');
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(startedPaths, ['/books/first.epub', '/books/third.epub']);
 
     // Completing third leaves second paused (nothing starts automatically).
@@ -207,13 +210,17 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(resumeSecond);
+    await tester.pump();
     await tester.tap(resumeSecond);
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(startedPaths, [
       '/books/first.epub',
       '/books/third.epub',
       '/books/second.epub',
     ]);
+    completers['/books/second.epub']!.complete('job-2');
+    await tester.pumpAndSettle();
   }, skip: skip);
 
   testWidgets('pausing the running row stops it cleanly and advances to next queued', (
@@ -252,7 +259,7 @@ void main() {
     container
         .read(conversionQueueProvider.notifier)
         .add('beta', 'beta.epub', '/books/beta.epub');
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final pauseRunning = find.byKey(ValueKey('queue-pause-$runningId'));
     await tester.scrollUntilVisible(
@@ -261,7 +268,8 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(pauseRunning);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
     // Alpha is paused without showing a failure error, and beta is now running.
     final state = container.read(conversionQueueProvider);
@@ -269,6 +277,9 @@ void main() {
     expect(state.current, 'beta');
     expect(startedPaths, ['/books/alpha.epub', '/books/beta.epub']);
     expect(find.textContaining('Conversion cancelled'), findsNothing);
+
+    completers['/books/beta.epub']!.complete('job-beta');
+    await tester.pumpAndSettle();
   }, skip: skip);
 
   testWidgets('dragging a waiting row reorders the queue in Rust', (
@@ -293,7 +304,7 @@ void main() {
     queue
       ..add('first-wait', 'first-wait.epub', '/books/first-wait.epub')
       ..add('second-wait', 'second-wait.epub', '/books/second-wait.epub');
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final secondHandle = find.byKey(const ValueKey('queue-drag-second-wait'));
     final firstRow = find.byKey(const ValueKey('queue-first-wait'));
@@ -302,10 +313,18 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(secondHandle);
+    await tester.pump();
     final start = tester.getCenter(secondHandle);
-    final target = tester.getTopLeft(firstRow);
-    await tester.dragFrom(start, target - start - const Offset(0, 12));
-    await tester.pumpAndSettle();
+    final firstCenter = tester.getCenter(firstRow).dy;
+    final gesture = await tester.startGesture(start);
+    await tester.pump();
+    await gesture.moveTo(Offset(start.dx, firstCenter));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
 
     final waitingIds = container
         .read(conversionQueueProvider)
@@ -314,6 +333,9 @@ void main() {
         .map((e) => e['id'])
         .toList();
     expect(waitingIds, ['second-wait', 'first-wait']);
+
+    finish.complete('job-running');
+    await tester.pump();
   }, skip: skip);
 
   testWidgets('pt-BR localizes paused status and pause/resume/reorder tooltips', (
