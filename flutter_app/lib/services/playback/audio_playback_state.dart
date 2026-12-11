@@ -33,6 +33,10 @@ class AudioPlaybackState {
     _changes.add(phase);
   }
 
+  /// Re-emits the current phase when non-decoder state (e.g. initial playback
+  /// preparation) changes and observers like BackgroundAudioHandler must sync.
+  void notify() => _changes.add(_phase);
+
   static PlaybackPhase resolve(PlayerState state) =>
       switch (state.processingState) {
         ProcessingState.idle => PlaybackPhase.idle,

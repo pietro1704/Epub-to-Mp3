@@ -14,6 +14,7 @@ class FakeAudioPlayerService extends AudioPlayerInterface {
   double _speed = 1.0;
   double _sleepTimerRemaining = 0;
   bool _playing = false;
+  bool _preparingPlayback = false;
   List<ChapterProgress> _chapters = const [];
   int? _currentIndex;
   Duration _position = Duration.zero;
@@ -36,6 +37,14 @@ class FakeAudioPlayerService extends AudioPlayerInterface {
   bool get isPlaying => _playing;
   @override
   bool get isLoading => false;
+  @override
+  bool get wantsToPlay => _preparingPlayback || _playing;
+  @override
+  void setPreparingPlayback(bool preparing) {
+    if (_preparingPlayback == preparing) return;
+    _preparingPlayback = preparing;
+    _playingController.add(_playing);
+  }
   @override
   Stream<int?> get currentIndex => _indexController.stream;
   @override

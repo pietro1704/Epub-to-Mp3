@@ -257,9 +257,11 @@ class BackgroundAudioHandler extends BaseAudioHandler {
     final currentDuration = metadata == null
         ? null
         : _chapterDuration(metadata);
+    final active = player.wantsToPlay;
     final key = (
       player.phase,
       player.isPlaying,
+      active,
       player.speed,
       player.currentIndexValue,
       _remoteButtonMode,
@@ -270,13 +272,26 @@ class BackgroundAudioHandler extends BaseAudioHandler {
     _jumps.markPublished(
       Duration(milliseconds: (player.positionSeconds * 1000).round()),
     );
+    final processingState = switch (player.phase) {
+      PlaybackPhase.loading => AudioProcessingState.loading,
+      PlaybackPhase.buffering => AudioProcessingState.buffering,
+      // Keep the foreground service alive across chapter boundaries while
+      // streaming synthesizes the next chapter, and during transient reloads.
+      PlaybackPhase.completed =>
+        active ? AudioProcessingState.buffering : AudioProcessingState.completed,
+      PlaybackPhase.failed => AudioProcessingState.error,
+      PlaybackPhase.playing ||
+      PlaybackPhase.paused => AudioProcessingState.ready,
+      PlaybackPhase.idle =>
+        active ? AudioProcessingState.loading : AudioProcessingState.idle,
+    };
     final state = PlaybackState(
       controls: [
         if (_remoteButtonMode == RemoteButtonMode.seconds)
           MediaControl.rewind
         else
           MediaControl.skipToPrevious,
-        player.isPlaying ? MediaControl.pause : MediaControl.play,
+        active ? MediaControl.pause : MediaControl.play,
         MediaControl.stop,
         if (_remoteButtonMode == RemoteButtonMode.seconds)
           MediaControl.fastForward
@@ -289,16 +304,8 @@ class BackgroundAudioHandler extends BaseAudioHandler {
         MediaAction.seekBackward,
       },
       androidCompactActionIndices: const [0, 1, 3],
-      processingState: switch (player.phase) {
-        PlaybackPhase.loading => AudioProcessingState.loading,
-        PlaybackPhase.buffering => AudioProcessingState.buffering,
-        PlaybackPhase.completed => AudioProcessingState.completed,
-        PlaybackPhase.failed => AudioProcessingState.error,
-        PlaybackPhase.playing ||
-        PlaybackPhase.paused => AudioProcessingState.ready,
-        PlaybackPhase.idle => AudioProcessingState.idle,
-      },
-      playing: player.isPlaying,
+      processingState: processingState,
+      playing: active,
       updatePosition: Duration(
         milliseconds: (player.positionSeconds * 1000).round(),
       ),

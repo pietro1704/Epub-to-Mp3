@@ -239,7 +239,15 @@ void main() {
           final bufferingHandler = BackgroundAudioHandler(bufferingPlayer);
           addTearDown(bufferingHandler.dispose);
 
-          bufferingPlayer.emit(PlaybackPhase.playing, wantsToPlay: true);
+          Future<void> emitAndPump(
+            PlaybackPhase phase, {
+            required bool wantsToPlay,
+          }) async {
+            bufferingPlayer.emit(phase, wantsToPlay: wantsToPlay);
+            await Future<void>.delayed(Duration.zero);
+          }
+
+          await emitAndPump(PlaybackPhase.playing, wantsToPlay: true);
           expect(bufferingHandler.playbackState.value.playing, isTrue);
           expect(
             bufferingHandler.playbackState.value.processingState,
@@ -247,7 +255,7 @@ void main() {
           );
 
           // Live chunk underrun: ExoPlayer enters buffering while playWhenReady is still true.
-          bufferingPlayer.emit(PlaybackPhase.buffering, wantsToPlay: true);
+          await emitAndPump(PlaybackPhase.buffering, wantsToPlay: true);
           expect(
             bufferingHandler.playbackState.value.playing,
             isTrue,
@@ -259,7 +267,7 @@ void main() {
           );
 
           // Chapter boundary while next chapter is still synthesizing.
-          bufferingPlayer.emit(PlaybackPhase.completed, wantsToPlay: true);
+          await emitAndPump(PlaybackPhase.completed, wantsToPlay: true);
           expect(bufferingHandler.playbackState.value.playing, isTrue);
           expect(
             bufferingHandler.playbackState.value.processingState,
@@ -267,7 +275,7 @@ void main() {
           );
 
           // Transient idle during a live source reload must not stop AudioService.
-          bufferingPlayer.emit(PlaybackPhase.idle, wantsToPlay: true);
+          await emitAndPump(PlaybackPhase.idle, wantsToPlay: true);
           expect(bufferingHandler.playbackState.value.playing, isTrue);
           expect(
             bufferingHandler.playbackState.value.processingState,
@@ -275,7 +283,7 @@ void main() {
           );
 
           // Genuine pause drops playing=false so the notification can detach and be dismissed.
-          bufferingPlayer.emit(PlaybackPhase.paused, wantsToPlay: false);
+          await emitAndPump(PlaybackPhase.paused, wantsToPlay: false);
           expect(bufferingHandler.playbackState.value.playing, isFalse);
           expect(
             bufferingHandler.playbackState.value.processingState,
@@ -283,7 +291,7 @@ void main() {
           );
 
           // True end of book (no pending chapters) drops playing=false.
-          bufferingPlayer.emit(PlaybackPhase.completed, wantsToPlay: false);
+          await emitAndPump(PlaybackPhase.completed, wantsToPlay: false);
           expect(bufferingHandler.playbackState.value.playing, isFalse);
           expect(
             bufferingHandler.playbackState.value.processingState,
@@ -300,6 +308,7 @@ void main() {
 
           expect(handler.playbackState.value.playing, isFalse);
           coordinator.beginInitialAudioRequest();
+          await Future<void>.delayed(Duration.zero);
           expect(
             handler.playbackState.value.playing,
             isTrue,
@@ -311,6 +320,7 @@ void main() {
           );
 
           coordinator.finishInitialAudioRequest();
+          await Future<void>.delayed(Duration.zero);
           expect(handler.playbackState.value.playing, isFalse);
         },
       );
