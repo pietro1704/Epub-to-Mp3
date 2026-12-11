@@ -83,6 +83,8 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
     /// Mirrors what `ResumeStore` keeps per (jobId, chapter).
     var lastChapterIndex: Int?
     var lastPositionSeconds: TimeInterval?
+    /// The speed chosen for this book; nil follows the general speed. converter-core validates it.
+    var playbackSpeed: Float?
 
     /// Optional cached cover art. PNG/JPEG bytes, kept inline for now;
     /// large covers can be moved to a separate file cache later.
@@ -144,7 +146,7 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
     /// when the legacy entry has a `.pdf` `displayFilename`.
     enum CodingKeys: String, CodingKey {
         case id, title, author, bookmark, displayFilename, addedAt,
-             lastOpenedAt, lastPlayedAt, lastChapterIndex, lastPositionSeconds,
+             lastOpenedAt, lastPlayedAt, lastChapterIndex, lastPositionSeconds, playbackSpeed,
              coverPNG, generatedCoverPNG, pdfCoverVersion, lastJobId, cachedOffline, fileType, tags
     }
 
@@ -196,6 +198,7 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
         self.lastPlayedAt = try c.decodeIfPresent(Date.self, forKey: .lastPlayedAt)
         self.lastChapterIndex = try c.decodeIfPresent(Int.self, forKey: .lastChapterIndex)
         self.lastPositionSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .lastPositionSeconds)
+        self.playbackSpeed = try c.decodeIfPresent(Float.self, forKey: .playbackSpeed)
         self.coverPNG = try c.decodeIfPresent(Data.self, forKey: .coverPNG)
         self.generatedCoverPNG = try c.decodeIfPresent(Data.self, forKey: .generatedCoverPNG)
         self.pdfCoverVersion = try c.decodeIfPresent(Int.self, forKey: .pdfCoverVersion)

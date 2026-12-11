@@ -24,6 +24,18 @@ pub fn conversion_chapter_progress_json_v1(request_json: &str) -> Result<String,
         .map_err(js_error)
 }
 
+/// `{position: {..}|null, defaultSpeed}` in, `{speed, source: "book"|"default"}` out.
+#[wasm_bindgen]
+pub fn playback_speed_read_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::reading_position_speed::read_json(request_json).map_err(js_error)
+}
+
+/// `{position: {..}|null, speed: number|null}` in, `{position}` with the book's speed out.
+#[wasm_bindgen]
+pub fn playback_speed_write_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::reading_position_speed::write_json(request_json).map_err(js_error)
+}
+
 /// `{events:[..]}` in, `{chapters,summary}` out.
 #[wasm_bindgen]
 pub fn chapter_downloads_json_v1(request_json: &str) -> Result<String, JsValue> {

@@ -50,3 +50,37 @@ pub unsafe extern "C" fn converter_reading_position_restore_target_json_v1(
         converter_core::reading_position::restore_target_json,
     )
 }
+
+/// Takes `{position: {..}|null, defaultSpeed}` and returns `{speed, source}` from
+/// `converter_core::reading_position_speed::read_json`, or null with a stored error.
+/// Free the result with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_playback_speed_read_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    json_call(
+        "converter_playback_speed_read_json_v1",
+        request_json,
+        converter_core::reading_position_speed::read_json,
+    )
+}
+
+/// Takes `{position: {..}|null, speed: number|null}` and returns `{position}` with the book's own
+/// speed set (or removed on null), or null with a stored error for a speed outside 0.5..=4.0.
+/// Free the result with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_playback_speed_write_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    json_call(
+        "converter_playback_speed_write_json_v1",
+        request_json,
+        converter_core::reading_position_speed::write_json,
+    )
+}

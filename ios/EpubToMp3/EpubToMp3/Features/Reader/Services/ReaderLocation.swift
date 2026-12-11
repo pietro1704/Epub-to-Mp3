@@ -66,5 +66,11 @@ final class ReaderLocation {
             defaults.removeObject(forKey: Key.playingBook)
             playingChapter = nil
         }
+        NotificationCenter.default.post(name: .playingBookDidChange, object: defaults)
     }
+}
+
+extension Notification.Name {
+    /// Posted with the location's `UserDefaults` as the object whenever a book is bound to playback.
+    static let playingBookDidChange = Notification.Name("EpubToMp3.playingBookDidChange")
 }

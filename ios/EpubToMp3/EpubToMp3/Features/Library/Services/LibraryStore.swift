@@ -270,10 +270,24 @@ final class LibraryStore: ObservableObject {
         persist()
     }
 
+    func playbackSpeed(of bookID: String) -> Float? {
+        books.first(where: { $0.id == bookID })?.playbackSpeed
+    }
+
+    func setPlaybackSpeed(_ speed: Float?, of bookID: String) {
+        guard let index = books.firstIndex(where: { $0.id == bookID }),
+              books[index].playbackSpeed != speed else { return }
+        books[index].playbackSpeed = speed
+        persist()
+        // A speed chosen just before the app is killed must still be on disk.
+        Task { try? await flushPersistence() }
+    }
+
     func update(_ book: BookEntity) {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
         var updated = book
         updated.lastPlayedAt = books[i].lastPlayedAt
+        updated.playbackSpeed = books[i].playbackSpeed
         books[i] = updated
         persist()
     }
@@ -285,7 +299,7 @@ final class LibraryStore: ObservableObject {
         // in code avoids coupling every UI test to a binary EPUB resource in
         // the app bundle, which previously made the entire suite silently
         // skip when that resource was not packaged.
-        books = [
+        var fixtures = [
             BookEntity(
                 id: "ui-test-book",
                 title: "UI Test Book",
@@ -296,6 +310,23 @@ final class LibraryStore: ObservableObject {
                 fileType: .epub
             )
         ]
+        #if DEBUG
+        if arguments.contains("-uiTestSecondBook") {
+            fixtures.append(BookEntity(
+                id: "ui-test-book-2", title: "UI Test Book Two", author: "UI Test Author",
+                bookmark: Data(), displayFilename: "ui-test-book-2.epub", addedAt: .distantPast, fileType: .epub
+            ))
+        }
+        // A kept-state relaunch must not lose what the fixture books already remember.
+        // Fixture launches skip loading the saved index, so read it directly.
+        // The index codec drops entries without a bookmark, which is every fixture book.
+        let saved = defaults.data(forKey: defaultsKey)
+            .flatMap { try? JSONDecoder().decode([BookEntity].self, from: $0) } ?? []
+        for index in fixtures.indices {
+            fixtures[index].playbackSpeed = saved.first { $0.id == fixtures[index].id }?.playbackSpeed
+        }
+        #endif
+        books = fixtures
         loadError = nil
         hasLoadedSuccessfully = true
     }

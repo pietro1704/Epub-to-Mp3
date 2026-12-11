@@ -79,6 +79,8 @@ final playbackResumePersistenceProvider = Provider<PlaybackResumePersistence>((
 final globalAudioPlayerProvider = Provider<AudioPlayerInterface>((ref) {
   final settings = ref.read(settingsProvider);
   final p = AudioPlayerService();
+  // The general speed applies from the start; a book then brings its own.
+  unawaited(p.setSpeed(settings.audioRate));
   p.seekForwardSeconds = settings.seekForwardSeconds;
   p.seekBackwardSeconds = settings.seekBackwardSeconds;
   // Read when playback resumes: the preferences are not needed to build the player.
@@ -122,6 +124,20 @@ final globalAudioPlayerProvider = Provider<AudioPlayerInterface>((ref) {
   ref.onDispose(p.dispose);
   return p;
 });
+
+/// Applies a speed picked in a player menu and keeps it: for the open book, else as the general one.
+Future<void> pickPlaybackSpeed(
+  WidgetRef ref,
+  AudioPlayerInterface player,
+  double speed,
+) => choosePlaybackSpeed(
+  speed: speed,
+  bookId: player.currentBookId,
+  applyToPlayer: player.setSpeed,
+  writeBookSpeed: (id, value) =>
+      ref.read(bookReadingOverridesProvider(id).notifier).setPlaybackSpeed(value),
+  writeGeneralSpeed: ref.read(settingsProvider.notifier).setAudioRate,
+);
 
 /// Immutable playback state consumed by every Flutter playback surface.
 final playbackCoordinatorProvider = Provider<PlaybackCoordinator>((ref) {

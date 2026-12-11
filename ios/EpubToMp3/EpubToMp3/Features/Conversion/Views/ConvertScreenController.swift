@@ -12,6 +12,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case flags
         case result
         case action
+        case runChapters
         case queue
     }
 
@@ -107,6 +108,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             .sink { [weak self] _ in
                 guard let self else { return }
                 self.syncQueueProgress()
+                self.viewModel.session.offerReadyChapters(to: self.player)
                 if !self.tableView.hasActiveDrag, !self.tableView.hasActiveDrop { self.reloadData() }
             }
     }
@@ -143,6 +145,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             return resultRows.count
         case .action:
             return viewModel.isSubmitting ? 3 : 2
+        case .runChapters:
+            return runChapters.count
         case .queue:
             return queue.rows.count
         }
@@ -158,6 +162,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .result:
             return (viewModel.submittedJobId != nil || viewModel.error != nil) ? L10n.string("jobDetail.title") : nil
         case .action: return nil
+        case .runChapters: return runChapters.isEmpty ? nil : L10n.string("player.chapters")
         case .queue: return queue.rows.isEmpty ? nil : L10n.string("convert.history")
         }
     }
@@ -181,6 +186,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             cell = resultCell(for: indexPath)
         case .action:
             cell = actionCell(for: indexPath)
+        case .runChapters:
+            cell = runChapterCell(for: indexPath)
         case .queue:
             cell = queueCell(for: indexPath)
         }
@@ -190,7 +197,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         case .file, .chapters:
             // The next conversion can be prepared while one runs.
             cell.isUserInteractionEnabled = true
-        case .result, .action, .queue:
+        case .result, .action, .runChapters, .queue:
             cell.isUserInteractionEnabled = true
         }
         return cell
@@ -199,7 +206,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         defer { tableView.deselectRow(at: indexPath, animated: true) }
         guard let section = Section(rawValue: indexPath.section) else { return }
-        if viewModel.isSubmitting, section != .action, section != .result, section != .file { return }
+        if viewModel.isSubmitting, section != .action, section != .result, section != .runChapters,
+           section != .file { return }
         switch section {
         case .file:
             if indexPath.row == 1 {
@@ -219,6 +227,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             case .addToQueue: addToQueue()
             case .cancel: viewModel.cancel()
             }
+        case .runChapters:
+            playRunChapter(at: indexPath.row)
         case .queue:
             break
         case .engine where indexPath.row == 0:

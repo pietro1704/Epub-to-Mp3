@@ -238,6 +238,12 @@ class ConverterCoreJson {
       _chapterProgress = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_conversion_chapter_progress_json_v1',
       ),
+      _speedRead = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_playback_speed_read_json_v1',
+      ),
+      _speedWrite = library.lookupFunction<_JsonNative, _JsonNative>(
+        'converter_playback_speed_write_json_v1',
+      ),
       _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_library_recent_order_json_v1',
       ),
@@ -320,6 +326,8 @@ class ConverterCoreJson {
   final _JsonNative _downloads;
   final _JsonNative _queue;
   final _JsonNative _chapterProgress;
+  final _JsonNative _speedRead;
+  final _JsonNative _speedWrite;
   final _JsonNative _recentOrder;
   final _JsonNative? _chapterDurationEstimates;
   final _JsonNative? _chapterRange;
@@ -410,6 +418,15 @@ class ConverterCoreJson {
   /// The response of `converter_conversion_chapter_progress_json_v1` for `{status, chapters, events}`.
   Map<String, dynamic> conversionChapterProgress(Map<String, dynamic> request) =>
       _callJson(_chapterProgress, request, 'conversion chapter progress');
+
+  /// `{speed, source}` of `converter_playback_speed_read_json_v1` for `{position, defaultSpeed}`.
+  Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
+      _callJson(_speedRead, request, 'playback speed read');
+
+  /// `{position}` of `converter_playback_speed_write_json_v1` for `{position, speed}`; a speed
+  /// outside 0.5..4.0 throws.
+  Map<String, dynamic> playbackSpeedWrite(Map<String, dynamic> request) =>
+      _callJson(_speedWrite, request, 'playback speed write');
 
   /// The response of `converter_conversion_queue_json_v1` for `{state?, events: [...]}`.
   Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>

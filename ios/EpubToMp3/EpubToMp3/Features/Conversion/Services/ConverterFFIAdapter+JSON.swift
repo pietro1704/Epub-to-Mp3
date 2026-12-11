@@ -62,6 +62,9 @@ extension ConverterFFIAdapter {
 
     /// Parses and formats conversion ranges using the book's chapter numbers.
     func chapterRangeJSON(request: Data) throws -> Data { try callJSON(chapterRange, request: request) }
+    func conversionChapterProgressJSON(request: Data) throws -> Data {
+        try callJSON(conversionChapterProgress, request: request)
+    }
 
     /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
     func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }
@@ -93,6 +96,12 @@ extension ConverterFFIAdapter {
 
     /// Whether a reading position may be written, as the JSON of `converter_reading_position_decide_save_json_v1`.
     func readingPositionDecideSaveJSON(request: Data) throws -> Data { try callJSON(readingPositionDecideSave, request: request) }
+
+    /// Which speed a book plays at, as the JSON of `converter_playback_speed_read_json_v1`.
+    func playbackSpeedReadJSON(request: Data) throws -> Data { try callJSON(playbackSpeedRead, request: request) }
+
+    /// A book's own speed in its position record, as the JSON of `converter_playback_speed_write_json_v1`.
+    func playbackSpeedWriteJSON(request: Data) throws -> Data { try callJSON(playbackSpeedWrite, request: request) }
 
     /// The resume rewind choices and defaults, as the JSON of `converter_playback_resume_rewind_options_json_v1`.
     func playbackResumeRewindOptionsJSON() throws -> Data {

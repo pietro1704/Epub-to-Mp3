@@ -17,6 +17,9 @@ enum AppIsolation {
     static let launchArgument = "-uiTestIsolatedSettings"
     /// The in-memory library of the UI tests. They reset reading progress and run on real devices.
     static let fixtureLaunchArgument = "-uiTestFixture"
+    /// Keeps the throwaway state of the previous launch, so a UI test can relaunch and check what persisted.
+    static let keepStateLaunchArgument = "-uiTestKeepIsolatedState"
+    static var keepsState: Bool { ProcessInfo.processInfo.arguments.contains(keepStateLaunchArgument) }
     static let defaultsSuiteName = "com.pietrocode.epubtomp3.uitest-isolated-settings"
     static let groupDefaultsSuiteName = "com.pietrocode.epubtomp3.uitest-isolated-group"
     static let rootDirectoryName = "EpubToMp3-isolated-home"
@@ -54,7 +57,7 @@ enum AppIsolation {
         if let root { return root }
         let home = temporaryDirectory.appendingPathComponent(rootDirectoryName, isDirectory: true)
         let fileManager = FileManager.default
-        try? fileManager.removeItem(at: home)
+        if !keepsState { try? fileManager.removeItem(at: home) }
         for sub in ["Library/Application Support", "Library/Caches", "Library/Preferences", "Library/Logs",
                     "Documents", "GroupContainer"] {
             try? fileManager.createDirectory(at: home.appendingPathComponent(sub, isDirectory: true),
@@ -72,8 +75,10 @@ enum AppIsolation {
         }
         #endif
         // Throwaway defaults: emptied at every launch.
-        UserDefaults(suiteName: defaultsSuiteName)?.removePersistentDomain(forName: defaultsSuiteName)
-        UserDefaults(suiteName: groupDefaultsSuiteName)?.removePersistentDomain(forName: groupDefaultsSuiteName)
+        if !keepsState {
+            UserDefaults(suiteName: defaultsSuiteName)?.removePersistentDomain(forName: defaultsSuiteName)
+            UserDefaults(suiteName: groupDefaultsSuiteName)?.removePersistentDomain(forName: groupDefaultsSuiteName)
+        }
         let suite = UserDefaults(suiteName: defaultsSuiteName) ?? UserDefaults()
         isolatedStandard = suite
 

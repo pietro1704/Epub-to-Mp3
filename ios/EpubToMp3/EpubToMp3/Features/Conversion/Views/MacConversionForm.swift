@@ -26,6 +26,7 @@ final class MacConversionForm: NSView {
     let queueTitle = NSTextField(labelWithString: L10n.string("convert.history"))
     /// One row per queue entry: its text and, unless it is running, a Remove button.
     let queueList = NSStackView()
+    let chapterList = NSStackView()
     let cancel = NSButton()
     let status = NSTextField(wrappingLabelWithString: "")
     let failure = NSTextField(wrappingLabelWithString: "")
@@ -49,6 +50,11 @@ final class MacConversionForm: NSView {
         configure(addToQueue, key: "convert.addToQueue", identifier: "convert.addToQueue")
         addToQueue.toolTip = L10n.string("convert.addToQueueHint")
         queueTitle.font = .boldSystemFont(ofSize: 13)
+        chapterList.orientation = .vertical
+        chapterList.alignment = .leading
+        chapterList.spacing = 4
+        chapterList.setAccessibilityIdentifier("convert.runChapters")
+        chapterList.setAccessibilityLabel(L10n.string("player.chapters"))
         queueList.orientation = .vertical
         queueList.alignment = .leading
         queueList.spacing = 6
@@ -119,7 +125,7 @@ final class MacConversionForm: NSView {
             field(L10n.string("convert.chapterRangeOptional"), chapters),
             field(L10n.string("silenceTrim.title"), silenceTrim), silenceTrimDescription,
             clearCache, forceReprocess, actions, status, failure, result,
-            queueTitle, queueList, addToLibrary, exportAudio, delivery, playResult, revealResult])
+            chapterList, queueTitle, queueList, addToLibrary, exportAudio, delivery, playResult, revealResult])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -128,6 +134,7 @@ final class MacConversionForm: NSView {
             label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         queueList.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        chapterList.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
 
     @available(*, unavailable)

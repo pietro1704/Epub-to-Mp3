@@ -133,10 +133,9 @@ final class ConvertViewModel {
         _ = player // Manual conversion never owns or changes the playback session.
 
         do {
-            if !chapters.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                await chapterOptionsTask?.value
-                guard !Task.isCancelled, selectedFile == file, !isSubmitting else { return }
-            }
+            // The run lists the book's chapters, so their options must have loaded.
+            await chapterOptionsTask?.value
+            guard !Task.isCancelled, selectedFile == file, !isSubmitting else { return }
             guard canStart() else { return }
             let chapterRange = try parseChapterSelection(chapters)
 #if os(iOS)
@@ -178,7 +177,8 @@ final class ConvertViewModel {
                 options.clearCache = false
                 options.forceReprocess = false
             }
-            await session.run(file: file, start: chapterRange.start, end: chapterRange.end, options: options)
+            await session.run(file: file, start: chapterRange.start, end: chapterRange.end, options: options,
+                              chapters: self.chapterRange.options)
         } catch {
             session.reportValidationFailure((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }

@@ -18,6 +18,7 @@ final class IOSRootContainerController: UIViewController {
     private var openReaderAtPlaybackTask: Task<Void, Never>?
 
     private var cancellables: Set<AnyCancellable> = []
+    private var playbackRateSync: PlaybackRateSync?
     private var presentedErrorMessage: String?
     private var miniBottomToRoot: NSLayoutConstraint!
     private var miniBottomToTabBar: NSLayoutConstraint!
@@ -84,6 +85,8 @@ final class IOSRootContainerController: UIViewController {
         self.player = player
         self.playerPresentation = playerPresentation
         self.bookmarkStore = bookmarkStore
+        // The Settings speed and the player's speed are one preference.
+        self.playbackRateSync = PlaybackRateSync(settings: settings, player: player, library: library)
         let profiler = ProcessInfo.processInfo.arguments.contains("-app21TimingProfile")
             ? IOSReaderOpenStageProfiler() : nil
         self.readerOpenStageProfiler = profiler

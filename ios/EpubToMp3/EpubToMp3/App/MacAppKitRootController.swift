@@ -17,6 +17,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     private var playerBarHeightConstraint: NSLayoutConstraint?
     private var readerChromeHidden = false
     private var cancellables: Set<AnyCancellable> = []
+    private var playbackRateSync: PlaybackRateSync?
     private var detailController: NSViewController?
     private var fullPlayerController: MacFullPlayerViewController?
     private var controllers: [Destination: NSViewController] = [:]
@@ -97,17 +98,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             guard self?.player.location.readingBookID == bookID else { return [:] }
             return (self?.detailController as? MacReaderViewController)?.pdfChapterEstimates ?? [:]
         }
-        // The Settings speed and the player's speed are one preference.
-        settings.$playbackRate.removeDuplicates()
-            .sink { [weak player] rate in
-                if player?.rate != rate { player?.setRate(rate) }
-            }
-            .store(in: &cancellables)
-        player.$rate.dropFirst().removeDuplicates()
-            .sink { [weak settings] rate in
-                if settings?.playbackRate != rate { settings?.playbackRate = rate }
-            }
-            .store(in: &cancellables)
+        playbackRateSync = PlaybackRateSync(settings: settings, player: player, library: library)
         player.restartReaderListening = { [weak self] chapter, ratio in
             guard let self, let bookID = self.player.location.readingBookID,
                   let book = self.library.books.first(where: { $0.id == bookID }),
@@ -239,6 +230,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             case .convert:
                 let converter = MacConvertScreenController(settings: settings, library: library)
                 converter.onShowJobs = { [weak self] in self?.show(.jobs) }
+                converter.player = player
                 converter.onPlayResult = { [weak self] in self?.player.play(snapshot: $0) }
                 controller = converter
             case .jobs: controller = MacJobsListViewController()
