@@ -37,7 +37,7 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
 }
 
 /// Runs every shared contract case of converter-core against what Apple binds over FFI
-/// (`pdfReadingMap`, `chapterDownloads`, `conversionQueue`, `libraryRecentOrder`,
+/// (`pdfReadingMap`, `chapterDownloads`, `conversionQueue`, `conversionChapterProgress`, `libraryRecentOrder`,
 /// `playbackResumeRewind`, `chapterDurationEstimate`, `sentenceTiming`) and mirrors
 /// (`playbackClock`, `followPairing`, `chapterWordCount`).
 final class SharedContractsTests: XCTestCase {
@@ -65,6 +65,11 @@ final class SharedContractsTests: XCTestCase {
             },
             "libraryRecentOrder": { input in
                 let output = try ConverterFFIAdapter().libraryRecentOrderJSON(
+                    request: JSONSerialization.data(withJSONObject: input))
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
+            },
+            "conversionChapterProgress": { input in
+                let output = try ConverterFFIAdapter().conversionChapterProgressJSON(
                     request: JSONSerialization.data(withJSONObject: input))
                 return try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? NSDictionary)
             },
