@@ -6,26 +6,29 @@ import '../conversion/converter_core_json.dart';
 /// reached through `converter_reader_scroll_plan_json_v1` on the sync FFI seam, Android and desktop). The model decides which chapters stay mounted and which chapter/offset a scroll offset
 /// belongs to; this class only moves JSON. Lengths are logical pixels.
 
-class ScrollPosition {
-  const ScrollPosition({required this.chapter, required this.offset});
+class ReaderScrollPosition {
+  const ReaderScrollPosition({required this.chapter, required this.offset});
   final int chapter;
   final double offset;
 
   Map<String, Object> toJson() => {'chapter': chapter, 'offset': offset};
 
-  static ScrollPosition fromJson(Map<dynamic, dynamic> json) => ScrollPosition(
+  static ReaderScrollPosition fromJson(Map<dynamic, dynamic> json) => ReaderScrollPosition(
     chapter: (json['chapter'] as num).toInt(),
     offset: (json['offset'] as num).toDouble(),
   );
 
   @override
   bool operator ==(Object other) =>
-      other is ScrollPosition &&
+      other is ReaderScrollPosition &&
       other.chapter == chapter &&
       other.offset == offset;
 
   @override
   int get hashCode => Object.hash(chapter, offset);
+
+  @override
+  String toString() => 'ReaderScrollPosition($chapter, $offset)';
 }
 
 class ScrollWindow {
@@ -68,7 +71,7 @@ class FollowScrollTo extends FollowAction {
   });
   final ScrollWindow window;
   final double windowOffset;
-  final ScrollPosition position;
+  final ReaderScrollPosition position;
 }
 
 typedef ReaderScrollPlanCall = Future<String?> Function(String request);
@@ -99,7 +102,7 @@ class ReaderScrollPlanner {
 
   Future<ScrollWindow?> planWindow({
     required int chapterCount,
-    required ScrollPosition position,
+    required ReaderScrollPosition position,
     required List<double?> heights,
     required double estimate,
     required double viewport,
@@ -117,7 +120,7 @@ class ReaderScrollPlanner {
   }
 
   /// The chapter and chapter-relative offset at [windowOffset] below the top of [window].
-  Future<ScrollPosition?> resolve({
+  Future<ReaderScrollPosition?> resolve({
     required ScrollWindow window,
     required List<double?> heights,
     required double estimate,
@@ -131,7 +134,7 @@ class ReaderScrollPlanner {
       'windowOffset': windowOffset,
     });
     final position = reply?['position'];
-    return position is Map ? ScrollPosition.fromJson(position) : null;
+    return position is Map ? ReaderScrollPosition.fromJson(position) : null;
   }
 
   /// Distance from the top of [window] to [position]; null when its chapter is not mounted.
@@ -139,7 +142,7 @@ class ReaderScrollPlanner {
     required ScrollWindow window,
     required List<double?> heights,
     required double estimate,
-    required ScrollPosition position,
+    required ReaderScrollPosition position,
   }) async {
     final reply = await _send({
       'op': 'window_offset',
@@ -158,7 +161,7 @@ class ReaderScrollPlanner {
     required double estimate,
     required double viewport,
     required double windowOffset,
-    required ScrollPosition playing,
+    required ReaderScrollPosition playing,
     required bool userScrolledRecently,
   }) async {
     final reply = await _send({
@@ -184,7 +187,7 @@ class ReaderScrollPlanner {
     return FollowScrollTo(
       window: ScrollWindow.fromJson(target),
       windowOffset: offset.toDouble(),
-      position: ScrollPosition.fromJson(line),
+      position: ReaderScrollPosition.fromJson(line),
     );
   }
 
