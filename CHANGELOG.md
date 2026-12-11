@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.31.1] — 2026-12-11
+
+### Bug Fixes
+
+- Open reader contents from the expanded player (#2458) ([ad34619](https://github.com/pietro1704/Epub-to-Mp3/commit/ad3461921d2a2b7c8e6a4b33e353778e7783ff57))
+
+### Chores
+
+- Bump version to 0.31.1 ([b79c3fb](https://github.com/pietro1704/Epub-to-Mp3/commit/b79c3fbb9fb21db927e26ed02fae643db53f994e))
+
 ## [0.31.0] — 2026-12-11
 
 ### Bug Fixes
@@ -47,7 +57,7 @@ Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> ([3e64c2f](https://githu
 
 ### Chores
 
-- Bump version to 0.31.0 ([d4f5ff1](https://github.com/pietro1704/Epub-to-Mp3/commit/d4f5ff1c10e01a0491f114c785b3c3438ce61e01))
+- V0.31.0 (#2464) ([5b5ca9d](https://github.com/pietro1704/Epub-to-Mp3/commit/5b5ca9d12799934d5f1f04b28204d9ae4bb6b42d))
 
 ### Documentation
 
