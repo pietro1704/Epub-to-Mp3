@@ -27,6 +27,7 @@ pub mod chapter_names;
 pub mod chapter_range;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod config;
+pub mod conversion_chapter_progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_control;
 #[cfg(not(target_arch = "wasm32"))]
