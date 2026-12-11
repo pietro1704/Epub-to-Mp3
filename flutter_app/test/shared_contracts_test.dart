@@ -96,6 +96,7 @@ void main() {
           'pdfReadingMap': core.pdfReadingMap,
           'chapterDownloads': core.chapterDownloads,
           'conversionQueue': core.conversionQueue,
+          'conversionChapterProgress': core.conversionChapterProgress,
           'libraryRecentOrder': core.libraryRecentOrder,
           'playbackResumeRewind': (input) => {
             'rewinds': [

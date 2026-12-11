@@ -13,6 +13,8 @@ function operations(wasm) {
     pdfReadingMap: (input) => JSON.parse(wasm.pdf_reading_map_json_v1(JSON.stringify(input))),
     chapterDownloads: (input) => JSON.parse(wasm.chapter_downloads_json_v1(JSON.stringify(input))),
     conversionQueue: (input) => JSON.parse(wasm.conversion_queue_json_v1(JSON.stringify(input))),
+    conversionChapterProgress: (input) =>
+      JSON.parse(wasm.conversion_chapter_progress_json_v1(JSON.stringify(input))),
     libraryRecentOrder: (input) => JSON.parse(wasm.library_recent_order_json_v1(JSON.stringify(input))),
     playbackResumeRewind: ({ resumes }) => ({
       rewinds: resumes.map((resume) => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(resume)))),

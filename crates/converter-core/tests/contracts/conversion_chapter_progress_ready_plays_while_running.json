@@ -1,0 +1,49 @@
+{
+  "operation": "conversionChapterProgress",
+  "input": {
+    "status": "running",
+    "chapters": [
+      {
+        "index": 0,
+        "title": "One"
+      },
+      {
+        "index": 1,
+        "title": "Two"
+      }
+    ],
+    "events": [
+      {
+        "kind": "completed",
+        "index": 0,
+        "audioPath": "/a.mp3"
+      }
+    ]
+  },
+  "expected": {
+    "chapters": [
+      {
+        "audioPath": "/a.mp3",
+        "index": 0,
+        "playable": true,
+        "row": {
+          "action": "remove",
+          "subtitle": "downloaded"
+        },
+        "state": "ready",
+        "title": "One"
+      },
+      {
+        "audioPath": null,
+        "index": 1,
+        "playable": false,
+        "row": null,
+        "state": null,
+        "title": "Two"
+      }
+    ],
+    "converting": true,
+    "ready": 1,
+    "total": 2
+  }
+}

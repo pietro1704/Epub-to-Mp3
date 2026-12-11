@@ -12,6 +12,7 @@ the operations it binds: Rust `tests/contracts.rs`, Flutter
 | `pdfReadingMap` | `converter_pdf_reading_map_json_v1` |
 | `chapterDownloads` | `chapter_downloads::ChapterDownloads`; WASM binds it, FFI pending |
 | `conversionQueue` | `converter_conversion_queue_json_v1`; WASM `conversion_queue_json_v1` |
+| `conversionChapterProgress` | `converter_conversion_chapter_progress_json_v1`; WASM `conversion_chapter_progress_json_v1` |
 | `libraryRecentOrder` | `converter_library_recent_order_json_v1`; WASM `library_recent_order_json_v1` |
 | `playbackResumeRewind` | `converter_playback_resume_rewind_json_v1`, one call per resume |
 | `chapterDurationEstimate` | `converter_chapter_duration_estimates_json_v1`; WASM `chapter_duration_estimates_json_v1` |

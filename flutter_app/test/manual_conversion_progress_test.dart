@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
+import 'package:flutter_app/services/conversion/ready_chapters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _line(String state, String chapter, int completed, String percent) =>
@@ -30,6 +31,39 @@ Future<LinearProgressIndicator> _pump(WidgetTester tester, String? log) async {
 }
 
 void main() {
+  testWidgets('ready chapters play without stopping the running conversion', (
+    tester,
+  ) async {
+    final played = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ManualConversionProgress(
+            submitting: true,
+            jobId: null,
+            historyError: null,
+            error: null,
+            onRetry: () {},
+            readyChapters: const [
+              ReadyChapter(
+                index: 0,
+                title: 'One',
+                playable: true,
+                audioPath: '/o/1.mp3',
+              ),
+            ],
+            onPlayChapter: played.add,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('play-chapter-0')));
+    expect(played, ['/o/1.mp3']);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
   testWidgets('a running conversion shows the chapter counts Rust reports', (
     tester,
   ) async {
