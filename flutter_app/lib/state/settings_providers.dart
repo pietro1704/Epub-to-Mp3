@@ -170,6 +170,10 @@ class BookReadingOverridesNotifier extends StateNotifier<ReadingOverrides> {
     await _store.write(bookId, state);
   }
 
+  /// The speed this book plays at from now on.
+  Future<void> setPlaybackSpeed(double speed) =>
+      update((overrides) => overrides.withPlaybackSpeed(speed));
+
   /// "Use the default": the book follows the default for all books again.
   Future<void> clear() async {
     state = ReadingOverrides.none;

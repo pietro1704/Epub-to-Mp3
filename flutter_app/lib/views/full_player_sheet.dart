@@ -349,7 +349,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
           button: true,
           child: PopupMenuButton<double>(
             onSelected: (v) async {
-              await widget.player.setSpeed(v);
+              await pickPlaybackSpeed(ref, widget.player, v);
               if (mounted) setState(() {});
             },
             itemBuilder: (_) => speeds.map((s) {
