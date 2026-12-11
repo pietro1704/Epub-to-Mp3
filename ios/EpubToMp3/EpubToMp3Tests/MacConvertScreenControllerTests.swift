@@ -36,6 +36,27 @@ final class MacConvertScreenControllerTests: XCTestCase {
               outputDirectory: directory)
     }
 
+    func testWaitingQueueRowCanPauseAndResumeThroughItsButton() async throws {
+        let fixture = try fixture()
+        let queue = ConversionQueueStore(defaults: fixture.defaults)
+        queue.add(id: "waiting", title: "Waiting Book", source: "fixture-not-in-library")
+        let controller = MacConvertScreenController(settings: fixture.settings, library: fixture.library, queue: queue)
+        _ = controller.view
+
+        func button(_ action: String) throws -> NSButton {
+            try XCTUnwrap(controller.form.queueList.arrangedSubviews
+                .compactMap { $0 as? NSStackView }.flatMap(\.arrangedSubviews)
+                .compactMap { $0 as? NSButton }.first {
+                    $0.accessibilityIdentifier() == "convert.queue.\(action).waiting"
+                })
+        }
+        try button("pause").performClick(nil)
+        XCTAssertEqual(queue.entry("waiting")?.state.rawValue, "paused")
+        XCTAssertNil(queue.summary.next)
+        try button("resume").performClick(nil)
+        XCTAssertEqual(queue.entry("waiting")?.state.rawValue, "queued")
+    }
+
     func testFormStartsNearTheTopAndKeepsSubmitReachableInAShortWindow() throws {
         let fixture = try fixture()
         let controller = MacConvertScreenController(settings: fixture.settings, library: fixture.library)

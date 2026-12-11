@@ -31,19 +31,19 @@ extension ConvertScreenController {
     func syncQueueProgress() {
         guard let id = queueEntryID, let percent = viewModel.session.progress?.percent, percent.isFinite,
               viewModel.session.phase == .converting else { return }
-        queue.progress(id, ratio: min(max(percent, 0), 100) / 100)
+        queue.progress(id, ratio: min(max(percent, 0), 100) / 100, attempt: queueAttempt)
     }
 
-    func finishQueueEntry(_ id: String) {
+    func finishQueueEntry(_ id: String, attempt: Int) {
         let session = viewModel.session
         switch session.phase {
         case .completed:
-            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID) }
-            else { queue.fail(id, error: viewModel.error ?? "") }
+            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID, attempt: attempt) }
+            else { queue.fail(id, error: viewModel.error ?? "", attempt: attempt) }
         case .cancelled:
-            queue.cancel(id)
+            queue.cancel(id, attempt: attempt)
         default:
-            queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "")
+            queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "", attempt: attempt)
         }
     }
 
@@ -51,13 +51,15 @@ extension ConvertScreenController {
     func startNextIfIdle() {
         guard queueEntryID == nil, !viewModel.isSubmitting,
               let id = queue.summary.next, let entry = queue.entry(id) else { return }
+        queue.start(id)
+        guard queue.summary.current == id else { return }
         queueEntryID = id
+        queueAttempt = entry.attempt ?? 0
         viewModel.recoverySelection = nil
         viewModel.recoveryLanguage = nil
         viewModel.selectedFile = URL(fileURLWithPath: entry.source)
         currentBookID = entry.payload?["bookID"].flatMap { $0.isEmpty ? nil : $0 }
-        queue.start(id)
-        run(entryID: id, payload: entry.payload)
+        run(entryID: id, attempt: queueAttempt, payload: entry.payload, recoveryJobID: entry.resumeJobID)
     }
 
     func submit() {
@@ -67,25 +69,34 @@ extension ConvertScreenController {
         reloadData()
     }
 
-    func run(entryID: String, payload: [String: String]?) {
+    func run(entryID: String, attempt: Int, payload: [String: String]?, recoveryJobID: String?) {
         view.endEditing(true)
-        Task { [weak self] in
+        queueRunTask = Task { [weak self] in
             guard let self else { return }
             let converted = self.viewModel.selectedFile
             let bookID = self.currentBookID
             do {
                 let chapters = try await self.viewModel.queuedChapterText(payload)
+                try Task.checkCancellation()
                 if self.viewModel.selectedFile == converted {
                     self.viewModel.chapters = chapters
-                    await self.viewModel.submit(player: self.player)
+                    await self.viewModel.submit(player: self.player, recoveryJobID: recoveryJobID)
                 } else {
                     self.viewModel.session.reportValidationFailure(L10n.string("library.error.changedWhileOpening"))
                 }
+            } catch is CancellationError {
+                // The queue reducer already owns the paused or cancelled state.
             } catch {
                 self.viewModel.session.reportValidationFailure(L10n.string("convert.error.invalidChapterRange"))
             }
-            self.finishQueueEntry(entryID)
             self.queueEntryID = nil
+            self.queueRunTask = nil
+            guard !Task.isCancelled else {
+                self.reloadData()
+                self.startNextIfIdle()
+                return
+            }
+            self.finishQueueEntry(entryID, attempt: attempt)
             if let jobId = self.viewModel.submittedJobId, let bookID {
                 self.library.recordConversion(jobId: jobId, for: bookID)
             }
@@ -119,6 +130,73 @@ extension ConvertScreenController {
             }
             self.startNextIfIdle()
         }
+    }
+    func queuePlaybackActionTitle(for entry: ConversionQueueStore.Entry) -> String? {
+        ConversionQueuePresentation.pauseAction(for: entry.state).map { L10n.string("convert.queue." + $0) }
+    }
+
+    @discardableResult
+    func toggleQueuePause(id: String) -> Bool {
+        guard let entry = queue.entry(id) else { return false }
+        switch entry.state {
+        case .paused:
+            queue.resume(id)
+        case .running, .queued:
+            let jobID = queueEntryID == id ? viewModel.session.activeJobID : nil
+            queue.pause(id, jobID: jobID)
+            if queue.entry(id)?.state == .paused, queueEntryID == id {
+                queueRunTask?.cancel()
+                viewModel.cancel()
+            }
+        case .completed, .cancelled, .failed:
+            return false
+        }
+        startNextIfIdle()
+        reloadData()
+        return queue.entry(id)?.state != entry.state
+    }
+}
+
+extension ConvertScreenController: UITableViewDragDelegate, UITableViewDropDelegate {
+    private var movableQueueRows: [ConversionQueueStore.Entry] {
+        queue.rows.filter { $0.state == .queued || $0.state == .paused }
+    }
+
+    func tableView(_ tableView: UITableView, itemsForBeginning session: UIDragSession,
+                   at indexPath: IndexPath) -> [UIDragItem] {
+        guard Section(rawValue: indexPath.section) == .queue,
+              queue.rows.indices.contains(indexPath.row) else { return [] }
+        let entry = queue.rows[indexPath.row]
+        guard movableQueueRows.contains(where: { $0.id == entry.id }) else { return [] }
+        let item = UIDragItem(itemProvider: NSItemProvider(object: entry.title as NSString))
+        item.localObject = entry.id
+        return [item]
+    }
+
+    func tableView(_ tableView: UITableView, dragSessionDidEnd session: UIDragSession) {
+        reloadData()
+    }
+
+    func tableView(_ tableView: UITableView, dropSessionDidUpdate session: UIDropSession,
+                   withDestinationIndexPath destination: IndexPath?) -> UITableViewDropProposal {
+        guard session.localDragSession != nil, destination?.section == Section.queue.rawValue else {
+            return UITableViewDropProposal(operation: .forbidden)
+        }
+        return UITableViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+    }
+
+    func tableView(_ tableView: UITableView, performDropWith coordinator: UITableViewDropCoordinator) {
+        guard coordinator.proposal.operation == .move,
+              let destination = coordinator.destinationIndexPath,
+              destination.section == Section.queue.rawValue,
+              let item = coordinator.items.first,
+              let id = item.dragItem.localObject as? String,
+              movableQueueRows.contains(where: { $0.id == id }) else { return }
+        let runningRows = queue.summary.current == nil ? 0 : 1
+        queue.move(id, to: max(0, destination.row - runningRows))
+        guard let row = queue.rows.firstIndex(where: { $0.id == id }) else { return }
+        tableView.reloadSections(IndexSet(integer: Section.queue.rawValue), with: .none)
+        coordinator.drop(item.dragItem, toRowAt: IndexPath(row: row, section: destination.section))
     }
 }
 #endif

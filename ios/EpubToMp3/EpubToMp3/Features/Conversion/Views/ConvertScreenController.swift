@@ -26,6 +26,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     let queue: ConversionQueueStore
     /// The queue entry whose conversion is running now.
     var queueEntryID: String?
+    var queueAttempt = 0
+    var queueRunTask: Task<Void, Never>?
     let viewModel: ConvertViewModel
     var submissionObserver: AnyCancellable?
     var delivery = ConvertDeliveryState()
@@ -87,6 +89,9 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 64
         tableView.accessibilityLabel = L10n.string("convert.title")
+        tableView.dragDelegate = self
+        tableView.dropDelegate = self
+        tableView.dragInteractionEnabled = true
         if let preselectedFileURL {
             viewModel.selectedFile = preselectedFileURL
         }
@@ -100,8 +105,9 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
         submissionObserver = viewModel.session.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.syncQueueProgress()
-                self?.reloadData()
+                guard let self else { return }
+                self.syncQueueProgress()
+                if !self.tableView.hasActiveDrag, !self.tableView.hasActiveDrop { self.reloadData() }
             }
     }
 
@@ -250,13 +256,26 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     ) -> UISwipeActionsConfiguration? {
         guard Section(rawValue: indexPath.section) == .queue, queue.rows.indices.contains(indexPath.row) else { return nil }
         let entry = queue.rows[indexPath.row]
-        guard entry.state != .running else { return nil }
-        let remove = UIContextualAction(style: .destructive, title: L10n.string("convert.queue.remove")) { [weak self] _, _, done in
-            self?.queue.remove(entry.id)
-            self?.reloadData()
-            done(true)
+        var actions: [UIContextualAction] = []
+        let pauseActionTitle = queuePlaybackActionTitle(for: entry)
+        if let title = pauseActionTitle {
+            let action = UIContextualAction(style: .normal, title: title) { [weak self] _, _, done in
+                done(self?.toggleQueuePause(id: entry.id) ?? false)
+            }
+            actions.append(action)
         }
-        return UISwipeActionsConfiguration(actions: [remove])
+        if entry.state != .running {
+            actions.append(UIContextualAction(style: .destructive, title: L10n.string("convert.queue.remove")) {
+                [weak self] _, _, done in
+                guard let self, self.queue.entry(entry.id)?.state != .running else { done(false); return }
+                self.queue.remove(entry.id)
+                self.reloadData()
+                done(true)
+            })
+        }
+        let configuration = UISwipeActionsConfiguration(actions: actions)
+        configuration.performsFirstActionWithFullSwipe = pauseActionTitle == nil
+        return configuration
     }
 
     func presentPicker() {
@@ -309,7 +328,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
 extension ConversionQueuePresentation {
     static func tint(for state: ConversionQueueStore.State) -> UIColor {
         switch state {
-        case .queued, .cancelled: return .secondaryLabel
+        case .queued, .paused, .cancelled: return .secondaryLabel
         case .running: return .tintColor
         case .completed: return .systemGreen
         case .failed: return .systemRed

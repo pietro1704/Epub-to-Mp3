@@ -20,7 +20,7 @@ final class ManualConversionSession: ObservableObject {
 
     private let executor: RustConversionCoordinator.Executor
     private var task: Task<RustConversionCoordinator.Result, Error>?
-    private var activeJobID: String?
+    private(set) var activeJobID: String?
 
     init(executor: @escaping RustConversionCoordinator.Executor = RustConversionCoordinator.execute) {
         self.executor = executor

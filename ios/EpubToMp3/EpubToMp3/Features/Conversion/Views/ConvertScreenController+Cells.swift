@@ -341,6 +341,7 @@ extension ConvertScreenController {
         cell.accessoryView = nil
         cell.accessoryType = .none
         cell.selectionStyle = .none
+        cell.accessibilityCustomActions = nil
         guard queue.rows.indices.contains(indexPath.row) else { return cell }
         let entry = queue.rows[indexPath.row]
         let isCurrent = entry.id == queue.summary.current
@@ -358,6 +359,11 @@ extension ConvertScreenController {
         cell.accessibilityLabel = entry.title
         cell.accessibilityValue = ConversionQueuePresentation.detail(for: entry)
         cell.accessibilityTraits = isCurrent ? [.staticText, .selected, .updatesFrequently] : .staticText
+        if let title = queuePlaybackActionTitle(for: entry) {
+            cell.accessibilityCustomActions = [UIAccessibilityCustomAction(name: title) { [weak self] _ in
+                self?.toggleQueuePause(id: entry.id) ?? false
+            }]
+        }
         return cell
     }
 }

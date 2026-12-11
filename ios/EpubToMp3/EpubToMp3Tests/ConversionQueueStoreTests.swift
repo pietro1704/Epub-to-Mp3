@@ -1,4 +1,3 @@
-#if os(iOS)
 import XCTest
 @testable import EpubToMp3
 
@@ -42,6 +41,45 @@ final class ConversionQueueStoreTests: XCTestCase {
         XCTAssertEqual(relaunched.entry("a")?.payload?["chapters"], "2-4")
     }
 
+    func testPausedJobsKeepTheirOrderAndAreSkippedUntilResumed() throws {
+        let (store, defaults) = try makeStore()
+        for id in ["a", "b", "c"] { store.add(id: id, title: id, source: "/\(id).epub") }
+        store.move("c", to: 0)
+        store.pause("c")
+        XCTAssertEqual(store.rows.map(\.id), ["c", "a", "b"])
+        XCTAssertEqual(store.summary.next, "a")
+
+        let reopened = ConversionQueueStore(defaults: defaults)
+        reopened.recover()
+        XCTAssertEqual(reopened.entry("c")?.state, .paused)
+        reopened.resume("c")
+        XCTAssertEqual(reopened.summary.next, "c")
+        XCTAssertEqual(reopened.rows.map(\.id), ["c", "a", "b"])
+    }
+
+    func testLateCompletionFromBeforePauseCannotFinishTheNewAttempt() throws {
+        let (store, _) = try makeStore()
+        store.add(id: "a", title: "A", source: "/a.epub")
+        store.start("a")
+        let previous = try XCTUnwrap(store.entry("a")).attempt ?? 0
+        store.pause("a", jobID: "previous-job")
+        XCTAssertEqual(store.entry("a")?.resumeJobID, "previous-job")
+        store.resume("a")
+        XCTAssertEqual(store.entry("a")?.resumeJobID, "previous-job")
+        store.start("a")
+        let current = try XCTUnwrap(store.entry("a")?.attempt)
+        XCTAssertGreaterThan(current, previous)
+
+        store.progress("a", ratio: 0.9, attempt: previous)
+        store.complete("a", jobID: "stale", attempt: previous)
+        store.cancel("a", attempt: previous)
+        XCTAssertEqual(store.entry("a")?.state, .running)
+        XCTAssertNil(store.entry("a")?.jobId)
+        XCTAssertNotEqual(store.entry("a")?.progress, 0.9)
+        store.complete("a", jobID: "current", attempt: current)
+        XCTAssertEqual(store.entry("a")?.jobId, "current")
+    }
+
     func testRemoveAndClearFinishedKeepTheRunningOne() throws {
         let (store, _) = try makeStore()
         for id in ["a", "b", "c"] { store.add(id: id, title: id, source: "/\(id).epub") }
@@ -54,4 +92,3 @@ final class ConversionQueueStoreTests: XCTestCase {
         XCTAssertEqual(store.rows.map(\.id), ["c"])
     }
 }
-#endif
