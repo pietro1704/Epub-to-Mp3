@@ -1,4 +1,3 @@
-#if os(iOS)
 import XCTest
 @testable import EpubToMp3
 
@@ -93,4 +92,3 @@ final class ConversionQueueStoreTests: XCTestCase {
         XCTAssertEqual(store.rows.map(\.id), ["c"])
     }
 }
-#endif
