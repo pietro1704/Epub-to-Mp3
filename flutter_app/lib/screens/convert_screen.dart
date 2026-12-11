@@ -27,7 +27,7 @@ import '../models/tts_preferences.dart';
 import 'chapter_range_picker.dart';
 import 'conversion_options_section.dart';
 import 'conversion_request.dart';
-import 'convert_queue_row.dart';
+import 'convert_queue_section.dart';
 import 'manual_conversion_actions.dart';
 import 'manual_conversion_inputs.dart';
 import 'manual_conversion_progress.dart';
@@ -71,6 +71,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   bool _submitting = false;
   String? _jobId;
   bool _cancelling = false;
+  bool _pausing = false;
+  String? _activeQueueEntryId;
+  int _runToken = 0;
   String? _completedBookId;
   String? _completedPath;
   String? _error;
@@ -276,9 +279,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     _refreshChapterLabels();
   }
 
-  Future<void> _cancel() async {
-    if (!_submitting || _cancelling) return;
-    setState(() => _cancelling = true);
+  Future<void> _stopActiveConversion() async {
     final output = _activeNativeOutputPath;
     final android = _activeAndroidConverter;
     final desktop = _activeDesktopConverter;
@@ -290,6 +291,32 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       await widget.cancelConversion?.call();
     }
   }
+
+  Future<void> _cancel() async {
+    if (!_submitting || _cancelling) return;
+    setState(() => _cancelling = true);
+    await _stopActiveConversion();
+  }
+
+  Future<void> _pauseQueueEntry(String id) async {
+    final active = _submitting && _activeQueueEntryId == id;
+    ref.read(conversionQueueProvider.notifier).pause(id);
+    if (active && !_pausing) {
+      setState(() => _pausing = true);
+      await _stopActiveConversion();
+    }
+  }
+
+  void _resumeQueueEntry(String id) {
+    ref.read(conversionQueueProvider.notifier).resume(id);
+    _startNextQueued();
+  }
+
+  void _moveQueueEntry(String id, int to) =>
+      ref.read(conversionQueueProvider.notifier).move(id, to);
+
+  void _removeQueueEntry(String id) =>
+      ref.read(conversionQueueProvider.notifier).remove(id);
 
   Future<void> _submit({String? entryId}) async {
     final path = _filePath;
@@ -327,9 +354,14 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     final queued = entryId ?? 'manual-${DateTime.now().microsecondsSinceEpoch}';
     if (entryId == null) queue.add(queued, _titleOf(path), path);
     queue.start(queued);
+    final attempt = ref.read(conversionQueueProvider).attemptOf(queued);
+    final runToken = ++_runToken;
+    _activeQueueEntryId = queued;
+    var cancelledByUser = false;
     setState(() {
       _submitting = true;
       _cancelling = false;
+      _pausing = false;
       _error = null;
       _historyError = null;
       _jobId = null;
@@ -466,7 +498,17 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         // a conversion failure and must not invite another synthesis attempt.
         historyError = error.toString();
       }
-      if (!mounted) return;
+      queue.complete(queued, jobId, attempt: attempt);
+      if (!mounted || _runToken != runToken) return;
+      final paused = _pausing ||
+          ref.read(conversionQueueProvider).entry(queued)?['state'] == 'paused';
+      if (paused) {
+        setState(() {
+          _submitting = false;
+          _pausing = false;
+        });
+        return;
+      }
       if (nativeFallbackUsed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -474,7 +516,6 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
           ),
         );
       }
-      queue.complete(queued, jobId);
       setState(() {
         _completedBookId = bookId;
         _completedPath = path;
@@ -484,23 +525,32 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         _submitting = false;
       });
     } catch (e) {
-      if (_cancelling) {
-        queue.cancel(queued);
-      } else {
-        queue.fail(queued, e.toString());
+      final paused = _pausing ||
+          ref.read(conversionQueueProvider).entry(queued)?['state'] == 'paused';
+      cancelledByUser = _cancelling && !paused;
+      if (cancelledByUser) {
+        queue.cancel(queued, attempt: attempt);
+      } else if (!paused) {
+        queue.fail(queued, e.toString(), attempt: attempt);
       }
-      if (!mounted) return;
+      if (!mounted || _runToken != runToken) return;
       final l10n = AppLocalizations.of(context)!;
       setState(() {
-        _error = _cancelling ? null : localizedConversionFailure(l10n, e);
+        _error = (cancelledByUser || paused)
+            ? null
+            : localizedConversionFailure(l10n, e);
         _submitting = false;
         _cancelling = false;
+        _pausing = false;
       });
     } finally {
-      _voicePoll?.cancel();
-      _voiceSession.end();
-      _activeNativeOutputPath = null;
-      if (mounted && !_cancelling) {
+      if (_runToken == runToken) {
+        _voicePoll?.cancel();
+        _voiceSession.end();
+        _activeNativeOutputPath = null;
+        _activeQueueEntryId = null;
+      }
+      if (mounted && !cancelledByUser) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _startNextQueued());
       }
     }
@@ -622,23 +672,13 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
               onPressed: _cancelling ? null : _cancel,
               child: Text(t.cancel),
             ),
-          if (queue.rows.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              t.convertHistory,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            for (final entry in queue.rows)
-              ConvertQueueRow(
-                key: ValueKey('queue-${entry['id']}'),
-                entry: entry,
-                onRemove: entry['state'] == 'running'
-                    ? null
-                    : () => ref
-                          .read(conversionQueueProvider.notifier)
-                          .remove(entry['id'] as String),
-              ),
-          ],
+          ConvertQueueSection(
+            queue: queue,
+            onMove: _moveQueueEntry,
+            onPause: _pauseQueueEntry,
+            onResume: _resumeQueueEntry,
+            onRemove: _removeQueueEntry,
+          ),
         ],
       ),
     );

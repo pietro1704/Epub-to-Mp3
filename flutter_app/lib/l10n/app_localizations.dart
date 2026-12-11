@@ -1888,6 +1888,12 @@ abstract class AppLocalizations {
   /// **'Waiting'**
   String get convertQueueWaiting;
 
+  /// No description provided for @convertQueuePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get convertQueuePaused;
+
   /// No description provided for @convertQueueRunning.
   ///
   /// In en, this message translates to:
@@ -1911,6 +1917,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancelled'**
   String get convertQueueCancelled;
+
+  /// No description provided for @convertQueuePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get convertQueuePause;
+
+  /// No description provided for @convertQueueResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get convertQueueResume;
+
+  /// No description provided for @convertQueueReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get convertQueueReorder;
 
   /// No description provided for @tocDownloadAll.
   ///

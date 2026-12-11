@@ -1033,6 +1033,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get convertQueueWaiting => 'Aguardando';
 
   @override
+  String get convertQueuePaused => 'Pausada';
+
+  @override
   String get convertQueueRunning => 'Convertendo';
 
   @override
@@ -1043,6 +1046,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get convertQueueCancelled => 'Cancelado';
+
+  @override
+  String get convertQueuePause => 'Pausar';
+
+  @override
+  String get convertQueueResume => 'Retomar';
+
+  @override
+  String get convertQueueReorder => 'Reordenar';
 
   @override
   String get tocDownloadAll => 'Baixar para uso offline';
