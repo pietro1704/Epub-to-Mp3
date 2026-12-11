@@ -50,7 +50,8 @@ final class PlaybackSpeedPersistDeviceUITests: XCTestCase {
         func expect(_ label: String, in app: XCUIApplication, _ message: String) {
             let rate = app.buttons["miniPlayer.rate"].firstMatch
             XCTAssertTrue(rate.waitForExistence(timeout: 20))
-            XCTAssertTrue(rate.staticTexts[label].waitForExistence(timeout: 5), message)
+            XCTAssertTrue(rate.staticTexts[label].waitForExistence(timeout: 5),
+                          "\(message) Shown instead: \(rate.label) \(rate.staticTexts.allElementsBoundByIndex.map(\.label))")
         }
         let one = launch(keepState: false, book: "ui-test-book")
         choose("1.5x", in: one)
