@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart' show ReadingPositionSettings;
+import '../models/app_settings.dart' show ReaderFontFamilyX, ReaderLayout, ReadingPositionSettings;
 import '../models/ebook_fulltext.dart';
 import '../services/playback/audio_player_service.dart';
 import '../services/playback/sentence_sync_coordinator.dart';
@@ -27,6 +27,7 @@ import 'reader_narration_menu.dart';
 import '../screens/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
+import 'continuous_book_body.dart';
 import '../features/reader/note_sheet_sizing.dart';
 import '../features/reader/reader_link_resolver.dart';
 
@@ -235,6 +236,60 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     return true;
   }
 
+  /// The "Scrolling" layout reads the whole book in one scroll (as on iOS); [perChapter] is
+  /// kept where the shared planner is unavailable and for the other layouts.
+  Widget _wrapContinuous(AppSettings settings, Widget perChapter) {
+    if (settings.readerLayout != ReaderLayout.scrolling) return perChapter;
+    final fontSize = settings.readerPointSize;
+    final fg = ReaderThemeColors.foreground(
+      settings.readerTheme,
+      custom: settings.readerCustomColors,
+    );
+    return ContinuousBookBody(
+      key: ValueKey(('continuous', _contentsJumpCount, _requestedSourceOffset)),
+      fulltext: widget.fulltext,
+      initialChapter: _currentChapterIndex,
+      initialScalar:
+          _requestedSourceOffset ??
+          settings.savedSourceOffset(widget.bookId, _currentChapterIndex),
+      settings: settings,
+      maxColumnWidth: settings.readerColumnWidth,
+      background: ReaderThemeColors.background(
+        settings.readerTheme,
+        custom: settings.readerCustomColors,
+      ),
+      foreground: fg,
+      bodyStyle: TextStyle(
+        fontSize: fontSize,
+        color: fg,
+        height: 1.4 + (settings.readerLineSpacing / 20.0),
+        fontFamily: settings.readerFontFamily.flutterFontFamily,
+      ),
+      headingStyle: TextStyle(
+        fontSize: cappedHeadingSize(fontSize),
+        color: fg,
+        fontWeight: FontWeight.w600,
+        fontFamily: settings.readerFontFamily.flutterFontFamily,
+      ),
+      fallback: perChapter,
+      onCenterTap: () => _setChromeVisible(!_chromeVisible),
+      onAutoHideChrome: () => _setChromeVisible(false),
+      onLinkTap: (href) =>
+          _openLink(href, _resolveChapter(_currentChapterIndex)!),
+      onPosition: (chapter, scalar) {
+        final moved = chapter != _currentChapterIndex;
+        if (moved) setState(() => _currentChapterIndex = chapter);
+        if (scalar != null) {
+          _visibleTextOffset = scalar;
+          _positionSaver?.offsetChanged(chapter, scalar);
+        } else if (moved) {
+          _savePosition();
+        }
+        widget.onVisibleTextOffset?.call(chapter, scalar);
+      },
+    );
+  }
+
   void _savePosition() {
     _positionSaver?.chapterChanged(_currentChapterIndex);
   }
@@ -397,7 +452,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                 ),
 
                 Expanded(
-                  child: ReaderView(
+                  child: _wrapContinuous(
+                    settings,
+                    ReaderView(
                     key: ValueKey((
                       _currentChapterIndex,
                       _requestedSourceOffset,
@@ -446,6 +503,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                     onPreviousChapter: returnToPreviousChapter,
                     onCenterTap: () => _setChromeVisible(!_chromeVisible),
                     onAutoHideChrome: () => _setChromeVisible(false),
+                  ),
                   ),
                 ),
               ],

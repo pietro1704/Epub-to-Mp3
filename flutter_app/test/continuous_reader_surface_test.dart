@@ -70,4 +70,30 @@ void main() {
     expect([for (var i = 0; i < 6; i++) if (find.byKey(ValueKey('continuous-chapter-$i')).evaluate().isNotEmpty) i], [2, 3, 4]);
     expect(controller.offset, 700, reason: 'the same text stays under the top edge');
   });
+
+  testWidgets('the controller jumps to a chapter position in a window around it', (tester) async {
+    final controller = ContinuousReaderController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          height: 600,
+          child: ContinuousReaderSurface(
+            chapterCount: 6,
+            initial: const ReaderScrollPosition(chapter: 0, offset: 0),
+            controller: controller,
+            planner: ReaderScrollPlanner(_fake),
+            estimate: 500,
+            chapterBuilder: (context, i) => SizedBox(height: 500, child: Text('chapter $i')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.jumpTo(const ReaderScrollPosition(chapter: 4, offset: 100));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<SingleChildScrollView>(find.byKey(const ValueKey('continuous-viewport')));
+    expect(find.byKey(const ValueKey('continuous-chapter-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('continuous-chapter-0')), findsNothing);
+    expect(scroll.controller!.offset, 600, reason: 'chapter 3 above, then 100 into chapter 4');
+  });
 }
