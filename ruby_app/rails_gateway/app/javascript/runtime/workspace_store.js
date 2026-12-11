@@ -1,5 +1,5 @@
 import { BookQueue } from "runtime/book_queue"
-import { runtimeBaseUrl } from "runtime/converter_runtime"
+import { loadConverterRuntime, runtimeBaseUrl } from "runtime/converter_runtime"
 import { createBookInspection } from "runtime/book_inspection"
 import { createInspectionClient } from "runtime/inspection_client"
 import { Highlights } from "runtime/highlights"
@@ -58,7 +58,9 @@ export function conversionWorkspace() {
     const fixture = document.querySelector('meta[name="conversion-test-fixture"]')?.getAttribute("content")
     const synthesis = fixture ? (await import(fixture)).synthesis : undefined
     const { client } = createConversionPlatform({ storage: pageStorage, synthesis })
-    return new ConversionWorkspace({ client, storage: pageStorage })
+    const { conversion_queue_json_v1: reduceQueue } = await loadConverterRuntime()
+    if (typeof reduceQueue !== "function") throw new Error("The converter runtime does not provide the conversion queue.")
+    return new ConversionWorkspace({ client, reduceQueue, storage: pageStorage })
   })()
   return conversion
 }

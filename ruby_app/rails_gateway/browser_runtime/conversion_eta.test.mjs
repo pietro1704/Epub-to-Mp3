@@ -1,3 +1,4 @@
+import { reduceQueue } from "./conversion_queue_for_tests.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
@@ -63,7 +64,7 @@ test("the workspace takes a new ETA reading only when progress moves, and clears
     { state: "running", progressPercent: 50 },
     { state: "finished", progressPercent: 100 },
   ])
-  const workspace = new ConversionWorkspace({ client, now: () => clock })
+  const workspace = new ConversionWorkspace({ reduceQueue, client, now: () => clock })
   const readings = []
   workspace.subscribe((state) => {
     clock += 1000
@@ -88,7 +89,7 @@ test("cancelling is shown until the job reports a terminal state", async () => {
     options.onSnapshot({ jobId, state: "cancelled" })
     return { jobId, state: "cancelled" }
   }
-  const workspace = new ConversionWorkspace({ client })
+  const workspace = new ConversionWorkspace({ reduceQueue, client })
   const run = workspace.submit([ { document: { chapters: [] } } ])
   while (!release) await new Promise((resolve) => setTimeout(resolve, 0))
   await workspace.cancelCurrent()
