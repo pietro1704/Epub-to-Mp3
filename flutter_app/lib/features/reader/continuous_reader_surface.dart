@@ -3,6 +3,14 @@ import 'package:flutter/scheduler.dart';
 
 import '../../services/reader/reader_scroll_planner.dart';
 
+/// Lets the owner move a [ContinuousReaderSurface] to a chapter position (opening a book at its
+/// saved place, a contents jump).
+class ContinuousReaderController {
+  void Function(ReaderScrollPosition position)? _jump;
+
+  void jumpTo(ReaderScrollPosition position) => _jump?.call(position);
+}
+
 /// Whole-book scrolling: the chapters of the shared planner's window stacked in one scroll.
 /// The planner (converter-core) decides which chapters stay mounted and which chapter and
 /// offset the top edge belongs to; this widget measures, scrolls and keeps the text under the
@@ -16,6 +24,7 @@ class ContinuousReaderSurface extends StatefulWidget {
     this.planner,
     this.estimate = 1200,
     this.onPosition,
+    this.controller,
   });
 
   final int chapterCount;
@@ -28,6 +37,7 @@ class ContinuousReaderSurface extends StatefulWidget {
   /// Height assumed for a chapter that has not been measured yet.
   final double estimate;
   final ValueChanged<ReaderScrollPosition>? onPosition;
+  final ContinuousReaderController? controller;
 
   @override
   State<ContinuousReaderSurface> createState() => _ContinuousReaderSurfaceState();
@@ -53,7 +63,17 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
   @override
   void initState() {
     super.initState();
+    widget.controller?._jump = _jumpTo;
     _replan();
+  }
+
+  void _jumpTo(ReaderScrollPosition position) {
+    _position = position;
+    final before = _window;
+    _replan().then((_) {
+      // The window may be the same one: only the offset moves then.
+      if (mounted && _window == before) _anchor();
+    });
   }
 
   Future<void> _replan() async {
@@ -164,6 +184,7 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
 
   @override
   void dispose() {
+    if (widget.controller?._jump == _jumpTo) widget.controller?._jump = null;
     _controller.dispose();
     super.dispose();
   }
