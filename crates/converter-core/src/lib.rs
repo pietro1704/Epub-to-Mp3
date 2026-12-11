@@ -69,6 +69,7 @@ pub mod playback_resume;
 pub mod pronunciation;
 pub mod reader;
 pub mod reading_position;
+pub mod reading_position_speed;
 pub mod resume_rewind;
 pub mod sentence_spans;
 mod speech_alignment;
