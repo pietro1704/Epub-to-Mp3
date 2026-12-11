@@ -1,14 +1,58 @@
 # Changelog
 
+## [0.32.0] — 2026-12-11
+
+### Bug Fixes
+
+- Keep the playback speed across relaunches (#2475) ([93deaff](https://github.com/pietro1704/Epub-to-Mp3/commit/93deaff0590fd332c90dd13cee4de9b457947371))
+
+### Chores
+
+- Bump version to 0.32.0 ([a1b0468](https://github.com/pietro1704/Epub-to-Mp3/commit/a1b046888f0da3b6ad45d95436221ec7ec2d23ae))
+
+### Features
+
+- Play ready chapters during manual conversion (#2471) ([35cd18e](https://github.com/pietro1704/Epub-to-Mp3/commit/35cd18ecd2d4a06c726ebbd4f5de678f7c1cbd5c))
+- App icon on the Android 12+ SplashScreen in light and dark (#2481) ([c3b688c](https://github.com/pietro1704/Epub-to-Mp3/commit/c3b688c352d4356687d0279649a2a7998dc5ab96))
+- Play each book at its own speed (#2480) ([cb9f63a](https://github.com/pietro1704/Epub-to-Mp3/commit/cb9f63ae5239973dc0aac2c56ccf612ae519f87c))
+- Per-book playback speed from converter-core, general speed kept on reopen (#2478) ([931f55e](https://github.com/pietro1704/Epub-to-Mp3/commit/931f55e8e1f1fe61997263edf494ca6cf948fb11))
+- Play ready chapters during manual conversion (#2472) ([db13196](https://github.com/pietro1704/Epub-to-Mp3/commit/db13196e72a815e1e91648b0d5f330be0a9ba23e))
+- Per-book playback speed kept with the reading position via FFI and WASM (#2474) ([9fd1102](https://github.com/pietro1704/Epub-to-Mp3/commit/9fd1102d0bef5fbc2bffc2c6b4a41c618c21f6bf))
+
+### Tests
+
+- Prove the chosen playback speed survives killing the app (#2476) ([0a03ff6](https://github.com/pietro1704/Epub-to-Mp3/commit/0a03ff6643f4b4b5630cc68351df771fb1561ff7))
+
 ## [0.31.1] — 2026-12-11
 
 ### Bug Fixes
 
+- Follow the Rust narration source used for EPUB highlights (#2470) ([5b55f26](https://github.com/pietro1704/Epub-to-Mp3/commit/5b55f26d9320af413497954d778b6b14695100ba))
+- Keep foreground media service, wake locks and Piper speed alive in background (#2465) ([a1edf1d](https://github.com/pietro1704/Epub-to-Mp3/commit/a1edf1db6438e807dbe6e791c1997f205e4887d1))
 - Open reader contents from the expanded player (#2458) ([ad34619](https://github.com/pietro1704/Epub-to-Mp3/commit/ad3461921d2a2b7c8e6a4b33e353778e7783ff57))
+
+### CI
+
+- Bump jdx/mise-action from 5.5.0 to 5.6.0 in the actions group (#2468) ([8839090](https://github.com/pietro1704/Epub-to-Mp3/commit/8839090ad16fa61fe0471898f2822f2e9425f430))
+
+### Changes
+
+- Reorder, pause and resume the Apple conversion queue (#2467)
+
+* test(mac): require queue pause and resume on the waiting row
+
+* feat(apple): reorder, pause and resume conversions through the Rust queue
+
+* test(mac): exercise the shared conversion queue reducer ([fa6e1dc](https://github.com/pietro1704/Epub-to-Mp3/commit/fa6e1dc7420f858a015297f82a853f0f13fc3a51))
 
 ### Chores
 
-- Bump version to 0.31.1 ([b79c3fb](https://github.com/pietro1704/Epub-to-Mp3/commit/b79c3fbb9fb21db927e26ed02fae643db53f994e))
+- V0.31.1 (#2466) ([d6ad55d](https://github.com/pietro1704/Epub-to-Mp3/commit/d6ad55d04dce003cb9f9ad6b7c087784b02e1ae9))
+
+### Features
+
+- Show the app logo on the launch screen (#2473) ([8221735](https://github.com/pietro1704/Epub-to-Mp3/commit/82217355a42af94ac04baa9a16ef0805eda664ce))
+- Live per-chapter conversion progress with playable ready chapters via FFI and WASM (#2469) ([dc28ee3](https://github.com/pietro1704/Epub-to-Mp3/commit/dc28ee369a177dcd9da11081597234371b022aae))
 
 ## [0.31.0] — 2026-12-11
 
