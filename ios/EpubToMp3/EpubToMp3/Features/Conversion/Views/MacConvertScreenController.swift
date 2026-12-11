@@ -23,6 +23,8 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     var onShowJobs: () -> Void = {}
     /// Plays the local chapter files of the finished result, the only playback entry of a manual conversion.
     var onPlayResult: (JobSnapshot) -> Void = { _ in }
+    /// Plays chapters that are ready while their conversion still runs.
+    var player: AudioPlayer?
     private let settings: AppSettings
     private let library: LibraryStore
     private let viewModel: ConvertViewModel
@@ -51,6 +53,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     private var conversionSelectionID: UUID?
     private var sourceError: String?
     private var resultSnapshot: JobSnapshot?
+    private var shownRunChapters: [ConversionChapterProgress.Chapter] = []
     private var resultDirectory: URL?
     private let chooseExport: (() async -> ExportChoice?)?
     private let queue: ConversionQueueStore
@@ -114,7 +117,11 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         updatePreferences()
         queue.recover()
         observation = viewModel.session.objectWillChange.receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.refresh() }
+            .sink { [weak self] _ in
+                guard let self else { return }
+                if let player = self.player { self.viewModel.session.offerReadyChapters(to: player) }
+                self.refresh()
+            }
         audioRemovalObservation = NotificationCenter.default.publisher(for: RustConversionOutputStore.willRemoveAudio)
             .sink { [weak self] notification in
                 let bookID = notification.userInfo?["bookID"] as? String
@@ -535,9 +542,38 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         form.revealResult.isHidden = resultDirectory == nil
         form.silenceTrim.selectItem(at: SilenceTrim.allCases.firstIndex(of: viewModel.silenceTrim) ?? 0)
         refreshDelivery()
+        refreshRunChapters()
         refreshQueue()
         form.addToQueue.isEnabled = !isPreparingSource && selectedBookID != nil
         for label in [form.status, form.failure, form.result] { label.isHidden = label.stringValue.isEmpty }
+    }
+
+    private func refreshRunChapters() {
+        let chapters = viewModel.session.chapterProgress?.chapters ?? []
+        form.chapterList.isHidden = chapters.isEmpty
+        guard chapters != shownRunChapters else { return }
+        shownRunChapters = chapters
+        for view in form.chapterList.arrangedSubviews { view.removeFromSuperview() }
+        for chapter in chapters {
+            let title = [chapter.title, chapter.stateLabel].compactMap { $0 }.joined(separator: " — ")
+            let button = NSButton(title: title, target: self, action: #selector(playRunChapter(_:)))
+            button.bezelStyle = .inline
+            button.image = NSImage(systemSymbolName: chapter.playable ? "play.circle.fill" : "circle.dashed",
+                                   accessibilityDescription: nil)
+            button.imagePosition = .imageLeading
+            button.lineBreakMode = .byTruncatingTail
+            button.isEnabled = chapter.playable
+            button.tag = chapter.index
+            button.setAccessibilityIdentifier("convert.chapter.\(chapter.index)")
+            form.chapterList.addArrangedSubview(button)
+        }
+    }
+
+    /// Plays a finished chapter; the conversion keeps running.
+    @objc private func playRunChapter(_ sender: NSButton) {
+        guard let player, let playback = viewModel.session.playback(startingAt: sender.tag) else { return }
+        player.play(snapshot: playback.snapshot, startingAt: playback.position, restoreAutoplay: false)
+        player.resume()
     }
 
     /// The finished result of the current selection, when there is one to deliver.

@@ -62,6 +62,9 @@ extension ConverterFFIAdapter {
 
     /// Parses and formats conversion ranges using the book's chapter numbers.
     func chapterRangeJSON(request: Data) throws -> Data { try callJSON(chapterRange, request: request) }
+    func conversionChapterProgressJSON(request: Data) throws -> Data {
+        try callJSON(conversionChapterProgress, request: request)
+    }
 
     /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
     func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }

@@ -115,6 +115,38 @@ final class ManualConversionSessionTests: XCTestCase {
         XCTAssertTrue(notice.contains("Luciana"), "The notice must be localized and name the voice")
     }
 
+    func testReadyChaptersPlayWhileTheRestKeepConverting() async {
+        let gate = ManualConversionGate()
+        defer { gate.release() }
+        let entered = expectation(description: "Executor finished the first chapter")
+        let session = ManualConversionSession(executor: { _, jobID, _, _, _, update, completed in
+            completed?(.init(jobId: jobID, bookTitle: "Manual fixture", bookAuthor: "Author", chapterIndex: 1,
+                             chaptersTotal: 2, chaptersCompleted: 1, chapterTitle: "Two", filename: "2.mp3",
+                             audioPath: URL(fileURLWithPath: "/fixture-only/2.mp3"), textChars: 10))
+            update?(.init(jobId: jobID, state: "running", chapterIndex: 2, chaptersTotal: 2,
+                          chaptersCompleted: 1, percent: 50, engine: "piper", message: "Fixture progress"))
+            entered.fulfill()
+            await gate.wait()
+            throw CancellationError()
+        })
+        let options = (0..<4).map {
+            ConversionChapterOption(position: $0, number: "\($0 + 1)", title: "Chapter", level: 0)
+        }
+        let pending = Task { await session.run(file: file, start: 1, end: 2, options: nil, chapters: options) }
+        await fulfillment(of: [entered], timeout: 1)
+        XCTAssertEqual(session.chapterProgress?.chapters.map(\.index), [1, 2])
+        XCTAssertEqual(session.chapterProgress?.chapters.map(\.state), ["ready", "converting"])
+        XCTAssertEqual(session.playback(startingAt: 1)?.position, 0)
+        XCTAssertEqual(session.playback(startingAt: 1)?.snapshot.playableChapters.map(\.index), [1])
+        XCTAssertNil(session.playback(startingAt: 2))
+        XCTAssertTrue(session.isRunning, "Reading a ready chapter must not stop the conversion")
+        gate.release()
+        await pending.value
+        XCTAssertEqual(session.phase, .cancelled)
+        XCTAssertEqual(session.chapterProgress?.chapters.map(\.state), ["ready", nil])
+        XCTAssertNotNil(session.playback(startingAt: 1), "A cancelled run keeps what finished")
+    }
+
     func testProviderFailureClearsBusyStateAndRetryCanSucceed() async {
         var calls = 0
         let session = ManualConversionSession(executor: { _, jobID, _, _, _, _, _ in
