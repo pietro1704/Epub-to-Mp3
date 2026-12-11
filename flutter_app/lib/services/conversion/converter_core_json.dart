@@ -259,6 +259,11 @@ class ConverterCoreJson {
               'converter_chapter_range_json_v1',
             )
           : null,
+      _readerScrollPlan = library.providesSymbol('converter_reader_scroll_plan_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_reader_scroll_plan_json_v1',
+            )
+          : null,
       _readingProgress = library.providesSymbol('converter_library_reading_progress_percent_v1')
           ? library.lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
               'converter_library_reading_progress_percent_v1',
@@ -322,6 +327,7 @@ class ConverterCoreJson {
   final _Id3TagDart? _chunkAnchor;
   final _Id3TagDart? _narrationTimeline;
   final _JsonNative _readingMap;
+  final _JsonNative? _readerScrollPlan;
   final _JsonNative _audioState;
   final _JsonNative _downloads;
   final _JsonNative _queue;
@@ -406,6 +412,13 @@ class ConverterCoreJson {
   /// The per-chapter audio state of a persisted conversion record.
   Map<String, dynamic> chapterAudioState(Map<String, dynamic> job) =>
       _callJson(_audioState, job, 'conversion record');
+
+  /// The response of `converter_reader_scroll_plan_json_v1` for one `{op, ...}` request of the
+  /// continuous-scroll model. Null with an older library.
+  Map<String, dynamic>? readerScrollPlan(Map<String, dynamic> request) {
+    final call = _readerScrollPlan;
+    return call == null ? null : _callJson(call, request, 'reader scroll plan request');
+  }
 
   /// The response of `converter_pdf_reading_map_json_v1` for [request].
   Map<String, dynamic> pdfReadingMap(Map<String, dynamic> request) =>
