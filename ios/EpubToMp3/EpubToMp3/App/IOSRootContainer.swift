@@ -86,7 +86,7 @@ final class IOSRootContainerController: UIViewController {
         self.playerPresentation = playerPresentation
         self.bookmarkStore = bookmarkStore
         // The Settings speed and the player's speed are one preference.
-        self.playbackRateSync = PlaybackRateSync(settings: settings, player: player)
+        self.playbackRateSync = PlaybackRateSync(settings: settings, player: player, library: library)
         let profiler = ProcessInfo.processInfo.arguments.contains("-app21TimingProfile")
             ? IOSReaderOpenStageProfiler() : nil
         self.readerOpenStageProfiler = profiler
