@@ -56,6 +56,41 @@ class AudioPlayerService extends AudioPlayerInterface
   @override
   bool get isLoading =>
       phase == PlaybackPhase.loading || phase == PlaybackPhase.buffering;
+
+  bool _preparingPlayback = false;
+
+  @override
+  void setPreparingPlayback(bool preparing) {
+    if (_preparingPlayback == preparing) return;
+    _preparingPlayback = preparing;
+    _playbackState.notify();
+  }
+
+  bool get _hasPendingChapterAudio {
+    if (_growingChapters.values.any((entry) => !entry.source.isComplete)) {
+      return true;
+    }
+    final index = _player.currentIndex;
+    if (index == null || index < 0 || index >= _playableMap.length) {
+      return false;
+    }
+    return _playableMap[index] + 1 < _chapters.length;
+  }
+
+  @override
+  bool get wantsToPlay {
+    if (_preparingPlayback) return true;
+    if (!_player.playing) return false;
+    return switch (phase) {
+      PlaybackPhase.playing ||
+      PlaybackPhase.loading ||
+      PlaybackPhase.buffering => true,
+      PlaybackPhase.completed => _hasPendingChapterAudio,
+      PlaybackPhase.idle ||
+      PlaybackPhase.paused ||
+      PlaybackPhase.failed => false,
+    };
+  }
   @override
   Stream<int?> get currentIndex => _player.currentIndexStream;
   @override
@@ -300,6 +335,7 @@ class AudioPlayerService extends AudioPlayerInterface
   }
 
   Future<void> _clearChapterQueue() async {
+    _preparingPlayback = false;
     _dropPendingSkip();
     _isSegmentMode = false;
     _segmentGeneration++;
@@ -463,6 +499,10 @@ class AudioPlayerService extends AudioPlayerInterface
 
   @override
   Future<void> pause() {
+    if (_preparingPlayback) {
+      _preparingPlayback = false;
+      _playbackState.notify();
+    }
     final id = _playbackJourneyId;
     if (id != null) latencyObservations.cancel(id);
     _playbackJourneyId = null;

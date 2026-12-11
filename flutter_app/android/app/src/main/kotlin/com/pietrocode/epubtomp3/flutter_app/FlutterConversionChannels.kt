@@ -1,7 +1,9 @@
 package com.pietrocode.epubtomp3.flutter_app
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 
 import android.util.Log
 
@@ -26,10 +28,31 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
     private var audioChunkSink: EventChannel.EventSink? = null
     internal var platformVoiceEvents: EventChannel.EventSink? = null
     private val activeConversions = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Keeps the CPU awake while any native Rust synthesis runs (streaming or manual),
+    // even before the first audio chunk starts playing or across chapter transitions.
+    private val conversionWakeLock: PowerManager.WakeLock? by lazy {
+        runCatching {
+            val power = activity.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            power?.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "com.pietrocode.epubtomp3.flutter_app:conversion"
+            )?.apply { setReferenceCounted(false) }
+        }.getOrNull()
+    }
+    private val conversionWakeLockTimeoutMs = TimeUnit.HOURS.toMillis(6)
     // Keeps the process (and the native job) alive in the background; never cancels the job.
     private val keepAlive = ConversionKeepAlive(
         start = { runCatching { ConversionForegroundService.start(activity) } },
-        stop = { ConversionForegroundService.stop(activity); ConversionForegroundService.outputRoots = emptySet() }
+        stop = { ConversionForegroundService.stop(activity); ConversionForegroundService.outputRoots = emptySet() },
+        acquireWakeLock = {
+            runCatching { conversionWakeLock?.acquire(conversionWakeLockTimeoutMs) }
+        },
+        releaseWakeLock = {
+            runCatching {
+                val lock = conversionWakeLock
+                if (lock != null && lock.isHeld) lock.release()
+            }
+        }
     ).also { alive ->
         ConversionForegroundService.keepAliveTimedOut = { alive.serviceTimedOut() }
         // The notification's Cancel (offered by Rust for a stalled job) is the user's explicit cancel.

@@ -18,6 +18,14 @@ class BackgroundPacingController with WidgetsBindingObserver {
 
   final EmbeddedConverter Function() _converter;
 
+  /// Share of one core synthesis may use while backgrounded; 0 keeps full speed.
+  /// Only iOS enforces an 80%-of-one-core/60s background CPU kill watchdog.
+  /// Android foreground services (mediaPlayback/dataSync) have no such cap, and
+  /// throttling multi-core Piper to 50% of one core forces 35-60s sleeps per
+  /// chunk that starve screen-locked streaming into buffering stalls.
+  static int defaultBackgroundPercentFor(TargetPlatform platform) =>
+      platform == TargetPlatform.iOS ? 50 : 0;
+
   /// Share of one core synthesis may use while backgrounded.
   final int backgroundPercent;
 

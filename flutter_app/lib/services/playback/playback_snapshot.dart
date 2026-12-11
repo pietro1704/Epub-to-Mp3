@@ -147,18 +147,21 @@ class PlaybackCoordinator {
       return;
     }
     _initialAudioPending = true;
+    player.setPreparingPlayback(true);
     _publish();
   }
 
   void firstAudioReady() {
     if (!_initialAudioPending) return;
     _initialAudioPending = false;
+    player.setPreparingPlayback(false);
     _publish();
   }
 
   void finishInitialAudioRequest() {
     if (!_initialAudioPending) return;
     _initialAudioPending = false;
+    player.setPreparingPlayback(false);
     _publish();
   }
 
@@ -218,6 +221,10 @@ class PlaybackCoordinator {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    if (_initialAudioPending) {
+      _initialAudioPending = false;
+      player.setPreparingPlayback(false);
+    }
     await _changes.cancel();
     await _durationChanges.cancel();
     await _controller.close();

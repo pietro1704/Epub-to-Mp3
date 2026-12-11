@@ -98,6 +98,16 @@ abstract class AudioPlayerInterface {
   Stream<bool> get playing;
   bool get isPlaying;
   bool get isLoading;
+
+  /// True while an active playback session wants audio playing (playing,
+  /// preparing initial synthesis, buffering, or waiting for the next streaming
+  /// chapter). Android's MediaSession keeps its foreground service and wake
+  /// lock alive while this is true, and detaches only on an actual pause/stop.
+  bool get wantsToPlay => isPlaying;
+
+  /// Marks initial synthesis before the first audio chunk is queued so Android
+  /// can promote the media service to foreground while the app is still visible.
+  void setPreparingPlayback(bool preparing) {}
   Stream<int?> get currentIndex;
   int? get currentIndexValue;
   String? get activeSentenceId;

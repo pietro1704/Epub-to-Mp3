@@ -50,4 +50,25 @@ class ConversionKeepAliveTest {
         keepAlive.jobFinished("manual")
         assertEquals(listOf("start", "stop"), events)
     }
+
+    @Test
+    fun readerStreamingHoldsWakeLockWithoutStartingConversionNotification() {
+        val events = mutableListOf<String>()
+        val keepAlive = ConversionKeepAlive(
+            start = { events += "fgs-start" },
+            stop = { events += "fgs-stop" },
+            acquireWakeLock = { events += "wake-acquire" },
+            releaseWakeLock = { events += "wake-release" },
+        )
+        keepAlive.jobStarted("stream", presentsNotification = false)
+        assertTrue(keepAlive.hasRunningJobs)
+        assertEquals(listOf("wake-acquire"), events)
+        keepAlive.jobStarted("manual", presentsNotification = true)
+        assertEquals(listOf("wake-acquire", "fgs-start"), events)
+        keepAlive.jobFinished("manual")
+        assertEquals(listOf("wake-acquire", "fgs-start", "fgs-stop"), events)
+        keepAlive.jobFinished("stream")
+        assertFalse(keepAlive.hasRunningJobs)
+        assertEquals(listOf("wake-acquire", "fgs-start", "fgs-stop", "wake-release"), events)
+    }
 }

@@ -40,6 +40,14 @@ abstract class PatchLiveChapterReadTimeout : DefaultTask() {
             """.trimMargin(),
         )
         replaceOnce(
+            "ExoPlayer.Builder builder = new ExoPlayer.Builder(context, renderersFactory);",
+            """
+            |ExoPlayer.Builder builder = new ExoPlayer.Builder(context, renderersFactory);
+            |            // Keep the CPU awake during playback and live buffering when the screen is locked.
+            |            builder.setWakeMode(C.WAKE_MODE_LOCAL);
+            """.trimMargin(),
+        )
+        replaceOnce(
             ".setAllowCrossProtocolRedirects(true);",
             """
             |.setAllowCrossProtocolRedirects(true);

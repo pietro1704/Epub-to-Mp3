@@ -42,7 +42,12 @@ final playbackRequestProvider = StateProvider<Future<void> Function()?>(
 final backgroundPacingProvider = Provider<BackgroundPacingController>((ref) {
   // Captured now: a provider cannot be read while it is being disposed.
   final converter = ref.read(embeddedConverterProvider);
-  final controller = BackgroundPacingController(converter: () => converter);
+  final controller = BackgroundPacingController(
+    converter: () => converter,
+    backgroundPercent: BackgroundPacingController.defaultBackgroundPercentFor(
+      defaultTargetPlatform,
+    ),
+  );
   ref.onDispose(controller.dispose);
   return controller;
 });
