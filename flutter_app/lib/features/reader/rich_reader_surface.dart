@@ -1,3 +1,4 @@
+import 'embedded_reader_probe.dart';
 import 'package:flutter/rendering.dart' show HitTestResult;
 import 'dart:async';
 import 'dart:math' as math;
@@ -65,6 +66,7 @@ this.onSetLanguage,
     this.onPairedChanged,
     this.embedded = false,
     this.onContentHeight,
+    this.probe,
   });
   final FulltextChapter chapter;
   final int initialSourceOffset;
@@ -107,6 +109,9 @@ this.onSetLanguage,
   /// height of its text, the parent scrolls, and the height is reported.
   final bool embedded;
   final ValueChanged<double>? onContentHeight;
+
+  /// Embedded only: translates heights to text offsets and back.
+  final EmbeddedReaderProbe? probe;
 
   @override
   State<RichReaderSurface> createState() => _RichReaderSurfaceState();
@@ -188,6 +193,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   @override
   void initState() {
     super.initState();
+    _attachProbe();
     _scroll.addListener(_positionChanged);
     _restoreSource = widget.initialSourceOffset > 0
         ? _utf16Offset(widget.initialSourceOffset)
@@ -197,6 +203,10 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
   @override
   void didUpdateWidget(covariant RichReaderSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.probe != widget.probe) {
+      oldWidget.probe?.detach();
+      _attachProbe();
+    }
     if (oldWidget.pairRequest != widget.pairRequest) {
       _pairing.resume();
       _forceFollow = true;
@@ -214,6 +224,24 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       if (_scroll.hasClients) _scroll.jumpTo(0);
     }
   }
+
+  void _attachProbe() => widget.probe?.attach(
+    scalarAt: (y) {
+      final utf16 = _geometry?.sourceOffsetAt(y);
+      return utf16 == null
+          ? null
+          : _scalarIndex.scalarAt(
+              widget.chapter.text,
+              utf16.clamp(0, widget.chapter.text.length),
+            );
+    },
+    yOf: (scalar) => _geometry
+        ?.boxesFor(
+          TextRange(start: _utf16Offset(scalar), end: _utf16Offset(scalar) + 1),
+        )
+        .firstOrNull
+        ?.top,
+  );
 
   int _utf16Offset(int scalar) =>
       String.fromCharCodes(widget.chapter.text.runes.take(scalar)).length;
@@ -592,6 +620,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
 
   @override
   void dispose() {
+    widget.probe?.detach();
     _mouseTap?.cancel();
     _swipeWindow?.cancel();
     _turnAnimation.dispose();
