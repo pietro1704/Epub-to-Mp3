@@ -357,7 +357,10 @@ mod chapter_log_tests {
             text_chars: 10,
         };
         let line = super::chapter_completed_log_line(&event);
-        let json = line.strip_prefix("[Rust] chapter-completed ").unwrap().trim_end();
+        let json = line
+            .strip_prefix("[Rust] chapter-completed ")
+            .unwrap()
+            .trim_end();
         let value: serde_json::Value = serde_json::from_str(json).unwrap();
         assert_eq!(value["chapterIndex"], 3);
         assert_eq!(value["audioPath"], "/o/c.mp3");
