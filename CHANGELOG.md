@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.31.0] — 2026-12-11
+
+### Bug Fixes
+
+- Highlight only the current contents row (#2457) ([56f41c2](https://github.com/pietro1704/Epub-to-Mp3/commit/56f41c2edfec0037322021f801f2b2a194ed9cc1))
+- Show the Models screen in the left Settings column when wide (#2447) ([6166132](https://github.com/pietro1704/Epub-to-Mp3/commit/6166132f1dd54e112406bd0f14fd42c9c0f5827a))
+- Embed Models screen in wide Settings left column (#2449) ([8e65bd6](https://github.com/pietro1704/Epub-to-Mp3/commit/8e65bd65a0846866e5c4b82fba3ddb782c91606f))
+
+### CI
+
+- Schedule CodeQL Swift nightly and skip PR-validated macOS post-merge jobs (#2454) ([07fac64](https://github.com/pietro1704/Epub-to-Mp3/commit/07fac64ec73c6d2a0bf1c66669d4ea5e6fff50f4))
+
+### Changes
+
+- Own conversion queue reorder and pause in Rust (#2460)
+
+* wip(core): conversion queue move/pause/resume tests and contract (red, no-op stubs)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* feat(core): move and pause conversion queue entries safely
+
+* feat(core): retain the interrupted queue job for recovery
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> ([3e64c2f](https://github.com/pietro1704/Epub-to-Mp3/commit/3e64c2fd066d03174c2c5561811470595d1e1923))
+- Separate iOS playback resume on launch and after interruption (#2459)
+
+* fix(ios): separate launch and interruption playback resume
+
+* fix(apple): claim cold-launch autoplay once per process player ([f1296d3](https://github.com/pietro1704/Epub-to-Mp3/commit/f1296d33c4820a2eead87f340d3f263a69888f72))
+- Fix EPUB narration highlights on iOS and macOS (#2461)
+
+* test(ios): reproduce EPUB narration highlight drift
+
+* fix(reader): align EPUB highlighting with narration source text ([1b43a25](https://github.com/pietro1704/Epub-to-Mp3/commit/1b43a2511480bd5ae6ecda7ea1706ef09e608d8f))
+- Use book-numbered chapter ranges in the Apple converter (#2456)
+
+* test(apple): expect chapter ranges to use the book numbering
+
+* feat(apple): use Rust book numbering in conversion chapter ranges
+
+* test(ios): verify book-numbered range routing ([324e721](https://github.com/pietro1704/Epub-to-Mp3/commit/324e7216c19c840c17f9c20fa8b4e02f31180831))
+
+### Chores
+
+- Bump version to 0.31.0 ([d4f5ff1](https://github.com/pietro1704/Epub-to-Mp3/commit/d4f5ff1c10e01a0491f114c785b3c3438ce61e01))
+
+### Documentation
+
+- Every agent takes the next board card and runs real-device tests proactively (#2451) ([10de458](https://github.com/pietro1704/Epub-to-Mp3/commit/10de45887de9a012ed79ca62101a2535d76d854c))
+- Focused pre-push tests, herdr notify, no CI waiting, batched device installs (#2450) ([e02262e](https://github.com/pietro1704/Epub-to-Mp3/commit/e02262e8f34f4a1f6ff4dc70c18fb50adbdbeb57))
+
+### Features
+
+- Conversion queue drag reorder, pause and resume via Rust (#2462) ([b980b5e](https://github.com/pietro1704/Epub-to-Mp3/commit/b980b5e568325f394fba3aed7783226321b34892))
+- Use 1-based book-numbered chapter ranges via Rust contract (#2455) ([8128349](https://github.com/pietro1704/Epub-to-Mp3/commit/812834984bd641860c395f96e9e416b1f99cd2ec))
+- Book-numbered 1-based chapter range parser and formatter (#2453) ([d2a4295](https://github.com/pietro1704/Epub-to-Mp3/commit/d2a4295022f9a0aacd1c62131075782014ea8613))
+- Print-dialog chapter range picker on manual conversion (#2448) ([0f8e048](https://github.com/pietro1704/Epub-to-Mp3/commit/0f8e0487670c7b16daa7d7d302146fba98997a50))
+- Use Rust resume rewind and per-language voice resolver (#2452) ([ff0a0f3](https://github.com/pietro1704/Epub-to-Mp3/commit/ff0a0f3b000a80be572c7bc85b9e6ef51e51260a))
+- Chapter range picker (All / From / To) on the manual conversion form (#2445) ([79671aa](https://github.com/pietro1704/Epub-to-Mp3/commit/79671aa70f37d5310a5023b57fe36ab8a26fed9a))
+- Auto-resume on open interrupts other apps audio (#2446) ([180da4d](https://github.com/pietro1704/Epub-to-Mp3/commit/180da4d6f4356695f67e16a873d910c48d8c2891))
+
+### Refactoring
+
+- Drive batch conversion queue through Rust (#2463) ([9ee47a9](https://github.com/pietro1704/Epub-to-Mp3/commit/9ee47a9de4322a6aa6d6087c36efe80b5ff44483))
+- Split the four largest converter-core files into submodules (#2443) ([adaa73f](https://github.com/pietro1704/Epub-to-Mp3/commit/adaa73ff66df0c47c61f56a4523cb230b73bdeb2))
+- Split the largest Swift files into extensions (#2440) ([4a2d9e9](https://github.com/pietro1704/Epub-to-Mp3/commit/4a2d9e9ca5bb10be4269cda97d057e1eb0ed14ef))
+- Split the PDF reader, the rich reader surface and the instant reader (#2444) ([6637d44](https://github.com/pietro1704/Epub-to-Mp3/commit/6637d44be4c09a76bc82b4f7b33df2b06dbb848a))
+- Split the audio player service and the playback session (#2442) ([35eaace](https://github.com/pietro1704/Epub-to-Mp3/commit/35eaacecfef8fba4c983acd6e94fe4235a1790aa))
+- Split the desktop converter parts and the convert screen into libraries (#2441) ([0055221](https://github.com/pietro1704/Epub-to-Mp3/commit/0055221a255d83bfe81fe254f2704459d0206e11))
+- Split reader_session.js into PDF/OCR and link-preview modules (#2439) ([7166ede](https://github.com/pietro1704/Epub-to-Mp3/commit/7166ede463328fec471a7a829e5a9c9cc1b079d6))
+
 ## [0.30.0] — 2026-12-10
 
 ### Bug Fixes
@@ -12,7 +86,7 @@
 
 ### Chores
 
-- Bump version to 0.30.0 ([9aba39b](https://github.com/pietro1704/Epub-to-Mp3/commit/9aba39b574bfafcae3454cec3691ba4eadc2f8ab))
+- V0.30.0 (#2438) ([3eb7346](https://github.com/pietro1704/Epub-to-Mp3/commit/3eb7346c7243359a03bcf21df6ddaed58e7e0c98))
 
 ### Features
 
