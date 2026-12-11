@@ -589,26 +589,37 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     if (saved != null) store.updateNote(saved.id, note);
   }
 
-  TextRange? _richHighlight() {
-    if (widget.measuredHighlight != null) return widget.measuredHighlight;
-    final span = widget.spans
-        .where((span) => span.id == widget.currentSentenceId)
-        .firstOrNull;
-    if (span == null) return null;
-    try {
-      final start = ReaderListeningPosition.fromSourceScalar(
-        0,
-        widget.chapter.text,
-        span.startChar,
-      ).textOffset;
-      final end = span.endChar.clamp(start, widget.chapter.text.runes.length);
-      return TextRange(
-        start: String.fromCharCodes(widget.chapter.text.runes.take(start))
-            .length,
-        end: String.fromCharCodes(widget.chapter.text.runes.take(end)).length,
-      );
-    } on FormatException {
-      return null;
-    }
+  TextRange? _richHighlight() => richHighlightRange(
+    measured: widget.measuredHighlight,
+    spans: widget.spans,
+    sentenceId: widget.currentSentenceId,
+    text: widget.chapter.text,
+  );
+}
+
+/// The spoken text as a UTF-16 range of [text]: the measured range, else the span of the
+/// narrated sentence.
+TextRange? richHighlightRange({
+  required TextRange? measured,
+  required List<SentenceSpan> spans,
+  required String? sentenceId,
+  required String text,
+}) {
+  if (measured != null) return measured;
+  final span = spans.where((span) => span.id == sentenceId).firstOrNull;
+  if (span == null) return null;
+  try {
+    final start = ReaderListeningPosition.fromSourceScalar(
+      0,
+      text,
+      span.startChar,
+    ).textOffset;
+    final end = span.endChar.clamp(start, text.runes.length);
+    return TextRange(
+      start: String.fromCharCodes(text.runes.take(start)).length,
+      end: String.fromCharCodes(text.runes.take(end)).length,
+    );
+  } on FormatException {
+    return null;
   }
 }

@@ -38,6 +38,23 @@ Future<String?> _fake(String request) async {
         total += h(i);
       }
       return jsonEncode({'windowOffset': total + (p['offset'] as num).toDouble()});
+    case 'follow':
+      final w = r['window'] as Map;
+      final p = r['playing'] as Map;
+      if (r['userScrolledRecently'] == true) return jsonEncode({'action': 'hold'});
+      var above = 0.0;
+      for (var i = w['first'] as int; i < (p['chapter'] as int); i++) {
+        above += h(i);
+      }
+      final line = above + (p['offset'] as num).toDouble();
+      final top = (r['windowOffset'] as num).toDouble();
+      if (line >= top && line <= top + 0.9 * (r['viewport'] as num)) return jsonEncode({'action': 'hold'});
+      return jsonEncode({
+        'action': 'scroll_to',
+        'window': w,
+        'windowOffset': line - (r['viewport'] as num) / 3,
+        'position': p,
+      });
   }
   return null;
 }
@@ -54,7 +71,11 @@ EbookFulltext _book() => EbookFulltext(
   ],
 );
 
-Future<Widget> _body(ReaderScrollPlanner planner, List<(int, int?)> reported) async {
+Future<Widget> _body(
+  ReaderScrollPlanner planner,
+  List<(int, int?)> reported, {
+  TextRange? narration,
+}) async {
   SharedPreferences.setMockInitialValues({'readerLayout': 'scrolling'});
   final settings = MirrorAppSettings(await SharedPreferences.getInstance());
   return MaterialApp(
@@ -74,6 +95,9 @@ Future<Widget> _body(ReaderScrollPlanner planner, List<(int, int?)> reported) as
           headingStyle: const TextStyle(fontSize: 22),
           onPosition: (chapter, scalar) => reported.add((chapter, scalar)),
           fallback: const Text('per-chapter reader'),
+          narrationChapter: narration == null ? null : 1,
+          narrationRange: narration,
+          followNarration: true,
         ),
       ),
     ),
@@ -102,5 +126,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('per-chapter reader'), findsOneWidget);
     expect(find.byType(RichReaderSurface), findsNothing);
+  });
+
+  testWidgets('follow narration scrolls to the spoken text and paints it', (tester) async {
+    final planner = ReaderScrollPlanner(_fake);
+    await tester.pumpWidget(await _body(planner, []));
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<SingleChildScrollView>(find.byKey(const ValueKey('continuous-viewport')))
+        .controller!;
+    final before = controller.offset;
+    final text = _book().chapters[1].text;
+    final start = text.indexOf('frase 38 do');
+    await tester.pumpWidget(
+      await _body(planner, [], narration: TextRange(start: start, end: start + 20)),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(before));
+    final highlighted = tester
+        .widgetList<RichReaderSurface>(find.byType(RichReaderSurface))
+        .where((surface) => surface.highlight != null);
+    expect(highlighted, hasLength(1));
   });
 }

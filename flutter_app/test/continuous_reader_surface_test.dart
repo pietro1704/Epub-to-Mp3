@@ -35,6 +35,31 @@ Future<String?> _fake(String request) async {
         total += h(r['heights'] as List, i);
       }
       return jsonEncode({'windowOffset': total + (p['offset'] as num).toDouble()});
+    case 'follow':
+      final w = r['window'] as Map;
+      final p = r['playing'] as Map;
+      if (r['userScrolledRecently'] == true) return jsonEncode({'action': 'hold'});
+      final heights = r['heights'] as List;
+      final chapter = p['chapter'] as int;
+      final line = (p['offset'] as num).toDouble();
+      final top = (r['windowOffset'] as num).toDouble();
+      if (chapter >= (w['first'] as int) && chapter <= (w['last'] as int)) {
+        var above = 0.0;
+        for (var i = w['first'] as int; i < chapter; i++) {
+          above += h(heights, i);
+        }
+        final at = above + line;
+        if (at >= top && at <= top + 0.9 * (r['viewport'] as num)) return jsonEncode({'action': 'hold'});
+        return jsonEncode({'action': 'scroll_to', 'window': w, 'windowOffset': at - (r['viewport'] as num) / 3, 'position': p});
+      }
+      final first = chapter == 0 ? 0 : chapter - 1;
+      final last = chapter + 1;
+      return jsonEncode({
+        'action': 'scroll_to',
+        'window': {'first': first, 'last': last},
+        'windowOffset': (chapter - first) * 500.0 + line - (r['viewport'] as num) / 3,
+        'position': p,
+      });
   }
   return null;
 }
@@ -95,5 +120,56 @@ void main() {
     expect(find.byKey(const ValueKey('continuous-chapter-4')), findsOneWidget);
     expect(find.byKey(const ValueKey('continuous-chapter-0')), findsNothing);
     expect(scroll.controller!.offset, 600, reason: 'chapter 3 above, then 100 into chapter 4');
+  });
+
+  testWidgets('follow mounts the playing chapter and scrolls its line into view', (tester) async {
+    final controller = ContinuousReaderController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          height: 600,
+          child: ContinuousReaderSurface(
+            chapterCount: 6,
+            initial: const ReaderScrollPosition(chapter: 0, offset: 0),
+            controller: controller,
+            planner: ReaderScrollPlanner(_fake),
+            estimate: 500,
+            chapterBuilder: (context, i) => SizedBox(height: 500, child: Text('chapter $i')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.follow(const ReaderScrollPosition(chapter: 3, offset: 100));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('continuous-chapter-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('continuous-chapter-0')), findsNothing);
+    // The playing line (100 into chapter 3) sits a third of the viewport (200) from the top.
+    expect(tester.getTopLeft(find.byKey(const ValueKey('continuous-chapter-3'))).dy + 100, 200);
+  });
+
+  testWidgets('follow holds after the reader scrolled by hand', (tester) async {
+    final controller = ContinuousReaderController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          height: 600,
+          child: ContinuousReaderSurface(
+            chapterCount: 6,
+            initial: const ReaderScrollPosition(chapter: 0, offset: 0),
+            controller: controller,
+            planner: ReaderScrollPlanner(_fake),
+            estimate: 500,
+            chapterBuilder: (context, i) => SizedBox(height: 500, child: Text('chapter $i')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('continuous-viewport')), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    controller.follow(const ReaderScrollPosition(chapter: 3, offset: 100));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('continuous-chapter-3')), findsNothing);
   });
 }
