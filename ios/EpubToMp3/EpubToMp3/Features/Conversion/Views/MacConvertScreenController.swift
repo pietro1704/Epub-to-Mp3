@@ -56,6 +56,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     private let queue: ConversionQueueStore
     /// The waiting entry whose turn it is, so `submit` marks it running instead of adding another.
     private var pendingQueueEntryID: String?
+    private var activeQueueAttempt: (id: String, number: Int)?
     private var deliveryMessage: String?
     private var isDelivering = false
     private(set) var selectedBookID: String?
@@ -235,7 +236,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     func submit() async {
-        guard !isPreparingSource, !viewModel.isSubmitting, let file = viewModel.selectedFile,
+        guard activeQueueAttempt == nil, !isPreparingSource, !viewModel.isSubmitting, let file = viewModel.selectedFile,
               let bookID = selectedBookID else { return }
         view.window?.makeFirstResponder(nil)
         readOptions()
@@ -266,14 +267,24 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         deliveryMessage = nil
         convertingBookID = bookID
         audioRemovedDuringConversion = false
-        let entryID = beginQueueEntry(bookID: bookID, file: file)
-        await viewModel.submit()
-        finishQueueEntry(entryID)
+        guard let entry = beginQueueEntry(bookID: bookID, file: file) else {
+            convertingBookID = nil
+            refresh()
+            return
+        }
+        let attempt = entry.attempt ?? 0
+        activeQueueAttempt = (entry.id, attempt)
+        await viewModel.submit(recoveryJobID: entry.resumeJobID) {
+            self.queue.summary.current == entry.id && (self.queue.entry(entry.id)?.attempt ?? 0) == attempt
+        }
+        let wasActive = queue.summary.current == entry.id && (queue.entry(entry.id)?.attempt ?? 0) == attempt
+        activeQueueAttempt = nil
+        finishQueueEntry(entry.id, attempt: attempt)
         let audioRemoved = audioRemovedDuringConversion
         convertingBookID = nil
         audioRemovedDuringConversion = false
         guard selectionID == selection, viewModel.selectedFile == file else { return }
-        if !audioRemoved, let result = viewModel.session.result {
+        if wasActive, !audioRemoved, let result = viewModel.session.result {
             do {
                 resultSnapshot = try result.snapshot()
                 resultDirectory = result.outputDirectory
@@ -285,13 +296,13 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             }
         }
         refresh()
-        await recoverIfNeeded(file: file, bookID: bookID, selection: selection)
+        if wasActive { await recoverIfNeeded(file: file, bookID: bookID, selection: selection) }
         await advanceQueue()
     }
 
     // MARK: - Queue and history
 
-    private func beginQueueEntry(bookID: String, file: URL) -> String {
+    private func beginQueueEntry(bookID: String, file: URL) -> ConversionQueueStore.Entry? {
         let id: String
         if let pending = pendingQueueEntryID {
             id = pending
@@ -302,42 +313,43 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
                       payload: viewModel.queuedChapterSelection)
         }
         queue.start(id)
-        return id
+        guard queue.summary.current == id else { return nil }
+        return queue.entry(id)
     }
 
     private func queueTitle(bookID: String, file: URL) -> String {
         library.books.first { $0.id == bookID }?.title ?? file.deletingPathExtension().lastPathComponent
     }
 
-    private func finishQueueEntry(_ id: String) {
+    private func finishQueueEntry(_ id: String, attempt: Int) {
         let session = viewModel.session
         switch session.phase {
         case .completed:
-            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID) }
-            else { queue.fail(id, error: viewModel.error ?? "") }
-        case .cancelled: queue.cancel(id)
-        default: queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "")
+            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID, attempt: attempt) }
+            else { queue.fail(id, error: viewModel.error ?? "", attempt: attempt) }
+        case .cancelled: queue.cancel(id, attempt: attempt)
+        default: queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "", attempt: attempt)
         }
     }
 
     /// Starts the first waiting conversion when none runs.
     func advanceQueue() async {
-        guard !viewModel.isSubmitting, !isPreparingSource, let id = queue.summary.next,
+        guard activeQueueAttempt == nil, !viewModel.isSubmitting, !isPreparingSource, let id = queue.summary.next,
               let entry = queue.entry(id) else { return }
         await selectLibraryBook(entry.source, startImmediately: false)
         guard selectedBookID == entry.source else {
             queue.start(id)
-            queue.fail(id, error: sourceError ?? "")
+            queue.fail(id, error: sourceError ?? "", attempt: entry.attempt ?? 0)
             refresh()
             await advanceQueue()
             return
         }
         let selection = selectionID
         let text = try? await viewModel.queuedChapterText(entry.payload)
-        guard selectionID == selection else { return }
+        guard selectionID == selection, queue.summary.next == id else { return }
         guard let text else {
             queue.start(id)
-            queue.fail(id, error: L10n.string("convert.error.invalidChapterRange"))
+            queue.fail(id, error: L10n.string("convert.error.invalidChapterRange"), attempt: entry.attempt ?? 0)
             refresh()
             await advanceQueue()
             return
@@ -368,19 +380,31 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     private func refreshQueue() {
-        if let id = queue.summary.current, viewModel.session.phase == .converting,
+        if let attempt = activeQueueAttempt, viewModel.session.phase == .converting,
            let percent = viewModel.session.progress?.percent, percent.isFinite {
-            queue.progress(id, ratio: min(max(percent, 0), 100) / 100)
+            queue.progress(attempt.id, ratio: min(max(percent, 0), 100) / 100, attempt: attempt.number)
         }
         form.queueTitle.isHidden = queue.rows.isEmpty
         form.queueList.isHidden = queue.rows.isEmpty
         form.queueList.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let queueID = ObjectIdentifier(form.queueList)
+        let waiting = queue.rows.filter { $0.state == .queued || $0.state == .paused }
         for entry in queue.rows {
             let marker = entry.id == queue.summary.current ? "\u{25B6}\u{FE0E} " : ""
             let text = NSTextField(wrappingLabelWithString:
                 marker + entry.title + " \u{2014} " + ConversionQueuePresentation.detail(for: entry))
             text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             var views: [NSView] = [text]
+            if entry.state == .queued || entry.state == .paused {
+                views.insert(MacConversionQueueDragHandle(entryID: entry.id, queueID: queueID), at: 0)
+            }
+            if let action = ConversionQueuePresentation.pauseAction(for: entry.state) {
+                let button = NSButton(title: L10n.string("convert.queue." + action), target: self,
+                                      action: #selector(toggleQueuePause(_:)))
+                button.identifier = NSUserInterfaceItemIdentifier(entry.id)
+                button.setAccessibilityIdentifier("convert.queue." + action + "." + entry.id)
+                views.append(button)
+            }
             if entry.state != .running {
                 let remove = NSButton(title: L10n.string("convert.queue.remove"), target: self,
                                       action: #selector(removeQueueEntry(_:)))
@@ -389,12 +413,32 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
                 remove.setAccessibilityLabel(L10n.string("convert.queue.remove") + " " + entry.title)
                 views.append(remove)
             }
-            let row = NSStackView(views: views)
+            let row = MacConversionQueueRow(views: views, position: waiting.firstIndex { $0.id == entry.id },
+                                            queueID: queueID) { [weak self] id, position in
+                self?.queue.move(id, to: position)
+                self?.refresh()
+            }
             row.orientation = .horizontal
             row.alignment = .firstBaseline
             form.queueList.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: form.queueList.widthAnchor).isActive = true
         }
+    }
+
+    @objc private func toggleQueuePause(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue, let entry = queue.entry(id) else { return }
+        switch entry.state {
+        case .paused:
+            queue.resume(id)
+            Task { [weak self] in await self?.advanceQueue() }
+        case .queued, .running:
+            let isActive = activeQueueAttempt?.id == id
+            queue.pause(id, jobID: isActive ? viewModel.session.activeJobID : nil)
+            if isActive, queue.entry(id)?.state == .paused { viewModel.cancel() }
+        default:
+            return
+        }
+        refresh()
     }
 
     @objc private func removeQueueEntry(_ sender: NSButton) {

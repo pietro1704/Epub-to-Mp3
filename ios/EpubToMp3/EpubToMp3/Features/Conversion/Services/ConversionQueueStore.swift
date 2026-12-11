@@ -6,7 +6,7 @@ import Foundation
 /// state it returns and renders it.
 @MainActor
 final class ConversionQueueStore {
-    enum State: String, Decodable { case queued, running, completed, failed, cancelled }
+    enum State: String, Decodable { case queued, paused, running, completed, failed, cancelled }
 
     struct Entry: Decodable, Equatable {
         let id: String
@@ -15,12 +15,15 @@ final class ConversionQueueStore {
         let payload: [String: String]?
         let state: State
         let progress: Double
+        let attempt: Int?
         let jobId: String?
+        let resumeJobID: String?
         let error: String?
 
         private enum CodingKeys: String, CodingKey {
-            case id, title, source, payload, state, progress, error
+            case id, title, source, payload, state, progress, attempt, error
             case jobId = "job_id"
+            case resumeJobID = "resume_job_id"
         }
     }
 
@@ -72,10 +75,25 @@ final class ConversionQueueStore {
     }
 
     func start(_ id: String) { apply([["type": "start", "id": id]]) }
-    func progress(_ id: String, ratio: Double) { apply([["type": "progress", "id": id, "ratio": ratio]], persist: false) }
-    func complete(_ id: String, jobID: String) { apply([["type": "complete", "id": id, "job_id": jobID]]) }
-    func fail(_ id: String, error: String) { apply([["type": "fail", "id": id, "error": error]]) }
-    func cancel(_ id: String) { apply([["type": "cancel", "id": id]]) }
+    func progress(_ id: String, ratio: Double, attempt: Int = 0) {
+        apply([["type": "progress", "id": id, "ratio": ratio, "attempt": attempt]], persist: false)
+    }
+    func complete(_ id: String, jobID: String, attempt: Int = 0) {
+        apply([["type": "complete", "id": id, "job_id": jobID, "attempt": attempt]])
+    }
+    func fail(_ id: String, error: String, attempt: Int = 0) {
+        apply([["type": "fail", "id": id, "error": error, "attempt": attempt]])
+    }
+    func cancel(_ id: String, attempt: Int = 0) {
+        apply([["type": "cancel", "id": id, "attempt": attempt]])
+    }
+    func move(_ id: String, to position: Int) { apply([["type": "move", "id": id, "to": position]]) }
+    func pause(_ id: String, jobID: String? = nil) {
+        var event = ["type": "pause", "id": id]
+        event["job_id"] = jobID
+        apply([event])
+    }
+    func resume(_ id: String) { apply([["type": "resume", "id": id]]) }
     func remove(_ id: String) { apply([["type": "remove", "id": id]]) }
     func clearFinished() { apply([["type": "clear_finished"]]) }
     /// Call once at launch: a conversion that was running did not finish.

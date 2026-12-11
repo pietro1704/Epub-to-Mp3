@@ -123,7 +123,8 @@ final class ConvertViewModel {
         }
     }
 
-    func submit(player: AudioPlayer? = nil) async {
+    func submit(player: AudioPlayer? = nil, recoveryJobID: String? = nil,
+                canStart: () -> Bool = { true }) async {
         guard !isSubmitting else { return }
         guard let file = selectedFile else {
             session.reportValidationFailure(L10n.string("convert.error.pickFileFirst"))
@@ -136,6 +137,7 @@ final class ConvertViewModel {
                 await chapterOptionsTask?.value
                 guard !Task.isCancelled, selectedFile == file, !isSubmitting else { return }
             }
+            guard canStart() else { return }
             let chapterRange = try parseChapterSelection(chapters)
 #if os(iOS)
             let accessing = file.startAccessingSecurityScopedResource()
@@ -170,6 +172,11 @@ final class ConvertViewModel {
                 options = options.recovering(with: recoverySelection, language: recoveryLanguage)
                 self.recoverySelection = nil
                 self.recoveryLanguage = nil
+            }
+            if let recoveryJobID {
+                options.recoveryJobID = recoveryJobID
+                options.clearCache = false
+                options.forceReprocess = false
             }
             await session.run(file: file, start: chapterRange.start, end: chapterRange.end, options: options)
         } catch {

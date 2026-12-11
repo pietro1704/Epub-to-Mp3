@@ -307,6 +307,9 @@
 "convert.queue.waiting" = "Waiting";
 "convert.queue.running" = "Converting… %d%%";
 "convert.queue.failed" = "Conversion failed";
+"convert.queue.pause" = "Pause";
+"convert.queue.resume" = "Resume";
+"convert.queue.paused" = "Paused";
 "convert.queue.remove" = "Remove";
 "convert.cancelling" = "Cancelling conversion…";
 "convert.cancelled" = "Conversion cancelled";

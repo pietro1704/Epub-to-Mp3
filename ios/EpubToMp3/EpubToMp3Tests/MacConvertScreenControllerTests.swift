@@ -54,7 +54,7 @@ final class MacConvertScreenControllerTests: XCTestCase {
         XCTAssertEqual(queue.entry("waiting")?.state.rawValue, "paused")
         XCTAssertNil(queue.summary.next)
         try button("resume").performClick(nil)
-        XCTAssertNotEqual(queue.entry("waiting")?.state.rawValue, "paused")
+        XCTAssertEqual(queue.entry("waiting")?.state.rawValue, "queued")
     }
 
     func testFormStartsNearTheTopAndKeepsSubmitReachableInAShortWindow() throws {
