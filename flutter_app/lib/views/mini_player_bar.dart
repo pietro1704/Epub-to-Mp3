@@ -281,7 +281,7 @@ class MiniPlayerBar extends ConsumerWidget {
 
                 // Speed picker — compact label
                 PopupMenuButton<double>(
-                  onSelected: (v) => player.setSpeed(v),
+                  onSelected: (v) => pickPlaybackSpeed(ref, player, v),
                   tooltip: t?.playbackSpeed ?? 'Playback speed',
                   padding: EdgeInsets.zero,
                   itemBuilder: (_) => kPlaybackSpeeds

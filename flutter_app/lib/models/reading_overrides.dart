@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/conversion/converter_core_json.dart';
 import 'app_settings.dart';
 
 /// Reading preferences (appearance and speed) that apply to ONE book and win over
@@ -30,6 +31,39 @@ class ReadingOverrides {
   final double? margin;
   final ReaderTextAlignment? alignment;
   final double? audioRate;
+
+  /// The speed this book plays at: its own when set, else [general]. converter-core decides;
+  /// without the library (or with a fake) the same rule applies locally.
+  double playbackSpeed({required double general}) {
+    try {
+      final core = ConverterCoreJson.sharedIfAvailable;
+      if (core != null) {
+        final answer = core.playbackSpeedRead({
+          'position': {'playbackSpeed': ?audioRate},
+          'defaultSpeed': general,
+        });
+        return (answer['speed'] as num).toDouble();
+      }
+    } on UnimplementedError {
+      // A test double: fall through to the plain rule.
+    }
+    return audioRate ?? general;
+  }
+
+  /// These overrides with [speed] as the book's own speed, validated by converter-core.
+  ReadingOverrides withPlaybackSpeed(double speed) {
+    try {
+      final core = ConverterCoreJson.sharedIfAvailable;
+      if (core != null) {
+        final saved = core.playbackSpeedWrite({'position': toJson(), 'speed': speed});
+        final value = (saved['position'] as Map)['playbackSpeed'] as num;
+        return copyWith(audioRate: value.toDouble());
+      }
+    } on UnimplementedError {
+      // A test double: fall through to the plain rule.
+    }
+    return copyWith(audioRate: speed.clamp(0.5, 4.0).toDouble());
+  }
 
   bool get isEmpty =>
       theme == null &&
@@ -139,7 +173,7 @@ class BookScopedAppSettings extends MirrorAppSettings {
   @override
   ReaderTextAlignment get readerTextAlignment => overrides.alignment ?? super.readerTextAlignment;
   @override
-  double get audioRate => overrides.audioRate ?? super.audioRate;
+  double get audioRate => overrides.playbackSpeed(general: super.audioRate);
   @override
   bool get readerOverrideFontFamily => switch (overrides.fontFamily) {
     null => super.readerOverrideFontFamily,
