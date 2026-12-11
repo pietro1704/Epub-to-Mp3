@@ -297,7 +297,7 @@ final class LibraryStore: ObservableObject {
         // in code avoids coupling every UI test to a binary EPUB resource in
         // the app bundle, which previously made the entire suite silently
         // skip when that resource was not packaged.
-        books = [
+        var fixtures = [
             BookEntity(
                 id: "ui-test-book",
                 title: "UI Test Book",
@@ -308,6 +308,19 @@ final class LibraryStore: ObservableObject {
                 fileType: .epub
             )
         ]
+        #if DEBUG
+        if arguments.contains("-uiTestSecondBook") {
+            fixtures.append(BookEntity(
+                id: "ui-test-book-2", title: "UI Test Book Two", author: "UI Test Author",
+                bookmark: Data(), displayFilename: "ui-test-book-2.epub", addedAt: .distantPast, fileType: .epub
+            ))
+        }
+        // A kept-state relaunch must not lose what the fixture books already remember.
+        for index in fixtures.indices {
+            fixtures[index].playbackSpeed = books.first { $0.id == fixtures[index].id }?.playbackSpeed
+        }
+        #endif
+        books = fixtures
         loadError = nil
         hasLoadedSuccessfully = true
     }
