@@ -58,26 +58,39 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
         LocalFulltextCache.save(.init(jobId: fixture.id, bookTitle: nil, bookAuthor: nil, chapters: [chapter]),
                                 bookId: fixture.id)
         fixture.settings.readerAudioTrackingEnabled = true
+        fixture.settings.readerAutoScroll = true
         try await fixture.open()
         try narrate(fixture.player, bookID: fixture.id, textOffset: 0)
 
         let item = NSObject()
         let anchor = SpeechAudioAlignment.ChunkAnchor(version: 1, sourceOffset: preceding.unicodeScalars.count,
             sourceLength: sentence.unicodeScalars.count)
-        for itemSeconds in [0.25, 0.5] {
+        func sample(_ itemSeconds: Double) {
             fixture.player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: itemSeconds,
                 isOutputting: true, position: .init(chapterIndex: 1, seconds: itemSeconds, duration: 400,
                     sentenceID: nil, itemSeconds: itemSeconds, itemDuration: 3, alignment: .init(chunk: anchor)))
         }
+        sample(0.25)
+        sample(0.5)
 
         let view = try XCTUnwrap(fixture.textView())
         let layout = try XCTUnwrap(view.layoutManager as? ReaderPlaybackLayoutManager)
         let highlighted = try XCTUnwrap(layout.activeSentenceRange)
         XCTAssertEqual((view.text as NSString).substring(with: highlighted), sentence)
-        let followed = try await eventually("followed the highlighted passage", {
-            try fixture.offset() > 500 && fixture.player.readerPairing.isPaired
-        }, settle: fixture.settle)
-        XCTAssertTrue(followed, "Follow must bring the highlighted sentence on screen even when the chapter clock is near zero.")
+        var ancestor = view.superview
+        while ancestor != nil, !(ancestor is UIScrollView) { ancestor = ancestor?.superview }
+        let viewport = try XCTUnwrap(ancestor as? UIScrollView)
+        var itemSeconds = 0.5
+        let followed = await eventually("followed the highlighted passage", {
+            guard let visible = ReaderNarrationPairingPresentation.visibleCharacterRange(in: view, scrollView: viewport)
+            else { return false }
+            return fixture.player.readerPairing.isPaired && NSIntersectionRange(visible, highlighted) == highlighted
+        }, settle: {
+            itemSeconds += 0.02
+            sample(itemSeconds)
+            await fixture.settle()
+        })
+        XCTAssertTrue(followed, "The same sentence that is highlighted must be visible while it is being narrated.")
     }
 
     func testTextReaderTurnsThePageWithTheNarrationForwardAndBackward() async throws {
