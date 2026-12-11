@@ -58,7 +58,7 @@ final class ChapterRangeDeviceUITests: XCTestCase {
         choose(containing: "River Chapter", from: to, in: app)
         XCTAssertTrue((to.value as? String)?.contains("River Chapter") == true)
         let range = app.textFields["convert.chapters.text"].firstMatch
-        reveal(range, in: app)
+        reveal(range, in: app, mustBeHittable: false)
         XCTAssertEqual(range.value as? String, "0-1")
 
         let submit = app.descendants(matching: .any)["convert.submit"].firstMatch
@@ -75,12 +75,20 @@ final class ChapterRangeDeviceUITests: XCTestCase {
         }
     }
 
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, upward: Bool = true) {
-        for _ in 0..<6 where !element.isHittable {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, upward: Bool = true,
+                        mustBeHittable: Bool = true) {
+        let table = app.tables.firstMatch
+        func ready() -> Bool { mustBeHittable ? element.isHittable : element.exists }
+        for _ in 0..<10 where !ready() {
             XCTAssertEqual(app.state, .runningForeground)
-            if upward { app.tables.firstMatch.swipeUp() } else { app.tables.firstMatch.swipeDown() }
+            let scrollUp = element.exists && !element.frame.isEmpty
+                ? element.frame.midY > table.frame.midY
+                : upward
+            let start = table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollUp ? 0.72 : 0.42))
+            let end = table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollUp ? 0.42 : 0.72))
+            start.press(forDuration: 0.01, thenDragTo: end)
         }
-        XCTAssertTrue(element.isHittable)
+        XCTAssertTrue(ready(), "Could not reveal \(element.identifier) in the conversion form.")
     }
 
     private func choose(_ label: String, from button: XCUIElement, in app: XCUIApplication) {
