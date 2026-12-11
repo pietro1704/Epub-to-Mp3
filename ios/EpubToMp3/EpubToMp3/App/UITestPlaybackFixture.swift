@@ -28,7 +28,7 @@ enum UITestPlaybackFixture {
             progressRatio: 1, durationSeconds: 0.5, startedAt: nil, completedAt: nil,
             textOffset: testReaderLocation ? 3_600 : nil
         )
-        let fixtureBookID = library.books.first?.id ?? "ui-test-book"
+        let fixtureBookID = playingBookID(arguments: arguments, library: library)
         let snapshot = JobSnapshot(
             jobId: testReaderLocation ? "embedded-\(fixtureBookID)" : "ui-test-playback",
             state: "finished", bookTitle: "UI Test Book",
@@ -42,6 +42,14 @@ enum UITestPlaybackFixture {
         }
         PlaybackBindingStore.setCurrentlyPlaying(bookID: fixtureBookID, chapterIndex: chapterIndex, defaults: player.location.defaults)
         player.play(snapshot: snapshot, restoreAutoplay: !testReaderLocation)
+    }
+
+    /// `-uiTestPlaybackBookID <id>` picks which fixture book plays; default is the first.
+    private static func playingBookID(arguments: [String], library: LibraryStore) -> String {
+        if let flag = arguments.firstIndex(of: "-uiTestPlaybackBookID"), arguments.indices.contains(flag + 1) {
+            return arguments[flag + 1]
+        }
+        return library.books.first?.id ?? "ui-test-book"
     }
 
     /// Two locally generated tone chapters (70 s and 180 s) for the physical-device
