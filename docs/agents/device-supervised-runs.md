@@ -31,6 +31,7 @@ Map each new device failure to a row here so later runs apply the fix instead of
 | "Activation point invalid and no suggested hit points" on a SpringBoard element | `isHittable` on an element on another page records a failure on iOS 26 | Decide by the element's frame |
 | Every UI test fails at launch with `Bad CPU type in executable`, after xcodebuild warns `Using the first of multiple matching destinations` | The device offers `arm64e` and `arm64` destinations; `id=` alone picked `arm64e`, the products are `arm64` | Pass `-destination platform=iOS,arch=arm64,id=<device>` |
 | `!pla` (561015905, `AVAudioSession.cannotStartPlaying`) together with a crash from another app (for example `com.atebits.Tweetie2`) | Another app is in the foreground or interrupting the runner's audio session | Have the device owner close the other app, then repeat only the affected XCUITests |
+| `!pla` (561015905) from `AVAudioSession.setActive` in the XCUITest runner before `XCUIApplication.launch()` | The background test runner cannot start its own playback session | Trigger the simulated interruption in the foreground app's isolated test fixture and assert its transport transitions |
 | Runner fails to initialize with `com.apple.sharing.authentication` error 12 | iPhone Mirroring is open on the Mac, so the phone refuses the automation session | Close iPhone Mirroring and rerun; report it at once instead of waiting |
 
 ## Waiting for the phone

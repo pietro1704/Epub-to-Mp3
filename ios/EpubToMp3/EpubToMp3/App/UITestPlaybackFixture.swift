@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS) && DEBUG
+import AVFoundation
+#endif
 
 #if os(iOS)
 @MainActor
@@ -75,7 +78,32 @@ enum UITestPlaybackFixture {
         PlaybackRelaunchRestoration.restore(bookID: book.id, player: player, owner: owner,
             isListeningActive: { false }, autoStart: .init(enabled: settings.resumePlaybackOnOpenStored),
             loadSnapshot: { snapshot }, onRestored: onRestored)
+        if ProcessInfo.processInfo.arguments.contains("-uiTestInterruptAutoResume") {
+            simulateInterruptionAfterAutoResume(player)
+        }
         return true
+    }
+    private static func simulateInterruptionAfterAutoResume(_ player: AudioPlayer) {
+        Task { @MainActor [weak player] in
+            for _ in 0..<200 {
+                guard let player else { return }
+                if player.isPlaying {
+                    try? await Task.sleep(nanoseconds: 8_000_000_000)
+                    guard player.isPlaying else { return }
+                    let session = AVAudioSession.sharedInstance()
+                    NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: session,
+                        userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+                    try? await Task.sleep(nanoseconds: 6_000_000_000)
+                    NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: session,
+                        userInfo: [
+                            AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
+                            AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue
+                        ])
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
     }
     #endif
 
