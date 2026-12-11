@@ -319,10 +319,9 @@ final class LibraryStore: ObservableObject {
         }
         // A kept-state relaunch must not lose what the fixture books already remember.
         // Fixture launches skip loading the saved index, so read it directly.
-        var saved: [BookEntity] = []
-        if case .success(let (decoded, _)) = LibraryIndexCodec.decode(data: defaults.data(forKey: defaultsKey)) {
-            saved = decoded
-        }
+        // The index codec drops entries without a bookmark, which is every fixture book.
+        let saved = defaults.data(forKey: defaultsKey)
+            .flatMap { try? JSONDecoder().decode([BookEntity].self, from: $0) } ?? []
         for index in fixtures.indices {
             fixtures[index].playbackSpeed = saved.first { $0.id == fixtures[index].id }?.playbackSpeed
         }
