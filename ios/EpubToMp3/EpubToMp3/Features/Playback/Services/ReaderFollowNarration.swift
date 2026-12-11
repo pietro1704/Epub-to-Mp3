@@ -31,14 +31,20 @@ struct ReaderFollowNarration: Equatable {
 
     /// Whether the reader must move to the spoken passage now. `paired` is the pairing state the reader
     /// publishes; `isNarrating` is true while the narration of this reader's book is playing.
-    mutating func shouldFollow(paired: Bool, isNarrating: Bool, spokenPage: Int? = nil) -> Bool {
+    mutating func shouldFollow(paired: Bool, isNarrating: Bool, spokenPage: Int? = nil,
+                               pages: (shown: Int, narrated: Int)? = nil) -> Bool {
         if paired {
             shownPage = spokenPage
-            return false
+        } else if let spokenPage, spokenPage == shownPage {
+            // The narration stayed on the old page during a manual page transition.
+            isSuspended = true
         }
-        // The narration is still on the page that was on screen, so it is the reader that moved.
-        if let spokenPage, spokenPage == shownPage { isSuspended = true }
-        return isNarrating && !isSuspended
+        // A continuous viewport can contain several pages. Map its containment result
+        // onto equivalent page identities when it cannot name a single page.
+        let shown = pages.flatMap { Int32(exactly: $0.shown) } ?? 0
+        let narrated = paired ? shown : (pages.flatMap { Int32(exactly: $0.narrated) } ?? 1)
+        let target = ConverterFFIAdapter.shared.followTargetPage?(isSuspended, shown, narrated, isNarrating)
+        return (target ?? -1) >= 0
     }
 
     /// EPUB/TXT: which way the reader must move to reach the spoken character, nil when it is on the page

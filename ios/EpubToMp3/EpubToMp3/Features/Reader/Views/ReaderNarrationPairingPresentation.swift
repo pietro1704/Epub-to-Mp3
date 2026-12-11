@@ -84,21 +84,28 @@ final class ReaderNarrationPairingPresentation {
         // A PDF has its own follower and pairing (ReaderPDFPresentation). The text follower sees an empty text view:
         // publishing here would report "not paired" and its reveal would undo a manual page turn.
         guard composition.contentSurface.kind != .pdf else { return }
-        let paired = computePaired()
+        let location = ReaderPlaybackLocation(player: player)
+        let paired = computePaired(location: location)
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
-        follower.evaluate(paired: paired)
+        let pages: (Int, Int)?
+        if !paired, let shown = currentPageNumber(), let location, let narrated = pageNumber(of: location) {
+            pages = (shown, narrated)
+        } else {
+            pages = nil
+        }
+        follower.evaluate(paired: paired, pages: pages)
     }
 
-    private func computePaired() -> Bool {
+    private func computePaired(location: ReaderPlaybackLocation?) -> Bool {
         guard player.isPlaybackForReaderBook(document.book.id),
               let chapter = currentChapter,
-              let location = ReaderPlaybackLocation(player: player) else { return false }
+              let location else { return false }
         if location.chapterIndex != chapter.zeroBasedEpubIndex, let neighbour = neighbourPairing(for: location) {
             return neighbour
         }
         let textView = composition.textView
         let offset = location.chapterIndex == chapter.zeroBasedEpubIndex
-            ? location.characterOffset(chapterText: chapter.text, renderedText: textView.text) : nil
+            ? location.characterOffset(chapter: chapter, renderedText: textView.text) : nil
         return ReaderNarrationPairing.isPaired(
             spokenChapter: location.chapterIndex, spokenOffset: offset,
             readerChapter: chapter.zeroBasedEpubIndex, visible: Self.visibleCharacterRange(in: textView, scrollView: composition.scrollView))
@@ -109,8 +116,8 @@ final class ReaderNarrationPairingPresentation {
         guard let chapters = document.fulltext?.chapters,
               let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex }),
               let visibility = neighbourVisibility else { return nil }
-        let chapterText = chapters[index].text
-        return visibility(index) { location.characterOffset(chapterText: chapterText, renderedText: $0) }
+        let chapter = chapters[index]
+        return visibility(index) { location.characterOffset(chapter: chapter, renderedText: $0) }
     }
 
     private func currentPageNumber() -> Int? {
@@ -124,7 +131,7 @@ final class ReaderNarrationPairingPresentation {
         guard composition.textViewport.numbersPages, let chapter = currentChapter,
               location.chapterIndex == chapter.zeroBasedEpubIndex else { return nil }
         let textView = composition.textView
-        let offset = location.characterOffset(chapterText: chapter.text, renderedText: textView.text)
+        let offset = location.characterOffset(chapter: chapter, renderedText: textView.text)
         return composition.textViewport.pageNumber(containingCharacterAt: offset)
     }
 

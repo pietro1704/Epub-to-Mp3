@@ -135,7 +135,7 @@ final class ReaderReadingPosition {
             restoreReadingAnchor(.init(offsetFraction: 0,
                                        characterOffset: heading.location(in: composition.textView.text)))
         case let .playback(location):
-            let offset = location.characterOffset(chapterText: chapter.text, renderedText: composition.textView.text)
+            let offset = location.characterOffset(chapter: chapter, renderedText: composition.textView.text)
             restoreReadingAnchor(.init(offsetFraction: 0, characterOffset: offset))
         }
         send(.updatePageIndicator)

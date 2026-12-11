@@ -48,6 +48,28 @@ struct ReaderPlaybackLocation {
                                     renderedCount: (renderedText as NSString).length)
     }
 
+    /// The EPUB highlight already uses Rust's narration projection, which excludes unspoken HTML
+    /// metadata. Audio anchors are on that same scalar axis. Rendered offsets remain UIKit UTF-16.
+    func characterOffset(chapter: EbookFulltext.Chapter, renderedText: String) -> Int {
+        guard audio?.alignment != nil, let html = chapter.html else {
+            return characterOffset(chapterText: chapter.text, renderedText: renderedText)
+        }
+        let source = Self.narrationSource(chapter: chapter, html: html)
+        return characterOffset(chapterText: source, renderedText: renderedText)
+    }
+
+    /// Pairing, page lookup and reveal can all ask about the same chapter on one playback tick.
+    private static var lastNarrationSource: (index: Int, text: String, html: String, source: String)?
+
+    private static func narrationSource(chapter: EbookFulltext.Chapter, html: String) -> String {
+        if let cached = lastNarrationSource, cached.index == chapter.index, cached.text == chapter.text,
+           cached.html == html { return cached.source }
+        let source = SyncEngine.timing(chapterIndex: chapter.index, text: chapter.text, narrationHTML: html)?
+            .sourceText ?? chapter.text
+        lastNarrationSource = (chapter.index, chapter.text, html, source)
+        return source
+    }
+
     /// The narrated character as the audio itself reports it (a measured word, the narrated chunk's anchor or
     /// the system voice's word); nil when only the chapter clock could estimate it.
     func confirmedCharacterOffset(chapterText: String, renderedText: String) -> Int? {

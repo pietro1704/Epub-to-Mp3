@@ -49,8 +49,8 @@ final class ReaderNarrationFollower {
 
     /// Call with the freshly computed pairing; moves the reader when the narration left the visible page.
     /// A reader that knows the narrated page passes it, so its own movement is told apart from the narration's.
-    func evaluate(paired: Bool, spokenPage: Int? = nil) {
-        guard rules.shouldFollow(paired: paired, isNarrating: isNarrating(), spokenPage: spokenPage) else { return }
+    func evaluate(paired: Bool, spokenPage: Int? = nil, pages: (shown: Int, narrated: Int)? = nil) {
+        guard rules.shouldFollow(paired: paired, isNarrating: isNarrating(), spokenPage: spokenPage, pages: pages) else { return }
         isRevealing = true
         defer { isRevealing = false }
         follow()
