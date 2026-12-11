@@ -59,7 +59,7 @@ final class ChapterRangeDeviceUITests: XCTestCase {
         XCTAssertTrue((to.value as? String)?.contains("River Chapter") == true)
         let range = app.textFields["convert.chapters.text"].firstMatch
         reveal(range, in: app, mustBeHittable: false)
-        XCTAssertEqual(range.value as? String, "0-1")
+        XCTAssertEqual(range.value as? String, "1-2")
 
         let submit = app.descendants(matching: .any)["convert.submit"].firstMatch
         reveal(submit, in: app)
