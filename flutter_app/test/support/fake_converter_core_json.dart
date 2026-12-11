@@ -138,6 +138,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       throw UnimplementedError('Only the real library applies download events');
 
   @override
+  Map<String, dynamic> conversionChapterProgress(Map<String, dynamic> request) =>
+      throw UnimplementedError('Only the real library folds chapter progress');
+
+  @override
   Map<String, dynamic> conversionQueue(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library applies queue events');
 

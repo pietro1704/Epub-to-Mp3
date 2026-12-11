@@ -18,6 +18,13 @@ fn run(operation: &str, input: &Value) -> Value {
             }
             json!({"chapters": board.chapters, "summary": board.summary()})
         }
+        "conversionChapterProgress" => {
+            let output = converter_core::conversion_chapter_progress::conversion_chapter_progress_json(
+                &input.to_string(),
+            )
+            .unwrap();
+            serde_json::from_str(&output).unwrap()
+        }
         "conversionQueue" => {
             let output =
                 converter_core::conversion_queue::conversion_queue_json(&input.to_string())
