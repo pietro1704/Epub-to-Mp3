@@ -25,7 +25,7 @@ enum SettingsDefaultsSource {
         guard arguments.contains(launchArgument), let suite = UserDefaults(suiteName: suiteName) else {
             return standard
         }
-        suite.removePersistentDomain(forName: suiteName)
+        if !AppIsolation.keepsState { suite.removePersistentDomain(forName: suiteName) }
         return suite
     }
 }
