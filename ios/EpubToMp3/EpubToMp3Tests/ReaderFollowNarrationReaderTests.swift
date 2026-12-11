@@ -44,6 +44,57 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
 
     // MARK: EPUB / TXT
 
+    func testFollowingUsesTheSameEPUBSourceAsTheDuginHighlight() async throws {
+        let fixture = try PositionFixture(hasAudio: true)
+        defer { fixture.cleanUp() }
+        let sentence = "Que respondeu o Prof. Dugin ao aviso?"
+        let paragraphs = (1...45).map { "Parágrafo \($0): as luzes iluminavam todo o vale naquela noite." }
+        let body = [sentence] + paragraphs
+        let preceding = body.joined(separator: " ") + " "
+        let metadata = "Unspoken metadata 👋🏽 " + String(repeating: "catalog entry ", count: 230)
+        let html = "<html><head><title>\(metadata)</title></head><body>"
+            + body.map { "<p>\($0)</p>" }.joined() + "<p>\(sentence)</p></body></html>"
+        let text = metadata + "\n" + body.joined(separator: "\n\n") + "\n\n" + sentence
+        let chapter = EbookFulltext.Chapter(index: 1, name: "Fixture", text: text,
+            html: html, css: nil, charCount: nil, segments: nil)
+        LocalFulltextCache.save(.init(jobId: fixture.id, bookTitle: nil, bookAuthor: nil, chapters: [chapter]),
+                                bookId: fixture.id)
+        fixture.settings.readerAudioTrackingEnabled = true
+        fixture.settings.readerAutoScroll = true
+        try await fixture.open()
+        try narrate(fixture.player, bookID: fixture.id, textOffset: 0)
+
+        let item = NSObject()
+        let anchor = SpeechAudioAlignment.ChunkAnchor(version: 1, sourceOffset: preceding.unicodeScalars.count,
+            sourceLength: sentence.unicodeScalars.count)
+        func sample(_ itemSeconds: Double) {
+            fixture.player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: itemSeconds,
+                isOutputting: true, position: .init(chapterIndex: 1, seconds: itemSeconds, duration: 400,
+                    sentenceID: nil, itemSeconds: itemSeconds, itemDuration: 3, alignment: .init(chunk: anchor)))
+        }
+        sample(0.25)
+        sample(0.5)
+
+        let view = try XCTUnwrap(fixture.textView())
+        let layout = try XCTUnwrap(view.layoutManager as? ReaderPlaybackLayoutManager)
+        let highlighted = try XCTUnwrap(layout.activeSentenceRange)
+        XCTAssertEqual(highlighted, (view.text as NSString).range(of: sentence, options: .backwards))
+        var ancestor = view.superview
+        while ancestor != nil, !(ancestor is UIScrollView) { ancestor = ancestor?.superview }
+        let viewport = try XCTUnwrap(ancestor as? UIScrollView)
+        var itemSeconds = 0.5
+        let followed = await eventually("followed the highlighted passage", {
+            guard let visible = ReaderNarrationPairingPresentation.visibleCharacterRange(in: view, scrollView: viewport)
+            else { return false }
+            return fixture.player.readerPairing.isPaired && NSIntersectionRange(visible, highlighted) == highlighted
+        }, settle: {
+            itemSeconds += 0.02
+            sample(itemSeconds)
+            await fixture.settle()
+        })
+        XCTAssertTrue(followed, "The same sentence that is highlighted must be visible while it is being narrated.")
+    }
+
     func testTextReaderTurnsThePageWithTheNarrationForwardAndBackward() async throws {
         let fixture = try PositionFixture(hasAudio: true)
         defer { fixture.cleanUp() }
