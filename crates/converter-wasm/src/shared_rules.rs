@@ -17,6 +17,13 @@ pub fn pdf_reading_map_json_v1(request_json: &str) -> Result<String, JsValue> {
     converter_core::pdf_reading_map_json(request_json).map_err(js_error)
 }
 
+/// `{status,chapters:[{index,title}],events:[{kind,index,audioPath?}]}` in, live chapter progress out.
+#[wasm_bindgen]
+pub fn conversion_chapter_progress_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::conversion_chapter_progress::conversion_chapter_progress_json(request_json)
+        .map_err(js_error)
+}
+
 /// `{events:[..]}` in, `{chapters,summary}` out.
 #[wasm_bindgen]
 pub fn chapter_downloads_json_v1(request_json: &str) -> Result<String, JsValue> {

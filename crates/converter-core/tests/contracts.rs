@@ -128,3 +128,20 @@ fn every_contract_case_matches() {
     }
     assert!(cases > 0);
 }
+
+#[test]
+fn conversion_chapter_progress_lists_playable_chapters_of_a_running_job() {
+    let request = serde_json::json!({"status": "running",
+        "chapters": [{"index": 0, "title": "One"}, {"index": 1, "title": "Two"}],
+        "events": [{"kind": "completed", "index": 0, "audioPath": "/a.mp3"}]});
+    let answer: serde_json::Value = serde_json::from_str(
+        &converter_core::conversion_chapter_progress::conversion_chapter_progress_json(
+            &request.to_string(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(answer["chapters"][0]["playable"], true);
+    assert_eq!(answer["ready"], 1);
+    assert_eq!(answer["converting"], true);
+}
