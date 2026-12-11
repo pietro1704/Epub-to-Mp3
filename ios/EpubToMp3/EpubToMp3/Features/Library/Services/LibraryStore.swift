@@ -279,6 +279,8 @@ final class LibraryStore: ObservableObject {
               books[index].playbackSpeed != speed else { return }
         books[index].playbackSpeed = speed
         persist()
+        // A speed chosen just before the app is killed must still be on disk.
+        Task { try? await flushPersistence() }
     }
 
     func update(_ book: BookEntity) {
