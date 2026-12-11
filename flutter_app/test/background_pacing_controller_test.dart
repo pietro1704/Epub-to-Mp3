@@ -55,6 +55,21 @@ void main() {
     controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
   });
 
+  test('Android does not apply the iOS 50%-of-one-core background CPU cap that starves locked-screen streaming', () {
+    expect(
+      BackgroundPacingController.defaultBackgroundPercentFor(TargetPlatform.android),
+      0,
+    );
+    expect(
+      BackgroundPacingController.defaultBackgroundPercentFor(TargetPlatform.linux),
+      0,
+    );
+    expect(
+      BackgroundPacingController.defaultBackgroundPercentFor(TargetPlatform.iOS),
+      50,
+    );
+  });
+
   group('desktop library', () {
     final path = Platform.environment['TTS_TEST_FFI_LIBRARY'];
     final available = path != null && File(path).existsSync();

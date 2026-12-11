@@ -7,7 +7,9 @@ import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'support/fake_audio_player_service.dart';
 import 'support/fake_converter_core_json.dart';
 
+import 'package:flutter_app/services/playback/audio_player_interface.dart';
 import 'package:flutter_app/services/playback/background_audio_handler.dart';
+import 'package:flutter_app/services/playback/playback_snapshot.dart';
 
 void main() {
   group('BackgroundAudioMetadataMapper', () {
@@ -228,5 +230,115 @@ void main() {
         // A head unit that only knows track commands still gets the seconds behaviour above.
       });
     });
+
+    group('Android background foreground-service keep-alive', () {
+      test(
+        'keeps playing=true across buffering, loading and chapter-end gaps so AudioService never drops foreground or wake lock',
+        () async {
+          final bufferingPlayer = _BufferingFakePlayer();
+          final bufferingHandler = BackgroundAudioHandler(bufferingPlayer);
+          addTearDown(bufferingHandler.dispose);
+
+          bufferingPlayer.emit(PlaybackPhase.playing, wantsToPlay: true);
+          expect(bufferingHandler.playbackState.value.playing, isTrue);
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.ready,
+          );
+
+          // Live chunk underrun: ExoPlayer enters buffering while playWhenReady is still true.
+          bufferingPlayer.emit(PlaybackPhase.buffering, wantsToPlay: true);
+          expect(
+            bufferingHandler.playbackState.value.playing,
+            isTrue,
+            reason: 'dropping playing to false triggers stopForeground + releaseWakeLock in AudioService',
+          );
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.buffering,
+          );
+
+          // Chapter boundary while next chapter is still synthesizing.
+          bufferingPlayer.emit(PlaybackPhase.completed, wantsToPlay: true);
+          expect(bufferingHandler.playbackState.value.playing, isTrue);
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.buffering,
+          );
+
+          // Transient idle during a live source reload must not stop AudioService.
+          bufferingPlayer.emit(PlaybackPhase.idle, wantsToPlay: true);
+          expect(bufferingHandler.playbackState.value.playing, isTrue);
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.loading,
+          );
+
+          // Genuine pause drops playing=false so the notification can detach and be dismissed.
+          bufferingPlayer.emit(PlaybackPhase.paused, wantsToPlay: false);
+          expect(bufferingHandler.playbackState.value.playing, isFalse);
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.ready,
+          );
+
+          // True end of book (no pending chapters) drops playing=false.
+          bufferingPlayer.emit(PlaybackPhase.completed, wantsToPlay: false);
+          expect(bufferingHandler.playbackState.value.playing, isFalse);
+          expect(
+            bufferingHandler.playbackState.value.processingState,
+            AudioProcessingState.completed,
+          );
+        },
+      );
+
+      test(
+        'initial playback preparation promotes AudioService to foreground before the first chunk arrives',
+        () async {
+          final coordinator = PlaybackCoordinator(player);
+          addTearDown(coordinator.dispose);
+
+          expect(handler.playbackState.value.playing, isFalse);
+          coordinator.beginInitialAudioRequest();
+          expect(
+            handler.playbackState.value.playing,
+            isTrue,
+            reason: 'foreground service must start while the app is still in front, before locking the screen',
+          );
+          expect(
+            handler.playbackState.value.processingState,
+            AudioProcessingState.loading,
+          );
+
+          coordinator.finishInitialAudioRequest();
+          expect(handler.playbackState.value.playing, isFalse);
+        },
+      );
+    });
   });
+}
+
+class _BufferingFakePlayer extends FakeAudioPlayerService {
+  PlaybackPhase _phase = PlaybackPhase.idle;
+  bool _wants = false;
+
+  @override
+  PlaybackPhase get phase => _phase;
+
+  @override
+  bool get isPlaying => _phase == PlaybackPhase.playing;
+
+  @override
+  bool get isLoading =>
+      _phase == PlaybackPhase.loading || _phase == PlaybackPhase.buffering;
+
+  @override
+  bool get wantsToPlay => _wants;
+
+  void emit(PlaybackPhase nextPhase, {required bool wantsToPlay}) {
+    _phase = nextPhase;
+    _wants = wantsToPlay;
+    // Trigger stateChanges through a position tick.
+    tick(Duration(milliseconds: (positionSeconds * 1000).round()));
+  }
 }
