@@ -27,7 +27,7 @@ void main() {
             'window': {'first': 1, 'last': 3},
           }).planWindow(
             chapterCount: 6,
-            position: const ScrollPosition(chapter: 2, offset: 10),
+            position: const ReaderScrollPosition(chapter: 2, offset: 10),
             heights: const [null, 900, 1000, null, null, null],
             estimate: 1500,
             viewport: 600,
@@ -50,13 +50,13 @@ void main() {
           estimate: 1500,
           windowOffset: 150,
         );
-    expect(resolved, const ScrollPosition(chapter: 1, offset: 50));
+    expect(resolved, const ReaderScrollPosition(chapter: 1, offset: 50));
     expect(sent.single['op'], 'resolve');
     final offset = await planner({'windowOffset': 150.0}).windowOffset(
       window: const ScrollWindow(first: 0, last: 2),
       heights: const [100, 200, 300],
       estimate: 1500,
-      position: const ScrollPosition(chapter: 1, offset: 50),
+      position: const ReaderScrollPosition(chapter: 1, offset: 50),
     );
     expect(offset, 150);
   });
@@ -69,7 +69,7 @@ void main() {
       estimate: 1500,
       viewport: 600,
       windowOffset: 0,
-      playing: const ScrollPosition(chapter: 1, offset: 10),
+      playing: const ReaderScrollPosition(chapter: 1, offset: 10),
       userScrolledRecently: true,
     );
     expect(hold, isA<FollowHold>());
@@ -87,12 +87,12 @@ void main() {
           estimate: 1500,
           viewport: 600,
           windowOffset: 0,
-          playing: const ScrollPosition(chapter: 2, offset: 5),
+          playing: const ReaderScrollPosition(chapter: 2, offset: 5),
           userScrolledRecently: false,
         );
     expect(move, isA<FollowScrollTo>());
     expect((move as FollowScrollTo).windowOffset, 40);
-    expect(move.position, const ScrollPosition(chapter: 2, offset: 5));
+    expect(move.position, const ReaderScrollPosition(chapter: 2, offset: 5));
   });
 
   test(
@@ -102,7 +102,7 @@ void main() {
       expect(
         await none.planWindow(
           chapterCount: 2,
-          position: const ScrollPosition(chapter: 0, offset: 0),
+          position: const ReaderScrollPosition(chapter: 0, offset: 0),
           heights: const [null, null],
           estimate: 1500,
           viewport: 600,
@@ -123,7 +123,7 @@ void main() {
       addTearDown(() => ConverterCoreJson.shared = null);
       final window = await ReaderScrollPlanner.instance.planWindow(
         chapterCount: 6,
-        position: const ScrollPosition(chapter: 2, offset: 10),
+        position: const ReaderScrollPosition(chapter: 2, offset: 10),
         heights: const [null, 900, 1000, null, null, null],
         estimate: 1500,
         viewport: 600,
