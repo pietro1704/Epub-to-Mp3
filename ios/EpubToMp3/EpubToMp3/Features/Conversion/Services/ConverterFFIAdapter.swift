@@ -48,6 +48,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var followTargetPage: (@convention(c) (Bool, Int32, Int32, Bool) -> Int32)?
     var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterRange: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var conversionChapterProgress: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var auditionVoice: ConverterVoiceAudition?
@@ -143,6 +144,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         pdfReadingMap = symbol("converter_pdf_reading_map_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         chapterRange = symbol("converter_chapter_range_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        conversionChapterProgress = symbol("converter_conversion_chapter_progress_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         chapterDownloads = symbol("converter_chapter_downloads_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)

@@ -208,6 +208,34 @@ extension ConvertScreenController {
         return cell
     }
 
+    var runChapters: [ConversionChapterProgress.Chapter] {
+        viewModel.session.chapterProgress?.chapters ?? []
+    }
+
+    func runChapterCell(for indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        guard runChapters.indices.contains(indexPath.row) else { return cell }
+        let chapter = runChapters[indexPath.row]
+        var content = cell.defaultContentConfiguration()
+        content.text = chapter.title
+        content.secondaryText = chapter.stateLabel
+        content.image = UIImage(systemName: chapter.playable ? "play.circle.fill" : "circle.dashed")
+        content.textProperties.color = chapter.playable ? .label : .secondaryLabel
+        cell.contentConfiguration = content
+        cell.selectionStyle = chapter.playable ? .default : .none
+        cell.accessibilityTraits = chapter.playable ? .button : .staticText
+        cell.accessibilityIdentifier = "convert.chapter.\(chapter.index)"
+        return cell
+    }
+
+    /// Plays a finished chapter; the conversion keeps running.
+    func playRunChapter(at row: Int) {
+        guard runChapters.indices.contains(row),
+              let playback = viewModel.session.playback(startingAt: runChapters[row].index) else { return }
+        player.play(snapshot: playback.snapshot, startingAt: playback.position, restoreAutoplay: false)
+        player.resume()
+    }
+
     enum ResultRow {
         case completed, open, addToLibrary, export, delivery, error
     }

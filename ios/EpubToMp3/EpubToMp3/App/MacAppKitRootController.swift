@@ -230,6 +230,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             case .convert:
                 let converter = MacConvertScreenController(settings: settings, library: library)
                 converter.onShowJobs = { [weak self] in self?.show(.jobs) }
+                converter.player = player
                 converter.onPlayResult = { [weak self] in self?.player.play(snapshot: $0) }
                 controller = converter
             case .jobs: controller = MacJobsListViewController()
