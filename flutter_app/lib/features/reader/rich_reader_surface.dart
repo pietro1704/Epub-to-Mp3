@@ -63,6 +63,8 @@ this.onSetLanguage,
     this.followNarration = false,
     this.pairRequest = 0,
     this.onPairedChanged,
+    this.embedded = false,
+    this.onContentHeight,
   });
   final FulltextChapter chapter;
   final int initialSourceOffset;
@@ -100,6 +102,11 @@ this.onSetLanguage,
 
   /// Whether the page shows the spoken sentence (null: nothing is narrated).
   final ValueChanged<bool?>? onPairedChanged;
+
+  /// Continuous scroll across chapters: no scroll view of its own. The surface takes the
+  /// height of its text, the parent scrolls, and the height is reported.
+  final bool embedded;
+  final ValueChanged<double>? onContentHeight;
 
   @override
   State<RichReaderSurface> createState() => _RichReaderSurfaceState();
@@ -256,6 +263,12 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
           widget.chapter.text,
         ),
       );
+      if (widget.embedded) {
+        final box = _pageKey.currentContext?.findRenderObject();
+        if (box is RenderBox && box.hasSize) {
+          widget.onContentHeight?.call(box.size.height);
+        }
+      }
       final settling = _settlingRestore;
       final restore =
           _restoreSource ??
@@ -320,8 +333,9 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       // Whole device pixels: a half-pixel viewport edge lets the top of the next line
       // leak under the guard as a faint sliver.
       final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-      _height =
-          ((constraints.maxHeight -
+      _height = widget.embedded
+          ? 0
+          : ((constraints.maxHeight -
                       (widget.settings.readerShowPageNumbers && _paginated
                           ? 28
                           : 0)) *
@@ -406,7 +420,7 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
           child: Column(
             children: [
               SizedBox(
-                height: _height,
+                height: widget.embedded ? null : _height,
                 // A raw pointer tap: the SelectionArea below wins the tap gesture
                 // arena, so a GestureDetector tap never fired on touch (A8 2026-11-25).
                 child: Listener(
@@ -470,12 +484,8 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                           }
                           return false;
                         },
-                        child: SingleChildScrollView(
-                          key: const ValueKey('rich-reader-viewport'),
-                          controller: _scroll,
-                          physics: guarded
-                              ? const NeverScrollableScrollPhysics()
-                              : null,
+                        child: _viewport(
+                          guarded: guarded,
                           child: Column(
                             children: [
                               NotificationListener<
@@ -569,6 +579,16 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       );
     },
   );
+
+  Widget _viewport({required bool guarded, required Widget child}) =>
+      widget.embedded
+      ? child
+      : SingleChildScrollView(
+          key: const ValueKey('rich-reader-viewport'),
+          controller: _scroll,
+          physics: guarded ? const NeverScrollableScrollPhysics() : null,
+          child: child,
+        );
 
   @override
   void dispose() {
