@@ -104,7 +104,7 @@ jobs:
             echo '::error::Hosted Android inference requires readable/writable /dev/kvm.'
             exit 1
           fi
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.11.3
           cache: false
@@ -364,7 +364,7 @@ jobs:
           test -d "$DEVELOPER_DIR"
           xcodebuild -version | tee "$RUNNER_TEMP/faber-xcode-version.txt"
           grep -Fx 'Xcode 16.4' "$RUNNER_TEMP/faber-xcode-version.txt"
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.11.3
           cache: false
