@@ -98,7 +98,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             guard self?.player.location.readingBookID == bookID else { return [:] }
             return (self?.detailController as? MacReaderViewController)?.pdfChapterEstimates ?? [:]
         }
-        playbackRateSync = PlaybackRateSync(settings: settings, player: player)
+        playbackRateSync = PlaybackRateSync(settings: settings, player: player, library: library)
         player.restartReaderListening = { [weak self] chapter, ratio in
             guard let self, let bookID = self.player.location.readingBookID,
                   let book = self.library.books.first(where: { $0.id == bookID }),

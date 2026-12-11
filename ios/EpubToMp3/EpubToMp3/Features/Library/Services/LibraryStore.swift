@@ -270,10 +270,22 @@ final class LibraryStore: ObservableObject {
         persist()
     }
 
+    func playbackSpeed(of bookID: String) -> Float? {
+        books.first(where: { $0.id == bookID })?.playbackSpeed
+    }
+
+    func setPlaybackSpeed(_ speed: Float?, of bookID: String) {
+        guard let index = books.firstIndex(where: { $0.id == bookID }),
+              books[index].playbackSpeed != speed else { return }
+        books[index].playbackSpeed = speed
+        persist()
+    }
+
     func update(_ book: BookEntity) {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
         var updated = book
         updated.lastPlayedAt = books[i].lastPlayedAt
+        updated.playbackSpeed = books[i].playbackSpeed
         books[i] = updated
         persist()
     }
