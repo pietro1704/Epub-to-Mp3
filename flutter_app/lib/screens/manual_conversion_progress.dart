@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/conversion/ready_chapters.dart';
 import '../services/conversion/running_progress_log.dart';
 
 import '../l10n/app_localizations.dart';
@@ -13,7 +14,13 @@ class ManualConversionProgress extends StatelessWidget {
     required this.error,
     required this.onRetry,
     this.log,
+    this.readyChapters = const [],
+    this.onPlayChapter,
   });
+
+  /// Chapters converter-core reports playable while the conversion keeps running.
+  final List<ReadyChapter> readyChapters;
+  final void Function(String audioPath)? onPlayChapter;
 
   /// The running job's `conversion.log`.
   final String? log;
@@ -39,6 +46,20 @@ class ManualConversionProgress extends StatelessWidget {
               progress.completed < progress.total)
             Text(t.manualCurrentChapter(progress.chapterIndex! + 1)),
         ],
+        if (submitting && onPlayChapter != null)
+          for (final chapter in readyChapters)
+            if (chapter.audioPath != null)
+              ListTile(
+                key: Key('ready-chapter-${chapter.index}'),
+                dense: true,
+                title: Text(chapter.title),
+                trailing: IconButton(
+                  key: Key('play-chapter-${chapter.index}'),
+                  tooltip: t.manualPlayChapter(chapter.index + 1),
+                  icon: const Icon(Icons.play_arrow),
+                  onPressed: () => onPlayChapter!(chapter.audioPath!),
+                ),
+              ),
         if (jobId != null) ...[
           const SizedBox(height: 12),
           Text(jobId!, key: const Key('conversion-job-id')),

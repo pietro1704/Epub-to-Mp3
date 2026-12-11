@@ -96,6 +96,7 @@ pub(super) unsafe fn convert_job_json(
         no_parallel: chapter_start >= 0 || control.is_some(),
     };
     let progress_log = output_dir.join("conversion.log");
+    let chapter_log = progress_log.clone();
     let progress_log_file = std::sync::Mutex::new(None::<std::fs::File>);
     let system_voice_used = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let used_system = Arc::clone(&system_voice_used);
@@ -136,6 +137,15 @@ pub(super) unsafe fn convert_job_json(
         }
     }))
     .with_chapter_completed(Arc::new(move |event| {
+        // Log readers (Android and desktop Flutter) learn which chapters are playable from this line.
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&chapter_log)
+        {
+            let _ = file.write_all(chapter_completed_log_line(&event).as_bytes());
+        }
         let Some(callback) = callback else { return };
         let Ok(json) = serde_json::to_string(&event) else {
             return;
@@ -316,6 +326,42 @@ pub(super) fn embedded_chapter_parallelism_cap() -> usize {
         2
     } else {
         1
+    }
+}
+
+/// One `conversion.log` line per finished chapter: `[Rust] chapter-completed {json}` with the
+/// `ChapterCompletionEvent` (`chapterIndex`, `audioPath`, `chapterTitle`, ...).
+pub(super) fn chapter_completed_log_line(
+    event: &converter_core::worker::ChapterCompletionEvent,
+) -> String {
+    format!(
+        "[Rust] chapter-completed {}\n",
+        serde_json::to_string(event).unwrap_or_default()
+    )
+}
+
+#[cfg(test)]
+mod chapter_log_tests {
+    #[test]
+    fn chapter_completed_line_carries_index_and_audio_path() {
+        let event = converter_core::worker::ChapterCompletionEvent {
+            job_id: "j".into(),
+            book_title: "B".into(),
+            book_author: "A".into(),
+            chapter_index: 3,
+            chapters_total: 5,
+            chapters_completed: 1,
+            chapter_title: "Three".into(),
+            filename: "c.mp3".into(),
+            audio_path: "/o/c.mp3".into(),
+            text_chars: 10,
+        };
+        let line = super::chapter_completed_log_line(&event);
+        let json = line.strip_prefix("[Rust] chapter-completed ").unwrap().trim_end();
+        let value: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(value["chapterIndex"], 3);
+        assert_eq!(value["audioPath"], "/o/c.mp3");
+        assert!(!line[..line.len() - 1].contains('\n'));
     }
 }
 

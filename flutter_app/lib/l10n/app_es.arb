@@ -220,6 +220,7 @@
   "ttsAllowJobSecondary": "Permitir la voz secundaria configurada en esta conversión",
   "manualChapterProgress": "Capítulos: {completed} de {total}",
   "@manualChapterProgress": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "manualPlayChapter": "Reproducir el capítulo {number}",
   "manualCurrentChapter": "Convirtiendo el capítulo {number}",
   "@manualCurrentChapter": {"placeholders": {"number": {"type": "int"}}},
   "activeVoice": "Voz activa: {name}",

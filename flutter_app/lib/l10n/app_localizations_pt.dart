@@ -614,6 +614,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String manualPlayChapter(int number) {
+    return 'Reproduzir o capítulo $number';
+  }
+
+  @override
   String manualCurrentChapter(int number) {
     return 'Convertendo o capítulo $number';
   }

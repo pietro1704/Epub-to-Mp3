@@ -1,4 +1,9 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:just_audio/just_audio.dart' as just_audio;
+
+import '../services/conversion/converter_core_json.dart' show ConverterCoreJson;
+import '../services/conversion/ready_chapters.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -85,6 +90,22 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   String? _activeNativeOutputPath;
   Timer? _voicePoll;
   String? _runningLog;
+  just_audio.AudioPlayer? _chapterPlayer;
+
+  List<ReadyChapter> get _readyChapters {
+    final log = _runningLog;
+    final core = ConverterCoreJson.sharedIfAvailable;
+    if (log == null || core == null) return const [];
+    return readyChaptersFromLog(log, core.conversionChapterProgress);
+  }
+
+  /// Plays a finished chapter; the conversion keeps running in the Rust core.
+  Future<void> _playChapter(String audioPath) async {
+    final player = _chapterPlayer ??= just_audio.AudioPlayer();
+    await player.setFilePath(audioPath);
+    await player.play();
+  }
+
   int _skippedPages = 0;
   List<String>? _chapterLabels;
 
@@ -221,6 +242,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
     _voicePoll?.cancel();
     // Leaving this screen is not the user's consent to cancel: the conversion keeps running (Android keeps it
     // alive with a foreground service) and its result is recorded when it finishes. Only the Cancel button cancels.
+    _chapterPlayer?.dispose();
     _voiceSession.end();
     _voiceSubscription?.cancel();
     _rangeController.dispose();
@@ -500,7 +522,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       }
       queue.complete(queued, jobId, attempt: attempt);
       if (!mounted || _runToken != runToken) return;
-      final paused = _pausing ||
+      final paused =
+          _pausing ||
           ref.read(conversionQueueProvider).entry(queued)?['state'] == 'paused';
       if (paused) {
         setState(() {
@@ -525,7 +548,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         _submitting = false;
       });
     } catch (e) {
-      final paused = _pausing ||
+      final paused =
+          _pausing ||
           ref.read(conversionQueueProvider).entry(queued)?['state'] == 'paused';
       cancelledByUser = _cancelling && !paused;
       if (cancelledByUser) {
@@ -643,6 +667,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             error: _error,
             onRetry: _submit,
             log: _runningLog,
+            readyChapters: _readyChapters,
+            onPlayChapter: _playChapter,
           ),
           if (jobId != null &&
               !_submitting &&

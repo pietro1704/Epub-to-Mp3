@@ -224,6 +224,8 @@
   "ttsAllowJobSecondary": "Allow configured secondary for this conversion",
   "manualChapterProgress": "Chapters: {completed} of {total}",
   "@manualChapterProgress": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "manualPlayChapter": "Play chapter {number}",
+  "@manualPlayChapter": {"placeholders": {"number": {"type": "int"}}},
   "manualCurrentChapter": "Converting chapter {number}",
   "@manualCurrentChapter": {"placeholders": {"number": {"type": "int"}}},
   "activeVoice": "Active voice: {name}",

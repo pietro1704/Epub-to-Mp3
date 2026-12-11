@@ -1192,6 +1192,12 @@ abstract class AppLocalizations {
   /// **'Chapters: {completed} of {total}'**
   String manualChapterProgress(int completed, int total);
 
+  /// No description provided for @manualPlayChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Play chapter {number}'**
+  String manualPlayChapter(int number);
+
   /// No description provided for @manualCurrentChapter.
   ///
   /// In en, this message translates to:
