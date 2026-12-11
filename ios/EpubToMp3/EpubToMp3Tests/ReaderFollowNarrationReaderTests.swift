@@ -49,10 +49,12 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
         defer { fixture.cleanUp() }
         let sentence = "Que respondeu o Prof. Dugin ao aviso?"
         let paragraphs = (1...45).map { "Parágrafo \($0): as luzes iluminavam todo o vale naquela noite." }
-        let preceding = paragraphs.joined(separator: " ") + " "
-        let html = "<html><head><title>Unspoken metadata 👋🏽</title></head><body>"
-            + paragraphs.map { "<p>\($0)</p>" }.joined() + "<p>\(sentence)</p></body></html>"
-        let text = "Unspoken metadata 👋🏽\n" + paragraphs.joined(separator: "\n\n") + "\n\n" + sentence
+        let body = [sentence] + paragraphs
+        let preceding = body.joined(separator: " ") + " "
+        let metadata = "Unspoken metadata 👋🏽 " + String(repeating: "catalog entry ", count: 230)
+        let html = "<html><head><title>\(metadata)</title></head><body>"
+            + body.map { "<p>\($0)</p>" }.joined() + "<p>\(sentence)</p></body></html>"
+        let text = metadata + "\n" + body.joined(separator: "\n\n") + "\n\n" + sentence
         let chapter = EbookFulltext.Chapter(index: 1, name: "Fixture", text: text,
             html: html, css: nil, charCount: nil, segments: nil)
         LocalFulltextCache.save(.init(jobId: fixture.id, bookTitle: nil, bookAuthor: nil, chapters: [chapter]),
@@ -76,7 +78,7 @@ final class ReaderFollowNarrationReaderTests: XCTestCase {
         let view = try XCTUnwrap(fixture.textView())
         let layout = try XCTUnwrap(view.layoutManager as? ReaderPlaybackLayoutManager)
         let highlighted = try XCTUnwrap(layout.activeSentenceRange)
-        XCTAssertEqual((view.text as NSString).substring(with: highlighted), sentence)
+        XCTAssertEqual(highlighted, (view.text as NSString).range(of: sentence, options: .backwards))
         var ancestor = view.superview
         while ancestor != nil, !(ancestor is UIScrollView) { ancestor = ancestor?.superview }
         let viewport = try XCTUnwrap(ancestor as? UIScrollView)
