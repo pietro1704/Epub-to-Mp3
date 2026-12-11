@@ -115,7 +115,11 @@ final class ManualConversionSessionTests: XCTestCase {
         XCTAssertTrue(notice.contains("Luciana"), "The notice must be localized and name the voice")
     }
 
-    func testReadyChaptersPlayWhileTheRestKeepConverting() async {
+    func testReadyChaptersPlayWhileTheRestKeepConverting() async throws {
+        #if APP_FOUNDATION_HOST_TESTS
+        // The session loads the dylib embedded in the app; the host seam has none. Covered by mac:test:local.
+        throw XCTSkip("The chapter contract needs the app-embedded Rust dylib.")
+        #endif
         let gate = ManualConversionGate()
         defer { gate.release() }
         let entered = expectation(description: "Executor finished the first chapter")
