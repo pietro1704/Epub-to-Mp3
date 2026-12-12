@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show TextRange;
 
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 import '../reader/reader_document_geometry.dart';
 
 /// The measured mapping already carried by converter-core's MP3 artifacts.

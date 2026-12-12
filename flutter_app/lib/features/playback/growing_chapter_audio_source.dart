@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'streamed_chunk_metadata.dart';
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
 part 'live_chapter_server.dart';
 

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_app/services/conversion/linux_page_ocr.dart';
+import 'package:flutter_app/features/conversion/linux_page_ocr.dart';
 
 void main() {
   test(

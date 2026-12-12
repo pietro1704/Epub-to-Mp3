@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/reader_view.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import '../support/fake_converter_core_json.dart';
 
 void main() {

@@ -1,7 +1,7 @@
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
-import 'package:flutter_app/screens/jobs_list_screen.dart';
-import 'package:flutter_app/services/conversion/local_conversion_job.dart';
+import 'package:flutter_app/features/conversion/jobs_list_screen.dart';
+import 'package:flutter_app/features/conversion/local_conversion_job.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_converter_core_json.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
-import 'package:flutter_app/services/conversion/desktop_embedded_converter.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/desktop_embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 
 // This tiny ABI fixture blocks inside native conversion, proving the UI isolate
 // remains responsive and can cancel without transferring native sessions.

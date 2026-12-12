@@ -9,7 +9,7 @@ import '../models/language_model_choices.dart';
 import '../models/language_names.dart';
 import '../models/language_order.dart';
 import '../models/narration_plan.dart';
-import '../services/conversion/embedded_conversion_contract.dart';
+import '../features/conversion/embedded_conversion_contract.dart';
 import '../state/providers.dart';
 import '../features/library/library_screen.dart' show libraryStoreProvider;
 

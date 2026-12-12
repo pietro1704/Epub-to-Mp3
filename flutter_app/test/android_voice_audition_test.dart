@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/conversion/android_voice_audition.dart';
-import 'package:flutter_app/services/conversion/voice_audition.dart';
+import 'package:flutter_app/features/conversion/android_voice_audition.dart';
+import 'package:flutter_app/features/conversion/voice_audition.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_app/services/audio_share.dart';
-import 'package:flutter_app/services/conversion/local_conversion_record.dart';
+import 'package:flutter_app/features/conversion/local_conversion_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

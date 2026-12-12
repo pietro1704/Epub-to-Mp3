@@ -1,5 +1,5 @@
-import '../../services/conversion/desktop_conversion_runner.dart';
-import '../../services/conversion/embedded_converter.dart';
+import '../conversion/desktop_conversion_runner.dart';
+import '../conversion/embedded_converter.dart';
 import 'growing_chapter_audio_source.dart';
 
 /// Desktop chapter conversions that publish playable audio chunks while Rust synthesizes.

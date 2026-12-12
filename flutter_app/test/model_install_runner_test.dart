@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_port.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_runner.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_models.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_port.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A scriptable stand-in for the converter's install operation.

@@ -10,7 +10,7 @@ import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_app/features/library/book_open_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
-import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
+import 'package:flutter_app/features/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

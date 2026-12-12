@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter_app/services/conversion/desktop_embedded_converter.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/desktop_embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Stands in for converter-ffi: the session handle is the opened path, and the structure call

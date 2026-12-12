@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 import '../library/storage/resume_store.dart';
 
 ConverterCoreJson? _platformCore() =>

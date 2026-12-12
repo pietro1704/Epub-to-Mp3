@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
 /// Whether the book shown at app launch starts playing by itself
 /// (AUTO-RESUME-PLAYBACK-ON-OPEN-20261209). converter-core decides; this only asks it.

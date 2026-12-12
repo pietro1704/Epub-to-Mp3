@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_app/models/book_language_corrections.dart';
-import 'package:flutter_app/services/conversion/embedded_conversion_contract.dart';
+import 'package:flutter_app/features/conversion/embedded_conversion_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

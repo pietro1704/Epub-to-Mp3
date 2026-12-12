@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../models/app_settings.dart';
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
 /// Writes the reading position of one book (card PERF-FLUTTER-POSITION-RESUME-IN-RUST).
 ///

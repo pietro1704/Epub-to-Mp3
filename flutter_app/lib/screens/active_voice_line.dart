@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../services/conversion/active_voice_log.dart';
+import '../features/conversion/active_voice_log.dart';
 
 /// Names the voice a running conversion is using, like the Apple conversion screen.
 class ActiveVoiceLine extends StatelessWidget {

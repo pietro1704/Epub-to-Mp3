@@ -14,7 +14,7 @@ import 'package:flutter_app/features/reader/reader_view.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 
 import 'support/fake_audio_player_service.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'support/fake_converter_core_json.dart';
 
 EbookFulltext _sampleFulltext() => EbookFulltext.fromJson({

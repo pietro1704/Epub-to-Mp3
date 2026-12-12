@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:async';
 
-import '../services/audio_share.dart' show availableAudioPaths;
-import '../services/conversion/audio_export.dart';
-import '../services/conversion/local_conversion_record.dart';
-import '../features/library/library_screen.dart' show libraryStoreProvider;
+import '../../services/audio_share.dart' show availableAudioPaths;
+import 'audio_export.dart';
+import 'local_conversion_record.dart';
+import '../library/library_screen.dart' show libraryStoreProvider;
 
-import '../state/providers.dart';
-import '../l10n/app_localizations.dart';
+import '../../state/providers.dart';
+import '../../l10n/app_localizations.dart';
 
 /// What follows a finished manual conversion: add the book to the library with its audio
 /// linked, or export the audio (MP3, chosen layout and folder). Nothing happens automatically.

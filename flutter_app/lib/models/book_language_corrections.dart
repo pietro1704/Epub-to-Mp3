@@ -4,7 +4,7 @@ import 'package:flutter/painting.dart' show TextRange;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/conversion/book_language_uncertain.dart';
+import '../features/conversion/book_language_uncertain.dart';
 
 /// A language the user fixed for a span of one chapter, in source coordinates.
 class PassageLanguageCorrection {

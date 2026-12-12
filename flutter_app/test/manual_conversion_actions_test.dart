@@ -7,11 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/l10n/app_localizations.dart';
-import 'package:flutter_app/screens/convert_screen.dart';
+import 'package:flutter_app/features/conversion/convert_screen.dart';
 import 'package:flutter_app/features/library/library_screen.dart'
     show libraryStoreProvider;
-import 'package:flutter_app/services/conversion/audio_export.dart';
-import 'package:flutter_app/services/conversion/local_conversion_record.dart';
+import 'package:flutter_app/features/conversion/audio_export.dart';
+import 'package:flutter_app/features/conversion/local_conversion_record.dart';
 import 'package:flutter_app/features/library/storage/library_store.dart';
 import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
 import 'package:flutter_app/state/providers.dart';

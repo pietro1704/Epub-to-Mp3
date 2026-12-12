@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
 /// The chapter the reader opens (card READING-POSITION-LOST-ON-RETURN).
 ///

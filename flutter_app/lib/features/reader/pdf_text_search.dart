@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:pdfrx/pdfrx.dart';
 
-import '../../services/conversion/pdf_ocr_sidecar.dart';
+import '../conversion/pdf_ocr_sidecar.dart';
 import 'pdf_highlight_geometry.dart';
 
 // Page text, OCR text and search over a PDF, without a viewer.

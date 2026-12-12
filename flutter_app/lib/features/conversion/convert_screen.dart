@@ -1,8 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart' as just_audio;
 
-import '../services/conversion/converter_core_json.dart' show ConverterCoreJson;
-import '../services/conversion/ready_chapters.dart';
+import 'converter_core_json.dart' show ConverterCoreJson;
+import 'ready_chapters.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,22 +14,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../features/library/storage/chapter_layout_switch.dart';
-import '../services/conversion/conversion_failure_message.dart';
-import '../services/conversion/manual_conversion_output.dart';
-import '../features/playback/platform_voice_notice.dart';
-import '../services/conversion/embedded_converter.dart';
-import '../services/conversion/desktop_embedded_converter.dart';
-import '../features/library/library_screen.dart' show libraryStoreProvider;
-import 'active_voice_line.dart';
+import '../library/storage/chapter_layout_switch.dart';
+import 'conversion_failure_message.dart';
+import 'manual_conversion_output.dart';
+import '../playback/platform_voice_notice.dart';
+import 'embedded_converter.dart';
+import 'desktop_embedded_converter.dart';
+import '../library/library_screen.dart' show libraryStoreProvider;
+import '../../screens/active_voice_line.dart';
 
-import '../state/providers.dart';
-import '../state/conversion_queue.dart';
-import '../l10n/app_localizations.dart';
-import '../services/conversion/pdf_ocr_preparer.dart';
-import '../models/tts_preferences.dart';
+import '../../state/providers.dart';
+import 'conversion_queue.dart';
+import '../../l10n/app_localizations.dart';
+import 'pdf_ocr_preparer.dart';
+import '../../models/tts_preferences.dart';
 
-import '../features/library/chapter_range_picker.dart';
+import '../library/chapter_range_picker.dart';
 import 'conversion_options_section.dart';
 import 'conversion_request.dart';
 import 'convert_queue_section.dart';

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/conversion/converter_core_json.dart';
+import '../features/conversion/converter_core_json.dart';
 import 'app_settings.dart';
 
 /// Reading preferences (appearance and speed) that apply to ONE book and win over

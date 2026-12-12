@@ -9,8 +9,8 @@ import '../features/reader/reader_theme_colors.dart';
 import '../features/library/library_screen.dart';
 import '../features/reader/reader_tab.dart';
 import '../features/settings/settings_screen.dart';
-import 'convert_screen.dart';
-import 'jobs_list_screen.dart';
+import '../features/conversion/convert_screen.dart';
+import '../features/conversion/jobs_list_screen.dart';
 
 /// Owns compact/expanded navigation and the reader's complete chrome.
 class RootScreen extends ConsumerWidget {

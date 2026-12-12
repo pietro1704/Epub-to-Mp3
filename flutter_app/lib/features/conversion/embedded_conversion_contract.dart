@@ -6,7 +6,7 @@ import '../../models/narration_plan.dart';
 import 'model_install/model_install_models.dart';
 import 'model_install/model_install_runner.dart' show ModelInstallCancellation;
 import 'embedded_conversion_result.dart';
-import '../../features/playback/growing_chapter_audio_source.dart';
+import '../playback/growing_chapter_audio_source.dart';
 
 /// Raised when embedded conversion was explicitly requested but no native
 /// converter-ffi implementation has been registered for this process.

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/language_model_resolution.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/reader_narration_menu.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

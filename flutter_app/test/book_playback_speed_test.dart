@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_app/models/reading_overrides.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/playback_speed_choice.dart';
 import 'package:flutter_test/flutter_test.dart';
 

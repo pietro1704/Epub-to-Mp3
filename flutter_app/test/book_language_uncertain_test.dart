@@ -1,5 +1,5 @@
-import 'package:flutter_app/services/conversion/book_language_uncertain.dart';
-import 'package:flutter_app/services/conversion/embedded_conversion_contract.dart';
+import 'package:flutter_app/features/conversion/book_language_uncertain.dart';
+import 'package:flutter_app/features/conversion/embedded_conversion_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,7 +1,7 @@
 import '../../models/book_entity.dart';
 import '../../models/ebook_fulltext.dart';
-import '../../services/conversion/converter_core_json.dart';
-import '../../services/conversion/local_conversion_record.dart';
+import '../conversion/converter_core_json.dart';
+import '../conversion/local_conversion_record.dart';
 
 enum LibraryAudioState { notConverted, partial, complete }
 

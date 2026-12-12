@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../../services/conversion/embedded_conversion_contract.dart';
+import '../conversion/embedded_conversion_contract.dart';
 
 /// Tells Rust to pace local synthesis while the app is in the background or the
 /// screen is locked, and to run free again when the user returns. The operating

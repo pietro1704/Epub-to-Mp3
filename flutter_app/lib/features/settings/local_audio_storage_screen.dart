@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../library/library_screen.dart' show libraryStoreProvider;
-import '../../services/conversion/local_conversion_job.dart';
+import '../conversion/local_conversion_job.dart';
 import '../library/storage/offline_cache_eviction.dart'
     show kDefaultOfflineCacheBudgetBytes;
 import '../../state/providers.dart';

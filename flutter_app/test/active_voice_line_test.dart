@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/screens/active_voice_line.dart';
-import 'package:flutter_app/services/conversion/active_voice_log.dart';
+import 'package:flutter_app/features/conversion/active_voice_log.dart';
 
 String _line(String engine, {String model = '', String voice = ''}) =>
     '[Rust] unix_ms=1 elapsed_ms=1 since_event_ms=1 state=running chapter=Some(0) completed=0 '

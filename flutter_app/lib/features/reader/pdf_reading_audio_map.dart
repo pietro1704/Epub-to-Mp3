@@ -8,7 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../playback/measured_speech_alignment.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../models/reader_listening_position.dart';
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 import '../playback/audio_player_interface.dart';
 import 'narration_switch_policy.dart';
 

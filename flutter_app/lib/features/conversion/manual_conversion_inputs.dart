@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import '../models/tts_preferences.dart';
-import '../services/conversion/converter_core_json.dart';
+import '../../models/tts_preferences.dart';
+import 'converter_core_json.dart';
 
 /// Builds the `{index, name}` payloads Rust's `converter_chapter_range_json_v1`
 /// expects from formatted `"<number> <title>"` picker labels.

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/features/playback/playback_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';

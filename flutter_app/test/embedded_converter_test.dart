@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_runner.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_models.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_runner.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/language_model_resolution.dart';

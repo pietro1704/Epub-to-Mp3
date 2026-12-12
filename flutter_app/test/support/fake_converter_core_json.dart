@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 
 /// Stands in for the converter library in widget tests that only need a page placed on the
 /// narration: pages are found literally, in order, comparing letters and digits only. The real

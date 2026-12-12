@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/job_snapshot.dart';
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 import '../reader/chapter_index_mapper.dart';
 
 /// Routes resume-position saves and restores between the

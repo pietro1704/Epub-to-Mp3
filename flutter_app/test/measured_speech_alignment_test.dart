@@ -1,4 +1,4 @@
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 
 import 'dart:async';
 import 'dart:convert';

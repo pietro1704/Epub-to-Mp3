@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/conversion/android_converter_channel.dart';
+import 'package:flutter_app/features/conversion/android_converter_channel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

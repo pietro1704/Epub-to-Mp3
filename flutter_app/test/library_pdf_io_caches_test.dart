@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/features/library/library_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/library/cover_decoder.dart';
 import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
 import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';

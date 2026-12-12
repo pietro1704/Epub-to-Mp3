@@ -1,4 +1,4 @@
-part of 'providers.dart';
+part of '../../state/providers.dart';
 
 // Embedded converter access and local conversion history.
 

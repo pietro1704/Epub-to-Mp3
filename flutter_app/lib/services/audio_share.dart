@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'conversion/local_conversion_record.dart';
+import '../features/conversion/local_conversion_record.dart';
 
 /// The chapter audio files of [job] that are finished and still on disk, in chapter order
 /// (the 16e shares exactly the audio that is available).
