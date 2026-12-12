@@ -37,6 +37,7 @@ pub mod conversion_queue;
 pub mod conversion_selection;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod desktop_tts;
+pub mod device_language_models;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod embedded;
 pub mod epub;
