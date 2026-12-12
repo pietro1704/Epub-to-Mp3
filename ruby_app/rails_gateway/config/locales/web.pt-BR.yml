@@ -68,6 +68,8 @@ pt-BR:
       automaticSystemFallback: "Voz do sistema como alternativa automática"
       automaticSystemFallbackDescription: "Se as vozes selecionadas falharem, tente uma voz instalada do sistema. Desative para usar apenas as vozes selecionadas."
       footnoteNarration: "Ler as notas de rodapé no texto"
+      narrateQuotes: "Narrar aspas"
+      narrateParentheses: "Narrar parênteses"
       footnoteNarrationDescription: 'Cada nota é lida onde é citada, entre marcadores "Nota N". Desative para pular as notas.'
       reserve: Permitir secundário nesta conversão
       downloads: Downloads de modelos

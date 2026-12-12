@@ -9,6 +9,7 @@ class WorkspaceShellTest < ActionDispatch::IntegrationTest
       setup_panel: [ "Envie seu livro", "Faça o upload e escolha como o áudio deve soar." ],
       help_toggle: "Ajuda & Sistema", help_title: "Ajuda e monitoramento", help_close: "Fechar painel",
       local_runtime: "Conversão local", idle: "Pronto para começar", loading: "Carregando...",
+      punctuation: { quotes: "Narrar aspas", parentheses: "Narrar parênteses" },
       capability: "Modelos Piper compatíveis funcionam localmente após a instalação. Edge não está disponível neste navegador."
     },
     "en-US" => {
@@ -18,6 +19,7 @@ class WorkspaceShellTest < ActionDispatch::IntegrationTest
       setup_panel: [ "Upload your book", "Send the file and define how the audio should sound." ],
       help_toggle: "Help & System", help_title: "Help and monitoring", help_close: "Close panel",
       local_runtime: "Local conversion", idle: "Ready to start", loading: "Loading...",
+      punctuation: { quotes: "Narrate quotation marks", parentheses: "Narrate parentheses" },
       capability: "Compatible Piper models run locally after installation. Edge is unavailable in this browser."
     }
   }.freeze
@@ -84,6 +86,18 @@ class WorkspaceShellTest < ActionDispatch::IntegrationTest
 
       assert_select "[aria-busy=true] [role=status]", text[:loading]
       assert_select "[aria-busy=true] [role=alert][hidden]", 1
+    end
+
+    test "renders both labelled narration checkboxes as checked in #{text[:document_language]}" do
+      get "/", headers: { "Accept-Language" => text[:language] }
+
+      assert_select "#narration-policy" do
+        text[:punctuation].each do |mark, label|
+          assert_select "label", text: label do
+            assert_select "input[type=checkbox][checked][data-narration-policy-target=#{mark}]", 1
+          end
+        end
+      end
     end
   end
 

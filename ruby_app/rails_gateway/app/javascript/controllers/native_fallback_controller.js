@@ -74,7 +74,7 @@ export default class extends Controller {
     const chapter = this.chapters.find(entry => String(entry.index) === this.chapterTarget.value)
     if (!this.policy || !chapter || this.retrying) return
     this.retryFailed = false
-    this.speech.start(this.owner, chapter.text, this.policy)
+    this.speech.start(this.owner, this.policy.speechText?.(chapter.text) ?? chapter.text, this.policy)
   }
 
   stop() {

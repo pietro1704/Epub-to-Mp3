@@ -153,7 +153,7 @@ export class ConversionClient {
    * Browser speech is offered only after a provider failure under a policy
    * that allows the system voice (P-36).
    * @param {string} jobId
-   * @returns {Promise<{language: string, voice: string | null} | null>}
+   * @returns {Promise<{language: string, voice: string | null, speechText?: (text: string) => string} | null>}
    */
   async getNativePlaybackPolicy(jobId) {
     await this.repository.ensureRestored()
@@ -161,9 +161,11 @@ export class ConversionClient {
     if (job.snapshot.state !== "failed" || job.snapshot.errorCategory !== "tts_provider" ||
       (job.preferences.policy_version !== 2 && job.preferences.secondary?.engine !== "system"))
       return null
+    const speechText = await this.runtime.prepareNativePlayback?.(job.language, job.preferences)
     return {
       language: job.language,
       voice: job.preferences.secondary?.engine === "system" ? job.preferences.secondary.voice ?? null : null,
+      ...(speechText ? { speechText } : {}),
     }
   }
 

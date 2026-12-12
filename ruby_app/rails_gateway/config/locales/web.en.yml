@@ -68,6 +68,8 @@ en:
       automaticSystemFallback: "System voice as automatic fallback"
       automaticSystemFallbackDescription: "If the selected voices fail, try an installed system voice. Turn off to use only the selected voices."
       footnoteNarration: "Read footnotes in the text"
+      narrateQuotes: "Narrate quotation marks"
+      narrateParentheses: "Narrate parentheses"
       footnoteNarrationDescription: 'Each note is read where it is referenced, between "Footnote N" markers. Turn off to skip the notes.'
       reserve: Allow secondary for this conversion
       downloads: Model downloads
