@@ -273,6 +273,7 @@ RustConversionCoordinatorTests
 RustConversionOutputStoreTests
 RustOutputRootValidationTests
 RustPlaybackRestorationTests
+SavedStateOnRelaunchTests
 SegmentBacklogTests
 SessionRowModelTests
 SettingsStorageActionTests
