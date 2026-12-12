@@ -99,6 +99,7 @@ JobSnapshotTests
 LanguageModelPlaybackTests
 LatencyObservationPersistenceTests
 LatencyObservationStoreTests
+LaunchScreenStoryboardTests
 LegacyAudioMigrationSessionTests
 LibraryBookAlertAnchorTests
 LibraryBookFactsReaderTests
