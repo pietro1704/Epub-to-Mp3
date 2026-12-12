@@ -5,11 +5,12 @@ import { loadConverterRuntime } from "runtime/converter_runtime"
 import { installedModelIds, preferencesForBook } from "runtime/language_voice"
 import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
 import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration, onlineFallbackAllowed, withOnlineFallback, automaticSystemFallback, withAutomaticSystemFallback } from "runtime/tts_preferences"
+import { narratesPunctuation, withPunctuationNarration } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
 
 export default class extends Controller {
-  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error", "footnotes", "online", "automaticSystem" ]
+  static targets = [ "primary", "secondary", "inherit", "override", "manual", "reserve", "error", "footnotes", "quotes", "parentheses", "online", "automaticSystem" ]
   static values = { strings: Object }
 
   async connect() {
@@ -82,7 +83,7 @@ export default class extends Controller {
   change(event) {
     if (!this.initialized) return
     const control = event.target
-    const next = { ...this.preferences, policy_version: this.preferences.policy_version ?? 2 }
+    let next = { ...this.preferences, policy_version: this.preferences.policy_version ?? 2 }
     if (control === this.primaryTarget) {
       next.primary = this.primaryChoices.find(choice => key(choice) === control.value)
       if (!next.primary) return
@@ -98,6 +99,8 @@ export default class extends Controller {
       Object.assign(next, withFootnoteNarration(this.preferences, control.checked ? "inline" : "skip"))
       if (!control.checked) next.footnote_narration = "skip"
       else delete next.footnote_narration
+    } else if (control === this.quotesTarget || control === this.parenthesesTarget) {
+      next = withPunctuationNarration(next, control === this.quotesTarget ? "quotes" : "parentheses", control.checked)
     } else {
       if (![ this.manualTarget, this.inheritTarget, this.reserveTarget ].includes(control)) return
       if (control === this.manualTarget) this.manual = this.primaryChoices.find(choice => key(choice) === control.value)
@@ -145,6 +148,8 @@ export default class extends Controller {
     this.onlineTarget.checked = onlineFallbackAllowed(this.preferences)
     this.automaticSystemTarget.checked = automaticSystemFallback(this.preferences)
     this.footnotesTarget.checked = footnoteNarration(this.preferences) === "inline"
+    this.quotesTarget.checked = narratesPunctuation(this.preferences, "quotes")
+    this.parenthesesTarget.checked = narratesPunctuation(this.preferences, "parentheses")
     const inherited = this.inheritTarget.checked
     this.overrideTarget.hidden = inherited
     this.reserveTarget.disabled = !secondary || key(secondary) === key(this.manual)

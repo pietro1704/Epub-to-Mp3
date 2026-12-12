@@ -9,6 +9,7 @@
  * @property {TtsSelection} primary
  * @property {TtsSelection | null} secondary
  * @property {boolean} allow_online_fallback
+ * @property {{quotes?: boolean, parentheses?: boolean}} [punctuation_narration]
  */
 
 export const TTS_PREFERENCES_KEY = "ebook-tts.preferences.v1"
@@ -86,6 +87,7 @@ export function effectiveTtsPreferences(saved, override, useSecondary = false) {
   return structuredClone(override ? {
     ...(secondary && saved.policy_version !== undefined ? { policy_version: saved.policy_version } : {}),
     ...(footnoteNarration(saved) === "skip" ? { footnote_narration: "skip" } : {}),
+    ...(saved.punctuation_narration ? { punctuation_narration: saved.punctuation_narration } : {}),
     primary: override,
     secondary,
     allow_online_fallback: (secondary !== null || override.engine === "edge") && saved.allow_online_fallback,
@@ -106,6 +108,30 @@ export const footnoteNarration = preferences => preferences?.footnote_narration 
 export function withFootnoteNarration(preferences, mode) {
   const { footnote_narration: _previous, ...rest } = preferences
   return mode === "skip" ? { ...rest, footnote_narration: "skip" } : rest
+}
+
+/** @param {TtsPreferences} preferences @param {"quotes" | "parentheses"} mark */
+export const narratesPunctuation = (preferences, mark) => preferences.punctuation_narration?.[mark] !== false
+
+/**
+ * @param {TtsPreferences} preferences
+ * @param {"quotes" | "parentheses"} mark
+ * @param {boolean} enabled
+ * @returns {TtsPreferences}
+ */
+export function withPunctuationNarration(preferences, mark, enabled) {
+  const { punctuation_narration: previous, ...rest } = preferences
+  const punctuation = { ...previous, [mark]: enabled }
+  const quotesOff = punctuation.quotes === false
+  const parenthesesOff = punctuation.parentheses === false
+  if (!quotesOff && !parenthesesOff) return rest
+  return {
+    ...rest,
+    punctuation_narration: {
+      ...(quotesOff ? { quotes: false } : {}),
+      ...(parenthesesOff ? { parentheses: false } : {}),
+    },
+  }
 }
 
 // iPhone settings.onlineFallback: consent to send failed passages (or an Edge primary) to an online voice.

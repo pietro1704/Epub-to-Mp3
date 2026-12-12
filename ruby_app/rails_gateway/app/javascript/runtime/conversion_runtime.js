@@ -32,6 +32,7 @@ import { browserSelections } from "runtime/tts_catalog"
  * @property {(preferences: TtsPreferences) => Promise<TtsPreferences>} capturePreferences
  * @property {(selection: TtsSelection) => Promise<void>} validateSelection
  * @property {(chapters: unknown[], preferences: TtsPreferences, language: string, policyState?: string) => Promise<any>} create
+ * @property {(language: string, preferences: TtsPreferences) => Promise<((text: string) => string) | undefined>} [prepareNativePlayback]
  * @property {(text: string, selection: TtsSelection) => Promise<Uint8Array | Synthesis>} synthesize
  * @property {() => void} [cancelSynthesis]
  */
@@ -176,6 +177,19 @@ export function createConversionRuntime({ loadBindings, loadCatalog, synthesis }
         candidate.model_id === selection.model_id &&
         (!selection.session || candidate.session?.runtime === selection.session.runtime))
       if (!available) throw new Error("The selected model has no compatible browser audio runtime.")
+    },
+    prepareNativePlayback: async (language, preferences) => {
+      // Keep the Listen button's user activation for Web Speech. Load the
+      // bindings while selecting the job and prepare the chapter synchronously.
+      const bindings = await loadBindings().catch(() => undefined)
+      if (typeof bindings?.narration_text_json_v1 !== "function") return
+      const punctuationNarration = preferences.punctuation_narration
+      return (text) => {
+        try {
+          const speech = JSON.parse(bindings.narration_text_json_v1(JSON.stringify({ text, language, punctuationNarration })))
+          return typeof speech === "string" ? speech : text
+        } catch { return text }
+      }
     },
     create: async (chapters, preferences, language, policyState) => {
       const bindings = await loadBindings()
