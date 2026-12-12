@@ -8,7 +8,7 @@ import '../features/playback/mini_player_bar.dart';
 import '../features/reader/reader_theme_colors.dart';
 import 'library_screen.dart';
 import '../features/reader/reader_tab.dart';
-import 'settings_screen.dart';
+import '../features/settings/settings_screen.dart';
 import 'convert_screen.dart';
 import 'jobs_list_screen.dart';
 

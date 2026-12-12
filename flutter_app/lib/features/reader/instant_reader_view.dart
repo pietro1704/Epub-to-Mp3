@@ -24,7 +24,7 @@ import '../../models/reader_listening_position.dart';
 import '../../models/tts_preferences.dart';
 import 'narration_switch_policy.dart';
 import 'reader_narration_menu.dart';
-import '../../screens/reading_preferences_screen.dart';
+import '../settings/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
 import 'continuous_book_body.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/tts_preferences.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/tts_preferences.dart';
 
 /// Picks how much silence generated speech loses (applied by the shared Rust core).
 class SilenceTrimField extends StatelessWidget {

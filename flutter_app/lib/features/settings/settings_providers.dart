@@ -1,4 +1,4 @@
-part of 'providers.dart';
+part of '../../state/providers.dart';
 
 // Persisted preferences and their reactive notifier.
 

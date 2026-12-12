@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart';
-import '../models/reading_overrides.dart';
-import '../features/playback/resume_rewind.dart';
-import '../features/playback/resume_rewind_labels.dart';
-import '../state/providers.dart';
-import '../features/reader/reader_theme_colors.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart';
+import '../../models/reading_overrides.dart';
+import '../playback/resume_rewind.dart';
+import '../playback/resume_rewind_labels.dart';
+import '../../state/providers.dart';
+import '../reader/reader_theme_colors.dart';
 import 'reader_font_catalog_screen.dart';
 
 /// The reading appearance screen. Settings opens

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/silence_trim_field.dart';
+import '../features/settings/silence_trim_field.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/tts_preferences.dart';

@@ -9,7 +9,7 @@ import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/screens/models_language_screen.dart';
 import 'package:flutter_app/screens/models_languages_screen.dart';
 import 'package:flutter_app/screens/models_screen.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

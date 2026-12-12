@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/audio_player_service.dart';
 import 'package:flutter_app/features/playback/playback_resume_persistence.dart';
