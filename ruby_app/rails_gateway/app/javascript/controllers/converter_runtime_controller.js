@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadConverterRuntime, loadTtsCatalog } from "runtime/converter_runtime"
 import { runFirstLaunchVoices } from "runtime/first_launch_voices"
-import { installedModel, installModel } from "runtime/model_installation"
+import { installedModel, installModel, modelInstallationActive } from "runtime/model_installation"
 import { installedModelIds } from "runtime/language_voice"
 
 /**
@@ -26,7 +26,8 @@ export default class extends Controller {
   /** The page makes no network request on its own: the voice download starts with the first user action. */
   afterFirstGesture(callback) {
     const events = [ "pointerdown", "keydown" ]
-    const run = () => { events.forEach(name => removeEventListener(name, run, true)); callback() }
+    // The short wait lets a click that began as the first gesture (an explicit install) win.
+    const run = () => { events.forEach(name => removeEventListener(name, run, true)); setTimeout(callback, 1500) }
     events.forEach(name => addEventListener(name, run, { capture: true, once: true }))
   }
 
@@ -35,7 +36,11 @@ export default class extends Controller {
     try {
       await runFirstLaunchVoices({
         plan: runtime.tts_first_launch_models_json_v1,
-        install: modelId => installModel(modelId),
+        install: async modelId => {
+          // An explicit install owns the lock; this background one yields and retries next launch.
+          if (modelInstallationActive()) throw new Error("Another model installation is active.")
+          await installModel(modelId)
+        },
         installedIds: await installedModelIds(catalog, installedModel),
         languages: Array.from(navigator.languages ?? [ navigator.language ]),
         storage: localStorage,

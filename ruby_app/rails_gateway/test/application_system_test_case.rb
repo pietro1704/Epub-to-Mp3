@@ -30,7 +30,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     })
   JS
 
+  # The first-launch voice download (runtime/first_launch_voices.js) has its own test; every other
+  # system test starts with it already done, so no test contacts a model host by accident.
+  FIRST_LAUNCH_DONE = <<~JS.freeze
+    localStorage.setItem("ebook-tts:first-launch-voices:v1", JSON.stringify(["en_US-ljspeech-high", "pt_BR-faber-medium"]))
+  JS
+
+  class_attribute :first_launch_voices_done, default: true
+
   setup do
+    chromium.evaluate_on_new_document(FIRST_LAUNCH_DONE) if first_launch_voices_done
     # Capture violations of the enforced policy for the entire page lifetime.
     chromium.evaluate_on_new_document(RECORD_POLICY_VIOLATIONS)
     prefer_language("en-US")

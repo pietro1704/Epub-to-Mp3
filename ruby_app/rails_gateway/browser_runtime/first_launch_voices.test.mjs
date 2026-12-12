@@ -31,3 +31,10 @@ test("a runtime without the plan, or a plan that throws, installs nothing", asyn
   assert.deepEqual(await runFirstLaunchVoices({ ...base, plan: undefined }), [])
   assert.deepEqual(await runFirstLaunchVoices({ ...base, plan: () => { throw new Error("bad") } }), [])
 })
+
+test("a voice whose install throws because an explicit install is active is not remembered", async () => {
+  const storage = memory()
+  const base = { plan: plan([ faber ]), installedIds: [], languages: [ "pt-BR" ], storage }
+  assert.deepEqual(await runFirstLaunchVoices({ ...base, install: async () => { throw new Error("Another model installation is active.") } }), [])
+  assert.equal(storage.getItem("ebook-tts:first-launch-voices:v1"), null)
+})
