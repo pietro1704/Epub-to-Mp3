@@ -126,6 +126,7 @@ fn narrate(
             paragraph_ends,
             heading_ends,
             spoken,
+            None,
         )
         .unwrap();
     crate::audio::finalize_mp3(&output).unwrap();

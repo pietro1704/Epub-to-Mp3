@@ -20,6 +20,7 @@ fn an_edge_primary_without_consent_migrates_to_the_default_piper_and_preserves_t
     let mut saved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: Some(2),
         primary: edge(),
         secondary: Some(secondary.clone()),

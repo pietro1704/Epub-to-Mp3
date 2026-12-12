@@ -34,6 +34,7 @@ fn finished_chapter_artifact_syncs_once_regardless_of_chunk_count() {
     request.tts_preferences = Some(TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,

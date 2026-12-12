@@ -31,12 +31,12 @@ pub use catalog::{builtin_descriptors, catalog_json, manual_catalog_json, runtim
 mod registry;
 pub use registry::TtsRegistry;
 mod text;
-pub use text::segment_text;
 #[cfg(test)]
 pub(crate) use text::segment_text_protecting;
 pub(crate) use text::{
     is_abbreviation, plan_text_with_headings, SourceTextSegment, TEXT_PLANNER_PROFILE,
 };
+pub use text::{segment_narration, segment_text, NarrationSegment};
 mod listening;
 pub use listening::{ListeningPlan, ListeningPosition, PlaybackFeedback};
 
@@ -415,6 +415,8 @@ struct PreferenceIdentity {
     preferences: crate::tts_preferences::TtsPreferences,
     #[serde(skip_serializing_if = "Option::is_none")]
     silence_trim: Option<crate::tts_preferences::SilenceTrim>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    punctuation_profile: Option<&'static str>,
 }
 
 impl PreferenceIdentity {
@@ -425,9 +427,11 @@ impl PreferenceIdentity {
             preferences: crate::tts_preferences::TtsPreferences {
                 // The wire default is skipped, so the level is written only below.
                 silence_trim: SilenceTrim::default(),
+                punctuation_narration: Default::default(),
                 ..preferences.clone()
             },
             silence_trim: (level != SilenceTrim::Light).then_some(level),
+            punctuation_profile: preferences.punctuation_narration.profile(),
         }
     }
 }

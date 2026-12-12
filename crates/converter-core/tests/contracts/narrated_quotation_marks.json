@@ -1,0 +1,39 @@
+{
+  "operation": "narratedQuotationMarks",
+  "input": {
+    "passages": [
+      {"text": "Ela disse: “Olá!”", "language": "pt-BR"},
+      {"text": "He said, “Don't go.” Then he left.", "language": "en-US"},
+      {"text": "Dijo: «Hola».", "language": "es"},
+      {"text": "Sie sagte: „Hallo“.", "language": "de-DE"},
+      {"text": "She said \"go\" and 'wait'.", "language": "en"},
+      {"text": "Ela respondeu: \"— Não.\"", "language": "pt"},
+      {"text": "It's James' book; ’tis his.", "language": "en"},
+      {"text": "Ela disse: “Olá!”", "language": "pt-BR", "punctuationNarration": {"quotes": false}},
+      {"text": "“Hello”", "language": "und"},
+      {"text": "Ele disse (“sim”).", "language": "pt-BR"},
+      {"text": "He said (\"yes\").", "language": "en-US", "punctuationNarration": {"quotes": false}},
+      {"text": "Dijo («sí»).", "language": "es", "punctuationNarration": {"parentheses": false}},
+      {"text": "He said (\"yes\").", "language": "en-US", "punctuationNarration": {"quotes": false, "parentheses": false}},
+      {"text": "(outer (inner))", "language": "und"}
+    ]
+  },
+  "expected": {
+    "passages": [
+      "Ela disse: abre aspas Olá! fecha aspas",
+      "He said, quote Don't go. end quote Then he left.",
+      "Dijo: abre comillas Hola cierra comillas.",
+      "Sie sagte: Anführungszeichen auf Hallo Anführungszeichen zu.",
+      "She said quote go end quote and quote wait end quote.",
+      "Ela respondeu: abre aspas — Não. fecha aspas",
+      "It's James' book; ’tis his.",
+      "Ela disse: “Olá!”",
+      "quote Hello end quote",
+      "Ele disse abre parênteses abre aspas sim fecha aspas fecha parênteses.",
+      "He said open paren \"yes\" close paren.",
+      "Dijo (abre comillas sí cierra comillas).",
+      "He said (\"yes\").",
+      "open paren outer open paren inner close paren close paren"
+    ]
+  }
+}

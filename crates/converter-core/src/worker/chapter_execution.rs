@@ -72,7 +72,7 @@ impl ConversionWorker {
             return Err(WorkerError::Cancelled);
         }
         let text_path = cache_dir.join(format!("{}.json", chapter.index.replace('.', "_")));
-        let text = if self.execution_options.clear_cache {
+        let full_text = if self.execution_options.clear_cache {
             cache::refresh_chapter_text(
                 &self.config.paths.cache_dir,
                 &book_key,
@@ -89,9 +89,9 @@ impl ConversionWorker {
         let generation = listening.as_ref().map(|plan| plan.generation);
         let (text, text_offset) = match &listening {
             Some(plan) => plan
-                .remaining_text(source_index, &text)
+                .remaining_text(source_index, &full_text)
                 .map_err(|error| WorkerError::Unsupported(error.to_string()))?,
-            None => (text.as_str(), 0),
+            None => (full_text.as_str(), 0),
         };
         let paragraph_ends = chapter
             .paragraph_ends
@@ -318,6 +318,9 @@ impl ConversionWorker {
                     &paragraph_ends,
                     &heading_ends,
                     spoken_chapter.as_ref(),
+                    spoken_chapter
+                        .is_none()
+                        .then_some((full_text.as_str(), text_offset)),
                 );
                 if stale_window_cancelled.load(Ordering::Acquire) {
                     return Err(WorkerError::PlaybackWindowChanged);

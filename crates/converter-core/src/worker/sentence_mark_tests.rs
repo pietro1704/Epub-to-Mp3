@@ -126,6 +126,7 @@ fn streamed_sentence_marks_follow_the_encoded_audio_even_from_the_cache() {
     let preferences = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         primary: TtsSelection {
             engine: "mark-contract".into(),
             model_id: None,
@@ -159,6 +160,7 @@ fn streamed_sentence_marks_follow_the_encoded_audio_even_from_the_cache() {
                 None,
                 &[],
                 &[],
+                None,
                 None,
             )
             .unwrap();

@@ -19,6 +19,8 @@ import { TtsPreparationError } from "runtime/conversion_runtime"
  * @property {number} index
  * @property {number} total
  * @property {string} text
+ * @property {string} [speech_text]
+ * @property {Array<number | null>} [speech_offsets]
  * @property {import("./tts_catalog.js").TtsSelection} selection
  * @property {boolean} fallback_used
  */
@@ -114,7 +116,7 @@ export class JobExecution {
         /** @type {Uint8Array | Synthesis} */
         let synthesis
         try {
-          synthesis = await this.runtime.synthesize(segment.text, segment.selection)
+          synthesis = await this.runtime.synthesize(segment.speech_text ?? segment.text, segment.selection)
         } catch (primaryError) {
           if (isCancelled(job)) return
           if (epoch !== job.listeningEpoch) continue
@@ -133,7 +135,7 @@ export class JobExecution {
           /** @type {Segment} */
           const fallback = JSON.parse(job.session.next_segment())
           try {
-            synthesis = await this.runtime.synthesize(fallback.text, fallback.selection)
+            synthesis = await this.runtime.synthesize(fallback.speech_text ?? fallback.text, fallback.selection)
           } catch (fallbackError) {
             if (isCancelled(job)) return
             if (epoch !== job.listeningEpoch) continue
@@ -168,7 +170,12 @@ export class JobExecution {
         const manifest = job.chunks.get(segment.chapter) ?? {
           jobId: job.snapshot.jobId, chapterIndex: segment.chapter, baseUrl: "", legacyWholeChapter: false, chunks: [],
         }
-        const marks = synthesis instanceof Uint8Array ? undefined : synthesis.marks
+        const speechOffsets = segment.speech_offsets
+        const synthesisMarks = synthesis instanceof Uint8Array ? undefined : synthesis.marks
+        const marks = speechOffsets ? synthesisMarks?.flatMap(mark => {
+          const sourceOffset = speechOffsets[mark.sourceOffset]
+          return sourceOffset == null ? [] : [{ ...mark, sourceOffset }]
+        }) : synthesisMarks
         manifest.chunks.push({
           durationSeconds: job.session.audio_duration_seconds_v2?.(mp3),
           index: manifest.chunks.length,

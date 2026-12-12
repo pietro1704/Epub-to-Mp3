@@ -68,6 +68,7 @@ pub mod playback_auto_start;
 pub mod playback_clock;
 pub mod playback_resume;
 pub mod pronunciation;
+pub mod punctuation_narration;
 pub mod reader;
 pub mod reading_position;
 pub mod reading_position_speed;

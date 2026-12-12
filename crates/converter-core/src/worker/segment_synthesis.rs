@@ -25,6 +25,8 @@ pub(super) struct SegmentSynthesis<'a> {
     pub structure: super::heading_pauses::Structure<'a>,
     pub book_identity: Option<&'a str>,
     pub segment_cache: &'a SegmentAudioCache,
+    pub punctuation: &'a crate::punctuation_narration::PunctuationPlan,
+    pub punctuation_offset: usize,
 }
 
 impl SegmentSynthesis<'_> {
@@ -81,7 +83,25 @@ impl SegmentSynthesis<'_> {
             sessions.insert(key.clone(), session);
         }
         let session = sessions.get_mut(&key).expect("prepared session");
-        let spoken = self.worker.pronunciation.apply(segment);
+        let leading = source_segment
+            .source
+            .chars()
+            .take_while(|c| c.is_whitespace())
+            .count();
+        let punctuated = self.punctuation.render(
+            segment,
+            self.punctuation_offset + source_segment.scalar_range.start + leading,
+        );
+        let spoken = self.worker.pronunciation.apply(&punctuated.text);
+        let source_marks = |marks: &[SentenceMark], rendered: &str| {
+            rebase_marks(marks, rendered, &punctuated.text, 0)
+                .into_iter()
+                .filter_map(|mut mark| {
+                    mark.source_offset = punctuated.source_offset(mark.source_offset)?;
+                    Some(mark)
+                })
+                .collect()
+        };
         if spoken.chars().count()
             > segment
                 .chars()
@@ -114,7 +134,7 @@ impl SegmentSynthesis<'_> {
                 .and_then(|key| self.segment_cache.load(key))
             {
                 context.check()?;
-                let marks = rebase_marks(&marks, &spoken, segment, 0);
+                let marks = source_marks(&marks, &spoken);
                 return Ok((bytes.into_bytes(), true, marks));
             }
         }
@@ -179,7 +199,7 @@ impl SegmentSynthesis<'_> {
                 .map_err(|_| TtsFailure::new(FailureKind::Replaced, "Playback window changed"))?;
             let _ = self.segment_cache.store(&key, &encoded, &marks);
         }
-        let marks = rebase_marks(&marks, &rendered, segment, 0);
+        let marks = source_marks(&marks, &rendered);
         Ok((encoded.into_bytes(), false, marks))
     }
 }

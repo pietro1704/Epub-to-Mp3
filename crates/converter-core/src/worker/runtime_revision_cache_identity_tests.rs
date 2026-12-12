@@ -92,6 +92,10 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
     // Edge now needs the online consent, so the pinned Edge key is the consented
     // request's; the key function itself is unchanged.
     let edge = TtsPreferences {
+        punctuation_narration: crate::punctuation_narration::PunctuationNarration {
+            quotes: false,
+            parentheses: false,
+        },
         footnote_narration: Default::default(),
         silence_trim: crate::tts_preferences::SilenceTrim::Light,
         policy_version: None,
@@ -108,6 +112,11 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
         (
             TtsPreferences {
                 silence_trim: crate::tts_preferences::SilenceTrim::Light,
+                // Narrated punctuation (on by default) versions the key; this is the era before it.
+                punctuation_narration: crate::punctuation_narration::PunctuationNarration {
+                    quotes: false,
+                    parentheses: false,
+                },
                 ..TtsPreferences::default()
             },
             "575bce2b9f55437ff0aa2f28526a29556e359f01ed370e9cd9b8ba19eda6f5f4",

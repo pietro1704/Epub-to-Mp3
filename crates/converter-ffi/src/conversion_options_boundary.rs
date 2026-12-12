@@ -1,5 +1,47 @@
 use super::*;
 
+/// Takes `{text, language?, punctuationNarration?}` and returns a JSON string
+/// of the speech text, or null with a stored error. Free with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_narration_text_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_narration_text_json_v1",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            let result = unsafe { c_string(request_json, "request_json") }.and_then(|request| {
+                converter_core::punctuation_narration::narration_text_json(&request)
+                    .map_err(|error| error.to_string())
+            });
+            match result.and_then(|json| CString::new(json).map_err(|error| error.to_string())) {
+                Ok(json) => json.into_raw(),
+                Err(error) => fail(error),
+            }
+        },
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn narration_text_ffi_applies_independent_punctuation_settings() {
+    let request = CString::new(
+        r#"{"text":"(«sí»)","language":"es","punctuationNarration":{"parentheses":false}}"#,
+    )
+    .unwrap();
+    unsafe {
+        let result = converter_narration_text_json_v1(request.as_ptr());
+        assert!(!result.is_null());
+        let text: String = serde_json::from_str(CStr::from_ptr(result).to_str().unwrap()).unwrap();
+        converter_string_free(result);
+        assert_eq!(text, "(abre comillas sí cierra comillas)");
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub(super) struct EmbeddedConversionOptionsV1 {

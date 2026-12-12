@@ -14,6 +14,12 @@ mod session;
 mod shared_rules;
 pub use piper_marks::piper_sentence_marks_json_v1;
 pub use piper_text::{piper_lead_space_ids_json_v1, piper_phonemizer_text_v1};
+
+#[wasm_bindgen]
+pub fn narration_text_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::punctuation_narration::narration_text_json(request_json)
+        .map_err(|error| JsValue::from_str(&error.to_string()))
+}
 pub use reader::{
     reader_audio_pages_json_v1, reader_chapter_json_v1, reader_inspect_epub_json_v1,
     reader_scroll_plan_json_v1,

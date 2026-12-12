@@ -1,5 +1,6 @@
 //! Source-preserving Unicode segmentation shared by native and browser sessions.
 use super::{FailureKind, TtsFailure};
+use crate::punctuation_narration::PunctuationPlan;
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -37,6 +38,62 @@ pub fn segment_text(
     subsequent: usize,
 ) -> Result<Vec<String>, TtsFailure> {
     segment_text_protecting(text, initial, subsequent, &[])
+}
+
+/// A browser segment keeps the planning text separate from the provider text.
+pub struct NarrationSegment {
+    pub text: String,
+    pub speech_text: Option<String>,
+    pub speech_offsets: Option<Vec<Option<usize>>>,
+}
+
+pub fn segment_narration(
+    text: &str,
+    source_offset: usize,
+    initial: usize,
+    subsequent: usize,
+    punctuation: &PunctuationPlan,
+) -> Result<Vec<NarrationSegment>, TtsFailure> {
+    let (mut initial_source, mut subsequent_source) = (initial, subsequent);
+    loop {
+        let source = plan_text_protecting(text, initial_source, subsequent_source, &[], &[])?;
+        let mut overflow = 0;
+        let segments = source
+            .iter()
+            .enumerate()
+            .map(|(index, segment)| {
+                let text = segment.speech();
+                let leading = segment
+                    .source
+                    .chars()
+                    .take_while(|c| c.is_whitespace())
+                    .count();
+                let spoken =
+                    punctuation.render(text, source_offset + segment.scalar_range.start + leading);
+                let limit = if index == 0 { initial } else { subsequent };
+                overflow = overflow.max(spoken.text.chars().count().saturating_sub(limit));
+                let (speech_text, speech_offsets) = spoken.into_parts();
+                NarrationSegment {
+                    text: text.into(),
+                    speech_text,
+                    speech_offsets,
+                }
+            })
+            .collect();
+        if overflow == 0 {
+            return Ok(segments);
+        }
+        let limits = (
+            initial_source.saturating_sub(overflow).max(1),
+            subsequent_source.saturating_sub(overflow).max(1),
+        );
+        if limits == (initial_source, subsequent_source) {
+            return Err(invalid(
+                "Narrated punctuation exceeds the synthesis text capacity",
+            ));
+        }
+        (initial_source, subsequent_source) = limits;
+    }
 }
 
 pub(crate) fn segment_text_protecting(
