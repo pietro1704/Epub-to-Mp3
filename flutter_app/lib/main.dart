@@ -27,6 +27,10 @@ import 'state/providers.dart';
 import 'features/conversion/embedded_converter.dart';
 import 'features/conversion/desktop_embedded_converter.dart';
 import 'features/conversion/tts_model_adapter_registry.dart';
+import 'features/conversion/first_launch_voices.dart';
+import 'features/reader/reader_narration_menu.dart'
+    show installedNarrationModelIdsProvider;
+import 'models/language_order.dart' show systemLocalesProvider;
 import 'features/reader/reader_theme_colors.dart';
 
 Future<void> main() async {
@@ -159,7 +163,35 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
     _deepLinkSubscription = widget.deepLinks.links.listen(_routeDeepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_incomingDocuments.start());
+      unawaited(_installDeviceLanguageVoices());
     });
+  }
+
+  /// First launch on Linux/Windows: fetch the ideal Piper voice of each device language (Rust
+  /// picks it and enforces the licence rules). Android and Apple clients have their own paths.
+  Future<void> _installDeviceLanguageVoices() async {
+    if (defaultTargetPlatform != TargetPlatform.linux &&
+        defaultTargetPlatform != TargetPlatform.windows) {
+      return;
+    }
+    try {
+      final locales = ref.read(systemLocalesProvider);
+      await runFirstLaunchVoices(
+        converter: ref.read(embeddedConverterProvider),
+        prefs: ref.read(sharedPrefsProvider),
+        root: await ref.read(ttsModelRootProvider.future),
+        deviceLanguages: [for (final l in locales) l.toLanguageTag()],
+        installedModelIds: (await ref.read(
+          installedNarrationModelIdsProvider.future,
+        )).toList()..sort(),
+        platform: defaultTargetPlatform == TargetPlatform.windows
+            ? 'Windows'
+            : 'Linux',
+      );
+      ref.invalidate(installedNarrationModelIdsProvider);
+    } on Object catch (error) {
+      debugPrint('First-launch voices skipped: $error');
+    }
   }
 
   @override
@@ -216,8 +248,14 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
       },
       theme: AppTheme.forBrightness(Brightness.light),
       darkTheme: AppTheme.forBrightness(Brightness.dark),
-      highContrastTheme: AppTheme.forBrightness(Brightness.light, highContrast: true),
-      highContrastDarkTheme: AppTheme.forBrightness(Brightness.dark, highContrast: true),
+      highContrastTheme: AppTheme.forBrightness(
+        Brightness.light,
+        highContrast: true,
+      ),
+      highContrastDarkTheme: AppTheme.forBrightness(
+        Brightness.dark,
+        highContrast: true,
+      ),
       themeMode: ReaderThemeColors.themeMode(settings.readerTheme),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

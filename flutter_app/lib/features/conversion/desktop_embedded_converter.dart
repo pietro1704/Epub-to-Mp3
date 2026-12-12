@@ -25,6 +25,7 @@ import '../playback/desktop_listening_schedule.dart';
 import '../playback/growing_chapter_audio_source.dart';
 import '../playback/listening_schedule.dart';
 import 'desktop_tts_model_adapter.dart';
+import 'first_launch_voices.dart';
 
 export 'desktop_audio_export.dart' show desktopExportMp3Json;
 export 'desktop_book_structure.dart' show desktopBookStructure;
@@ -52,6 +53,7 @@ export '../playback/desktop_listening_schedule.dart'
 /// Direct Linux/Windows adapter over converter-ffi; no HTTP or Python runtime.
 final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     implements
+        FirstLaunchVoicesCapable,
         CancellableEmbeddedConverter,
         StreamingChapterConverter,
         ListeningScheduleFactory,
@@ -153,6 +155,27 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
     LanguageModelRequest request,
   ) async => LanguageModelResolution.parse(
     _languageModels.resolveJson(jsonEncode(request.toJson())),
+  );
+
+  @override
+  bool get supportsFirstLaunchVoices => _languageModels.hasFirstLaunchModels;
+
+  @override
+  Future<List<FirstLaunchVoice>> firstLaunchVoices({
+    required List<String> deviceLanguages,
+    required List<String> installedModelIds,
+    required String platform,
+    int? androidApi,
+  }) async => FirstLaunchVoice.parseAll(
+    _languageModels.firstLaunchModelsJson(
+      jsonEncode({
+        'schema_version': 1,
+        'device_languages': deviceLanguages,
+        'installed_model_ids': installedModelIds,
+        'platform': platform,
+        if (androidApi != null) 'android_api': androidApi,
+      }),
+    ),
   );
 
   @override
