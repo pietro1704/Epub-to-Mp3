@@ -154,3 +154,25 @@ pub unsafe extern "C" fn converter_book_language_json_v1(path: *const c_char) ->
         },
     )
 }
+
+/// Voices to download on first launch for the device languages (ideal voice per base language,
+/// permissive commercial licences only, installed ones skipped). Pure; never downloads. See
+/// `docs/models-by-language-contract.md`.
+#[no_mangle]
+pub unsafe extern "C" fn converter_tts_first_launch_models_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_tts_first_launch_models_json_v1",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            match c_string(request_json, "first launch models request").and_then(|text| {
+                converter_core::device_language_models::first_launch_plan_json(&text)
+            }) {
+                Ok(text) => json_string(&serde_json::from_str::<serde_json::Value>(&text).unwrap()),
+                Err(error) => fail(error),
+            }
+        },
+    )
+}

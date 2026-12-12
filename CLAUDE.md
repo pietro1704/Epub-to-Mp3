@@ -46,9 +46,13 @@ Edge fallback requires explicit consent and is disabled by default. Edge as
 primary also requires that consent; without it the job is refused with an
 actionable reason. Web native fallback is listening-only; MP3 export requires Piper. Installed eSpeak NG is
 an accepted Linux fallback with its backend/voice identified. Model installation
-requires an explicit user action, except that the HTTP `converter-server` downloads a
-missing catalog voice on demand when a conversion needs it; preserve existing models
-and never require a paid provider.
+requires an explicit user action, except that (a) every client downloads the ideal
+Piper voice of each device language on first launch (Rust `first_launch_plan`, permissive
+commercial licences only, with progress and the licence credit in Settings/Acknowledgements;
+Pietro 2026-12-12) and (b) the HTTP `converter-server` downloads a missing catalog voice on
+demand when a conversion needs it; preserve existing models and never require a paid
+provider. Opening a book whose language has no installed voice shows an alert that opens
+the existing speech-models settings with Rust's `missing.ideal` voice preselected.
 
 ## Build storage
 

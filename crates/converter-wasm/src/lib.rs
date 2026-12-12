@@ -66,6 +66,14 @@ pub fn tts_resolve_language_model_json_v1(request_json: &str) -> Result<String, 
     .map_err(|e| error(e.to_string()))
 }
 
+/// Voices to download on first launch for the device languages (pure; never downloads). Same
+/// contract as `converter_tts_first_launch_models_json_v1`.
+#[wasm_bindgen]
+pub fn tts_first_launch_models_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::device_language_models::first_launch_plan_json(request_json)
+        .map_err(|message| JsValue::from_str(&message))
+}
+
 #[wasm_bindgen]
 pub fn tts_manual_catalog_json_v2() -> String {
     converter_core::tts_session::manual_catalog_json()
@@ -317,6 +325,20 @@ mod tests {
         let mut sorted = tags.clone();
         sorted.sort_unstable();
         assert_eq!(tags, sorted, "languages are sorted by tag");
+    }
+
+    #[test]
+    fn first_launch_models_list_the_device_language_voice() {
+        let request = serde_json::json!({
+            "schema_version": 1,
+            "device_languages": ["pt-BR"],
+            "platform": "Linux",
+        })
+        .to_string();
+        let value: serde_json::Value =
+            serde_json::from_str(&tts_first_launch_models_json_v1(&request).expect("plan"))
+                .expect("json");
+        assert_eq!(value["models"][0]["model_id"], "pt_BR-faber-medium");
     }
 
     #[test]
