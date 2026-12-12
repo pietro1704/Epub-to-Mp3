@@ -45,6 +45,7 @@ pub mod ingestion;
 pub mod jobs;
 pub mod language;
 pub mod language_model_resolution;
+pub mod library_backup;
 pub mod library_order;
 pub mod library_progress;
 pub mod model_catalog;
