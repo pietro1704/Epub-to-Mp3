@@ -1,6 +1,6 @@
 // TABLET-FLUTTER-NO-BOOK-NO-AUDIO-20261201: a long run of CSS without braces
 // (an embedded font) must be scanned once, not once per character.
-import 'package:flutter_app/views/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../../services/reader/reader_scroll_planner.dart';
+import 'reader_scroll_planner.dart';
 
 /// Lets the owner move a [ContinuousReaderSurface] to a chapter position (opening a book at its
 /// saved place, a contents jump).

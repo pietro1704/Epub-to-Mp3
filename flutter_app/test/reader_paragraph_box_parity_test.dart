@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/views/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
 
 // Paragraph margin-right and padding-left, case for case with the Apple reader.
 Future<void> _show(WidgetTester tester, String html, String css) async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../models/app_settings.dart';
+import '../../models/app_settings.dart';
 
 class ReaderThemeColors {
   /// Resolve `.auto` to `.light` or `.dark` based on platform brightness.

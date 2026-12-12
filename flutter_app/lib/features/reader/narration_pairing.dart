@@ -1,4 +1,4 @@
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 
 /// Keeps the reader paired with the narration: the page shows the spoken
 /// sentence. With "follow spoken text" on the page turns by itself (forward and

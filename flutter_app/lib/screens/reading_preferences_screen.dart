@@ -7,7 +7,7 @@ import '../models/reading_overrides.dart';
 import '../services/playback/resume_rewind.dart';
 import '../widgets/resume_rewind_labels.dart';
 import '../state/providers.dart';
-import '../views/reader_theme_colors.dart';
+import '../features/reader/reader_theme_colors.dart';
 import 'reader_font_catalog_screen.dart';
 
 /// The reading appearance screen. Settings opens

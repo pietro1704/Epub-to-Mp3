@@ -6,7 +6,7 @@ import 'package:flutter_app/models/book_voices.dart';
 import 'package:flutter_app/models/tts_catalog.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/reader_narration_menu.dart';
+import 'package:flutter_app/features/reader/reader_narration_menu.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

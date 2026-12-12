@@ -5,11 +5,11 @@ import 'dart:ui' show TextRange;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:pdfrx/pdfrx.dart';
 
-import '../../features/playback/measured_speech_alignment.dart';
+import '../playback/measured_speech_alignment.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../models/reader_listening_position.dart';
-import '../conversion/converter_core_json.dart';
-import '../playback/audio_player_interface.dart';
+import '../../services/conversion/converter_core_json.dart';
+import '../../services/playback/audio_player_interface.dart';
 import 'narration_switch_policy.dart';
 
 /// A place on the Rust narration axis: the chapter's position in the book and a Unicode-scalar

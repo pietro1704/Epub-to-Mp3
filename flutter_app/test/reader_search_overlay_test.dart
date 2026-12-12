@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/views/reader_search_overlay.dart';
+import 'package:flutter_app/features/reader/reader_search_overlay.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(

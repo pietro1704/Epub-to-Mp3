@@ -1,4 +1,4 @@
-import 'package:flutter_app/views/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
 

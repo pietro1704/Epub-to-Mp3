@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 
 /// Dart face of the shared continuous-scroll model in `converter-core` (`reader::continuous`,
 /// reached through `converter_reader_scroll_plan_json_v1` on the sync FFI seam, Android and desktop). The model decides which chapters stay mounted and which chapter/offset a scroll offset

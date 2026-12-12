@@ -17,7 +17,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/features/reader/reader_view.dart';
 
 Future<SharedPreferences> _prefs(Map<String, Object> seed) async {
   SharedPreferences.setMockInitialValues({

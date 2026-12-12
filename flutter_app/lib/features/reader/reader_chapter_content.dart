@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 
-import '../models/app_settings.dart';
-import '../models/ebook_fulltext.dart';
-import '../services/storage/local_fulltext_cache.dart';
-import '../services/storage/local_fulltext_resources.dart';
+import '../../models/app_settings.dart';
+import '../../models/ebook_fulltext.dart';
+import '../../services/storage/local_fulltext_cache.dart';
+import '../../services/storage/local_fulltext_resources.dart';
 import 'page_image_bytes.dart';
 import 'reader_html_styles.dart';
 import 'reader_typography.dart';

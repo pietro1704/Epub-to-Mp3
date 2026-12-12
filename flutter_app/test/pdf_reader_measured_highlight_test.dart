@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/features/playback/measured_speech_alignment.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

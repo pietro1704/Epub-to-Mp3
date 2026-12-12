@@ -1,5 +1,5 @@
 import 'package:flutter_app/services/conversion/local_conversion_record.dart';
-import 'package:flutter_app/views/reader_toc_audio_state.dart';
+import 'package:flutter_app/features/reader/reader_toc_audio_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_converter_core_json.dart';

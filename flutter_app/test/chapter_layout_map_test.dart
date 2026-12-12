@@ -1,5 +1,5 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/reader/chapter_layout_map.dart';
+import 'package:flutter_app/features/reader/chapter_layout_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<FulltextChapter> chapters(List<String> texts) => [

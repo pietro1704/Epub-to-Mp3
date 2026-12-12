@@ -14,7 +14,7 @@ import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
 import 'package:flutter_app/services/conversion/model_install/model_install_runner.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/reader_narration_menu.dart'
+import 'package:flutter_app/features/reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

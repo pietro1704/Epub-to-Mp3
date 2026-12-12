@@ -1,5 +1,5 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/views/reader_toc_rows.dart';
+import 'package:flutter_app/features/reader/reader_toc_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Linux reader 2026-11-25 (synthetic EPUB): the contents list showed every parsed chapter,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../models/app_settings.dart';
-import '../models/ebook_fulltext.dart';
+import '../../models/app_settings.dart';
+import '../../models/ebook_fulltext.dart';
 
 /// Maximum heading size relative to the user-chosen body font. Mirrors
 /// iOS `EpubHtmlRenderer` (commit 8485ab2). Pure helper so it can be

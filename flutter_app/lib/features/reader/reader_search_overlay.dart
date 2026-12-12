@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/ebook_fulltext.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/ebook_fulltext.dart';
 
 /// Search result with chapter context and match highlight info.
 class _SearchResult {

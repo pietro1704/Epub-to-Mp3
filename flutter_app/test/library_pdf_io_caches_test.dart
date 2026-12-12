@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/screens/library_screen.dart';
-import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/cover_decoder.dart';
 import 'package:flutter_app/services/storage/local_conversion_store.dart';

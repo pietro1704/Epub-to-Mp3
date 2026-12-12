@@ -1,5 +1,5 @@
-import '../features/playback/measured_playback_binding.dart';
-import '../features/playback/measured_speech_alignment.dart';
+import '../playback/measured_playback_binding.dart';
+import '../playback/measured_speech_alignment.dart';
 import 'reader_reserved_system_insets.dart';
 import 'reader_search_overlay.dart';
 
@@ -10,26 +10,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart' show ReaderFontFamilyX, ReaderLayout, ReadingPositionSettings;
-import '../models/ebook_fulltext.dart';
-import '../services/playback/audio_player_service.dart';
-import '../services/playback/sentence_sync_coordinator.dart';
-import '../services/playback/sync_engine.dart';
-import '../services/reader/reading_position_saver.dart';
-import '../state/providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart' show ReaderFontFamilyX, ReaderLayout, ReadingPositionSettings;
+import '../../models/ebook_fulltext.dart';
+import '../../services/playback/audio_player_service.dart';
+import '../../services/playback/sentence_sync_coordinator.dart';
+import '../../services/playback/sync_engine.dart';
+import 'reading_position_saver.dart';
+import '../../state/providers.dart';
 
-import '../features/reader/reader_opening_chapter.dart';
-import '../models/reader_listening_position.dart';
-import '../models/tts_preferences.dart';
-import '../services/reader/narration_switch_policy.dart';
+import 'reader_opening_chapter.dart';
+import '../../models/reader_listening_position.dart';
+import '../../models/tts_preferences.dart';
+import 'narration_switch_policy.dart';
 import 'reader_narration_menu.dart';
-import '../screens/reading_preferences_screen.dart';
+import '../../screens/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
 import 'continuous_book_body.dart';
-import '../features/reader/note_sheet_sizing.dart';
-import '../features/reader/reader_link_resolver.dart';
+import 'note_sheet_sizing.dart';
+import 'reader_link_resolver.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 

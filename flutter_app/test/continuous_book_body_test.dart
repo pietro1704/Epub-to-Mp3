@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/features/reader/rich_reader_surface.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/reader/reader_scroll_planner.dart';
-import 'package:flutter_app/views/continuous_book_body.dart';
+import 'package:flutter_app/features/reader/reader_scroll_planner.dart';
+import 'package:flutter_app/features/reader/continuous_book_body.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

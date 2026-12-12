@@ -5,7 +5,7 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/instant_reader_view.dart';
+import 'package:flutter_app/features/reader/instant_reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

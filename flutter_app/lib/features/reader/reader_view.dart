@@ -1,24 +1,24 @@
-import '../services/ui_trace.dart';
-import '../services/reader/narration_pairing.dart';
-import '../models/reader_listening_position.dart';
-import '../features/reader/rich_reader_surface.dart';
-import '../features/reader/reader_page_indicator.dart';
+import '../../services/ui_trace.dart';
+import 'narration_pairing.dart';
+import '../../models/reader_listening_position.dart';
+import 'rich_reader_surface.dart';
+import 'reader_page_indicator.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/app_settings.dart';
+import '../../models/app_settings.dart';
 
-import '../models/ebook_fulltext.dart';
-import '../models/bookmark.dart';
-import '../models/book_language_corrections.dart';
-import '../models/language_names.dart';
-import '../l10n/app_localizations.dart';
-import '../services/reader/viewport_paginator.dart';
+import '../../models/ebook_fulltext.dart';
+import '../../models/bookmark.dart';
+import '../../models/book_language_corrections.dart';
+import '../../models/language_names.dart';
+import '../../l10n/app_localizations.dart';
+import 'viewport_paginator.dart';
 
-import '../state/providers.dart';
+import '../../state/providers.dart';
 import 'reader_theme_colors.dart';
 import 'reader_typography.dart';
 import 'reader_chapter_content.dart';

@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/book_language_corrections.dart';
 import '../../models/ebook_fulltext.dart';
-import '../reader/chapter_layout_map.dart';
+import '../../features/reader/chapter_layout_map.dart';
 
 /// Moves what a reader saved for one book to the one-chapter-per-file layout.
 /// Nothing is deleted: audio of a split chapter stays on disk and its old record

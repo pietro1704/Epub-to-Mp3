@@ -14,7 +14,7 @@ import 'package:flutter_app/services/conversion/local_conversion_record.dart';
 import 'package:flutter_app/services/storage/local_conversion_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/views/instant_reader_view.dart';
+import 'package:flutter_app/features/reader/instant_reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
