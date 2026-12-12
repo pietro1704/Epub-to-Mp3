@@ -29,6 +29,10 @@ class ContinuousBookBody extends StatefulWidget {
     this.onCenterTap,
     this.onAutoHideChrome,
     this.onLinkTap,
+    this.narrationChapter,
+    this.narrationRange,
+    this.followNarration = false,
+    this.pairRequest = 0,
   });
 
   final EbookFulltext fulltext;
@@ -47,6 +51,15 @@ class ContinuousBookBody extends StatefulWidget {
   final void Function(int chapter, int? scalar)? onPosition;
   final VoidCallback? onCenterTap, onAutoHideChrome;
   final ValueChanged<String?>? onLinkTap;
+
+  /// The chapter being narrated and the spoken UTF-16 range in it; painted, and followed
+  /// when [followNarration] is on.
+  final int? narrationChapter;
+  final TextRange? narrationRange;
+  final bool followNarration;
+
+  /// Bumped to go back to the narrated line after reading elsewhere.
+  final int pairRequest;
 
   @override
   State<ContinuousBookBody> createState() => _ContinuousBookBodyState();
@@ -76,6 +89,33 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
           setState(() => _available = window != null);
           if (window != null) _restore(0);
         });
+  }
+
+  @override
+  void didUpdateWidget(covariant ContinuousBookBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pairRequest != widget.pairRequest) {
+      _controller.resumeFollowing();
+      _followNarration(force: true);
+    } else if (oldWidget.narrationRange != widget.narrationRange ||
+        oldWidget.narrationChapter != widget.narrationChapter) {
+      _followNarration();
+    }
+  }
+
+  void _followNarration({bool force = false}) {
+    final chapter = widget.narrationChapter;
+    final range = widget.narrationRange;
+    if (_available != true || chapter == null || range == null) return;
+    if (!force && !widget.followNarration) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final text = widget.fulltext.chapters[chapter].text;
+      final scalar = text.substring(0, range.start.clamp(0, text.length)).runes.length;
+      // A chapter that is not mounted has no probe: the line is placed at its start.
+      final y = _probes[chapter]?.yOf(scalar) ?? 0;
+      _controller.follow(ReaderScrollPosition(chapter: chapter, offset: y));
+    });
   }
 
   /// Moves to the saved text offset once its chapter has been measured.
@@ -110,6 +150,7 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
       onCenterTap: widget.onCenterTap,
       onAutoHideChrome: widget.onAutoHideChrome,
       onLinkTap: widget.onLinkTap,
+      highlight: index == widget.narrationChapter ? widget.narrationRange : null,
     );
   }
 

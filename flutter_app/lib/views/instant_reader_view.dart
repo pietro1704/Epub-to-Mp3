@@ -238,7 +238,12 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
 
   /// The "Scrolling" layout reads the whole book in one scroll (as on iOS); [perChapter] is
   /// kept where the shared planner is unavailable and for the other layouts.
-  Widget _wrapContinuous(AppSettings settings, Widget perChapter) {
+  Widget _wrapContinuous(
+    AppSettings settings,
+    Widget perChapter, {
+    required List<SentenceSpan> spans,
+    required String? sentenceId,
+  }) {
     if (settings.readerLayout != ReaderLayout.scrolling) return perChapter;
     final fontSize = settings.readerPointSize;
     final fg = ReaderThemeColors.foreground(
@@ -272,6 +277,17 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
         fontFamily: settings.readerFontFamily.flutterFontFamily,
       ),
       fallback: perChapter,
+      narrationChapter: _currentChapterIndex,
+      narrationRange: settings.readerAudioTracking
+          ? richHighlightRange(
+              measured: _measuredRange,
+              spans: spans,
+              sentenceId: sentenceId,
+              text: _resolveChapter(_currentChapterIndex)!.text,
+            )
+          : null,
+      followNarration: settings.readerAutoScroll,
+      pairRequest: ref.watch(readerPairRequestProvider),
       onCenterTap: () => _setChromeVisible(!_chromeVisible),
       onAutoHideChrome: () => _setChromeVisible(false),
       onLinkTap: (href) =>
@@ -504,6 +520,12 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                     onCenterTap: () => _setChromeVisible(!_chromeVisible),
                     onAutoHideChrome: () => _setChromeVisible(false),
                   ),
+                    spans: spans,
+                    sentenceId:
+                        _anchoredSentenceId ??
+                        (ownsHighlight && !_sentenceReleased
+                            ? _liveSentenceId ?? widget.activeSentenceId
+                            : null),
                   ),
                 ),
               ],

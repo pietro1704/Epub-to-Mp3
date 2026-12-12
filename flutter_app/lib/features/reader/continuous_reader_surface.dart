@@ -9,6 +9,16 @@ class ContinuousReaderController {
   void Function(ReaderScrollPosition position)? _jump;
 
   void jumpTo(ReaderScrollPosition position) => _jump?.call(position);
+
+  Future<void> Function(ReaderScrollPosition playing)? _follow;
+  VoidCallback? _resume;
+
+  /// Narration follow: scrolls the playing line into view, mounting its chapter first. Held
+  /// while the reader scrolled by hand recently (see [resumeFollowing]).
+  Future<void> follow(ReaderScrollPosition playing) async => _follow?.call(playing);
+
+  /// Following again after a manual scroll (a "go to the narrated page" request).
+  void resumeFollowing() => _resume?.call();
 }
 
 /// Whole-book scrolling: the chapters of the shared planner's window stacked in one scroll.
@@ -56,6 +66,10 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
   /// A new window is laid out but the position is not back under the top edge yet: the
   /// offset still belongs to the old window, so it must not be resolved.
   bool _settling = false;
+  DateTime? _lastDrag;
+
+  /// How long a manual scroll keeps narration follow from moving the page.
+  static const _manualHold = Duration(seconds: 8);
 
   double get _viewport =>
       _controller.hasClients ? _controller.position.viewportDimension : widget.estimate;
@@ -64,6 +78,8 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
   void initState() {
     super.initState();
     widget.controller?._jump = _jumpTo;
+    widget.controller?._follow = _follow;
+    widget.controller?._resume = () => _lastDrag = null;
     _replan();
   }
 
@@ -112,6 +128,45 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
     }
   }
 
+  Future<void> _follow(ReaderScrollPosition playing) async {
+    final window = _window;
+    if (window == null || _settling || !_controller.hasClients) return;
+    final last = _lastDrag;
+    final action = await _planner.follow(
+      chapterCount: widget.chapterCount,
+      window: window,
+      heights: _heights,
+      estimate: widget.estimate,
+      viewport: _viewport,
+      windowOffset: _controller.offset,
+      playing: playing,
+      userScrolledRecently: last != null && DateTime.now().difference(last) < _manualHold,
+    );
+    if (!mounted || action is! FollowScrollTo) return;
+    if (action.window == _window) {
+      await _controller.animateTo(
+        action.windowOffset.clamp(0.0, _controller.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+      return;
+    }
+    // The playing chapter is outside the window: mount around it, then place the line.
+    _settling = true;
+    _position = action.position;
+    setState(() => _window = action.window);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _settling = false;
+      if (!mounted || !_controller.hasClients) return;
+      _anchoring = true;
+      _controller.jumpTo(
+        action.windowOffset.clamp(0.0, _controller.position.maxScrollExtent),
+      );
+      _anchoring = false;
+      _resolve();
+    });
+  }
+
   void _measured(int chapter, double height) {
     if (_heights[chapter] == height) return;
     _heights[chapter] = height;
@@ -120,6 +175,9 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
 
   bool _onScroll(ScrollNotification notification) {
     if (_anchoring || _settling || notification.depth != 0) return false;
+    if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
+      _lastDrag = DateTime.now();
+    }
     if (notification is ScrollUpdateNotification || notification is ScrollEndNotification) {
       _resolve();
     }
@@ -184,7 +242,11 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
 
   @override
   void dispose() {
-    if (widget.controller?._jump == _jumpTo) widget.controller?._jump = null;
+    if (widget.controller?._jump == _jumpTo) {
+      widget.controller?._jump = null;
+      widget.controller?._follow = null;
+      widget.controller?._resume = null;
+    }
     _controller.dispose();
     super.dispose();
   }
