@@ -22,3 +22,37 @@ fn library_recent_order_json_puts_a_re_added_book_first_without_a_read_date() {
         assert!(converter_library_recent_order_json_v1(ptr::null()).is_null());
     }
 }
+
+#[test]
+fn book_backup_exclusion_accepts_a_library_entry_and_rejects_bad_flags() {
+    unsafe {
+        let request = CString::new(
+            r#"{"metadata":{"id":"book-a","title":"An older entry"},"excludedFromBackup":true}"#,
+        )
+        .unwrap();
+        let raw = converter_library_book_backup_exclusion_json_v1(request.as_ptr());
+        assert!(!raw.is_null());
+        let response: serde_json::Value =
+            serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+        converter_string_free(raw);
+        assert_eq!(
+            response,
+            serde_json::json!({
+                "metadata": {"id":"book-a","title":"An older entry","excludedFromBackup":true},
+                "excludedFromBackup":true
+            })
+        );
+
+        for bad_json in [
+            r#"{"metadata":{"id":"book-a","excludedFromBackup":"true"}}"#,
+            r#"{"metadata":{"id":"book-a"},"excludedFromBackup":1}"#,
+        ] {
+            let bad = CString::new(bad_json).unwrap();
+            assert!(converter_library_book_backup_exclusion_json_v1(bad.as_ptr()).is_null());
+            let error = converter_last_error();
+            assert!(!error.is_null());
+            assert!(CStr::from_ptr(error).to_str().unwrap().contains("boolean"));
+            converter_string_free(error);
+        }
+    }
+}

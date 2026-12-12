@@ -1,0 +1,14 @@
+{
+  "operation": "libraryBookBackupExclusion",
+  "input": {
+    "metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}},
+    "steps": [{}, {"excludedFromBackup": true}, {}, {"excludedFromBackup": false}, {}]
+  },
+  "expected": [
+    {"metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}}, "excludedFromBackup": false},
+    {"metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}, "excludedFromBackup": true}, "excludedFromBackup": true},
+    {"metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}, "excludedFromBackup": true}, "excludedFromBackup": true},
+    {"metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}}, "excludedFromBackup": false},
+    {"metadata": {"id": "book-a", "title": "An older entry", "readingPosition": {"page": 3}}, "excludedFromBackup": false}
+  ]
+}
