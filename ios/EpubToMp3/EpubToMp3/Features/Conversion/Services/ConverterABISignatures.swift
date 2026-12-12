@@ -80,4 +80,5 @@ typealias ConverterModelInstallOperationFree = @convention(c) (UnsafeMutableRawP
 typealias ConverterTtsCatalogLanguagesV1 = @convention(c) (UnsafePointer<CChar>?, UInt32) -> UnsafeMutablePointer<CChar>?
 typealias ConverterTtsResolveLanguageModelV1 = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 typealias ConverterBookNarrationPlanV1 = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
+typealias ConverterTtsFirstLaunchModelsV1 = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 typealias ConverterBookLanguageV1 = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?

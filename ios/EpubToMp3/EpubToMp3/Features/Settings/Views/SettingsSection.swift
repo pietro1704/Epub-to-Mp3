@@ -62,7 +62,9 @@ enum SettingsSection: Int, CaseIterable {
         case .advanced:
             return nil
         case .about:
-            return nil
+            // Acknowledgements: the licences of the downloaded voices require their credit.
+            let credits = FirstLaunchVoices.credits(in: .standard)
+            return credits.isEmpty ? nil : credits.joined(separator: "\n")
         }
     }
 }

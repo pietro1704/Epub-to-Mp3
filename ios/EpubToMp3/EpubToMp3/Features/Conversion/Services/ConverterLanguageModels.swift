@@ -7,6 +7,7 @@ struct ConverterLanguageModels {
     var resolveJSON: ConverterTtsResolveLanguageModelV1?
     var bookLanguageJSON: ConverterBookLanguageV1?
     var narrationPlanJSON: ConverterBookNarrationPlanV1?
+    var firstLaunchJSON: ConverterTtsFirstLaunchModelsV1?
     var freeString: ConverterStringFree = { _ in }
     var lastError: ConverterLastError = { nil }
 
@@ -15,6 +16,17 @@ struct ConverterLanguageModels {
         let data = try owned(platform.withCString { read($0, androidAPI) })
         struct Response: Decodable { let languages: [CatalogLanguage] }
         return try JSONDecoder().decode(Response.self, from: data).languages
+    }
+
+    func firstLaunchVoices(deviceLanguages: [String], installed: [String], platform: String) throws -> [FirstLaunchVoice] {
+        guard let read = firstLaunchJSON else { throw EmbeddedConverterError.artifactUnavailable }
+        let body = try JSONSerialization.data(withJSONObject: [
+            "schema_version": 1, "device_languages": deviceLanguages,
+            "installed_model_ids": installed, "platform": platform,
+        ])
+        let data = try owned(String(decoding: body, as: UTF8.self).withCString { read($0) })
+        struct Response: Decodable { let models: [FirstLaunchVoice] }
+        return try JSONDecoder().decode(Response.self, from: data).models
     }
 
     func resolve(_ request: LanguageModelResolutionRequest) throws -> LanguageModelResolution {

@@ -101,7 +101,10 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = SpeechModelLibraryClient.shared
-        Task { await SpeechModelLibraryClient.shared.reconnectPendingTransfers() }
+        Task {
+            await SpeechModelLibraryClient.shared.reconnectPendingTransfers()
+            FirstLaunchVoices.startAtLaunch()
+        }
         configureMainWindowIfNeeded()
     }
 
@@ -179,7 +182,10 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         SystemConversionBackgroundPlatform.registerLaunchHandlers()
         backgroundPacing.start()
         _ = SpeechModelLibraryClient.shared
-        Task { await SpeechModelLibraryClient.shared.reconnectPendingTransfers() }
+        Task {
+            await SpeechModelLibraryClient.shared.reconnectPendingTransfers()
+            FirstLaunchVoices.startAtLaunch()
+        }
         DispatchQueue.global(qos: .utility).async { try? BookBackupExclusion.excludeHeavyStorage(BookBackupExclusion.heavyDirectories()) }
         library.installUITestFixtureIfRequested()
         if ProcessInfo.processInfo.arguments.contains("-uiTestResetReaderPosition") {
