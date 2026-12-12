@@ -31,6 +31,11 @@ struct BookBackupExclusion {
         return result
     }
 
+    /// The library menu item toggles: "Don't include in the iCloud backup" / "Include in the iCloud backup".
+    static func menuTitleKey(isExcluded: Bool) -> String {
+        isExcluded ? "library.includeInBackup" : "library.excludeFromBackup"
+    }
+
     static func setExcluded(_ excluded: Bool, at url: URL) throws {
         var values = URLResourceValues()
         values.isExcludedFromBackup = excluded

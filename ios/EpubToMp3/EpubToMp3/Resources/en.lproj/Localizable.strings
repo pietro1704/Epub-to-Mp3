@@ -726,3 +726,5 @@
 "toc.restoreName" = "Restore automatic name";
 "toc.renameSave" = "Save";
 "toc.renameFailed" = "The chapter name could not be saved. Use a single line of up to 200 characters.";
+"library.excludeFromBackup" = "Don't include in iCloud backup";
+"library.includeInBackup" = "Include in iCloud backup";
