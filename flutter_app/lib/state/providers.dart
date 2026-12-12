@@ -25,21 +25,21 @@ import '../features/playback/system_voice_languages.dart';
 import '../features/playback/audio_player_service.dart';
 import '../features/playback/background_audio_handler.dart';
 import '../features/playback/mpris_service.dart';
-import '../services/storage/book_derived_data_remover.dart';
-import '../services/storage/bookmark_store.dart';
+import '../features/library/storage/book_derived_data_remover.dart';
+import '../features/library/storage/bookmark_store.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/android_voice_audition.dart';
 import '../services/conversion/desktop_embedded_converter.dart'
     show DesktopEmbeddedConverter;
 import '../services/conversion/voice_audition.dart';
-import '../services/storage/local_fulltext_cache.dart';
+import '../features/library/storage/local_fulltext_cache.dart';
 import '../services/conversion/local_conversion_job.dart';
 import '../features/playback/playback_snapshot.dart';
 import '../features/playback/playback_resume_persistence.dart';
 import '../features/playback/resume_rewind.dart';
 import '../features/playback/playback_speed_choice.dart';
 import '../features/playback/background_pacing_controller.dart';
-import '../services/storage/resume_store.dart';
+import '../features/library/storage/resume_store.dart';
 import '../features/playback/sync_engine.dart';
 
 part '../features/settings/settings_providers.dart';

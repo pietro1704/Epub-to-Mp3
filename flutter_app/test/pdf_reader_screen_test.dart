@@ -8,7 +8,7 @@ import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
-import 'package:flutter_app/screens/book_open_screen.dart';
+import 'package:flutter_app/features/library/book_open_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_app/state/providers.dart';

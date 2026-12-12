@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import '../../models/book_entity.dart';
-import '../../services/storage/library_store.dart';
+import 'storage/library_store.dart';
 import 'public_book_download.dart';
 
 /// Imports a downloaded public book; the staging [download] is consumed either way.

@@ -6,7 +6,7 @@ import '../services/conversion/local_conversion_job.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../state/providers.dart';
 import '../features/reader/reader_toc_audio_state.dart';
-import 'library_screen.dart' show libraryStoreProvider;
+import '../features/library/library_screen.dart' show libraryStoreProvider;
 import 'conversion_log_screen.dart';
 import '../features/settings/settings_screen.dart';
 

@@ -7,7 +7,7 @@ import 'dart:async';
 import '../services/audio_share.dart' show availableAudioPaths;
 import '../services/conversion/audio_export.dart';
 import '../services/conversion/local_conversion_record.dart';
-import 'library_screen.dart' show libraryStoreProvider;
+import '../features/library/library_screen.dart' show libraryStoreProvider;
 
 import '../state/providers.dart';
 import '../l10n/app_localizations.dart';

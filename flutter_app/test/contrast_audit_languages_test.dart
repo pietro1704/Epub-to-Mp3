@@ -7,7 +7,7 @@ import 'package:flutter_app/design_system/app_theme.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/language_model_resolution.dart';
-import 'package:flutter_app/screens/library_screen.dart';
+import 'package:flutter_app/features/library/library_screen.dart';
 import 'package:flutter_app/screens/missing_narration_dialog.dart';
 import 'package:flutter_app/screens/models_languages_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';

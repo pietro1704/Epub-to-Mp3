@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/screens/chapter_range_picker.dart';
+import 'package:flutter_app/features/library/chapter_range_picker.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';

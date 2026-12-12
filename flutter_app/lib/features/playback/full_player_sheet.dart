@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 
-import '../../views/cover_image.dart';
+import '../library/cover_image.dart';
 import 'seek_interval_icon.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +20,7 @@ import '../../models/job_snapshot.dart';
 import 'chapter_duration_estimate.dart';
 import 'playback_clock.dart';
 import 'audio_player_service.dart';
-import '../../screens/library_screen.dart';
+import '../library/library_screen.dart';
 import '../../state/providers.dart';
 import '../reader/reader_toc_audio_state.dart';
 

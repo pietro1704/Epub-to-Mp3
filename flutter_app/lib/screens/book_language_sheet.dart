@@ -11,7 +11,7 @@ import '../models/language_order.dart';
 import '../models/narration_plan.dart';
 import '../services/conversion/embedded_conversion_contract.dart';
 import '../state/providers.dart';
-import 'library_screen.dart' show libraryStoreProvider;
+import '../features/library/library_screen.dart' show libraryStoreProvider;
 
 /// The book's language sheet (Apple "book language sheet"): what was detected in the text
 /// ("Português 90%, also written in Français, quotes in Latin"), a line when the file declares

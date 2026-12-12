@@ -9,7 +9,7 @@ import 'package:flutter_app/design_system/app_theme.dart';
 import 'package:flutter_app/features/library/library_book_facts.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
-import 'package:flutter_app/screens/library_screen.dart';
+import 'package:flutter_app/features/library/library_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/contrast_audit.dart';

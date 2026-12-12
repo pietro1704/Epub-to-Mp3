@@ -1,4 +1,4 @@
-part of '../../screens/book_open_screen.dart';
+part of '../library/book_open_screen.dart';
 
 mixin BookLocalPlaybackExecution
     on ConsumerState<BookOpenScreen>, BookContentSession, BookPlaybackSession {

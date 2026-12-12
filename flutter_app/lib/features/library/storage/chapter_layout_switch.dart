@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../models/ebook_fulltext.dart';
-import '../conversion/embedded_converter.dart';
+import '../../../models/ebook_fulltext.dart';
+import '../../../services/conversion/embedded_converter.dart';
 import 'bookmark_store.dart';
 import 'chapter_layout_migration.dart';
 

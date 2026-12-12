@@ -6,7 +6,7 @@
 
 import '../../design_system/player_adaptive_layout.dart';
 import '../../services/conversion/pdf_ocr_preparer.dart';
-import '../../services/cover_decoder.dart';
+import '../library/cover_decoder.dart';
 import '../../models/playback_speeds.dart';
 
 import 'dart:async';
@@ -24,9 +24,9 @@ import 'now_playing_artwork.dart';
 
 import 'background_audio_handler.dart' as background_audio;
 import '../../state/providers.dart';
-import '../../views/cover_image.dart';
+import '../library/cover_image.dart';
 import 'full_player_sheet.dart';
-import '../../screens/library_screen.dart';
+import '../library/library_screen.dart';
 
 class MiniPlayerBar extends ConsumerWidget {
   const MiniPlayerBar({super.key});

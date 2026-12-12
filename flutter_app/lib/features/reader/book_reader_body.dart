@@ -1,4 +1,4 @@
-part of '../../screens/book_open_screen.dart';
+part of '../library/book_open_screen.dart';
 
 /// Counts reader body builds so a test can prove unrelated library changes do not rebuild it.
 @visibleForTesting

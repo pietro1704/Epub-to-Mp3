@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/storage/local_fulltext_cache.dart';
+import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _book({List<Map<String, Object?>>? notes}) => {

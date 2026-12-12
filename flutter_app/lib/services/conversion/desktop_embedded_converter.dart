@@ -9,7 +9,7 @@ import 'model_install/model_install_runner.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../models/language_model_resolution.dart';
 import '../../models/narration_plan.dart';
-import '../storage/local_fulltext_cache.dart';
+import '../../features/library/storage/local_fulltext_cache.dart';
 import 'converter_core_json.dart';
 import 'desktop_conversion_runner.dart';
 import 'desktop_conversion_worker.dart';

@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/providers.dart';
-import '../../screens/book_open_screen.dart';
-import '../../screens/library_screen.dart';
+import '../library/book_open_screen.dart';
+import '../library/library_screen.dart';
 
 class ReaderTab extends ConsumerWidget {
   const ReaderTab({super.key});
