@@ -180,6 +180,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         backgroundPacing.start()
         _ = SpeechModelLibraryClient.shared
         Task { await SpeechModelLibraryClient.shared.reconnectPendingTransfers() }
+        DispatchQueue.global(qos: .utility).async { try? BookBackupExclusion.excludeHeavyStorage(BookBackupExclusion.heavyDirectories()) }
         library.installUITestFixtureIfRequested()
         if ProcessInfo.processInfo.arguments.contains("-uiTestResetReaderPosition") {
             ReaderProgressStore.clearAll()

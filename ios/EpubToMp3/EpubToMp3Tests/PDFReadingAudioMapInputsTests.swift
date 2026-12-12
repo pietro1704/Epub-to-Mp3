@@ -41,6 +41,30 @@ final class PDFReadingAudioMapInputsTests: XCTestCase {
 /// `playbackResumeRewind`, `chapterDurationEstimate`, `sentenceTiming`) and mirrors
 /// (`playbackClock`, `followPairing`, `chapterWordCount`).
 final class SharedContractsTests: XCTestCase {
+    /// converter-core's fixture for a book's backup exclusion: the same steps through the Apple binding.
+    func testAppleMatchesTheBackupExclusionFixture() throws {
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        #if os(iOS) && !targetEnvironment(simulator)
+        throw XCTSkip("The contract files live in the source checkout")
+        #endif
+        let file = root.appendingPathComponent("crates/converter-core/tests/fixtures/library_book_backup_exclusion.json")
+        let contract = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let input = try XCTUnwrap(contract["input"] as? [String: Any])
+        let steps = try XCTUnwrap(input["steps"] as? [[String: Any]])
+        var metadata = try XCTUnwrap(input["metadata"] as? [String: Any])
+        var actual: [Any] = []
+        for step in steps {
+            var request: [String: Any] = ["metadata": metadata]
+            if let flag = step["excludedFromBackup"] { request["excludedFromBackup"] = flag }
+            let output = try ConverterFFIAdapter().libraryBookBackupExclusionJSON(
+                request: JSONSerialization.data(withJSONObject: request))
+            let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: output) as? [String: Any])
+            metadata = try XCTUnwrap(answer["metadata"] as? [String: Any])
+            actual.append(answer)
+        }
+        XCTAssertEqual(actual as NSArray, try XCTUnwrap(contract["expected"] as? NSArray))
+    }
+
     func testAppleMatchesTheContractCasesItBindsOrMirrors() throws {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let directory = root.appendingPathComponent("crates/converter-core/tests/contracts")

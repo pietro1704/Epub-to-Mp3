@@ -75,6 +75,11 @@ extension ConverterFFIAdapter {
     /// The library's recent order and read dates, as the JSON of `converter_library_recent_order_json_v1`.
     func libraryRecentOrderJSON(request: Data) throws -> Data { try callJSON(libraryRecentOrder, request: request) }
 
+    /// A book's backup exclusion, as the JSON of `converter_library_book_backup_exclusion_json_v1`.
+    func libraryBookBackupExclusionJSON(request: Data) throws -> Data {
+        try callJSON(libraryBookBackupExclusion, request: request)
+    }
+
     /// The rewind when a book resumes after a pause, as the JSON of `converter_playback_resume_rewind_json_v1`.
     func playbackResumeRewindJSON(request: Data) throws -> Data { try callJSON(resumeRewind, request: request) }
 
