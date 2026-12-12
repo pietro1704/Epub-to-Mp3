@@ -1,9 +1,10 @@
 use converter_core::{
+    punctuation_narration::PunctuationPlan,
     text::normalise_whitespace,
     tts_preferences::{SegmentPolicy, TtsPreferences},
     tts_session::{
-        normalize_audio, AudioFormat, FailureKind, RecoveryAttempt, SynthesisReceipt, TtsFailure,
-        CONTRACT_VERSION,
+        normalize_audio, segment_narration, AudioFormat, FailureKind, NarrationSegment,
+        RecoveryAttempt, SynthesisReceipt, TtsFailure, CONTRACT_VERSION,
     },
 };
 use serde_json::{json, Value};
@@ -15,7 +16,7 @@ pub struct ConversionSession {
     language: String,
     session_id: String,
     preferences: TtsPreferences,
-    segments: Vec<(usize, String)>,
+    segments: Vec<(usize, NarrationSegment)>,
     cursor: usize,
     policy: SegmentPolicy,
     attempt: RecoveryAttempt,
@@ -69,8 +70,10 @@ impl ConversionSession {
                 .ok_or_else(|| error("Missing chapter index"))? as usize;
             let text = normalise_whitespace(chapter["text"].as_str().unwrap_or_default());
             let limit = descriptor.capabilities.max_text_chars.min(800);
-            let chunks = converter_core::tts_session::segment_text(&text, limit.min(180), limit)
-                .map_err(error)?;
+            let punctuation =
+                PunctuationPlan::new(&text, Some(language), preferences.punctuation_narration);
+            let chunks =
+                segment_narration(&text, 0, limit.min(180), limit, &punctuation).map_err(error)?;
             source_chapters.push((index, text));
             segments.extend(chunks.into_iter().map(|chunk| (index, chunk)));
         }
@@ -101,7 +104,7 @@ impl ConversionSession {
         if self.chapter_ready {
             return Err(error("Collect the completed chapter before advancing"));
         }
-        let Some((chapter, text)) = self.segments.get(self.cursor) else {
+        let Some((chapter, segment)) = self.segments.get(self.cursor) else {
             return Ok("null".into());
         };
         if self
@@ -112,7 +115,12 @@ impl ConversionSession {
             return Ok(json!({"waiting": true}).to_string());
         }
         let selection = self.attempt.selection();
-        Ok(json!({"session_id": self.session_id, "chapter": chapter, "index": self.cursor, "total": self.segments.len(), "text": text, "selection": selection, "fallback_used": self.attempt.fallback_used()}).to_string())
+        let mut next = json!({"session_id": self.session_id, "chapter": chapter, "index": self.cursor, "total": self.segments.len(), "text": segment.text, "selection": selection, "fallback_used": self.attempt.fallback_used()});
+        if let Some(speech) = &segment.speech_text {
+            next["speech_text"] = json!(speech);
+            next["speech_offsets"] = json!(segment.speech_offsets);
+        }
+        Ok(next.to_string())
     }
 
     pub fn policy_state_json(&self) -> Result<String, JsValue> {
@@ -290,12 +298,19 @@ impl ConversionSession {
             if *chapter < position.chapter_index {
                 continue;
             }
-            let (text, _) = plan.remaining_text(*chapter, text).map_err(error)?;
+            let punctuation = PunctuationPlan::new(
+                text,
+                Some(&self.language),
+                self.preferences.punctuation_narration,
+            );
+            let (text, offset) = plan.remaining_text(*chapter, text).map_err(error)?;
             segments.extend(
-                converter_core::tts_session::segment_text(
+                segment_narration(
                     text,
+                    offset,
                     self.text_limit.min(180),
                     self.text_limit,
+                    &punctuation,
                 )
                 .map_err(error)?
                 .into_iter()

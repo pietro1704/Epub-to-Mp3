@@ -82,6 +82,7 @@ fn chunk_preferences() -> TtsPreferences {
     TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         primary: TtsSelection {
             engine: "chunk-contract".into(),
             model_id: None,
@@ -116,6 +117,50 @@ fn chunk_worker(root: &Path, calls: Arc<Mutex<Vec<String>>>) -> ConversionWorker
 }
 
 #[test]
+fn typed_worker_narrates_punctuation_after_seeking_inside_quotes() {
+    let root = tempfile::tempdir().unwrap();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let worker = chunk_worker(root.path(), calls.clone());
+    let full = "Leu: \"Era (um) livro.\"";
+    let offset = full.find("Era").unwrap();
+    let remaining = &full[offset..];
+    let request = preference_test_request();
+    let mut preferences = chunk_preferences();
+    *worker.render_progress.lock().unwrap() =
+        render_progress::RenderProgress::new([(0, remaining.chars().count())]);
+    let synthesize = |preferences: &TtsPreferences| {
+        worker
+            .synthesize_preferences_at_generation(
+                &request,
+                preferences,
+                remaining,
+                &root.path().join("punctuation.mp3"),
+                0,
+                Some("pt-BR"),
+                &std::sync::atomic::AtomicBool::new(false),
+                &Mutex::new(Vec::new()),
+                1,
+                None,
+                &[],
+                &[],
+                None,
+                Some((full, offset)),
+            )
+            .unwrap();
+    };
+    synthesize(&preferences);
+    preferences.punctuation_narration.parentheses = false;
+    synthesize(&preferences);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [
+            "Era abre parênteses um fecha parênteses livro. fecha aspas",
+            "Era (um) livro. fecha aspas",
+        ],
+    );
+}
+
+#[test]
 fn typed_worker_consumes_boundary_whitespace_and_uses_paragraph_metadata() {
     let root = tempfile::tempdir().unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
@@ -140,6 +185,7 @@ fn typed_worker_consumes_boundary_whitespace_and_uses_paragraph_metadata() {
             None,
             &[paragraph_end],
             &[],
+            None,
             None,
         )
         .unwrap();
@@ -258,6 +304,7 @@ fn heading_pause_reaches_streamed_bytes_and_final_artifact_once() {
                 &[5, text.chars().count()],
                 &[5],
                 None,
+                None,
             )
             .unwrap()
     };
@@ -334,6 +381,7 @@ fn each_chunk_says_where_it_starts_in_the_stream_and_in_the_chapter_file() {
             &[5, 11, 17],
             &[5, 11],
             None,
+            None,
         )
         .unwrap();
     let anchors: Vec<_> = chunks
@@ -378,6 +426,7 @@ fn cached_equal_speech_is_bound_to_each_source_occurrence_after_reuse() {
             None,
             &[5, 11, 17],
             &[5, 11],
+            None,
             None,
         )
         .unwrap();

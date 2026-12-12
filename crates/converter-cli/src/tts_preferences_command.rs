@@ -96,6 +96,8 @@ pub(super) struct CapturedTtsPreferences {
     primary: CapturedTtsSelection,
     secondary: Option<CapturedTtsSelection>,
     allow_online_fallback: bool,
+    #[serde(default)]
+    punctuation_narration: converter_core::tts_preferences::PunctuationNarration,
 }
 
 pub(super) fn parse_captured_preferences(
@@ -106,6 +108,7 @@ pub(super) fn parse_captured_preferences(
     let preferences = converter_core::tts_preferences::TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: captured.punctuation_narration,
         policy_version: captured.policy_version,
         primary: captured.primary.into_selection(),
         secondary: captured.secondary.map(CapturedTtsSelection::into_selection),

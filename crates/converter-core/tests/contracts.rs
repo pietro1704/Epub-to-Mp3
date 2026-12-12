@@ -6,6 +6,21 @@ use serde_json::{json, Value};
 
 fn run(operation: &str, input: &Value) -> Value {
     match operation {
+        "narratedQuotationMarks" => {
+            let passages: Vec<String> = input["passages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|passage| {
+                    let spoken = converter_core::punctuation_narration::narration_text_json(
+                        &passage.to_string(),
+                    )
+                    .unwrap();
+                    serde_json::from_str(&spoken).unwrap()
+                })
+                .collect();
+            json!({"passages": passages})
+        }
         "pdfReadingMap" => {
             let output = converter_core::pdf_reading_map_json(&input.to_string()).unwrap();
             serde_json::from_str(&output).unwrap()

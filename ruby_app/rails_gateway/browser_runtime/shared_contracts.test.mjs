@@ -10,6 +10,9 @@ const contracts = new URL("../../../crates/converter-core/tests/contracts/", imp
 
 function operations(wasm) {
   return {
+    narratedQuotationMarks: ({ passages }) => ({
+      passages: passages.map(passage => JSON.parse(wasm.narration_text_json_v1(JSON.stringify(passage)))),
+    }),
     pdfReadingMap: (input) => JSON.parse(wasm.pdf_reading_map_json_v1(JSON.stringify(input))),
     chapterDownloads: (input) => JSON.parse(wasm.chapter_downloads_json_v1(JSON.stringify(input))),
     conversionQueue: (input) => JSON.parse(wasm.conversion_queue_json_v1(JSON.stringify(input))),
@@ -51,5 +54,21 @@ test("converter-wasm matches every contract case", { skip: withoutWasm }, async 
     const { operation, input, expected } = JSON.parse(readFileSync(new URL(name, contracts), "utf8"))
     assert.ok(run[operation], `${name}: unbound operation ${operation}`)
     assert.deepEqual(run[operation](input), expected, name)
+  }
+})
+
+test("converter-wasm keeps source offsets when listening from inside a quote", { skip: withoutWasm }, async () => {
+  const wasm = await loadTestWasm()
+  const text = 'Disse: "Era (sim)."'
+  const session = new wasm.ConversionSession(JSON.stringify([{index: 0, text}]), "{}", "pt-BR")
+  try {
+    session.set_listening_position_json_v2(JSON.stringify({version: 2, chapter_index: 0, text_offset: 8}))
+    const segment = JSON.parse(session.next_segment())
+    assert.equal(segment.text, 'Era (sim)."')
+    assert.equal(segment.speech_text, "Era abre parênteses sim fecha parênteses. fecha aspas")
+    assert.equal(segment.speech_offsets[segment.speech_text.indexOf("sim")], 5)
+    assert.equal(segment.speech_offsets[segment.speech_text.indexOf("fecha aspas")], null)
+  } finally {
+    session.free()
   }
 })

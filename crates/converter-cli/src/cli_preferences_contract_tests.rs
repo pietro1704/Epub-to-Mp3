@@ -7,6 +7,18 @@ use super::tts_preferences_command::{
 };
 
 #[test]
+fn captured_preferences_keep_both_punctuation_switches() {
+    let captured = parse_captured_preferences(
+        r#"{"primary":{"engine":"piper","model_id":"pt_BR-faber-medium"},
+             "secondary":null,"allow_online_fallback":false,
+             "punctuation_narration":{"quotes":false}}"#,
+    )
+    .unwrap();
+    assert!(!captured.punctuation_narration.quotes);
+    assert!(captured.punctuation_narration.parentheses);
+}
+
+#[test]
 fn only_explicit_legacy_engine_overrides_the_faber_default() {
     use converter_core::tts_preferences::{TtsPreferences, TtsSelection};
     let initial = TtsPreferences::default();
@@ -25,6 +37,7 @@ fn only_explicit_legacy_engine_overrides_the_faber_default() {
     let saved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -60,6 +73,7 @@ fn manual_override_is_strict_and_model_reaches_effective_preferences() {
     let saved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {
@@ -158,6 +172,7 @@ fn explicit_consent_revocation_overrides_saved_consent_without_mutating_it() {
     let saved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {
@@ -256,6 +271,7 @@ fn captured_preferences_replace_saved_voice_and_consent_without_writing_the_prof
     let saved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -273,6 +289,7 @@ fn captured_preferences_replace_saved_voice_and_consent_without_writing_the_prof
     let captured = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -322,6 +339,7 @@ fn captured_preferences_reject_invalid_schema_policy_and_duplicate_arguments() {
     let approved = TtsPreferences {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
+        punctuation_narration: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {

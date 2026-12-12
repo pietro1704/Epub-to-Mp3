@@ -44,6 +44,7 @@ impl ConversionWorker {
             &[],
             &[],
             None,
+            None,
         )
     }
 
@@ -62,6 +63,7 @@ impl ConversionWorker {
         paragraph_ends: &[usize],
         heading_ends: &[usize],
         spoken_chapter: Option<&crate::epub::footnote_narration::SpokenChapter>,
+        punctuation_source: Option<(&str, usize)>,
     ) -> Result<(), WorkerError> {
         use std::io::Write;
         preferences
@@ -138,6 +140,13 @@ impl ConversionWorker {
             .lock()
             .expect("source identity lock")
             .clone();
+        // Pair quotes over the chapter before splitting it into provider-sized segments.
+        let (punctuation_text, punctuation_offset) = punctuation_source.unwrap_or((text, 0));
+        let punctuation = crate::punctuation_narration::PunctuationPlan::new(
+            punctuation_text,
+            language,
+            preferences.punctuation_narration,
+        );
         while let Some(segment) = segments.pop_front() {
             let passage_language = super::language_routing::language_for_segment(
                 &language_passages,
@@ -217,6 +226,8 @@ impl ConversionWorker {
                 .with_note_edges(note_edges),
                 book_identity: book_identity.as_deref(),
                 segment_cache: &segment_cache,
+                punctuation: &punctuation,
+                punctuation_offset,
             };
             // Marks of the last rendered attempt, with the text their offsets count in.
             let sentence_marks = std::cell::RefCell::new((String::new(), Vec::new()));

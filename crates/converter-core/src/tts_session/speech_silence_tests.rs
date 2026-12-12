@@ -107,6 +107,12 @@ fn request_cache_material_keeps_the_historical_shape_of_every_level() {
     let material = |silence_trim| {
         let preferences = crate::tts_preferences::TtsPreferences {
             silence_trim,
+            // Narrated punctuation is on by default and versions the key; the historical shape is
+            // the one without it.
+            punctuation_narration: crate::punctuation_narration::PunctuationNarration {
+                quotes: false,
+                parentheses: false,
+            },
             ..Default::default()
         };
         request_cache_material("book", Some("pt-BR"), &preferences, &[]).unwrap()

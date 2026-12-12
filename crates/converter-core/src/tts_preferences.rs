@@ -7,6 +7,7 @@ mod segment_policy;
 mod tests;
 mod validation;
 
+pub use crate::punctuation_narration::PunctuationNarration;
 pub use segment_policy::SegmentPolicy;
 
 pub const FABER_MODEL_ID: &str = "pt_BR-faber-medium";
@@ -97,6 +98,8 @@ pub struct TtsPreferences {
     /// Additive: absent means `off`; `light`, `medium` and `strong` are sent explicitly.
     #[serde(skip_serializing_if = "SilenceTrim::is_default")]
     pub silence_trim: SilenceTrim,
+    #[serde(skip_serializing_if = "PunctuationNarration::is_default")]
+    pub punctuation_narration: PunctuationNarration,
 }
 impl TtsPreferences {
     /// App settings opt into recovery; unversioned headless/job selections stay strict.
@@ -146,6 +149,7 @@ impl TtsPreferences {
         Self {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
+            punctuation_narration: self.punctuation_narration,
             policy_version: if use_secondary {
                 self.policy_version
             } else {
