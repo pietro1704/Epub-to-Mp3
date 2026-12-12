@@ -729,6 +729,73 @@ void main() {
       expect(converter.installs, 0, reason: 'opening Models never downloads');
     },
   );
+
+  testWidgets(
+    'the missing-model alert preselects the ideal voice Rust named for that language',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final converter = _ModelsFixtureConverter();
+      late BuildContext inner;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPrefsProvider.overrideWithValue(prefs),
+            embeddedConverterProvider.overrideWithValue(converter),
+            ttsModelRootProvider.overrideWith((_) => '/fixture-models'),
+            systemVoiceLanguagesProvider.overrideWith(
+              (_) async => const <String>[],
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                inner = context;
+                return TextButton(
+                  onPressed: () => showMissingNarrationDialog(
+                    context,
+                    language: 'pt',
+                    idealModelId: 'pt_BR-faber-medium',
+                  ),
+                  child: const Text('go'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('go'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(
+        find.byKey(const ValueKey('missing-narration-open-models')),
+      );
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final choice = ProviderScope.containerOf(inner)
+          .read(languageModelChoicesProvider)
+          .choiceFor('pt');
+      expect(choice?.engine, 'piper');
+      expect(choice?.modelId, 'pt_BR-faber-medium');
+      expect(converter.installs, 0, reason: 'preselecting never downloads');
+    },
+  );
+
+  test('a missing-model resolution carries the ideal voice', () {
+    final missing = MissingLanguageModel.fromJson({
+      'language': 'pt',
+      'suggested': [
+        {'model_id': 'pt_BR-faber-medium', 'download_bytes': 63228241},
+      ],
+      'ideal': {'model_id': 'pt_BR-faber-medium', 'download_bytes': 63228241},
+    });
+    expect(missing.ideal?.modelId, 'pt_BR-faber-medium');
+    expect(MissingLanguageModel.fromJson({'language': 'pt'}).ideal, isNull);
+  });
 }
 
 class _ModelsFixtureConverter extends UnavailableEmbeddedConverter {

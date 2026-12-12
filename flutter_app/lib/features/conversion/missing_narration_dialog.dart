@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/language_names.dart';
 import '../../screens/models_languages_screen.dart';
+import '../../models/tts_preferences.dart';
 import '../../screens/models_screen.dart';
+import '../../state/providers.dart';
 
 /// Tells the user no narration model is available for the book's language and
 /// offers the Models screen at that language. It never downloads anything: the
@@ -11,6 +14,7 @@ import '../../screens/models_screen.dart';
 Future<void> showMissingNarrationDialog(
   BuildContext context, {
   required String language,
+  String? idealModelId,
 }) async {
   final t = AppLocalizations.of(context)!;
   final open = await showDialog<bool>(
@@ -33,6 +37,14 @@ Future<void> showMissingNarrationDialog(
     ),
   );
   if (open == true && context.mounted) {
+    // Rust's ideal voice is preselected as the language's choice: it narrates the book as soon as
+    // the user installs it from the Models screen (an uninstalled choice is skipped, never used).
+    final ideal = idealModelId;
+    if (ideal != null) {
+      ProviderScope.containerOf(context)
+          .read(languageModelChoicesProvider.notifier)
+          .choose(language, TtsSelection(engine: 'piper', modelId: ideal));
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ModelsScreen(initialLanguage: language),
