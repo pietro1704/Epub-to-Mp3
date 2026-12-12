@@ -12,7 +12,7 @@ import '../state/providers.dart';
 import '../features/playback/global_voice_migration.dart';
 import 'models_language_screen.dart';
 import 'models_languages_screen.dart';
-import 'settings_screen.dart' show VoiceSelectionSettings;
+import '../features/settings/settings_screen.dart' show VoiceSelectionSettings;
 
 /// Narration settings in the iPhone order: the fallback switches, footnotes, silence trim and the
 /// row that opens all languages, then the voice of each language. Installing a model is always an

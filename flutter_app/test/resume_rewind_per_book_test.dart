@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/screens/reading_preferences_screen.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/features/settings/reading_preferences_screen.dart';
+import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/resume_rewind.dart';
 import 'package:flutter_app/services/storage/resume_store.dart';

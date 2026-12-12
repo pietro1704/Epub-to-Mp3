@@ -1,9 +1,9 @@
-import '../design_system/adaptive_settings_layout.dart';
-import '../features/settings/local_audio_storage.dart';
-import '../features/settings/local_audio_storage_screen.dart';
-import '../models/tts_preferences.dart';
-import '../widgets/silence_trim_field.dart';
-import 'models_screen.dart';
+import 'adaptive_settings_layout.dart';
+import 'local_audio_storage.dart';
+import 'local_audio_storage_screen.dart';
+import '../../models/tts_preferences.dart';
+import 'silence_trim_field.dart';
+import '../../screens/models_screen.dart';
 import 'reading_preferences_screen.dart';
 
 import 'dart:convert';
@@ -14,17 +14,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart';
-import '../services/latency_observation.dart';
-import '../services/legal/third_party_licenses.dart';
-import '../features/playback/resume_rewind.dart';
-import '../features/playback/resume_rewind_labels.dart';
-import '../state/providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart';
+import '../../services/latency_observation.dart';
+import '../../services/legal/third_party_licenses.dart';
+import '../playback/resume_rewind.dart';
+import '../playback/resume_rewind_labels.dart';
+import '../../state/providers.dart';
 
 part 'voice_selection_settings.dart';
 part 'narration_voice_picker.dart';
-part '../features/playback/playback_preferences.dart';
+part '../playback/playback_preferences.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.storageOverride});

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart';
 
 String readerFontName(AppLocalizations t, ReaderFontFamily font) =>
     switch (font) {

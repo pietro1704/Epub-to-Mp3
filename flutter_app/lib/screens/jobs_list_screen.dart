@@ -8,7 +8,7 @@ import '../state/providers.dart';
 import '../features/reader/reader_toc_audio_state.dart';
 import 'library_screen.dart' show libraryStoreProvider;
 import 'conversion_log_screen.dart';
-import 'settings_screen.dart';
+import '../features/settings/settings_screen.dart';
 
 class JobsListScreen extends ConsumerWidget {
   const JobsListScreen({super.key});

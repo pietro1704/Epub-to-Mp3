@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/screens/convert_screen.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/services/conversion/audio_export.dart';
 import 'package:flutter_app/services/conversion/local_conversion_record.dart';
 import 'package:flutter_app/services/storage/local_conversion_store.dart';

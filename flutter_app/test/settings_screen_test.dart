@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/features/settings/local_audio_storage.dart';
 import 'package:flutter_app/screens/models_screen.dart';
-import 'package:flutter_app/screens/settings_screen.dart';
+import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/services/latency_observation.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

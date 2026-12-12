@@ -42,7 +42,7 @@ import '../features/playback/background_pacing_controller.dart';
 import '../services/storage/resume_store.dart';
 import '../features/playback/sync_engine.dart';
 
-part 'settings_providers.dart';
+part '../features/settings/settings_providers.dart';
 part 'reader_providers.dart';
 part 'playback_providers.dart';
 part 'conversion_providers.dart';

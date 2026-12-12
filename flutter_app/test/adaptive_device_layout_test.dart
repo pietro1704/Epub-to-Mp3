@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/design_system/player_adaptive_layout.dart';
-import 'package:flutter_app/design_system/adaptive_settings_layout.dart';
+import 'package:flutter_app/features/settings/adaptive_settings_layout.dart';
 import 'package:flutter_app/models/app_settings.dart';
 
 void main() {
