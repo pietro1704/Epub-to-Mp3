@@ -652,6 +652,18 @@ abstract class AppLocalizations {
   /// **'Playback'**
   String get playbackSection;
 
+  /// No description provided for @narrateQuotationMarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrate quotation marks'**
+  String get narrateQuotationMarks;
+
+  /// No description provided for @narrateParentheses.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrate parentheses'**
+  String get narrateParentheses;
+
   /// No description provided for @settingsAdvancedSection.
   ///
   /// In en, this message translates to:

@@ -76,7 +76,9 @@ Future<void> migrateGlobalVoiceToLanguageChoices({
       secondary: primary,
       allowOnlineFallback: next.allowOnlineFallback,
       policyVersion: next.policyVersion,
-      footnoteNarration: next.footnoteNarration, silenceTrim: next.silenceTrim,
+      footnoteNarration: next.footnoteNarration,
+      silenceTrim: next.silenceTrim,
+      punctuationNarration: next.punctuationNarration,
     );
   }
   await savePreferences(next);

@@ -309,6 +309,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get playbackSection => 'Reprodução';
 
   @override
+  String get narrateQuotationMarks => 'Narrar aspas';
+
+  @override
+  String get narrateParentheses => 'Narrar parênteses';
+
+  @override
   String get settingsAdvancedSection => 'Avançado';
 
   @override
