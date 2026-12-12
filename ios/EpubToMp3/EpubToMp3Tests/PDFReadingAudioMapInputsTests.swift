@@ -161,12 +161,16 @@ final class SharedContractsTests: XCTestCase {
                 return ["turns": turns]
             },
         ]
+        // Contracts Apple does not bind yet: Rust and the browser run them; the Apple client gets
+        // the narrated words through the FFI in its own change (NARRATE-QUOTES, owner apple).
+        let rustAndWebOnly: Set<String> = ["narratedQuotationMarks"]
         var covered: Set<String> = []
         for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         where file.pathExtension == "json" {
             let contract = try XCTUnwrap(
                 JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
             let operation = try XCTUnwrap(contract["operation"] as? String)
+            if rustAndWebOnly.contains(operation) { continue }
             let run = try XCTUnwrap(operations[operation], "\(file.lastPathComponent): unbound operation \(operation)")
             let actual = try run(XCTUnwrap(contract["input"] as? [String: Any]))
             XCTAssertEqual(actual, try XCTUnwrap(contract["expected"] as? NSDictionary), file.lastPathComponent)
