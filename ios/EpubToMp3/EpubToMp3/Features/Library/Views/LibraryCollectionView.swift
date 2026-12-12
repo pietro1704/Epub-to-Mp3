@@ -40,6 +40,7 @@ final class LibraryGridController: UICollectionViewController {
     var onDownload: ((BookEntity) -> Void)?
     var onRemove: ((BookEntity) -> Void)?
     var onChooseLanguage: ((BookEntity) -> Void)?
+    var onToggleBackup: ((BookEntity) -> Void)?
 
     /// id → book, so selection/context callbacks can hand back the entity.
     private var booksByID: [String: BookEntity] = [:]
@@ -201,7 +202,14 @@ final class LibraryGridController: UICollectionViewController {
             let language = UIAction(title: L10n.string("language.chooseTitle"), image: UIImage(systemName: "globe")) { [weak self] _ in
                 DispatchQueue.main.async { self?.onChooseLanguage?(book) }
             }
-            return UIMenu(children: [download, language, remove])
+            let excluded = book.excludedFromBackup == true
+            let backup = UIAction(
+                title: L10n.string(BookBackupExclusion.menuTitleKey(isExcluded: excluded)),
+                image: UIImage(systemName: excluded ? "icloud" : "icloud.slash")
+            ) { [weak self] _ in
+                DispatchQueue.main.async { self?.onToggleBackup?(book) }
+            }
+            return UIMenu(children: [download, language, backup, remove])
         }
     }
 }

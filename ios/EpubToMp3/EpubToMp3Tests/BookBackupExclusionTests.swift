@@ -40,4 +40,38 @@ final class BookBackupExclusionTests: XCTestCase {
         XCTAssertTrue(BookBackupExclusion.heavyDirectories().map(\.lastPathComponent).contains("LocalAudioArtifacts"))
         XCTAssertTrue(BookBackupExclusion.heavyDirectories().map(\.lastPathComponent).contains("TTSModels"))
     }
+
+    @MainActor
+    func testTheLibraryActionTogglesTheBookAndKeepsTheChoice() throws {
+        let file = root.appendingPathComponent("a.epub")
+        try Data([1]).write(to: file)
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        defaults.set(try JSONEncoder().encode([book()]), forKey: "library.books.v1")
+        let library = LibraryStore(defaults: defaults)
+
+        try library.setBackupExcluded(true, of: "a", file: file)
+        XCTAssertEqual(library.books.first?.excludedFromBackup, true)
+        XCTAssertTrue(BookBackupExclusion.isExcluded(file))
+        try library.flushPersistenceSync()
+        XCTAssertEqual(LibraryStore(defaults: defaults).books.first?.excludedFromBackup, true, "The choice survives a relaunch.")
+
+        try library.setBackupExcluded(false, of: "a", file: file)
+        XCTAssertNil(library.books.first?.excludedFromBackup)
+        XCTAssertFalse(BookBackupExclusion.isExcluded(file))
+    }
+
+    func testTheMenuItemTitleFollowsTheStateInEveryLanguage() throws {
+        XCTAssertEqual(BookBackupExclusion.menuTitleKey(isExcluded: false), "library.excludeFromBackup")
+        XCTAssertEqual(BookBackupExclusion.menuTitleKey(isExcluded: true), "library.includeInBackup")
+        let expected = ["pt-BR": "Não incluir no backup do iCloud", "en": "Don't include in iCloud backup",
+                        "es": "No incluir en la copia de seguridad de iCloud"]
+        for (language, title) in expected {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings",
+                                                     inDirectory: nil, forLocalization: language))
+            let table = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+            XCTAssertEqual(table["library.excludeFromBackup"], title, language)
+            XCTAssertNotNil(table["library.includeInBackup"], language)
+            XCTAssertNotEqual(table["library.includeInBackup"], table["library.excludeFromBackup"], language)
+        }
+    }
 }

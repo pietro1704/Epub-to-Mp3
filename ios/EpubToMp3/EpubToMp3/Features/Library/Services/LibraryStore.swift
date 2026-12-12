@@ -283,6 +283,16 @@ final class LibraryStore: ObservableObject {
         Task { try? await flushPersistence() }
     }
 
+    /// "Don't include in the iCloud backup" for one book: converter-core decides what is stored, the book's
+    /// own file gets the attribute, and the entry is saved. The file resolves through the book's bookmark unless given.
+    func setBackupExcluded(_ excluded: Bool, of bookID: String, file: URL? = nil,
+                           policy: BookBackupExclusion = BookBackupExclusion()) throws {
+        guard let index = books.firstIndex(where: { $0.id == bookID }) else { return }
+        let url = try file ?? LibraryBookmarkAccess.resolveBookBookmark(books[index].bookmark).url
+        books[index] = try policy.apply(excluded, to: books[index], file: url)
+        persist()
+    }
+
     func update(_ book: BookEntity) {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
         var updated = book
