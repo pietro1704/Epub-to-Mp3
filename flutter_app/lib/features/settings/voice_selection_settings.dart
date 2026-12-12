@@ -54,7 +54,9 @@ class VoiceSelectionSettings extends ConsumerWidget {
                           : prefs.secondary,
                       allowOnlineFallback: value,
                       policyVersion: prefs.policyVersion,
-                      footnoteNarration: prefs.footnoteNarration, silenceTrim: prefs.silenceTrim,
+                      footnoteNarration: prefs.footnoteNarration,
+                      silenceTrim: prefs.silenceTrim,
+                      punctuationNarration: prefs.punctuationNarration,
                     ),
                   );
                 },
@@ -65,7 +67,8 @@ class VoiceSelectionSettings extends ConsumerWidget {
                 key: const ValueKey('tts-footnote-narration'),
                 title: Text(t.ttsFootnoteNarration),
                 subtitle: Text(t.ttsFootnoteNarrationDescription),
-                value: preferences.footnoteNarration == FootnoteNarration.inline,
+                value:
+                    preferences.footnoteNarration == FootnoteNarration.inline,
                 onChanged: (value) => notifier.setTtsPreferences(
                   preferences.withFootnoteNarration(
                     value ? FootnoteNarration.inline : FootnoteNarration.skip,
@@ -75,7 +78,10 @@ class VoiceSelectionSettings extends ConsumerWidget {
               // The default level for new audio; the 16e keeps it after footnotes
               // (ModelsScreenController.swift NarrationRow.silenceTrim).
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: SilenceTrimField(
                   key: const ValueKey('tts-silence-trim'),
                   value: preferences.silenceTrim,

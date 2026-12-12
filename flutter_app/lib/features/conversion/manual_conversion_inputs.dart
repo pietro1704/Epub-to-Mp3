@@ -27,11 +27,7 @@ List<Map<String, Object?>> chapterRangeEntriesFromLabels(
 /// Formats inclusive 0-based positions [from]..[to] into 1-based book-numbered
 /// text (`"1"`, `"2.1"`, `"1-2.2"`), using Rust `converter_chapter_range_json_v1`
 /// when available.
-String formatBookChapterRange(
-  int from,
-  int to, {
-  List<String>? chapterLabels,
-}) {
+String formatBookChapterRange(int from, int to, {List<String>? chapterLabels}) {
   final entries = chapterRangeEntriesFromLabels(chapterLabels);
   if (entries.isNotEmpty) {
     final reply = ConverterCoreJson.sharedIfAvailable?.chapterRange({
@@ -91,19 +87,19 @@ String formatBookChapterRange(
     return (
       start: null,
       end: null,
-      error:
-          'Chapter numbers follow the book starting at 1; 0-based positions are not accepted.',
+      error: 'Chapter numbers follow the book starting at 1; 0-based positions are not accepted.',
     );
   }
   if (entries.isEmpty) {
     final startNum = _parsePositiveBookInt(startToken);
-    final endNum = endToken == null ? startNum : _parsePositiveBookInt(endToken);
+    final endNum = endToken == null
+        ? startNum
+        : _parsePositiveBookInt(endToken);
     if (startNum == null || endNum == null) {
       return (
         start: null,
         end: null,
-        error:
-            'Chapter numbers must be positive integers starting at 1 up to 2147483647.',
+        error: 'Chapter numbers must be positive integers starting at 1 up to 2147483647.',
       );
     }
     if (endNum < startNum) {
@@ -127,7 +123,13 @@ String formatBookChapterRange(
     );
   }
   final endSelector = endToken ?? startToken;
-  final last = _resolveBookBound(numbers, endSelector, first, false, hasNumeric);
+  final last = _resolveBookBound(
+    numbers,
+    endSelector,
+    first,
+    false,
+    hasNumeric,
+  );
   if (last == null) {
     return (
       start: null,
@@ -142,7 +144,9 @@ String formatBookChapterRange(
 (String, String?, String?) _splitRangeTokens(String trimmed) {
   if (trimmed.contains('..')) {
     final parts = trimmed.split('..');
-    if (parts.length != 2 || parts[0].trim().isEmpty || parts[1].trim().isEmpty) {
+    if (parts.length != 2 ||
+        parts[0].trim().isEmpty ||
+        parts[1].trim().isEmpty) {
       return ('', null, "Chapter range '$trimmed' is invalid.");
     }
     return (parts[0].trim(), parts[1].trim(), null);
@@ -237,6 +241,7 @@ TtsPreferences manualConversionPreferences({
               policyVersion: saved.policyVersion,
               footnoteNarration: saved.footnoteNarration,
               silenceTrim: saved.silenceTrim,
+              punctuationNarration: saved.punctuationNarration,
             ))
       .withSilenceTrim(silenceTrim ?? saved.silenceTrim);
 }

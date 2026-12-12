@@ -108,6 +108,20 @@ enum FootnoteNarration { inline, skip }
 /// near-silence as silence. Deliberate pauses (titles, chapter ends) are never cut.
 enum SilenceTrim { off, light, medium, strong }
 
+class PunctuationNarration {
+  const PunctuationNarration({this.quotes = true, this.parentheses = true});
+
+  final bool quotes;
+  final bool parentheses;
+
+  Map<String, bool> toJson() => {'quotes': quotes, 'parentheses': parentheses};
+
+  factory PunctuationNarration.fromJson(Object? json) => PunctuationNarration(
+    quotes: json is! Map || json['quotes'] != false,
+    parentheses: json is! Map || json['parentheses'] != false,
+  );
+}
+
 class TtsPreferences {
   /// Use supported app choices without rewriting a saved preference or job.
   TtsPreferences withSupportedPiperQuality() {
@@ -126,6 +140,7 @@ class TtsPreferences {
       policyVersion: policyVersion,
       footnoteNarration: footnoteNarration,
       silenceTrim: silenceTrim,
+      punctuationNarration: punctuationNarration,
     );
   }
 
@@ -138,6 +153,7 @@ class TtsPreferences {
     policyVersion: policyVersion,
     footnoteNarration: footnoteNarration,
     silenceTrim: silenceTrim,
+    punctuationNarration: punctuationNarration,
   );
 
   TtsPreferences withFootnoteNarration(FootnoteNarration value) =>
@@ -148,6 +164,7 @@ class TtsPreferences {
         policyVersion: policyVersion,
         footnoteNarration: value,
         silenceTrim: silenceTrim,
+        punctuationNarration: punctuationNarration,
       );
 
   TtsPreferences withSilenceTrim(SilenceTrim value) => TtsPreferences(
@@ -157,6 +174,7 @@ class TtsPreferences {
     policyVersion: policyVersion,
     footnoteNarration: footnoteNarration,
     silenceTrim: value,
+    punctuationNarration: punctuationNarration,
   );
 
   /// Policy 2 continues with an installed system voice when the chosen voices
@@ -170,7 +188,22 @@ class TtsPreferences {
     policyVersion: allowed ? 2 : 3,
     footnoteNarration: footnoteNarration,
     silenceTrim: silenceTrim,
+    punctuationNarration: punctuationNarration,
   );
+
+  TtsPreferences withPunctuationNarration({bool? quotes, bool? parentheses}) =>
+      TtsPreferences(
+        primary: primary,
+        secondary: secondary,
+        allowOnlineFallback: allowOnlineFallback,
+        policyVersion: policyVersion,
+        footnoteNarration: footnoteNarration,
+        silenceTrim: silenceTrim,
+        punctuationNarration: PunctuationNarration(
+          quotes: quotes ?? punctuationNarration.quotes,
+          parentheses: parentheses ?? punctuationNarration.parentheses,
+        ),
+      );
 
   const TtsPreferences({
     this.primary = TtsSelection.faber,
@@ -179,6 +212,7 @@ class TtsPreferences {
     this.policyVersion = 1,
     this.footnoteNarration = FootnoteNarration.inline,
     this.silenceTrim = SilenceTrim.off,
+    this.punctuationNarration = const PunctuationNarration(),
   });
 
   /// New app preferences only; legacy jobs retain their captured strict policy.
@@ -187,13 +221,15 @@ class TtsPreferences {
       allowOnlineFallback = false,
       policyVersion = 2,
       footnoteNarration = FootnoteNarration.inline,
-      silenceTrim = SilenceTrim.off;
+      silenceTrim = SilenceTrim.off,
+      punctuationNarration = const PunctuationNarration();
   final TtsSelection primary;
   final TtsSelection? secondary;
   final bool allowOnlineFallback;
   final int policyVersion;
   final FootnoteNarration footnoteNarration;
   final SilenceTrim silenceTrim;
+  final PunctuationNarration punctuationNarration;
   Map<String, dynamic> toJson({bool includeManualModel = true}) => {
     'primary': primary.toJson(includeManualModel: includeManualModel),
     'secondary': secondary?.toJson(includeManualModel: includeManualModel),
@@ -202,6 +238,8 @@ class TtsPreferences {
     if (footnoteNarration != FootnoteNarration.inline)
       'footnote_narration': footnoteNarration.name,
     if (silenceTrim != SilenceTrim.off) 'silence_trim': silenceTrim.name,
+    if (!punctuationNarration.quotes || !punctuationNarration.parentheses)
+      'punctuation_narration': punctuationNarration.toJson(),
   };
   factory TtsPreferences.fromJson(Map<String, dynamic> json) => TtsPreferences(
     primary: TtsSelection.fromJson(
@@ -220,6 +258,9 @@ class TtsPreferences {
     silenceTrim: SilenceTrim.values.firstWhere(
       (level) => level.name == json['silence_trim'],
       orElse: () => SilenceTrim.off,
+    ),
+    punctuationNarration: PunctuationNarration.fromJson(
+      json['punctuation_narration'],
     ),
   );
   String optionsJson({

@@ -309,6 +309,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playbackSection => 'Reproducción';
 
   @override
+  String get narrateQuotationMarks => 'Narrar comillas';
+
+  @override
+  String get narrateParentheses => 'Narrar paréntesis';
+
+  @override
   String get settingsAdvancedSection => 'Avanzado';
 
   @override
