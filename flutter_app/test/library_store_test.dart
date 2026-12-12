@@ -1,4 +1,5 @@
 // Parity test for LibraryStore mirror.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_app/features/library/storage/library_store.dart';
@@ -110,35 +111,44 @@ void coverFileTests() {
     Future<LibraryStore> storeWithBook(
       SharedPreferences prefs,
       Directory covers,
+      File file,
       String cover,
     ) async {
       final store = LibraryStore(
         prefs: prefs,
         metadataReader: (_) async => EpubMetadata(coverBase64: cover),
       )..useCoverDirectory(covers);
-      final file = await _tempEpub('c.epub', [9, 8, 7, 6, 5, 4]);
       await store.importBook(file.path);
       return store;
     }
 
     test('the stored index does not grow with the cover size', () async {
-      final prefs = await SharedPreferences.getInstance();
-      final covers = await Directory.systemTemp.createTemp('covers_');
-      await storeWithBook(prefs, covers, 'A' * 10);
-      final small = prefs.getString('library.books.v1')!.length;
+      final file = await _tempEpub('c.epub', [9, 8, 7, 6, 5, 4]);
+      addTearDown(() => file.parent.delete(recursive: true));
 
-      SharedPreferences.setMockInitialValues({});
-      final bigPrefs = await SharedPreferences.getInstance();
-      await storeWithBook(bigPrefs, await Directory.systemTemp.createTemp('covers_'), 'A' * 500000);
-      final big = bigPrefs.getString('library.books.v1')!.length;
+      Future<Map<String, dynamic>> readStoredBook(String cover) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final covers = await Directory.systemTemp.createTemp('covers_');
+        addTearDown(() => covers.delete(recursive: true));
+        await storeWithBook(prefs, covers, file, cover);
+        final index = jsonDecode(prefs.getString('library.books.v1')!) as List;
+        final book = index.single as Map<String, dynamic>;
+        // ISO-8601 omits the final three digits when microseconds are zero.
+        return book..remove('addedAt');
+      }
 
+      final small = await readStoredBook('A' * 10);
+      final big = await readStoredBook('A' * 500000);
+      expect(big.containsKey('coverBase64'), isFalse);
       expect(big, small);
     });
 
     test('a cover survives a restart and an old inline cover migrates', () async {
       final prefs = await SharedPreferences.getInstance();
       final covers = await Directory.systemTemp.createTemp('covers_');
-      final first = await storeWithBook(prefs, covers, 'QUJD');
+      final file = await _tempEpub('c.epub', [9, 8, 7, 6, 5, 4]);
+      final first = await storeWithBook(prefs, covers, file, 'QUJD');
       final id = first.books.single.id;
 
       final reopened = LibraryStore(prefs: prefs)..useCoverDirectory(covers);
