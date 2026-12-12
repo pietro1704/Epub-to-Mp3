@@ -3,7 +3,7 @@ import 'support/fake_converter_core_json.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/playback/chapter_duration_estimate.dart';
+import 'package:flutter_app/features/playback/chapter_duration_estimate.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 

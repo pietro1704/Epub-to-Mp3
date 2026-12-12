@@ -8,8 +8,8 @@ import '../../models/language_model_choices.dart';
 import '../../models/language_model_resolution.dart';
 import '../../models/tts_preferences.dart';
 import '../../models/narration_plan.dart';
-import '../conversion/embedded_conversion_contract.dart';
-import '../conversion/embedded_converter.dart';
+import '../../services/conversion/embedded_conversion_contract.dart';
+import '../../services/conversion/embedded_converter.dart';
 
 /// What the job should do about the narration, given the book language.
 sealed class PlaybackNarration {

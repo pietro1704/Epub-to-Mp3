@@ -7,9 +7,9 @@ import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'support/fake_audio_player_service.dart';
 import 'support/fake_converter_core_json.dart';
 
-import 'package:flutter_app/services/playback/audio_player_interface.dart';
-import 'package:flutter_app/services/playback/background_audio_handler.dart';
-import 'package:flutter_app/services/playback/playback_snapshot.dart';
+import 'package:flutter_app/features/playback/audio_player_interface.dart';
+import 'package:flutter_app/features/playback/background_audio_handler.dart';
+import 'package:flutter_app/features/playback/playback_snapshot.dart';
 
 void main() {
   group('BackgroundAudioMetadataMapper', () {

@@ -1,5 +1,5 @@
-import 'package:flutter_app/services/playback/audio_player_service.dart';
-import 'package:flutter_app/services/playback/playback_snapshot.dart';
+import 'package:flutter_app/features/playback/audio_player_service.dart';
+import 'package:flutter_app/features/playback/playback_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 

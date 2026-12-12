@@ -6,7 +6,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 import '../../models/ebook_fulltext.dart';
-import '../playback/desktop_platform_speech.dart';
+import '../../features/playback/desktop_platform_speech.dart';
 import 'desktop_ffi_bindings.dart';
 import 'desktop_session_reader.dart';
 import 'desktop_tts_model_adapter.dart';

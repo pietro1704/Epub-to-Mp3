@@ -5,9 +5,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/services/playback/audio_player_service.dart';
-import 'package:flutter_app/services/playback/desktop_audio_backend.dart';
-import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/features/playback/audio_player_service.dart';
+import 'package:flutter_app/features/playback/desktop_audio_backend.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 

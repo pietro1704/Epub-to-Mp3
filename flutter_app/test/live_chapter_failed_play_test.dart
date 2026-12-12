@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/services/playback/audio_player_service.dart';
-import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/features/playback/audio_player_service.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 
 /// A live chapter whose synthesis died (for example the Activity that owned the
 /// conversion was destroyed) answers every request with a failure, so the

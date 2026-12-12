@@ -18,7 +18,7 @@ void main() {
   });
 
   test('the playback session leaves resume saving to PlaybackResumePersistence', () {
-    final source = File('lib/screens/book_playback_session.dart').readAsStringSync();
+    final source = File('lib/features/playback/book_playback_session.dart').readAsStringSync();
     expect(source, isNot(contains('saveBookPosition(')));
     expect(source, isNot(contains('Timer.periodic')));
   });

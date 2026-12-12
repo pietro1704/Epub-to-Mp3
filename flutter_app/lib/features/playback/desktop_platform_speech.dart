@@ -1,7 +1,7 @@
 import 'dart:ffi' as ffi;
 
-import '../conversion/desktop_ffi_bindings.dart';
-import '../conversion/embedded_converter.dart';
+import '../../services/conversion/desktop_ffi_bindings.dart';
+import '../../services/conversion/embedded_converter.dart';
 
 /// Registers installed system speech inside the worker-owned session only.
 bool installDesktopPlatformSpeech(

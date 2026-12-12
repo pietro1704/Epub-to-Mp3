@@ -1,4 +1,4 @@
-part of 'settings_screen.dart';
+part of '../../screens/settings_screen.dart';
 
 class PlaybackPreferences extends ConsumerWidget {
   const PlaybackPreferences({super.key});

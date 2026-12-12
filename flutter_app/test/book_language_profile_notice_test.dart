@@ -8,7 +8,7 @@ import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/screens/missing_narration_dialog.dart';
 import 'package:flutter_app/screens/models_language_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
-import 'package:flutter_app/services/playback/playback_narration_resolver.dart';
+import 'package:flutter_app/features/playback/playback_narration_resolver.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

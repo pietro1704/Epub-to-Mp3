@@ -20,10 +20,10 @@ import 'desktop_voice_audition.dart';
 import 'embedded_converter.dart';
 import 'voice_audition.dart';
 import 'pdf_ocr_preparer.dart';
-import '../playback/desktop_chapter_streams.dart';
-import '../playback/desktop_listening_schedule.dart';
-import '../playback/growing_chapter_audio_source.dart';
-import '../playback/listening_schedule.dart';
+import '../../features/playback/desktop_chapter_streams.dart';
+import '../../features/playback/desktop_listening_schedule.dart';
+import '../../features/playback/growing_chapter_audio_source.dart';
+import '../../features/playback/listening_schedule.dart';
 import 'desktop_tts_model_adapter.dart';
 
 export 'desktop_audio_export.dart' show desktopExportMp3Json;
@@ -46,7 +46,7 @@ export 'desktop_pdf_ocr.dart'
         desktopPdfOcrPageSet,
         desktopPdfOcrPageWordsSet;
 export 'desktop_voice_audition.dart' show desktopVoiceAuditionRender;
-export '../playback/desktop_listening_schedule.dart'
+export '../../features/playback/desktop_listening_schedule.dart'
     show DesktopListeningSchedule;
 
 /// Direct Linux/Windows adapter over converter-ffi; no HTTP or Python runtime.

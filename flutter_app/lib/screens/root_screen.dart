@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_system/app_theme.dart';
 import '../l10n/app_localizations.dart';
 import '../state/providers.dart';
-import '../views/mini_player_bar.dart';
+import '../features/playback/mini_player_bar.dart';
 import '../features/reader/reader_theme_colors.dart';
 import 'library_screen.dart';
 import '../features/reader/reader_tab.dart';

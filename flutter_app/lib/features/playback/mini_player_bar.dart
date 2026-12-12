@@ -4,10 +4,10 @@
 // Layout: [cover 44x44] [chapter / book] [spacer] [play/pause] [skip +15s].
 // Tap opens FullPlayerSheet. Hidden when nothing is playing.
 
-import '../design_system/player_adaptive_layout.dart';
-import '../services/conversion/pdf_ocr_preparer.dart';
-import '../services/cover_decoder.dart';
-import '../models/playback_speeds.dart';
+import '../../design_system/player_adaptive_layout.dart';
+import '../../services/conversion/pdf_ocr_preparer.dart';
+import '../../services/cover_decoder.dart';
+import '../../models/playback_speeds.dart';
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -17,16 +17,16 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/playback/audio_player_service.dart';
-import '../l10n/app_localizations.dart';
-import '../services/playback/playback_snapshot.dart';
-import '../services/playback/now_playing_artwork.dart';
+import 'audio_player_service.dart';
+import '../../l10n/app_localizations.dart';
+import 'playback_snapshot.dart';
+import 'now_playing_artwork.dart';
 
-import '../services/playback/background_audio_handler.dart' as background_audio;
-import '../state/providers.dart';
-import 'cover_image.dart';
+import 'background_audio_handler.dart' as background_audio;
+import '../../state/providers.dart';
+import '../../views/cover_image.dart';
 import 'full_player_sheet.dart';
-import '../screens/library_screen.dart';
+import '../../screens/library_screen.dart';
 
 class MiniPlayerBar extends ConsumerWidget {
   const MiniPlayerBar({super.key});

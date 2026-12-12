@@ -9,7 +9,7 @@ import 'package:flutter_app/screens/library_screen.dart' show libraryStoreProvid
 import 'package:flutter_app/screens/root_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/instant_reader_view.dart';
-import 'package:flutter_app/views/mini_player_bar.dart';
+import 'package:flutter_app/features/playback/mini_player_bar.dart';
 import 'package:flutter_app/features/reader/reader_theme_colors.dart';
 import 'package:flutter_app/features/reader/reader_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

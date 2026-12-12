@@ -1,6 +1,6 @@
-import '../design_system/marquee_title.dart';
-import '../design_system/player_adaptive_layout.dart';
-import '../models/playback_speeds.dart';
+import '../../design_system/marquee_title.dart';
+import '../../design_system/player_adaptive_layout.dart';
+import '../../models/playback_speeds.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -10,19 +10,19 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 
-import 'cover_image.dart';
+import '../../views/cover_image.dart';
 import 'seek_interval_icon.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/job_snapshot.dart';
-import '../services/playback/chapter_duration_estimate.dart';
-import '../services/playback/playback_clock.dart';
-import '../services/playback/audio_player_service.dart';
-import '../screens/library_screen.dart';
-import '../state/providers.dart';
-import '../features/reader/reader_toc_audio_state.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/job_snapshot.dart';
+import 'chapter_duration_estimate.dart';
+import 'playback_clock.dart';
+import 'audio_player_service.dart';
+import '../../screens/library_screen.dart';
+import '../../state/providers.dart';
+import '../reader/reader_toc_audio_state.dart';
 
 part 'player_chapter_list.dart';
 part 'player_transport_controls.dart';

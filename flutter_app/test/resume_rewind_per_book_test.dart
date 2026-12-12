@@ -4,7 +4,7 @@ import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/screens/reading_preferences_screen.dart';
 import 'package:flutter_app/screens/settings_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/playback/resume_rewind.dart';
+import 'package:flutter_app/features/playback/resume_rewind.dart';
 import 'package:flutter_app/services/storage/resume_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

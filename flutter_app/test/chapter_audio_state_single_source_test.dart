@@ -7,7 +7,7 @@ import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/screens/jobs_list_screen.dart';
 import 'package:flutter_app/services/conversion/local_conversion_job.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/full_player_sheet.dart';
+import 'package:flutter_app/features/playback/full_player_sheet.dart';
 import 'package:flutter_app/features/reader/instant_reader_view.dart';
 import 'package:flutter_app/features/reader/reader_toc_audio_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

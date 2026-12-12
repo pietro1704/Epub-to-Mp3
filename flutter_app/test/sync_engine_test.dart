@@ -1,6 +1,6 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/playback/sync_engine.dart';
+import 'package:flutter_app/features/playback/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_converter_core_json.dart';

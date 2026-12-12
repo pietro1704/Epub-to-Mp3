@@ -6,7 +6,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/instant_reader_view.dart';
 import 'package:flutter_app/features/reader/reader_view.dart';

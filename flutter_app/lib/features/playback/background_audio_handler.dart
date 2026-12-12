@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/app_settings.dart' show RemoteButtonMode;
 import 'audio_player_service.dart';
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 import 'chapter_duration_estimate.dart';
 import 'position_jump_detector.dart';
 import 'widget_playback_snapshot.dart';

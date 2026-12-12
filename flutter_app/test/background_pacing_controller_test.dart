@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_app/services/conversion/desktop_embedded_converter.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
-import 'package:flutter_app/services/playback/background_pacing_controller.dart';
+import 'package:flutter_app/features/playback/background_pacing_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _PacedConverter extends UnavailableEmbeddedConverter implements BackgroundPacingCapable {

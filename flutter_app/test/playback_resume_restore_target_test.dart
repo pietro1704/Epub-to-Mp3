@@ -1,7 +1,7 @@
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/playback/resume_position_router.dart';
-import 'package:flutter_app/services/playback/resume_restoration_guard.dart';
+import 'package:flutter_app/features/playback/resume_position_router.dart';
+import 'package:flutter_app/features/playback/resume_restoration_guard.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_converter_core_json.dart';

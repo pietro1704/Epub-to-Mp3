@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
-import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The player may only get ready after it received more audio, or the end of the
