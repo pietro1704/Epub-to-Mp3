@@ -136,6 +136,8 @@ export function removeModel(model) {
 }
 
 let active
+/** Whether any model is installing now: background installs yield to the user's own. */
+export const modelInstallationActive = () => active !== undefined
 export const pendingModelInstallation = modelId => active?.modelId === modelId ? active?.promise : undefined
 
 export function installModel(modelId, onProgress) {
