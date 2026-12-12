@@ -33,6 +33,7 @@ AuditPlaybackAccessibilityTests
 AuditReaderJustificationTests
 BackgroundAudioConfigurationTests
 BackgroundSynthesisPacingTests
+BookBackupExclusionTests
 BookChapterProgressTests
 BookDetailWiringTests
 BookDownloadMaintenanceTests

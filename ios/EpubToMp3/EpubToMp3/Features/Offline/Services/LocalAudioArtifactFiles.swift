@@ -69,9 +69,11 @@ struct LocalAudioArtifactFiles {
         return safe.isEmpty ? "book" : safe
     }
 
+    /// Generated audio is rebuilt from the book, so it never enters the device backup (only books,
+    /// positions and settings do), even when the listener keeps a chapter on the device.
     func applyPersistentFilePolicy(to url: URL) throws {
         var values = URLResourceValues()
-        values.isExcludedFromBackup = false
+        values.isExcludedFromBackup = true
         var mutableURL = url
         try mutableURL.setResourceValues(values)
         try applyFileProtection(to: url)

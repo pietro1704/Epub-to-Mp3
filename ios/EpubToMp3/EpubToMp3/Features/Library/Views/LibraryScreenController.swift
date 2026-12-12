@@ -154,6 +154,14 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
                 })
             }
         }
+        gridController.onToggleBackup = { [weak self] book in
+            guard let self else { return }
+            do {
+                try self.library.setBackupExcluded(book.excludedFromBackup != true, of: book.id)
+            } catch {
+                NSLog("Backup exclusion failed: %@", error.localizedDescription)
+            }
+        }
         gridController.onRemove = { [weak self] book in
             self?.presentRemoveAlert(for: book)
         }

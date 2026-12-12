@@ -38,6 +38,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var libraryBookBackupExclusion: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -157,6 +158,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         libraryRecentOrder = symbol("converter_library_recent_order_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        libraryBookBackupExclusion = symbol("converter_library_book_backup_exclusion_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         resumeRewind = symbol("converter_playback_resume_rewind_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         resumeRestoreTarget = symbol("converter_playback_resume_restore_target_json_v1",

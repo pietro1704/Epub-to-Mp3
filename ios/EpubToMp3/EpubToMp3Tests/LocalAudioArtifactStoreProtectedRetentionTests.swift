@@ -103,7 +103,7 @@ extension LocalAudioArtifactStoreTests {
         ])
     }
 
-    func testPromotionMakesOnlyTheExplicitDownloadEligibleForBackup() async throws {
+    func testPromotedAudioStaysOutOfTheBackup() async throws {
         let store = LocalAudioArtifactStore(root: root)
         let url = try XCTUnwrap(try seedAvailable(chapters: [(0, "Chapter")], bytes: Data(repeating: 0xBA, count: 64))[0])
 
@@ -124,14 +124,14 @@ extension LocalAudioArtifactStoreTests {
         var refreshedURL = url
         refreshedURL.removeAllCachedResourceValues()
         let downloadedValues = try refreshedURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        XCTAssertEqual(downloadedValues.isExcludedFromBackup, false)
+        XCTAssertEqual(downloadedValues.isExcludedFromBackup, true)
 
         // A relaunched store repairs file policies from the manifest on read.
         let restoredStore = LocalAudioArtifactStore(root: root)
         _ = try await restoredStore.playableSnapshot(bookID: "book-id", engine: "edge", voice: "voice", language: nil)
         refreshedURL.removeAllCachedResourceValues()
         let refreshedValues = try refreshedURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        XCTAssertEqual(refreshedValues.isExcludedFromBackup, false)
+        XCTAssertEqual(refreshedValues.isExcludedFromBackup, true)
         #endif
     }
 }
