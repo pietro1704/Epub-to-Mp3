@@ -494,6 +494,10 @@ mixin BookLocalPlaybackExecution
   Future<void> _offerModelsFor(MissingNarration missing, int generation) async {
     if (!mounted) return;
     setState(() => _isConverting = false);
-    await showMissingNarrationDialog(context, language: missing.language);
+    await showMissingNarrationDialog(
+      context,
+      language: missing.language,
+      idealModelId: missing.ideal?.modelId,
+    );
   }
 }

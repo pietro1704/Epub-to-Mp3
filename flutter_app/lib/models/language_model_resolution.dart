@@ -77,10 +77,17 @@ class SuggestedModel {
 }
 
 class MissingLanguageModel {
-  const MissingLanguageModel({required this.language, required this.suggested});
+  const MissingLanguageModel({
+    required this.language,
+    this.suggested = const [],
+    this.ideal,
+  });
 
   final String language;
   final List<SuggestedModel> suggested;
+
+  /// The voice Rust names as the ideal one for [language] (to preselect); absent from an older core.
+  final SuggestedModel? ideal;
 
   factory MissingLanguageModel.fromJson(Map<String, dynamic> json) =>
       MissingLanguageModel(
@@ -89,6 +96,9 @@ class MissingLanguageModel {
           for (final item in (json['suggested'] as List?) ?? const [])
             SuggestedModel.fromJson(Map<String, dynamic>.from(item as Map)),
         ],
+        ideal: json['ideal'] is Map
+            ? SuggestedModel.fromJson(Map<String, dynamic>.from(json['ideal'] as Map))
+            : null,
       );
 }
 

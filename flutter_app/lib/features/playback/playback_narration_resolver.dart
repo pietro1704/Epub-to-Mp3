@@ -30,9 +30,12 @@ final class ResolvedNarration extends PlaybackNarration {
 
 /// Nothing usable for this language: the user is sent to the Models screen.
 final class MissingNarration extends PlaybackNarration {
-  const MissingNarration(this.language, this.suggested);
+  const MissingNarration(this.language, this.suggested, {this.ideal});
   final String language;
   final List<SuggestedModel> suggested;
+
+  /// Rust's ideal voice for [language], preselected when the user opens the Models screen.
+  final SuggestedModel? ideal;
 }
 
 /// Language analysis per book, kept in memory and in preferences so the book is
@@ -242,6 +245,7 @@ Future<PlaybackNarration> resolvePlaybackNarration({
           resolution.missing?.language ??
               LanguageModelChoices.baseLanguage(language),
           resolution.missing?.suggested ?? const [],
+          ideal: resolution.missing?.ideal,
         );
       case LanguageModelStatus.unknown:
         return const UnchangedNarration();
