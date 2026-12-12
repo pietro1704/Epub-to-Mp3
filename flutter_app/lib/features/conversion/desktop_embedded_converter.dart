@@ -173,7 +173,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
         'device_languages': deviceLanguages,
         'installed_model_ids': installedModelIds,
         'platform': platform,
-        if (androidApi != null) 'android_api': androidApi,
+        'android_api': ?androidApi,
       }),
     ),
   );
