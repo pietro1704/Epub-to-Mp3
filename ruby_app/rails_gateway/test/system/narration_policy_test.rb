@@ -1,6 +1,36 @@
 require "application_system_test_case"
 
 class NarrationPolicyTest < ApplicationSystemTestCase
+  test "narrating quotation marks and parentheses are independent saved controls" do
+    visit root_path
+    assert_runtime_ready
+    within("#narration-policy") do
+      assert_selector "select[data-narration-policy-target=primary]:not([disabled])"
+      assert_checked_field "Narrate quotation marks"
+      assert_checked_field "Narrate parentheses"
+      uncheck "Narrate quotation marks"
+      assert_checked_field "Narrate parentheses"
+    end
+
+    visit root_path
+    assert_runtime_ready
+    within("#narration-policy") do
+      assert_selector "select[data-narration-policy-target=primary]:not([disabled])"
+      assert_unchecked_field "Narrate quotation marks"
+      assert_checked_field "Narrate parentheses"
+      uncheck "Narrate parentheses"
+      check "Narrate quotation marks"
+    end
+
+    visit root_path
+    assert_runtime_ready
+    within("#narration-policy") do
+      assert_selector "select[data-narration-policy-target=primary]:not([disabled])"
+      assert_checked_field "Narrate quotation marks"
+      assert_unchecked_field "Narrate parentheses"
+    end
+  end
+
   test "the Models section lists voices by language and hides the unkept ones" do
     skip "needs the Rust model catalog" unless RuntimeFixture.built_runtime?
     visit root_path
