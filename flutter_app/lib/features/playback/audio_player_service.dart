@@ -327,6 +327,7 @@ class AudioPlayerService extends AudioPlayerInterface
     _chapterQueueURLs = urls;
     try {
       await _player.setAudioSources(children, preload: false);
+      await _restoreSpeed();
     } catch (_) {
       _playbackState.fail();
       rethrow;
@@ -638,6 +639,11 @@ class AudioPlayerService extends AudioPlayerInterface
         _seekJourneyId = null;
       }
     });
+  }
+
+  /// A platform session starts at 1.0 after a source load; the chosen speed must outlive it.
+  Future<void> _restoreSpeed() async {
+    if (_player.speed != _speed) await _player.setSpeed(_speed);
   }
 
   @override
