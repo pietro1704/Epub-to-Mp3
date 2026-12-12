@@ -5,7 +5,7 @@ import 'package:flutter_app/models/job_snapshot.dart';
 import 'support/fake_audio_player_service.dart';
 
 import 'package:flutter_app/features/playback/playback_resume_persistence.dart';
-import 'package:flutter_app/services/storage/resume_store.dart';
+import 'package:flutter_app/features/library/storage/resume_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

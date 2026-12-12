@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/services/conversion/library_shelf_reader.dart';
-import 'package:flutter_app/services/storage/library_store.dart';
+import 'package:flutter_app/features/library/storage/library_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

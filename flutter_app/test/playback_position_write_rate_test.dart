@@ -2,7 +2,7 @@ import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/features/playback/playback_resume_persistence.dart';
 import 'package:flutter_app/features/playback/widget_playback_snapshot.dart';
-import 'package:flutter_app/services/storage/resume_store.dart';
+import 'package:flutter_app/features/library/storage/resume_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';

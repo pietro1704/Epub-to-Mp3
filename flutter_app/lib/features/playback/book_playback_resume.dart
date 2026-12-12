@@ -1,4 +1,4 @@
-part of '../../screens/book_open_screen.dart';
+part of '../library/book_open_screen.dart';
 
 /// Where listening resumes: on a cold open, at the saved place once its chapter is queued,
 /// and the chapter the player reaches as it moves on.

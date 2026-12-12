@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/screens/library_screen.dart' show libraryStoreProvider;
+import 'package:flutter_app/features/library/library_screen.dart' show libraryStoreProvider;
 import 'package:flutter_app/screens/root_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/instant_reader_view.dart';

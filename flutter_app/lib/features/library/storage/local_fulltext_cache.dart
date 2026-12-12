@@ -16,7 +16,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
-import '../../models/ebook_fulltext.dart';
+import '../../../models/ebook_fulltext.dart';
 import 'local_fulltext_resources.dart';
 import 'rebuildable_cache_policy.dart';
 

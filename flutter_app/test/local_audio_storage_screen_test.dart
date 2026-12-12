@@ -5,10 +5,10 @@ import 'package:flutter_app/features/settings/local_audio_storage.dart';
 import 'package:flutter_app/features/settings/local_audio_storage_screen.dart';
 import 'package:flutter_app/features/settings/storage_pressure.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
-import 'package:flutter_app/screens/library_screen.dart'
+import 'package:flutter_app/features/library/library_screen.dart'
     show libraryStoreProvider;
 import 'package:flutter_app/services/conversion/conversion_failure_message.dart';
-import 'package:flutter_app/services/storage/library_store.dart';
+import 'package:flutter_app/features/library/storage/library_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

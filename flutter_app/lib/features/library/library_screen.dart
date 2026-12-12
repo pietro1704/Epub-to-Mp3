@@ -1,6 +1,6 @@
-import '../services/conversion/filename_cover.dart';
-import '../services/cover_decoder.dart';
-import '../views/cover_image.dart';
+import '../../services/conversion/filename_cover.dart';
+import 'cover_decoder.dart';
+import 'cover_image.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -12,32 +12,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../features/library/public_book_catalog.dart';
-import '../features/library/public_book_discovery_sheet.dart';
-import '../features/library/public_book_download.dart';
-import '../features/library/public_book_import.dart';
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart' show ReadingPositionSettings;
-import '../models/book_entity.dart';
-import '../services/conversion/epub_metadata_reader.dart';
-import '../services/conversion/library_shelf_reader.dart';
-import '../services/conversion/local_conversion_record.dart';
-import '../services/linux_book_import.dart';
-import '../services/storage/library_store.dart';
-import '../services/storage/local_conversion_store.dart';
-import '../state/providers.dart';
-import '../features/playback/playback_recency_recorder.dart';
+import 'public_book_catalog.dart';
+import 'public_book_discovery_sheet.dart';
+import 'public_book_download.dart';
+import 'public_book_import.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart' show ReadingPositionSettings;
+import '../../models/book_entity.dart';
+import '../../services/conversion/epub_metadata_reader.dart';
+import '../../services/conversion/library_shelf_reader.dart';
+import '../../services/conversion/local_conversion_record.dart';
+import 'linux_book_import.dart';
+import 'storage/library_store.dart';
+import 'storage/local_conversion_store.dart';
+import '../../state/providers.dart';
+import '../playback/playback_recency_recorder.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'library_columns.dart';
-import 'book_language_sheet.dart';
-import '../features/library/library_book_facts.dart';
-import '../features/library/library_language_name.dart';
-import '../features/library/library_recency.dart';
-import '../features/library/library_measurements.dart';
-import '../models/latin_sort_key.dart';
-import '../features/reader/pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
+import '../../screens/book_language_sheet.dart';
+import 'library_book_facts.dart';
+import 'library_language_name.dart';
+import 'library_recency.dart';
+import 'library_measurements.dart';
+import '../../models/latin_sort_key.dart';
+import '../reader/pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 
 part 'library_book_tile.dart';
 part 'library_filter_controls.dart';

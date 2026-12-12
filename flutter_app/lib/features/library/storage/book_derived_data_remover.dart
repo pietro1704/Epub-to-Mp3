@@ -1,11 +1,11 @@
-import '../conversion/local_conversion_record.dart';
+import '../../../services/conversion/local_conversion_record.dart';
 import 'local_conversion_store.dart';
 
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../features/playback/audio_player_interface.dart';
+import '../../playback/audio_player_interface.dart';
 import 'local_fulltext_cache.dart';
 
 /// Removes everything the app derived from a book once the book leaves the

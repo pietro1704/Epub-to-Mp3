@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
-import 'package:flutter_app/screens/library_screen.dart';
+import 'package:flutter_app/features/library/library_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // A8 proof: an EPUB whose declared cover is an SVG file left a blank white card,

@@ -14,7 +14,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/main.dart' as app;
-import 'package:flutter_app/screens/library_screen.dart' show libraryStoreProvider;
+import 'package:flutter_app/features/library/library_screen.dart' show libraryStoreProvider;
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/reader_narration_menu.dart' show installedNarrationModelIdsProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

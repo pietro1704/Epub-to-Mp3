@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_app/models/book_language_corrections.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/storage/bookmark_store.dart';
-import 'package:flutter_app/services/storage/chapter_layout_migration.dart';
+import 'package:flutter_app/features/library/storage/bookmark_store.dart';
+import 'package:flutter_app/features/library/storage/chapter_layout_migration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

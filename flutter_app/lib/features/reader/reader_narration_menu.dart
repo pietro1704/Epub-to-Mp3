@@ -7,7 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/language_model_choices.dart';
 import '../../models/language_model_resolution.dart' show primaryBookLanguage;
 import '../../models/language_names.dart';
-import '../../screens/library_screen.dart' show libraryStoreProvider;
+import '../library/library_screen.dart' show libraryStoreProvider;
 import '../../screens/models_screen.dart';
 import '../../models/tts_catalog.dart';
 import '../../models/reader_listening_position.dart';

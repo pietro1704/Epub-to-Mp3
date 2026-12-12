@@ -1,5 +1,5 @@
 import '../../features/reader/epub_reader_resources.dart';
-import '../storage/local_fulltext_cache.dart';
+import '../../features/library/storage/local_fulltext_cache.dart';
 
 import 'dart:async';
 import 'dart:convert';

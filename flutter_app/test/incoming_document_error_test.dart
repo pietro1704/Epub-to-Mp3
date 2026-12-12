@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/incoming_document_service.dart';
-import 'package:flutter_app/services/storage/library_store.dart';
+import 'package:flutter_app/features/library/incoming_document_service.dart';
+import 'package:flutter_app/features/library/storage/library_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

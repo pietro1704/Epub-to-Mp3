@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_app/features/library/public_book_download.dart';
 import 'package:flutter_app/features/library/public_book_import.dart';
-import 'package:flutter_app/services/storage/library_store.dart';
+import 'package:flutter_app/features/library/storage/library_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

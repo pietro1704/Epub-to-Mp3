@@ -1,4 +1,4 @@
-part of '../../screens/book_open_screen.dart';
+part of '../library/book_open_screen.dart';
 
 /// Binds the shared audio player to this book: source chapters, on-demand chapter
 /// preparation, narration speed, skips past the converted audio and cover art.

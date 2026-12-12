@@ -14,15 +14,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
-import 'screens/library_screen.dart' show libraryStoreProvider;
+import 'features/library/library_screen.dart' show libraryStoreProvider;
 import 'screens/root_screen.dart';
 import 'features/playback/audio_player_service.dart';
 import 'features/playback/desktop_audio_backend.dart';
 import 'features/playback/background_audio_handler.dart';
 import 'services/app_deep_link.dart';
-import 'services/incoming_document_service.dart';
+import 'features/library/incoming_document_service.dart';
 import 'features/playback/widget_playback_snapshot.dart';
-import 'services/storage/offline_cache_eviction.dart';
+import 'features/library/storage/offline_cache_eviction.dart';
 import 'state/providers.dart';
 import 'services/conversion/embedded_converter.dart';
 import 'services/conversion/desktop_embedded_converter.dart';

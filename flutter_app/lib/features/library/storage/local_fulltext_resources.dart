@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
-import '../../models/ebook_fulltext.dart';
+import '../../../models/ebook_fulltext.dart';
 
 /// Resources up to this many decoded bytes stay inline in the JSON payload.
 const int kInlineResourceLimitBytes = 32 * 1024;

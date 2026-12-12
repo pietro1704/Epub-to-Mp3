@@ -14,13 +14,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../services/storage/chapter_layout_switch.dart';
+import '../features/library/storage/chapter_layout_switch.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/conversion/manual_conversion_output.dart';
 import '../features/playback/platform_voice_notice.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/desktop_embedded_converter.dart';
-import 'library_screen.dart' show libraryStoreProvider;
+import '../features/library/library_screen.dart' show libraryStoreProvider;
 import 'active_voice_line.dart';
 
 import '../state/providers.dart';
@@ -29,7 +29,7 @@ import '../l10n/app_localizations.dart';
 import '../services/conversion/pdf_ocr_preparer.dart';
 import '../models/tts_preferences.dart';
 
-import 'chapter_range_picker.dart';
+import '../features/library/chapter_range_picker.dart';
 import 'conversion_options_section.dart';
 import 'conversion_request.dart';
 import 'convert_queue_section.dart';

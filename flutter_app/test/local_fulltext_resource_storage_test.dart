@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/storage/local_fulltext_cache.dart';
+import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// M-02 (Flutter): image bytes live in content-addressed files next to a book's

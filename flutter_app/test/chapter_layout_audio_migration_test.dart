@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/services/conversion/local_conversion_record.dart';
-import 'package:flutter_app/services/storage/chapter_layout_migration.dart';
-import 'package:flutter_app/services/storage/local_conversion_store.dart';
-import 'package:flutter_app/services/storage/resume_store.dart';
+import 'package:flutter_app/features/library/storage/chapter_layout_migration.dart';
+import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
+import 'package:flutter_app/features/library/storage/resume_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

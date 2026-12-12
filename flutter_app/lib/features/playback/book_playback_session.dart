@@ -1,4 +1,4 @@
-part of '../../screens/book_open_screen.dart';
+part of '../library/book_open_screen.dart';
 
 mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   // Local conversion state

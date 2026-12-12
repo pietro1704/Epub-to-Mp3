@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/screens/library_screen.dart';
+import 'package:flutter_app/features/library/library_screen.dart';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
-import 'package:flutter_app/services/storage/local_fulltext_cache.dart';
+import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

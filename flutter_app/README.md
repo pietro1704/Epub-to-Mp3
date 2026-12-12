@@ -56,7 +56,7 @@ conversion/reader journeys remain separate from this Linux playback check.
 - `lib/state/providers.dart`: runtime and state composition.
 - `lib/services/conversion/local_conversion_job.dart`: local history from Rust manifests.
 - `lib/services/playback/audio_player_service.dart`: playback and progressive sources.
-- `lib/services/storage/resume_store.dart`: persisted playback position.
+- `lib/features/library/storage/resume_store.dart`: persisted playback position.
 - `lib/services/conversion/desktop_tts_model_adapter.dart`: shared model catalog/store adapter.
 - `lib/l10n/`: locale resources; keep intended locale values literal.
 

@@ -9,7 +9,7 @@ import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/audio_player_service.dart';
 import 'package:flutter_app/features/playback/playback_resume_persistence.dart';
 import 'package:flutter_app/features/playback/resume_rewind.dart';
-import 'package:flutter_app/services/storage/resume_store.dart';
+import 'package:flutter_app/features/library/storage/resume_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

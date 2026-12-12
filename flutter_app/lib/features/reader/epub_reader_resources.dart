@@ -5,7 +5,7 @@ import 'dart:isolate';
 import 'package:archive/archive.dart';
 import 'package:html/parser.dart' as html;
 
-import '../../services/storage/local_fulltext_resources.dart';
+import '../library/storage/local_fulltext_resources.dart';
 
 /// Adds presentation resources to Rust-owned chapter identities and text.
 /// Never changes synthesis text, chapter indices or conversion behavior.
