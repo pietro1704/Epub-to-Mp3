@@ -20,7 +20,7 @@ void main() {
   });
 
   test('Linux and Windows wait for a slow chunk of a live chapter', () {
-    final source = File('lib/services/playback/desktop_audio_backend.dart')
+    final source = File('lib/features/playback/desktop_audio_backend.dart')
         .readAsStringSync();
     // Both platforms need it: libmpv's own default is 60 seconds.
     expect(source, contains('networkTimeout: liveChapterReadTimeout,'));

@@ -3,7 +3,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
-import 'package:flutter_app/services/playback/background_audio_handler.dart';
+import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

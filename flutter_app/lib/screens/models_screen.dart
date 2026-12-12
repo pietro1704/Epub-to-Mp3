@@ -9,7 +9,7 @@ import '../models/language_names.dart';
 import '../models/language_order.dart' show systemLocalesProvider;
 import '../models/tts_preferences.dart';
 import '../state/providers.dart';
-import '../services/playback/global_voice_migration.dart';
+import '../features/playback/global_voice_migration.dart';
 import 'models_language_screen.dart';
 import 'models_languages_screen.dart';
 import 'settings_screen.dart' show VoiceSelectionSettings;

@@ -4,7 +4,7 @@ import '../../models/ebook_fulltext.dart';
 import '../../models/job_snapshot.dart';
 import '../../models/reader_listening_position.dart';
 import '../../services/conversion/converter_core_json.dart';
-import '../../services/playback/chapter_duration_estimate.dart';
+import '../playback/chapter_duration_estimate.dart';
 
 /// Where a new listening job starts after the narration model changes, or
 /// `null` when nothing is playing: the choice is then only saved and the next

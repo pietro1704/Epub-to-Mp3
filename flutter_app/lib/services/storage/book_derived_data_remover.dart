@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../playback/audio_player_interface.dart';
+import '../../features/playback/audio_player_interface.dart';
 import 'local_fulltext_cache.dart';
 
 /// Removes everything the app derived from a book once the book leaves the

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 
-import '../../features/playback/measured_speech_alignment.dart';
-import '../conversion/converter_core_json.dart';
+import 'measured_speech_alignment.dart';
+import '../../services/conversion/converter_core_json.dart';
 
 /// The narration timelines of the audio files a player holds. Each is read once, from the
 /// leading tag of its file, for the queue item that plays it: an item that replaces another

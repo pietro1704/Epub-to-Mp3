@@ -18,13 +18,13 @@ import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../services/latency_observation.dart';
 import '../services/legal/third_party_licenses.dart';
-import '../services/playback/resume_rewind.dart';
-import '../widgets/resume_rewind_labels.dart';
+import '../features/playback/resume_rewind.dart';
+import '../features/playback/resume_rewind_labels.dart';
 import '../state/providers.dart';
 
 part 'voice_selection_settings.dart';
 part 'narration_voice_picker.dart';
-part 'playback_preferences.dart';
+part '../features/playback/playback_preferences.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.storageOverride});

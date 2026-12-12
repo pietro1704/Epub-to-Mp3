@@ -1,5 +1,5 @@
 // A remote seek/skip re-pairs the reader only when "follow audio" is on.
-import 'package:flutter_app/services/playback/background_audio_handler.dart';
+import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

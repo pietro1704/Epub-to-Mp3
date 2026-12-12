@@ -3,7 +3,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/views/mini_player_bar.dart';
+import 'package:flutter_app/features/playback/mini_player_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

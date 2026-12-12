@@ -1,5 +1,5 @@
 import '../../models/job_snapshot.dart';
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 import 'audio_player_interface.dart';
 
 /// Estimates by character count already answered, per library: the formula only

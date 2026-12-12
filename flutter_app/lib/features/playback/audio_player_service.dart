@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:just_audio/just_audio.dart';
 
 import '../../models/job_snapshot.dart';
-import '../latency_observation.dart';
+import '../../services/latency_observation.dart';
 import 'file_narration_timelines.dart';
 import 'growing_chapter_audio_source.dart';
 import 'playback_sleep_timer.dart';

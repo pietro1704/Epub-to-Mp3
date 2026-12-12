@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../../models/ebook_fulltext.dart';
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 
 /// Maps a chapter audio position (seconds) to a sentence id.
 ///

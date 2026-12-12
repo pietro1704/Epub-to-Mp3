@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/services/playback/audio_player_service.dart';
-import 'package:flutter_app/services/playback/background_audio_handler.dart';
-import 'package:flutter_app/services/playback/chapter_preparation.dart';
-import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
+import 'package:flutter_app/features/playback/audio_player_service.dart';
+import 'package:flutter_app/features/playback/background_audio_handler.dart';
+import 'package:flutter_app/features/playback/chapter_preparation.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';

@@ -1,6 +1,6 @@
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart';
-import '../services/playback/resume_rewind.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart';
+import 'resume_rewind.dart';
 
 /// The row title of the [length] pause rewind, in Settings and in a book's
 /// reader settings.

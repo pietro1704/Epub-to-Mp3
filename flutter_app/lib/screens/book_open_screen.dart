@@ -33,45 +33,45 @@ import '../services/conversion/book_language_uncertain.dart';
 import '../models/tts_catalog.dart';
 import '../models/tts_preferences.dart';
 import '../models/reader_listening_position.dart';
-import '../services/playback/auto_start_on_open.dart';
-import '../services/playback/listening_schedule.dart';
+import '../features/playback/auto_start_on_open.dart';
+import '../features/playback/listening_schedule.dart';
 import '../models/job_snapshot.dart';
 import '../services/async_load_guard.dart';
-import '../services/playback/audio_player_service.dart';
-import '../services/playback/chapter_duration_estimate.dart';
-import '../services/playback/chapter_preparation.dart';
+import '../features/playback/audio_player_service.dart';
+import '../features/playback/chapter_duration_estimate.dart';
+import '../features/playback/chapter_preparation.dart';
 
 import '../services/conversion/local_conversion_job.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/conversion/rust_playback_conversion.dart';
-import '../services/playback/platform_voice_notice.dart';
+import '../features/playback/platform_voice_notice.dart';
 import '../features/reader/narration_switch_policy.dart';
 import '../features/reader/reader_playback_startup.dart';
 import '../services/latency_observation.dart';
 
-import '../services/playback/playback_first_resource_policy.dart';
+import '../features/playback/playback_first_resource_policy.dart';
 
-import '../services/playback/resume_position_router.dart';
-import '../services/playback/resume_restoration_guard.dart';
+import '../features/playback/resume_position_router.dart';
+import '../features/playback/resume_restoration_guard.dart';
 import '../state/providers.dart';
 import '../features/reader/instant_reader_view.dart';
 import 'library_screen.dart';
 import 'missing_narration_dialog.dart';
-import '../services/playback/playback_narration_resolver.dart';
+import '../features/playback/playback_narration_resolver.dart';
 import '../features/reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
 import '../features/reader/reader_toc_audio_state.dart' show ReaderDownloadActions;
 import '../features/reader/pdf_reading_audio_map.dart';
 import '../features/reader/reader_toc_rows.dart';
 import '../features/reader/pdf_reader_screen.dart';
-import '../services/playback/playback_window_publisher.dart';
+import '../features/playback/playback_window_publisher.dart';
 
 part 'book_content_session.dart';
-part 'book_playback_session.dart';
-part 'book_playback_resume.dart';
-part 'book_player_binding.dart';
-part 'book_local_playback_execution.dart';
+part '../features/playback/book_playback_session.dart';
+part '../features/playback/book_playback_resume.dart';
+part '../features/playback/book_player_binding.dart';
+part '../features/playback/book_local_playback_execution.dart';
 part '../features/reader/book_reader_body.dart';
 
 enum _Phase { resolving, ready, error }

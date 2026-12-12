@@ -3,7 +3,7 @@ import 'dart:ffi' as ffi;
 
 import 'package:ffi/ffi.dart';
 
-import '../conversion/desktop_ffi_bindings.dart';
+import '../../services/conversion/desktop_ffi_bindings.dart';
 import 'listening_schedule.dart';
 
 typedef _ControlGenerationNative = ffi.Uint64 Function(ffi.Pointer<ffi.Void>);

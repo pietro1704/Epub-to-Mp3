@@ -1,4 +1,4 @@
-import 'package:flutter_app/services/playback/background_audio_config.dart';
+import 'package:flutter_app/features/playback/background_audio_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

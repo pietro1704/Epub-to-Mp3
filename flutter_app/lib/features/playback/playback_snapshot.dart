@@ -3,7 +3,7 @@ import 'dart:async';
 import 'audio_player_service.dart';
 import 'chapter_duration_estimate.dart';
 import 'position_jump_detector.dart';
-import '../conversion/converter_core_json.dart';
+import '../../services/conversion/converter_core_json.dart';
 
 const _unchangedIdentity = Object();
 

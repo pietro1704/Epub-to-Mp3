@@ -43,8 +43,8 @@ void main() {
 
   test('no player shows a raw double as the speed', () {
     for (final file in [
-      'lib/views/full_player_sheet.dart',
-      'lib/views/mini_player_bar.dart',
+      'lib/features/playback/full_player_sheet.dart',
+      'lib/features/playback/mini_player_bar.dart',
     ]) {
       final source = File(file).readAsStringSync();
       expect(source, isNot(contains(r"'${s}x'")), reason: file);
@@ -54,8 +54,8 @@ void main() {
 
   test('no player menu keeps its own speed list', () {
     for (final file in [
-      'lib/views/full_player_sheet.dart',
-      'lib/views/mini_player_bar.dart',
+      'lib/features/playback/full_player_sheet.dart',
+      'lib/features/playback/mini_player_bar.dart',
     ]) {
       expect(
         File(file).readAsStringSync(),

@@ -17,7 +17,7 @@ import 'dart:io';
 import '../services/storage/chapter_layout_switch.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/conversion/manual_conversion_output.dart';
-import '../services/playback/platform_voice_notice.dart';
+import '../features/playback/platform_voice_notice.dart';
 import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/desktop_embedded_converter.dart';
 import 'library_screen.dart' show libraryStoreProvider;

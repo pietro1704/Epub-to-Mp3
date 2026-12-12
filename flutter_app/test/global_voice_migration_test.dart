@@ -1,5 +1,5 @@
 import 'package:flutter_app/models/tts_preferences.dart';
-import 'package:flutter_app/services/playback/global_voice_migration.dart';
+import 'package:flutter_app/features/playback/global_voice_migration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

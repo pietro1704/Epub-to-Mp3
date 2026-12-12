@@ -26,7 +26,7 @@ import '../services/linux_book_import.dart';
 import '../services/storage/library_store.dart';
 import '../services/storage/local_conversion_store.dart';
 import '../state/providers.dart';
-import '../services/playback/playback_recency_recorder.dart';
+import '../features/playback/playback_recency_recorder.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
