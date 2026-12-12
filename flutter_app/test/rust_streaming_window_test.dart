@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
-import 'package:flutter_app/services/conversion/local_conversion_job.dart';
-import 'package:flutter_app/services/conversion/rust_playback_conversion.dart';
+import 'package:flutter_app/features/conversion/local_conversion_job.dart';
+import 'package:flutter_app/features/conversion/rust_playback_conversion.dart';
 
 class WindowStreamingConverter extends UnavailableEmbeddedConverter
     implements StreamingChapterConverter {

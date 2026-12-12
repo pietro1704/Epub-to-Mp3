@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../features/settings/silence_trim_field.dart';
+import '../settings/silence_trim_field.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/tts_preferences.dart';
-import '../features/library/chapter_range_picker.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/tts_preferences.dart';
+import '../library/chapter_range_picker.dart';
 
 class ConversionOptionsSection extends StatelessWidget {
   const ConversionOptionsSection({

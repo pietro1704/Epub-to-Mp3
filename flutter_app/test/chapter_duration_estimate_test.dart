@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/features/playback/chapter_duration_estimate.dart';
 import 'package:flutter_app/features/playback/playback_snapshot.dart';

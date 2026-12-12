@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import '../state/conversion_queue.dart';
+import '../../l10n/app_localizations.dart';
+import 'conversion_queue.dart';
 import 'convert_queue_row.dart';
 
 /// Renders the Rust-owned conversion queue: active job, reorderable waiting jobs,

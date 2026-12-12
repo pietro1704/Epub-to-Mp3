@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_app/services/conversion/linux_page_ocr.dart';
-import 'package:flutter_app/services/conversion/windows_page_ocr.dart';
+import 'package:flutter_app/features/conversion/linux_page_ocr.dart';
+import 'package:flutter_app/features/conversion/windows_page_ocr.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _text = 'Farol novo\nfarol';

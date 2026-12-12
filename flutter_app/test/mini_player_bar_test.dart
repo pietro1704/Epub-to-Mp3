@@ -10,7 +10,7 @@ import 'support/fake_audio_player_service.dart';
 import 'package:flutter_app/features/library/cover_decoder.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/state/providers.dart';
-import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
+import 'package:flutter_app/features/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_app/features/playback/mini_player_bar.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

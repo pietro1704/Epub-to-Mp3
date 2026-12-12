@@ -1,7 +1,7 @@
 import 'package:flutter_app/l10n/app_localizations_en.dart';
 import 'package:flutter_app/l10n/app_localizations_pt.dart';
 import 'package:flutter_app/screens/models_language_screen.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // iPhone settings.modelInstall.*: each install stage has its own text under the row.

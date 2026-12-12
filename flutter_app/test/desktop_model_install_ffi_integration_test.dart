@@ -1,9 +1,9 @@
 import 'dart:ffi' as ffi;
 import 'dart:io';
 
-import 'package:flutter_app/services/conversion/model_install/desktop_model_install_operations.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_runner.dart';
+import 'package:flutter_app/features/conversion/model_install/desktop_model_install_operations.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_models.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs against the real converter-ffi library; set TTS_TEST_FFI_LIBRARY to it.

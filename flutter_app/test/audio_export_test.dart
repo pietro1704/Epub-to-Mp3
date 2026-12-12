@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_app/services/conversion/audio_export.dart';
+import 'package:flutter_app/features/conversion/audio_export.dart';
 
 void main() {
   test('only finished MP3 chapters can be exported', () {

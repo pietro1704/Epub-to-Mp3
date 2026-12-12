@@ -4,7 +4,7 @@ import 'package:flutter_app/models/language_model_choices.dart';
 import 'package:flutter_app/models/language_model_resolution.dart';
 import 'package:flutter_app/models/narration_plan.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/features/playback/playback_narration_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

@@ -7,7 +7,7 @@ import 'package:flutter_app/models/book_language_corrections.dart';
 import 'package:flutter_app/models/language_model_resolution.dart';
 import 'package:flutter_app/models/narration_plan.dart';
 import 'package:flutter_app/features/library/library_screen.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../../features/library/storage/library_store.dart';
+import '../library/storage/library_store.dart';
 import 'desktop_embedded_converter.dart';
 
 /// Returns the library metadata JSON produced by the shared Rust converter for

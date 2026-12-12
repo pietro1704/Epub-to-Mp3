@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/language_names.dart';
-import 'models_languages_screen.dart';
-import 'models_screen.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/language_names.dart';
+import '../../screens/models_languages_screen.dart';
+import '../../screens/models_screen.dart';
 
 /// Tells the user no narration model is available for the book's language and
 /// offers the Models screen at that language. It never downloads anything: the

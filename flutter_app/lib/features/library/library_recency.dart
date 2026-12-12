@@ -1,5 +1,5 @@
 import '../../models/book_entity.dart';
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
 /// The library's "Recently read or played" order and each book's read date, as converter-core
 /// decides them (`converter_library_recent_order_json_v1`). Flutter keeps no copy of the rule:

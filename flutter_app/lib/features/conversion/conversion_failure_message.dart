@@ -1,4 +1,4 @@
-import '../../features/settings/storage_pressure.dart';
+import '../settings/storage_pressure.dart';
 import '../../l10n/app_localizations.dart';
 import 'book_language_uncertain.dart';
 

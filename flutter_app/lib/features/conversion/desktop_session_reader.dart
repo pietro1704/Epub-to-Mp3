@@ -4,7 +4,7 @@ import 'dart:io' show Directory;
 
 import 'package:ffi/ffi.dart';
 
-import '../../features/reader/epub_reader_resources.dart';
+import '../reader/epub_reader_resources.dart';
 import '../../models/ebook_fulltext.dart';
 import 'desktop_ffi_bindings.dart';
 import 'embedded_converter.dart';

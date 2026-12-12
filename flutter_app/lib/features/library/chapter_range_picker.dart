@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../services/conversion/desktop_embedded_converter.dart'
+import '../conversion/desktop_embedded_converter.dart'
     show desktopBookStructure;
-import '../../screens/manual_conversion_inputs.dart';
+import '../conversion/manual_conversion_inputs.dart';
 
 /// Loads the "number title" label of each chapter of the book at a path, in source order.
 typedef ChapterLabelsLoader = Future<List<String>> Function(String path);

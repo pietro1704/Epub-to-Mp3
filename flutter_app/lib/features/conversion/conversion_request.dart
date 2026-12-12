@@ -1,4 +1,4 @@
-import '../models/tts_preferences.dart';
+import '../../models/tts_preferences.dart';
 
 class ConversionRequest {
   const ConversionRequest({

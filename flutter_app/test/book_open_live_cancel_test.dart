@@ -11,7 +11,7 @@ import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/features/library/book_open_screen.dart';
 import 'package:flutter_app/features/reader/reader_tab.dart';
-import 'package:flutter_app/services/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/features/playback/audio_player_service.dart';
 import 'package:flutter_app/features/playback/background_audio_handler.dart';
 import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';

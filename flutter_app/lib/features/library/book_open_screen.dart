@@ -27,9 +27,9 @@ import '../../l10n/app_localizations.dart';
 import '../../models/book_language_corrections.dart';
 import '../../models/ebook_fulltext.dart';
 import '../../screens/book_language_picker.dart';
-import '../../services/conversion/desktop_embedded_converter.dart'
+import '../conversion/desktop_embedded_converter.dart'
     show DesktopEmbeddedConverter;
-import '../../services/conversion/book_language_uncertain.dart';
+import '../conversion/book_language_uncertain.dart';
 import '../../models/tts_catalog.dart';
 import '../../models/tts_preferences.dart';
 import '../../models/reader_listening_position.dart';
@@ -41,10 +41,10 @@ import '../playback/audio_player_service.dart';
 import '../playback/chapter_duration_estimate.dart';
 import '../playback/chapter_preparation.dart';
 
-import '../../services/conversion/local_conversion_job.dart';
-import '../../services/conversion/embedded_converter.dart';
-import '../../services/conversion/conversion_failure_message.dart';
-import '../../services/conversion/rust_playback_conversion.dart';
+import '../conversion/local_conversion_job.dart';
+import '../conversion/embedded_converter.dart';
+import '../conversion/conversion_failure_message.dart';
+import '../conversion/rust_playback_conversion.dart';
 import '../playback/platform_voice_notice.dart';
 import '../reader/narration_switch_policy.dart';
 import '../reader/reader_playback_startup.dart';
@@ -57,7 +57,7 @@ import '../playback/resume_restoration_guard.dart';
 import '../../state/providers.dart';
 import '../reader/instant_reader_view.dart';
 import 'library_screen.dart';
-import '../../screens/missing_narration_dialog.dart';
+import '../conversion/missing_narration_dialog.dart';
 import '../playback/playback_narration_resolver.dart';
 import '../reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/conversion/model_install/android_model_install_operations.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_models.dart';
-import 'package:flutter_app/services/conversion/model_install/model_install_runner.dart';
+import 'package:flutter_app/features/conversion/model_install/android_model_install_operations.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_models.dart';
+import 'package:flutter_app/features/conversion/model_install/model_install_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Plays the Kotlin side of `modelInstallOperation`.

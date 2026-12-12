@@ -1,5 +1,5 @@
-import '../../features/reader/epub_reader_resources.dart';
-import '../../features/library/storage/local_fulltext_cache.dart';
+import '../reader/epub_reader_resources.dart';
+import '../library/storage/local_fulltext_cache.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -16,8 +16,8 @@ import 'model_install/model_install_models.dart';
 import 'model_install/model_install_runner.dart';
 import 'embedded_conversion_result.dart';
 import 'pdf_ocr_preparer.dart';
-import '../../features/playback/growing_chapter_audio_source.dart';
-import '../../features/playback/android_speech_fallback.dart';
+import '../playback/growing_chapter_audio_source.dart';
+import '../playback/android_speech_fallback.dart';
 
 part 'android_conversion_model_channels.dart';
 

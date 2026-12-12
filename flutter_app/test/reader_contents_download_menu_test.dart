@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/conversion/local_conversion_record.dart';
+import 'package:flutter_app/features/conversion/local_conversion_record.dart';
 import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/features/reader/instant_reader_view.dart';

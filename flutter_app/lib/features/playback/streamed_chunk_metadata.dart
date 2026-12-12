@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import '../../services/conversion/converter_core_json.dart';
+import '../conversion/converter_core_json.dart';
 
-export '../../services/conversion/converter_core_json.dart' show ChunkAnchor;
+export '../conversion/converter_core_json.dart' show ChunkAnchor;
 
 /// The audio duration and optional source text range of one streamed MP3 file.
 class StreamedChunkMetadata {

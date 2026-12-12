@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
+import '../../l10n/app_localizations.dart';
 
 /// One row of the conversion queue/history; the running conversion is highlighted.
 class ConvertQueueRow extends StatelessWidget {

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../services/conversion/ready_chapters.dart';
-import '../services/conversion/running_progress_log.dart';
+import 'ready_chapters.dart';
+import 'running_progress_log.dart';
 
-import '../l10n/app_localizations.dart';
+import '../../l10n/app_localizations.dart';
 
 class ManualConversionProgress extends StatelessWidget {
   const ManualConversionProgress({

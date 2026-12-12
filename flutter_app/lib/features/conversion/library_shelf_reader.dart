@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../../features/library/storage/library_store.dart';
+import '../library/storage/library_store.dart';
 import 'desktop_embedded_converter.dart';
 
 /// Sends one shelf request JSON to the shared Rust reader and returns its answer, or null.

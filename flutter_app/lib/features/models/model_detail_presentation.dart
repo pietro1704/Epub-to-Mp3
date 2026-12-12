@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../services/conversion/model_install/model_install_models.dart';
+import '../conversion/model_install/model_install_models.dart';
 
 /// Persists explicit model-terms acceptance keyed by `<modelId>:<fingerprint>`,
 /// mirroring iPhone 16e `SpeechModelTermsAcceptanceStore`.

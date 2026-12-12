@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_app/services/conversion/pdf_ocr_preparer.dart';
+import 'package:flutter_app/features/conversion/pdf_ocr_preparer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

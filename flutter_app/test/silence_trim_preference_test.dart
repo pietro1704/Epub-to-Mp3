@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
-import 'package:flutter_app/screens/convert_screen.dart';
+import 'package:flutter_app/features/conversion/convert_screen.dart';
 import 'package:flutter_app/screens/models_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

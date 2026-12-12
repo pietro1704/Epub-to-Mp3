@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_app/models/language_model_resolution.dart';
 import 'package:flutter_app/models/narration_plan.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
-import 'package:flutter_app/services/conversion/desktop_embedded_converter.dart';
+import 'package:flutter_app/features/conversion/desktop_embedded_converter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs against the real converter-ffi library; set TTS_TEST_FFI_LIBRARY to it

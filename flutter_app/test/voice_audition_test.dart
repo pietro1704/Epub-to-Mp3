@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/models/tts_session_selection.dart';
-import 'package:flutter_app/services/conversion/voice_audition.dart';
+import 'package:flutter_app/features/conversion/voice_audition.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _piper = TtsSelection(

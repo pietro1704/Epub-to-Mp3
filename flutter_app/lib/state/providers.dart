@@ -1,4 +1,4 @@
-import '../services/conversion/chapter_name_store.dart';
+import '../features/conversion/chapter_name_store.dart';
 import '../models/book_voices.dart';
 import '../models/book_language_corrections.dart';
 import '../app/app_destination.dart';
@@ -27,13 +27,13 @@ import '../features/playback/background_audio_handler.dart';
 import '../features/playback/mpris_service.dart';
 import '../features/library/storage/book_derived_data_remover.dart';
 import '../features/library/storage/bookmark_store.dart';
-import '../services/conversion/embedded_converter.dart';
-import '../services/conversion/android_voice_audition.dart';
-import '../services/conversion/desktop_embedded_converter.dart'
+import '../features/conversion/embedded_converter.dart';
+import '../features/conversion/android_voice_audition.dart';
+import '../features/conversion/desktop_embedded_converter.dart'
     show DesktopEmbeddedConverter;
-import '../services/conversion/voice_audition.dart';
+import '../features/conversion/voice_audition.dart';
 import '../features/library/storage/local_fulltext_cache.dart';
-import '../services/conversion/local_conversion_job.dart';
+import '../features/conversion/local_conversion_job.dart';
 import '../features/playback/playback_snapshot.dart';
 import '../features/playback/playback_resume_persistence.dart';
 import '../features/playback/resume_rewind.dart';
@@ -45,4 +45,4 @@ import '../features/playback/sync_engine.dart';
 part '../features/settings/settings_providers.dart';
 part 'reader_providers.dart';
 part 'playback_providers.dart';
-part 'conversion_providers.dart';
+part '../features/conversion/conversion_providers.dart';

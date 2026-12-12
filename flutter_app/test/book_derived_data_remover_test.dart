@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/conversion/local_conversion_record.dart';
+import 'package:flutter_app/features/conversion/local_conversion_record.dart';
 import 'package:flutter_app/features/library/storage/book_derived_data_remover.dart';
 import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
 import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';

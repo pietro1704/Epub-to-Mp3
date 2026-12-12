@@ -1,4 +1,4 @@
-import 'package:flutter_app/services/conversion/ready_chapters.dart';
+import 'package:flutter_app/features/conversion/ready_chapters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _log =

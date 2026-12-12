@@ -5,7 +5,7 @@
 // Tap opens FullPlayerSheet. Hidden when nothing is playing.
 
 import '../../design_system/player_adaptive_layout.dart';
-import '../../services/conversion/pdf_ocr_preparer.dart';
+import '../conversion/pdf_ocr_preparer.dart';
 import '../library/cover_decoder.dart';
 import '../../models/playback_speeds.dart';
 

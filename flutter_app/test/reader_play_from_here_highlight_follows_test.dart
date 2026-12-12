@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_audio_player_service.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'support/fake_converter_core_json.dart';
 
 final _text = [for (var i = 0; i < 20; i++) 'Sentence number $i is here. '].join();

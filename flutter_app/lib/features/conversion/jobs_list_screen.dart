@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/app_localizations.dart';
-import '../services/conversion/local_conversion_job.dart';
-import '../services/conversion/embedded_converter.dart';
-import '../state/providers.dart';
-import '../features/reader/reader_toc_audio_state.dart';
-import '../features/library/library_screen.dart' show libraryStoreProvider;
+import '../../l10n/app_localizations.dart';
+import 'local_conversion_job.dart';
+import 'embedded_converter.dart';
+import '../../state/providers.dart';
+import '../reader/reader_toc_audio_state.dart';
+import '../library/library_screen.dart' show libraryStoreProvider;
 import 'conversion_log_screen.dart';
-import '../features/settings/settings_screen.dart';
+import '../settings/settings_screen.dart';
 
 class JobsListScreen extends ConsumerWidget {
   const JobsListScreen({super.key});

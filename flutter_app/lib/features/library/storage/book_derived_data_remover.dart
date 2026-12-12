@@ -1,4 +1,4 @@
-import '../../../services/conversion/local_conversion_record.dart';
+import '../../conversion/local_conversion_record.dart';
 import 'local_conversion_store.dart';
 
 import 'dart:io';

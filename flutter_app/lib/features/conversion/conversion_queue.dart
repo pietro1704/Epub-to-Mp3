@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import '../services/conversion/converter_core_json.dart';
+import 'converter_core_json.dart';
 
 /// Applies queue events in the Rust core: `{state?, events}` in, `{entries, summary}` out.
 typedef ConversionQueueReducer =

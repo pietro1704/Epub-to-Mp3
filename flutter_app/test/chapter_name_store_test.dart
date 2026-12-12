@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter_app/services/conversion/chapter_name_store.dart';
+import 'package:flutter_app/features/conversion/chapter_name_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

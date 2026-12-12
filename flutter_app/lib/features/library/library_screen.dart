@@ -1,4 +1,4 @@
-import '../../services/conversion/filename_cover.dart';
+import '../conversion/filename_cover.dart';
 import 'cover_decoder.dart';
 import 'cover_image.dart';
 
@@ -19,9 +19,9 @@ import 'public_book_import.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/app_settings.dart' show ReadingPositionSettings;
 import '../../models/book_entity.dart';
-import '../../services/conversion/epub_metadata_reader.dart';
-import '../../services/conversion/library_shelf_reader.dart';
-import '../../services/conversion/local_conversion_record.dart';
+import '../conversion/epub_metadata_reader.dart';
+import '../conversion/library_shelf_reader.dart';
+import '../conversion/local_conversion_record.dart';
 import 'linux_book_import.dart';
 import 'storage/library_store.dart';
 import 'storage/local_conversion_store.dart';

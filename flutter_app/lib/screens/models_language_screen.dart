@@ -6,9 +6,9 @@ import '../l10n/app_localizations.dart';
 import '../models/language_model_choices.dart';
 import '../models/language_names.dart';
 import '../models/tts_preferences.dart';
-import '../services/conversion/model_install/model_install_models.dart';
-import '../services/conversion/voice_audition.dart';
-import '../services/conversion/model_install/model_install_runner.dart';
+import '../features/conversion/model_install/model_install_models.dart';
+import '../features/conversion/voice_audition.dart';
+import '../features/conversion/model_install/model_install_runner.dart';
 import '../state/providers.dart';
 import '../features/reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;

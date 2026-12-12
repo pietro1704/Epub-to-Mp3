@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../services/conversion/converter_core_json.dart';
-import '../../services/conversion/local_conversion_record.dart';
+import '../conversion/converter_core_json.dart';
+import '../conversion/local_conversion_record.dart';
 import '../library/storage/local_conversion_store.dart';
 import '../../state/providers.dart';
 

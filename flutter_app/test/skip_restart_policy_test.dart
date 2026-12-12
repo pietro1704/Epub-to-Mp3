@@ -1,5 +1,5 @@
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/reader/narration_switch_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 

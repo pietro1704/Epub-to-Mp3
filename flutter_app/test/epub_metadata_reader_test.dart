@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter_app/services/conversion/epub_metadata_reader.dart';
+import 'package:flutter_app/features/conversion/epub_metadata_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // EPUB parsing (EPUB 2/3 covers, missing covers, invalid archives) is covered

@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import '../services/conversion/converter_core_json.dart';
+import '../features/conversion/converter_core_json.dart';
 import 'fallback_chapter_name.dart';
 
 part 'ebook_fulltext.freezed.dart';
