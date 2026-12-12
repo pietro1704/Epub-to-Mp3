@@ -16,11 +16,18 @@ export default class extends Controller {
     try {
       await loadTtsCatalog()
       this.stateValue = "ready"
-      this.installDeviceLanguageVoices(await loadConverterRuntime(), await loadTtsCatalog())
+      this.afterFirstGesture(async () => this.installDeviceLanguageVoices(await loadConverterRuntime(), await loadTtsCatalog()))
     } catch (error) {
       console.error(error)
       this.stateValue = "failed"
     }
+  }
+
+  /** The page makes no network request on its own: the voice download starts with the first user action. */
+  afterFirstGesture(callback) {
+    const events = [ "pointerdown", "keydown" ]
+    const run = () => { events.forEach(name => removeEventListener(name, run, true)); callback() }
+    events.forEach(name => addEventListener(name, run, { capture: true, once: true }))
   }
 
   /** Best effort and never blocking: the ideal voice of each device language, once. */
