@@ -5,7 +5,9 @@ Rust owns the resolution; clients own only the persisted choice and the presenta
 
 ## Principles
 - One persisted choice per book language; a book in any language plays without asking, or the user is sent to the Models screen.
-- Model installation stays an explicit user action (existing installer APIs). Resolution never downloads.
+- Model installation stays an explicit user action (existing installer APIs), except the first-launch download of each device language's ideal voice (PIPER-AUTO-INSTALL-DEVICE-LANGUAGE, 2026-12-12). Resolution never downloads.
+- `converter_tts_first_launch_models_json_v1` / WASM `tts_first_launch_models_json_v1` (request `{schema_version:1, device_languages:["pt-BR","en-US"], installed_model_ids, platform, android_api?}`, response `{schema_version:1, models:[{language, model_id, download_bytes, licence_id, attribution}]}`): the ideal voice per distinct base language in device order, skipping installed voices and any voice whose licence is not permissive for commercial use (CC0, CC BY with its credit, MIT, Apache, public domain; share-alike such as Catalan stays manual). The client runs its existing installer with progress, shows `attribution` in Acknowledgements, and calls it again on a device-language change.
+- A `missing_model` resolution carries `missing.ideal` (the same ideal voice, also `suggested[0]`): the alert "Download the <language> voice?" opens the existing speech-models settings with it preselected.
 - Online (Edge) is never chosen implicitly: it needs the online consent (`allow_online_fallback`, refused otherwise by `TtsPreferences::validate`, PR #1344).
 - A per-job selection (manual override) stays authoritative: it bypasses this resolution entirely.
 - The installed system voice is a local option of its language and a fallback only when the user's `allow_automatic_system_voice_fallback` setting is on (default on).

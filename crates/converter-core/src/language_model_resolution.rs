@@ -5,7 +5,7 @@
 //! job's primary selection, or tells the client that no model is available so
 //! it can lead the user to the Models screen. A per-job selection never goes
 //! through here. See `docs/models-by-language-contract.md`.
-use crate::model_catalog::{candidates, ModelPlatform};
+use crate::model_catalog::{candidates, ModelPlatform, TtsModelDescriptor};
 use crate::tts_preferences::TtsSelection;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -78,6 +78,8 @@ pub struct SuggestedModel {
 pub struct MissingModel {
     pub language: String,
     pub suggested: Vec<SuggestedModel>,
+    /// The voice to preselect in the models settings (the catalog's ideal for the language).
+    pub ideal: Option<SuggestedModel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -260,9 +262,23 @@ pub fn resolve(request: &ResolutionRequest) -> Resolution {
             if context.has_system_voice() {
                 reasons.push("system_fallback_disabled".into());
             }
-            let suggested = all
-                .iter()
+            let ideal = crate::device_language_models::ideal_model(
+                &context.language,
+                request.platform,
+                request.android_api,
+            )
+            .filter(|model| !context.installed(model.id));
+            let suggested: Vec<SuggestedModel> = ideal
+                .into_iter()
+                .chain(all.iter().copied())
                 .filter(|model| model.engine == "piper" && !context.installed(model.id))
+                .fold(Vec::<&TtsModelDescriptor>::new(), |mut unique, model| {
+                    if !unique.iter().any(|seen| seen.id == model.id) {
+                        unique.push(model);
+                    }
+                    unique
+                })
+                .into_iter()
                 .take(MAX_SUGGESTIONS)
                 .map(|model| SuggestedModel {
                     model_id: model.id.to_owned(),
@@ -276,6 +292,7 @@ pub fn resolve(request: &ResolutionRequest) -> Resolution {
                 None,
                 Some(MissingModel {
                     language: context.language.clone(),
+                    ideal: suggested.first().cloned().filter(|_| ideal.is_some()),
                     suggested,
                 }),
             )

@@ -129,3 +129,29 @@ fn book_language_is_analyzed_from_a_file_before_any_job() {
         assert!(converter_book_language_json_v1(std::ptr::null()).is_null());
     }
 }
+
+#[test]
+fn first_launch_models_round_trip_and_reject_bad_requests() {
+    unsafe {
+        let request = CString::new(
+            r#"{"schema_version":1,"device_languages":["pt-BR","en-US","pt"],"platform":"Ios"}"#,
+        )
+        .unwrap();
+        let text = converter_tts_first_launch_models_json_v1(request.as_ptr());
+        assert!(!text.is_null());
+        let value: serde_json::Value =
+            serde_json::from_str(CStr::from_ptr(text).to_str().unwrap()).unwrap();
+        converter_string_free(text);
+        assert_eq!(value["models"][0]["model_id"], "pt_BR-faber-medium");
+        assert_eq!(value["models"][0]["licence_id"], "CC0-1.0");
+        assert_eq!(value["models"].as_array().unwrap().len(), 2);
+
+        let body = CString::new(r#"{"schema_version":2,"device_languages":[],"platform":"Ios"}"#).unwrap();
+        assert!(converter_tts_first_launch_models_json_v1(body.as_ptr()).is_null());
+        let error = converter_last_error();
+        let message = CStr::from_ptr(error).to_str().unwrap().to_owned();
+        converter_string_free(error);
+        assert!(message.contains("unsupported first launch models request schema"), "{message}");
+        assert!(converter_tts_first_launch_models_json_v1(std::ptr::null()).is_null());
+    }
+}
