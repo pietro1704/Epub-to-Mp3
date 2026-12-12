@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/views/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
 
 // Linux run 2026-11-25 (The Lord of the Rings, "Book One"): the Shire map is
 // `<p class="img"><img class="img1 style20">` with `.style20 { height: 95% }` and

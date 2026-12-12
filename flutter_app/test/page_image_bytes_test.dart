@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_app/views/page_image_bytes.dart';
+import 'package:flutter_app/features/reader/page_image_bytes.dart';
 
 void main() {
   test('the same image payload keeps one byte list across rebuilds', () {

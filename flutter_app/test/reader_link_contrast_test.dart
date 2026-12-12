@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/views/reader_chapter_content.dart';
-import 'package:flutter_app/views/reader_theme_colors.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_theme_colors.dart';
 
 import 'support/contrast_audit.dart';
 

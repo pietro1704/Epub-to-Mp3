@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/views/reader_chapter_content.dart';
+import 'package:flutter_app/features/reader/reader_chapter_content.dart';
 
 // Parity with Apple #1944 (a style stays on its own paragraph after an epigraph or a div)
 // and #1946 (p.class rules and class precedence over a later element rule).

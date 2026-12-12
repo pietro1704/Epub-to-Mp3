@@ -9,8 +9,8 @@ import 'package:flutter_app/models/app_settings.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_app/screens/models_screen.dart';
-import 'package:flutter_app/views/instant_reader_view.dart';
-import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/features/reader/instant_reader_view.dart';
+import 'package:flutter_app/features/reader/reader_view.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 
 import 'support/fake_audio_player_service.dart';

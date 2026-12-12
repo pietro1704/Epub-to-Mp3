@@ -10,7 +10,7 @@ import '../services/conversion/model_install/model_install_models.dart';
 import '../services/conversion/voice_audition.dart';
 import '../services/conversion/model_install/model_install_runner.dart';
 import '../state/providers.dart';
-import '../views/reader_narration_menu.dart'
+import '../features/reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
 import 'models_languages_screen.dart' show ModelsData, loadModelsData;
 

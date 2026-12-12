@@ -14,8 +14,8 @@ import 'package:flutter/services.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/app_settings.dart';
 import '../../models/ebook_fulltext.dart';
-import '../../views/reader_chapter_content.dart';
-import '../../services/reader/narration_pairing.dart';
+import 'reader_chapter_content.dart';
+import 'narration_pairing.dart';
 import 'reader_document_geometry.dart';
 import 'reader_page_indicator.dart';
 

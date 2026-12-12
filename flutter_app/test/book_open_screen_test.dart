@@ -9,14 +9,14 @@ import 'dart:convert';
 
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/playback/growing_chapter_audio_source.dart';
-import 'package:flutter_app/views/instant_reader_view.dart';
+import 'package:flutter_app/features/reader/instant_reader_view.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
-import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/services/playback/audio_player_service.dart';
 
 import 'support/fake_audio_player_service.dart';

@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/services/playback/chapter_duration_estimate.dart';
 import 'package:flutter_app/services/playback/playback_clock.dart';
-import 'package:flutter_app/services/reader/narration_pairing.dart';
+import 'package:flutter_app/features/reader/narration_pairing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs every case [operations] covers and returns how many there were.

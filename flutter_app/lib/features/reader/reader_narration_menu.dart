@@ -3,16 +3,16 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/language_model_choices.dart';
-import '../models/language_model_resolution.dart' show primaryBookLanguage;
-import '../models/language_names.dart';
-import '../screens/library_screen.dart' show libraryStoreProvider;
-import '../screens/models_screen.dart';
-import '../models/tts_catalog.dart';
-import '../models/reader_listening_position.dart';
-import '../models/tts_preferences.dart';
-import '../state/providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/language_model_choices.dart';
+import '../../models/language_model_resolution.dart' show primaryBookLanguage;
+import '../../models/language_names.dart';
+import '../../screens/library_screen.dart' show libraryStoreProvider;
+import '../../screens/models_screen.dart';
+import '../../models/tts_catalog.dart';
+import '../../models/reader_listening_position.dart';
+import '../../models/tts_preferences.dart';
+import '../../state/providers.dart';
 
 /// Catalog models already on disk. The reader never downloads anything: model
 /// installation stays an explicit action in Settings.

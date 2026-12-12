@@ -37,7 +37,7 @@ import '../features/library/library_language_name.dart';
 import '../features/library/library_recency.dart';
 import '../features/library/library_measurements.dart';
 import '../models/latin_sort_key.dart';
-import 'pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
+import '../features/reader/pdf_reader_screen.dart' show PdfPageStore, isPdfFilePath;
 
 part 'library_book_tile.dart';
 part 'library_filter_controls.dart';

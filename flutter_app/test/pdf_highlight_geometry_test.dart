@@ -1,4 +1,4 @@
-import 'package:flutter_app/services/reader/pdf_highlight_geometry.dart';
+import 'package:flutter_app/features/reader/pdf_highlight_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart';
 

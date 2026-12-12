@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/views/reader_view.dart';
+import 'package:flutter_app/features/reader/reader_view.dart';
 
 void main() {
   group('cappedHeadingSize', () {

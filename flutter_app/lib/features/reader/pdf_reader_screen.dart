@@ -1,6 +1,6 @@
-import '../models/reader_listening_position.dart';
-import '../services/reader/narration_pairing.dart';
-import '../services/reader/pdf_reading_audio_map.dart';
+import '../../models/reader_listening_position.dart';
+import 'narration_pairing.dart';
+import 'pdf_reading_audio_map.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -12,12 +12,12 @@ import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../l10n/app_localizations.dart';
-import '../models/app_settings.dart';
-import '../services/latency_observation.dart';
-import '../services/conversion/pdf_ocr_preparer.dart';
-import '../services/reader/pdf_highlight_geometry.dart';
-import '../views/reader_toc_rows.dart';
+import '../../l10n/app_localizations.dart';
+import '../../models/app_settings.dart';
+import '../../services/latency_observation.dart';
+import '../../services/conversion/pdf_ocr_preparer.dart';
+import 'pdf_highlight_geometry.dart';
+import 'reader_toc_rows.dart';
 import 'pdf_paged_layout.dart';
 import 'pdf_text_search.dart';
 

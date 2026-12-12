@@ -1,4 +1,4 @@
-import '../models/ebook_fulltext.dart';
+import '../../models/ebook_fulltext.dart';
 
 /// One row of the reader's contents list (mirrors the 16e `ReaderTocRow`).
 class ReaderTocRow {

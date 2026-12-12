@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../features/reader/continuous_reader_surface.dart';
-import '../features/reader/embedded_reader_probe.dart';
-import '../features/reader/rich_reader_surface.dart';
-import '../models/app_settings.dart';
-import '../models/ebook_fulltext.dart';
-import '../services/reader/reader_scroll_planner.dart';
+import 'continuous_reader_surface.dart';
+import 'embedded_reader_probe.dart';
+import 'rich_reader_surface.dart';
+import '../../models/app_settings.dart';
+import '../../models/ebook_fulltext.dart';
+import 'reader_scroll_planner.dart';
 
 /// The "Scrolling" layout: the whole book as one scroll, as on iOS. The shared planner picks
 /// the mounted chapters; each is an embedded rich surface. Where the planner is unavailable

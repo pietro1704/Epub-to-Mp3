@@ -10,7 +10,7 @@ import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
-import 'package:flutter_app/screens/reader_tab.dart';
+import 'package:flutter_app/features/reader/reader_tab.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/services/playback/audio_player_service.dart';
 import 'package:flutter_app/services/playback/background_audio_handler.dart';

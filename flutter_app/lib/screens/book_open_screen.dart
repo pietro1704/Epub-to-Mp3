@@ -46,8 +46,8 @@ import '../services/conversion/embedded_converter.dart';
 import '../services/conversion/conversion_failure_message.dart';
 import '../services/conversion/rust_playback_conversion.dart';
 import '../services/playback/platform_voice_notice.dart';
-import '../services/reader/narration_switch_policy.dart';
-import '../services/reader/reader_playback_startup.dart';
+import '../features/reader/narration_switch_policy.dart';
+import '../features/reader/reader_playback_startup.dart';
 import '../services/latency_observation.dart';
 
 import '../services/playback/playback_first_resource_policy.dart';
@@ -55,16 +55,16 @@ import '../services/playback/playback_first_resource_policy.dart';
 import '../services/playback/resume_position_router.dart';
 import '../services/playback/resume_restoration_guard.dart';
 import '../state/providers.dart';
-import '../views/instant_reader_view.dart';
+import '../features/reader/instant_reader_view.dart';
 import 'library_screen.dart';
 import 'missing_narration_dialog.dart';
 import '../services/playback/playback_narration_resolver.dart';
-import '../views/reader_narration_menu.dart'
+import '../features/reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
-import '../views/reader_toc_audio_state.dart' show ReaderDownloadActions;
-import '../services/reader/pdf_reading_audio_map.dart';
-import '../views/reader_toc_rows.dart';
-import 'pdf_reader_screen.dart';
+import '../features/reader/reader_toc_audio_state.dart' show ReaderDownloadActions;
+import '../features/reader/pdf_reading_audio_map.dart';
+import '../features/reader/reader_toc_rows.dart';
+import '../features/reader/pdf_reader_screen.dart';
 import '../services/playback/playback_window_publisher.dart';
 
 part 'book_content_session.dart';
@@ -72,7 +72,7 @@ part 'book_playback_session.dart';
 part 'book_playback_resume.dart';
 part 'book_player_binding.dart';
 part 'book_local_playback_execution.dart';
-part 'book_reader_body.dart';
+part '../features/reader/book_reader_body.dart';
 
 enum _Phase { resolving, ready, error }
 

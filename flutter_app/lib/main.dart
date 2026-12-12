@@ -27,7 +27,7 @@ import 'state/providers.dart';
 import 'services/conversion/embedded_converter.dart';
 import 'services/conversion/desktop_embedded_converter.dart';
 import 'services/conversion/tts_model_adapter_registry.dart';
-import 'views/reader_theme_colors.dart';
+import 'features/reader/reader_theme_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

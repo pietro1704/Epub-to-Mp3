@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/features/reader/continuous_reader_surface.dart';
-import 'package:flutter_app/services/reader/reader_scroll_planner.dart';
+import 'package:flutter_app/features/reader/reader_scroll_planner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A stand-in for the shared model: window of one chapter each side, linear heights.

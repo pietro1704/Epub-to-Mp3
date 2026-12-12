@@ -1,5 +1,5 @@
 import 'package:flutter_app/models/app_settings.dart';
-import 'package:flutter_app/services/reader/reading_position_saver.dart';
+import 'package:flutter_app/features/reader/reading_position_saver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';

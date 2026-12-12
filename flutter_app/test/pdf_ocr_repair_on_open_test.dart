@@ -8,7 +8,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/screens/book_open_screen.dart';
-import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/services/conversion/embedded_converter.dart';
 import 'package:flutter_app/services/storage/local_fulltext_cache.dart';
 import 'package:flutter_app/state/providers.dart';

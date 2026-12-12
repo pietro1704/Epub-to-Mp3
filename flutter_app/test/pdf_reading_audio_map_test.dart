@@ -6,7 +6,7 @@ import 'dart:ui' show TextRange;
 
 import 'package:flutter_app/services/conversion/converter_core_json.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
-import 'package:flutter_app/services/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 FulltextChapter _chapter(int index, String text, int startPage) =>

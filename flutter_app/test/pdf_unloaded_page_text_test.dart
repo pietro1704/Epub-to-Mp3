@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter_app/screens/pdf_reader_screen.dart';
+import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart';
 
