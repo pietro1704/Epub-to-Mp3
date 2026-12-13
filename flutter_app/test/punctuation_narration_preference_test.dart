@@ -30,7 +30,55 @@ void main() {
     },
   );
 
-  testWidgets('the settings switches default on and persist each choice', (
+  testWidgets(
+    'the Models switches default on, sit after footnotes and before silence trim like the 16e, and persist each choice',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: VoiceSelectionSettings()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final quotes = find.byKey(const ValueKey('tts-narrate-quotes'));
+      final parens = find.byKey(const ValueKey('tts-narrate-parentheses'));
+      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+      expect(
+        top('tts-footnote-narration'),
+        lessThan(top('tts-narrate-quotes')),
+      );
+      expect(
+        top('tts-narrate-quotes'),
+        lessThan(top('tts-narrate-parentheses')),
+      );
+      expect(top('tts-narrate-parentheses'), lessThan(top('tts-silence-trim')));
+      expect(tester.widget<SwitchListTile>(quotes).value, isTrue);
+      expect(tester.widget<SwitchListTile>(parens).value, isTrue);
+      await tester.tap(quotes);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(quotes).value, isFalse);
+      expect(tester.widget<SwitchListTile>(parens).value, isTrue);
+      final container = ProviderScope.containerOf(tester.element(quotes));
+      expect(
+        container
+            .read(settingsProvider)
+            .ttsPreferences
+            .punctuationNarration
+            .quotes,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('the Playback section no longer carries the switches', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -48,22 +96,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final quotes = find.byKey(const ValueKey('tts-narrate-quotes'));
-    final parens = find.byKey(const ValueKey('tts-narrate-parentheses'));
-    expect(tester.widget<SwitchListTile>(quotes).value, isTrue);
-    expect(tester.widget<SwitchListTile>(parens).value, isTrue);
-    await tester.tap(quotes);
-    await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(quotes).value, isFalse);
-    expect(tester.widget<SwitchListTile>(parens).value, isTrue);
-    final container = ProviderScope.containerOf(tester.element(quotes));
-    expect(
-      container
-          .read(settingsProvider)
-          .ttsPreferences
-          .punctuationNarration
-          .quotes,
-      isFalse,
-    );
+    expect(find.byKey(const ValueKey('tts-narrate-quotes')), findsNothing);
+    expect(find.byKey(const ValueKey('tts-narrate-parentheses')), findsNothing);
   });
 }

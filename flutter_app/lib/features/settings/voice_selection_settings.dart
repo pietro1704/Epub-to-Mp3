@@ -1,7 +1,7 @@
 part of 'settings_screen.dart';
 
 /// The first group of the Models root, in the iPhone order (ModelsScreenController.swift:96): the
-/// installed system voice fallback, online (Edge) speech, footnote narration, silence trim, then
+/// installed system voice fallback, online (Edge) speech, footnote narration, quotes, parentheses, silence trim, then
 /// [trailing]. Which voice
 /// plays each language is chosen per language, on the language's page; the global primary and
 /// reserve menus no longer exist (`migrateGlobalVoiceToLanguageChoices` moved what they held).
@@ -73,6 +73,26 @@ class VoiceSelectionSettings extends ConsumerWidget {
                   preferences.withFootnoteNarration(
                     value ? FootnoteNarration.inline : FootnoteNarration.skip,
                   ),
+                ),
+              ),
+              // Quotes and parentheses follow footnotes, as in the 16e
+              // (ModelsScreenController.swift NarrationRow.quotes/.parentheses).
+              SwitchListTile(
+                key: const ValueKey('tts-narrate-quotes'),
+                title: Text(t.narrateQuotationMarks),
+                subtitle: Text(t.narrateQuotationMarksDescription),
+                value: preferences.punctuationNarration.quotes,
+                onChanged: (value) => notifier.setTtsPreferences(
+                  preferences.withPunctuationNarration(quotes: value),
+                ),
+              ),
+              SwitchListTile(
+                key: const ValueKey('tts-narrate-parentheses'),
+                title: Text(t.narrateParentheses),
+                subtitle: Text(t.narrateParenthesesDescription),
+                value: preferences.punctuationNarration.parentheses,
+                onChanged: (value) => notifier.setTtsPreferences(
+                  preferences.withPunctuationNarration(parentheses: value),
                 ),
               ),
               // The default level for new audio; the 16e keeps it after footnotes

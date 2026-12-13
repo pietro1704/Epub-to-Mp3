@@ -312,7 +312,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get narrateQuotationMarks => 'Narrate quotation marks';
 
   @override
+  String get narrateQuotationMarksDescription =>
+      'Say “quote” and “end quote” around quoted text.';
+
+  @override
   String get narrateParentheses => 'Narrate parentheses';
+
+  @override
+  String get narrateParenthesesDescription =>
+      'Say “open paren” and “close paren” around text in parentheses.';
 
   @override
   String get settingsAdvancedSection => 'Advanced';
