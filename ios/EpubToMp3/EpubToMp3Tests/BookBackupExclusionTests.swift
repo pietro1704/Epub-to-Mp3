@@ -1,4 +1,7 @@
 import XCTest
+#if os(macOS)
+import AppKit
+#endif
 @testable import EpubToMp3
 
 /// Only books, positions and settings are backed up: a book can opt out of the iCloud backup, and generated
@@ -59,6 +62,34 @@ final class BookBackupExclusionTests: XCTestCase {
         XCTAssertNil(library.books.first?.excludedFromBackup)
         XCTAssertFalse(BookBackupExclusion.isExcluded(file))
     }
+
+#if os(macOS)
+    @MainActor
+    func testTheMacLibraryMenuTogglesTheBookBackup() throws {
+        let file = root.appendingPathComponent("a.epub")
+        try Data([1]).write(to: file)
+        var entry = book()
+        entry = BookEntity(id: entry.id, title: entry.title,
+                           bookmark: try LibraryBookmarkAccess.makeBookmark(for: file),
+                           displayFilename: entry.displayFilename, addedAt: entry.addedAt)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        defaults.set(try JSONEncoder().encode([entry]), forKey: "library.books.v1")
+        let library = LibraryStore(defaults: defaults)
+        let controller = MacLibraryViewController(library: library, bookmarkStore: BookmarkStore(defaults: defaults),
+            onOpenBook: { _ in }, onDownloadBook: { _ in }, onConvertBook: { _ in },
+            confirmRemoval: { _, _ in false })
+        _ = controller.view
+
+        for (key, excluded) in [("library.excludeFromBackup", true), ("library.includeInBackup", false)] {
+            let menu = try XCTUnwrap(controller.collectionView(NSCollectionView(),
+                                                              menuForItemsAt: [IndexPath(item: 0, section: 0)]))
+            let item = try XCTUnwrap(menu.items.first { $0.title == L10n.string(key) }, key)
+            NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
+            XCTAssertEqual(library.books.first?.excludedFromBackup == true, excluded)
+            XCTAssertEqual(BookBackupExclusion.isExcluded(file), excluded)
+        }
+    }
+#endif
 
     func testTheMenuItemTitleFollowsTheStateInEveryLanguage() throws {
         XCTAssertEqual(BookBackupExclusion.menuTitleKey(isExcluded: false), "library.excludeFromBackup")
