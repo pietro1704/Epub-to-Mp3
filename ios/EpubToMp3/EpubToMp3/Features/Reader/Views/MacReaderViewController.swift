@@ -22,6 +22,9 @@ final class MacReaderViewController: NSViewController {
     private let onPlayPDF: (PDFReadingAudioMap.Anchor) -> Void
     private let onChromeChanged: (Bool) -> Void
     private var chromeHidden = false
+    /// Set before the view loads to move close and the reader tools to the window toolbar.
+    var onWindowToolbarChange: (() -> Void)?
+    var windowToolbarViews: [NSView] { isViewLoaded ? composition.windowToolbarViews : [] }
     private lazy var composition: MacReaderViewComposition = MacReaderViewComposition(
         view: view, target: self, settings: settings,
         actions: .init(close: #selector(closeReader), contents: #selector(showTOC(_:)),
@@ -34,7 +37,10 @@ final class MacReaderViewController: NSViewController {
         onPageTap: { [weak self] in self?.scrollPage(forward: $0) },
         onBuildSelectionMenu: { [weak self] in self?.buildSelectionMenuItems(range: $0) ?? [] }
     )
-    private func configureReader() { composition.configure() }
+    private func configureReader() {
+        composition.onWindowToolbarChange = onWindowToolbarChange
+        composition.configure()
+    }
     /// READER-FOLLOW-NARRATION-MAC: scrolls or turns to the spoken passage while the book is narrated.
     private lazy var narrationFollowing = MacReaderNarrationFollowing(
         document: document, composition: composition, player: player, settings: settings,

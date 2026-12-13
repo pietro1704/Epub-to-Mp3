@@ -40,6 +40,30 @@ final class MacSingleWindowChromeTests: XCTestCase {
         }
     }
 
+    // MARK: - Reader actions live in the window toolbar
+
+    @MainActor
+    func testReaderActionsAreInTheWindowToolbarOnlyWhileTheReaderIsOpen() throws {
+        let fixture = try makeShippingWindow()
+        defer { fixture.cleanup() }
+        let (root, window) = fixture.setup
+        let toolbar = try XCTUnwrap(window.toolbar)
+        func actions() -> [String] { toolbar.items.compactMap { $0.view?.accessibilityIdentifier() } }
+
+        root.showReader(bookID: "missing-book")
+        window.layoutIfNeeded()
+
+        let tools = ReaderTool.allCases.filter { $0.isAvailable(hasFootnotes: false) }.map(\.accessibilityIdentifier)
+        XCTAssertEqual(actions(), ["reader.close"] + tools, "Same set and order as the iPhone")
+        let flexible = try XCTUnwrap(toolbar.items.firstIndex { $0.itemIdentifier == .flexibleSpace })
+        XCTAssertEqual(toolbar.items.count - flexible - 1, tools.count, "Tools sit at the trailing end")
+
+        root.showSettings(nil)
+
+        XCTAssertEqual(actions(), [])
+        XCTAssertEqual(toolbar.items.map(\.itemIdentifier), MacAppKitRootController.toolbarItemIdentifiers)
+    }
+
     // MARK: - Sidebar toggle placement
 
     @MainActor
