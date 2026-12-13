@@ -216,6 +216,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             resolveJSON: symbol("converter_tts_resolve_language_model_json_v1", as: ConverterTtsResolveLanguageModelV1.self),
             bookLanguageJSON: symbol("converter_book_language_json_v1", as: ConverterBookLanguageV1.self),
             narrationPlanJSON: symbol("converter_book_narration_plan_json_v1", as: ConverterBookNarrationPlanV1.self),
+            firstLaunchJSON: symbol("converter_tts_first_launch_models_json_v1", as: ConverterTtsFirstLaunchModelsV1.self),
             freeString: free, lastError: error)
         pdfImagePagesJSON = symbol("converter_pdf_image_pages_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)

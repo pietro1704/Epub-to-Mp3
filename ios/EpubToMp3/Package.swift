@@ -95,6 +95,7 @@ let production = [
     "Features/Conversion/Services/LanguageModelContract.swift",
     "Features/Conversion/Services/NarrationPlanContract.swift",
     "Features/Conversion/Services/ConverterLanguageModels.swift",
+    "Features/Conversion/Services/FirstLaunchVoices.swift",
     "Features/Conversion/Services/EmbeddedConverterError.swift",
     "Features/Conversion/Services/ConverterModelCatalog.swift",
     "Features/Conversion/Services/ConverterModelInstallOperation.swift",

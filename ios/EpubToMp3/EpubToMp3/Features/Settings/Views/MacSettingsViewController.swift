@@ -243,6 +243,8 @@ final class MacSettingsViewController: NSViewController {
         let project = MacSettingsSections.disclosureRow(
             title: L10n.string("settings.projectOnGithub"), symbol: "arrow.up.right.square",
             identifier: "settings.projectOnGithub", target: self, action: #selector(openProject))
+        // Acknowledgements: the licences of the downloaded voices require their credit.
+        let credits = FirstLaunchVoices.credits(in: .standard)
         return [
             MacSettingsSections.row(title: L10n.string("settings.bundleIdentifier"), symbol: "shippingbox",
                                     accessory: bundleIdentifier),
@@ -251,7 +253,7 @@ final class MacSettingsViewController: NSViewController {
             MacSettingsSections.row(title: L10n.string("settings.embeddedServer"), symbol: "cpu",
                                     accessory: statusLabel),
             project.row,
-        ]
+        ] + (credits.isEmpty ? [] : [MacSettingsSections.footer(credits.joined(separator: "\n"))])
     }
 
     private static let skipIntervals = [15, 30, 45, 60]

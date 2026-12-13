@@ -82,6 +82,7 @@ ExtensionLocalizationTests
 FaberNativeInferenceTests
 FallbackChapterNameLocalizationTests
 FilenameCoverTests
+FirstLaunchVoicesTests
 FullPlayerContentsTests
 FullPlayerDismissInteractionTests
 FullPlayerFittingTests
