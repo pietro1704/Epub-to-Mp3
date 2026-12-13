@@ -141,7 +141,7 @@ impl ConversionWorker {
             !self.language_overrides.is_empty(),
             language_analysis.languages.len(),
         ) {
-            let evidence = serde_json::to_string(&language_analysis).expect("language evidence");
+            let evidence = language_decision.uncertain_evidence(&language_analysis);
             return Err(WorkerError::Unsupported(format!(
                 "Book language remains inconclusive after expanded sampling [[book_language_uncertain_v1]]{evidence}[[/book_language_uncertain_v1]]"
             )));

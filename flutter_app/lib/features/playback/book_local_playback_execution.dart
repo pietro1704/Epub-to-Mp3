@@ -398,6 +398,7 @@ mixin BookLocalPlaybackExecution
     final choice = await showBookLanguagePicker(
       context,
       allowsAutomatic: false,
+      selected: BookLanguageUncertain.decode(error)?.preselect,
       inconclusive: true,
     );
     if (choice == null || choice.isEmpty || !mounted) return false;
