@@ -54,3 +54,31 @@ final class ListeningStartOneParseTests: XCTestCase {
         XCTAssertEqual(BookContentIdentity.computeCount(for: file), 2)
     }
 }
+
+/// A listener who goes back during a streaming job gets a chapter outside the requested range.
+/// The finished job must still be accepted, with that chapter in its book position.
+@MainActor
+final class ListeningEarlierChapterResultTests: XCTestCase {
+    func testAStreamingJobWithAnEarlierChapterFinishesWithTheChaptersInBookOrder() async throws {
+        let page = { (name: String) in
+            (path: "\(name).xhtml", html: "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>\(name)</title></head>"
+                + "<body><h1>\(name)</h1><p>This synthetic chapter \(name) has a few words.</p></body></html>")
+        }
+        let source = try EpubFixture.createWithNavigation(documents: [page("One"), page("Two"), page("Three")])
+        defer { try? FileManager.default.removeItem(at: source) }
+        let suite = "earlier-chapter-\(UUID().uuidString)"
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var options = ConversionOptions.selectedEngine("system")
+        options.language = "en"
+        let output = RustConversionOutputStore(root: root, notificationCenter: NotificationCenter())
+        let control = try RustConversionCoordinator.makePlaybackControl()
+
+        let result = try await RustConversionCoordinator(outputStore: output).convert(
+            bookURL: source, jobID: UUID().uuidString, chapterStart: 1, chapterEnd: -1,
+            options: options, playbackControl: control,
+            onProgress: { _ in control.prioritize(chapterIndex: 0) })
+
+        XCTAssertEqual(try result.snapshot().playableChapters.map(\.index), [0, 1, 2])
+    }
+}

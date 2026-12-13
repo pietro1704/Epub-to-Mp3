@@ -62,6 +62,10 @@ extension ConversionOptionsInteropTests {
         }
         try result([8, 9]).validateSelectedChapters(8...9)
         try result([8]).validateSelectedChapters(8...8)
+        // A chapter the listener asked for is accepted in book order; an unasked one is not.
+        try result([7, 8, 9]).validateSelectedChapters(8...9, requested: [7, 9])
+        XCTAssertThrowsError(try result([8, 9, 7]).validateSelectedChapters(8...9, requested: [7]))
+        XCTAssertThrowsError(try result([6, 8, 9]).validateSelectedChapters(8...9, requested: [7]))
         for indices: [Int?] in [[0, 1], [8, 8], [9, 8], [8], [8, 9, 10], [nil, nil], [8, nil]] {
             XCTAssertThrowsError(try result(indices).validateSelectedChapters(8...9), "Accepted \(indices)")
         }

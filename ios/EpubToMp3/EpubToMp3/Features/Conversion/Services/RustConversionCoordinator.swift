@@ -219,7 +219,8 @@ final class RustConversionCoordinator {
             let result = Result(jobID: jobID, manifestJSON: manifest, outputDirectory: outputDirectory)
             let finalSnapshot = try result.snapshot()
             if let requestedChapterPositions {
-                try result.validateSelectedChapters(requestedChapterPositions)
+                try result.validateSelectedChapters(requestedChapterPositions,
+                                                    requested: effectiveControl.requestedCoreChapters)
             }
             try? appendLogLine("[Rust] conversion finished", to: logURL)
             if let recoveryBookID {

@@ -54,6 +54,13 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         self.listeningGeneration = listeningGeneration
     }
 
+    private var requestedCorePositions = Set<Int>()
+    /// Every core chapter the listener asked this job for.
+    var requestedCoreChapters: Set<Int> {
+        cancellationLock.lock(); defer { cancellationLock.unlock() }
+        return requestedCorePositions
+    }
+
     deinit { playbackTask?.cancel(); free(rawHandle) }
     func cancel() {
         cancellationLock.lock()
@@ -67,6 +74,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         guard !cancellationRequested else { return false }
         requestedPriority = chapterIndex
         guard let position = corePosition(chapterIndex) else { return false }
+        requestedCorePositions.insert(position)
         return prioritizeChapter(rawHandle, position)
     }
     func updatePlaybackWindow(currentChapter: Int, chaptersAhead: Int = 1) {
@@ -107,6 +115,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
             sendListeningPosition(position)
         }
         if let priority = requestedPriority, let position = corePosition(priority) {
+            requestedCorePositions.insert(position)
             _ = prioritizeChapter(rawHandle, position)
         }
     }
@@ -138,6 +147,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
 
     private func sendListeningPosition(_ position: Int) {
         guard listeningEnabled, let listeningPosition else { return }
+        requestedCorePositions.insert(position)
         let offset: Int
         var request: [String: Any] = ["version": 2, "chapter_index": position]
         switch requestedTextPosition {
