@@ -63,6 +63,12 @@ enum MacTtsMissingVoiceAlert {
         }
     }
 
+    /// The alert shown when a book without an installed voice is opened; true opens the voice models.
+    static func askToOpenModels(language: String, in window: NSWindow) async -> Bool {
+        let alert = makeAlert(language: language, recommended: nil, systemAvailable: false)
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
     /// The Models screen, on the book's language, as a sheet over the current window.
     static func openModels(language: String) {
         guard let app = NSApp.delegate as? EpubToMp3App,

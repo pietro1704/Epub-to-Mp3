@@ -47,6 +47,26 @@ extension MainReaderScreenController {
             request: request)
     }
 
+    /// Opening a book no installed voice can read offers the voice models.
+    func warnMissingVoice(for book: BookEntity) {
+        Task { [weak self] in
+            guard let self else { return }
+            await LanguageModelPlayback.warnMissingVoiceOnOpen(
+                for: book, settings: settings, dependencies: .live(library: library),
+                ask: { [weak self] language in
+                    guard let self, currentBook?.id == book.id, view.window != nil,
+                          presentedViewController == nil else { return false }
+                    return await TtsMissingVoiceAlert.askToOpenModels(language: language, on: self)
+                },
+                openModels: { [weak self] language in
+                    Task { [weak self] in
+                        guard let self else { return }
+                        await TtsMissingVoiceAlert.openSettings(language: language, snapshot: nil, from: self, client: .shared)
+                    }
+                })
+        }
+    }
+
     func resolveLanguageModelThenStart(book: BookEntity, presentsFullPlayer: Bool, requestedChapter: Int?,
                                                requestedRatio: Double?, voiceChange: ReaderVoiceChange?,
                                                pdfAnchor: PDFReadingAudioMap.Anchor?, textAnchor: String?) {

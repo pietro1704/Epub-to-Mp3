@@ -24,6 +24,27 @@ enum TtsMissingVoiceAlert {
         return alert
     }
 
+    /// The alert shown when a book without an installed voice is opened; true opens the voice models.
+    static func askToOpenModels(language: String, on controller: UIViewController) async -> Bool {
+        let languageName = Locale.current.localizedString(forIdentifier: language) ?? language
+        let opens = await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: L10n.string("tts.missingVoice.title"),
+                message: L10n.string("tts.missingVoice.message", languageName), preferredStyle: .alert)
+            let open = UIAlertAction(title: L10n.string("tts.missingVoice.openSettings"), style: .default) { _ in
+                continuation.resume(returning: true)
+            }
+            alert.addAction(open)
+            alert.preferredAction = open
+            alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel) { _ in
+                continuation.resume(returning: false)
+            })
+            alert.view.accessibilityIdentifier = "tts.missingVoice.alert"
+            controller.present(alert, animated: true)
+        }
+        await dismissAlert(on: controller)
+        return opens
+    }
+
     static func choose(language: String, on controller: UIViewController,
                        client: SpeechModelLibraryClient = .shared,
                        isCurrent: @escaping () -> Bool) async -> TtsRecoveryCandidate? {
