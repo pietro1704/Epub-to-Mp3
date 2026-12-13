@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'continuous_reader_surface.dart';
+import 'scalar_utf16_index.dart';
 import 'embedded_reader_probe.dart';
 import 'rich_reader_surface.dart';
 import '../../models/app_settings.dart';
@@ -66,7 +67,8 @@ class ContinuousBookBody extends StatefulWidget {
 }
 
 class _ContinuousBookBodyState extends State<ContinuousBookBody> {
-  late final ReaderScrollPlanner _planner = widget.planner ?? ReaderScrollPlanner.instance;
+  late final ReaderScrollPlanner _planner =
+      widget.planner ?? ReaderScrollPlanner.instance;
   final _controller = ContinuousReaderController();
   final _probes = <int, EmbeddedReaderProbe>{};
   bool? _available;
@@ -111,7 +113,8 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final text = widget.fulltext.chapters[chapter].text;
-      final scalar = text.substring(0, range.start.clamp(0, text.length)).runes.length;
+      final scalar = ScalarUtf16Index.of(text)
+          .scalar(range.start.clamp(0, text.length));
       // A chapter that is not mounted has no probe: the line is placed at its start.
       final y = _probes[chapter]?.yOf(scalar) ?? 0;
       _controller.follow(ReaderScrollPosition(chapter: chapter, offset: y));
@@ -125,7 +128,9 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
       if (!mounted) return;
       final y = _probes[widget.initialChapter]?.yOf(widget.initialScalar);
       if (y == null) return _restore(attempt + 1);
-      _controller.jumpTo(ReaderScrollPosition(chapter: widget.initialChapter, offset: y));
+      _controller.jumpTo(
+        ReaderScrollPosition(chapter: widget.initialChapter, offset: y),
+      );
     });
   }
 
@@ -150,7 +155,9 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
       onCenterTap: widget.onCenterTap,
       onAutoHideChrome: widget.onAutoHideChrome,
       onLinkTap: widget.onLinkTap,
-      highlight: index == widget.narrationChapter ? widget.narrationRange : null,
+      highlight: index == widget.narrationChapter
+          ? widget.narrationRange
+          : null,
     );
   }
 
@@ -163,7 +170,10 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
       color: widget.background,
       child: ContinuousReaderSurface(
         chapterCount: _count,
-        initial: ReaderScrollPosition(chapter: widget.initialChapter, offset: 0),
+        initial: ReaderScrollPosition(
+          chapter: widget.initialChapter,
+          offset: 0,
+        ),
         controller: _controller,
         planner: _planner,
         chapterBuilder: _chapter,
