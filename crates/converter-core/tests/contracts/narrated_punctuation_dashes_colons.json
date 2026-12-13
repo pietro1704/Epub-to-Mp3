@@ -1,0 +1,35 @@
+{
+  "operation": "narratedQuotationMarks",
+  "input": {
+    "passages": [
+      {"text": "— Sim, lembro dele.", "language": "pt-BR", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true}},
+      {"text": "Ela disse: sim.", "language": "pt-BR", "punctuationNarration": {"quotes": false, "parentheses": false, "colons": true}},
+      {"text": "— Sim: às 12:30.", "language": "pt-BR", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "He paused — then left: gone.", "language": "en-US", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "pages 10–12 and 10 – 12", "language": "en", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true}},
+      {"text": "Dijo: —Hola.", "language": "es", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "Er sagte: ja — nein.", "language": "de", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "Il dit : oui — non.", "language": "fr", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "Disse: sì — no.", "language": "it", "punctuationNarration": {"quotes": false, "parentheses": false, "dashes": true, "colons": true}},
+      {"text": "Ela disse: “sim” — não.", "language": "pt-BR"},
+      {"text": "Ela disse: “sim” — não.", "language": "pt-BR", "punctuationNarration": {"dashes": true}, "bookPunctuationNarration": {"quotes": false, "dashes": false}},
+      {"text": "Ela disse: “sim” — não.", "language": "pt-BR", "bookPunctuationNarration": {"quotes": false, "colons": true}}
+    ]
+  },
+  "expected": {
+    "passages": [
+      "travessão Sim, lembro dele.",
+      "Ela disse dois-pontos sim.",
+      "travessão Sim dois-pontos às 12:30.",
+      "He paused dash then left colon gone.",
+      "pages 10–12 and 10 dash 12",
+      "Dijo dos puntos raya Hola.",
+      "Er sagte Doppelpunkt ja Gedankenstrich nein.",
+      "Il dit deux-points oui tiret non.",
+      "Disse due punti sì trattino no.",
+      "Ela disse: abre aspas sim fecha aspas — não.",
+      "Ela disse: “sim” — não.",
+      "Ela disse dois-pontos “sim” — não."
+    ]
+  }
+}

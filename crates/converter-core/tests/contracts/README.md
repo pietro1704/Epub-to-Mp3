@@ -14,7 +14,7 @@ the operations it binds: Rust `tests/contracts.rs`, Flutter
 | `conversionQueue` | `converter_conversion_queue_json_v1`; WASM `conversion_queue_json_v1` |
 | `conversionChapterProgress` | `converter_conversion_chapter_progress_json_v1`; WASM `conversion_chapter_progress_json_v1` |
 | `libraryRecentOrder` | `converter_library_recent_order_json_v1`; WASM `library_recent_order_json_v1` |
-| `narratedQuotationMarks` | `converter_narration_text_json_v1`; WASM `narration_text_json_v1`, one call per passage |
+| `narratedQuotationMarks` | `converter_narration_text_json_v1`; WASM `narration_text_json_v1`, one call per passage; `punctuationNarration` (quotes, parentheses, dashes, colons; dashes and colons default off) plus the book's own `bookPunctuationNarration` over it |
 | `playbackResumeRewind` | `converter_playback_resume_rewind_json_v1`, one call per resume |
 | `chapterDurationEstimate` | `converter_chapter_duration_estimates_json_v1`; WASM `chapter_duration_estimates_json_v1` |
 | `chapterWordCount` | `chapter_duration::word_count_from_offset`; clients count words with it before `chapterDurationEstimate` |
