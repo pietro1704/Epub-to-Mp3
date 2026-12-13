@@ -144,7 +144,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     }
 
     func configureWindowToolbar(_ window: NSWindow) {
-        let toolbar = NSToolbar(identifier: "app.window.toolbar")
+        // Unique per window: AppKit mirrors item insertions across toolbars that share an identifier.
+        let toolbar = NSToolbar(identifier: "app.window.toolbar.\(UUID().uuidString)")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false

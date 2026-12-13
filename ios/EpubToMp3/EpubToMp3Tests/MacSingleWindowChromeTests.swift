@@ -66,6 +66,21 @@ final class MacSingleWindowChromeTests: XCTestCase {
         XCTAssertEqual(toolbar.items.map(\.itemIdentifier), MacAppKitRootController.toolbarItemIdentifiers)
     }
 
+    /// AppKit mirrors item insertions across toolbars that share an identifier.
+    @MainActor
+    func testOpeningTheReaderDoesNotChangeAnotherWindowsToolbar() throws {
+        let other = try makeShippingWindow()
+        defer { other.cleanup() }
+        let fixture = try makeShippingWindow()
+        defer { fixture.cleanup() }
+
+        fixture.setup.root.showReader(bookID: "missing-book")
+        fixture.setup.window.layoutIfNeeded()
+
+        XCTAssertEqual(other.setup.window.toolbar?.items.map(\.itemIdentifier),
+                       MacAppKitRootController.toolbarItemIdentifiers)
+    }
+
     // MARK: - Sidebar toggle placement
 
     @MainActor
