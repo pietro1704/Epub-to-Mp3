@@ -206,7 +206,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
 
     private func beginSourceSelection() -> UUID {
         if let importedCopy {
-            ConvertViewModel.discardImportedCopy(importedCopy, baseDirectory: inboxDirectory)
+            discardUnlessQueued(importedCopy)
             self.importedCopy = nil
         }
         verifiedFingerprint = nil
@@ -222,6 +222,37 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         deliveryMessage = nil
         refresh()
         return selectionID
+    }
+
+    /// A picked file has no library entry, so its queue entry remembers the inbox copy.
+    private func queuePayload(for file: URL) -> [String: String] {
+        var payload = viewModel.queuedChapterSelection
+        if file == importedCopy { payload["file"] = file.path }
+        return payload
+    }
+
+    /// Keeps the inbox copy while an unfinished queue entry still needs it.
+    private func discardUnlessQueued(_ file: URL) {
+        let isNeeded = queue.rows.contains {
+            [.queued, .paused, .running].contains($0.state) && queue.entry($0.id)?.payload?["file"] == file.path
+        }
+        if !isNeeded { ConvertViewModel.discardImportedCopy(file, baseDirectory: inboxDirectory) }
+    }
+
+    private func selectQueuedFile(_ file: URL, bookID: String) async {
+        let request = beginSourceSelection()
+        resetOptions()
+        do {
+            let identity = try await Task.detached { try BookContentIdentity.hash(of: file) }.value
+            guard selectionID == request else { return }
+            guard identity == bookID else {
+                throw EmbeddedConverterError.conversionFailed(L10n.string("library.error.changedWhileOpening"))
+            }
+            importedCopy = file
+            finishSourceSelection(file: file, bookID: identity)
+        } catch {
+            failSourceSelection(error, request: request)
+        }
     }
 
     private func finishSourceSelection(file: URL, bookID: String) {
@@ -317,7 +348,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         } else {
             id = UUID().uuidString
             queue.add(id: id, title: queueTitle(bookID: bookID, file: file), source: bookID,
-                      payload: viewModel.queuedChapterSelection)
+                      payload: queuePayload(for: file))
         }
         queue.start(id)
         guard queue.summary.current == id else { return nil }
@@ -343,7 +374,11 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     func advanceQueue() async {
         guard activeQueueAttempt == nil, !viewModel.isSubmitting, !isPreparingSource, let id = queue.summary.next,
               let entry = queue.entry(id) else { return }
-        await selectLibraryBook(entry.source, startImmediately: false)
+        if let path = entry.payload?["file"] {
+            await selectQueuedFile(URL(fileURLWithPath: path), bookID: entry.source)
+        } else {
+            await selectLibraryBook(entry.source, startImmediately: false)
+        }
         guard selectedBookID == entry.source else {
             queue.start(id)
             queue.fail(id, error: sourceError ?? "", attempt: entry.attempt ?? 0)
@@ -381,7 +416,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         guard !isPreparingSource, let bookID = selectedBookID, let file = viewModel.selectedFile else { return }
         readOptions()
         queue.add(title: queueTitle(bookID: bookID, file: file), source: bookID,
-                  payload: viewModel.queuedChapterSelection)
+                  payload: queuePayload(for: file))
         refresh()
         await advanceQueue()
     }
@@ -450,7 +485,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
 
     @objc private func removeQueueEntry(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue, queue.entry(id)?.state != .running else { return }
+        let path = queue.entry(id)?.payload?["file"]
         queue.remove(id)
+        if let path, path != importedCopy?.path { discardUnlessQueued(URL(fileURLWithPath: path)) }
         refresh()
     }
 
