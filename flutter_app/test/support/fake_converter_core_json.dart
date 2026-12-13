@@ -9,6 +9,18 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   static void install() => ConverterCoreJson.shared = FakeConverterCoreJson();
 
   @override
+  Map<String, dynamic> libraryBookBackupExclusion(Map<String, dynamic> request) {
+    final metadata = Map<String, dynamic>.from(request['metadata'] as Map);
+    final update = request['excludedFromBackup'] as bool?;
+    if (update == true) metadata['excludedFromBackup'] = true;
+    if (update == false) metadata.remove('excludedFromBackup');
+    return {
+      'metadata': metadata,
+      'excludedFromBackup': metadata['excludedFromBackup'] ?? false,
+    };
+  }
+
+  @override
   List<Map<String, dynamic>>? speechAlignment(Uint8List tag) => null;
 
   @override

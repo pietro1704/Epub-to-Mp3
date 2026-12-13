@@ -372,6 +372,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeFromLibrary => 'Remove book';
 
   @override
+  String get chooseBackupFolder => 'Choose backup folder';
+
+  @override
+  String get backUpNow => 'Back up now';
+
+  @override
+  String get desktopBackupSaved => 'Backup saved.';
+
+  @override
+  String get desktopBackupFailed =>
+      'Could not save the backup. Check the folder and book files.';
+
+  @override
+  String get libraryExcludeFromBackup => 'Don\'t include in backup';
+
+  @override
+  String get libraryIncludeInBackup => 'Include in backup';
+
+  @override
+  String get libraryBackupChangeFailed =>
+      'Could not change this book\'s backup setting.';
+
+  @override
   String get libraryDownloadWholeBook => 'Download entire book';
 
   @override

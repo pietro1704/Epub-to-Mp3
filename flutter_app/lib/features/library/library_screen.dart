@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -305,6 +306,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     BookEntity book,
   ) {
     final t = AppLocalizations.of(context)!;
+    final excludedFromBackup = _backupExclusion(store, book);
     showModalBottomSheet(
       context: context,
       builder: (_) => SafeArea(
@@ -338,6 +340,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 }
               },
             ),
+            if (excludedFromBackup != null)
+              ListTile(
+                leading: const Icon(Icons.backup_outlined),
+                title: Text(
+                  excludedFromBackup
+                      ? t.libraryIncludeInBackup
+                      : t.libraryExcludeFromBackup,
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  try {
+                    await store.setBookExcludedFromBackup(
+                      book.id,
+                      !excludedFromBackup,
+                    );
+                  } on Object {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(content: Text(t.libraryBackupChangeFailed)),
+                    );
+                  }
+                },
+              ),
             ListTile(
               leading: Icon(
                 Icons.delete_outline,
@@ -356,6 +381,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
       ),
     );
+  }
+
+  bool? _backupExclusion(LibraryStore store, BookEntity book) {
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.linux &&
+        defaultTargetPlatform != TargetPlatform.windows) {
+      return null;
+    }
+    try {
+      return store.isBookExcludedFromBackup(book);
+    } on StateError {
+      return null;
+    }
   }
 
   void _confirmRemove(

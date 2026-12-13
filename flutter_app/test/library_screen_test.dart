@@ -1,14 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/features/conversion/convert_screen.dart';
 import 'package:flutter_app/features/library/library_screen.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/screens/root_screen.dart';
 import 'package:flutter_app/features/conversion/conversion_queue.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_converter_core_json.dart';
 
 // ignore_for_file: unused_import
 
@@ -253,6 +257,52 @@ void main() {
     expect(find.text('Edit Tags'), findsNothing);
     expect(find.text('Remove book'), findsOneWidget);
   });
+
+  for (final platform in [
+    TargetPlatform.android,
+    TargetPlatform.linux,
+    TargetPlatform.windows,
+  ]) {
+    testWidgets('book actions exclude and include a book on ${platform.name}', (
+      tester,
+    ) async {
+      final previous = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = platform;
+      FakeConverterCoreJson.install();
+      addTearDown(() => ConverterCoreJson.shared = null);
+      final book = BookEntity(
+        id: 'backup-book',
+        title: 'Backup book',
+        filePath: '/tmp/backup.epub',
+        displayFilename: 'backup.epub',
+        addedAt: DateTime(2026, 12, 12),
+      );
+      await _pumpLibrary(
+        tester,
+        prefsData: {'library.books.v1': '[${book.encode()}]'},
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await tester.longPress(find.text('Backup book'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Don't include in backup"));
+      await tester.pumpAndSettle();
+      expect(
+        prefs.getString('library.books.v1'),
+        contains('"excludedFromBackup":true'),
+      );
+
+      await tester.longPress(find.text('Backup book'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Include in backup'));
+      await tester.pumpAndSettle();
+      expect(
+        prefs.getString('library.books.v1'),
+        isNot(contains('excludedFromBackup')),
+      );
+      // Reset before the framework's invariant check, which runs ahead of tear-downs.
+      debugDefaultTargetPlatformOverride = previous;
+    });
+  }
 
   testWidgets('Download all prepares the book on the Convert tab', (
     tester,

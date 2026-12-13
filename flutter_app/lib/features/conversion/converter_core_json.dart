@@ -247,6 +247,13 @@ class ConverterCoreJson {
       _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_library_recent_order_json_v1',
       ),
+      _bookBackupExclusion = library.providesSymbol(
+        'converter_library_book_backup_exclusion_json_v1',
+      )
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_library_book_backup_exclusion_json_v1',
+            )
+          : null,
       _chapterDurationEstimates =
           library.providesSymbol('converter_chapter_duration_estimates_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
@@ -335,6 +342,7 @@ class ConverterCoreJson {
   final _JsonNative _speedRead;
   final _JsonNative _speedWrite;
   final _JsonNative _recentOrder;
+  final _JsonNative? _bookBackupExclusion;
   final _JsonNative? _chapterDurationEstimates;
   final _JsonNative? _chapterRange;
   final _ReadingProgressDart? _readingProgress;
@@ -449,6 +457,12 @@ class ConverterCoreJson {
   /// `{books: [{id, addedAt, lastOpenedAt?, lastPlayedAt?}]}`: `{ids, lastReadAt}`.
   Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) =>
       _callJson(_recentOrder, request, 'library recent order request');
+
+  /// Reads or updates the backup flag in one library entry's metadata.
+  Map<String, dynamic>? libraryBookBackupExclusion(Map<String, dynamic> request) {
+    final call = _bookBackupExclusion;
+    return call == null ? null : _callJson(call, request, 'book backup exclusion');
+  }
 
   /// The response of `converter_chapter_duration_estimates_json_v1` for
   /// `{chapters: [{index?, text?, chars?, textOffset?}]}`, or null when the

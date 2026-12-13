@@ -1,4 +1,5 @@
 import 'adaptive_settings_layout.dart';
+import 'desktop_backup_settings.dart';
 import 'local_audio_storage.dart';
 import 'local_audio_storage_screen.dart';
 import '../../models/tts_preferences.dart';
@@ -175,6 +176,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           ),
+          if (defaultTargetPlatform == TargetPlatform.linux ||
+              defaultTargetPlatform == TargetPlatform.windows)
+            const DesktopBackupSettings(),
           const SizedBox(height: 20),
 
           _SectionHeader(t.settingsAdvancedSection),
