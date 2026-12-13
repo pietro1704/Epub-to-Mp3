@@ -171,7 +171,12 @@ final class MacSettingsStorageFailureTests: XCTestCase {
                               displayFilename: "fixture.epub", addedAt: .now, cachedOffline: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defaults.set(try JSONEncoder().encode([book]), forKey: "library.books.v1")
-        let library = LibraryStore(defaults: defaults)
+        // A slow index write, as on a loaded runner: assertions that reopen the
+        // library must not race the persistence queue.
+        let library = LibraryStore(defaults: defaults, indexEncoder: { books in
+            Thread.sleep(forTimeInterval: 0.2)
+            return try JSONEncoder().encode(books)
+        })
         // LibraryStore synchronously prunes empty bookmarks while decoding.
         // Require a loaded offline record before exercising any UI action.
         XCTAssertEqual(library.books.count, 1)
