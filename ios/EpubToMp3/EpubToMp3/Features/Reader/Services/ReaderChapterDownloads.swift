@@ -107,7 +107,9 @@ final class ReaderChapterDownloads {
                     guard library.books.contains(where: { $0.id == book.id }) else { return }
                     setState(.generating, chapter: index)
                     do {
-                        if try await !keepLocalChapter(index) {
+                        var kept = try await keepLocalChapter(index)
+                        if !kept { kept = try await keepConvertedChapter(index) }
+                        if !kept {
                             guard let position = Int32(exactly: index) else { throw CocoaError(.fileReadCorruptFile) }
                             if bookURL == nil {
                                 let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
@@ -187,18 +189,42 @@ final class ReaderChapterDownloads {
         return try await keepChapter(in: snapshot, index: index)
     }
 
-    private func keepChapter(in snapshot: JobSnapshot, index: Int) async throws -> Bool {
+    /// Audio of a finished conversion of this book, such as one started from the Convert tab.
+    private func keepConvertedChapter(_ index: Int) async throws -> Bool {
+        let outputs = RustConversionOutputStore.shared
+        var converterMap: ReaderConversionChapterMap??
+        for jobID in await outputs.jobIDs(bookID: book.id) {
+            guard let owner = await outputs.recordedOwner(ofJob: jobID),
+                  let converted = RustConversionCoordinator.persistedSnapshot(jobID: jobID) else { continue }
+            var position = index
+            if !owner.usesReaderAxis {
+                // The job numbers chapters as the converter does: translate, or leave it alone.
+                if converterMap == nil {
+                    let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
+                    let scoped = file.startAccessingSecurityScopedResource()
+                    defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+                    converterMap = await Task.detached { RustConversionCoordinator.converterChapterMap(bookURL: file) }.value
+                }
+                guard let map = converterMap ?? nil, let core = try? map.corePosition(for: index) else { continue }
+                position = core
+            }
+            if try await keepChapter(in: converted, index: position, readerIndex: index) { return true }
+        }
+        return false
+    }
+
+    private func keepChapter(in snapshot: JobSnapshot, index: Int, readerIndex: Int? = nil) async throws -> Bool {
         guard let chapter = snapshot.playableChapters.first(where: { $0.index == index && ($0.textOffset ?? 0) == 0 }),
               let source = chapter.downloadUrl.flatMap({ AudiobookChapterTransfer.resolve(path: $0, base: nil) }),
               source.isFileURL, FileManager.default.fileExists(atPath: source.path) else { return false }
-        try await keep(source, chapter: chapter)
+        try await keep(source, chapter: chapter, readerIndex: readerIndex)
         return true
     }
 
-    private func keep(_ source: URL, chapter: JobSnapshot.Chapter) async throws {
+    private func keep(_ source: URL, chapter: JobSnapshot.Chapter, readerIndex: Int? = nil) async throws {
         _ = try await LocalAudioArtifactStore.shared.retainDownload(from: source, request: .init(
             bookID: book.id, bookTitle: book.resolvedTitle, author: book.author,
-            chapterIndex: chapter.index, chapterTitle: chapter.displayTitle,
+            chapterIndex: readerIndex ?? chapter.index, chapterTitle: chapter.displayTitle,
             textOffset: max(0, chapter.textOffset ?? 0)), requireVisibleCopy: true)
     }
 

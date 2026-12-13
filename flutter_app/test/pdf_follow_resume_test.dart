@@ -2,11 +2,14 @@
 // following until the reader asks to go back.
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,22 +34,27 @@ void main() {
     var request = 0;
     bool? paired;
     late ValueChanged<int> turnTo;
-    Widget screen() => MaterialApp(
-      home: PdfReaderScreen(
-        bookId: 'pdf',
-        title: 'Narration',
-        filePath: '/tmp/book.pdf',
-        prefs: prefs,
-        loadDocument: () async {},
-        loadNarration: () async => map,
-        followNarration: positions.stream,
-        narrationPairRequest: () => request,
-        onPairedChanged: (value) => paired = value,
-        viewerBuilder: (context, path, page, onPageChanged) {
-          shown = page;
-          turnTo = onPageChanged;
-          return const SizedBox();
-        },
+    Widget screen() => readerScope(
+      prefs,
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PdfReaderScreen(
+          bookId: 'pdf',
+          title: 'Narration',
+          filePath: '/tmp/book.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadNarration: () async => map,
+          followNarration: positions.stream,
+          narrationPairRequest: () => request,
+          onPairedChanged: (value) => paired = value,
+          viewerBuilder: (context, path, page, onPageChanged) {
+            shown = page;
+            turnTo = onPageChanged;
+            return const SizedBox();
+          },
+        ),
       ),
     );
     await tester.pumpWidget(screen());

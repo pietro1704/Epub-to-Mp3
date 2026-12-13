@@ -3,11 +3,14 @@
 
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,18 +40,23 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final map = parsed();
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          followNarration: narration,
-          onListenFrom: onListenFrom,
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              Text('page:$initialPage'),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            followNarration: narration,
+            onListenFrom: onListenFrom,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                Text('page:$initialPage'),
+          ),
         ),
       ),
     );
@@ -74,7 +82,7 @@ void main() {
     ReaderListeningPosition? started;
     await pump(tester, onListenFrom: (position) async => started = position);
 
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
 
     expect(started?.chapterIndex, 0);

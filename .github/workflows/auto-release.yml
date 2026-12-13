@@ -209,7 +209,14 @@ jobs:
             echo "Release ${VERSION_TAG} already exists; nothing to publish."
             exit 0
           fi
-          args=(--target "$VALIDATED_SHA" --title "$VERSION_TAG" --generate-notes --latest)
+          # A release is created as a hidden draft and made public by Release Desktop
+          # only after its assets are uploaded, so a failed package build never leaves a
+          # public release without assets. The tag is created first because a draft
+          # release does not create it and Release Desktop validates the tag.
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION_TAG}" >/dev/null 2>&1; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${VERSION_TAG}" -f sha="$VALIDATED_SHA" >/dev/null
+          fi
+          args=(--draft --verify-tag --target "$VALIDATED_SHA" --title "$VERSION_TAG" --generate-notes)
           [[ -z "$LAST_TAG" ]] || args+=(--notes-start-tag "$LAST_TAG")
           gh release create "$VERSION_TAG" "${args[@]}"
 

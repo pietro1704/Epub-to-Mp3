@@ -1,4 +1,5 @@
 import 'support/fake_converter_core_json.dart';
+import 'support/reader_scope.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
@@ -31,28 +32,31 @@ void main() {
     PdfPausedAudio audio() =>
         (position: ReaderListeningPosition(0, 4), time: '0:10');
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          onListenFrom: (position) async => started.add(position),
-          pausedAudio: () async => playing ? null : audio(),
-          playingAudio: () async => playing ? audio() : null,
-          resumeAudio: () async => calls.add('resume'),
-          pauseAudio: () async => calls.add('pause'),
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListenFrom: (position) async => started.add(position),
+            pausedAudio: () async => playing ? null : audio(),
+            playingAudio: () async => playing ? audio() : null,
+            resumeAudio: () async => calls.add('resume'),
+            pauseAudio: () async => calls.add('pause'),
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
     return (started: started, calls: calls);
   }

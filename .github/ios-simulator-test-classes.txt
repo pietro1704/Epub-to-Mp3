@@ -149,6 +149,8 @@ ModelsRootViewTests
 ModelsScreenAlertTests
 NarrationHotPathTests
 NarrationPlanContractTests
+NarrationSettingsFollowerTests
+NarrationTickCostTests
 NarrationTimelineHighlightTests
 NativeFormAccessibilityTests
 NativePlaybackFeedbackTests
@@ -201,6 +203,7 @@ PreparedReaderChapterStoreTests
 ProjectTargetConfigurationTests
 PublicDomainCatalogTests
 PublicDomainDiscoveryTests
+PublicDomainRecordedCatalogTests
 ReaderAccessibilityContractTests
 ReaderBarPlayTransportTests
 ReaderBookLoadSessionTests

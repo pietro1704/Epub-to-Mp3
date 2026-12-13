@@ -65,6 +65,11 @@ struct SpeechModelSnapshot: Decodable, Sendable {
 
     enum Quality: String, Decodable, Sendable {
         case low, medium, high, unspecified
+
+        /// `name · quality` for voice lists; the name alone when the catalogue gives no quality.
+        func label(_ name: String) -> String {
+            self == .unspecified ? name : name + " · " + L10n.string("settings.modelQuality.\(rawValue)")
+        }
     }
 
     struct VoiceChoice: Decodable, Sendable {

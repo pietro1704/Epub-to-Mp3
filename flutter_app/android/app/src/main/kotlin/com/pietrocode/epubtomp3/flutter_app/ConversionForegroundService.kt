@@ -21,7 +21,9 @@ import java.util.concurrent.ConcurrentHashMap
  * stopping it only ends the notification.
  */
 class ConversionForegroundService : Service() {
-    private val handler = Handler(Looper.getMainLooper())
+    // Reading logs and posting the notification never run on the UI thread.
+    private val worker = android.os.HandlerThread("conversion-notification").apply { start() }
+    private val handler = Handler(worker.looper)
     private val tick = object : Runnable {
         override fun run() {
             update()
@@ -56,6 +58,7 @@ class ConversionForegroundService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        worker.quitSafely()
         super.onDestroy()
     }
 
@@ -68,8 +71,7 @@ class ConversionForegroundService : Service() {
         val dir = File(root)
         val logs = listOf(File(dir, "conversion.log")) +
             (dir.listFiles { f -> f.isDirectory }?.map { File(it, "conversion.log") } ?: emptyList())
-        logs.filter { it.isFile }.maxByOrNull { it.lastModified() }?.let { runCatching { it.readText() }.getOrNull() }
-            ?.let(ConversionProgressLog::latest)
+        logs.filter { it.isFile }.maxByOrNull { it.lastModified() }?.let { runCatching { ConversionProgressLog.latestInFile(it) }.getOrNull() }
     }.firstOrNull()
 
     private fun build(progress: ConversionProgress?): Notification {

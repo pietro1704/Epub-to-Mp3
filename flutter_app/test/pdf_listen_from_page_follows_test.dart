@@ -2,11 +2,14 @@
 // pages were turned by hand away from an earlier narration (as on the iPhone).
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,22 +35,27 @@ void main() {
     ReaderListeningPosition? started;
     late ValueChanged<int> turnTo;
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'pdf',
-          title: 'Narration',
-          filePath: '/tmp/book.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          followNarration: positions.stream,
-          onListenFrom: (position) async => started = position,
-          onPairedChanged: (value) => paired = value,
-          viewerBuilder: (context, path, page, onPageChanged) {
-            shown = page;
-            turnTo = onPageChanged;
-            return const SizedBox();
-          },
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'pdf',
+            title: 'Narration',
+            filePath: '/tmp/book.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            followNarration: positions.stream,
+            onListenFrom: (position) async => started = position,
+            onPairedChanged: (value) => paired = value,
+            viewerBuilder: (context, path, page, onPageChanged) {
+              shown = page;
+              turnTo = onPageChanged;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
@@ -64,13 +72,17 @@ void main() {
     turnTo(4);
     await tester.pumpAndSettle();
     expect(paired, isFalse);
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
     expect(started, isNotNull);
 
     // The earlier narration may still report its page before the new one starts.
     await narrate(1);
-    expect(shown, 4, reason: 'the earlier narration does not pull the reader back');
+    expect(
+      shown,
+      4,
+      reason: 'the earlier narration does not pull the reader back',
+    );
 
     positions.add(started!);
     await tester.pumpAndSettle();

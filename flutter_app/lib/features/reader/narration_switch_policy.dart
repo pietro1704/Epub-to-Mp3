@@ -82,21 +82,34 @@ String? sentenceIdAtSourceOffset(
   List<SentenceSpan> spans,
   int offset,
 ) {
-  String? found;
-  try {
-    for (final span in spans) {
-      final start = ReaderListeningPosition.fromSourceScalar(
-        0,
-        chapter.text,
-        span.startChar,
-      );
-      if (start.textOffset > offset) break;
-      found = span.id;
+  // Spans start in reading order: the last one starting at or before [offset] is found by
+  // bisection, and the chapter is measured once, not once per span per position tick.
+  var low = 0, high = spans.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    if (spans[middle].startChar <= offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
     }
-  } on FormatException {
+  }
+  if (low == 0) return null;
+  final found = spans[low - 1];
+  if (found.startChar < 0 || found.startChar >= _scalarCount(chapter.text)) {
     return null;
   }
-  return found;
+  return found.id;
+}
+
+String? _measuredText;
+int _measuredScalars = 0;
+
+int _scalarCount(String text) {
+  if (!identical(text, _measuredText)) {
+    _measuredScalars = text.runes.length;
+    _measuredText = text;
+  }
+  return _measuredScalars;
 }
 
 /// Last resort when the audio carries no alignment and no live sentence is

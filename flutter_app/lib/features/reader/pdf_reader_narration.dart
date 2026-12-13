@@ -90,14 +90,15 @@ extension _PdfReaderNarration on _PdfReaderScreenState {
     if (_controller.isReady) _controller.invalidate();
   }
 
-  /// A tap or long press on the native viewer; true when it landed on text and was used.
+  /// A long press on the native viewer; true when it landed on text and was used. A plain tap
+  /// only shows or hides the controls, as on the iPhone.
   bool _viewerTapped(
     BuildContext context,
     PdfViewerController controller,
     PdfViewerGeneralTapHandlerDetails details,
   ) {
     final longPress = details.type == PdfViewerGeneralTapType.longPress;
-    if (!longPress && details.type != PdfViewerGeneralTapType.tap) return false;
+    if (!longPress) return false;
     final hit = controller.getPdfPageHitTestResult(
       details.documentPosition,
       useDocumentLayoutCoordinates: true,
@@ -119,9 +120,10 @@ extension _PdfReaderNarration on _PdfReaderScreenState {
     ));
   }
 
-  /// Offers "Play from here" at the start of the touched word. A tap on text the narration does
-  /// not carry keeps its usual meaning; a long press says why it cannot play.
+  /// Offers "Play from here" at the start of the long-pressed word; a long press on text the
+  /// narration does not carry says why it cannot play. A tap never offers it.
   bool _touched(PdfTextTouch touch) {
+    if (!touch.longPress) return false;
     final map = _narration;
     if (map == null || widget.onListenFrom == null) return false;
     final anchor = map.anchor(

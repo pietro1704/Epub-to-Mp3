@@ -18,6 +18,9 @@ import '../../services/latency_observation.dart';
 import '../conversion/pdf_ocr_preparer.dart';
 import 'pdf_highlight_geometry.dart';
 import 'reader_toc_rows.dart';
+import 'reader_toolbar.dart';
+import '../../state/providers.dart' show ReaderTool;
+import '../settings/reading_preferences_screen.dart';
 import 'pdf_paged_layout.dart';
 import 'pdf_text_search.dart';
 
@@ -299,6 +302,43 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
   }
 
+  void _runTool(ReaderTool tool) {
+    switch (tool) {
+      case ReaderTool.appearance:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ReadingPreferencesScreen(bookId: widget.bookId),
+          ),
+        );
+      case ReaderTool.contents:
+        unawaited(_showContents());
+      case ReaderTool.search:
+        setState(() => _searching = true);
+      case ReaderTool.footnotes:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.readerFootnotesEmpty),
+          ),
+        );
+      case ReaderTool.listen:
+        unawaited(_listenFromPage());
+      case ReaderTool.voiceModels:
+        break; // opened by the toolbar itself
+    }
+  }
+
+  /// A tap that is not "play from here" shows or hides the controls, as in the EPUB reader.
+  bool _viewerTappedOrChrome(
+    BuildContext context,
+    PdfViewerController controller,
+    PdfViewerGeneralTapHandlerDetails details,
+  ) {
+    if (_viewerTapped(context, controller, details)) return true;
+    if (details.type != PdfViewerGeneralTapType.tap) return false;
+    _setChrome(!_chromeVisible);
+    return true;
+  }
+
   void _setChrome(bool visible) {
     setState(() => _chromeVisible = visible);
     widget.onChromeVisibility?.call(visible);
@@ -318,12 +358,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   }
 
   /// One page at a time. A phone in landscape scrolls at page width instead, as the
-  /// iPhone does; desktop windows are landscape and page, as the Mac does.
+  /// iPhone does; a tablet and desktop windows are wide enough and page, as the Mac does.
   bool get _paged {
     if (widget.layout != ReaderLayout.paginated) return false;
     final phone =
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        MediaQuery.sizeOf(context).shortestSide < 600;
     return !phone || MediaQuery.orientationOf(context) == Orientation.portrait;
   }
 
@@ -408,7 +449,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
         if (page != null) _pageChanged(page);
       },
       pagePaintCallbacks: [_paintHighlight],
-      onGeneralTap: _viewerTapped,
+      onGeneralTap: _viewerTappedOrChrome,
     );
   }
 
@@ -426,38 +467,21 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: _chromeVisible
-          ? AppBar(
-              leading: widget.onBack == null
-                  ? null
-                  : BackButton(onPressed: widget.onBack),
-              title: Text(widget.title),
-              actions: [
-                IconButton(
-                  key: const ValueKey('pdf-search-button'),
-                  tooltip: 'Search',
-                  onPressed: () => setState(() => _searching = true),
-                  icon: const Icon(Icons.search),
-                ),
-                if (_narration != null && widget.onListenFrom != null)
-                  IconButton(
-                    key: const ValueKey('pdf-listen-button'),
-                    tooltip: 'Listen from this page',
-                    onPressed: _listenFromPage,
-                    icon: const Icon(Icons.headphones),
-                  ),
-                if (_contents.isNotEmpty)
-                  IconButton(
-                    key: const ValueKey('pdf-contents-button'),
-                    tooltip: AppLocalizations.of(context)!.tableOfContents,
-                    onPressed: _showContents,
-                    icon: const Icon(Icons.list),
-                  ),
-                IconButton(
-                  tooltip: 'Hide controls',
-                  onPressed: () => _setChrome(false),
-                  icon: const Icon(Icons.fullscreen),
-                ),
-              ],
+          ? PreferredSize(
+              preferredSize: Size.fromHeight(
+                kToolbarHeight + MediaQuery.paddingOf(context).top,
+              ),
+              child: ReaderToolbar(
+                title: widget.title,
+                bookId: widget.bookId,
+                background: Theme.of(context).colorScheme.surface,
+                foreground: Theme.of(context).colorScheme.onSurface,
+                onBack: widget.onBack ?? () => Navigator.maybePop(context),
+                applies: (tool) =>
+                    tool != ReaderTool.listen ||
+                    (_narration != null && widget.onListenFrom != null),
+                onTool: _runTool,
+              ),
             )
           : null,
       body: Stack(

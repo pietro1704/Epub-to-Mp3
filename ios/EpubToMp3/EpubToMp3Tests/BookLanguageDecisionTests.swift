@@ -87,4 +87,14 @@ final class BookLanguageDecisionTests: XCTestCase {
         XCTAssertNil(ReaderLanguageSelection.passage(rendered: rendered,
             range: NSRange(location: 1, length: 1), source: source, chapterIndex: 3))
     }
+
+    /// Rust names the declared language in the failure; the question opens with it chosen.
+    func testTheInconclusiveLanguageQuestionPreselectsTheDeclaredLanguage() throws {
+        let error = EmbeddedConverterError.conversionFailed(
+            "[[book_language_uncertain_v1]]{\"confirmed\":null,\"preselect\":\"pt-BR\"}[[/book_language_uncertain_v1]]")
+        let context = try XCTUnwrap(BookLanguageUncertain.decode(error))
+        XCTAssertEqual(context.preselect, "pt-BR")
+        XCTAssertEqual(context.tags(["en-US"]), ["en-US", "pt-BR"], "A declared tag missing from the list is added")
+        XCTAssertEqual(context.tags(["pt-BR", "en-US"]), ["pt-BR", "en-US"])
+    }
 }

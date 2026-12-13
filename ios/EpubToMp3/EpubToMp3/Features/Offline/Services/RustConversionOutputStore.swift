@@ -94,6 +94,15 @@ actor RustConversionOutputStore {
         writer.waiters.forEach { $0.resume() }
     }
 
+    /// The jobs whose ownership file names this book, newest first.
+    func jobIDs(bookID: String) -> [String] {
+        let modified = { (url: URL) in
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        }
+        return ((try? directories()) ?? []).filter { ownership(at: $0)?.bookID == bookID }
+            .sorted { modified($0) > modified($1) }.map(\.lastPathComponent)
+    }
+
     /// What the job's own output records about it: the book in its ownership
     /// file, and whether its chapter indices are the reader's. They are when the
     /// conversion wrote `reader-chapter-map.json` (an EPUB converted for the

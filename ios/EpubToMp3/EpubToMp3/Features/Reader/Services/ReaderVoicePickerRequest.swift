@@ -9,6 +9,8 @@ struct ReaderVoicePickerRequest {
         var requestedVoice: TtsSelection? = nil
         var startingPosition: ReaderVoiceChange? = nil
         var pdfPosition: (chapter: Int, offset: Int)? = nil
+        /// What the running listening job synthesizes with; `nil` when the app is not listening to the book.
+        var runningPreferences: TtsPreferences? = nil
     }
 
     let settings: AppSettings
@@ -18,6 +20,22 @@ struct ReaderVoicePickerRequest {
     let restart: (ReaderVoiceChange, ConversionOptions) -> Void
     /// Resolves the language's voice when the book stops using its own; the live dependencies by default.
     var dependencies: LanguageModelPlayback.Dependencies? = nil
+
+    /// Settings changed while listening: the audio still to come is synthesized again with them, from the current
+    /// position. Changes that leave the book's narration as it is (another book voice, speed) do nothing.
+    func applyChangedSettings() async {
+        guard let context = currentContext(), let running = context.runningPreferences else { return }
+        // A book with no usable voice keeps playing as it is; the next Play asks for one.
+        guard var options = try? await LanguageModelPlayback.conversionOptions(
+            for: context.book, settings: settings, dependencies: dependencies ?? .live(library: library)),
+              let current = currentContext(), current.book.id == context.book.id,
+              current.runningPreferences == running, options.ttsPreferences != running,
+              let target = ReaderVoiceChange.capture(player: player, book: current.book,
+                  starting: current.startingPosition, ownedJobID: current.jobID, pdfPosition: current.pdfPosition)
+        else { return }
+        options.forceReprocess = true
+        restart(target, options)
+    }
 
     func picker() -> ReaderVoicePicker? {
         guard let context = currentContext() else { return nil }

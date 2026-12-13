@@ -154,7 +154,9 @@ public final class Workflow {
         return result
     }
 
-    private let foregroundPollSeconds: TimeInterval = 15
+    private let foregroundPollSeconds: TimeInterval = 30
+    /// Automation resumes only after this long without the owner's input.
+    private let ownerQuietSeconds: TimeInterval = 30
 
     /// How long a locked or busy device is waited for before the run is `blocked`.
     static let defaultUnlockWaitSeconds: TimeInterval = 1800
@@ -183,15 +185,26 @@ public final class Workflow {
         report["nextAction"] = "Unlock the paired iPhone; the run continues by itself (waits up to \(Int(unlockWaitSeconds)) s)."
         try checkpoint()
         notice("WAITING_FOR_UNLOCK device=\(options.device) since=\(sinceUTC)")
-        while lock["passcodeRequired"] as? Bool != false {
-            let waited = waitedSeconds()
-            guard waited < unlockWaitSeconds else {
-                timings["deviceWaitSeconds", default: 0] += waited
-                report["status"] = "blocked"
-                report["nextAction"] = "Unlock the paired iPhone and explicitly retry."
-                throw WorkflowError("The paired iPhone stayed locked for \(Int(waited)) s; unlock it and explicitly retry.")
+        // Unlocking is the owner's own input: go on only after the phone stayed unlocked for the quiet period.
+        var quiet: TimeInterval = 0
+        while true {
+            let locked = lock["passcodeRequired"] as? Bool != false
+            if !locked, quiet >= ownerQuietSeconds { break }
+            let nap: TimeInterval
+            if locked {
+                quiet = 0
+                let waited = waitedSeconds()
+                guard waited < unlockWaitSeconds else {
+                    timings["deviceWaitSeconds", default: 0] += waited
+                    report["status"] = "blocked"
+                    report["nextAction"] = "Unlock the paired iPhone and explicitly retry."
+                    throw WorkflowError("The paired iPhone stayed locked for \(Int(waited)) s; unlock it and explicitly retry.")
+                }
+                nap = min(unlockPollSeconds, unlockWaitSeconds - waited)
+            } else {
+                nap = min(unlockPollSeconds, ownerQuietSeconds - quiet)
+                quiet += nap
             }
-            let nap = min(unlockPollSeconds, unlockWaitSeconds - waited)
             sleeper(nap); slept += nap
             // One query that times out must not end a long wait; the deadline and an interruption still do.
             do { lock = try deviceJSON(["info", "lockState"], phase) } catch {

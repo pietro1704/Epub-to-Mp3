@@ -183,7 +183,17 @@ jobs:
         env:
           MISE_EXPERIMENTAL: "1"
           EPUBTOPMP3_ANDROID_OFFICIAL_RELEASE: "1"
-        run: mise run flutter:build-apk
+        # Maven Central and Google Maven answer 429/5xx now and then (v0.34.0 shipped
+        # without assets after one 429). Gradle retries each download itself (see
+        # gradle.properties); this retries the whole build for longer outages.
+        run: |
+          for attempt in 1 2 3; do
+            if mise run flutter:build-apk; then exit 0; fi
+            echo "::warning::APK build attempt ${attempt} failed; retrying after a pause"
+            sleep $((attempt * 90))
+          done
+          echo '::error::APK build failed after 3 attempts'
+          exit 1
 
       - name: Sign and verify the official Android APK
         env:
@@ -568,7 +578,20 @@ jobs:
           docker push "$image:${version%.*}"
           docker push "$image:latest"
           # The version tag must already exist and still identify the tested merge.
+          # A new release stays a hidden draft until every asset is uploaded and counted.
           if ! gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-            gh release create "$VERSION_TAG" --verify-tag --title "$VERSION_TAG" --generate-notes
+            gh release create "$VERSION_TAG" --draft --verify-tag --title "$VERSION_TAG" --generate-notes
           fi
-          gh release upload "$VERSION_TAG" release-assets/EpubToMp3_android.apk release-assets/*.zip release-assets/*.tar.gz --clobber
+          shopt -s nullglob
+          assets=(release-assets/EpubToMp3_android.apk release-assets/*.zip release-assets/*.tar.gz)
+          if (( ${#assets[@]} < 2 )); then
+            echo "::error::Refusing to publish ${VERSION_TAG}: only ${#assets[@]} asset(s) were built."
+            exit 1
+          fi
+          gh release upload "$VERSION_TAG" "${assets[@]}" --clobber
+          uploaded="$(gh release view "$VERSION_TAG" --json assets --jq '.assets | length')"
+          if (( uploaded < ${#assets[@]} )); then
+            echo "::error::${VERSION_TAG} has ${uploaded} asset(s), expected ${#assets[@]}; the release stays a draft."
+            exit 1
+          fi
+          gh release edit "$VERSION_TAG" --draft=false --latest

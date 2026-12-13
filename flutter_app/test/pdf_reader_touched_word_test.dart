@@ -3,6 +3,8 @@
 
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -44,49 +46,92 @@ void main() {
       skippedPages: skippedPages,
     );
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          onListenFrom: (position) async => started = position,
-          textTouches: touches.stream,
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListenFrom: (position) async => started = position,
+            textTouches: touches.stream,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  for (final longPress in [false, true]) {
-    testWidgets(
-      '${longPress ? 'long press' : 'tap'} inside a word plays from its start',
-      (tester) async {
-        await pump(tester);
+  // Pietro (2026-12-13): a plain tap only shows or hides the controls, as on the iPhone;
+  // "Play from here" belongs to the long press alone.
+  testWidgets('a tap on a word offers nothing', (tester) async {
+    await pump(tester);
+    touches.add((
+      page: 1,
+      text: _p2,
+      character: _p2.indexOf('historia') + 4,
+      longPress: false,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Play from here'), findsNothing);
+  });
 
-        final inside = _p2.indexOf('historia') + 4;
-        touches.add((
-          page: 1,
-          text: _p2,
-          character: inside,
-          longPress: longPress,
-        ));
-        await tester.pumpAndSettle();
-        expect(started, isNull, reason: 'a touch alone must not start audio');
+  testWidgets(
+    'a tap in the viewer toggles the controls and never opens a menu',
+    (tester) async {
+      await pump(tester);
+      final params = (tester.state(
+        find.byType(PdfReaderScreen),
+      ) as PdfViewerParamsSource).viewerParams;
+      expect(find.byType(AppBar), findsNothing);
+      const tap = PdfViewerGeneralTapHandlerDetails(
+        localPosition: Offset(10, 10),
+        documentPosition: Offset(10, 10),
+        type: PdfViewerGeneralTapType.tap,
+        tapOn: PdfViewerPart.nonSelectedText,
+      );
+      expect(
+        params.onGeneralTap!(
+          tester.element(find.byType(PdfReaderScreen)),
+          PdfViewerController(),
+          tap,
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Play from here'), findsNothing);
+    },
+  );
 
-        await tester.tap(find.text('Play from here'));
-        await tester.pumpAndSettle();
+  for (final longPress in [true]) {
+    testWidgets('long press inside a word plays from its start', (
+      tester,
+    ) async {
+      await pump(tester);
 
-        expect(started?.chapterIndex, 1);
-        expect(started?.textOffset, _p2.indexOf('historia'));
-      },
-    );
+      final inside = _p2.indexOf('historia') + 4;
+      touches.add((
+        page: 1,
+        text: _p2,
+        character: inside,
+        longPress: longPress,
+      ));
+      await tester.pumpAndSettle();
+      expect(started, isNull, reason: 'a touch alone must not start audio');
+
+      await tester.tap(find.text('Play from here'));
+      await tester.pumpAndSettle();
+
+      expect(started?.chapterIndex, 1);
+      expect(started?.textOffset, _p2.indexOf('historia'));
+    });
   }
 
   // PDF-PLAY-FROM-HERE-WORD-ERROR: a name, punctuation or a quote next to the word must not
@@ -104,7 +149,7 @@ void main() {
             page: 0,
             text: page,
             character: character,
-            longPress: false,
+            longPress: true,
           ));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Play from here'));
@@ -124,7 +169,7 @@ void main() {
   testWidgets('cancelling the action starts nothing', (tester) async {
     await pump(tester);
 
-    touches.add((page: 0, text: _p1, character: 0, longPress: false));
+    touches.add((page: 0, text: _p1, character: 0, longPress: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -150,7 +195,7 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
     expect(started?.chapterIndex, 0);
     expect(find.text(notice), findsNothing);
@@ -162,7 +207,7 @@ void main() {
   ) async {
     await pump(tester, firstPage: 'Texto alheio que a narracao nao conhece.');
 
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
 
     expect(started, isNull);

@@ -5,21 +5,27 @@ import 'package:flutter_app/features/reader/reader_toc_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/reader_scope.dart';
+
 Future<void> _pump(WidgetTester t, PdfContentsLoader? contents) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await t.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: PdfReaderScreen(
-        bookId: 'b',
-        title: 'A PDF',
-        filePath: '/tmp/x.pdf',
-        prefs: prefs,
-        loadDocument: () async {},
-        loadContents: contents,
-        viewerBuilder: (context, path, page, onPageChanged) => const SizedBox(),
+    readerScope(
+      prefs,
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PdfReaderScreen(
+          bookId: 'b',
+          title: 'A PDF',
+          filePath: '/tmp/x.pdf',
+          prefs: prefs,
+          loadDocument: () async {},
+          loadContents: contents,
+          viewerBuilder: (context, path, page, onPageChanged) =>
+              const SizedBox(),
+        ),
       ),
     ),
   );
@@ -35,7 +41,7 @@ void main() {
         PdfContentsRow(title: 'Two', level: 1, page: 14),
       ],
     );
-    await t.tap(find.byKey(const ValueKey('pdf-contents-button')));
+    await t.tap(find.byKey(const ValueKey('reader-tool-contents')));
     await t.pumpAndSettle();
     expect(find.text('One'), findsOneWidget);
     expect(find.text('Two'), findsOneWidget);
@@ -44,10 +50,13 @@ void main() {
     expect(find.text('Two'), findsNothing);
   });
 
-  testWidgets('a PDF without a contents list has no Contents action', (
-    t,
-  ) async {
-    await _pump(t, () async => const []);
-    expect(find.byKey(const ValueKey('pdf-contents-button')), findsNothing);
-  });
+  testWidgets(
+    'a PDF without a contents list still has the tool, listing pages',
+    (t) async {
+      await _pump(t, () async => const []);
+      await t.tap(find.byKey(const ValueKey('reader-tool-contents')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pdf-contents-1')), findsOneWidget);
+    },
+  );
 }
