@@ -1,16 +1,37 @@
 # Changelog
 
+## [0.33.1] — 2026-12-13
+
+### Bug Fixes
+
+- Keep offline chapter downloads out of the device backup (#2524) ([60c98bd](https://github.com/pietro1704/Epub-to-Mp3/commit/60c98bdf3d7951656347534481e4d2671d5ef37c))
+
+### Chores
+
+- Bump version to 0.33.1 ([eb1f9d0](https://github.com/pietro1704/Epub-to-Mp3/commit/eb1f9d09ccd0eb01da028e98d5dac7d71538f2e9))
+
+### Tests
+
+- Cover sleep timer, chapter buttons, download removal and queue drag (#2523) ([d28418b](https://github.com/pietro1704/Epub-to-Mp3/commit/d28418bba4ac8d8ad2a9e96c10549ae8c7083844))
+
 ## [0.33.0] — 2026-12-13
 
 ### Bug Fixes
 
+- Inspecting, converting or downloading a book no longer marks it read (#2522) ([608e172](https://github.com/pietro1704/Epub-to-Mp3/commit/608e17201d805bcef6eed68cd00c10ad90532517))
+- Convert a queued file picked from outside the library (#2520) ([da927a9](https://github.com/pietro1704/Epub-to-Mp3/commit/da927a95a72e7529c6f3eb0e3a12d4398b660e73))
+- Keep converted audio out of the device backup (#2518) ([93905e4](https://github.com/pietro1704/Epub-to-Mp3/commit/93905e44e172924f009d3b470f96f8de1538f869))
 - Apply a general speed changed in Settings to the player at once (#2514) ([8ec0cab](https://github.com/pietro1704/Epub-to-Mp3/commit/8ec0cab1ee5c7d6279a481a09e3f939487c1d3cf))
 - Never bundle a stale eSpeak NG host cache (#2512) ([1f5d377](https://github.com/pietro1704/Epub-to-Mp3/commit/1f5d377dc1984184965053046cf282209150bbd5))
 - The chosen playback speed outlives a source load (#2504) ([a6972dc](https://github.com/pietro1704/Epub-to-Mp3/commit/a6972dcf684ff1adeb95e9724de6b36ef3523007))
 
 ### Chores
 
-- Bump version to 0.33.0 ([4ce24d9](https://github.com/pietro1704/Epub-to-Mp3/commit/4ce24d915382751323e08b0bd786937e536a11e3))
+- V0.33.0 (#2519) ([d172978](https://github.com/pietro1704/Epub-to-Mp3/commit/d172978c58853cbd630d920feac6a90da266cfa3))
+
+### Documentation
+
+- POC auto-language passages measurements (#2509) ([05b2822](https://github.com/pietro1704/Epub-to-Mp3/commit/05b2822c4cdc82d2b1b152593978c1b488baf5b1))
 
 ### Features
 
@@ -35,6 +56,7 @@
 
 ### Tests
 
+- Flush the library index before checking a book removal (#2521) ([cd48f36](https://github.com/pietro1704/Epub-to-Mp3/commit/cd48f36b5b68602d88bd8d4b8bfa3ed5fb754bc5))
 - Flush the library index before reopening it (#2515) ([41485b9](https://github.com/pietro1704/Epub-to-Mp3/commit/41485b96eaf643e658883de5cf706ce893fd0118))
 - Saved reader font size applies on reopen (#2503) ([b0afd6f](https://github.com/pietro1704/Epub-to-Mp3/commit/b0afd6f21f8e8c2b57ba3ca08b40ad3195279fed))
 - Saved speed and reader font size survive a relaunch (#2497) ([a1ca92d](https://github.com/pietro1704/Epub-to-Mp3/commit/a1ca92d386ef5655c325b41ab0f36bd3d59ff974))
