@@ -7,7 +7,7 @@ module IOSValidationArchive
   APP_INPUTS = %w[ios/EpubToMp3/EpubToMp3 ios/EpubToMp3/EpubToMp3Widget
                   ios/EpubToMp3/EpubToMp3ShareExtension ios/EpubToMp3/project.yml
                   scripts/package_ios_validation_archive.rb scripts/bundle_converter_ffi_ios.sh
-                  scripts/bundle_espeak_ng_data.sh].freeze
+                  scripts/bundle_espeak_ng_data.sh scripts/espeak_snapshot.sha256].freeze
 
   def sources(root)
     untracked = ConverterFfiIOSPackage.command('git', '-C', root, 'ls-files', '-o', '--exclude-standard', '--', *ConverterFfiIOSPackage::INPUTS, *APP_INPUTS)

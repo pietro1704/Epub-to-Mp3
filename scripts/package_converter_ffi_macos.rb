@@ -15,7 +15,7 @@ module ConverterFfiMacOSPackage
     native/vendor/piper-rs native/vendor/espeak-rs native/vendor/espeak-rs-sys
     native/vendor/pdf-extract
     scripts/build_onnxruntime_macos.sh scripts/prepare_onnxruntime_macos.rb
-    scripts/fetch_onnxruntime_macos.rb scripts/native_job.rb scripts/bundle_espeak_ng_data.sh
+    scripts/fetch_onnxruntime_macos.rb scripts/native_job.rb scripts/bundle_espeak_ng_data.sh scripts/espeak_snapshot.sha256
     scripts/package_converter_ffi_macos.rb
     scripts/intel_rust_cache_identity.rb
     scripts/converter_ffi_artifact_cache.rb
