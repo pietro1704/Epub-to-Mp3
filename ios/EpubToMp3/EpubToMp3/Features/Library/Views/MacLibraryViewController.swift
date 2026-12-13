@@ -385,6 +385,11 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
         language.target = self
         language.representedObject = book.id
         menu.addItem(language)
+        let backup = NSMenuItem(title: L10n.string(BookBackupExclusion.menuTitleKey(isExcluded: book.excludedFromBackup == true)),
+                                action: #selector(toggleBookBackup(_:)), keyEquivalent: "")
+        backup.target = self
+        backup.representedObject = book.id
+        menu.addItem(backup)
         let remove = NSMenuItem(title: L10n.string("library.removeFromLibrary"),
                                 action: #selector(removeSelectedBook(_:)),
                                 keyEquivalent: "")
@@ -414,6 +419,22 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
                 analysis: { await ReaderModelSwitch.analysis(of: book, library: library) }, isCurrent: { [weak self] in
                 self?.library.books.contains(where: { $0.id == bookID }) == true
             })
+        }
+    }
+
+    @objc private func toggleBookBackup(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let book = library.books.first(where: { $0.id == id }) else { return }
+        do {
+            try library.setBackupExcluded(book.excludedFromBackup != true, of: id)
+        } catch {
+            let message = AppErrorReporter.message(error, context: "Book backup choice")
+            guard let window = view.window else { return }
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = message
+            alert.addButton(withTitle: L10n.string("library.ok"))
+            alert.beginSheetModal(for: window, completionHandler: nil)
         }
     }
 

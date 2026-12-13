@@ -105,6 +105,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
             await SpeechModelLibraryClient.shared.reconnectPendingTransfers()
             FirstLaunchVoices.startAtLaunch()
         }
+        DispatchQueue.global(qos: .utility).async { try? BookBackupExclusion.excludeHeavyStorage(BookBackupExclusion.heavyDirectories()) }
         configureMainWindowIfNeeded()
     }
 
