@@ -39,6 +39,7 @@ final class MacSettingsStorageFailureTests: XCTestCase {
         XCTAssertFalse(fixture.attempts.failed)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.audioURL.path))
         XCTAssertEqual(fixture.library.books.first?.cachedOffline, false)
+        try await fixture.library.flushPersistence()
         let reopened = LibraryStore(defaults: fixture.defaults)
         XCTAssertEqual(reopened.books.count, 1)
         XCTAssertEqual(reopened.books.first?.id, fixture.library.books.first?.id)
@@ -171,7 +172,12 @@ final class MacSettingsStorageFailureTests: XCTestCase {
                               displayFilename: "fixture.epub", addedAt: .now, cachedOffline: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defaults.set(try JSONEncoder().encode([book]), forKey: "library.books.v1")
-        let library = LibraryStore(defaults: defaults)
+        // A slow index write, as on a loaded runner: assertions that reopen the
+        // library must not race the persistence queue.
+        let library = LibraryStore(defaults: defaults, indexEncoder: { books in
+            Thread.sleep(forTimeInterval: 0.2)
+            return try JSONEncoder().encode(books)
+        })
         // LibraryStore synchronously prunes empty bookmarks while decoding.
         // Require a loaded offline record before exercising any UI action.
         XCTAssertEqual(library.books.count, 1)
