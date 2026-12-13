@@ -11,6 +11,7 @@ enum ReaderSpokenTextResolver {
         private var renderedText = ""
         private var matches: [MatchKey: NSTextCheckingResult?] = [:]
         private var wordRanges: [SpeechAudioAlignment.Passage: [Int: NSRange]] = [:]
+        private var chunkTexts: [Range<Int>: String?] = [:]
         private(set) var matchComputations = 0
         private let limit = 24
 
@@ -18,13 +19,22 @@ enum ReaderSpokenTextResolver {
 
         func withContext<T>(chapterText: String, renderedText: String, _ body: (Memo) -> T) -> T {
             lock.lock(); defer { lock.unlock() }
-            if self.renderedText != renderedText || self.chapterText != chapterText {
+            if !isSameText(self.renderedText, renderedText) || self.chapterText != chapterText {
                 self.chapterText = chapterText
                 self.renderedText = renderedText
                 matches.removeAll()
                 wordRanges.removeAll()
+                chunkTexts.removeAll()
             }
             return body(self)
+        }
+
+        func cachedChunkText(_ scalars: Range<Int>, compute: () -> String?) -> String? {
+            if let hit = chunkTexts[scalars] { return hit }
+            if chunkTexts.count >= limit { chunkTexts.removeAll() }
+            let text = compute()
+            chunkTexts[scalars] = .some(text)
+            return text
         }
 
         func cachedMatch(_ key: MatchKey, compute: () -> NSTextCheckingResult?) -> NSTextCheckingResult? {
@@ -47,7 +57,7 @@ enum ReaderSpokenTextResolver {
         func reset() {
             lock.lock(); defer { lock.unlock() }
             chapterText = ""; renderedText = ""
-            matches.removeAll(); wordRanges.removeAll(); matchComputations = 0
+            matches.removeAll(); wordRanges.removeAll(); chunkTexts.removeAll(); matchComputations = 0
         }
 
         var computations: Int { lock.lock(); defer { lock.unlock() }; return matchComputations }
@@ -57,6 +67,28 @@ enum ReaderSpokenTextResolver {
     /// How many full-chapter passage matches ran since `resetMemoForTesting()`. Test seam.
     static var matchComputationCount: Int { memo.computations }
     static func resetMemoForTesting() { memo.reset() }
+
+    /// Whether two texts have the same UTF-16 units, which is what every cached range is measured in. `==`
+    /// asks for canonical equivalence instead, and for a text view's bridged string that normalizes the whole
+    /// chapter on every playback tick. `NSString.isEqual` walks such a string unit by unit too; copying the
+    /// units in bulk and comparing the buffers is some 25 times faster.
+    static func isSameText(_ lhs: String, _ rhs: String) -> Bool {
+        let left = lhs as NSString, right = rhs as NSString
+        guard left.length == right.length else { return false }
+        func units(_ text: NSString) -> [unichar] {
+            [unichar](unsafeUninitializedCapacity: text.length) { buffer, count in
+                count = text.length
+                if let start = buffer.baseAddress { text.getCharacters(start, range: NSRange(location: 0, length: count)) }
+            }
+        }
+        // `memcmp`, not `==`: the arrays are long and a debug build compares them element by element.
+        return units(left).withUnsafeBytes { a in
+            units(right).withUnsafeBytes { b in
+                guard let first = a.baseAddress, let second = b.baseAddress else { return true }
+                return memcmp(first, second, a.count) == 0
+            }
+        }
+    }
 
     static func word(_ spoken: SpeechAudioAlignment.Word, passage: SpeechAudioAlignment.Passage,
                      chapterText: String, renderedText: String) -> NSRange? {
@@ -101,8 +133,15 @@ enum ReaderSpokenTextResolver {
 
     private static func chunkMatch(_ anchor: SpeechAudioAlignment.ChunkAnchor, chapterText: String,
                                    renderedText: String) -> (text: String, match: NSTextCheckingResult)? {
-        guard let source = sourceRange(anchor, in: chapterText) else { return nil }
-        let text = String(chapterText.unicodeScalars[source])
+        guard anchor.sourceOffset >= 0, anchor.sourceLength > 0, anchor.sourceLength <= Int.max - anchor.sourceOffset
+        else { return nil }
+        // Finding the anchor walks the chapter from its start: once per chunk, not once per tick.
+        let found = memo.withContext(chapterText: chapterText, renderedText: renderedText) { memo in
+            memo.cachedChunkText(anchor.sourceOffset..<anchor.sourceOffset + anchor.sourceLength) {
+                sourceRange(anchor, in: chapterText).map { String(chapterText.unicodeScalars[$0]) }
+            }
+        }
+        guard let text = found else { return nil }
         return match(text, sourceOffset: anchor.sourceOffset,
                      chapterText: chapterText, renderedText: renderedText).map { (text, $0) }
     }

@@ -150,6 +150,7 @@ ModelsScreenAlertTests
 NarrationHotPathTests
 NarrationPlanContractTests
 NarrationSettingsFollowerTests
+NarrationTickCostTests
 NarrationTimelineHighlightTests
 NativeFormAccessibilityTests
 NativePlaybackFeedbackTests
