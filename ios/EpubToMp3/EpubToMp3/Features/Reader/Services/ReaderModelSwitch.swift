@@ -113,11 +113,14 @@ enum ReaderModelSwitch {
             allowOnlineFallback: request.settings.allowOnlineAudioFallback,
             systemVoiceLanguages: voices)
         var marked = picker
-        if picker.followsLanguageDefault,
-           case .use(let preferences) = await LanguageModelPlayback.outcome(
-               for: book, settings: request.settings, hasExplicitSelection: false,
-               dependencies: request.dependencies ?? .live(library: request.library)) {
-            marked.selection = preferences.primary
+        if picker.followsLanguageDefault {
+            var dependencies = request.dependencies ?? .live(library: request.library)
+            // The list scanned off the main thread above; asking AVFoundation again would block the menu.
+            if request.dependencies == nil { dependencies.systemVoiceLanguages = { Array(voices) } }
+            if case .use(let preferences) = await LanguageModelPlayback.outcome(
+                for: book, settings: request.settings, hasExplicitSelection: false, dependencies: dependencies) {
+                marked.selection = preferences.primary
+            }
         }
         return content(language: language, rows: state.sections.first?.rows ?? [], picker: marked)
     }
