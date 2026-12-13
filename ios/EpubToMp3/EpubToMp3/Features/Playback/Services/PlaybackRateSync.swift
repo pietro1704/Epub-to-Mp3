@@ -20,7 +20,8 @@ final class PlaybackRateSync {
         self.policy = policy
         applyRate()
         settings.$playbackRate.removeDuplicates()
-            .sink { [weak self] _ in self?.applyRate() }
+            // `@Published` announces before the value is stored: apply the announced one.
+            .sink { [weak self] general in self?.applyRate(general: general) }
             .store(in: &cancellables)
         player.$rate.dropFirst().removeDuplicates()
             .sink { [weak self] rate in self?.record(rate) }
@@ -36,9 +37,9 @@ final class PlaybackRateSync {
         return id
     }
 
-    private func applyRate() {
+    private func applyRate(general: PlaybackRate? = nil) {
         let bookSpeed = playingBookID.flatMap { library?.playbackSpeed(of: $0) }
-        let rate = policy.speed(bookSpeed: bookSpeed, general: settings.playbackRate)
+        let rate = policy.speed(bookSpeed: bookSpeed, general: general ?? settings.playbackRate)
         if player.rate != rate { player.setRate(rate) }
     }
 
