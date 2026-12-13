@@ -303,7 +303,9 @@ final class ReaderVoiceChangeTests: XCTestCase {
             row("pt_BR-jeff-medium", "Jeff", .unavailable), row("edge", "Edge", .needsConsent, engine: "edge", kind: .online),
             row("system", "System", .ready, engine: "system"),
         ], picker: picker)
-        XCTAssertEqual(content.choices.map(\.title), ["Faber", "System"], "Only downloaded models of the language")
+        let medium = L10n.string("settings.modelQuality.medium")
+        XCTAssertEqual(content.choices.map(\.title), ["Faber · \(medium)", "System · \(medium)"],
+                       "Only downloaded models of the language, each with its quality")
         XCTAssertEqual(content.choices.first?.selected, true)
         XCTAssertTrue(content.choices.allSatisfy(\.available))
         XCTAssertFalse(content.hasNoModel)
