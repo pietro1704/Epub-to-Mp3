@@ -185,6 +185,24 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
     func downloadWholeBook(_ book: BookEntity) async {
         let requestID = UUID()
         downloadRequestID = requestID
+        var persisted: JobSnapshot?
+        if let jobID = book.lastJobId {
+            persisted = await Task.detached(priority: .utility) {
+                AudiobookDownloadStorage.restoredPlaybackSnapshot(
+                    jobId: jobID,
+                    conversionSnapshot: RustConversionCoordinator.persistedSnapshot(jobID: jobID))
+            }.value
+            guard downloadRequestID == requestID else { return }
+        }
+        if case let .download(chapters) = LibraryWholeBookDownload.plan(for: persisted) {
+            let downloads = ReaderChapterDownloads.shared(
+                book: book, library: library, settings: settings, snapshot: persisted)
+            downloads.observe(owner: self, onChange: {}, onError: { [weak self] title, message in
+                self?.presentMessage(title: title, message: message)
+            })
+            downloads.start(chapters)
+            return
+        }
         do {
             let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
             guard downloadRequestID == requestID else { return }
