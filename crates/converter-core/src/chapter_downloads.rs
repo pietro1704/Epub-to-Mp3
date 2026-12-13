@@ -183,9 +183,12 @@ pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error
     for event in request.events {
         board.apply(event);
     }
-    serde_json::to_string(
-        &serde_json::json!({"chapters": board.chapters, "summary": board.summary(), "wholeBook": whole_book}),
-    )
+    let mut reply = serde_json::json!({"chapters": board.chapters, "summary": board.summary()});
+    // Only a whole-book request is answered with the field; other replies keep their shape.
+    if let Some(chapters) = whole_book {
+        reply["wholeBook"] = chapters.into();
+    }
+    serde_json::to_string(&reply)
 }
 
 #[cfg(test)]
@@ -272,5 +275,7 @@ mod tests {
         assert_eq!(whole_book_chapters(Some(3), &[1]), Some(vec![0, 1, 2]));
         assert_eq!(whole_book_chapters(None, &[2, 0]), Some(vec![0, 2]));
         assert_eq!(whole_book_chapters(Some(3), &[]), None);
+        let reply = chapter_downloads_json(r#"{"events":[]}"#).unwrap();
+        assert!(!reply.contains("wholeBook"), "{reply}");
     }
 }
