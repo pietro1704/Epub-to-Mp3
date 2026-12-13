@@ -135,6 +135,17 @@ mixin BookLocalPlaybackExecution
               LocalConversionChapterSpec(chapter.index, chapter.name ?? ''),
           ],
         );
+        if (readerPosition != null) {
+          // "Play from here" and voice switches keep the chapters already converted with the
+          // same voice instead of synthesizing them again.
+          final history = await LocalConversionJobStore(
+            ref.read(sharedPrefsProvider),
+          ).loadHistory();
+          job = await coordinator.adoptConverted(
+            job,
+            history.jobs.where((earlier) => earlier.bookId == widget.bookId),
+          );
+        }
       } else {
         job = await coordinator.reconcileChapters(
           existingJob,
