@@ -82,3 +82,51 @@ final class ListeningEarlierChapterResultTests: XCTestCase {
         XCTAssertEqual(try result.snapshot().playableChapters.map(\.index), [0, 1, 2])
     }
 }
+
+/// WHOLE-BOOK-RECONVERTS-CONVERTED-CHAPTER: a chapter converted from the Convert tab is not synthesized again.
+@MainActor
+final class BookDownloadReusesConvertedChapterTests: XCTestCase {
+    func testDownloadingAChapterConvertedFromTheConvertTabDoesNotConvertItAgain() async throws {
+        let suite = "download-reuse-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        let fixture = try EpubFixture.createWithChapters(
+            ["First chapter words.", "Second chapter words.", "Third chapter words."])
+        let library = LibraryStore(defaults: defaults, importDirectory: directory)
+        let book = try library.importBook(from: fixture)
+        let bookID = book.id
+        addTeardownBlock {
+            try? await LocalAudioArtifactStore.shared.removeAllAudio(bookID: bookID)
+            try? await RustConversionOutputStore.shared.removeAudio(bookID: bookID)
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: fixture)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        var options = ConversionOptions.selectedEngine("system")
+        options.language = "en"
+        let file = try await library.openBookFileAsync(id: bookID)
+        _ = try await RustConversionCoordinator.execute(
+            bookURL: file, jobID: UUID().uuidString, chapterStart: 0, chapterEnd: 0, options: options,
+            onProgress: nil, onChapterCompleted: nil)
+        let before = try await jobs(of: bookID)
+        XCTAssertEqual(before, 1)
+
+        let downloads = ReaderChapterDownloads(book: book, library: library,
+                                               settings: AppSettings(defaults: defaults), snapshot: nil)
+        downloads.start([0])
+        for _ in 0..<600 where downloads.isBusy { try await Task.sleep(nanoseconds: 100_000_000) }
+
+        let after = try await jobs(of: bookID)
+        XCTAssertEqual(after, before, "The converted chapter was synthesized again")
+        let kept = try await LocalAudioArtifactStore.shared.downloadedChapterIndices(bookID: bookID)
+        XCTAssertEqual(kept, [0])
+    }
+
+    private func jobs(of bookID: String) async throws -> Int {
+        var count = 0
+        for job in try FileManager.default.contentsOfDirectory(atPath: RustConversionOutputStore.defaultRoot.path) {
+            if await RustConversionOutputStore.shared.recordedOwner(ofJob: job)?.bookID == bookID { count += 1 }
+        }
+        return count
+    }
+}
