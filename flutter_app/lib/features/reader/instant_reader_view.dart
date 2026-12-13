@@ -23,7 +23,7 @@ import 'reader_opening_chapter.dart';
 import '../../models/reader_listening_position.dart';
 import '../../models/tts_preferences.dart';
 import 'narration_switch_policy.dart';
-import 'reader_narration_menu.dart';
+import 'reader_toolbar.dart';
 import '../settings/reading_preferences_screen.dart';
 import 'reader_theme_colors.dart';
 import 'reader_view.dart';
@@ -405,65 +405,18 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
-                  child: Container(
-                    color: bg,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: SafeArea(
-                      bottom: false,
-                      child: LayoutBuilder(
-                        builder: (context, bar) => Row(
-                          children: [
-                            BackButton(
-                              color: fg,
-                              onPressed: () =>
-                                  ref
-                                          .read(appDestinationProvider.notifier)
-                                          .state =
-                                      AppDestination.library,
-                            ),
-                            Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  widget.fulltext.bookTitle ?? '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: fg,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ),
-                            ),
-                            ReaderNarrationMenu(
-                              bookId: widget.bookId,
-                              onChanged: widget.onNarrationChanged,
-                              currentSentence: _liveSentencePosition,
-                              toolbarBuilder: (openVoicePicker) => Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ..._chromeTools(
-                                    chapter,
-                                    fg,
-                                    bar.maxWidth,
-                                    openVoicePicker,
-                                  ),
-                                  ReaderToolsMenu(
-                                    color: fg,
-                                    entries: _menuEntries(
-                                      chapter,
-                                      bar.maxWidth,
-                                      openVoicePicker,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: ReaderToolbar(
+                    title: widget.fulltext.bookTitle ?? '',
+                    bookId: widget.bookId,
+                    background: bg,
+                    foreground: fg,
+                    onBack: () =>
+                        ref.read(appDestinationProvider.notifier).state =
+                            AppDestination.library,
+                    applies: (tool) => _toolApplies(tool, chapter),
+                    onTool: (tool) => _runTool(tool, chapter),
+                    onNarrationChanged: widget.onNarrationChanged,
+                    currentSentence: _liveSentencePosition,
                   ),
                 ),
 

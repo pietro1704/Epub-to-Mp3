@@ -1,13 +1,6 @@
 part of 'instant_reader_view.dart';
 
 extension _InstantReaderTools on _InstantReaderViewState {
-  /// The recent tool, unless it cannot apply to this chapter, in which case the
-  /// text appearance stands in without forgetting it.
-  ReaderTool _shownTool(Chapter chapter) {
-    final recent = ref.watch(readerRecentToolProvider);
-    return _toolApplies(recent, chapter) ? recent : ReaderTool.appearance;
-  }
-
   /// Footnotes stays listed like on the 16e (its panel says when the chapter has
   /// none); Listen needs a way to start listening.
   bool _toolApplies(ReaderTool tool, Chapter chapter) => switch (tool) {
@@ -15,117 +8,14 @@ extension _InstantReaderTools on _InstantReaderViewState {
     _ => true,
   };
 
-  ({IconData icon, String label, VoidCallback run}) _toolDescriptor(
-    ReaderTool tool,
-    Chapter chapter,
-    VoidCallback openVoicePicker,
-  ) {
-    final t = AppLocalizations.of(context)!;
-    return switch (tool) {
-      ReaderTool.appearance => (
-        icon: Icons.text_format,
-        label: t.readerAppearance,
-        run: _showReaderSettings,
-      ),
-      ReaderTool.contents => (
-        icon: Icons.list,
-        label: t.tableOfContents,
-        run: _showContents,
-      ),
-      ReaderTool.search => (
-        icon: Icons.search,
-        label: t.searchInBook,
-        run: _showSearch,
-      ),
-      ReaderTool.footnotes => (
-        icon: Icons.notes,
-        label: t.readerFootnotes,
-        run: () => _showFootnotes(chapter),
-      ),
-      ReaderTool.listen => (
-        icon: Icons.play_arrow,
-        label: t.play,
-        run: () => unawaited(_listenTool(chapter)),
-      ),
-      ReaderTool.voiceModels => (
-        icon: Icons.record_voice_over,
-        label: t.readerVoiceModels,
-        run: openVoicePicker,
-      ),
-    };
-  }
-
-  /// Tablet Android, Linux and Windows show every tool in the bar; a phone keeps the
-  /// recent tool beside More.
-  bool get _showsEveryTool {
-    if (kIsWeb) return false;
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.linux || TargetPlatform.windows => true,
-      TargetPlatform.android => MediaQuery.sizeOf(context).shortestSide >= 600,
-      _ => false,
-    };
-  }
-
-  /// Tools shown as bar buttons for the width the bar has now; the rest go to More.
-  /// Order and labels follow the Apple reader (the order of [ReaderTool]).
-  List<ReaderTool> _barTools(Chapter chapter, double barWidth) {
-    if (!_showsEveryTool) return [_shownTool(chapter)];
-    const button = 48.0, back = 48.0, more = 48.0, titleMin = 120.0;
-    final fit = ((barWidth - back - more - titleMin) / button).floor();
-    final applicable = [
-      for (final tool in ReaderTool.values)
-        if (_toolApplies(tool, chapter)) tool,
-    ];
-    return applicable.take(fit.clamp(0, applicable.length)).toList();
-  }
-
-  List<Widget> _chromeTools(
-    Chapter chapter,
-    Color color,
-    double barWidth,
-    VoidCallback openVoicePicker,
-  ) {
-    final everyTool = _showsEveryTool;
-    return [
-      for (final tool in _barTools(chapter, barWidth))
-        () {
-          final descriptor = _toolDescriptor(tool, chapter, openVoicePicker);
-          return IconButton(
-            key: ValueKey(
-              everyTool ? 'reader-tool-${tool.name}' : 'reader-recent-tool',
-            ),
-            icon: Icon(descriptor.icon, color: color),
-            tooltip: descriptor.label,
-            onPressed: descriptor.run,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          );
-        }(),
-    ];
-  }
-
-  /// The compact menu keeps all tools. Wide layouts only list the overflow.
-  List<ReaderMenuEntry> _menuEntries(
-    Chapter chapter,
-    double barWidth,
-    VoidCallback openVoicePicker,
-  ) {
-    final shown = _showsEveryTool
-        ? _barTools(chapter, barWidth).toSet()
-        : const <ReaderTool>{};
-    return [
-      for (final tool in ReaderTool.values)
-        if (!shown.contains(tool) && _toolApplies(tool, chapter))
-          () {
-            final descriptor = _toolDescriptor(tool, chapter, openVoicePicker);
-            return ReaderMenuEntry(
-              icon: descriptor.icon,
-              label: descriptor.label,
-              tool: tool,
-              onSelected: descriptor.run,
-            );
-          }(),
-    ];
-  }
+  void _runTool(ReaderTool tool, Chapter chapter) => switch (tool) {
+    ReaderTool.appearance => _showReaderSettings(),
+    ReaderTool.contents => unawaited(_showContents()),
+    ReaderTool.search => _showSearch(),
+    ReaderTool.footnotes => _showFootnotes(chapter),
+    ReaderTool.listen => unawaited(_listenTool(chapter)),
+    ReaderTool.voiceModels => null, // opened by the toolbar itself
+  };
 
   /// Start of the sentence being spoken, as an exact source position, or null
   /// when nothing audible belongs to this book. The audible chapter can differ

@@ -5,6 +5,8 @@ import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/reader_scope.dart';
+
 // FLUTTER-PDF-NO-BACK-AFTER-RESTORE: a restored PDF is the root route, so the
 // reader must own its Back button and Escape key.
 void main() {
@@ -13,17 +15,20 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     var backs = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'b',
-          title: 'A PDF',
-          filePath: '/tmp/x.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          onBack: () => backs++,
-          viewerBuilder: (c, p, i, o) => const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'b',
+            title: 'A PDF',
+            filePath: '/tmp/x.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            onBack: () => backs++,
+            viewerBuilder: (c, p, i, o) => const SizedBox(),
+          ),
         ),
       ),
     );
@@ -45,17 +50,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await t.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'b',
-          title: 'A PDF',
-          filePath: '/tmp/x.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          onBack: () => backs++,
-          viewerBuilder: (c, p, i, o) => const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'b',
+            title: 'A PDF',
+            filePath: '/tmp/x.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            onBack: () => backs++,
+            viewerBuilder: (c, p, i, o) => const SizedBox(),
+          ),
         ),
       ),
     );
