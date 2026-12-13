@@ -1,0 +1,4 @@
+tags:
+  live:
+    # Real-network checks; excluded from CI: flutter test --tags live
+    skip: "run with: flutter test --run-skipped --tags live"
