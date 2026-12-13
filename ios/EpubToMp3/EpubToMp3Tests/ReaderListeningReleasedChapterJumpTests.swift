@@ -164,7 +164,8 @@ final class ReaderListeningReleasedChapterJumpTests: XCTestCase {
         try await harness.waitUntil("queued audio") { harness.player.services.queue.player?.items().count == 4 }
         harness.player.resume()
         for _ in 0..<3 { XCTAssertTrue(harness.player.finishCurrentSegment()) }
-        try await harness.waitUntil("more than three seconds played") { harness.player.positionSeconds > 3 }
+        // Past the three seconds after which "previous" first restarts the chapter; set, not waited for.
+        harness.player.playbackClock.update(positionSeconds: 4)
 
         harness.player.previousChapter()
         harness.player.previousChapter()
