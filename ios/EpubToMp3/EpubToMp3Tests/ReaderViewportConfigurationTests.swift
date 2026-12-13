@@ -90,25 +90,22 @@ final class ReaderViewportConfigurationTests: XCTestCase {
     }
 
     @MainActor
-    func testForwardPageFoldsAroundTheBookSpineAndBackwardPageUnfolds() throws {
+    func testBothDirectionsTurnWithTheSystemPageCurl() throws {
         try withAnimatedReader(longFirstChapter: true) { controller, textView, scrollView in
             XCTAssertGreaterThan(scrollView.contentSize.height, scrollView.bounds.height * 2)
-            controller.perform(NSSelectorFromString("turnPageRight"))
-            let forward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertEqual(forward.layer.anchorPoint.x, 0, accuracy: 0.001,
-                           "The forward page must fold around the left book spine.")
-            XCTAssertEqual(forward.layer.transform.m11, 0, accuracy: 0.01)
-            XCTAssertGreaterThan(scrollView.contentOffset.y, 0)
-            settleAnimation(controller)
-            controller.perform(NSSelectorFromString("turnPageLeft"))
-            let backward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertEqual(backward.layer.anchorPoint.x, 0, accuracy: 0.001)
-            XCTAssertTrue(CATransform3DIsIdentity(backward.layer.transform),
-                          "The previous page must unfold into view, ending flat rather than folding away.")
+            for selector in ["turnPageRight", "turnPageLeft"] {
+                controller.perform(NSSelectorFromString(selector))
+                let surface = try XCTUnwrap(pageCurl(in: controller.view))
+                let pages = try XCTUnwrap(surface.next as? UIPageViewController)
+                XCTAssertEqual(pages.transitionStyle, .pageCurl)
+                XCTAssertEqual(pages.navigationOrientation, .horizontal)
+                XCTAssertEqual(pages.spineLocation, .min)
+                if selector == "turnPageRight" { XCTAssertGreaterThan(scrollView.contentOffset.y, 0) }
+                settleAnimation(controller)
+                XCTAssertNil(pageCurl(in: controller.view), "Animation must remove its transient surface.")
+            }
             XCTAssertEqual(scrollView.contentOffset.y, 0, accuracy: 0.5)
             XCTAssertTrue(textView.text.hasPrefix("First chapter."))
-            settleAnimation(controller)
-            XCTAssertNil(pageCurl(in: controller.view), "Animation must remove its transient surface.")
         }
     }
 
