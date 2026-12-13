@@ -3,7 +3,8 @@ name: Publish prebuilt converter FFI
 # Builds converter-ffi per target and publishes it to the rolling `ffi-prebuilt` release,
 # keyed by a content hash of the Rust inputs (scripts/ffi_prebuilt.rb). Local installs
 # fetch the matching asset instead of compiling and fall back to a local build on a miss.
-# Pull requests that touch this recipe build and verify but never publish.
+# Pull requests that touch this recipe build the Linux and Android targets only (never macOS, never publish);
+# a push builds just the targets whose hash has no asset yet.
 
 on:
   push:
@@ -36,7 +37,8 @@ permissions:
 
 concurrency:
   group: ffi-prebuilt-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
-  cancel-in-progress: false
+  # The newest hash replaces an older run: macOS runners are scarce and a stale hash is useless.
+  cancel-in-progress: true
 
 env:
   EPUB2MP3_FFI_PREBUILT: '0'
@@ -63,7 +65,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ github.event_name != 'push' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           ruby scripts/ffi_prebuilt.rb plan --json > "$RUNNER_TEMP/plan.json"
@@ -72,11 +75,14 @@ jobs:
             plan = JSON.parse(File.read(ARGV[0]))
             force = ENV["FORCE"] == "true"
             missing = plan["targets"].map { |t| "#{t["target"]}:#{t["profile"]}" }
+            # A pull request never queues a macOS runner (pull_request: Linux/Android only).
+            pull_request = ENV["PULL_REQUEST"] == "true"
             want = lambda { |name| force || missing.include?(name) }
-            puts "macos=#{want.call("macos-x86_64:release")}"
-            puts "device=#{want.call("ios-device:release")}"
-            puts "sim_debug=#{want.call("ios-simulator-x86_64:debug")}"
-            puts "sim_release=#{want.call("ios-simulator-x86_64:release")}"
+            apple = lambda { |name| !pull_request && want.call(name) }
+            puts "macos=#{apple.call("macos-x86_64:release")}"
+            puts "device=#{apple.call("ios-device:release")}"
+            puts "sim_debug=#{apple.call("ios-simulator-x86_64:debug")}"
+            puts "sim_release=#{apple.call("ios-simulator-x86_64:release")}"
             puts "linux=#{want.call("linux-x86_64:release")}"
             puts "android_arm64=#{want.call("android-arm64:release")}"
           ' "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
