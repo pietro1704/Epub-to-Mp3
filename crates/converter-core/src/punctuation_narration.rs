@@ -3,12 +3,21 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
-/// Additive preferences. Both punctuation groups are narrated unless disabled.
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// Additive preferences. Quotes and parentheses are narrated unless disabled; dashes and colons
+/// are narrated only when enabled, so audio made before they existed keeps its cache identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PunctuationNarration {
     pub quotes: bool,
     pub parentheses: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub dashes: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub colons: bool,
 }
 
 impl Default for PunctuationNarration {
@@ -16,6 +25,30 @@ impl Default for PunctuationNarration {
         Self {
             quotes: true,
             parentheses: true,
+            dashes: false,
+            colons: false,
+        }
+    }
+}
+
+/// One book's own choices: a field left out keeps the general setting.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PunctuationNarrationOverride {
+    pub quotes: Option<bool>,
+    pub parentheses: Option<bool>,
+    pub dashes: Option<bool>,
+    pub colons: Option<bool>,
+}
+
+impl PunctuationNarration {
+    /// The general setting with this book's own choices on top.
+    pub fn for_book(self, book: PunctuationNarrationOverride) -> Self {
+        Self {
+            quotes: book.quotes.unwrap_or(self.quotes),
+            parentheses: book.parentheses.unwrap_or(self.parentheses),
+            dashes: book.dashes.unwrap_or(self.dashes),
+            colons: book.colons.unwrap_or(self.colons),
         }
     }
 }
@@ -28,11 +61,27 @@ impl PunctuationNarration {
     /// Old audio already has the all-disabled behavior. Version the policy only
     /// when at least one group is enabled.
     pub(crate) fn profile(&self) -> Option<&'static str> {
-        match (self.quotes, self.parentheses) {
-            (true, true) => Some("spoken-quotes-and-parentheses-v1"),
-            (true, false) => Some("spoken-quotes-v1"),
-            (false, true) => Some("spoken-parentheses-v1"),
-            (false, false) => None,
+        match (self.quotes, self.parentheses, self.dashes, self.colons) {
+            (true, true, false, false) => Some("spoken-quotes-and-parentheses-v1"),
+            (true, false, false, false) => Some("spoken-quotes-v1"),
+            (false, true, false, false) => Some("spoken-parentheses-v1"),
+            (false, false, false, false) => None,
+            (quotes, parentheses, dashes, colons) => {
+                Some(match (quotes, parentheses, dashes, colons) {
+                    (true, true, true, true) => "spoken-quotes-parentheses-dashes-colons-v1",
+                    (true, true, true, false) => "spoken-quotes-parentheses-dashes-v1",
+                    (true, true, false, true) => "spoken-quotes-parentheses-colons-v1",
+                    (true, false, true, true) => "spoken-quotes-dashes-colons-v1",
+                    (true, false, true, false) => "spoken-quotes-dashes-v1",
+                    (true, false, false, true) => "spoken-quotes-colons-v1",
+                    (false, true, true, true) => "spoken-parentheses-dashes-colons-v1",
+                    (false, true, true, false) => "spoken-parentheses-dashes-v1",
+                    (false, true, false, true) => "spoken-parentheses-colons-v1",
+                    (false, false, true, true) => "spoken-dashes-colons-v1",
+                    (false, false, true, false) => "spoken-dashes-v1",
+                    _ => "spoken-colons-v1",
+                })
+            }
         }
     }
 }
@@ -40,37 +89,56 @@ impl PunctuationNarration {
 struct Words {
     quotes: [&'static str; 2],
     parentheses: [&'static str; 2],
+    dash: &'static str,
+    colon: &'static str,
 }
 
 fn words(language: Option<&str>) -> Words {
     let tag = language.unwrap_or_default();
     let primary = tag.split(['-', '_']).next().unwrap_or_default();
-    let (quotes, parentheses) = match primary.to_ascii_lowercase().as_str() {
+    let (quotes, parentheses, dash, colon) = match primary.to_ascii_lowercase().as_str() {
         "pt" => (
             ["abre aspas", "fecha aspas"],
             ["abre parênteses", "fecha parênteses"],
+            "travessão",
+            "dois-pontos",
         ),
         "es" => (
             ["abre comillas", "cierra comillas"],
             ["abre paréntesis", "cierra paréntesis"],
+            "raya",
+            "dos puntos",
         ),
         "de" => (
             ["Anführungszeichen auf", "Anführungszeichen zu"],
             ["Klammer auf", "Klammer zu"],
+            "Gedankenstrich",
+            "Doppelpunkt",
         ),
         "fr" => (
             ["ouvrez les guillemets", "fermez les guillemets"],
             ["ouvrez la parenthèse", "fermez la parenthèse"],
+            "tiret",
+            "deux-points",
         ),
         "it" => (
             ["apri virgolette", "chiudi virgolette"],
             ["apri parentesi", "chiudi parentesi"],
+            "trattino",
+            "due punti",
         ),
-        _ => (["quote", "end quote"], ["open paren", "close paren"]),
+        _ => (
+            ["quote", "end quote"],
+            ["open paren", "close paren"],
+            "dash",
+            "colon",
+        ),
     };
     Words {
         quotes,
         parentheses,
+        dash,
+        colon,
     }
 }
 
@@ -119,8 +187,23 @@ impl PunctuationPlan {
         let mut plan = Self::default();
         let mut quotes = Vec::<(usize, char)>::new();
         let mut chars = text.chars().enumerate().peekable();
-        let mut previous = None;
+        let mut previous: Option<char> = None;
         while let Some((offset, c)) = chars.next() {
+            if policy.dashes {
+                // An em dash is always a pause or a dialogue mark; an en dash only between spaces,
+                // so a range such as "10–12" stays as written.
+                let spaced = previous.is_some_and(char::is_whitespace)
+                    && chars.peek().is_some_and(|(_, next)| next.is_whitespace());
+                if c == '—' || (c == '–' && spaced) {
+                    plan.push(offset, [words.dash, words.dash], true);
+                }
+            }
+            if policy.colons && c == ':' {
+                // "12:30" and "http://" keep their colon: only one that ends a clause is spoken.
+                if chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
+                    plan.push(offset, [words.colon, words.colon], true);
+                }
+            }
             if policy.parentheses {
                 match c {
                     '(' => plan.push(offset, words.parentheses, true),
@@ -230,6 +313,9 @@ struct Request {
     language: Option<String>,
     #[serde(default)]
     punctuation_narration: PunctuationNarration,
+    /// This book's own choices over `punctuationNarration`.
+    #[serde(default)]
+    book_punctuation_narration: PunctuationNarrationOverride,
 }
 
 /// JSON string with the spoken layer for a complete input passage.
@@ -238,7 +324,9 @@ pub fn narration_text_json(request_json: &str) -> Result<String, serde_json::Err
     let plan = PunctuationPlan::new(
         &request.text,
         request.language.as_deref(),
-        request.punctuation_narration,
+        request
+            .punctuation_narration
+            .for_book(request.book_punctuation_narration),
     );
     serde_json::to_string(&plan.render(&request.text, 0).text)
 }

@@ -95,6 +95,7 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
         punctuation_narration: crate::punctuation_narration::PunctuationNarration {
             quotes: false,
             parentheses: false,
+            ..Default::default()
         },
         footnote_narration: Default::default(),
         silence_trim: crate::tts_preferences::SilenceTrim::Light,
@@ -116,6 +117,7 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
                 punctuation_narration: crate::punctuation_narration::PunctuationNarration {
                     quotes: false,
                     parentheses: false,
+                    ..Default::default()
                 },
                 ..TtsPreferences::default()
             },

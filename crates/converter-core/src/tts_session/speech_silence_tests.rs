@@ -112,6 +112,7 @@ fn request_cache_material_keeps_the_historical_shape_of_every_level() {
             punctuation_narration: crate::punctuation_narration::PunctuationNarration {
                 quotes: false,
                 parentheses: false,
+                ..Default::default()
             },
             ..Default::default()
         };
