@@ -680,6 +680,7 @@ jobs:
             -only-testing:EpubToMp3Tests/MacReaderEscapeTests
             -only-testing:EpubToMp3Tests/MacReaderImagePageTests
             -only-testing:EpubToMp3Tests/MacReaderLinkTests
+            -only-testing:EpubToMp3Tests/NarrationSettingsFollowerTests
             -only-testing:EpubToMp3Tests/MacReaderListeningRestartTests
             -only-testing:EpubToMp3Tests/MacReaderOpeningReadinessTests
             -only-testing:EpubToMp3Tests/MacReaderPDFChromeTests

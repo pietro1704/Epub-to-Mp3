@@ -46,6 +46,7 @@ final class ReaderListeningSession {
     }
 
     private var requestedPage: (chapter: Int, ratio: Double)?
+    private var runningPreferences: TtsPreferences?
     private var chapterEstimates: [Int: TimeInterval] = [:]
     private var restartListening: ((Int, Double, PendingPlaybackSeek.ChapterRequest?) -> Void)?
 
@@ -86,7 +87,8 @@ final class ReaderListeningSession {
     func voicePickerContext(for book: BookEntity) -> ReaderVoicePickerRequest.Context {
         guard isListening(to: book.id) else { return .init(book: book) }
         return .init(book: book, jobID: listeningJobID, requestedVoice: requestedVoice,
-            startingPosition: startingVoicePosition, pdfPosition: requestedPDFPosition)
+            startingPosition: startingVoicePosition, pdfPosition: requestedPDFPosition,
+            runningPreferences: runningPreferences)
     }
 
     func isListening(to bookID: String) -> Bool {
@@ -212,6 +214,7 @@ final class ReaderListeningSession {
         voiceChangeInPreparation = nil
         retiringPlayerJobID = nil
         requestedVoice = nil
+        runningPreferences = nil
         requestedPDFPosition = nil
         requestedPage = nil
         chapterEstimates.removeAll()
@@ -237,6 +240,7 @@ final class ReaderListeningSession {
         player.approximateSeekJobID = pendingSeek?.jobID
         listeningBookID = book.id
         requestedVoice = conversionOptions.ttsPreferences?.primary
+        runningPreferences = conversionOptions.ttsPreferences
         requestedPDFPosition = (voiceChange?.sourceScalarOffset ?? pdfAnchor?.sourceScalarOffset)
             .map { (priority, $0) }
         voiceChangeInPreparation = voiceChange

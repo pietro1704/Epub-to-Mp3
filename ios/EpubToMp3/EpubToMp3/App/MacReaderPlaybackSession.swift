@@ -45,7 +45,17 @@ final class MacReaderPlaybackSession {
         self.makePlaybackControl = makePlaybackControl
     }
 
-    func observePlayback() { listening.observePlayback() }
+    func observePlayback() {
+        listening.observePlayback()
+        guard narrationFollower == nil else { return }
+        narrationFollower = NarrationSettingsFollower(settings: settings) { [weak self] in
+            guard let self, let owner, let bookID = listening.listeningBookID,
+                  player.location.readingBookID == bookID else { return }
+            await voicePickerRequest(bookID: bookID, owner: owner, isCurrent: { true }).applyChangedSettings()
+        }
+    }
+
+    private var narrationFollower: NarrationSettingsFollower?
 
     func voicePickerRequest(bookID: String, owner: AnyObject,
                             isCurrent: @escaping @MainActor () -> Bool) -> ReaderVoicePickerRequest {
