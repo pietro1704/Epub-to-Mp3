@@ -34,7 +34,6 @@ AuditReaderJustificationTests
 BackgroundAudioConfigurationTests
 BackgroundSynthesisPacingTests
 BookBackupExclusionTests
-FirstLaunchVoicesTests
 BookChapterProgressTests
 BookDetailWiringTests
 BookDownloadMaintenanceTests
@@ -83,6 +82,7 @@ ExtensionLocalizationTests
 FaberNativeInferenceTests
 FallbackChapterNameLocalizationTests
 FilenameCoverTests
+FirstLaunchVoicesTests
 FullPlayerContentsTests
 FullPlayerDismissInteractionTests
 FullPlayerFittingTests
