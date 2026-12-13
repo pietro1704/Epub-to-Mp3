@@ -24,7 +24,14 @@ sequence; historical campaign permissions are not execution authorization.
 4. Run focused checks, inspect the complete owned diff and obtain review against
    [coding standards](../CODING_STANDARDS.md). Documentation-only changes need
    content/link checks; host fixtures do not prove native runtime behavior.
-5. Commit/push the verified scope and create/update its PR. Apply the merge and
+5. Before every push run `scripts/prepush_fast.sh` (mandatory; about 2 minutes). It picks the
+   cheap guards from the paths changed against `origin/master`: XCTest class coverage and
+   class-list order, workflow YAML and CI scope, tests of the touched scripts, Rails
+   browser-runtime node tests, `flutter analyze` and a Rust fmt/check of the touched crates.
+   `--dry-run` lists them. A red gate is fixed before pushing, not left for CI. When a PR turns
+   DIRTY only because of the sorted class lists, `scripts/auto_rebase_list_conflicts.sh <pr>`
+   rebases it by sorted union (`--dry-run` first).
+6. Commit/push the verified scope and create/update its PR. Apply the merge and
    monitoring boundaries in execution policy, then report exact evidence and
    any pending acceptance without implying completion from a plan or percentage.
 
