@@ -48,7 +48,7 @@ enum ReaderModelSwitch {
     /// The book's language analysis, made once per book by Rust.
     static func analysis(of book: BookEntity, library: LibraryStore) async -> BookLanguageAnalysis? {
         if let cached = cachedAnalyses[book.id] { return cached }
-        guard let url = try? await library.openBookFileAsync(id: book.id) else { return nil }
+        guard let url = try? await library.openBookFileAsync(id: book.id, markingRead: false) else { return nil }
         guard let analysis = try? await Task.detached(priority: .userInitiated, operation: {
             try ConverterFFIAdapter.shared.bookLanguage(at: url)
         }).value else { return nil }
