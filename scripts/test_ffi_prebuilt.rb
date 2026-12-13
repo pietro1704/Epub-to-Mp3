@@ -369,4 +369,15 @@ class FfiPrebuiltTest < Minitest::Test
     assert_includes workflow, 'EPUB2MP3_FFI_PREBUILT: \'0\''
     assert_includes workflow, 'scripts/ffi_prebuilt.rb publish'
   end
+
+  # Each run holds up to three macOS runners; PR checks queued 15 minutes behind master pushes.
+  def test_workflow_never_queues_macos_runners_for_prs_and_supersedes_older_runs
+    require 'yaml'
+    workflow = YAML.load_file(File.join(File.expand_path('..', __dir__), '.github/workflows/ffi-prebuilt.yml'))
+    assert_equal true, workflow.fetch('concurrency').fetch('cancel-in-progress')
+    plan = workflow.fetch('jobs').fetch('plan').fetch('steps').find { |step| step['id'] == 'plan' }
+    assert_includes plan.fetch('run'), 'pull_request', 'the plan must switch the macOS targets off for pull requests'
+    refute_equal "${{ github.event_name != 'push' }}", plan.fetch('env').fetch('FORCE'),
+                 'a pull request must not force every target; only a manual dispatch does'
+  end
 end
