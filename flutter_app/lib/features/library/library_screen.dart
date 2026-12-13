@@ -322,8 +322,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 final history = await ref.read(
                   libraryConversionHistoryProvider.future,
                 );
-                if (wholeBookDownloadPlan(book.id, history) ==
-                    WholeBookDownloadPlan.download) {
+                if (wholeBookChapters(book.id, history) != null) {
                   ref.read(wholeBookDownloadRequestProvider.notifier).state =
                       book.id;
                   _openInReader(ref, book);
