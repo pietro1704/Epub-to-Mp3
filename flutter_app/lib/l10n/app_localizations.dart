@@ -670,6 +670,24 @@ abstract class AppLocalizations {
   /// **'Narrate parentheses'**
   String get narrateParentheses;
 
+  /// No description provided for @readerPunctuationNarrationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Punctuation narration (this book)'**
+  String get readerPunctuationNarrationTitle;
+
+  /// No description provided for @narrateDashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrate dashes'**
+  String get narrateDashes;
+
+  /// No description provided for @narrateColons.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrate colons'**
+  String get narrateColons;
+
   /// No description provided for @narrateParenthesesDescription.
   ///
   /// In en, this message translates to:

@@ -202,6 +202,22 @@ class BookVoiceNotifier extends StateNotifier<TtsSelection?> {
   }
 }
 
+/// The punctuation narration chosen for one book (null = the defaults).
+final bookPunctuationProvider = StateNotifierProvider.family<BookPunctuationNotifier, PunctuationNarration?, String>(
+  (ref, bookId) => BookPunctuationNotifier(BookPunctuation(ref.watch(sharedPrefsProvider)), bookId),
+);
+
+class BookPunctuationNotifier extends StateNotifier<PunctuationNarration?> {
+  BookPunctuationNotifier(this._store, this._bookId) : super(_store.forBook(_bookId));
+  final BookPunctuation _store;
+  final String _bookId;
+
+  Future<void> change(PunctuationNarration Function(PunctuationNarration) edit) async {
+    state = edit(state ?? const PunctuationNarration());
+    await _store.set(_bookId, state!);
+  }
+}
+
 final bookReadingOverridesProvider =
     StateNotifierProvider.family<BookReadingOverridesNotifier, ReadingOverrides, String>(
       (ref, bookId) => BookReadingOverridesNotifier(ref.watch(sharedPrefsProvider), bookId),
