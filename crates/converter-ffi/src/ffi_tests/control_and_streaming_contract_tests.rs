@@ -350,6 +350,85 @@ fn queued_streaming_applies_backpressure_to_a_slow_consumer_instead_of_failing()
     }
 }
 
+/// A listening job starts at the chapter the reader is in. "Previous chapter" must still be
+/// accepted and synthesized by that job instead of leaving the player waiting forever.
+#[test]
+fn streaming_job_serves_a_chapter_before_the_one_it_started_at() {
+    let text: String = (0..300)
+        .map(|index| format!("Sentence number {index} is spoken here. "))
+        .collect();
+    let book = fixture_chapters_with_text(3, &text);
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("previous-chapter");
+    let input = CString::new(book.path().to_str().unwrap()).unwrap();
+    let output = CString::new(directory.to_str().unwrap()).unwrap();
+    let job = CString::new("previous-chapter").unwrap();
+    let options = CString::new(r#"{"language":"pt-BR","tts_preferences":{"primary":{"engine":"system","model_id":null,"voice":null}}}"#).unwrap();
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    unsafe {
+        let session = converter_session_open(input.as_ptr());
+        assert!(!session.is_null());
+        assert!(converter_session_set_platform_tts_v1(
+            session,
+            Some(brief_test_speech),
+            (&calls as *const std::sync::atomic::AtomicUsize)
+                .cast_mut()
+                .cast()
+        ));
+        let control = converter_job_control_create();
+        assert!(converter_job_control_enable_audio_chunks(control));
+        converter_job_control_set_playback_window(control, 1, 1);
+        let session_address = session as usize;
+        let control_address = control as usize;
+        let mut accepted = None;
+        let mut served = false;
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(move || {
+                let result = converter_session_convert_streaming_job_options_json_v1(
+                    session_address as *const ConverterSession,
+                    output.as_ptr(),
+                    job.as_ptr(),
+                    options.as_ptr(),
+                    1,
+                    -1,
+                    None,
+                    None,
+                    None,
+                    ptr::null_mut(),
+                    control_address as *const ConverterJobControl,
+                );
+                converter_string_free(result);
+            });
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            while std::time::Instant::now() < deadline && !served {
+                let event = converter_job_control_take_audio_chunk_json(control);
+                if event.is_null() {
+                    if worker.is_finished() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    continue;
+                }
+                let value: serde_json::Value =
+                    serde_json::from_str(CStr::from_ptr(event).to_str().unwrap()).unwrap();
+                converter_string_free(event);
+                if accepted.is_none() {
+                    converter_job_control_set_playback_window(control, 0, 1);
+                    accepted = Some(converter_job_control_prioritize(control, 0));
+                }
+                served = value["chapterIndex"] == 0;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            converter_job_control_cancel(control);
+            worker.join().unwrap();
+        });
+        assert_eq!(accepted, Some(true), "the earlier chapter must be accepted");
+        assert!(served, "the earlier chapter must be synthesized");
+        converter_session_free(session);
+        converter_job_control_free(control);
+    }
+}
+
 #[test]
 fn a_fresh_job_control_preempts_nothing() {
     // The preemption itself (attach, take, prioritize while streaming) is covered in

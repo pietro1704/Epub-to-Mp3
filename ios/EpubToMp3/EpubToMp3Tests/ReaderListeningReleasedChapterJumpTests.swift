@@ -151,4 +151,30 @@ final class ReaderListeningReleasedChapterJumpTests: XCTestCase {
         XCTAssertEqual(harness.player.services.segments.activeIdentity?.chapterIndex, 2)
         XCTAssertTrue(harness.player.isPlaying)
     }
+
+    /// "Previous" twice (restart the chapter, then go back one) from the chapter the job started at: the client
+    /// asks the running job for the earlier chapter and plays it when the core delivers it.
+    func testPreviousTwiceFromTheFirstStreamedChapterPlaysThePreviousOne() async throws {
+        let harness = try Harness()
+        defer { harness.finish() }
+        let data = try audio()
+        harness.start(chapter: 1)
+        try await harness.waitUntil("the first job") { !harness.chunkSinks.isEmpty }
+        for segment in 0..<4 { await harness.deliver(sink: 0, chapter: 1, segment: segment, data: data) }
+        try await harness.waitUntil("queued audio") { harness.player.services.queue.player?.items().count == 4 }
+        harness.player.resume()
+        for _ in 0..<3 { XCTAssertTrue(harness.player.finishCurrentSegment()) }
+        try await harness.waitUntil("more than three seconds played") { harness.player.positionSeconds > 3 }
+
+        harness.player.previousChapter()
+        harness.player.previousChapter()
+
+        try await harness.waitUntil("the earlier chapter to be requested") { harness.positions.prioritized.contains(0) }
+        await harness.deliver(sink: 0, chapter: 0, segment: 0, data: data)
+        try await harness.waitUntil("chapter 0 audible") {
+            harness.player.currentChapterIndex == 0 && !harness.player.isSeeking
+                && harness.player.services.queue.player?.currentItem != nil
+        }
+        XCTAssertTrue(harness.player.isPlaying, "Play intent survives the jump")
+    }
 }
