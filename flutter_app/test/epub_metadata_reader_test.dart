@@ -45,6 +45,29 @@ void main() {
     expect(result.title, isNull);
   });
 
+  test('a PDF gets its first-page cover, like the iPhone shelf', () async {
+    final requested = <String>[];
+    final result = await readEpubMetadataFrom(
+      '/books/Alariomn.pdf',
+      (_) async => fail('PDF never goes to the EPUB reader'),
+      pdfCover: (path) async {
+        requested.add(path);
+        return 'iVBORw0KGgo=';
+      },
+    );
+    expect(requested, ['/books/Alariomn.pdf']);
+    expect(result.coverBase64, 'iVBORw0KGgo=');
+  });
+
+  test('a PDF whose first page cannot be drawn stays without a cover', () async {
+    final result = await readEpubMetadataFrom(
+      '/books/broken.pdf',
+      (_) async => null,
+      pdfCover: (_) async => throw StateError('no renderer'),
+    );
+    expect(result.coverBase64, isNull);
+  });
+
   test('reader failures and invalid output yield empty metadata', () async {
     for (final source in <LibraryMetadataSource>[
       (_) async => null,
