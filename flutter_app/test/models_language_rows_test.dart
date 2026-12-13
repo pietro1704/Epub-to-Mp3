@@ -12,4 +12,10 @@ void main() {
     ], 'pt');
     expect(rows.map((m) => m['id']), ['pt_BR-faber-medium']);
   });
+
+  test('a voice row says its quality like the iPhone list', () {
+    expect(modelQualityLabel({'quality': 'medium'}), 'medium');
+    expect(modelQualityLabel({'quality': ' '}), isNull);
+    expect(modelQualityLabel({}), isNull);
+  });
 }

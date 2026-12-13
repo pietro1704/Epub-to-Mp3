@@ -65,6 +65,9 @@ class TtsCatalog {
             if (entry['presentation'] case {'model_name': final String name}
                 when name.trim().isNotEmpty)
               'model_name': name,
+            if (entry['presentation'] case {'quality': final String quality}
+                when quality.trim().isNotEmpty)
+              'quality': quality,
             if (entry['licence'] case final Map licence)
               'licence': Map<String, dynamic>.unmodifiable(licence),
             if (entry['installation'] case final Map installation)
