@@ -81,9 +81,14 @@ final class BookBackupExclusionTests: XCTestCase {
         _ = controller.view
 
         for (key, excluded) in [("library.excludeFromBackup", true), ("library.includeInBackup", false)] {
-            let menu = try XCTUnwrap(controller.collectionView(NSCollectionView(),
-                                                              menuForItemsAt: [IndexPath(item: 0, section: 0)]))
-            let item = try XCTUnwrap(menu.items.first { $0.title == L10n.string(key) }, key)
+            // The grid reloads from the library on the next main run loop turn.
+            var found: NSMenuItem?
+            for _ in 0..<100 where found == nil {
+                found = controller.collectionView(NSCollectionView(), menuForItemsAt: [IndexPath(item: 0, section: 0)])?
+                    .items.first { $0.title == L10n.string(key) }
+                if found == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            }
+            let item = try XCTUnwrap(found, key)
             NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
             XCTAssertEqual(library.books.first?.excludedFromBackup == true, excluded)
             XCTAssertEqual(BookBackupExclusion.isExcluded(file), excluded)
