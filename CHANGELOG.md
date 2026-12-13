@@ -1,14 +1,37 @@
 # Changelog
 
+## [0.34.0] — 2026-12-13
+
+### Bug Fixes
+
+- Narrate quotes/parentheses switches in Models, like the 16e (#2529) ([0ed9ef8](https://github.com/pietro1704/Epub-to-Mp3/commit/0ed9ef8987e2471c5f37a977b63c44232fd01438))
+- Streaming job serves a chapter before the one it started at (#2532) ([9f792e9](https://github.com/pietro1704/Epub-to-Mp3/commit/9f792e90f6df46c858ef60efab06a56055bf5aac))
+- Removing a book also removes downloads of its earlier jobs (#2525) ([bd804fd](https://github.com/pietro1704/Epub-to-Mp3/commit/bd804fdc82718d2c0653c4d159c2411f214eb3b8))
+- Drop a removed book from the mini player (#2526) ([d08940e](https://github.com/pietro1704/Epub-to-Mp3/commit/d08940eb7521c29911fda28dd1df5dee8bf4c3a7))
+
+### Chores
+
+- Bump version to 0.34.0 ([1e539a5](https://github.com/pietro1704/Epub-to-Mp3/commit/1e539a53b2560ba2007a04d68ad005dc8ad6d4dc))
+
+### Features
+
+- Download a whole book, converting only what is missing (#2528) ([13a006f](https://github.com/pietro1704/Epub-to-Mp3/commit/13a006f2e88255f8e5983fd3e12e770949f63cd2))
+
+### Tests
+
+- Audited device tests for player transport and queue reorder/remove (#2533) ([a5eb1e9](https://github.com/pietro1704/Epub-to-Mp3/commit/a5eb1e99d69f17571a8def41c79ba2c524913b3a))
+- Contrast audit uses a catalog-free converter instead of the FFI (#2531) ([edafbbc](https://github.com/pietro1704/Epub-to-Mp3/commit/edafbbca0d7c614df288ab15981894496698f504))
+
 ## [0.33.1] — 2026-12-13
 
 ### Bug Fixes
 
+- Download whole book on a converted book downloads offline, like iOS (#2530) ([66e19a9](https://github.com/pietro1704/Epub-to-Mp3/commit/66e19a966b9f05d316093c59e653a207a4c1fbf5))
 - Keep offline chapter downloads out of the device backup (#2524) ([60c98bd](https://github.com/pietro1704/Epub-to-Mp3/commit/60c98bdf3d7951656347534481e4d2671d5ef37c))
 
 ### Chores
 
-- Bump version to 0.33.1 ([eb1f9d0](https://github.com/pietro1704/Epub-to-Mp3/commit/eb1f9d09ccd0eb01da028e98d5dac7d71538f2e9))
+- V0.33.1 (#2527) ([a55a379](https://github.com/pietro1704/Epub-to-Mp3/commit/a55a379f67f4a762dd50506ec181e5f04e84229b))
 
 ### Tests
 
