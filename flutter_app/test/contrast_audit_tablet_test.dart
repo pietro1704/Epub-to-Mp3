@@ -47,6 +47,9 @@ Future<List<ContrastFinding>> _audit(
           sharedPrefsProvider.overrideWithValue(prefs),
           // The audit renders the Models tab; it must not reach the native converter.
           embeddedConverterProvider.overrideWithValue(_CatalogFreeConverter()),
+          ttsModelRootProvider.overrideWith(
+            (ref) async => '/nonexistent-models',
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.forBrightness(brightness, highContrast: highContrast),
