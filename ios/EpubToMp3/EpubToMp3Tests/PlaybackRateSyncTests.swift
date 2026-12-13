@@ -78,4 +78,17 @@ final class PlaybackRateSyncTests: XCTestCase {
             XCTAssertEqual(player.rate, .x200)
         }
     }
+
+    func testChangingTheGeneralSpeedInSettingsReachesThePlayer() {
+        let defaults = makeDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let player = AudioPlayer(location: ReaderLocation(defaults: makeDefaults()))
+        let sync = PlaybackRateSync(settings: settings, player: player)
+        withExtendedLifetime(sync) {
+            settings.playbackRate = .x150
+            XCTAssertEqual(player.rate, .x150)
+            settings.playbackRate = .x200
+            XCTAssertEqual(player.rate, .x200)
+        }
+    }
 }
