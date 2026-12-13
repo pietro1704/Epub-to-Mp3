@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
@@ -12,14 +14,13 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('pdf_ocr_hits');
     addTearDown(() => dir.deleteSync(recursive: true));
     final pdf = '${dir.path}/scan.pdf';
-    File('$pdf.ocr.json').writeAsStringSync(
-      '{"pages": {"3": "A zebra met another Zebra."}}',
-    );
+    File('$pdf.ocr.json')
+        .writeAsStringSync('{"pages": {"3": "A zebra met another Zebra."}}');
     final hits = pdfOcrSearchHits(pdf, 'ZEBRA');
-    expect([for (final h in hits) (h.page, h.start, h.end)], [
-      (2, 2, 7),
-      (2, 20, 25),
-    ]);
+    expect(
+      [for (final h in hits) (h.page, h.start, h.end)],
+      [(2, 2, 7), (2, 20, 25)],
+    );
   });
 
   testWidgets('PDF search finds text that only OCR read', (tester) async {
@@ -34,22 +35,25 @@ void main() {
     final turned = <int>[];
 
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'b',
-          title: 'Scan',
-          filePath: pdf,
-          prefs: prefs,
-          loadDocument: () async {},
-          viewerBuilder: (context, path, page, changed) => const SizedBox(),
-          goToPage: (page) async => turned.add(page),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'b',
+            title: 'Scan',
+            filePath: pdf,
+            prefs: prefs,
+            loadDocument: () async {},
+            viewerBuilder: (context, path, page, changed) => const SizedBox(),
+            goToPage: (page) async => turned.add(page),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pdf-search-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-search')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('pdf-search-field')),

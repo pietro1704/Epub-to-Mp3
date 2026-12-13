@@ -1,10 +1,12 @@
 import 'support/fake_converter_core_json.dart';
+import 'support/reader_scope.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,19 +29,24 @@ void main() {
     void Function(int)? turn;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          onListeningPosition: reported.add,
-          viewerBuilder: (context, path, initialPage, onPageChanged) {
-            turn = onPageChanged;
-            return const SizedBox();
-          },
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListeningPosition: reported.add,
+            viewerBuilder: (context, path, initialPage, onPageChanged) {
+              turn = onPageChanged;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );

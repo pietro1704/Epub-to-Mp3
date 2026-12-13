@@ -97,7 +97,7 @@ void main() {
 
         expect(find.byType(PdfReaderScreen), findsOneWidget);
         expect(cache.reads, greaterThan(0));
-        expect(calls, ['pdfOcrPageWords', 'pdfOcrPageWordsSet']);
+        expect(calls.where((c) => c.startsWith('pdfOcr')), ['pdfOcrPageWords', 'pdfOcrPageWordsSet']);
         expect(pdfOcrSearchHits(path, 'gato').map((hit) => hit.start), [2, 0]);
         expect(pdfOcrCharacterRects(path, 1, 100, 100)[2].left, 10);
         expect(pdfOcrCharacterRects(path, 2, 100, 100).first.left, 10);

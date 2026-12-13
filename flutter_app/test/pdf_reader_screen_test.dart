@@ -1,4 +1,5 @@
 import 'support/fake_converter_core_json.dart';
+import 'support/reader_scope.dart';
 
 import 'dart:async';
 
@@ -38,22 +39,27 @@ void main() {
       ReaderListeningPosition? started;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: PdfReaderScreen(
-            bookId: 'book-a',
-            title: 'A PDF',
-            filePath: '/tmp/initial.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            loadNarration: () async => map,
-            onListenFrom: (position) async => started = position,
-            viewerBuilder: (context, path, initialPage, onPageChanged) =>
-                const SizedBox(),
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'book-a',
+              title: 'A PDF',
+              filePath: '/tmp/initial.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              loadNarration: () async => map,
+              onListenFrom: (position) async => started = position,
+              viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                  const SizedBox(),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+      await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
       await tester.pumpAndSettle();
 
       expect(started?.chapterIndex, 0);
@@ -74,17 +80,22 @@ void main() {
     addTearDown(narration.close);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          followNarration: narration.stream,
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              Text('page:$initialPage'),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            followNarration: narration.stream,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                Text('page:$initialPage'),
+          ),
         ),
       ),
     );
@@ -112,28 +123,33 @@ void main() {
       addTearDown(narration.close);
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: PdfReaderScreen(
-            bookId: 'book-a',
-            title: 'A PDF',
-            filePath: '/tmp/initial.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            loadNarration: () async => parsed ? map : null,
-            onListenFrom: (_) async {},
-            followNarration: narration.stream,
-            viewerBuilder: (context, path, initialPage, onPageChanged) =>
-                const Text('viewer'),
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'book-a',
+              title: 'A PDF',
+              filePath: '/tmp/initial.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              loadNarration: () async => parsed ? map : null,
+              onListenFrom: (_) async {},
+              followNarration: narration.stream,
+              viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                  const Text('viewer'),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('pdf-listen-button')), findsNothing);
+      expect(find.byKey(const ValueKey('reader-tool-listen')), findsNothing);
 
       parsed = true;
       narration.add(ReaderListeningPosition(0, p1.length + 5));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('pdf-listen-button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('reader-tool-listen')), findsOneWidget);
     },
   );
 
@@ -150,27 +166,32 @@ void main() {
     var calls = 0;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async {
-            calls++;
-            if (calls == 1) throw StateError('document busy');
-            return map;
-          },
-          onListenFrom: (_) async {},
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              const Text('viewer'),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async {
+              calls++;
+              if (calls == 1) throw StateError('document busy');
+              return map;
+            },
+            onListenFrom: (_) async {},
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const Text('viewer'),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('pdf-listen-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-tool-listen')), findsOneWidget);
   });
 
   testWidgets('the narrated sentence is highlighted on its page', (
@@ -190,18 +211,23 @@ void main() {
     addTearDown(highlight.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          followNarration: narration.stream,
-          highlight: highlight,
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            followNarration: narration.stream,
+            highlight: highlight,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
         ),
       ),
     );
@@ -236,29 +262,32 @@ void main() {
       final started = <ReaderListeningPosition>[];
       final resumed = <int>[];
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: PdfReaderScreen(
-            bookId: 'book-a',
-            title: 'A PDF',
-            filePath: '/tmp/initial.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            loadNarration: () async => map,
-            onListenFrom: (position) async => started.add(position),
-            pausedAudio: () async => (
-              position: ReaderListeningPosition(0, audioOffset),
-              time: '0:45',
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'book-a',
+              title: 'A PDF',
+              filePath: '/tmp/initial.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              loadNarration: () async => map,
+              onListenFrom: (position) async => started.add(position),
+              pausedAudio: () async => (
+                position: ReaderListeningPosition(0, audioOffset),
+                time: '0:45',
+              ),
+              resumeAudio: () async => resumed.add(1),
+              viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                  const SizedBox(),
             ),
-            resumeAudio: () async => resumed.add(1),
-            viewerBuilder: (context, path, initialPage, onPageChanged) =>
-                const SizedBox(),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+      await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
       await tester.pumpAndSettle();
       return (started, resumed);
     }
@@ -321,19 +350,24 @@ void main() {
     late void Function(int) turn;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          followNarration: narration.stream,
-          viewerBuilder: (context, path, initialPage, onPageChanged) {
-            turn = onPageChanged;
-            return Text('page:$initialPage');
-          },
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            followNarration: narration.stream,
+            viewerBuilder: (context, path, initialPage, onPageChanged) {
+              turn = onPageChanged;
+              return Text('page:$initialPage');
+            },
+          ),
         ),
       ),
     );
@@ -375,15 +409,20 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: PdfReaderScreen(
-            bookId: 'book-a',
-            title: 'A PDF',
-            filePath: '/tmp/initial.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            viewerBuilder: (context, path, initialPage, onPageChanged) =>
-                Text('viewer:$path:$initialPage'),
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'book-a',
+              title: 'A PDF',
+              filePath: '/tmp/initial.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                  Text('viewer:$path:$initialPage'),
+            ),
           ),
         ),
       );
@@ -401,15 +440,18 @@ void main() {
       addTearDown(() => pdfOcrProgress.value = null);
 
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: PdfReaderScreen(
-            bookId: 'wait',
-            title: 'Waiting PDF',
-            filePath: '/tmp/wait.pdf',
-            prefs: prefs,
-            loadDocument: () => gate.future,
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'wait',
+              title: 'Waiting PDF',
+              filePath: '/tmp/wait.pdf',
+              prefs: prefs,
+              loadDocument: () => gate.future,
+            ),
           ),
         ),
       );
@@ -428,13 +470,18 @@ void main() {
       final loading = find.byKey(const Key('pdf-reader-loading'));
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: PdfReaderScreen(
-            bookId: 'broken',
-            title: 'Broken PDF',
-            filePath: '/tmp/broken.pdf',
-            prefs: prefs,
-            loadDocument: () async => throw StateError('cannot open PDF'),
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'broken',
+              title: 'Broken PDF',
+              filePath: '/tmp/broken.pdf',
+              prefs: prefs,
+              loadDocument: () async => throw StateError('cannot open PDF'),
+            ),
           ),
         ),
       );

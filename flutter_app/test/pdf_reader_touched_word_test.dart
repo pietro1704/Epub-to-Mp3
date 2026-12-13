@@ -3,6 +3,8 @@
 
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -44,20 +46,23 @@ void main() {
       skippedPages: skippedPages,
     );
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'book-a',
-          title: 'A PDF',
-          filePath: '/tmp/initial.pdf',
-          prefs: prefs,
-          loadDocument: () async {},
-          loadNarration: () async => map,
-          onListenFrom: (position) async => started = position,
-          textTouches: touches.stream,
-          viewerBuilder: (context, path, initialPage, onPageChanged) =>
-              const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'book-a',
+            title: 'A PDF',
+            filePath: '/tmp/initial.pdf',
+            prefs: prefs,
+            loadDocument: () async {},
+            loadNarration: () async => map,
+            onListenFrom: (position) async => started = position,
+            textTouches: touches.stream,
+            viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                const SizedBox(),
+          ),
         ),
       ),
     );
@@ -150,7 +155,7 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
     expect(started?.chapterIndex, 0);
     expect(find.text(notice), findsNothing);
@@ -162,7 +167,7 @@ void main() {
   ) async {
     await pump(tester, firstPage: 'Texto alheio que a narracao nao conhece.');
 
-    await tester.tap(find.byKey(const ValueKey('pdf-listen-button')));
+    await tester.tap(find.byKey(const ValueKey('reader-tool-listen')));
     await tester.pumpAndSettle();
 
     expect(started, isNull);

@@ -110,6 +110,13 @@ extension _PdfReaderSearch on _PdfReaderScreenState {
   }
 
   Future<void> _showContents() async {
+    // Without an outline or sections the contents are the pages, as on the iPhone.
+    final rows = _contents.isNotEmpty
+        ? _contents
+        : [
+            for (var page = 1; page <= (_total ?? 1); page++)
+              PdfContentsRow(title: 'Page $page', level: 0, page: page),
+          ];
     final page = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
@@ -118,7 +125,7 @@ extension _PdfReaderSearch on _PdfReaderScreenState {
         child: ListView(
           shrinkWrap: true,
           children: [
-            for (final row in _contents)
+            for (final row in rows)
               ListTile(
                 key: ValueKey('pdf-contents-${row.page}'),
                 contentPadding: EdgeInsets.only(left: 16.0 + 16 * row.level),

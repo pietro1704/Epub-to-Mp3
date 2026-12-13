@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'support/reader_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_app/features/playback/measured_speech_alignment.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_app/models/job_snapshot.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/reader/pdf_reading_audio_map.dart';
+import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,24 +54,29 @@ void main() {
       final originalItem = player.currentAudioUri;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: PdfReaderScreen(
-            bookId: 'pdf',
-            title: 'Narration',
-            filePath: '/tmp/book.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            loadNarration: () async => map,
-            followNarration: pdfFollowPositions(
-              player,
-              'pdf',
-              () async => book,
-              readAlignment: (uri) =>
-                  (uri == originalItem ? alignment : newerItem).future,
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: 'pdf',
+              title: 'Narration',
+              filePath: '/tmp/book.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              loadNarration: () async => map,
+              followNarration: pdfFollowPositions(
+                player,
+                'pdf',
+                () async => book,
+                readAlignment: (uri) =>
+                    (uri == originalItem ? alignment : newerItem).future,
+              ),
+              highlight: highlight,
+              viewerBuilder: (context, path, initialPage, onPageChanged) =>
+                  const SizedBox(),
             ),
-            highlight: highlight,
-            viewerBuilder: (context, path, initialPage, onPageChanged) =>
-                const SizedBox(),
           ),
         ),
       );

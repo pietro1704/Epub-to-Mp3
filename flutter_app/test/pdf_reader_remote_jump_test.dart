@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/reader_scope.dart';
+
 import 'support/fake_audio_player_service.dart';
 import 'support/fake_converter_core_json.dart';
 
@@ -54,28 +56,31 @@ void main() {
 
       final visits = <int>[];
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: PdfReaderScreen(
-            bookId: bookId,
-            title: 'A synthetic PDF',
-            filePath: '/tmp/remote-jump.pdf',
-            prefs: prefs,
-            loadDocument: () async {},
-            loadNarration: () async => narration,
-            followNarration: pdfFollowPositions(
-              player,
-              bookId,
-              () async => book,
+        readerScope(
+          prefs,
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PdfReaderScreen(
+              bookId: bookId,
+              title: 'A synthetic PDF',
+              filePath: '/tmp/remote-jump.pdf',
+              prefs: prefs,
+              loadDocument: () async {},
+              loadNarration: () async => narration,
+              followNarration: pdfFollowPositions(
+                player,
+                bookId,
+                () async => book,
+              ),
+              narrationPairRequest: () =>
+                  providers.read(readerPairRequestProvider),
+              viewerBuilder: (context, path, page, onPageChanged) => TextButton(
+                onPressed: () => onPageChanged(2),
+                child: Text('Viewer page $page'),
+              ),
+              goToPage: (page) async => visits.add(page),
             ),
-            narrationPairRequest: () =>
-                providers.read(readerPairRequestProvider),
-            viewerBuilder: (context, path, page, onPageChanged) => TextButton(
-              onPressed: () => onPageChanged(2),
-              child: Text('Viewer page $page'),
-            ),
-            goToPage: (page) async => visits.add(page),
           ),
         ),
       );

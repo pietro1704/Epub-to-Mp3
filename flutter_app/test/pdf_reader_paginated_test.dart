@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/reader_scope.dart';
+
 class _Page extends Fake implements PdfPage {
   @override
   double get width => 600;
@@ -30,25 +32,29 @@ void main() {
     SharedPreferences.setMockInitialValues({'reader.pdf.page.b': 2});
     final prefs = await SharedPreferences.getInstance();
     await t.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PdfReaderScreen(
-          bookId: 'b',
-          title: 'A PDF',
-          filePath: '/tmp/x.pdf',
-          prefs: prefs,
-          layout: layout,
-          pageCount: 3,
-          loadDocument: () async {},
-          goToPage: (p) async => went?.add(p),
-          viewerBuilder: (c, p, i, o) => const SizedBox(),
+      readerScope(
+        prefs,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PdfReaderScreen(
+            bookId: 'b',
+            title: 'A PDF',
+            filePath: '/tmp/x.pdf',
+            prefs: prefs,
+            layout: layout,
+            pageCount: 3,
+            loadDocument: () async {},
+            goToPage: (p) async => went?.add(p),
+            viewerBuilder: (c, p, i, o) => const SizedBox(),
+          ),
         ),
       ),
     );
     await t.pumpAndSettle();
-    return (t.state(find.byType(PdfReaderScreen)) as PdfViewerParamsSource)
-        .viewerParams;
+    return (t.state(
+      find.byType(PdfReaderScreen),
+    ) as PdfViewerParamsSource).viewerParams;
   }
 
   final pages = [_Page(), _Page(), _Page()];
@@ -76,12 +82,16 @@ void main() {
     final went = <int>[];
     final params = await open(t, layout: ReaderLayout.paginated, went: went);
     params.onInteractionEnd!(
-      ScaleEndDetails(velocity: const Velocity(pixelsPerSecond: Offset(-900, 20))),
+      ScaleEndDetails(
+        velocity: const Velocity(pixelsPerSecond: Offset(-900, 20)),
+      ),
     );
     await t.pumpAndSettle();
     expect(went, [3]);
     params.onInteractionEnd!(
-      ScaleEndDetails(velocity: const Velocity(pixelsPerSecond: Offset(900, 0))),
+      ScaleEndDetails(
+        velocity: const Velocity(pixelsPerSecond: Offset(900, 0)),
+      ),
     );
     await t.pumpAndSettle();
     expect(went, [3, 2]);
@@ -94,23 +104,23 @@ void main() {
     expect(params.normalizeMatrix, isNull);
   });
 
-  testWidgets(
-    'a phone in landscape scrolls, as on the iPhone',
-    (t) async {
-      final params = await open(t, layout: ReaderLayout.paginated, size: landscape);
-      expect(params.layoutPages, isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('a phone in landscape scrolls, as on the iPhone', (t) async {
+    final params = await open(
+      t,
+      layout: ReaderLayout.paginated,
+      size: landscape,
+    );
+    expect(params.layoutPages, isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets(
-    'a desktop window pages in landscape, as on the Mac',
-    (t) async {
-      final params = await open(t, layout: ReaderLayout.paginated, size: landscape);
-      expect(params.layoutPages, isNotNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.linux),
-  );
+  testWidgets('a desktop window pages in landscape, as on the Mac', (t) async {
+    final params = await open(
+      t,
+      layout: ReaderLayout.paginated,
+      size: landscape,
+    );
+    expect(params.layoutPages, isNotNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('switching the layout keeps the page being read', (t) async {
     final went = <int>[];
