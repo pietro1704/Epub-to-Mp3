@@ -32,6 +32,10 @@ struct QueueState {
     pending_priority: Option<usize>,
     remaining: VecDeque<usize>,
     selected: Vec<usize>,
+    /// Readable chapters outside the job selection. Generated only once the listener asks for one.
+    deferred: Vec<usize>,
+    /// How many deferred chapters were asked for; they join the job's progress total.
+    activated: usize,
     paused: bool,
     recovery_job: Option<String>,
     playback_window: Option<(usize, usize)>,
@@ -51,7 +55,31 @@ pub struct ConversionControl {
     ready: Arc<Condvar>,
 }
 
+impl QueueState {
+    /// Moves a deferred chapter into the selection and queues it. False when it is not deferred.
+    fn activate_deferred(&mut self, chapter: usize) -> bool {
+        let Some(position) = self.deferred.iter().position(|index| *index == chapter) else {
+            return false;
+        };
+        self.deferred.remove(position);
+        self.selected.push(chapter);
+        self.activated += 1;
+        if !self.remaining.contains(&chapter) {
+            self.remaining.push_back(chapter);
+        }
+        true
+    }
+}
+
 impl ConversionControl {
+    /// Chapters outside the original selection that the listener has since asked for.
+    pub fn activated_chapters(&self) -> usize {
+        self.queue
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .activated
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

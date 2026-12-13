@@ -28,6 +28,11 @@ impl RenderProgress {
         }
     }
 
+    /// Registers a chapter requested after the job started, so it counts toward progress.
+    pub fn add_chapter(&mut self, chapter: usize, chars: usize) {
+        self.weights.entry(chapter).or_insert(chars);
+    }
+
     pub fn segment(&mut self, chapter: usize, chars: usize, wall: f64, cached: bool) {
         let Some(weight) = self.weights.get(&chapter) else {
             return;

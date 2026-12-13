@@ -6,6 +6,7 @@ impl ConversionControl {
     /// number of chapters ahead. Unselected work remains pending for navigation.
     pub fn set_playback_window(&self, current_chapter: usize, chapters_ahead: usize) {
         let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
+        let mut moved = false;
         if let Some(plan) = &mut queue.listening {
             if plan.position.chapter_index != current_chapter {
                 let previous = plan.generation;
@@ -15,12 +16,15 @@ impl ConversionControl {
                     text_offset: 0,
                     anchor: None,
                 });
-                if plan.generation != previous
-                    && queue.selected.contains(&current_chapter)
-                    && !queue.remaining.contains(&current_chapter)
-                {
-                    queue.remaining.push_front(current_chapter);
-                }
+                moved = plan.generation != previous;
+            }
+        }
+        if moved {
+            queue.activate_deferred(current_chapter);
+            if queue.selected.contains(&current_chapter)
+                && !queue.remaining.contains(&current_chapter)
+            {
+                queue.remaining.push_front(current_chapter);
             }
         }
         queue.playback_window = Some((current_chapter, chapters_ahead));

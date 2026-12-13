@@ -60,6 +60,9 @@ impl ConversionControl {
             .lock()
             .map_err(|_| "Conversion control lock poisoned")?;
         let chapter = position.chapter_index;
+        if queue.attached {
+            queue.activate_deferred(chapter);
+        }
         if queue.attached && !queue.selected.contains(&chapter) {
             return Err("Listening chapter is outside this job selection".into());
         }
