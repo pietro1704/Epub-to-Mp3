@@ -139,6 +139,21 @@ class ReleaseDesktopWorkflowTest < Minitest::Test
     refute_includes publish_steps[publish].fetch("run"), "release-assets/*.apk"
   end
 
+  def test_a_release_is_public_only_after_its_assets_are_uploaded_and_counted
+    run = @jobs.fetch("publish").fetch("steps").map { |step| step.fetch("run", "") }.find { |r| r.include?("gh release upload") }
+    assert_includes run, "gh release create \"$VERSION_TAG\" --draft"
+    assert_operator run.index("gh release upload"), :<, run.index("--draft=false")
+    assert_operator run.index("--json assets"), :<, run.index("--draft=false")
+    assert_includes run, "Refusing to publish"
+  end
+
+  def test_android_build_retries_transient_dependency_failures
+    build = @jobs.fetch("android").fetch("steps").find { |step| step["name"] == "Build APK (release)" }
+    assert_includes build.fetch("run"), "for attempt in 1 2 3"
+    props = File.read(File.join(ROOT, "flutter_app/android/gradle.properties"))
+    assert_match(/org\.gradle\.internal\.repository\.max\.retries=\d+/, props)
+  end
+
   def test_release_source_accepts_exact_historical_commit_and_rejects_off_history_objects
     script = File.join(ROOT, "scripts/checkout_validated_release_source.sh")
     Dir.mktmpdir("release-source-history-") do |directory|

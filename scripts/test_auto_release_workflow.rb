@@ -59,6 +59,15 @@ class AutoReleaseWorkflowTest < Minitest::Test
     refute_match(/actions\/upload-artifact/, @text, "artifacts are built by release-desktop, not here")
   end
 
+  # v0.34.0 shipped with no assets after one package job failed.
+  def test_a_new_release_is_a_hidden_draft_until_release_desktop_uploads_assets
+    run = step("Create release tag and GitHub release").fetch("run")
+    assert_includes run, "--draft"
+    assert_includes run, "--verify-tag"
+    refute_includes run, "--latest"
+    assert_operator run.index("git/refs"), :<, run.index("gh release create")
+  end
+
   def test_missing_official_android_signing_reference_blocks_release_creation
     gate = step("Require the official Android signing reference")
     assert_equal "steps.bump.outputs.skip == 'false'", gate.fetch("if")
