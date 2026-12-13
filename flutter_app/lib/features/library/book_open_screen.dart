@@ -12,6 +12,7 @@
 
 import 'storage/chapter_layout_switch.dart';
 import 'cover_decoder.dart';
+import 'whole_book_download.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -90,6 +91,8 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
         BookPlaybackSession,
         BookLocalPlaybackExecution,
         WidgetsBindingObserver {
+  Future<void>? _initialLoad;
+
   @override
   void initState() {
     super.initState();
@@ -125,9 +128,19 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
           ref.read(currentlyReadingBookIdProvider.notifier).launchValue ==
               widget.bookId &&
           AutoStartOnOpen.takeColdOpen();
-      final loaded = _load();
+      final loaded = _initialLoad = _load();
       if (coldOpen) unawaited(loaded.then((_) => _autoResumeOnOpen()));
     }
+    // Library "Download whole book" on a converted book: keep every chapter offline from here.
+    ref.listenManual<String?>(wholeBookDownloadRequestProvider, (_, bookId) {
+      if (bookId != widget.bookId) return;
+      ref.read(wholeBookDownloadRequestProvider.notifier).state = null;
+      unawaited(
+        (_initialLoad ?? Future<void>.value()).then((_) {
+          if (mounted) return _downloadAllAudio();
+        }),
+      );
+    }, fireImmediately: true);
   }
 
   @override
@@ -136,7 +149,7 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     if (oldWidget.bookId != widget.bookId) {
       _platformVoiceSession.end();
       _cancelConversion(nextBookId: widget.bookId);
-      _load();
+      _initialLoad = _load();
     }
   }
 

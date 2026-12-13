@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'public_book_catalog.dart';
 import 'public_book_discovery_sheet.dart';
 import 'public_book_download.dart';
+import 'whole_book_download.dart';
 import 'public_book_import.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/app_settings.dart' show ReadingPositionSettings;
@@ -316,8 +317,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ListTile(
               leading: const Icon(Icons.download_for_offline_outlined),
               title: Text(t.libraryDownloadWholeBook),
-              onTap: () {
+              onTap: () async {
                 Navigator.of(context).pop();
+                final history = await ref.read(
+                  libraryConversionHistoryProvider.future,
+                );
+                if (wholeBookDownloadPlan(book.id, history) ==
+                    WholeBookDownloadPlan.download) {
+                  ref.read(wholeBookDownloadRequestProvider.notifier).state =
+                      book.id;
+                  _openInReader(ref, book);
+                  return;
+                }
                 ref.read(manualDownloadRequestProvider.notifier).state =
                     book.filePath;
                 ref.read(appDestinationProvider.notifier).state =
