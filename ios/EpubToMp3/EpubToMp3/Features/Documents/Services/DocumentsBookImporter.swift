@@ -32,17 +32,17 @@ enum DocumentsBookImporter {
     ) async -> [SharedContainerImporter.ImportOutcome] {
         let resources = LibraryStore.ImportResources(fileManager: fileManager, defaults: defaults)
         let pending: [PendingFile] = (try? await LibraryImportExecutor.perform {
-            let processed = resources.defaults?.dictionary(forKey: processedKey) as? [String: Double] ?? [:]
+            let processed = processedStamps(resources.defaults)
             return SharedContainerImporter.pendingFiles(in: directory, fileManager: resources.fileManager)
                 .map { PendingFile(url: $0, stamp: modificationStamp(for: $0)) }
-                .filter { processed[$0.url.path] != $0.stamp }
+                .filter { processed[$0.url.lastPathComponent] != $0.stamp }
         }) ?? []
         let results = await library.importBooks(from: pending.map(\.url))
-        let stamps = Dictionary(uniqueKeysWithValues: pending.map { ($0.url.path, $0.stamp) })
+        let stamps = Dictionary(uniqueKeysWithValues: pending.map { ($0.url.lastPathComponent, $0.stamp) })
         let successful = results.filter { $0.book != nil }.map(\.url)
         _ = try? await LibraryImportExecutor.perform {
-            var processed = resources.defaults?.dictionary(forKey: processedKey) as? [String: Double] ?? [:]
-            for url in successful { processed[url.path] = stamps[url.path] }
+            var processed = processedStamps(resources.defaults)
+            for url in successful { processed[url.lastPathComponent] = stamps[url.lastPathComponent] }
             resources.defaults?.set(processed, forKey: processedKey)
         }
         return results.map { .init(url: $0.url, importedBookID: $0.book?.id, error: $0.error) }
@@ -78,22 +78,28 @@ enum DocumentsBookImporter {
         fileManager: FileManager = .default,
         defaults: UserDefaults = .standard
     ) -> [SharedContainerImporter.ImportOutcome] {
-        var processed = defaults.dictionary(forKey: processedKey) as? [String: Double] ?? [:]
+        var processed = processedStamps(defaults)
         var outcomes: [SharedContainerImporter.ImportOutcome] = []
 
         for url in SharedContainerImporter.pendingFiles(in: directory, fileManager: fileManager) {
             let stamp = modificationStamp(for: url)
-            guard processed[url.path] != stamp else { continue }
+            guard processed[url.lastPathComponent] != stamp else { continue }
             do {
                 let book = try library.importBook(from: url)
                 outcomes.append(.init(url: url, importedBookID: book.id, error: nil))
-                processed[url.path] = stamp
+                processed[url.lastPathComponent] = stamp
             } catch {
                 outcomes.append(.init(url: url, importedBookID: nil, error: error.localizedDescription))
             }
         }
         defaults.set(processed, forKey: processedKey)
         return outcomes
+    }
+
+    /// Keyed by file name: iOS changes the container path on every install. Keys saved as full paths still count.
+    private nonisolated static func processedStamps(_ defaults: UserDefaults?) -> [String: Double] {
+        let saved = defaults?.dictionary(forKey: processedKey) as? [String: Double] ?? [:]
+        return Dictionary(saved.map { (($0.key as NSString).lastPathComponent, $0.value) }, uniquingKeysWith: max)
     }
 
     private static func modificationStamp(for url: URL) -> Double {
