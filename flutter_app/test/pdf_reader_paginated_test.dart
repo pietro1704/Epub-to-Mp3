@@ -113,6 +113,20 @@ void main() {
     expect(params.layoutPages, isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  // Pietro (2026-12-13): on the tablet, swiping did not turn the page. A tablet is wide
+  // enough to show a whole page in landscape, so it pages like a desktop window.
+  testWidgets('a tablet in landscape pages, so a swipe turns the page', (
+    t,
+  ) async {
+    final params = await open(
+      t,
+      layout: ReaderLayout.paginated,
+      size: const Size(1280, 800),
+    );
+    expect(params.layoutPages, isNotNull);
+    expect(params.onInteractionEnd, isNotNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('a desktop window pages in landscape, as on the Mac', (t) async {
     final params = await open(
       t,

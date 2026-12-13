@@ -316,7 +316,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
         setState(() => _searching = true);
       case ReaderTool.footnotes:
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.readerFootnotesEmpty)),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.readerFootnotesEmpty),
+          ),
         );
       case ReaderTool.listen:
         unawaited(_listenFromPage());
@@ -356,12 +358,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   }
 
   /// One page at a time. A phone in landscape scrolls at page width instead, as the
-  /// iPhone does; desktop windows are landscape and page, as the Mac does.
+  /// iPhone does; a tablet and desktop windows are wide enough and page, as the Mac does.
   bool get _paged {
     if (widget.layout != ReaderLayout.paginated) return false;
     final phone =
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        MediaQuery.sizeOf(context).shortestSide < 600;
     return !phone || MediaQuery.orientationOf(context) == Orientation.portrait;
   }
 
