@@ -61,6 +61,7 @@ struct BookBackupExclusion {
     static func heavyDirectories() -> [URL] {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return [LocalAudioArtifactStore.defaultRoot(),
+                RustConversionOutputStore.defaultRoot,
                 LocalSpeechModelReadiness.ttsModelsRoot(),
                 support.appendingPathComponent("EpubToMp3/PreparedReaderChapters-v1", isDirectory: true)]
             .compactMap { $0 }
