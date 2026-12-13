@@ -66,6 +66,23 @@ extension RustConversionCoordinator {
         return (try listeningChapterMap(bookURL: bookURL, session: session), session)
     }
 
+    /// The map for a conversion made without the reader, or nil unless that structure is the
+    /// same chapter list listening uses (same source documents and text, in the same order).
+    nonisolated static func converterChapterMap(bookURL: URL) -> ReaderConversionChapterMap? {
+        struct Structure: Decodable, Equatable {
+            struct Chapter: Decodable, Equatable { let sourcePath: String; let textChars: Int? }
+            let chapters: [Chapter]
+        }
+        func structure(_ session: ConverterBookSession) -> Structure? {
+            (try? session.structureJSON()).flatMap { try? JSONDecoder().decode(Structure.self, from: $0) }
+        }
+        guard bookURL.pathExtension.lowercased() == "epub",
+              let converter = try? ConverterFFIAdapter.shared.openSession(at: bookURL, chapterPerFile: false),
+              let listening = try? ConverterFFIAdapter.shared.openSession(at: bookURL, chapterPerFile: true),
+              let converted = structure(converter), converted == structure(listening) else { return nil }
+        return try? listeningChapterMap(bookURL: bookURL, session: listening)
+    }
+
     /// The map listening uses between the reader's chapters and the Rust conversion chapters.
     nonisolated static func listeningChapterMap(bookURL: URL) throws -> ReaderConversionChapterMap {
         try listeningChapterMap(bookURL: bookURL,
