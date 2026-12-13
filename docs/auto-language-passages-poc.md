@@ -1,0 +1,21 @@
+# POC: automatic language of passages (2026-12-12)
+
+Question: can any passage, in any language pair, be read with the voice of its own language?
+
+Finding: the pipeline already does it per sentence. `language::passages` runs `whatlang` on each
+sentence (minimum 24 letters in Latin script, 4 in others, reliable results only) and the worker
+splits segments at every language change (`worker/language_routing.rs`). Measured with
+`crates/converter-core/tests/poc_auto_language_passages.rs` (synthetic text, `-- --nocapture`):
+
+- 11 of 14 expectations hold across pt/en/es/de/fr pairs: whole foreign sentences switch, short
+  phrases ("Good morning") and names ("Nova York", "San Francisco") do not switch falsely.
+- Gap 1: a quotation inside one sentence ("Ele disse que "the quick brown fox ..." era ...") is
+  not split out; the unit is the sentence.
+- Gap 2: a short sentence after a foreign one in the same paragraph is judged by the whole
+  paragraph and inherits the foreign language ("Then he left." read as German).
+- Cost: 5,000 words (800 passages) take 2.6 s in an unoptimized test build, single thread.
+  Release timing was not measured.
+
+Not done (needs Pietro's decision before any product change): split quoted and parenthetical
+spans as their own passages, and stop the paragraph fallback from overriding a short sentence
+whose neighbours disagree. Both would be flag-gated in `language::passages`.
