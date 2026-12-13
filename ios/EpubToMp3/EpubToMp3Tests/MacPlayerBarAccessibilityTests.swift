@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import XCTest
 @testable import EpubToMp3
 
@@ -207,6 +208,53 @@ final class MacFullPlayerParityTests: XCTestCase {
         XCTAssertEqual(elapsed.stringValue, "0:10")
         XCTAssertEqual(remaining.stringValue, "−0:10")
         XCTAssertEqual(slider.doubleValue / slider.maxValue, 0.5, accuracy: 0.001, "The slider stays proportional")
+    }
+
+    func testMacFullPlayerSleepTimerMenuStartsAndStopsTheTimer() throws {
+        let suite = "MacFullPlayerSleep.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.setSleepTimer(seconds: 0); player.stop() }
+        let controller = MacFullPlayerViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            presentation: PlayerPresentation(defaults: defaults), onStartPlayback: {})
+        func popUp(in view: NSView) -> NSPopUpButton? {
+            if let popUp = view as? NSPopUpButton,
+               popUp.accessibilityIdentifier() == "fullPlayer.sleepTimer" { return popUp }
+            return view.subviews.lazy.compactMap(popUp(in:)).first
+        }
+        let menu = try XCTUnwrap(popUp(in: controller.view)?.menu)
+
+        menu.performActionForItem(at: menu.indexOfItem(withTag: 15))
+        XCTAssertEqual(player.sleepTimerRemaining, 15 * 60, accuracy: 5)
+
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: L10n.string("player.sleepTimerOption.off")))
+        XCTAssertEqual(player.sleepTimerRemaining, 0)
+    }
+
+    func testMacPlayerBarPreviousAndNextAskThePlayerToChangeChapter() throws {
+        let suite = "MacPlayerBarChapters.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
+        let bar = MacPlayerBarViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            onStartPlayback: {}, onShowFullPlayer: {})
+        var jumps = 0
+        let observation = player.narrationJumps.sink { jumps += 1 }
+        defer { observation.cancel() }
+        func buttons(_ view: NSView) -> [NSButton] {
+            (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons)
+        }
+
+        for label in ["player.previousChapter", "player.nextChapter"] {
+            let button = try XCTUnwrap(buttons(bar.view).first { $0.accessibilityLabel() == L10n.string(label) })
+            NSApp.sendAction(try XCTUnwrap(button.action), to: button.target, from: button)
+        }
+
+        XCTAssertEqual(jumps, 2)
     }
 
     func testMacFullPlayerOffersTheiPhoneControls() throws {
