@@ -301,6 +301,35 @@ final class MacReaderPageNumbersTests: XCTestCase {
         }
     }
 
+    func testASidewaysSwipeDragsThePageAndReleasesItEitherWay() async throws {
+        try await withReader(turnStyle: .flip, reducesMotion: false) { textView, indicator in
+            let root = try XCTUnwrap(textView.window?.contentView)
+            let scroll = try XCTUnwrap(textView.enclosingScrollView as? MacReaderScrollView)
+            let swipe = try XCTUnwrap(scroll.onSwipe)
+            let width = scroll.bounds.width
+            @MainActor func curl() -> MacPageCurlView? {
+                self.descendant(of: root, identifier: "reader.pageCurl") as? MacPageCurlView
+            }
+            let first = try XCTUnwrap(indicator()).stringValue
+
+            XCTAssertFalse(swipe(0, -20, .began, []), "vertical gestures keep scrolling")
+            XCTAssertTrue(swipe(-width * 0.2, 0, .began, []))
+            XCTAssertEqual(try XCTUnwrap(curl()).progress, 0.2, accuracy: 0.02, "the sheet follows the fingers")
+            XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "nothing turns while dragging")
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            try await Task.sleep(nanoseconds: 700_000_000)
+            XCTAssertNil(curl())
+            XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "a short drag falls back")
+
+            XCTAssertTrue(swipe(-width * 0.5, 0, .began, []))
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            XCTAssertTrue(swipe(-30, 0, [], .began), "momentum does not scroll the new page")
+            try await Task.sleep(nanoseconds: 700_000_000)
+            XCTAssertNil(curl())
+            XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first)
+        }
+    }
+
     /// The sheet must fold along the vertical spine from the right edge, in both directions.
     func testCurlPeelsFromTheRightEdgeAndFollowsProgress() throws {
         func solid(_ red: CGFloat, _ blue: CGFloat) throws -> CGImage {
