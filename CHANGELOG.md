@@ -1,6 +1,47 @@
 # Changelog
 
-## [0.32.0] — 2026-12-11
+## [0.33.0] — 2026-12-13
+
+### Bug Fixes
+
+- Apply a general speed changed in Settings to the player at once (#2514) ([8ec0cab](https://github.com/pietro1704/Epub-to-Mp3/commit/8ec0cab1ee5c7d6279a481a09e3f939487c1d3cf))
+- Never bundle a stale eSpeak NG host cache (#2512) ([1f5d377](https://github.com/pietro1704/Epub-to-Mp3/commit/1f5d377dc1984184965053046cf282209150bbd5))
+- The chosen playback speed outlives a source load (#2504) ([a6972dc](https://github.com/pietro1704/Epub-to-Mp3/commit/a6972dcf684ff1adeb95e9724de6b36ef3523007))
+
+### Chores
+
+- Bump version to 0.33.0 ([4ce24d9](https://github.com/pietro1704/Epub-to-Mp3/commit/4ce24d915382751323e08b0bd786937e536a11e3))
+
+### Features
+
+- Narrate quotation marks and parentheses settings, on by default (#2516) ([38927f0](https://github.com/pietro1704/Epub-to-Mp3/commit/38927f02b28c6b37c52b0510e624f417e991f56b))
+- Per-book backup exclusion; never back up generated audio or models (#2517) ([e1a1736](https://github.com/pietro1704/Epub-to-Mp3/commit/e1a1736ae86525bc399d45699381adfe4faef703))
+- Offer the voice models when a book without an installed voice is opened (#2513) ([2ac48d3](https://github.com/pietro1704/Epub-to-Mp3/commit/2ac48d34b191c41afb9d63d7ea48fe3c5a98c0e1))
+- Install the device-language Piper voices on first launch and credit them (#2510) ([bd90fbb](https://github.com/pietro1704/Epub-to-Mp3/commit/bd90fbb112715b6adebc3081ce14e96dbf694fef))
+- Library backup on Android (Auto Backup) and Linux/Windows (chosen folder) (#2511) ([72d9354](https://github.com/pietro1704/Epub-to-Mp3/commit/72d93545dbf0e0c85d83ba1537587f30bdf4b8a9))
+- Narrate quotation marks and parentheses settings (#2508) ([7598af3](https://github.com/pietro1704/Epub-to-Mp3/commit/7598af344c765f426cac09c21eab2914fd0c4635))
+- Narrate quotation marks and parentheses settings, on by default (#2507) ([3ab9cb8](https://github.com/pietro1704/Epub-to-Mp3/commit/3ab9cb89ba69ca46554b5c966f1cacbe18e2ea1c))
+- Install the device-language Piper voice on first launch (#2505) ([640e383](https://github.com/pietro1704/Epub-to-Mp3/commit/640e383ecaf8316b81370b9ed298c38bef2b3a01))
+- Narrate quotation marks and parentheses, on by default (#2506) ([4329016](https://github.com/pietro1704/Epub-to-Mp3/commit/4329016a85f9b187fcdaf48a75536c7972855f74))
+- Install the device-language Piper voice on first launch (Linux/Windows) (#2502) ([242b88a](https://github.com/pietro1704/Epub-to-Mp3/commit/242b88ad17626fb52ceeab8da12df579b050eaef))
+- First-launch Piper voices per device language and the ideal voice for a missing model (#2500) ([fba4fa1](https://github.com/pietro1704/Epub-to-Mp3/commit/fba4fa143a0d75dfe19261cb522db5a5a61b0df1))
+- Preselect Rust's ideal voice from the missing-model alert (#2501) ([9ec8eba](https://github.com/pietro1704/Epub-to-Mp3/commit/9ec8eba4afa085291f31ebe37f4d84cef90b8984))
+- Per-book iCloud backup exclusion; generated audio and models never backed up (#2498) ([034aa1f](https://github.com/pietro1704/Epub-to-Mp3/commit/034aa1f7dca35e792fc8f48868b8ec613a30dc34))
+- Add per-book backup exclusion metadata (#2495) ([f38149d](https://github.com/pietro1704/Epub-to-Mp3/commit/f38149d7970c7737fbbcd27470d36d9eceebd6e5))
+
+### Refactoring
+
+- Move the conversion files into lib/features/conversion (#2491) ([7ebc3d6](https://github.com/pietro1704/Epub-to-Mp3/commit/7ebc3d69d4ae2479c4a4d01187774f2a16bbe4f4))
+
+### Tests
+
+- Flush the library index before reopening it (#2515) ([41485b9](https://github.com/pietro1704/Epub-to-Mp3/commit/41485b96eaf643e658883de5cf706ce893fd0118))
+- Saved reader font size applies on reopen (#2503) ([b0afd6f](https://github.com/pietro1704/Epub-to-Mp3/commit/b0afd6f21f8e8c2b57ba3ca08b40ad3195279fed))
+- Saved speed and reader font size survive a relaunch (#2497) ([a1ca92d](https://github.com/pietro1704/Epub-to-Mp3/commit/a1ca92d386ef5655c325b41ab0f36bd3d59ff974))
+- Capture the launch screen on a real iPhone in light and dark (#2496) ([7f71c84](https://github.com/pietro1704/Epub-to-Mp3/commit/7f71c8431d681912067cb09d715b7328418f2f0a))
+- Guard that the launch storyboard resolves and renders the logo (#2494) ([bfd0303](https://github.com/pietro1704/Epub-to-Mp3/commit/bfd0303fa81d1778dea2441659b2bff68aa9631c))
+
+## [0.32.0] — 2026-12-12
 
 ### Bug Fixes
 
@@ -8,16 +49,28 @@
 
 ### Chores
 
-- Bump version to 0.32.0 ([a1b0468](https://github.com/pietro1704/Epub-to-Mp3/commit/a1b046888f0da3b6ad45d95436221ec7ec2d23ae))
+- V0.32.0 (#2486) ([c4f847f](https://github.com/pietro1704/Epub-to-Mp3/commit/c4f847f171a24b499244cd04a941c3a43047d253))
 
 ### Features
 
+- Whole-book scroll follows the narration across chapters (#2488) ([9746e57](https://github.com/pietro1704/Epub-to-Mp3/commit/9746e57978945d83bbca086084d013966b2bfaf5))
+- The Scrolling layout reads the whole book in one scroll (#2487) ([8c4a930](https://github.com/pietro1704/Epub-to-Mp3/commit/8c4a9301488f9b9dbcc714507bdd7db041cc859d))
+- Embedded reader surface maps heights to text offsets (#2485) ([fcec89e](https://github.com/pietro1704/Epub-to-Mp3/commit/fcec89e7ada54b0f77280e8cc2dfa710a272062c))
+- Continuous reader surface driven by the shared scroll planner (#2484) ([c05f221](https://github.com/pietro1704/Epub-to-Mp3/commit/c05f22115ba08d51752c898ead538664954614b9))
+- Continuous-scroll planner on the converter-core FFI seam (#2482) ([3a64306](https://github.com/pietro1704/Epub-to-Mp3/commit/3a643066270b688777db2e0aeb637d0d6cc2075b))
 - Play ready chapters during manual conversion (#2471) ([35cd18e](https://github.com/pietro1704/Epub-to-Mp3/commit/35cd18ecd2d4a06c726ebbd4f5de678f7c1cbd5c))
 - App icon on the Android 12+ SplashScreen in light and dark (#2481) ([c3b688c](https://github.com/pietro1704/Epub-to-Mp3/commit/c3b688c352d4356687d0279649a2a7998dc5ab96))
 - Play each book at its own speed (#2480) ([cb9f63a](https://github.com/pietro1704/Epub-to-Mp3/commit/cb9f63ae5239973dc0aac2c56ccf612ae519f87c))
 - Per-book playback speed from converter-core, general speed kept on reopen (#2478) ([931f55e](https://github.com/pietro1704/Epub-to-Mp3/commit/931f55e8e1f1fe61997263edf494ca6cf948fb11))
 - Play ready chapters during manual conversion (#2472) ([db13196](https://github.com/pietro1704/Epub-to-Mp3/commit/db13196e72a815e1e91648b0d5f330be0a9ba23e))
 - Per-book playback speed kept with the reading position via FFI and WASM (#2474) ([9fd1102](https://github.com/pietro1704/Epub-to-Mp3/commit/9fd1102d0bef5fbc2bffc2c6b4a41c618c21f6bf))
+
+### Refactoring
+
+- Library files under lib/features/library (#2492) ([ff26527](https://github.com/pietro1704/Epub-to-Mp3/commit/ff26527832a0d24c95ca79b755d64b7422eb8d7f))
+- Move the settings files into lib/features/settings (#2493) ([1b01f19](https://github.com/pietro1704/Epub-to-Mp3/commit/1b01f19210365973623685a267936c44a1c7cfd2))
+- Move the playback files into lib/features/playback (#2490) ([b64dcce](https://github.com/pietro1704/Epub-to-Mp3/commit/b64dccef8b834fd0303c73750d08ec4283431482))
+- Move the reader files into lib/features/reader (#2489) ([777b692](https://github.com/pietro1704/Epub-to-Mp3/commit/777b692bb90b066c8fa60f438c7b59d2e7fa1903))
 
 ### Tests
 
