@@ -55,7 +55,11 @@ const CASES: &[Case] = &[
     },
 ];
 
-fn language_of(text: &str, found: &[converter_core::language::LanguagePassage], needle: &str) -> Option<String> {
+fn language_of(
+    text: &str,
+    found: &[converter_core::language::LanguagePassage],
+    needle: &str,
+) -> Option<String> {
     let at = text.find(needle)?;
     found
         .iter()
@@ -74,7 +78,12 @@ fn measure_detection_on_foreign_passages() {
             let got = language_of(case.text, &found, needle);
             let ok = got.as_deref() == Some(*expected);
             right += usize::from(ok);
-            println!("{} book={} {:<28} want={expected} got={got:?}", if ok { "OK  " } else { "MISS" }, case.book, needle);
+            println!(
+                "{} book={} {:<28} want={expected} got={got:?}",
+                if ok { "OK  " } else { "MISS" },
+                case.book,
+                needle
+            );
         }
     }
     println!("precision on the corpus: {right}/{total}");
@@ -86,7 +95,12 @@ fn cost_per_chapter() {
     let chapter = sentence.repeat(400); // about 5,000 words
     let started = Instant::now();
     let found = passages(&chapter, &[], Some("pt"), &[], 0, 0, None);
-    println!("chapter of {} chars: {} passages in {:?}", chapter.len(), found.len(), started.elapsed());
+    println!(
+        "chapter of {} chars: {} passages in {:?}",
+        chapter.len(),
+        found.len(),
+        started.elapsed()
+    );
 }
 
 #[test]
@@ -94,9 +108,15 @@ fn known_gaps_are_the_ones_the_findings_note_lists() {
     // Gap 1: a quotation inside one sentence is not split out (sentence granularity).
     let text = "Ele disse que \"the quick brown fox jumps over the lazy dog every single morning\" era uma frase famosa.";
     let found = passages(text, &[], Some("pt"), &[], 0, 0, None);
-    assert_eq!(language_of(text, &found, "the quick brown fox").as_deref(), Some("pt"));
+    assert_eq!(
+        language_of(text, &found, "the quick brown fox").as_deref(),
+        Some("pt")
+    );
     // Gap 2: a short sentence after a foreign one inherits the paragraph's detection.
     let text = "He quoted the old saying. Der Mensch ist, was er isst, und das gilt auch heute noch für alle Menschen. Then he left.";
     let found = passages(text, &[], Some("en"), &[], 0, 0, None);
-    assert_eq!(language_of(text, &found, "Then he left").as_deref(), Some("de"));
+    assert_eq!(
+        language_of(text, &found, "Then he left").as_deref(),
+        Some("de")
+    );
 }
