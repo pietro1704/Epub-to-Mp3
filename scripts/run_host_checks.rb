@@ -10,7 +10,7 @@ module HostChecks
               test_mise_task_bodies.rb test_release_desktop_workflow.rb test_verify_android_release_signature.rb test_stage_native_notices.rb test_check_flutter_licenses.rb test_hook_task_routing.rb test_run_steps.rb test_scoped_git_index.rb test_mac_build_budget.rb test_xcode_build_paths.rb
               test_native_job.rb test_native_job_host_notes.rb test_native_lease_holders.rb test_host_load.rb test_native_flight_recorder.rb
               test_native_task_wiring.rb test_heavy_task_wiring.rb test_native_entrypoint_safety.rb test_update_instruction.rb
-              test_git_hygiene.rb test_run_host_checks.rb test_xcresult_job.rb test_linux_app_launcher.rb check_app_icons.rb
+              test_git_hygiene.rb test_single_installed_app.rb test_run_host_checks.rb test_xcresult_job.rb test_linux_app_launcher.rb check_app_icons.rb
               test_agent_collaboration.mjs test_install_agent_collaboration.mjs
               test_collaboration_doctor.mjs test_revalidate_collaboration.mjs].freeze
 

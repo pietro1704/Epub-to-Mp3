@@ -597,14 +597,18 @@ if [[ -d "$APP_OUT" ]]; then
   echo ""
   echo "Built ($CONFIG): $APP_OUT"
   echo ""
-  echo "To install, copy to /Applications:"
-  echo "   cp -R \\"$APP_OUT\\" /Applications/"
+  echo "To install (replaces /Applications and checks there is one copy):"
+  echo "   mise run mac:install -- \\"$APP_OUT\\""
 else
   echo "error: build did not produce $APP_OUT"
   exit 1
 fi
 NATIVE_JOB
 """
+
+[tasks."mac:install"]
+description = "Install a built macOS app into /Applications and fail if another copy remains: mise run mac:install -- APP"
+run = "ruby scripts/single_installed_app.rb mac-install"
 
 [tasks."mac:build:dev"]
 description = "Fast local-iteration macOS build (Debug config — incremental, -Onone, no LTO/dSYM). Not for distribution."
@@ -799,6 +803,7 @@ fi
 echo "ios:device:run → device: $DEVICE"
 echo "ios:device:run → app: $APP_PATH"
 xcrun devicectl device install app --device "$DEVICE" "$APP_PATH"
+ruby "$MISE_PROJECT_ROOT/scripts/single_installed_app.rb" ios "$DEVICE"
 SEED_LAUNCH=0
 if [[ "${IOS_DEVELOPMENT_SEED_BOOK:-1}" != "0" ]]; then
   if ruby ../../scripts/seed_ios_development_book.rb --target device --identifier "$DEVICE"; then
