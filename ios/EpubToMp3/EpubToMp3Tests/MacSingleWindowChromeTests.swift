@@ -55,6 +55,8 @@ final class MacSingleWindowChromeTests: XCTestCase {
 
         let tools = ReaderTool.allCases.filter { $0.isAvailable(hasFootnotes: false) }.map(\.accessibilityIdentifier)
         XCTAssertEqual(actions(), ["reader.close"] + tools, "Same set and order as the iPhone")
+        XCTAssertEqual(toolbar.items.filter(\.isNavigational).compactMap { $0.view?.accessibilityIdentifier() },
+                       ["reader.close"], "Close leads the window")
         let flexible = try XCTUnwrap(toolbar.items.firstIndex { $0.itemIdentifier == .flexibleSpace })
         XCTAssertEqual(toolbar.items.count - flexible - 1, tools.count, "Tools sit at the trailing end")
 

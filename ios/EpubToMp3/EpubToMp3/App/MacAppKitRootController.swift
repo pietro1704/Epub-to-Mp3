@@ -202,6 +202,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.label = button.toolTip ?? button.accessibilityLabel() ?? button.title
             item.view = button
+            // Close leads the window, before the title, as on the iPhone.
+            item.isNavigational = button.accessibilityIdentifier() == "reader.close"
             return item
         }
         guard itemIdentifier == Self.sidebarToolbarItemIdentifier else { return nil }
