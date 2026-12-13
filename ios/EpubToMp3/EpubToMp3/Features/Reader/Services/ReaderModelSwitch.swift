@@ -11,6 +11,8 @@ enum ReaderModelSwitch {
         let choices: [ReaderVoicePicker.Choice]
         /// No ready model exists for the language: the menu offers the Models screen.
         let hasNoModel: Bool
+        /// The picker these rows were marked with.
+        let picker: ReaderVoicePicker
 
         /// The title of the row that drops the book's own voice.
         static func useDefaultTitle(language: String?) -> String {
@@ -21,7 +23,7 @@ enum ReaderModelSwitch {
 
         /// The pick belongs to this book (the picker saves it); the language's voice stays as it is.
         @MainActor
-        func choose(_ choice: TtsSelection, picker: ReaderVoicePicker, settings _: AppSettings) {
+        func choose(_ choice: TtsSelection, settings _: AppSettings) {
             picker.choose(choice)
         }
     }
@@ -110,7 +112,14 @@ enum ReaderModelSwitch {
             choices: request.settings.languageModelChoices,
             allowOnlineFallback: request.settings.allowOnlineAudioFallback,
             systemVoiceLanguages: voices)
-        return content(language: language, rows: state.sections.first?.rows ?? [], picker: picker)
+        var marked = picker
+        if picker.followsLanguageDefault,
+           case .use(let preferences) = await LanguageModelPlayback.outcome(
+               for: book, settings: request.settings, hasExplicitSelection: false,
+               dependencies: request.dependencies ?? .live(library: request.library)) {
+            marked.selection = preferences.primary
+        }
+        return content(language: language, rows: state.sections.first?.rows ?? [], picker: marked)
     }
 
     /// The first outcome of `work` within `seconds`; `nil` means it is still running (it keeps going).
@@ -149,6 +158,6 @@ enum ReaderModelSwitch {
                                     ?? picker.selection.modelID ?? picker.selection.engine,
                                  selected: true, available: false), at: 0)
         }
-        return Content(language: language, choices: choices, hasNoModel: hasNoModel)
+        return Content(language: language, choices: choices, hasNoModel: hasNoModel, picker: picker)
     }
 }

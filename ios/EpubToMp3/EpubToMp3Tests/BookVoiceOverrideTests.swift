@@ -22,7 +22,7 @@ final class BookVoiceOverrideTests: XCTestCase {
         let picker = try XCTUnwrap(request.picker())
         let content = ReaderModelSwitch.content(language: "pt", rows: [], picker: picker)
 
-        content.choose(cadu, picker: picker, settings: settings)
+        content.choose(cadu, settings: settings)
 
         XCTAssertEqual(restarted, [cadu.modelID], "Playback restarts at once with the picked voice")
         XCTAssertEqual(settings.primaryTtsSelection, faber, "The global primary is not rewritten")
@@ -77,5 +77,32 @@ final class BookVoiceOverrideTests: XCTestCase {
 
         XCTAssertNil(settings.bookVoices.voice(bookID: suite))
         XCTAssertEqual(restarted, [faber.modelID])
+    }
+
+    /// Before listening, the menu marks what the book's language would play (Rust), not the global primary voice.
+    func testTheMenuMarksTheLanguageDefaultBeforeListening() async throws {
+        ReaderModelSwitch.resetCachesForTesting()
+        let suite = "book-voice-menu-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite); ReaderModelSwitch.resetCachesForTesting() }
+        let settings = AppSettings(defaults: defaults)
+        settings.selectPrimaryNarration(faber)
+        let book = BookEntity(id: suite, title: "Book", bookmark: Data([1]), displayFilename: "book.epub", addedAt: Date())
+        let english = TtsSelection(engine: "piper", modelID: "en_US-lessac-medium", voice: nil)
+        var request = ReaderVoicePickerRequest(settings: settings, library: LibraryStore(defaults: defaults),
+            player: AudioPlayer(), currentContext: { .init(book: book) }, restart: { _, _ in })
+        request.dependencies = .init(bookLanguage: { _ in "en" }, resolve: { resolution in
+            LanguageModelResolution(bookLanguage: resolution.bookLanguage, status: .selected,
+                selection: english, source: .bookVoice, reasons: [], missing: nil)
+        }, installedModelIDs: { [] }, systemVoiceLanguages: { ["en"] })
+
+        let menu = await ReaderModelSwitch.content(picker: try XCTUnwrap(request.picker()), request: request,
+            source: ModelsByLanguageModelTests.FakeSource(), systemVoiceLanguages: { ["en"] }, languageOf: { _ in "en" })
+
+        let marked = try XCTUnwrap(menu).choices.filter(\.selected).map(\.selection)
+        XCTAssertEqual(marked, [english])
+        // The global primary is then a real choice for this book, not the one already marked.
+        menu?.choose(faber, settings: settings)
+        XCTAssertEqual(settings.bookVoices.voice(bookID: suite), faber)
     }
 }
