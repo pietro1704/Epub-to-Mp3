@@ -83,7 +83,7 @@ final class ModelsRootViewTests: XCTestCase {
             controller.tableView(table, cellForRowAt: IndexPath(row: $0, section: 0)).accessibilityIdentifier
         }
         XCTAssertFalse(identifiers.contains("models.showLowQuality"), "No Low-quality voices option")
-        XCTAssertEqual(count, 7, "Automatic system voice, online voices, footnotes, quotes, parentheses, silence trim, Languages")
+        XCTAssertEqual(count, 5, "Automatic system voice, online voices, footnotes, silence trim, Languages")
         XCTAssertEqual(identifiers.last, "models.languages")
     }
 #else
