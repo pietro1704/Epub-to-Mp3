@@ -660,6 +660,7 @@ jobs:
             -only-testing:EpubToMp3Tests/LocalAudioArtifactRemovalFailureTests
             -only-testing:EpubToMp3Tests/LocalReaderFormatTests
             -only-testing:EpubToMp3Tests/MacBookDownloadActionTests
+            -only-testing:EpubToMp3Tests/LibraryWholeBookDownloadTests
             -only-testing:EpubToMp3Tests/MacBookPronunciationEditorTests
             -only-testing:EpubToMp3Tests/MacConvertScreenControllerTests
             -only-testing:EpubToMp3Tests/MacConverterAcceptanceTests
