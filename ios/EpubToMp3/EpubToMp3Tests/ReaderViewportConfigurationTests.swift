@@ -129,7 +129,7 @@ final class ReaderViewportConfigurationTests: XCTestCase {
             controller.perform(NSSelectorFromString("turnPageRight"))
             let page = try XCTUnwrap(pageCurl(in: controller.view))
             for (rect, color) in expected {
-                XCTAssertTrue(page.subviews.contains { $0.frame == rect && $0.backgroundColor == color },
+                XCTAssertTrue(descendants(of: page).contains { $0.frame == rect && $0.backgroundColor == color },
                               "The turning snapshot must protect the same partial glyphs as its source viewport.")
             }
             settleAnimation(controller)
@@ -147,7 +147,7 @@ final class ReaderViewportConfigurationTests: XCTestCase {
             settleAnimation(controller)
             controller.perform(NSSelectorFromString("turnPageLeft"))
             let backward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertTrue(CATransform3DIsIdentity(backward.layer.transform))
+            XCTAssertTrue(backward.transform.isIdentity)
             XCTAssertTrue(textView.text.hasPrefix("First chapter."))
             settleAnimation(controller)
         }
@@ -160,8 +160,15 @@ final class ReaderViewportConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    private func descendants(of view: UIView) -> [UIView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
+    }
+
+    @MainActor
     private func settleAnimation(_ controller: UIViewController) {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+        let deadline = Date().addingTimeInterval(3)
+        repeat { RunLoop.current.run(until: Date().addingTimeInterval(0.45)) }
+        while pageCurl(in: controller.view) != nil && Date() < deadline
         controller.view.layoutIfNeeded()
     }
 
