@@ -1,6 +1,6 @@
 import '../../services/ui_trace.dart';
 import 'narration_pairing.dart';
-import '../../models/reader_listening_position.dart';
+import 'scalar_utf16_index.dart';
 import 'rich_reader_surface.dart';
 import 'reader_page_indicator.dart';
 
@@ -294,34 +294,33 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     if (widget.chapter.html?.trim().isNotEmpty == true) {
       return SafeArea(
         child: RichReaderSurface(
-              chapter: widget.chapter,
-              maxColumnWidth: settings.readerColumnWidth,
-              highlight: settings.readerAudioTracking ? _richHighlight() : null,
-              initialSourceOffset: widget.initialSourceOffset,
-              settings: settings,
-              background: bg,
-              foreground: fg,
-              bodyStyle: bodyStyle,
-              headingStyle: headingStyle,
-              onVisibleTextOffset: widget.onVisibleTextOffset,
-              onPlayFromHere: widget.onPlayFromHere,
-              savedHighlights: _savedHighlights(),
-              onHighlight: widget.bookId == null ? null : _saveHighlight,
-              onAddNote: widget.bookId == null ? null : _saveNote,
-              onSetLanguage: widget.bookId == null ? null : _setPassageLanguage,
-              onRemoveHighlight: widget.bookId == null
-                  ? null
-                  : ref.read(bookmarkStoreProvider).remove,
-              onCenterTap: widget.onCenterTap,
-              onAutoHideChrome: widget.onAutoHideChrome,
-              onNextChapter: widget.onAdvanceChapter,
-              onPreviousChapter: widget.onPreviousChapter,
-              onLinkTap: widget.onLinkTap,
-              followNarration: settings.readerAutoScroll,
-              pairRequest: ref.watch(readerPairRequestProvider),
-              onPairedChanged: (paired) =>
-                  ref.read(readerNarrationPairedProvider.notifier).state =
-                      paired,
+          chapter: widget.chapter,
+          maxColumnWidth: settings.readerColumnWidth,
+          highlight: settings.readerAudioTracking ? _richHighlight() : null,
+          initialSourceOffset: widget.initialSourceOffset,
+          settings: settings,
+          background: bg,
+          foreground: fg,
+          bodyStyle: bodyStyle,
+          headingStyle: headingStyle,
+          onVisibleTextOffset: widget.onVisibleTextOffset,
+          onPlayFromHere: widget.onPlayFromHere,
+          savedHighlights: _savedHighlights(),
+          onHighlight: widget.bookId == null ? null : _saveHighlight,
+          onAddNote: widget.bookId == null ? null : _saveNote,
+          onSetLanguage: widget.bookId == null ? null : _setPassageLanguage,
+          onRemoveHighlight: widget.bookId == null
+              ? null
+              : ref.read(bookmarkStoreProvider).remove,
+          onCenterTap: widget.onCenterTap,
+          onAutoHideChrome: widget.onAutoHideChrome,
+          onNextChapter: widget.onAdvanceChapter,
+          onPreviousChapter: widget.onPreviousChapter,
+          onLinkTap: widget.onLinkTap,
+          followNarration: settings.readerAutoScroll,
+          pairRequest: ref.watch(readerPairRequestProvider),
+          onPairedChanged: (paired) =>
+              ref.read(readerNarrationPairedProvider.notifier).state = paired,
         ),
       );
     }
@@ -468,10 +467,11 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     final book = widget.bookId;
     if (book == null) return const [];
     return [
-      for (final h in ref
-          .watch(bookmarkStoreProvider)
-          .bookmarksForChapter(book, widget.chapter.index)
-          .where((b) => b.isHighlight))
+      for (final h
+          in ref
+              .watch(bookmarkStoreProvider)
+              .bookmarksForChapter(book, widget.chapter.index)
+              .where((b) => b.isHighlight))
         ReaderSavedHighlight(
           id: h.id,
           range: TextRange(start: h.startChar, end: h.endChar),
@@ -492,14 +492,16 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     final book = widget.bookId;
     final text = widget.chapter.text;
     if (book == null || range.end > text.length) return null;
-    return ref.read(bookmarkStoreProvider).addBookmark(
-      bookId: book,
-      chapterIndex: widget.chapter.index,
-      chapterTitle: widget.chapter.displayTitle,
-      startChar: range.start,
-      endChar: range.end,
-      selectedText: text.substring(range.start, range.end),
-    );
+    return ref
+        .read(bookmarkStoreProvider)
+        .addBookmark(
+          bookId: book,
+          chapterIndex: widget.chapter.index,
+          chapterTitle: widget.chapter.displayTitle,
+          startChar: range.start,
+          endChar: range.end,
+          selectedText: text.substring(range.start, range.end),
+        );
   }
 
   /// Fixes the language of the selected passage. Rust reads source scalars, so
@@ -518,7 +520,12 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     final current = corrections
         .decision(book)
         .passages
-        .where((p) => p.chapterIndex == scope.chapterIndex && p.start <= scope.start && p.end >= scope.end)
+        .where(
+          (p) =>
+              p.chapterIndex == scope.chapterIndex &&
+              p.start <= scope.start &&
+              p.end >= scope.end,
+        )
         .lastOrNull
         ?.language;
     final chosen = await showModalBottomSheet<String>(
@@ -539,10 +546,14 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(t.readerPassageLanguage, style: Theme.of(sheet).textTheme.titleLarge),
+                child: Text(
+                  t.readerPassageLanguage,
+                  style: Theme.of(sheet).textTheme.titleLarge,
+                ),
               ),
               option('', t.bookLanguageAutomatic),
-              for (final tag in pickableLanguageTags) option(tag, languageChoiceLabel(tag)),
+              for (final tag in pickableLanguageTags)
+                option(tag, languageChoiceLabel(tag)),
             ],
           ),
         );
@@ -557,11 +568,15 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
     if (book == null) return;
     final chapter = widget.chapter.index;
     final store = ref.read(bookmarkStoreProvider);
-    final existing = store.bookmarksForChapter(book, chapter).where(
-      (entry) => entry.isHighlight &&
-          entry.startChar < range.end &&
-          range.start < entry.endChar,
-    ).firstOrNull;
+    final existing = store
+        .bookmarksForChapter(book, chapter)
+        .where(
+          (entry) =>
+              entry.isHighlight &&
+              entry.startChar < range.end &&
+              range.start < entry.endChar,
+        )
+        .firstOrNull;
     var noteText = '';
     final t = AppLocalizations.of(context)!;
     final note = await showDialog<String>(
@@ -575,7 +590,10 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
           decoration: InputDecoration(hintText: t.addNoteHint),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, noteText.trim()),
             child: Text(t.save),
@@ -608,18 +626,8 @@ TextRange? richHighlightRange({
   if (measured != null) return measured;
   final span = spans.where((span) => span.id == sentenceId).firstOrNull;
   if (span == null) return null;
-  try {
-    final start = ReaderListeningPosition.fromSourceScalar(
-      0,
-      text,
-      span.startChar,
-    ).textOffset;
-    final end = span.endChar.clamp(start, text.runes.length);
-    return TextRange(
-      start: String.fromCharCodes(text.runes.take(start)).length,
-      end: String.fromCharCodes(text.runes.take(end)).length,
-    );
-  } on FormatException {
-    return null;
-  }
+  final index = ScalarUtf16Index.of(text);
+  if (span.startChar < 0 || span.startChar >= index.scalarCount) return null;
+  final end = span.endChar.clamp(span.startChar, index.scalarCount);
+  return TextRange(start: index.utf16(span.startChar), end: index.utf16(end));
 }
