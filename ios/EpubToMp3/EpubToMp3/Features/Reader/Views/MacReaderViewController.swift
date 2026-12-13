@@ -18,6 +18,7 @@ final class MacReaderViewController: NSViewController {
     private let onClose: () -> Void
     private let onListen: () -> Void
     private let onVoiceModels: (NSViewController, NSView) -> Void
+    private let onPunctuation: (NSViewController, NSView) -> Void
     private let onPlaySelection: (Int, Double, String?) -> Void
     private let onPlayPDF: (PDFReadingAudioMap.Anchor) -> Void
     private let onChromeChanged: (Bool) -> Void
@@ -72,6 +73,7 @@ final class MacReaderViewController: NSViewController {
         onClose: @escaping () -> Void,
         onListen: @escaping () -> Void = {},
         onVoiceModels: @escaping (NSViewController, NSView) -> Void = { _, _ in },
+        onPunctuation: @escaping (NSViewController, NSView) -> Void = { _, _ in },
         onPlaySelection: @escaping (Int, Double, String?) -> Void = { _, _, _ in },
         onPlayPDF: @escaping (PDFReadingAudioMap.Anchor) -> Void = { _ in },
         onChromeChanged: @escaping (Bool) -> Void = { _ in },
@@ -96,6 +98,7 @@ final class MacReaderViewController: NSViewController {
         self.onClose = onClose
         self.onListen = onListen
         self.onVoiceModels = onVoiceModels
+        self.onPunctuation = onPunctuation
         self.onPlaySelection = onPlaySelection
         self.onPlayPDF = onPlayPDF
         self.onChromeChanged = onChromeChanged
@@ -318,6 +321,7 @@ final class MacReaderViewController: NSViewController {
         alert.beginSheetModal(for: window)
     }
     @objc private func showVoiceModels(_ sender: NSView) { onVoiceModels(self, sender) }
+    @objc private func showPunctuation(_ sender: NSView) { onPunctuation(self, sender) }
     /// As on the iPhone, one page click hides or shows the reader header and the
     /// mini player together.
     private func toggleChrome() {

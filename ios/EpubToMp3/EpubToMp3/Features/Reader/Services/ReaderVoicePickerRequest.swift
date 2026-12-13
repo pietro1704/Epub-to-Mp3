@@ -37,6 +37,31 @@ struct ReaderVoicePickerRequest {
         restart(target, options)
     }
 
+    /// The punctuation groups of the open book, as the reader menu marks them.
+    func punctuationChoices() -> [PunctuationChoice] {
+        guard let bookID = currentContext()?.book.id else { return [] }
+        let narration = settings.bookPunctuation.narration(bookID: bookID,
+                                                           general: settings.ttsPreferences.punctuationNarration)
+        return PunctuationChoice.Group.allCases.map {
+            PunctuationChoice(group: $0, isOn: narration[keyPath: $0.narrated])
+        }
+    }
+
+    /// Saves the flipped group for this book only; audio still to come is synthesized again with it.
+    func toggle(_ choice: PunctuationChoice) async {
+        guard let context = currentContext() else { return }
+        settings.bookPunctuation.set(choice.group.stored, !choice.isOn, bookID: context.book.id)
+        guard context.runningPreferences != nil,
+              var options = try? await LanguageModelPlayback.conversionOptions(
+                for: context.book, settings: settings, dependencies: dependencies ?? .live(library: library)),
+              let current = currentContext(), current.book.id == context.book.id,
+              let target = ReaderVoiceChange.capture(player: player, book: current.book,
+                  starting: current.startingPosition, ownedJobID: current.jobID, pdfPosition: current.pdfPosition)
+        else { return }
+        options.forceReprocess = true
+        restart(target, options)
+    }
+
     func picker() -> ReaderVoicePicker? {
         guard let context = currentContext() else { return nil }
         let bookID = context.book.id
@@ -80,4 +105,37 @@ struct ReaderVoicePickerRequest {
         }
         return picker
     }
+}
+
+struct PunctuationChoice: Equatable {
+    enum Group: CaseIterable {
+        case quotes, parentheses, dashes, colons
+
+        var title: String {
+            switch self {
+            case .quotes: return L10n.string("settings.narrateQuotes")
+            case .parentheses: return L10n.string("settings.narrateParentheses")
+            case .dashes: return L10n.string("settings.narrateDashes")
+            case .colons: return L10n.string("settings.narrateColons")
+            }
+        }
+        var narrated: KeyPath<PunctuationNarration, Bool> {
+            switch self {
+            case .quotes: return \.quotes
+            case .parentheses: return \.parentheses
+            case .dashes: return \.dashes
+            case .colons: return \.colons
+            }
+        }
+        var stored: WritableKeyPath<BookPunctuationOverride, Bool?> {
+            switch self {
+            case .quotes: return \.quotes
+            case .parentheses: return \.parentheses
+            case .dashes: return \.dashes
+            case .colons: return \.colons
+            }
+        }
+    }
+    let group: Group
+    let isOn: Bool
 }

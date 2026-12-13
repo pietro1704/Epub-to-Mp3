@@ -249,14 +249,6 @@ final class ModelsByLanguageModel: ObservableObject {
         get { settings.narratesFootnotes }
         set { settings.narratesFootnotes = newValue }
     }
-    var narratesQuotes: Bool {
-        get { settings.narratesQuotes }
-        set { settings.narratesQuotes = newValue }
-    }
-    var narratesParentheses: Bool {
-        get { settings.narratesParentheses }
-        set { settings.narratesParentheses = newValue }
-    }
     var silenceTrim: SilenceTrim {
         get { settings.silenceTrim }
         set { settings.silenceTrim = newValue }

@@ -76,6 +76,7 @@ final class RustConversionCoordinator {
         var options = requestedOptions
         let bookID = try await Task.detached { try SourceIdentityCache.shared.hash(of: bookURL) }.value
         options = try BookLanguageCorrections().applying(to: options ?? ConversionOptions(), bookID: bookID)
+        options = options.map { BookPunctuation().applying(to: $0, bookID: bookID) }
         if options?.pronunciation == nil {
             let dictionary = BookPronunciationStore().load(bookID: bookID)
             if !dictionary.rules.isEmpty {

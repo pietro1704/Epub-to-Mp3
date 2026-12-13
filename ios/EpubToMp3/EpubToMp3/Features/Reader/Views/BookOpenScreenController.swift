@@ -164,6 +164,7 @@ final class BookOpenScreenController: UIViewController {
     }
 var onListenRequested: (() -> Void)?
 var onVoiceModelsRequested: (() -> Void)?
+var onPunctuationRequested: (() -> Void)?
 private lazy var toolBar = ReaderToolBar(defaults: sessionDefaults) { [weak self] tool in
     guard let self else { return }
     switch tool {
@@ -172,6 +173,7 @@ private lazy var toolBar = ReaderToolBar(defaults: sessionDefaults) { [weak self
     case .search: self.promptSearch()
     case .footnotes: self.showFootnotes()
     case .voiceModels: self.onVoiceModelsRequested?()
+    case .punctuation: self.onPunctuationRequested?()
     case .listen: self.listenFromToolBar()
     }
 }

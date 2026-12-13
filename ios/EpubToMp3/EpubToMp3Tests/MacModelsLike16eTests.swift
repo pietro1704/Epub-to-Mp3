@@ -41,9 +41,7 @@ final class MacModelsLike16eTests: XCTestCase {
 
         let options = [("settings.tts.automaticSystemFallback", "settings.automaticSystemFallbackDescription"),
                        ("settings.tts.onlineConsent", "settings.onlineFallbackDescription"),
-                       ("settings.tts.footnoteNarration", "settings.footnoteNarrationDescription"),
-                       ("settings.tts.narrateQuotes", "settings.narrateQuotesDescription"),
-                       ("settings.tts.narrateParentheses", "settings.narrateParenthesesDescription")]
+                       ("settings.tts.footnoteNarration", "settings.footnoteNarrationDescription")]
         XCTAssertNil(visible(controller.view, identifier: "models.showLowQuality"), "No Low-quality voices option")
         var tops: [CGFloat] = []
         for (identifier, descriptionKey) in options {

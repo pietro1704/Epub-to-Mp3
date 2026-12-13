@@ -327,6 +327,7 @@ final class MainReaderScreenController: UIViewController {
         }
         reader.onListenRequested = { [weak self] in self?.startListeningFromMiniPlayer() }
         reader.onVoiceModelsRequested = { [weak self] in self?.presentVoiceModels(bookID: book.id) }
+        reader.onPunctuationRequested = { [weak self] in self?.presentPunctuation(bookID: book.id) }
         reader.onPDFPlaybackRequested = { [weak self] anchor in
             guard let self, self.currentBook?.id == book.id else { return }
             self.startListening(presentsFullPlayer: false, requestedChapter: anchor.chapterIndex, pdfAnchor: anchor)
