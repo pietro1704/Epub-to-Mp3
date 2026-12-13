@@ -77,6 +77,32 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
         XCTAssertTrue(texts.contains { $0.contains("1 capítulo baixado •") }, "\(texts)")
     }
 
+    func testManageDownloadsRemovesABooksAudio() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("downloads-remove-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let retained = root.appendingPathComponent("retained", isDirectory: true)
+        let store = LocalAudioArtifactStore(root: root)
+        _ = try LocalAudioArtifactFixture.seed(
+            root: root, bookID: "book-id", bookTitle: "Book", author: "Author",
+            chapters: [.init(index: 0, title: "Chapter", audio: Data(repeating: 0xB2, count: 64))])
+        try await store.promote(bookID: "book-id", chapterIndex: 0)
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library")
+        let storage = BookDownloadStorage(artifacts: store, retainedRoot: retained, downloads: .shared)
+        let controller = MacLocalAudioDownloadsViewController(
+            library: library, artifactStore: store, retainedRoot: retained)
+        controller.loadViewIfNeeded()
+        let found = try await storage.entries(books: library.books)
+        let entry = try XCTUnwrap(found.first)
+
+        await controller.removeDownloadedAudio(entry)
+
+        let left = try await storage.entries(books: library.books)
+        XCTAssertTrue(left.isEmpty)
+        let texts = labels(in: controller.view).map(\.stringValue)
+        XCTAssertTrue(texts.contains(L10n.string("settings.noDownloadedBooks")), "\(texts)")
+    }
+
     func testReaderAndPlaybackRowsChangeTheSharedSettings() throws {
         let settings = AppSettings(defaults: defaults)
         settings.readerAutoScroll = true
