@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/providers.dart';
+import '../library/android_auto_backup_refresher.dart';
 import '../library/desktop_library_backup.dart';
 import '../library/library_screen.dart';
 
@@ -14,6 +16,19 @@ final desktopLibraryBackupProvider = Provider<DesktopLibraryBackup>((ref) {
     library: ref.watch(libraryStoreProvider),
     preferences: ref.watch(sharedPrefsProvider),
   );
+});
+
+/// Keeps the archive Android Auto Backup uploads current while the app is open.
+final androidAutoBackupProvider = Provider<AndroidAutoBackupRefresher>((ref) {
+  final refresher = AndroidAutoBackupRefresher(
+    backup: ref.read(desktopLibraryBackupProvider),
+    directory: () async {
+      final support = await getApplicationSupportDirectory();
+      return Directory('${support.path}/auto-backup');
+    },
+  );
+  ref.onDispose(refresher.dispose);
+  return refresher;
 });
 
 class DesktopBackupSettings extends ConsumerStatefulWidget {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: only the library archive is backed up. Never audio,
+     speech models, caches or the raw preferences store. -->
+<full-backup-content>
+    <include domain="file" path="auto-backup/" />
+</full-backup-content>

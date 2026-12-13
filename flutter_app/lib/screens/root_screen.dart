@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +10,7 @@ import '../features/playback/mini_player_bar.dart';
 import '../features/reader/reader_theme_colors.dart';
 import '../features/library/library_screen.dart';
 import '../features/reader/reader_tab.dart';
+import '../features/settings/desktop_backup_settings.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/conversion/convert_screen.dart';
 import '../features/conversion/jobs_list_screen.dart';
@@ -41,6 +44,9 @@ class RootScreen extends ConsumerWidget {
     ref.watch(playbackResumePersistenceProvider);
     ref.watch(playbackRecencyProvider);
     ref.watch(backgroundPacingProvider);
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      ref.watch(androidAutoBackupProvider);
+    }
     final selected = destinations.indexOf(destination);
     final labels = [t.libraryTitle, t.navSettings, t.convertTitle];
     const icons = [

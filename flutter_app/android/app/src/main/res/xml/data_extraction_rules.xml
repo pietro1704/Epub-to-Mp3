@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: cloud backup and device transfer carry only the library
+     archive (books, positions, settings). Never audio or speech models. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="auto-backup/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="auto-backup/" />
+    </device-transfer>
+</data-extraction-rules>

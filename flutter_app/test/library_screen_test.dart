@@ -4,7 +4,7 @@ import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/book_entity.dart';
 import 'package:flutter_app/features/conversion/convert_screen.dart';
 import 'package:flutter_app/features/library/library_screen.dart';
-import 'package:flutter_app/services/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/screens/root_screen.dart';
 import 'package:flutter_app/features/conversion/conversion_queue.dart';
 import 'package:flutter_app/state/providers.dart';
@@ -269,10 +269,7 @@ void main() {
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = platform;
       FakeConverterCoreJson.install();
-      addTearDown(() {
-        debugDefaultTargetPlatformOverride = previous;
-        ConverterCoreJson.shared = null;
-      });
+      addTearDown(() => ConverterCoreJson.shared = null);
       final book = BookEntity(
         id: 'backup-book',
         title: 'Backup book',
@@ -302,6 +299,8 @@ void main() {
         prefs.getString('library.books.v1'),
         isNot(contains('excludedFromBackup')),
       );
+      // Reset before the framework's invariant check, which runs ahead of tear-downs.
+      debugDefaultTargetPlatformOverride = previous;
     });
   }
 
