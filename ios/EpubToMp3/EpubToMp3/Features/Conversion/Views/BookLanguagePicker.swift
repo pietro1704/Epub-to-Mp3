@@ -97,7 +97,8 @@ enum BookLanguagePicker {
 
     static func recover(_ error: Error, bookID: String, isCurrent: @escaping () -> Bool) async -> Bool {
         guard let context = BookLanguageUncertain.decode(error),
-              let language = await choose(allowsAutomatic: false, isCurrent: isCurrent) else { return false }
+              let language = await choose(allowsAutomatic: false, selectedLanguage: context.preselect,
+                  orderedTags: context.tags(tags), isCurrent: isCurrent) else { return false }
         do {
             try BookLanguageCorrections().set(language, bookID: bookID, passage: context.passage(language: language))
             return isCurrent()

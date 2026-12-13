@@ -65,5 +65,9 @@ void main() {
     final whole = BookLanguageUncertain.decode(EmbeddedConversionFailure('RUST_FAILED',
         '[[book_language_uncertain_v1]]{"confirmed":null}[[/book_language_uncertain_v1]]'))!;
     expect(whole.passage('pt-BR'), isNull, reason: 'no range: the choice applies to the whole book');
+    expect(whole.preselect, isNull);
+    final declared = BookLanguageUncertain.decode(EmbeddedConversionFailure('RUST_FAILED',
+        '[[book_language_uncertain_v1]]{"preselect":"pt-BR"}[[/book_language_uncertain_v1]]'))!;
+    expect(declared.preselect, 'pt-BR', reason: 'the question opens with the declared language');
   });
 }

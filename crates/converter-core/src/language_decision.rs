@@ -66,6 +66,16 @@ pub fn decide(
 }
 
 impl LanguageDecision {
+    /// The payload of the `book_language_uncertain_v1` failure: the sampling evidence, and the declared tag
+    /// the client preselects in its question.
+    pub fn uncertain_evidence(&self, analysis: &BookLanguageAnalysis) -> String {
+        let mut evidence = serde_json::to_value(analysis).expect("language evidence");
+        if let Some(preselect) = &self.preselect {
+            evidence["preselect"] = preselect.clone().into();
+        }
+        evidence.to_string()
+    }
+
     /// Whether the job set-up must stop and ask: nothing determined the language, no passage was corrected
     /// and the sampling did not even see two languages to route between.
     pub fn blocks_job(&self, has_passage_overrides: bool, sampled_languages: usize) -> bool {
@@ -264,6 +274,19 @@ mod tests {
             clear.primary.as_deref().map(|tag| &tag[..2]),
             Some("en"),
             "{clear:?}"
+        );
+    }
+
+    #[test]
+    fn the_failure_payload_names_the_declared_language_to_preselect() {
+        let samples = analysis(None, &[]);
+        let asked = decide(None, Some(&profile(None)), Some(&samples), Some("pt-BR"));
+        let payload: serde_json::Value =
+            serde_json::from_str(&asked.uncertain_evidence(&samples)).unwrap();
+        assert_eq!(payload["preselect"], "pt-BR");
+        assert!(
+            payload.get("confirmed").is_some(),
+            "The evidence is kept: {payload}"
         );
     }
 }

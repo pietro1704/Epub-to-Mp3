@@ -201,10 +201,18 @@ class BookLanguageCorrections {
 /// The evidence block of the shared Rust "language remains inconclusive"
 /// failure: which passage the user should classify (all null = whole book).
 class BookLanguageUncertain {
-  const BookLanguageUncertain({this.chapterIndex, this.start, this.end});
+  const BookLanguageUncertain({
+    this.chapterIndex,
+    this.start,
+    this.end,
+    this.preselect,
+  });
   final int? chapterIndex;
   final int? start;
   final int? end;
+
+  /// The declared language, chosen in advance in the question.
+  final String? preselect;
 
   static BookLanguageUncertain? decode(Object error) {
     final text = error.toString();
@@ -221,6 +229,7 @@ class BookLanguageUncertain {
         chapterIndex: json['chapter_index'] as int?,
         start: json['start'] as int?,
         end: json['end'] as int?,
+        preselect: json['preselect'] as String?,
       );
     } catch (_) {
       return null;

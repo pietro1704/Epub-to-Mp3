@@ -78,7 +78,13 @@ struct BookLanguageUncertain: Decodable, Sendable {
     let chapterIndex: Int?
     let start: Int?
     let end: Int?
-    enum CodingKeys: String, CodingKey { case start, end; case chapterIndex = "chapter_index" }
+    /// The declared language, chosen in advance in the question.
+    let preselect: String?
+    enum CodingKeys: String, CodingKey { case start, end, preselect; case chapterIndex = "chapter_index" }
+    func tags(_ offered: [String]) -> [String] {
+        guard let preselect, !offered.contains(preselect) else { return offered }
+        return offered + [preselect]
+    }
     static func decode(_ error: Error) -> Self? {
         guard case .conversionFailed(let reason) = error as? EmbeddedConverterError,
               let start = reason.range(of: "[[book_language_uncertain_v1]]"),
