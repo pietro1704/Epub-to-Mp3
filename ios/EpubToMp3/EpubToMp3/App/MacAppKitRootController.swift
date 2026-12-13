@@ -37,7 +37,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                   let jobID = session.localPlaybackGeneration else { return nil }
             return (bookID, jobID)
         },
-        presentUnavailable: { [weak self] in MacBookDownloadAction.presentUnavailable(in: self?.view.window) })
+        presentUnavailable: { [weak self] in MacBookDownloadAction.presentUnavailable(in: self?.view.window) },
+        keep: { [weak self] book, snapshot, chapters in self?.keepOffline(book, snapshot: snapshot, chapters: chapters) })
 
     init(
         settings: AppSettings,
@@ -203,6 +204,20 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     @objc private func sidebarButtonActivated(_ sender: NSButton) {
         guard let destination = Destination(rawValue: sender.tag) else { return }
         show(destination)
+    }
+
+    private func keepOffline(_ book: BookEntity, snapshot: JobSnapshot, chapters: [Int]) {
+        let downloads = ReaderChapterDownloads.shared(
+            book: book, library: library, settings: settings, snapshot: snapshot)
+        downloads.observe(owner: self, onChange: {}, onError: { [weak self] title, message in
+            guard let window = self?.view.window else { return }
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = message
+            alert.addButton(withTitle: L10n.string("common.ok"))
+            alert.beginSheetModal(for: window)
+        })
+        downloads.start(chapters)
     }
 
     private func show(_ destination: Destination) {

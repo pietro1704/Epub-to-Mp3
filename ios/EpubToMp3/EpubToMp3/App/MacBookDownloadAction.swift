@@ -15,15 +15,16 @@ struct MacBookDownloadAction {
     let streamingOwner: () -> (bookID: String, jobID: String)?
     let presentUnavailable: () -> Void
     var loadSnapshot: SnapshotLoader = MacBookDownloadAction.persistedSnapshot
+    /// Keeps these chapters offline, converting the ones without audio.
+    var keep: @MainActor (BookEntity, JobSnapshot, [Int]) -> Void = { _, _, _ in }
     var enqueue: Enqueuer = { await AudiobookDownloads.shared.enqueueAll(snapshot: $0, baseURL: nil) }
 
-    /// Returns whether a snapshot with playable chapters was enqueued.
+    /// Returns whether a download of the book started.
     @discardableResult
     func download(bookID: String) async -> Bool {
         guard let book = library.books.first(where: { $0.id == bookID }) else { return false }
         if let live = ownedLiveSnapshot(for: book), !live.playableChapters.isEmpty {
-            await enqueue(live)
-            return true
+            return await keepOffline(book, live)
         }
         guard let jobID = book.lastJobId else {
             presentUnavailable()
@@ -36,7 +37,20 @@ struct MacBookDownloadAction {
             presentUnavailable()
             return false
         }
-        await enqueue(persisted)
+        return await keepOffline(book, persisted)
+    }
+
+    /// Converts what is missing before keeping the book. Embedded audio has nothing to convert.
+    private func keepOffline(_ book: BookEntity, _ snapshot: JobSnapshot) async -> Bool {
+        guard book.fileType.supportsAudioConversion, snapshot.jobId != "embedded-\(book.id)" else {
+            await enqueue(snapshot)
+            return true
+        }
+        guard case let .download(chapters) = LibraryWholeBookDownload.plan(for: snapshot) else {
+            presentUnavailable()
+            return false
+        }
+        keep(book, snapshot, chapters)
         return true
     }
 
