@@ -50,7 +50,8 @@ final class SpokenWordMapper {
     func place(_ output: SpeechFallbackPlayer.SpokenWord, chapter: EbookFulltext.Chapter,
                renderedText: String) -> (sentence: NSRange?, word: NSRange)? {
         let rendered = renderedText as NSString
-        if context?.chapter != chapter || context?.text != renderedText {
+        if context?.chapter != chapter
+            || !ReaderSpokenTextResolver.isSameText(context?.text ?? "", renderedText) {
             context = (chapter, renderedText)
             sentences = Array(ReaderAudioHighlightPresentation.sentenceRanges(
                 spans: splitSentences(chapter), in: rendered).values)
@@ -171,7 +172,7 @@ final class ReaderAudioHighlightPresentation {
         if player.isSeeking { held = nil }
         guard let held, trackingEnabled, !player.isPlaying, player.isPlaybackForReaderBook(held.bookID),
               surface.bookID() == held.bookID, surface.chapter() == held.chapter,
-              currentRenderedText() == held.text else {
+              let shown = currentRenderedText(), ReaderSpokenTextResolver.isSameText(shown, held.text) else {
             paint(sentence: nil, word: nil)
             return
         }
@@ -242,7 +243,7 @@ final class ReaderAudioHighlightPresentation {
             loadedChapter = chapter
             loadedDuration = position.duration
         }
-        if resolvedText != renderedText {
+        if resolvedText.map({ !ReaderSpokenTextResolver.isSameText($0, renderedText) }) ?? true {
             resolvedText = renderedText
             resolvedSentences = Self.sentenceRanges(spans: sync.spans, in: renderedText as NSString)
             orderedSentences = sync.spans.map { resolvedSentences[$0.id] }

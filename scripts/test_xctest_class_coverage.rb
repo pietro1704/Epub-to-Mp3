@@ -16,8 +16,8 @@ class XctestClassCoverageTest < Minitest::Test
       write(root, "#{TESTS}/Fixture.swift", classes.map { |name| "final class #{name}: XCTestCase {}\n" }.join)
       write(root, '.github/ios-simulator-test-classes.txt', "# list\n#{simulator.join("\n")}\n")
       write(root, '.github/xctest-no-job-exclusions.txt', "# why\n#{excluded.join("\n")}\n")
-      write(root, '.github/workflows/faber-integration.yml',
-            macos.map { |name| "            -only-testing:EpubToMp3Tests/#{name}\n" }.join)
+      write(root, '.github/macos-test-classes.txt', "# list\n#{macos.join("\n")}\n")
+      write(root, '.github/workflows/faber-integration.yml', "name: x\n")
       write(root, 'ios/EpubToMp3/Package.swift', "let tests = [\n#{package.map { |file| "    \"#{file}\",\n" }.join}]\n")
       yield root
     end
@@ -45,6 +45,23 @@ class XctestClassCoverageTest < Minitest::Test
     fixture(classes: %w[AliveTests], simulator: %w[AliveTests], macos: %w[GoneTests]) do |root|
       assert_equal %w[GoneTests], XctestClassCoverage.stale(root)
     end
+  end
+
+  def test_every_class_list_must_stay_sorted_so_parallel_prs_merge_without_conflicts
+    fixture(classes: %w[ATests BTests], simulator: %w[BTests ATests], macos: %w[ATests BTests]) do |root|
+      assert_equal %w[.github/ios-simulator-test-classes.txt], XctestClassCoverage.unsorted(root)
+    end
+    fixture(classes: %w[ATests BTests], simulator: %w[ATests], macos: %w[BTests ATests]) do |root|
+      assert_equal %w[.github/macos-test-classes.txt], XctestClassCoverage.unsorted(root)
+    end
+    fixture(classes: %w[ATests BTests], simulator: %w[ATests], macos: %w[BTests]) do |root|
+      assert_empty XctestClassCoverage.unsorted(root)
+    end
+  end
+
+  def test_repository_lists_are_sorted_and_the_macos_list_is_checked_in
+    assert File.exist?(File.join(ROOT, '.github/macos-test-classes.txt'))
+    assert_empty XctestClassCoverage.unsorted(ROOT), 'sort the list (LC_ALL=C sort) or run scripts/auto_rebase_list_conflicts.sh'
   end
 
   def test_repository_has_no_test_class_without_a_job
