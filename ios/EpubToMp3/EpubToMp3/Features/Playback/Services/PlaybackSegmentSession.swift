@@ -274,7 +274,9 @@ final class PlaybackSegmentSession {
     /// `ch<N>-seg<M>.mp3` names and collision-safe session filenames such as
     /// `stream-<uuid>-ch<N>-seg<M>-<uuid>.mp3`.
     nonisolated static func segmentIdentityForSegmentItem(_ url: URL) -> SegmentBacklog.Identity? {
-        let name = url.deletingPathExtension().lastPathComponent
+        var name = url.deletingPathExtension().lastPathComponent
+        // The queue is re-read on every clock tick; splitting a bridged NSString is slow.
+        name.makeContiguousUTF8()
         let parts = name.split(separator: "-")
         guard parts.count >= 2 else { return nil }
         for index in parts.indices.dropLast() {
