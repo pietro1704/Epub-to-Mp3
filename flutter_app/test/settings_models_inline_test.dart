@@ -109,7 +109,7 @@ void main() {
   testWidgets(
     'wide Settings (>= 960 dp) embeds Models in the left column with nested navigation and keeps the row below 960',
     (tester) async {
-      await _pumpSettings(tester, const Size(1200, 800));
+      await _pumpSettings(tester, const Size(1200, 1400));
 
       expect(
         find.byKey(const ValueKey('settings-models-row')),
