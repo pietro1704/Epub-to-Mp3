@@ -30,7 +30,8 @@ struct TtsRecoveryCandidate: Equatable, Sendable {
             let identity = entry.identity
             let session = TtsSessionSelection(provider: identity.provider, runtime: runtime,
                 modelID: identity.modelID, modelRevision: revision, voice: nil)
-            return Self(name: identity.provider == "system" ? L10n.string("settings.systemTts") : entry.presentation.modelName,
+            return Self(name: identity.provider == "system" ? L10n.string("settings.systemTts")
+                    : entry.presentation.quality.label(entry.presentation.modelName),
                 selection: TtsSelection(engine: identity.provider, modelID: identity.modelID, voice: nil, session: session))
         }
     }

@@ -137,7 +137,9 @@ enum ReaderModelSwitch {
     /// stays visible (unavailable) when it is not one of them.
     static func content(language: String?, rows: [ModelsByLanguageViewState.Row], picker: ReaderVoicePicker) -> Content {
         var choices = rows.filter { $0.availability == .ready }.map {
-            ReaderVoicePicker.Choice(selection: $0.selection, title: $0.title, selected: picker.marks($0.selection), available: true)
+            ReaderVoicePicker.Choice(selection: $0.selection,
+                                     title: SpeechModelSnapshot.Quality(rawValue: $0.detail)?.label($0.title) ?? $0.title,
+                                     selected: picker.marks($0.selection), available: true)
         }
         let hasNoModel = choices.isEmpty
         if !choices.contains(where: \.selected) {
