@@ -88,6 +88,11 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         player.transportContentUpdates
             .sink { [weak self] _ in self?.refreshPlayerBar() }
             .store(in: &cancellables)
+        // Removing a book changes no transport state. Receive after the change lands.
+        library.$books.map { $0.map(\.id) }.removeDuplicates().dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshPlayerBar() }
+            .store(in: &cancellables)
         playerPresentation.objectWillChange
             // Read the committed presentation value before opening/closing a sheet.
             .receive(on: RunLoop.main)
@@ -469,9 +474,11 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             ?? player.location.playingBookID
         let dismissal = MiniPlayerDismissal()
         let showsReaderChrome = !(detailController is MacReaderViewController) || !readerChromeHidden
+        // Like iOS, a book that left the library has no mini player of its own.
+        let isRemoved = bookID.map { id in !library.books.contains { $0.id == id } } ?? false
         let hasReadingContext = !dismissal.isDismissed(bookID: bookID) && (player.snapshot != nil
-            || player.location.readingBookID != nil
-            || library.books.contains { $0.lastOpenedAt != nil })
+            || (!isRemoved && (player.location.readingBookID != nil
+                || library.books.contains { $0.lastOpenedAt != nil })))
         // Keep the internal stack constrained to the full bar width. Toggling
         // only `isHidden` leaves the bar visible with its edge constraints
         // deactivated, which collapses the content to the leading edge and
