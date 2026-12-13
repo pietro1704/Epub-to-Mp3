@@ -88,6 +88,38 @@ enum LanguageModelPlayback {
         }
     }
 
+    /// What is missing when a book is opened and no installed voice can read it.
+    static func missingVoice(
+        for book: BookEntity, settings: AppSettings, dependencies: Dependencies
+    ) async -> LanguageModelResolution.Missing? {
+        guard settings.bookVoices.voice(bookID: book.id) == nil,
+              let language = await resolvedLanguage(of: book, dependencies) else { return nil }
+        var request = LanguageModelResolutionRequest(bookLanguage: language, platform: LanguageModelResolutionRequest.currentPlatform)
+        request.perLanguageChoices = settings.languageModelChoices
+        request.primary = settings.primaryTtsSelection
+        request.allowOnlineFallback = settings.allowOnlineAudioFallback
+        request.allowAutomaticSystemVoiceFallback = settings.allowAutomaticSystemVoiceFallback
+        request.installedModelIDs = await dependencies.installedModelIDs()
+        request.systemVoices = dependencies.systemVoiceLanguages()
+        guard let resolution = try? dependencies.resolve(request), resolution.status == .missingModel else { return nil }
+        return resolution.missing
+    }
+
+    /// Opening a book with no installed voice asks once; accepting preselects Rust's ideal voice and opens Models.
+    static func warnMissingVoiceOnOpen(
+        for book: BookEntity, settings: AppSettings, dependencies: Dependencies,
+        ask: (_ language: String) async -> Bool, openModels: (_ language: String) -> Void
+    ) async {
+        guard let missing = await missingVoice(for: book, settings: settings, dependencies: dependencies),
+              await ask(missing.language) else { return }
+        // An uninstalled choice is skipped by Rust until the user installs it from the Models screen.
+        if let ideal = missing.ideal {
+            settings.selectLanguageModel(TtsSelection(engine: ideal.engine, modelID: ideal.modelID, voice: nil),
+                                         for: missing.language)
+        }
+        openModels(missing.language)
+    }
+
     /// The saved preferences with `selection` as the primary.
     private static func use(_ selection: TtsSelection, settings: AppSettings) -> Outcome {
         let current = settings.ttsPreferences

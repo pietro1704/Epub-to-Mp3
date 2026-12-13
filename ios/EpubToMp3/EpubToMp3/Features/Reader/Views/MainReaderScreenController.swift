@@ -290,6 +290,7 @@ final class MainReaderScreenController: UIViewController {
             }
         }
         replaceActivePlaybackIfNeeded(for: book)
+        warnMissingVoice(for: book)
         // Reset immersive chrome only when creating/opening a different
         // reader. Playback/title updates during pagination re-enter render()
         // but must not make the hidden mini player visible again.

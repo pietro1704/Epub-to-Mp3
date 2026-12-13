@@ -263,6 +263,23 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         Task { await converter.openLibraryBook(bookID) }
     }
 
+    /// Opening a book no installed voice can read offers the voice models.
+    private func warnMissingVoice(bookID: String, on reader: MacReaderViewController) {
+        guard let book = library.books.first(where: { $0.id == bookID }) else { return }
+        Task { [weak self, weak reader] in
+            guard let self else { return }
+            await LanguageModelPlayback.warnMissingVoiceOnOpen(
+                for: book, settings: settings, dependencies: .live(library: library),
+                ask: { [weak self, weak reader] language in
+                    // The reader must still be the screen on show, with nothing over it.
+                    guard let self, let reader, detailController === reader,
+                          let window = reader.view.window, window.attachedSheet == nil else { return false }
+                    return await MacTtsMissingVoiceAlert.askToOpenModels(language: language, in: window)
+                },
+                openModels: { MacTtsMissingVoiceAlert.openModels(language: $0) })
+        }
+    }
+
     func showReader(bookID: String) {
         playbackSession.cancel(ifReplacingBook: bookID)
         sidebarPresentation.select(.library)
@@ -294,6 +311,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             }
         )
         reader.setBook(bookID)
+        warnMissingVoice(bookID: bookID, on: reader)
         if let current = detailController {
             (current as? MacReaderViewController)?.cancelBookOpen()
             current.view.removeFromSuperview()

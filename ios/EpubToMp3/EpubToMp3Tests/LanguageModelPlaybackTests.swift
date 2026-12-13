@@ -238,6 +238,44 @@ final class LanguageModelPlaybackTests: XCTestCase {
         }
     }
 
+    // MARK: Opening a book with no installed voice
+
+    private func noVoiceDependencies(installed: [String] = []) -> LanguageModelPlayback.Dependencies {
+        LanguageModelPlayback.Dependencies(
+            bookLanguage: { _ in "es-ES" },
+            resolve: { try ConverterFFIAdapter.shared.resolveLanguageModel($0) },
+            installedModelIDs: { installed }, systemVoiceLanguages: { [] })
+    }
+
+    func testOpeningABookWithoutAVoiceAsksAndPreselectsTheIdealVoiceInModels() async throws {
+        let (settings, defaults, name) = try makeSettings()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let missing = await LanguageModelPlayback.missingVoice(for: book, settings: settings,
+                                                               dependencies: noVoiceDependencies())
+        let ideal = try XCTUnwrap(missing?.ideal, "Rust names the ideal voice of the book's language")
+        var asked: [String] = []
+        var opened: [String] = []
+        await LanguageModelPlayback.warnMissingVoiceOnOpen(
+            for: book, settings: settings, dependencies: noVoiceDependencies(),
+            ask: { asked.append($0); return true }, openModels: { opened.append($0) })
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertEqual(opened, asked)
+        XCTAssertEqual(settings.languageModelChoices["es"]?.modelID, ideal.modelID)
+    }
+
+    func testDismissingTheMissingVoiceAlertChangesNothing() async throws {
+        let (settings, defaults, name) = try makeSettings()
+        defer { defaults.removePersistentDomain(forName: name) }
+        var asked = 0
+        var opened = 0
+        await LanguageModelPlayback.warnMissingVoiceOnOpen(
+            for: book, settings: settings, dependencies: noVoiceDependencies(),
+            ask: { _ in asked += 1; return false }, openModels: { _ in opened += 1 })
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(opened, 0)
+        XCTAssertTrue(settings.languageModelChoices.isEmpty)
+    }
+
     // MARK: Primary language of the book (HOTFIX A0)
 
     private func analysis(languages: [String], confirmed: String? = "fr-FR", declared: String? = "pt",
