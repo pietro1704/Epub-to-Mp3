@@ -39,6 +39,7 @@ final class MacSettingsStorageFailureTests: XCTestCase {
         XCTAssertFalse(fixture.attempts.failed)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.audioURL.path))
         XCTAssertEqual(fixture.library.books.first?.cachedOffline, false)
+        try await fixture.library.flushPersistence()
         let reopened = LibraryStore(defaults: fixture.defaults)
         XCTAssertEqual(reopened.books.count, 1)
         XCTAssertEqual(reopened.books.first?.id, fixture.library.books.first?.id)
