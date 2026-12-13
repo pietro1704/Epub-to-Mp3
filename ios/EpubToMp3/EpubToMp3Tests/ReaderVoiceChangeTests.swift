@@ -332,10 +332,10 @@ final class ReaderVoiceChangeTests: XCTestCase {
         let picker = ReaderVoicePicker(selection: .systemDefault) { changes.append($0) }
         let cadu = TtsSelection(engine: "piper", modelID: "pt_BR-cadu-medium", voice: nil)
         let content = ReaderModelSwitch.content(language: "pt", rows: [row("pt_BR-cadu-medium", "Cadu", .ready)], picker: picker)
-        content.choose(cadu, picker: picker, settings: settings)
+        content.choose(cadu, settings: settings)
         XCTAssertEqual(changes, [cadu], "The live switch restarts at once through the existing picker")
         XCTAssertNil(settings.languageModelChoices["pt"], "A reader pick belongs to the book, not to the language")
-        content.choose(.systemDefault, picker: picker, settings: settings)
+        content.choose(.systemDefault, settings: settings)
         XCTAssertEqual(changes, [cadu], "Choosing the active voice changes nothing")
     }
 

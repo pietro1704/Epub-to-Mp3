@@ -62,7 +62,7 @@ enum ReaderVoicePickerPresentation {
                 ?? picker.choices(from: catalog, allowOnlineFallback: settings.allowOnlineAudioFallback) {
             let title = choice.selected ? "✓ \(choice.title)" : choice.title
             let action = UIAlertAction(title: title, style: .default) { _ in
-                if let content { content.choose(choice.selection, picker: picker, settings: settings) }
+                if let content { content.choose(choice.selection, settings: settings) }
                 else { picker.choose(choice.selection) }
             }
             action.isEnabled = choice.available
@@ -174,7 +174,7 @@ private final class ReaderVoicePickerPresentation: NSObject {
 
     @objc private func choose(_ item: NSMenuItem) {
         guard choices.indices.contains(item.tag), choices[item.tag].available else { return }
-        if let content { content.choose(choices[item.tag].selection, picker: picker, settings: settings) }
+        if let content { content.choose(choices[item.tag].selection, settings: settings) }
         else { picker.choose(choices[item.tag].selection) }
     }
 
