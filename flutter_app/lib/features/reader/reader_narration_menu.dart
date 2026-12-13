@@ -41,7 +41,9 @@ final readerBookLanguageProvider = FutureProvider.autoDispose
         final library = ref.read(libraryStoreProvider);
         final index = library.books.indexWhere((book) => book.id == bookId);
         if (index < 0) return null;
-        final path = await library.ensureSupportedBookPath(library.books[index]);
+        final path = await library.ensureSupportedBookPath(
+          library.books[index],
+        );
         final analysis = await ref
             .read(bookLanguageCacheProvider)
             .analysis(
@@ -51,7 +53,10 @@ final readerBookLanguageProvider = FutureProvider.autoDispose
             );
         final tag = primaryBookLanguage(
           analysis,
-          corrected: ref.read(bookLanguageCorrectionsProvider).decision(bookId).bookLanguage,
+          corrected: ref
+              .read(bookLanguageCorrectionsProvider)
+              .decision(bookId)
+              .bookLanguage,
         );
         if (tag == null || tag.trim().isEmpty) return null;
         return LanguageModelChoices.baseLanguage(tag);
@@ -99,7 +104,8 @@ List<TtsSelection> readerNarrationChoices({
         !installedModelIds.contains(modelId)) {
       return;
     }
-    if (candidate.manualModel && !candidate.representsSameRequest(preferences.primary)) {
+    if (candidate.manualModel &&
+        !candidate.representsSameRequest(preferences.primary)) {
       return;
     }
     if (candidate.engine == 'edge' &&
@@ -127,7 +133,8 @@ List<TtsSelection> readerNarrationChoices({
 /// it (installed models serving the language, the system voice when the
 /// platform has one, and online speech once consented). The active primary is
 /// always listed and marked, even when it is not one of them.
-({List<TtsSelection> choices, bool hasNoModel}) readerNarrationChoicesForLanguage({
+({List<TtsSelection> choices, bool hasNoModel})
+readerNarrationChoicesForLanguage({
   required String language,
   required TtsPreferences preferences,
   required TtsCatalog? catalog,
@@ -319,6 +326,13 @@ class ReaderNarrationMenu extends ConsumerWidget {
     final onlyActive = forLanguage?.hasNoModel ?? false;
 
     Future<void> selectVoice(Object value) async {
+      if (value is _PunctuationOption) {
+        // Per book, and used from the next audio generated: nothing playing is changed.
+        await ref
+            .read(bookPunctuationProvider(bookId!).notifier)
+            .change((current) => value.toggled(current));
+        return;
+      }
       if (value == _openModels) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -348,6 +362,11 @@ class ReaderNarrationMenu extends ConsumerWidget {
       await onChanged?.call(selected, sentence);
     }
 
+    final punctuation = bookId == null
+        ? const PunctuationNarration()
+        : ref.watch(bookPunctuationProvider(bookId!)) ??
+              globalPreferences.punctuationNarration;
+
     List<PopupMenuEntry<Object>> voiceItems() => [
       PopupMenuItem<Object>(
         enabled: false,
@@ -369,6 +388,20 @@ class ReaderNarrationMenu extends ConsumerWidget {
           value: _useDefault,
           child: Text(t.readingUseDefault),
         ),
+      ],
+      if (bookId != null) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem<Object>(
+          enabled: false,
+          child: _MenuNote(t.readerPunctuationNarrationTitle),
+        ),
+        for (final option in _PunctuationOption.values)
+          CheckedPopupMenuItem<Object>(
+            key: ValueKey('reader-punctuation-${option.name}'),
+            value: option,
+            checked: option.isOn(punctuation),
+            child: Text(option.label(t)),
+          ),
       ],
       const PopupMenuDivider(),
       if (onlyActive)
@@ -407,6 +440,35 @@ class ReaderNarrationMenu extends ConsumerWidget {
       if (context.mounted && selection != null) await selectVoice(selection);
     });
   }
+}
+
+/// One punctuation option of the reading-book menu (the same four as the 16e).
+enum _PunctuationOption {
+  quotes,
+  parentheses,
+  dashes,
+  colons;
+
+  bool isOn(PunctuationNarration value) => switch (this) {
+    quotes => value.quotes,
+    parentheses => value.parentheses,
+    dashes => value.dashes,
+    colons => value.colons,
+  };
+
+  PunctuationNarration toggled(PunctuationNarration value) => switch (this) {
+    quotes => value.copyWith(quotes: !value.quotes),
+    parentheses => value.copyWith(parentheses: !value.parentheses),
+    dashes => value.copyWith(dashes: !value.dashes),
+    colons => value.copyWith(colons: !value.colons),
+  };
+
+  String label(AppLocalizations t) => switch (this) {
+    quotes => t.narrateQuotationMarks,
+    parentheses => t.narrateParentheses,
+    dashes => t.narrateDashes,
+    colons => t.narrateColons,
+  };
 }
 
 /// A section label or note inside a popup menu. It is not actionable, so the item is disabled, but

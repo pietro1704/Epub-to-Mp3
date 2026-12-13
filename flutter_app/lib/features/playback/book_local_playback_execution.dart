@@ -115,6 +115,20 @@ mixin BookLocalPlaybackExecution
           );
         }
       }
+      if (isNewJob) {
+        // The book's own punctuation choices (reading menu) apply from this new audio on.
+        final bookPunctuation = ref.read(
+          bookPunctuationProvider(widget.bookId),
+        );
+        if (bookPunctuation != null) {
+          ttsSnapshot = ttsSnapshot.withPunctuationNarration(
+            quotes: bookPunctuation.quotes,
+            parentheses: bookPunctuation.parentheses,
+            dashes: bookPunctuation.dashes,
+            colons: bookPunctuation.colons,
+          );
+        }
+      }
       final ttsSupport = await getApplicationSupportDirectory();
       if (!_isCurrentConversion(generation)) return;
       final corrections = ref.read(bookLanguageCorrectionsProvider);

@@ -75,26 +75,6 @@ class VoiceSelectionSettings extends ConsumerWidget {
                   ),
                 ),
               ),
-              // Quotes and parentheses follow footnotes, as in the 16e
-              // (ModelsScreenController.swift NarrationRow.quotes/.parentheses).
-              SwitchListTile(
-                key: const ValueKey('tts-narrate-quotes'),
-                title: Text(t.narrateQuotationMarks),
-                subtitle: Text(t.narrateQuotationMarksDescription),
-                value: preferences.punctuationNarration.quotes,
-                onChanged: (value) => notifier.setTtsPreferences(
-                  preferences.withPunctuationNarration(quotes: value),
-                ),
-              ),
-              SwitchListTile(
-                key: const ValueKey('tts-narrate-parentheses'),
-                title: Text(t.narrateParentheses),
-                subtitle: Text(t.narrateParenthesesDescription),
-                value: preferences.punctuationNarration.parentheses,
-                onChanged: (value) => notifier.setTtsPreferences(
-                  preferences.withPunctuationNarration(parentheses: value),
-                ),
-              ),
               // The default level for new audio; the 16e keeps it after footnotes
               // (ModelsScreenController.swift NarrationRow.silenceTrim).
               Padding(

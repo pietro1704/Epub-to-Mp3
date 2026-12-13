@@ -109,17 +109,62 @@ enum FootnoteNarration { inline, skip }
 enum SilenceTrim { off, light, medium, strong }
 
 class PunctuationNarration {
-  const PunctuationNarration({this.quotes = true, this.parentheses = true});
+  const PunctuationNarration({
+    this.quotes = true,
+    this.parentheses = true,
+    this.dashes = false,
+    this.colons = false,
+  });
 
   final bool quotes;
   final bool parentheses;
 
-  Map<String, bool> toJson() => {'quotes': quotes, 'parentheses': parentheses};
+  /// Em/en dashes (travessão); off by default.
+  final bool dashes;
+
+  /// Colons followed by a space (dois-pontos); off by default.
+  final bool colons;
+
+  bool get isDefault => quotes && parentheses && !dashes && !colons;
+
+  PunctuationNarration copyWith({
+    bool? quotes,
+    bool? parentheses,
+    bool? dashes,
+    bool? colons,
+  }) => PunctuationNarration(
+    quotes: quotes ?? this.quotes,
+    parentheses: parentheses ?? this.parentheses,
+    dashes: dashes ?? this.dashes,
+    colons: colons ?? this.colons,
+  );
+
+  /// Only the options that differ from the Rust defaults beyond quotes/parentheses are added,
+  /// so existing saved preferences and cache identities stay unchanged.
+  Map<String, bool> toJson() => {
+    'quotes': quotes,
+    'parentheses': parentheses,
+    if (dashes) 'dashes': true,
+    if (colons) 'colons': true,
+  };
 
   factory PunctuationNarration.fromJson(Object? json) => PunctuationNarration(
     quotes: json is! Map || json['quotes'] != false,
     parentheses: json is! Map || json['parentheses'] != false,
+    dashes: json is Map && json['dashes'] == true,
+    colons: json is Map && json['colons'] == true,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PunctuationNarration &&
+      other.quotes == quotes &&
+      other.parentheses == parentheses &&
+      other.dashes == dashes &&
+      other.colons == colons;
+
+  @override
+  int get hashCode => Object.hash(quotes, parentheses, dashes, colons);
 }
 
 class TtsPreferences {
@@ -191,19 +236,25 @@ class TtsPreferences {
     punctuationNarration: punctuationNarration,
   );
 
-  TtsPreferences withPunctuationNarration({bool? quotes, bool? parentheses}) =>
-      TtsPreferences(
-        primary: primary,
-        secondary: secondary,
-        allowOnlineFallback: allowOnlineFallback,
-        policyVersion: policyVersion,
-        footnoteNarration: footnoteNarration,
-        silenceTrim: silenceTrim,
-        punctuationNarration: PunctuationNarration(
-          quotes: quotes ?? punctuationNarration.quotes,
-          parentheses: parentheses ?? punctuationNarration.parentheses,
-        ),
-      );
+  TtsPreferences withPunctuationNarration({
+    bool? quotes,
+    bool? parentheses,
+    bool? dashes,
+    bool? colons,
+  }) => TtsPreferences(
+    primary: primary,
+    secondary: secondary,
+    allowOnlineFallback: allowOnlineFallback,
+    policyVersion: policyVersion,
+    footnoteNarration: footnoteNarration,
+    silenceTrim: silenceTrim,
+    punctuationNarration: punctuationNarration.copyWith(
+      quotes: quotes,
+      parentheses: parentheses,
+      dashes: dashes,
+      colons: colons,
+    ),
+  );
 
   const TtsPreferences({
     this.primary = TtsSelection.faber,
@@ -238,7 +289,7 @@ class TtsPreferences {
     if (footnoteNarration != FootnoteNarration.inline)
       'footnote_narration': footnoteNarration.name,
     if (silenceTrim != SilenceTrim.off) 'silence_trim': silenceTrim.name,
-    if (!punctuationNarration.quotes || !punctuationNarration.parentheses)
+    if (!punctuationNarration.isDefault)
       'punctuation_narration': punctuationNarration.toJson(),
   };
   factory TtsPreferences.fromJson(Map<String, dynamic> json) => TtsPreferences(

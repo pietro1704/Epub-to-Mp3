@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
+import 'package:flutter_app/models/tts_catalog.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
+import 'package:flutter_app/features/reader/reader_narration_menu.dart';
 import 'package:flutter_app/features/settings/settings_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,51 +32,105 @@ void main() {
     },
   );
 
+  test('dashes and colons are off by default and serialized only when on', () {
+    const defaults = TtsPreferences();
+    expect(defaults.punctuationNarration.dashes, isFalse);
+    expect(defaults.punctuationNarration.colons, isFalse);
+    final on = defaults.withPunctuationNarration(dashes: true, colons: true);
+    expect(on.toJson()['punctuation_narration'], {
+      'quotes': true,
+      'parentheses': true,
+      'dashes': true,
+      'colons': true,
+    });
+    final back = TtsPreferences.fromJson(on.toJson());
+    expect(back.punctuationNarration.dashes, isTrue);
+    expect(back.punctuationNarration.colons, isTrue);
+  });
+
+  testWidgets('Settings and Models no longer carry the punctuation switches', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(child: VoiceSelectionSettings()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tts-narrate-quotes')), findsNothing);
+    expect(find.byKey(const ValueKey('tts-narrate-parentheses')), findsNothing);
+  });
+
   testWidgets(
-    'the Models switches default on, sit after footnotes and before silence trim like the 16e, and persist each choice',
+    'the reading-book menu toggles each punctuation option for that book only',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          ttsCatalogProvider.overrideWith(
+            (ref) => Future<TtsCatalog>.error(StateError('no catalog')),
+          ),
+          installedNarrationModelIdsProvider.overrideWith(
+            (ref) async => const {'pt_BR-faber-medium'},
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-          child: const MaterialApp(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: SingleChildScrollView(child: VoiceSelectionSettings()),
+              appBar: AppBar(
+                actions: const [ReaderNarrationMenu(bookId: 'book-a')],
+              ),
             ),
           ),
         ),
       );
+      await tester.pump();
+      Future<void> open() async {
+        await tester.tap(find.byKey(const ValueKey('reader-overflow-menu')));
+        await tester.pumpAndSettle();
+      }
+
+      bool checked(String key) => tester
+          .widget<CheckedPopupMenuItem<Object>>(find.byKey(ValueKey(key)))
+          .checked;
+
+      await open();
+      expect(checked('reader-punctuation-quotes'), isTrue);
+      expect(checked('reader-punctuation-parentheses'), isTrue);
+      expect(checked('reader-punctuation-dashes'), isFalse);
+      expect(checked('reader-punctuation-colons'), isFalse);
+      await tester.tap(find.byKey(const ValueKey('reader-punctuation-dashes')));
       await tester.pumpAndSettle();
-      final quotes = find.byKey(const ValueKey('tts-narrate-quotes'));
-      final parens = find.byKey(const ValueKey('tts-narrate-parentheses'));
-      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-      expect(
-        top('tts-footnote-narration'),
-        lessThan(top('tts-narrate-quotes')),
-      );
-      expect(
-        top('tts-narrate-quotes'),
-        lessThan(top('tts-narrate-parentheses')),
-      );
-      expect(top('tts-narrate-parentheses'), lessThan(top('tts-silence-trim')));
-      expect(tester.widget<SwitchListTile>(quotes).value, isTrue);
-      expect(tester.widget<SwitchListTile>(parens).value, isTrue);
-      await tester.tap(quotes);
-      await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(quotes).value, isFalse);
-      expect(tester.widget<SwitchListTile>(parens).value, isTrue);
-      final container = ProviderScope.containerOf(tester.element(quotes));
+      expect(container.read(bookPunctuationProvider('book-a'))?.dashes, isTrue);
+      expect(container.read(bookPunctuationProvider('book-b')), isNull);
       expect(
         container
             .read(settingsProvider)
             .ttsPreferences
             .punctuationNarration
-            .quotes,
+            .dashes,
         isFalse,
+        reason: 'the default for other books is untouched',
       );
+      await open();
+      expect(checked('reader-punctuation-dashes'), isTrue);
     },
   );
 
