@@ -24,18 +24,30 @@ struct TtsPreferences: Codable, Sendable, Equatable {
     var footnoteNarration: FootnoteNarration? = nil
     /// How much silence Rust trims from new audio; nil is the Rust default (`off`) and is not sent.
     var silenceTrim: SilenceTrim? = nil
+    /// Spoken quotation marks and parentheses; nil is the Rust default (both on) and is not sent.
+    var punctuationNarration: PunctuationNarration? = nil
     enum CodingKeys: String, CodingKey {
         case primary, secondary
         case allowOnlineFallback = "allow_online_fallback"
         case policyVersion = "policy_version"
         case footnoteNarration = "footnote_narration"
         case silenceTrim = "silence_trim"
+        case punctuationNarration = "punctuation_narration"
     }
 }
 
 /// Rust `FootnoteNarration`: `inline` reads each note at its reference, `skip` leaves the notes out.
 enum FootnoteNarration: String, Codable, Sendable, Equatable {
     case inline, skip
+}
+
+/// Rust `PunctuationNarration`: which punctuation groups Rust speaks in the book language.
+struct PunctuationNarration: Codable, Sendable, Equatable {
+    var quotes: Bool
+    var parentheses: Bool
+
+    /// What `TtsPreferences` carries: both on is the Rust default and is left out.
+    var sentValue: Self? { quotes && parentheses ? nil : self }
 }
 
 /// Rust `SilenceTrim`, in the order the levels are offered. Rust does the trimming.

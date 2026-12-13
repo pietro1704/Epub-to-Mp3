@@ -93,7 +93,7 @@ final class ModelsScreenController: UITableViewController {
     /// Section 0 of the root holds the fallback switches and the
     /// language list entry; one section with the voice for each language follows. On the language page
     /// section 0 holds the Automatic row and the voice groups follow.
-    private enum NarrationRow: Int, CaseIterable { case automaticSystemFallback, onlineFallback, footnotes, silenceTrim, languages }
+    private enum NarrationRow: Int, CaseIterable { case automaticSystemFallback, onlineFallback, footnotes, quotes, parentheses, silenceTrim, languages }
 
     override func numberOfSections(in tableView: UITableView) -> Int { onlyLanguage == nil ? 2 : groups.count + 1 }
 
@@ -225,6 +225,20 @@ final class ModelsScreenController: UITableViewController {
                            subtitle: L10n.string("settings.footnoteNarrationDescription"),
                            isOn: model.narratesFootnotes, accessibilityIdentifier: "settings.tts.footnoteNarration")
             cell.onValueChanged = { [weak self] reads in self?.model.narratesFootnotes = reads }
+            return cell
+        case .quotes:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "Switch", for: indexPath) as! IOSSwitchCell
+            cell.configure(title: L10n.string("settings.narrateQuotes"),
+                           subtitle: L10n.string("settings.narrateQuotesDescription"),
+                           isOn: model.narratesQuotes, accessibilityIdentifier: "settings.tts.narrateQuotes")
+            cell.onValueChanged = { [weak self] reads in self?.model.narratesQuotes = reads }
+            return cell
+        case .parentheses:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "Switch", for: indexPath) as! IOSSwitchCell
+            cell.configure(title: L10n.string("settings.narrateParentheses"),
+                           subtitle: L10n.string("settings.narrateParenthesesDescription"),
+                           isOn: model.narratesParentheses, accessibilityIdentifier: "settings.tts.narrateParentheses")
+            cell.onValueChanged = { [weak self] reads in self?.model.narratesParentheses = reads }
             return cell
         case .silenceTrim:
             let cell = tableView.dequeueReusableCell(withIdentifier: "SilenceTrim", for: indexPath)
