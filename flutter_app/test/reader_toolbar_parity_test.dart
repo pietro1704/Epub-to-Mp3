@@ -81,4 +81,49 @@ void main() {
     expect(_bar(t), epub);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
+    testWidgets(
+      'on $platform every reader action sits at the right of the top bar',
+      (t) async {
+        debugDefaultTargetPlatformOverride = platform;
+        await _pump(
+          t,
+          (_) => Scaffold(
+            body: InstantReaderView(
+              fulltext: EbookFulltext.fromJson({
+                'jobId': 'b',
+                'bookTitle': 'Sample',
+                'chapters': [
+                  {'index': 0, 'name': 'One', 'text': 'Text.'},
+                ],
+              }),
+              bookId: 'b',
+            ),
+          ),
+        );
+        final bar = t.getRect(find.byType(ReaderToolbar));
+        final title = t.getRect(find.text('Sample').first);
+        final actions = _bar(t);
+        expect(
+          actions,
+          containsAll([
+            'reader-tool-appearance',
+            'reader-tool-contents',
+            'reader-tool-search',
+          ]),
+        );
+        for (final key in actions) {
+          final r = t.getRect(find.byKey(ValueKey(key)));
+          expect(r.left, greaterThanOrEqualTo(title.right), reason: key);
+          expect(r.right, lessThanOrEqualTo(bar.right), reason: key);
+        }
+        expect(
+          bar.right - t.getRect(find.byKey(ValueKey(actions.last))).right,
+          lessThan(120),
+        );
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  }
 }
