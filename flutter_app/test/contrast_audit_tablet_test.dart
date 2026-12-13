@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_app/design_system/app_theme.dart';
+import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
+import 'package:flutter_app/models/language_model_resolution.dart';
 import 'package:flutter_app/screens/root_screen.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +43,11 @@ Future<List<ContrastFinding>> _audit(
     AuditHost(
       boundaryKey: key,
       child: ProviderScope(
-        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          // The audit renders the Models tab; it must not reach the native converter.
+          embeddedConverterProvider.overrideWithValue(_CatalogFreeConverter()),
+        ],
         child: MaterialApp(
           theme: AppTheme.forBrightness(brightness, highContrast: highContrast),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -102,4 +108,14 @@ void main() {
       }
     }
   }
+}
+
+/// A converter with an empty voice catalog, so screens that list voices render without the FFI.
+class _CatalogFreeConverter extends UnavailableEmbeddedConverter {
+  @override
+  Future<List<TtsCatalogLanguage>> ttsCatalogLanguages() async => const [];
+
+  @override
+  Future<String> ttsModels() async =>
+      '{"schema_version":3,"providers":[],"entries":[]}';
 }
