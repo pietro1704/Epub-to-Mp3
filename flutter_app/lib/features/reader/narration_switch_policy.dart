@@ -95,8 +95,9 @@ String? sentenceIdAtSourceOffset(
   }
   if (low == 0) return null;
   final found = spans[low - 1];
-  if (found.startChar < 0 || found.startChar >= _scalarCount(chapter.text))
+  if (found.startChar < 0 || found.startChar >= _scalarCount(chapter.text)) {
     return null;
+  }
   return found.id;
 }
 
