@@ -4,6 +4,27 @@ import 'package:flutter_app/models/tts_catalog.dart';
 import 'package:flutter_app/models/tts_preferences.dart';
 
 void main() {
+  test('the catalog exposes each voice quality from Rust presentation', () {
+    final catalog = TtsCatalog.decode(jsonEncode({
+      'schema_version': 3,
+      'providers': [
+        {
+          'provider': 'piper',
+          'runtime': 'piper',
+          'targets': ['linux'],
+          'capabilities': {'audio_bytes': true},
+        },
+      ],
+      'entries': [
+        {
+          ..._entry('en_US-ljspeech-high', 'piper', 'piper', 'sha'),
+          'presentation': {'quality': 'high', 'model_name': 'LJSpeech'},
+        },
+      ],
+    }));
+    expect(catalog.models.single['quality'], 'high');
+  });
+
   test('stale catalogs cannot list or offer Piper Low models', () {
     final catalog = TtsCatalog.decode(jsonEncode({
       'schema_version': 3,

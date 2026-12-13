@@ -36,7 +36,6 @@ List<Map<String, dynamic>> languageModelRows(
       model,
 ];
 
-
 class ModelsLanguageScreen extends ConsumerStatefulWidget {
   const ModelsLanguageScreen({super.key, required this.language});
 
@@ -135,7 +134,8 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     });
   }
 
-  static bool _isOnline(Map<String, dynamic> model) => model['engine'] == 'edge';
+  static bool _isOnline(Map<String, dynamic> model) =>
+      model['engine'] == 'edge';
 
   static TtsSelection _selectionFor(Map<String, dynamic> model) => TtsSelection(
     engine: model['engine'] as String,
@@ -185,7 +185,9 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
       }
       if (last?.stage == ModelInstallStage.completed) {
         // Tapping a voice to download it is choosing it for this language.
-        ref.read(languageModelChoicesProvider.notifier).choose(_base, _selectionFor(model));
+        ref
+            .read(languageModelChoicesProvider.notifier)
+            .choose(_base, _selectionFor(model));
       } else if (last?.stage == ModelInstallStage.failed && mounted) {
         final t = AppLocalizations.of(context)!;
         final failure = last?.failure;
@@ -213,9 +215,8 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
 
@@ -226,7 +227,9 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
 
   String? _details(AppLocalizations t, Map<String, dynamic> model) {
     final bytes = model['download_bytes'];
-    final megabytes = bytes is num && bytes > 0 ? (bytes / 1000000).ceil() : null;
+    final megabytes = bytes is num && bytes > 0
+        ? (bytes / 1000000).ceil()
+        : null;
     return megabytes == null ? null : t.modelsSizeMb(megabytes);
   }
 
@@ -262,7 +265,8 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     final needsReinstall =
         installState == 'corrupted' || installState == 'stale_revision';
     final stateLabel = modelInstallationStateLabel(t, model);
-    final showState = stateLabel != null &&
+    final showState =
+        stateLabel != null &&
         (needsReinstall ||
             installState == 'not_applicable' ||
             installState == 'not_inspected' ||
@@ -275,6 +279,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
       if (!usable) t.modelsOnlineNeedsConsent,
       if (usable && showState) stateLabel,
       if (usable && !showState && !installed) t.modelsNotInstalled,
+      ?modelQualityLabel(model),
       if (usable) ?details,
       ?_licenceLabel(t, model),
     ].join(' · ');
@@ -352,8 +357,13 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final choices = ref.watch(languageModelChoicesProvider);
-    final allowOnline = ref.watch(settingsProvider).ttsPreferences.allowOnlineFallback;
-    final systemVoices = ref.watch(systemVoiceLanguagesProvider).asData?.value ?? const <String>[];
+    final allowOnline = ref
+        .watch(settingsProvider)
+        .ttsPreferences
+        .allowOnlineFallback;
+    final systemVoices =
+        ref.watch(systemVoiceLanguagesProvider).asData?.value ??
+        const <String>[];
     final choice = choices.choiceFor(_base);
     return Scaffold(
       appBar: AppBar(title: Text(languageEndonym(_base))),
@@ -362,7 +372,8 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
           FutureBuilder<ModelsData>(
             future: _data,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
+              if (snapshot.connectionState != ConnectionState.done &&
+                  !snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
@@ -390,7 +401,9 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                       child: Text(
                         _error!,
                         key: const ValueKey('models-error'),
-                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                   ListTile(
@@ -398,7 +411,9 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                     leading: _radio(choice == null),
                     title: Text(t.modelsAutomatic),
                     subtitle: Text(t.modelsAutomaticDesc),
-                    onTap: () => ref.read(languageModelChoicesProvider.notifier).clear(_base),
+                    onTap: () => ref
+                        .read(languageModelChoicesProvider.notifier)
+                        .clear(_base),
                   ),
                   if (speaksSystem) ...[
                     _header(t.modelsSystemSection),
@@ -418,7 +433,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                         model: model,
                         installed: data.installed.contains(model['id']),
                         usable: true,
-                                        choices: choices,
+                        choices: choices,
                         t: t,
                       ),
                   ],
@@ -429,7 +444,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                         model: model,
                         installed: data.installed.contains(model['id']),
                         usable: allowOnline,
-                                        choices: choices,
+                        choices: choices,
                         t: t,
                       ),
                   ],
@@ -441,4 +456,10 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
       ),
     );
   }
+}
+
+/// The quality Rust's catalog declares for a voice (low, medium or high), as the iPhone lists it.
+String? modelQualityLabel(Map<String, dynamic> model) {
+  final quality = model['quality'];
+  return quality is String && quality.trim().isNotEmpty ? quality.trim() : null;
 }
