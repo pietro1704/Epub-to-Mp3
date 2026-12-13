@@ -21,6 +21,8 @@ final class MacPlayerBarViewController: NSViewController {
     private var cancellable: AnyCancellable?
     private var contentEdgeConstraints: [NSLayoutConstraint] = []
     private var isCollapsed = true
+    private(set) var refreshCount = 0
+    private var shownCover: Data?
 
     init(player: AudioPlayer, library: LibraryStore, onStartPlayback: @escaping () -> Void, onShowFullPlayer: @escaping () -> Void) {
         self.player = player
@@ -131,7 +133,11 @@ final class MacPlayerBarViewController: NSViewController {
         }
         view = background
         view.addGestureRecognizer(NSPanGestureRecognizer(target: self, action: #selector(dragPlayer(_:))))
-        cancellable = player.transportUpdates.sink { [weak self] _ in self?.refresh() }
+        // The playback clock publishes four times a second; redraw only when something shown changes.
+        cancellable = player.transportUpdates
+            .compactMap { [weak self] state in self?.shown(state) }
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.refresh() }
         refresh()
     }
 
@@ -186,19 +192,41 @@ final class MacPlayerBarViewController: NSViewController {
     }
     @objc private func showFullPlayer() { onShowFullPlayer() }
 
+    private struct Shown: Equatable {
+        let content: PlaybackTransportState.Content
+        let remaining: String
+        let bookID: String?
+        let bookTitle: String?
+        let cover: Data?
+    }
+
+    private func shown(_ transport: PlaybackTransportState) -> Shown {
+        let book = currentBook()
+        return Shown(content: transport.content, remaining: remainingText(transport),
+                     bookID: book.id, bookTitle: book.entry?.resolvedTitle, cover: book.entry?.displayCoverPNG)
+    }
+
+    private func currentBook() -> (id: String?, entry: BookEntity?) {
+        let id = player.location.playingBookID ?? player.location.readingBookID
+        return (id, id.flatMap { id in library.books.first(where: { $0.id == id }) })
+    }
+
+    private func remainingText(_ transport: PlaybackTransportState) -> String {
+        transport.clock.durationSeconds > 0
+            ? L10n.string("player.remaining", formatTime(transport.playbackDurationSeconds - transport.playbackPositionSeconds))
+            : ""
+    }
+
     private func refresh() {
+        refreshCount += 1
         let transport = player.transportState
         let state = transport.content
-        let currentBookID = player.location.playingBookID
-            ?? player.location.readingBookID
-        let book = currentBookID.flatMap { id in library.books.first(where: { $0.id == id }) }
+        let (currentBookID, book) = currentBook()
         let bookTitle = book?.resolvedTitle ?? state.job?.bookTitle ?? L10n.string("player.nothingPlaying")
         titleLabel.stringValue = state.job == nil ? bookTitle : state.chapterTitle
         chapterLabel.stringValue = state.job == nil ? "" : bookTitle
-        etaLabel.stringValue = transport.clock.durationSeconds > 0
-            ? L10n.string("player.remaining", formatTime(transport.playbackDurationSeconds - transport.playbackPositionSeconds))
-            : ""
-        coverView.image = book?.displayCoverPNG.flatMap(NSImage.init(data:)) ?? NSImage(systemSymbolName: "book.closed", accessibilityDescription: nil)
+        etaLabel.stringValue = remainingText(transport)
+        showCover(book?.displayCoverPNG)
         playButton.image = NSImage(systemSymbolName: state.isPlaying ? "pause.fill" : "play.fill", accessibilityDescription: nil)
         playButton.setAccessibilityLabel(L10n.string(state.isPlaying ? "player.pause" : "player.play"))
         playButton.toolTip = L10n.string(state.isPlaying ? "player.pause" : "player.play")
@@ -209,6 +237,12 @@ final class MacPlayerBarViewController: NSViewController {
         previousButton.isEnabled = state.job != nil
         nextButton.isEnabled = state.job != nil
         rateButton.isEnabled = state.job != nil
+    }
+
+    private func showCover(_ data: Data?) {
+        guard data != shownCover else { return }
+        shownCover = data
+        coverView.image = data.flatMap(NSImage.init(data:)) ?? NSImage(systemSymbolName: "book.closed", accessibilityDescription: nil)
     }
 
     private func formatTime(_ seconds: TimeInterval) -> String {

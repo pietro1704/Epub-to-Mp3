@@ -54,6 +54,7 @@ MacMouseInteractionTests
 MacNarrationPainterTests
 MacPiperVoiceComparisonTests
 MacPlayerBarAccessibilityTests
+MacPlayerBarRefreshRateTests
 MacPlayerClockLabelsTests
 MacReaderAccessibilityTests
 MacReaderActiveChapterTests

@@ -67,6 +67,39 @@ final class MacPlayerBarAccessibilityTests: XCTestCase {
     }
 }
 
+/// The bar shows whole seconds, so the 250 ms playback clock must not redraw it on every tick.
+@MainActor
+final class MacPlayerBarRefreshRateTests: XCTestCase {
+    func testClockTicksRefreshTheBarOnlyWhenTheShownTimeChanges() async throws {
+        let suite = "MacPlayerBarRefresh.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        let originalRate = player.rate
+        defer { player.setRate(originalRate); player.stop() }
+        player.setRate(.x100)
+        let controller = MacPlayerBarViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            onStartPlayback: {}, onShowFullPlayer: {})
+        controller.loadViewIfNeeded()
+        player.playbackClock.update(positionSeconds: 0, durationSeconds: 600)
+        player.scheduleTransportPublication()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let before = controller.refreshCount
+
+        // Five seconds of playback at the observer's four ticks per second.
+        for tick in 1...20 {
+            player.playbackClock.update(positionSeconds: Double(tick) * 0.25)
+            player.scheduleTransportPublication()
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+
+        let perSecond = Double(controller.refreshCount - before) / 5
+        XCTAssertLessThanOrEqual(perSecond, 1.2, "one refresh per displayed second")
+        XCTAssertGreaterThan(controller.refreshCount, before, "the remaining time must still advance")
+    }
+}
+
 @MainActor
 private final class PlayerAccessibilityFixture {
     private let suite = "MacPlayerAccessibility.\(UUID().uuidString)"
