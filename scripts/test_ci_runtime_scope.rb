@@ -45,6 +45,7 @@ class CiRuntimeScopeTest < Minitest::Test
       'FIXTURE_PATHS' => paths.join("\n"), 'FIXTURE_GIT_EXIT' => git_exit }, RbConfig.ruby, '-e', script)
     outputs = File.readlines(output, chomp: true).to_h { |line| line.split('=', 2) }
     contracts = outputs.delete('contracts')
+    @platforms = %w[ios_simulator macos_app].to_h { |key| [key, outputs.delete(key)] }
     [outputs, status, err, contracts]
   end
 
@@ -122,6 +123,29 @@ class CiRuntimeScopeTest < Minitest::Test
     assert_equal (%w[changes production-packaging-guard] + runtimes).sort,
       jobs.fetch('pr-gate').fetch('needs').sort
     assert_equal 'always()', jobs.fetch('pr-gate').fetch('if')
+  end
+
+  # A macOS-only change must not queue the ~10 minute iOS Simulator suite, nor the reverse.
+  def test_platform_exclusive_apple_changes_skip_the_other_platform_suite
+    base = 'ios/EpubToMp3/EpubToMp3'
+    { "#{base}/Features/Reader/Views/MacReaderViewController.swift" => %w[true false],
+      'ios/EpubToMp3/EpubToMp3Tests/MacReaderTests.swift' => %w[true false],
+      '.github/macos-test-classes.txt' => %w[true false],
+      "#{base}/App/IOSRootContainer.swift" => %w[false true],
+      '.github/ios-simulator-test-classes.txt' => %w[false true],
+      "#{base}/Features/Reader/Views/ReaderPageView.swift" => %w[true true] }.each do |path, (macos, simulator)|
+      result, status, err = scope([path])
+      assert status.success?, err
+      assert_equal 'true', result['apple'], path
+      assert_equal macos, @platforms['macos_app'], "macos_app #{path}"
+      assert_equal simulator, @platforms['ios_simulator'], "ios_simulator #{path}"
+    end
+    scope(['ios/EpubToMp3/EpubToMp3/Shared/MacThing.swift', "ios/EpubToMp3/EpubToMp3/App/IOSAppShell.swift"])
+    assert_equal %w[true true], @platforms.values_at('macos_app', 'ios_simulator'), 'a mixed change runs both'
+    scope(['docs/guide.md'])
+    assert_equal %w[false false], @platforms.values_at('macos_app', 'ios_simulator')
+    scope([], full: true)
+    assert_equal %w[true true], @platforms.values_at('macos_app', 'ios_simulator'), 'full validation runs both'
   end
 
   def test_platform_and_shared_runtime_dependencies
@@ -207,10 +231,11 @@ class CiRuntimeScopeTest < Minitest::Test
   end
 
   def gate(scopes, results = {}, integrated = false, ios_simulator_enabled = true)
+    scopes = (@platforms || {}).compact.merge(scopes) unless scopes.key?('macos_app')
     needs = { 'changes' => { 'result' => 'success', 'outputs' => scopes },
       'production-packaging-guard' => { 'result' => 'success' } }
     { 'rust' => 'rust', 'flutter' => 'flutter', 'android-jvm' => 'android',
-      'apple-app' => 'apple', 'ios-simulator' => 'apple', 'rails-web' => 'rails', 'jni-contracts' => 'rust', 'rails-browser' => 'rails',
+      'apple-app' => 'macos_app', 'ios-simulator' => 'ios_simulator', 'rails-web' => 'rails', 'jni-contracts' => 'rust', 'rails-browser' => 'rails',
       'rust-audit' => 'lockfile' }.each do |job, name|
       skip_integrated = %w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) ||
         (job == 'ios-simulator' && ios_simulator_enabled == false)
@@ -224,7 +249,7 @@ class CiRuntimeScopeTest < Minitest::Test
   end
 
   def test_native_app_gate_rejects_failures_and_integrated_validation_avoids_duplicate_app_runs
-    scopes = %w[rust flutter android apple rails lockfile native_host].to_h { |name| [name, 'false'] }.merge('apple' => 'true')
+    scopes = %w[rust flutter android apple ios_simulator macos_app rails lockfile native_host].to_h { |name| [name, 'false'] }.merge('apple' => 'true', 'ios_simulator' => 'true', 'macos_app' => 'true')
     assert gate(scopes).success?
     %w[failure cancelled skipped].each { |result| refute gate(scopes, 'apple-app' => result).success? }
     %w[failure cancelled skipped].each { |result| refute gate(scopes, 'ios-simulator' => result).success? }
@@ -238,7 +263,7 @@ class CiRuntimeScopeTest < Minitest::Test
   end
 
   def test_gate_accepts_only_confirmed_scopes_and_matching_results
-    scopes = %w[rust flutter android apple rails lockfile native_host].to_h { |name| [name, 'false'] }.merge('flutter' => 'true')
+    scopes = %w[rust flutter android apple ios_simulator macos_app rails lockfile native_host].to_h { |name| [name, 'false'] }.merge('flutter' => 'true')
     assert gate(scopes).success?
     %w[failure cancelled skipped].each { |result| refute gate(scopes, 'flutter' => result).success? }
     rails = scopes.merge('rails' => 'true')
@@ -345,7 +370,7 @@ end
   def test_foundation_run_shares_the_apple_app_gate_runner
     app = @workflow.fetch('jobs').fetch('apple-app')
     integrated = "inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')"
-    assert_equal "needs.changes.outputs.apple == 'true' && !(#{integrated})", app.fetch('if')
+    assert_equal "needs.changes.outputs.macos_app == 'true' && !(#{integrated})", app.fetch('if')
     assert_equal "${{ #{integrated} }}", @workflow.fetch('jobs').fetch('pr-gate').fetch('steps').first.fetch('env').fetch('INTEGRATED_VALIDATION')
     assert_equal './.github/workflows/faber-integration.yml', app.fetch('uses')
     assert_equal({ 'macos_only' => true, 'native_host_tests' => "${{ needs.changes.outputs.native_host == 'true' }}" }, app.fetch('with'))
@@ -485,7 +510,7 @@ end
       refute_match(/inputs\.[a-zA-Z0-9_-]+\s*!=\s*false/, File.read(path),
         "#{File.basename(path)} must use format('{0}', inputs.<name>) != 'false'")
     end
-    assert_equal "needs.changes.outputs.apple == 'true' && format('{0}', inputs.ios_simulator) != 'false'",
+    assert_equal "needs.changes.outputs.ios_simulator == 'true' && format('{0}', inputs.ios_simulator) != 'false'",
       @workflow.fetch('jobs').fetch('ios-simulator').fetch('if')
     assert_equal "${{ format('{0}', inputs.ios_simulator) != 'false' }}",
       @workflow.fetch('jobs').fetch('pr-gate').fetch('steps').first.fetch('env').fetch('IOS_SIMULATOR_ENABLED')
