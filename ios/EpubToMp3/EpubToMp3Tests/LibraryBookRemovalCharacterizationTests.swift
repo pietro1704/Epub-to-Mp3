@@ -73,6 +73,7 @@ final class LibraryBookRemovalCharacterizationTests: XCTestCase {
         await waitUntil { !library.books.contains { $0.id == target.bookID } }
 
         XCTAssertEqual(library.books.map(\.id), [other.bookID])
+        try await library.flushPersistence()
         XCTAssertEqual(LibraryStore(defaults: defaults).books.map(\.id), [other.bookID],
                        "The removal is persisted to the library index")
         XCTAssertTrue(bookmarks.bookmarks(for: target.bookID).isEmpty)
@@ -199,7 +200,12 @@ final class LibraryBookRemovalCharacterizationTests: XCTestCase {
                        displayFilename: "\(seed.bookID).epub", addedAt: .now, lastJobId: jobID)
         }
         defaults.set(try JSONEncoder().encode(books), forKey: "library.books.v1")
-        let library = LibraryStore(defaults: defaults)
+        // A slow index write, as on a loaded runner: assertions that reopen the
+        // library must not race the persistence queue.
+        let library = LibraryStore(defaults: defaults, indexEncoder: { books in
+            Thread.sleep(forTimeInterval: 0.2)
+            return try JSONEncoder().encode(books)
+        })
         XCTAssertEqual(Set(library.books.map(\.id)), Set(books.map(\.id)))
         return library
     }

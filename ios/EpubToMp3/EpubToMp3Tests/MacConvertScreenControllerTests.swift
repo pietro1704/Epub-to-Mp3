@@ -172,6 +172,42 @@ final class MacConvertScreenControllerTests: XCTestCase {
             .contains { $0.contains(fixture.book.title) })
     }
 
+    func testQueuedPickedFileOutsideTheLibraryConvertsAfterAnotherFileIsChosen() async throws {
+        let fixture = try fixture()
+        let picked = try EpubFixture.createWithChapters(["Picked chapter"])
+        let other = try EpubFixture.createWithChapters(["Other chapter"])
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: picked)
+            try? FileManager.default.removeItem(at: other)
+        }
+        let pickedID = try BookContentIdentity.hash(of: picked)
+        var converted: [String] = []
+        let model = ConvertViewModel(session: ManualConversionSession(executor: { file, jobID, _, _, _, _, _ in
+            converted.append(try BookContentIdentity.hash(of: file))
+            return self.result(jobID: jobID, directory: fixture.directory)
+        }))
+        let queue = ConversionQueueStore(defaults: fixture.defaults)
+        queue.add(id: "first", title: "Busy", source: "busy")
+        queue.start("first")
+        let controller = MacConvertScreenController(
+            settings: fixture.settings, library: fixture.library, viewModel: model,
+            inboxDirectory: fixture.directory.appendingPathComponent("inbox"), queue: queue)
+        _ = controller.view
+        // `recover` on load pauses the interrupted entry, so nothing runs yet.
+        queue.add(id: "blocker", title: "Blocker", source: "blocker")
+        queue.start("blocker")
+        await controller.selectDocument(picked)
+        await controller.addToQueue()
+        XCTAssertTrue(converted.isEmpty, "the queued file waits for the running entry")
+        await controller.selectDocument(other)
+        queue.cancel("blocker", attempt: 0)
+        await controller.advanceQueue()
+
+        XCTAssertEqual(converted, [pickedID])
+        let entry = try XCTUnwrap(queue.rows.first { $0.id != "first" && $0.id != "blocker" })
+        XCTAssertEqual(queue.entry(entry.id)?.state.rawValue, "completed", queue.entry(entry.id)?.error ?? "")
+    }
+
     func testPronunciationUsesSelectedContentIdentityAndManualFieldsReachSharedSession() async throws {
         let fixture = try fixture()
         var editedBook: String?

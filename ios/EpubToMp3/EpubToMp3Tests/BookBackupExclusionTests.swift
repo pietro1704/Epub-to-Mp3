@@ -42,6 +42,8 @@ final class BookBackupExclusionTests: XCTestCase {
         XCTAssertTrue(BookBackupExclusion.isExcluded(models))
         XCTAssertTrue(BookBackupExclusion.heavyDirectories().map(\.lastPathComponent).contains("LocalAudioArtifacts"))
         XCTAssertTrue(BookBackupExclusion.heavyDirectories().map(\.lastPathComponent).contains("TTSModels"))
+        XCTAssertTrue(BookBackupExclusion.heavyDirectories().map(\.lastPathComponent).contains("RustConversions"),
+                      "Converted MP3s are generated audio and must stay out of the backup.")
     }
 
     @MainActor
