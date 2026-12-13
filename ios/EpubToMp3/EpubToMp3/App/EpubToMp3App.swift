@@ -51,6 +51,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         library.installUITestFixtureIfRequested()
         DevelopmentSeedBook.install(into: library)
         UITestPlaybackFixture.installIfRequested(library: library, player: player)
+        UITestQueueFixture.installIfRequested()
 #endif
         observePlaybackRecency()
         ApplicationWidgetIntents.registerObserver()
