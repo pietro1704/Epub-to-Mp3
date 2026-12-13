@@ -54,6 +54,26 @@ final class LibraryBookRemovalTests: XCTestCase {
         XCTAssertTrue(exists(fixture.legacyFolders[id("Other")]!))
     }
 
+    /// Listening or reconverting replaces `lastJobId`; the download made from an
+    /// earlier job of the same book must not be left behind.
+    func testAlsoRemovesTheDownloadOfAnEarlierJobOfTheBook() async throws {
+        let fixture = try await makeFixture(bookIDs: [id("Target"), id("Other")])
+        var downloads: [String: URL] = [:]
+        for name in ["Target", "Other"] {
+            let lease = try await fixture.convertedAudio.begin(bookID: id(name), jobID: "earlier-" + id(name), cancel: {})
+            await fixture.convertedAudio.finish(lease)
+            let folder = AudiobookDownloadStorage.audiobooksRoot().appendingPathComponent("earlier-" + id(name))
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data([4]).write(to: folder.appendingPathComponent("chapter.mp3"))
+            downloads[name] = folder
+        }
+
+        try await fixture.removal.remove(bookID: id("Target"), legacyJobID: "job-" + id("Target"))
+
+        XCTAssertFalse(exists(downloads["Target"]!))
+        XCTAssertTrue(exists(downloads["Other"]!))
+    }
+
     /// Owner decision 2026-11-20: removing a book also deletes what the app derived
     /// or the listener set for that book only: prepared reader chapters and
     /// rendered archives, pronunciations and language corrections.

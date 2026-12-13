@@ -8,8 +8,8 @@ import Foundation
 /// 1. Converted Rust audio for the book (and the entity's legacy job folder),
 ///    which first posts `RustConversionOutputStore.willRemoveAudio` so active
 ///    playback of this book stops; then, inside that same maintenance window,
-///    the book's local audio artifacts and the legacy `Audiobooks/<jobId>`
-///    download.
+///    the book's local audio artifacts and the `Audiobooks/<jobId>` downloads
+///    of the legacy job and of every converted job the book owns.
 /// 2. Bookmarks and highlights, the prepared reader text, extracted fonts,
 ///    prepared reader chapters and rendered chapter archives, the book's
 ///    pronunciations, language corrections and own voice, and the legacy job's reader text.
@@ -44,10 +44,17 @@ struct LibraryBookRemoval {
         let legacyDownloads = legacyDownloads
         // A migration still copying this book's legacy audio must not outlive its removal.
         await legacyDownloads.quiesceLegacyMigration()
-        try await convertedAudio.removeAudio(bookID: bookID, legacyJobID: legacyJobID) {
+        // Ownership lives in the converted output, so read it before that is removed.
+        var downloadedJobs = legacyJobID.map { [$0] } ?? []
+        let root = AudiobookDownloadStorage.audiobooksRootLocation()
+        for jobID in (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        where jobID != legacyJobID {
+            if await convertedAudio.recordedOwner(ofJob: jobID)?.bookID == bookID { downloadedJobs.append(jobID) }
+        }
+        try await convertedAudio.removeAudio(bookID: bookID, legacyJobID: legacyJobID) { [downloadedJobs] in
             try await localAudio.removeAllAudio(bookID: bookID)
-            if let legacyJobID {
-                await legacyDownloads.clearDownloadedBook(jobId: legacyJobID)
+            for jobID in downloadedJobs {
+                await legacyDownloads.clearDownloadedBook(jobId: jobID)
             }
         }
         bookmarks.removeAll(for: bookID)

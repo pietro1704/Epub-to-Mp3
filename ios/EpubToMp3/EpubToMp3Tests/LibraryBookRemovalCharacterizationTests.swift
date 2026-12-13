@@ -109,7 +109,7 @@ final class LibraryBookRemovalCharacterizationTests: XCTestCase {
         assertPresent(target)
     }
 
-    func testMacMenuRemovalWithoutLegacyJobKeepsLegacyJobFolders() async throws {
+    func testMacMenuRemovalWithoutLegacyJobRemovesOnlyTheOwnedDownload() async throws {
         let target = try await seed()
         let library = try makeLibrary(entries: [(target, nil)])
         let bookmarks = BookmarkStore(defaults: defaults)
@@ -122,8 +122,8 @@ final class LibraryBookRemovalCharacterizationTests: XCTestCase {
         XCTAssertFalse(exists(target.localAudioBook))
         XCTAssertFalse(exists(target.readerFulltext))
         XCTAssertFalse(exists(target.readerFonts))
-        XCTAssertTrue(exists(target.legacyAudiobook), "Only the entity's lastJobId selects a legacy folder")
-        XCTAssertTrue(exists(target.legacyFulltext))
+        XCTAssertFalse(exists(target.legacyAudiobook), "The download of a job the book owns goes with the book")
+        XCTAssertFalse(exists(target.legacyFulltext), "The download takes its reader text with it")
     }
 
     func testLocalAudioFailureStopsAfterConvertedAudioAndReportsTheError() async throws {
