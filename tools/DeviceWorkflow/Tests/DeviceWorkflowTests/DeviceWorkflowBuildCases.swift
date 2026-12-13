@@ -42,7 +42,8 @@ extension DeviceWorkflowTests {
         let work = try workflow(["test"], runner: fakeRunner(phases: phases, lockedQueries: 3),
                                 sleeper: { _ in freeDuringWait.append((try? FileLease(heavy)) != nil) })
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
-        XCTAssertEqual(freeDuringWait, [true, true, true], "Another job must be able to take the lease while the phone is locked")
+        // Three polls while locked and six in the quiet period after the unlock.
+        XCTAssertEqual(freeDuringWait, Array(repeating: true, count: 9), "Another job must be able to take the lease during the wait")
         XCTAssertTrue((phases as? [String] ?? []).contains("build"), "The run still builds and tests once unlocked")
     }
 
@@ -82,6 +83,18 @@ extension DeviceWorkflowTests {
         XCTAssertTrue(executed.contains("build"))
         XCTAssertNotNil(report["unlockedAfterWaitingSince"])
         XCTAssertGreaterThanOrEqual((work.report["timings"] as? [String: Any])?["deviceWaitSeconds"] as? Double ?? 0, 10)
+    }
+
+    /// Unlocking is the owner's own input: the run starts only after 30 s without it locking again.
+    func testRunStartsOnlyAfterTheOwnerLeavesTheUnlockedPhoneAlone() throws {
+        _ = try appFixture()
+        let phases = NSMutableArray()
+        var naps: [TimeInterval] = []
+        let work = try workflow(["test"], runner: fakeRunner(phases: phases, lockedQueries: 1),
+                                sleeper: { naps.append($0) })
+        XCTAssertEqual(try work.execute()["status"] as? String, "passed")
+        // One nap while locked, then 30 s of quiet after the unlock.
+        XCTAssertEqual(naps.reduce(0, +), 35)
     }
 
     func testBuildAndGeneralTestShareCacheFiltersAndLock() throws {

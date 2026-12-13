@@ -426,6 +426,7 @@ jobs:
         if: matrix.arch == 'arm64' && inputs.native_host_tests == true
         run: |
           mise exec -- ruby scripts/test_mac_build_budget.rb
+          mise exec -- ruby scripts/test_mac_human_input_gate.rb
           mise exec -- ruby scripts/test_native_job.rb
           mise exec -- ruby scripts/test_native_entrypoint_safety.rb
           mise exec -- ruby scripts/test_native_faber_entrypoints.rb

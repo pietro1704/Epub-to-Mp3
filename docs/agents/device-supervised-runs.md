@@ -15,6 +15,23 @@ At least five sessions up to 2026-11-24 lost a device run before any test execut
 4. Rebuild the FFI through the repository task when Rust changed; never test against an older signed FFI copy.
 5. iPhone jobs come first in the queue; while the phone is held, report why it is not running a test.
 
+## The owner's input pauses UI automation
+Rule (Pietro, 2026-12-13), for every UI automation on a device (tablet, A8, 16e, macOS app): when **his** touch or input is
+detected, pause; after 30 s without any input of his, resume without asking.
+
+- **macOS app.** Compile once (`xcrun swiftc scripts/mac_human_input_gate.swift -o <scratch>/gate`), run `gate watch` in the
+  background for the whole automation session and run `gate wait` before **every** action. `wait` prints
+  `PAUSED_FOR_OWNER_INPUT`, returns after 30 s without his input, and fails when no watcher is running. The watcher needs
+  Input Monitoring for the terminal. It tells inputs apart by the event's source process id (hardware: 0). Do not use
+  `HIDIdleTime`: posted keyboard and scroll events reset it (measured 2026-12-13). There is no macOS XCUITest target today.
+  Not verified: input arriving through remote-control software (Universal Control, screen sharing), which may carry a
+  process id and go unnoticed.
+- **16e.** iOS gives the host and XCUITest no notice of a human touch and `devicectl` has no query for the app in front, so
+  touches **cannot** be detected. What `scripts/device-workflow.sh` does: after it found the phone locked, it starts only
+  once the phone stayed unlocked for 30 s; after a launch that could not reach the foreground, it waits 30 s. A test
+  already running is not paused; the stop rules for a foreign app or alert still apply.
+- **Android.** `getevent` on the touchscreen sees only physical touches (`adb input` and UIAutomator bypass `/dev/input`).
+
 ## Failure signatures
 Map each new device failure to a row here so later runs apply the fix instead of rediscovering it.
 
@@ -36,10 +53,10 @@ Map each new device failure to a row here so later runs apply the fix instead of
 `scripts/device-workflow.sh` never needs a human to say the phone is ready. Both waits are bounded by
 `DEVICE_UNLOCK_WAIT_SECONDS` (default 30 min each) and hold no heavy native lease while they sleep:
 
-- **Locked** (`WAITING_FOR_UNLOCK`): the workflow polls `lockState` every 5 s. The lease is taken after the unlock (#1435).
+- **Locked** (`WAITING_FOR_UNLOCK`): the workflow polls `lockState` every 5 s. It goes on after 30 s unlocked; the lease is taken then (#1435).
 - **App cannot come to the front** (`WAITING_FOR_FOREGROUND`): `devicectl` is not used to ask which app is in front, because
   we know of no query for it. Instead, when every error of a test launch is "Failed to get launch progress … could not be
-  determined" and no test passed, nothing was touched: the workflow waits 15 s, checks the lock again and launches again
+  determined" and no test passed, nothing was touched: the workflow waits 30 s, checks the lock again and launches again
   without rebuilding. It deletes the result bundle of that launch unread, because it may hold a recording of another app.
   Any other test failure ends the run at once.
 

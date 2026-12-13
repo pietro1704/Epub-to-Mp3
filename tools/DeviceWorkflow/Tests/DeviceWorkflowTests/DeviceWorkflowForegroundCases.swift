@@ -44,7 +44,7 @@ extension DeviceWorkflowTests {
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
         XCTAssertEqual((phases as? [String] ?? []).filter { $0 == "testWall" }.count, 3)
         XCTAssertEqual((phases as? [String] ?? []).filter { $0 == "build" }.count, 1, "Waiting never rebuilds")
-        XCTAssertEqual(naps, [15, 15])
+        XCTAssertEqual(naps, [30, 30])
         XCTAssertEqual(freeDuringWait, [true, true], "Waiting for the foreground holds no heavy lease")
         XCTAssertEqual(notices.filter { $0.hasPrefix("WAITING_FOR_FOREGROUND device=") }.count, 1)
         // Every bundle of a launch that never reached the app may record another app, so it is deleted before the
