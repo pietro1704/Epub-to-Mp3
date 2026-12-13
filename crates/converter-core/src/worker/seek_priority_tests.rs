@@ -366,6 +366,7 @@ fn a_forward_seek_inside_the_chapter_in_progress_is_synthesized_next() {
         },
         // A listening job waits for the player at the chapter end: stop there.
         true,
+        None,
     );
     let target = texts
         .iter()
