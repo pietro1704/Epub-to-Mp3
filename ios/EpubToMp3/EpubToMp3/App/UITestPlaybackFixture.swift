@@ -2,6 +2,23 @@ import Foundation
 
 #if os(iOS)
 @MainActor
+enum UITestQueueFixture {
+    /// `-uiTestQueueSeed` puts three paused conversions in the isolated queue, so reordering,
+    /// resuming and removing can be driven without converting anything.
+    static func installIfRequested(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        #if DEBUG
+        // Only ever the throwaway queue of an isolated launch.
+        guard arguments.contains("-uiTestQueueSeed"), AppIsolation.isActive, !AppIsolation.keepsState else { return }
+        let queue = ConversionQueueStore()
+        for name in ["Alpha", "Bravo", "Charlie"] {
+            queue.add(id: "ui-test-queue-\(name)", title: "Queue \(name)", source: "/ui-test/\(name).epub")
+            queue.pause("ui-test-queue-\(name)")
+        }
+        #endif
+    }
+}
+
+@MainActor
 enum UITestPlaybackFixture {
     static func installIfRequested(library: LibraryStore, player: AudioPlayer) {
         let arguments = ProcessInfo.processInfo.arguments
