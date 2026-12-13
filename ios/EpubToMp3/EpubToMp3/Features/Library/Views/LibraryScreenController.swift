@@ -186,7 +186,7 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         let requestID = UUID()
         downloadRequestID = requestID
         do {
-            let file = try await library.openBookFileAsync(id: book.id)
+            let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
             guard downloadRequestID == requestID else { return }
             // The Conversion tab shows the book ready to convert; nothing starts.
             onConvertBook?(file, book.id)

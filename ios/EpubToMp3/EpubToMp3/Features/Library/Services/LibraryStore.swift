@@ -434,8 +434,9 @@ final class LibraryStore: ObservableObject {
     /// Reader opening prepares bookmark resolution and legacy file migration on
     /// the serial I/O worker. Publish only after cancellation and entry identity
     /// checks; metadata edits made while waiting remain authoritative.
+    /// Pass `markingRead: false` when the file is only inspected, converted or downloaded.
     @MainActor
-    func openBookFileAsync(id: String) async throws -> URL {
+    func openBookFileAsync(id: String, markingRead: Bool = true) async throws -> URL {
         guard let initialIndex = books.firstIndex(where: { $0.id == id }) else {
             throw NSError(domain: "LibraryStore", code: 404,
                           userInfo: [NSLocalizedDescriptionKey: L10n.string("library.error.notFound")])
@@ -477,7 +478,7 @@ final class LibraryStore: ObservableObject {
                 books[currentIndex].coverPNG = cover
                 books[currentIndex].pdfCoverVersion = PdfMetadataReader.coverVersion
             }
-            books[currentIndex].lastOpenedAt = Date()
+            if markingRead { books[currentIndex].lastOpenedAt = Date() }
             persist()
             return prepared.url
         } catch {

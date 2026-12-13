@@ -79,7 +79,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         self.settings = settings
         self.library = library
         self.viewModel = viewModel ?? ConvertViewModel()
-        self.resolveBookFile = resolveBookFile ?? { try await library.openBookFileAsync(id: $0) }
+        self.resolveBookFile = resolveBookFile ?? { try await library.openBookFileAsync(id: $0, markingRead: false) }
         self.presentPronunciation = presentPronunciation ?? { BookPronunciationEditor.present(bookID: $0, on: $1) }
         super.init(nibName: nil, bundle: nil)
         title = L10n.string("convert.title")

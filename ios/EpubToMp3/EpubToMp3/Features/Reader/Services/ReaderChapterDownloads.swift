@@ -110,7 +110,7 @@ final class ReaderChapterDownloads {
                         if try await !keepLocalChapter(index) {
                             guard let position = Int32(exactly: index) else { throw CocoaError(.fileReadCorruptFile) }
                             if bookURL == nil {
-                                let file = try await library.openBookFileAsync(id: book.id)
+                                let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
                                 bookURL = file
                                 hasSecurityScope = file.startAccessingSecurityScopedResource()
                             }

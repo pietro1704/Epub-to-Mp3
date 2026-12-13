@@ -41,6 +41,28 @@ final class LibraryRecencyTests: XCTestCase {
         XCTAssertEqual(facts.addedAt, again.addedAt)
     }
 
+    /// DEVICE-PASS macOS (2026-12-13): opening "Book language" or the converter on a never opened book made
+    /// its card say "Read today".
+    @MainActor
+    func testInspectingABookFileIsNotReadingIt() async throws {
+        let store = try libraryStore()
+        let inspected = try store.importBook(from: try EpubFixture.createWithChapter(body: "Language \(UUID())"))
+        let converted = try store.importBook(from: try EpubFixture.createWithChapter(body: "Convert \(UUID())"))
+        ReaderModelSwitch.resetCachesForTesting()
+
+        _ = await ReaderModelSwitch.analysis(of: inspected, library: store)
+        #if os(macOS)
+        let settingsSuite = "library.recency.settings.\(UUID().uuidString)"
+        let settings = try AppSettings(defaults: XCTUnwrap(UserDefaults(suiteName: settingsSuite)))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: settingsSuite) }
+        let controller = MacConvertScreenController(settings: settings, library: store)
+        await controller.selectLibraryBook(converted.id, startImmediately: false)
+        XCTAssertEqual(controller.selectedBookID, converted.id)
+        #endif
+
+        XCTAssertEqual(store.books.compactMap(\.lastOpenedAt), [])
+    }
+
     /// Without the converter library the books keep the given order and none has a read date.
     func testWithoutTheConverterTheGivenOrderStays() {
         struct Unavailable: Error {}
