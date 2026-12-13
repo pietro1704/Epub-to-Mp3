@@ -448,4 +448,27 @@ void main() {
     expect(relative.chapters.single.outputPath, isNull);
   }, skip: !Platform.isWindows);
 
+
+  test('a new listening job adopts chapters already converted with the same voice', () async {
+    final dir = Directory.systemTemp.createTempSync('adopt');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final kept = File('${dir.path}/c0.mp3')..writeAsStringSync('x');
+    const specs = [LocalConversionChapterSpec(0, 'One'), LocalConversionChapterSpec(1, 'Two')];
+    var earlier = await coordinator.createJob(
+      bookId: 'b', jobId: 'local-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+    earlier = await coordinator.completeChapter(earlier, 0, kept.path);
+    earlier = await coordinator.completeChapter(earlier, 1, '${dir.path}/gone.mp3');
+    final fresh = await coordinator.createJob(
+      bookId: 'b', jobId: 'listen-b-1', chapters: specs, conversionOptionsJson: '{"v":1}');
+
+    final adopted = await coordinator.adoptConverted(fresh, [earlier]);
+    expect(adopted.chapters[0].status, 'completed');
+    expect(adopted.chapters[0].outputPath, kept.path);
+    expect(adopted.chapters[1].status, 'pending', reason: 'its file is gone');
+
+    final otherVoice = await coordinator.createJob(
+      bookId: 'b', jobId: 'listen-b-2', chapters: specs, conversionOptionsJson: '{"v":2}');
+    final untouched = await coordinator.adoptConverted(otherVoice, [earlier]);
+    expect(untouched.chapters[0].status, 'pending', reason: 'a different voice reconverts');
+  });
 }

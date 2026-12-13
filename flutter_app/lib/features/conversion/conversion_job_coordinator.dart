@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../models/tts_preferences.dart';
 import 'local_conversion_record.dart';
 import '../library/storage/local_conversion_store.dart';
@@ -34,6 +36,61 @@ class ConversionJobCoordinator {
     );
     await store.save(job);
     return job;
+  }
+
+  /// A new listening job starts from the audio the book already has: a chapter that an earlier
+  /// job of the same book finished with the same voice options, and whose file still exists, is
+  /// marked completed instead of being synthesized again.
+  Future<LocalConversionJob> adoptConverted(
+    LocalConversionJob job,
+    Iterable<LocalConversionJob> earlier,
+  ) async {
+    final reusable = <int, LocalConversionChapter>{};
+    for (final previous in earlier) {
+      if (previous.jobId == job.jobId ||
+          previous.conversionOptionsJson != job.conversionOptionsJson) {
+        continue;
+      }
+      for (final chapter in previous.chapters) {
+        final path = chapter.outputPath;
+        if (chapter.status == 'completed' &&
+            path != null &&
+            path.isNotEmpty &&
+            File(path).existsSync()) {
+          reusable.putIfAbsent(chapter.index, () => chapter);
+        }
+      }
+    }
+    var changed = false;
+    final chapters = [
+      for (final chapter in job.chapters)
+        if (chapter.status == 'pending' &&
+            reusable[chapter.index] != null &&
+            reusable[chapter.index]!.name == chapter.name)
+          () {
+            changed = true;
+            return chapter.copyWith(
+              status: 'completed',
+              outputPath: reusable[chapter.index]!.outputPath,
+              textOffset: reusable[chapter.index]!.textOffset,
+              updatedAt: _now(),
+            );
+          }()
+        else
+          chapter,
+    ];
+    if (!changed) return job;
+    return _persist(
+      job.copyWith(
+        chapters: chapters,
+        updatedAt: _now(),
+        completedOutputs: chapters
+            .where((chapter) => chapter.status == 'completed')
+            .map((chapter) => chapter.outputPath)
+            .whereType<String>()
+            .toList(),
+      ),
+    );
   }
 
   Future<LocalConversionJob> reconcileChapters(
