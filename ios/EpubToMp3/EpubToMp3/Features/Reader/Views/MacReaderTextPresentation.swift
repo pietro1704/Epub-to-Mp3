@@ -27,6 +27,8 @@ final class MacReaderTextPresentation {
         return mask
     }()
     weak var pageSlide: NSView?
+    var pageSwipe: MacPageSwipe?
+    var swallowsMomentum = false
     var onPlayPDF: ((PDFReadingAudioMap.Anchor) -> Void)?
     var pageIndicator: NSTextField { composition.pageIndicator }
     var textView: MacReaderTextView { composition.textView }
@@ -155,6 +157,9 @@ final class MacReaderTextPresentation {
 
     func observeAppearance() {
         // Scrolling, page turns and window resizes all move or resize the viewport.
+        (contentScrollView as? MacReaderScrollView)?.onSwipe = { [weak self] dx, dy, phase, momentum in
+            self?.swipePage(deltaX: dx, deltaY: dy, phase: phase, momentum: momentum) ?? false
+        }
         contentScrollView.contentView.postsBoundsChangedNotifications = true
         contentScrollView.contentView.postsFrameChangedNotifications = true
         textView.postsFrameChangedNotifications = true

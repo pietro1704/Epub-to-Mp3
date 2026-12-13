@@ -49,7 +49,7 @@ final class MacReaderViewComposition {
         return table
     }()
     let textView = MacReaderTextView()
-    let contentScrollView = NSScrollView()
+    let contentScrollView: NSScrollView = MacReaderScrollView()
     /// The paginated reader's "x of y", on its own strip below the text.
     let pageIndicator = NSTextField(labelWithString: "")
     private var contentBottomToSafeArea: NSLayoutConstraint?
