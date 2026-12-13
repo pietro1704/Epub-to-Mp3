@@ -36,7 +36,7 @@ final class ConversionQueueDeviceUITests: XCTestCase {
     }
 
     private func row(_ name: String) -> XCUIElement {
-        app.cells.matching(identifier: "convert.queue.entry")
+        app.descendants(matching: .any).matching(identifier: "convert.queue.entry")
             .matching(NSPredicate(format: "label == %@", "Queue \(name)")).firstMatch
     }
 
