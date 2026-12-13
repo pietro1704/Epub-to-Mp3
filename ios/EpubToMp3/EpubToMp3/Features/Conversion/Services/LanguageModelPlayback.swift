@@ -88,6 +88,20 @@ enum LanguageModelPlayback {
         }
     }
 
+    /// What is missing when a book is opened and no installed voice can read it.
+    static func missingVoice(
+        for book: BookEntity, settings: AppSettings, dependencies: Dependencies
+    ) async -> LanguageModelResolution.Missing? {
+        nil
+    }
+
+    /// Opening a book with no installed voice asks once; accepting preselects Rust's ideal voice and opens Models.
+    static func warnMissingVoiceOnOpen(
+        for book: BookEntity, settings: AppSettings, dependencies: Dependencies,
+        ask: (_ language: String) async -> Bool, openModels: (_ language: String) -> Void
+    ) async {
+    }
+
     /// The saved preferences with `selection` as the primary.
     private static func use(_ selection: TtsSelection, settings: AppSettings) -> Outcome {
         let current = settings.ttsPreferences

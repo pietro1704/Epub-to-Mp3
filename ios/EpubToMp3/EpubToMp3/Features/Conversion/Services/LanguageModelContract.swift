@@ -58,6 +58,8 @@ struct LanguageModelResolution: Decodable, Sendable, Equatable {
     struct Missing: Decodable, Sendable, Equatable {
         let language: String
         let suggested: [Suggested]
+        /// The voice Rust names as the ideal one for the language; absent when it is already installed.
+        var ideal: Suggested? = nil
     }
 
     let bookLanguage: String
