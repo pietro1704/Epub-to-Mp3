@@ -140,3 +140,65 @@ final class PublicDomainDiscoveryTests: XCTestCase {
         await fulfillment(of: [settled], timeout: 5)
     }
 }
+
+/// Real Gutendex responses, recorded once and shared with the Flutter tests.
+final class PublicDomainRecordedCatalogTests: XCTestCase {
+    @MainActor
+    func testRecordedSearchInEachLanguageDownloadsAndImportsItsFirstBook() async throws {
+        let cases = [("pt", "Machado de Assis"), ("en", "Mark Twain"), ("es", "Cervantes"),
+                     ("fr", "Victor Hugo"), ("de", "Goethe")]
+        let manager = FileManager.default
+        let fixtures = URL(fileURLWithPath: #filePath)
+            .appendingPathComponent("../../../../flutter_app/test/fixtures/gutendex").standardized
+        let epub = try EpubFixture.create()
+        defer { try? manager.removeItem(at: epub) }
+
+        for (language, query) in cases {
+            let recorded = try Data(contentsOf: fixtures.appendingPathComponent("\(language).json"))
+            var requested: [URL] = []
+            let catalog = PublicDomainCatalog(searchData: { request in
+                (recorded, try XCTUnwrap(HTTPURLResponse(
+                    url: XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil)))
+            }, downloadFile: { request, _ in
+                let url = try XCTUnwrap(request.url)
+                requested.append(url)
+                let file = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                try manager.copyItem(at: epub, to: file)
+                return (file, try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)))
+            })
+            let page = try await catalog.search(query: query, language: language == "pt" ? .portuguese : .all, page: 1)
+            let listed = page.editions.filter { $0.id.provider == .gutenberg }
+            XCTAssertFalse(page.gutenbergUnavailable, language)
+            XCTAssertTrue(listed.allSatisfy { $0.languages.contains(language) }, language)
+            let edition = try XCTUnwrap(listed.first, language)
+
+            let file = try await catalog.download(edition)
+            defer { try? manager.removeItem(at: file.deletingLastPathComponent()) }
+            XCTAssertEqual(requested, [edition.files[0].url], language)
+
+            let root = manager.temporaryDirectory.appendingPathComponent("recorded-library-\(UUID())")
+            let suite = "library.discovery.\(UUID())"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer {
+                try? manager.removeItem(at: root)
+                defaults.removePersistentDomain(forName: suite)
+            }
+            let store = LibraryStore(defaults: defaults, importDirectory: root)
+            let book = try await store.importBookAsync(from: file)
+            XCTAssertEqual(store.books.map(\.id), [book.id], language)
+        }
+    }
+
+    /// Opt-in: run with `TEST_RUNNER_PUBLIC_DOMAIN_LIVE_TESTS=1`.
+    func testLiveSearchAndDownloadOfABrazilianBook() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PUBLIC_DOMAIN_LIVE_TESTS"] == "1",
+                          "Set PUBLIC_DOMAIN_LIVE_TESTS=1 to reach the real catalog")
+        let catalog = PublicDomainCatalog()
+        let page = try await catalog.search(query: "Machado de Assis", language: .portuguese, page: 1)
+        XCTAssertFalse(page.gutenbergUnavailable)
+        let edition = try XCTUnwrap(page.editions.first { $0.id.provider == .gutenberg })
+        let file = try await catalog.download(edition)
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        XCTAssertEqual(file.pathExtension, "epub")
+    }
+}
