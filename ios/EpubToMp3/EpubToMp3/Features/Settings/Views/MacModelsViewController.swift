@@ -24,6 +24,8 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
     private let automaticFallbackButton = NSSwitch()
     private let onlineFallbackButton = NSSwitch()
     private let footnotesButton = NSSwitch()
+    private let quotesButton = NSSwitch()
+    private let parenthesesButton = NSSwitch()
     private let silenceTrimPopup = NSPopUpButton()
     private let bookLanguages: () -> [String]
     private var items: [Item] = []
@@ -91,6 +93,10 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
              "settings.tts.onlineConsent", #selector(onlineFallbackChanged)),
             (footnotesButton, "settings.footnoteNarration", "settings.footnoteNarrationDescription",
              "settings.tts.footnoteNarration", #selector(footnotesChanged)),
+            (quotesButton, "settings.narrateQuotes", "settings.narrateQuotesDescription",
+             "settings.tts.narrateQuotes", #selector(quotesChanged)),
+            (parenthesesButton, "settings.narrateParentheses", "settings.narrateParenthesesDescription",
+             "settings.tts.narrateParentheses", #selector(parenthesesChanged)),
         ]
         var rows: [NSView] = options.map { toggle, titleKey, descriptionKey, identifier, action in
             toggle.target = self
@@ -107,10 +113,10 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         silenceTrimPopup.setAccessibilityIdentifier("settings.tts.silenceTrim")
         silenceTrimPopup.setAccessibilityLabel(L10n.string("silenceTrim.title"))
         silenceTrimPopup.setAccessibilityHelp(L10n.string("silenceTrim.description"))
-        // Same place as on the iPhone: right after the footnote switch.
+        // Same place as on the iPhone: right after the narration switches.
         rows.insert(MacSettingsSections.row(title: L10n.string("silenceTrim.title"),
                                             subtitle: L10n.string("silenceTrim.description"),
-                                            accessory: silenceTrimPopup), at: 3)
+                                            accessory: silenceTrimPopup), at: options.count)
         languagesButton.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)
         languagesButton.imagePosition = .imageOnly
         languagesButton.isBordered = false
@@ -183,11 +189,15 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         automaticFallbackButton.state = model.allowAutomaticSystemVoiceFallback ? .on : .off
         onlineFallbackButton.state = model.allowOnlineFallback ? .on : .off
         footnotesButton.state = model.narratesFootnotes ? .on : .off
+        quotesButton.state = model.narratesQuotes ? .on : .off
+        parenthesesButton.state = model.narratesParentheses ? .on : .off
         silenceTrimPopup.selectItem(at: SilenceTrim.allCases.firstIndex(of: model.silenceTrim) ?? 0)
     }
 
     @objc private func automaticFallbackChanged() { model.allowAutomaticSystemVoiceFallback = automaticFallbackButton.state == .on }
     @objc private func footnotesChanged() { model.narratesFootnotes = footnotesButton.state == .on }
+    @objc private func quotesChanged() { model.narratesQuotes = quotesButton.state == .on }
+    @objc private func parenthesesChanged() { model.narratesParentheses = parenthesesButton.state == .on }
     @objc private func silenceTrimChanged() {
         model.silenceTrim = SilenceTrim.allCases[silenceTrimPopup.indexOfSelectedItem]
     }

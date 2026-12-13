@@ -48,6 +48,22 @@ final class MacModelsNarrationControlsTests: XCTestCase {
         footnotes.performClick(nil)
         XCTAssertFalse(AppSettings(defaults: defaults).narratesFootnotes)
         XCTAssertEqual(AppSettings(defaults: defaults).ttsPreferences.footnoteNarration, .skip)
+
+        // NARRATE-QUOTES: both on by default and not sent; only an off reaches Rust.
+        func sent() throws -> [String: Bool]? {
+            let data = try JSONEncoder().encode(AppSettings(defaults: defaults).ttsPreferences)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return json["punctuation_narration"] as? [String: Bool]
+        }
+        XCTAssertNil(try sent())
+        for (identifier, expected) in [("settings.tts.narrateQuotes", ["quotes": false, "parentheses": true]),
+                                       ("settings.tts.narrateParentheses", ["quotes": false, "parentheses": false])] {
+            let toggle = try XCTUnwrap(controls.compactMap { $0 as? NSSwitch }.first { $0.accessibilityIdentifier() == identifier },
+                                       identifier)
+            XCTAssertEqual(toggle.state, .on, identifier)
+            toggle.performClick(nil)
+            XCTAssertEqual(try sent(), expected)
+        }
     }
 }
 #endif

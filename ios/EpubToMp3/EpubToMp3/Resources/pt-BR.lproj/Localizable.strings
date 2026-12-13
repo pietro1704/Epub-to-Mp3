@@ -728,3 +728,7 @@
 "toc.renameFailed" = "Não foi possível salvar o nome do capítulo. Use uma única linha com até 200 caracteres.";
 "library.excludeFromBackup" = "Não incluir no backup do iCloud";
 "library.includeInBackup" = "Incluir no backup do iCloud";
+"settings.narrateQuotes" = "Narrar aspas";
+"settings.narrateQuotesDescription" = "Dizer “abre aspas” e “fecha aspas” nas citações.";
+"settings.narrateParentheses" = "Narrar parênteses";
+"settings.narrateParenthesesDescription" = "Dizer “abre parênteses” e “fecha parênteses” no texto entre parênteses.";

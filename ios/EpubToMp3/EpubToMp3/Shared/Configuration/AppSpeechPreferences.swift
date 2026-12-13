@@ -9,6 +9,14 @@ extension AppSettings {
         get { speechPreferences.narratesFootnotes }
         set { speechPreferences.narratesFootnotes = newValue }
     }
+    var narratesQuotes: Bool {
+        get { speechPreferences.narratesQuotes }
+        set { speechPreferences.narratesQuotes = newValue }
+    }
+    var narratesParentheses: Bool {
+        get { speechPreferences.narratesParentheses }
+        set { speechPreferences.narratesParentheses = newValue }
+    }
     var silenceTrim: SilenceTrim {
         get { speechPreferences.silenceTrim }
         set { speechPreferences.silenceTrim = newValue }

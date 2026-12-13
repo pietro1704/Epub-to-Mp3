@@ -164,7 +164,8 @@ final class ConvertViewModel {
                     secondary: allowSecondary ? distinctManualSecondary : nil,
                     allowOnlineFallback: allowSecondary && distinctManualSecondary != nil && (inheritedPreferences?.allowOnlineFallback ?? false),
                     policyVersion: allowSecondary ? inheritedPreferences?.policyVersion : nil,
-                    footnoteNarration: inheritedPreferences?.footnoteNarration)
+                    footnoteNarration: inheritedPreferences?.footnoteNarration,
+                    punctuationNarration: inheritedPreferences?.punctuationNarration)
             }
             options.ttsPreferences?.silenceTrim = silenceTrim.sentValue
             if let recoverySelection, let recoveryLanguage {

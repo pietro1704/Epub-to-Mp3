@@ -728,3 +728,7 @@
 "toc.renameFailed" = "The chapter name could not be saved. Use a single line of up to 200 characters.";
 "library.excludeFromBackup" = "Don't include in iCloud backup";
 "library.includeInBackup" = "Include in iCloud backup";
+"settings.narrateQuotes" = "Narrate quotation marks";
+"settings.narrateQuotesDescription" = "Say “quote” and “end quote” around quoted text.";
+"settings.narrateParentheses" = "Narrate parentheses";
+"settings.narrateParenthesesDescription" = "Say “open paren” and “close paren” around text in parentheses.";

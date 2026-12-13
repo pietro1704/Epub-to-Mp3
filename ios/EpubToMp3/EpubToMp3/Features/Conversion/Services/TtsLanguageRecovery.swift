@@ -53,7 +53,8 @@ extension ConversionOptions {
         copy.modelPath = nil
         copy.modelConfigPath = nil
         copy.voice = candidate.selection.voice
-        copy.ttsPreferences = TtsPreferences(primary: candidate.selection, secondary: nil, allowOnlineFallback: false, policyVersion: 3)
+        copy.ttsPreferences = TtsPreferences(primary: candidate.selection, secondary: nil, allowOnlineFallback: false, policyVersion: 3,
+                                                 punctuationNarration: copy.ttsPreferences?.punctuationNarration)
         return copy
     }
 }

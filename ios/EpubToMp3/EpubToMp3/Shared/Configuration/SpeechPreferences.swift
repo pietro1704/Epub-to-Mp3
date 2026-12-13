@@ -14,6 +14,8 @@ final class SpeechPreferences: ObservableObject {
     static let automaticSystemFallbackKey = "allowAutomaticSystemVoiceFallback"
     static let narratesFootnotesKey = "narratesFootnotes"
     static let silenceTrimKey = "silenceTrim"
+    static let narratesQuotesKey = "narratesQuotationMarks"
+    static let narratesParenthesesKey = "narratesParentheses"
     static let languageModelChoicesKey = "languageModelChoices.v1"
     private let defaults: UserDefaults
     private var loadingPersistedValues = true
@@ -29,6 +31,8 @@ final class SpeechPreferences: ObservableObject {
         self.allowAutomaticSystemVoiceFallback =
             defaults.object(forKey: Self.automaticSystemFallbackKey) as? Bool ?? true
         self.narratesFootnotes = defaults.object(forKey: Self.narratesFootnotesKey) as? Bool ?? true
+        self.narratesQuotes = defaults.object(forKey: Self.narratesQuotesKey) as? Bool ?? true
+        self.narratesParentheses = defaults.object(forKey: Self.narratesParenthesesKey) as? Bool ?? true
         self.silenceTrim = defaults.string(forKey: Self.silenceTrimKey).flatMap(SilenceTrim.init) ?? .off
         self.languageModelChoices = Self.storedLanguageChoices(defaults)
         loadingPersistedValues = false
@@ -70,6 +74,19 @@ final class SpeechPreferences: ObservableObject {
         didSet {
             guard !loadingPersistedValues else { return }
             defaults.set(narratesFootnotes, forKey: Self.narratesFootnotesKey)
+        }
+    }
+    /// Quotation marks and parentheses are spoken unless the listener turns each off.
+    @Published var narratesQuotes = true {
+        didSet {
+            guard !loadingPersistedValues else { return }
+            defaults.set(narratesQuotes, forKey: Self.narratesQuotesKey)
+        }
+    }
+    @Published var narratesParentheses = true {
+        didSet {
+            guard !loadingPersistedValues else { return }
+            defaults.set(narratesParentheses, forKey: Self.narratesParenthesesKey)
         }
     }
     /// Default silence trimming for new audio; a manual conversion may override it.
@@ -168,7 +185,9 @@ final class SpeechPreferences: ObservableObject {
                               allowOnlineFallback: allowOnlineAudioFallback,
                               policyVersion: allowAutomaticSystemVoiceFallback ? 2 : 3,
                               footnoteNarration: narratesFootnotes ? nil : .skip,
-                              silenceTrim: silenceTrim.sentValue)
+                              silenceTrim: silenceTrim.sentValue,
+                              punctuationNarration: PunctuationNarration(
+                                  quotes: narratesQuotes, parentheses: narratesParentheses).sentValue)
     }
 
     var configuredNarrationSelections: [TtsSelection] {
