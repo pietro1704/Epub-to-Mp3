@@ -191,6 +191,27 @@ final class LibraryImportBookmarkFailureTests: XCTestCase {
         XCTAssertTrue(repeated.isEmpty, "Only a successful import may mark unchanged Documents content as processed")
     }
 
+    /// iOS gives the app a new container path on every install, so Documents moves.
+    func testRemovedDocumentsBookStaysRemovedAfterTheContainerPathChanges() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        _ = try fixture.makeSource()
+        let first = await DocumentsBookImporter.importPendingAsync(
+            in: fixture.sourceDirectory, into: fixture.library, defaults: fixture.defaults)
+        let bookID = try XCTUnwrap(first.first?.importedBookID)
+        fixture.library.remove(id: bookID)
+
+        let moved = fixture.sourceDirectory.deletingLastPathComponent()
+            .appendingPathComponent("moved-container-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.moveItem(at: fixture.sourceDirectory, to: moved)
+        defer { try? FileManager.default.removeItem(at: moved) }
+        let again = await DocumentsBookImporter.importPendingAsync(
+            in: moved, into: fixture.library, defaults: fixture.defaults)
+
+        XCTAssertTrue(again.isEmpty, "An unchanged Documents file must not be imported again")
+        XCTAssertTrue(fixture.library.books.isEmpty)
+    }
+
     func testMixedBatchPublishesOnlyBookWithUsableBookmark() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
