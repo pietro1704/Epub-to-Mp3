@@ -75,4 +75,33 @@ void main() {
       null,
     ]);
   });
+
+  test('the shelf draws the first page of a PDF that has no cover yet', () async {
+    BookEntity book(String name, String? cover) => BookEntity(
+      id: name,
+      title: name,
+      filePath: '/b/$name',
+      displayFilename: name,
+      addedAt: DateTime(2025),
+      coverBase64: cover,
+    );
+    final books = [book('with.pdf', 'kept'), book('scan.pdf', null), book('bad.pdf', null)];
+    SharedPreferences.setMockInitialValues({
+      'library.books.v1': '[${books.map((b) => b.encode()).join(',')}]',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final drawn = <String>[];
+    final store = LibraryStore(
+      prefs: prefs,
+      shelfReader: (paths) async => [],
+      pdfCoverReader: (path) async {
+        drawn.add(path);
+        if (path.contains('bad')) throw StateError('no renderer');
+        return 'page1-$path';
+      },
+    );
+    await store.refreshShelf();
+    expect(drawn, ['/b/scan.pdf', '/b/bad.pdf']);
+    expect(store.books.map((b) => b.coverBase64), ['kept', 'page1-/b/scan.pdf', null]);
+  });
 }

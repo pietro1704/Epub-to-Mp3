@@ -23,6 +23,7 @@ import '../../models/app_settings.dart' show ReadingPositionSettings;
 import '../../models/book_entity.dart';
 import '../conversion/epub_metadata_reader.dart';
 import '../conversion/library_shelf_reader.dart';
+import '../conversion/pdf_first_page_cover.dart';
 import '../conversion/local_conversion_record.dart';
 import 'linux_book_import.dart';
 import 'storage/library_store.dart';
@@ -125,6 +126,7 @@ final libraryStoreProvider = ChangeNotifierProvider<LibraryStore>((ref) {
     prefs: prefs,
     metadataReader: readEpubMetadata,
     shelfReader: readLibraryShelf,
+    pdfCoverReader: renderPdfFirstPageCover,
   );
   unawaited(
     getApplicationSupportDirectory().then(

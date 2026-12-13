@@ -31,6 +31,8 @@ class EpubMetadata {
   const EpubMetadata({this.title, this.author, this.coverBase64});
 }
 
+/// The first page of a PDF as a base64 image; null when it cannot be drawn.
+typedef PdfCoverReader = Future<String?> Function(String filePath);
 typedef EpubMetadataReader = Future<EpubMetadata> Function(String filePath);
 typedef LibraryBackupExclusionContract = Map<String, dynamic>? Function(
   Map<String, dynamic> request,
@@ -55,8 +57,10 @@ class LibraryStore extends ChangeNotifier {
     this.defaultsKey = 'library.books.v1',
     EpubMetadataReader? metadataReader,
     LibraryShelfReader? shelfReader,
+    PdfCoverReader? pdfCoverReader,
     LibraryBackupExclusionContract? backupExclusionContract,
-  })  : _readMetadata = metadataReader ?? _defaultMetadata,
+  })  : _readPdfCover = pdfCoverReader,
+        _readMetadata = metadataReader ?? _defaultMetadata,
         _readShelf = shelfReader,
         _backupExclusionContract = backupExclusionContract ??
             ((request) => ConverterCoreJson.sharedIfAvailable
@@ -67,6 +71,7 @@ class LibraryStore extends ChangeNotifier {
   final SharedPreferences _prefs;
   final String defaultsKey;
   final EpubMetadataReader _readMetadata;
+  final PdfCoverReader? _readPdfCover;
   final LibraryShelfReader? _readShelf;
   final LibraryBackupExclusionContract _backupExclusionContract;
   bool _disposed = false;
@@ -130,9 +135,10 @@ class LibraryStore extends ChangeNotifier {
       for (final book in _books)
         if (book.filePath.toLowerCase().endsWith('.epub')) book,
     ];
-    if (epubs.isEmpty) return;
-    final metadata = await read([for (final book in epubs) book.filePath]);
-    var changed = false;
+    var changed = await _drawPdfCovers();
+    final metadata = epubs.isEmpty
+        ? const <EpubMetadata?>[]
+        : await read([for (final book in epubs) book.filePath]);
     for (final (position, book) in epubs.indexed) {
       final meta = position < metadata.length ? metadata[position] : null;
       if (meta == null) continue;
@@ -149,6 +155,25 @@ class LibraryStore extends ChangeNotifier {
     if (!changed || _disposed) return;
     _persist();
     notifyListeners();
+  }
+
+  /// A PDF shelf card shows page 1, as on the iPhone; a book that cannot be drawn keeps none.
+  Future<bool> _drawPdfCovers() async {
+    final draw = _readPdfCover;
+    if (draw == null) return false;
+    var changed = false;
+    for (final book in _books.toList()) {
+      if (book.coverBase64 != null || !book.filePath.toLowerCase().endsWith('.pdf')) continue;
+      try {
+        final cover = await draw(book.filePath);
+        if (cover == null || _disposed) continue;
+        book.coverBase64 = cover;
+        changed = true;
+      } catch (error) {
+        debugPrint('PDF cover unavailable for ${book.filePath}: $error');
+      }
+    }
+    return changed;
   }
 
   // ---- CRUD --------------------------------------------------------
