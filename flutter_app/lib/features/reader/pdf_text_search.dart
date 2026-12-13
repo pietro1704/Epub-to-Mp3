@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math';
 
@@ -150,4 +149,15 @@ class PdfHighlight {
   final int start;
   final int end;
   final bool measured;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PdfHighlight &&
+      other.page == page &&
+      other.start == start &&
+      other.end == end &&
+      other.measured == measured;
+
+  @override
+  int get hashCode => Object.hash(page, start, end, measured);
 }
