@@ -64,7 +64,12 @@ impl ConversionWorker {
         let output_dir = context.output_dir;
         let book_key = context.book_key;
         let detected_language = context.detected_language;
-        let total = context.total;
+        // A chapter the listener asked for outside the selection counts once it is requested.
+        let total = context.total
+            + self
+                .control
+                .as_ref()
+                .map_or(0, |control| control.activated_chapters());
         let results = context.results;
         let completed = context.completed;
         let preferences = context.preferences;

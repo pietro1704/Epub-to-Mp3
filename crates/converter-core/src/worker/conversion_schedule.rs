@@ -76,6 +76,19 @@ impl ConversionWorker {
             })
             .map(|(source_index, chapter)| (source_index, chapter))
             .collect();
+        // Readable chapters outside the selection stay available to a streaming listener who
+        // goes back: nothing is generated for them until one is requested.
+        let deferred: Vec<_> = if self.control.is_some() && request.chapter_indices.is_some() {
+            book.chapters
+                .iter()
+                .enumerate()
+                .filter(|(_, chapter)| ext != "pdf" || !chapter.text.trim().is_empty())
+                .filter(|(position, _)| !chapters.iter().any(|(index, _)| index == position))
+                .filter(|(_, chapter)| !chapter.text.trim().is_empty())
+                .collect()
+        } else {
+            Vec::new()
+        };
         let total = chapters.len();
         *self.render_progress.lock().expect("render progress lock") =
             super::render_progress::RenderProgress::new(
@@ -92,7 +105,10 @@ impl ConversionWorker {
         }
         if let Some(control) = &self.control {
             control
-                .attach(&chapters.iter().map(|(index, _)| *index).collect::<Vec<_>>())
+                .attach_with_deferred(
+                    &chapters.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
+                    &deferred.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
+                )
                 .map_err(WorkerError::Control)?;
         }
         let language_analysis = super::language_analysis_cache::load_or_analyze(
@@ -160,6 +176,7 @@ impl ConversionWorker {
         let process_chapter = |position, source_index, chapter| {
             self.process_chapter(&chapter_context, position, source_index, chapter)
         };
+        let mut extra_text_chars = 0usize;
         if let Some(control) = &self.control {
             while let Some(source_index) = control.take().map_err(WorkerError::Control)? {
                 let Some((position, (_, chapter))) = chapters
@@ -167,6 +184,19 @@ impl ConversionWorker {
                     .enumerate()
                     .find(|(_, (candidate, _))| *candidate == source_index)
                 else {
+                    // Requested by the listener from outside the selection.
+                    let Some((_, chapter)) = deferred
+                        .iter()
+                        .find(|(candidate, _)| *candidate == source_index)
+                    else {
+                        continue;
+                    };
+                    self.render_progress
+                        .lock()
+                        .expect("render progress lock")
+                        .add_chapter(source_index, chapter.text.chars().count());
+                    extra_text_chars += chapter.text.chars().count();
+                    process_chapter(chapters.len() + source_index, source_index, chapter)?;
                     continue;
                 };
                 process_chapter(position, source_index, chapter)?;
@@ -194,9 +224,9 @@ impl ConversionWorker {
             .iter()
             .map(|chapter| chapter.text_chars + chapter.text_offset)
             .sum();
-        if output_text_chars != source_text_chars {
+        if output_text_chars != source_text_chars + extra_text_chars {
             return Err(WorkerError::TextCoverage {
-                source_chars: source_text_chars,
+                source_chars: source_text_chars + extra_text_chars,
                 output_chars: output_text_chars,
             });
         }

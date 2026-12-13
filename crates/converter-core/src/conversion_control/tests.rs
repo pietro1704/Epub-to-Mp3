@@ -227,3 +227,20 @@ fn a_seek_outside_the_playback_window_does_not_preempt_or_hold_anything() {
     wait_for_foreground(false, &|| false, std::time::Duration::from_secs(5));
     assert!(started.elapsed() < std::time::Duration::from_millis(100));
 }
+
+#[test]
+fn a_deferred_chapter_is_generated_only_once_it_is_asked_for() {
+    let control = ConversionControl::new();
+    control.attach_with_deferred(&[2, 3], &[0, 1]).unwrap();
+    assert_eq!(control.activated_chapters(), 0);
+    control.set_playback_window(2, 1);
+    assert_eq!(control.take().unwrap(), Some(2));
+    control.prioritize(1).unwrap();
+    assert_eq!(control.activated_chapters(), 1);
+    control.set_playback_window(1, 1);
+    assert_eq!(control.take().unwrap(), Some(1));
+    assert!(
+        control.prioritize(7).is_err(),
+        "unknown chapters stay refused"
+    );
+}

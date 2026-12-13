@@ -28,6 +28,7 @@ impl ConversionControl {
             queue.pending_priority = Some(source_index);
             return Ok(());
         }
+        queue.activate_deferred(source_index);
         if !queue.remaining.contains(&source_index) {
             return Err(ConversionControlError::UnavailableChapter(source_index));
         }
@@ -77,7 +78,18 @@ impl ConversionControl {
             .is_some_and(|urgent| urgent != source_index)
     }
 
+    #[cfg(test)]
     pub(crate) fn attach(&self, selected: &[usize]) -> Result<(), ConversionControlError> {
+        self.attach_with_deferred(selected, &[])
+    }
+
+    /// `deferred` are readable chapters outside `selected`: never generated unless requested.
+    pub(crate) fn attach_with_deferred(
+        &self,
+        selected: &[usize],
+        deferred: &[usize],
+    ) -> Result<(), ConversionControlError> {
+        let known = |chapter: &usize| selected.contains(chapter) || deferred.contains(chapter);
         let mut queue = self
             .queue
             .lock()
@@ -86,12 +98,12 @@ impl ConversionControl {
             return Err(ConversionControlError::AlreadyAttached);
         }
         if let Some(priority) = queue.pending_priority {
-            if !selected.contains(&priority) {
+            if !known(&priority) {
                 return Err(ConversionControlError::UnavailableChapter(priority));
             }
         }
         if let Some(plan) = &queue.listening {
-            if !selected.contains(&plan.position.chapter_index) {
+            if !known(&plan.position.chapter_index) {
                 return Err(ConversionControlError::UnavailableChapter(
                     plan.position.chapter_index,
                 ));
@@ -99,6 +111,21 @@ impl ConversionControl {
         }
         queue.selected = selected.to_vec();
         queue.remaining = selected.iter().copied().collect();
+        queue.deferred = deferred
+            .iter()
+            .copied()
+            .filter(|chapter| !selected.contains(chapter))
+            .collect();
+        let wanted: Vec<usize> = queue
+            .listening
+            .as_ref()
+            .map(|plan| plan.position.chapter_index)
+            .into_iter()
+            .chain(queue.pending_priority)
+            .collect();
+        for chapter in wanted {
+            queue.activate_deferred(chapter);
+        }
         if let Some(priority) = queue.pending_priority.take() {
             rotate_to(&mut queue.remaining, priority);
         }
