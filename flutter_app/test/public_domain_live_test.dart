@@ -1,6 +1,7 @@
 @Tags(['live'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_app/features/library/public_book_download.dart';
@@ -20,7 +21,15 @@ void main() {
     test(
       'live Gutendex: ${entry.key.$1} returns ${entry.value} editions',
       () async {
-        final page = await search.search(entry.key.$1, entry.key.$2, 1);
+        final PublicBookPage page;
+        try {
+          page = await search.search(entry.key.$1, entry.key.$2, 1);
+        } on TimeoutException {
+          markTestSkipped(
+            'Gutendex did not answer within the app timeout (20 s)',
+          );
+          return;
+        }
         if (page.gutenbergUnavailable) {
           markTestSkipped(
             'Gutendex did not answer within the app timeout (20 s)',
