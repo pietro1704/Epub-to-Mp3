@@ -56,12 +56,12 @@ module XctestClassCoverage
       listed(root, '.github/xctest-no-job-exclusions.txt')).uniq - classes(root)
   end
 
-  # Lists whose entries are not in `LC_ALL=C sort` order. Sorted lists let git merge two PRs that
-  # add different classes, and let scripts/auto_rebase_list_conflicts.sh resolve the rest.
-  def self.unsorted(root)
+  # Lists naming a class twice. Order is only a convention (`LC_ALL=C sort`): merge=union can leave
+  # two PRs' inserts in either order, so a gate on order would turn master red after a clean merge.
+  def self.duplicated(root)
     LISTS.reject do |relative|
       entries = listed(root, relative)
-      entries == entries.sort_by(&:b) && entries == entries.uniq
+      entries == entries.uniq
     end
   end
 end

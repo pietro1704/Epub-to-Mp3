@@ -3,7 +3,7 @@
 #
 #   scripts/prepush_fast.sh [--dry-run] [base-ref]
 #
-# Covers the guards that broke the most PRs: XCTest class coverage and list order, workflow YAML,
+# Covers the guards that broke the most PRs: XCTest class coverage and duplicate guard, workflow YAML,
 # tests of the touched scripts, Rails browser-runtime node tests, `flutter analyze`, and a quick
 # Rust fmt + check of the touched crates. Typically about 2 minutes; builds no app and no model.
 # --dry-run prints the selected gates and runs none. Compatible with macOS /bin/bash 3.2.
@@ -53,7 +53,7 @@ done
 
 # --- CI lists, workflows and XCTest sources: coverage, order, scope, YAML ---
 if has '^(\.github/|ios/EpubToMp3/EpubToMp3Tests/|ios/EpubToMp3/Package\.swift)'; then
-  add "XCTest class coverage and list order" "mise_x ruby scripts/test_xctest_class_coverage.rb"
+  add "XCTest class coverage and duplicate guard" "mise_x ruby scripts/test_xctest_class_coverage.rb"
   add "iOS Simulator list" "mise_x ruby scripts/test_ios_simulator_test_list.rb"
 fi
 if has '^\.github/'; then
