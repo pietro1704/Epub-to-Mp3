@@ -47,21 +47,20 @@ class XctestClassCoverageTest < Minitest::Test
     end
   end
 
-  def test_every_class_list_must_stay_sorted_so_parallel_prs_merge_without_conflicts
-    fixture(classes: %w[ATests BTests], simulator: %w[BTests ATests], macos: %w[ATests BTests]) do |root|
-      assert_equal %w[.github/ios-simulator-test-classes.txt], XctestClassCoverage.unsorted(root)
+  # merge=union can leave two PRs' inserts in either order, so order is a convention, never a gate.
+  def test_union_merge_order_is_not_a_failure_but_duplicates_are
+    fixture(classes: %w[ATests BTests], simulator: %w[BTests ATests], macos: %w[BTests ATests]) do |root|
+      assert_empty XctestClassCoverage.duplicated(root)
+      assert_empty XctestClassCoverage.uncovered(root)
     end
-    fixture(classes: %w[ATests BTests], simulator: %w[ATests], macos: %w[BTests ATests]) do |root|
-      assert_equal %w[.github/macos-test-classes.txt], XctestClassCoverage.unsorted(root)
-    end
-    fixture(classes: %w[ATests BTests], simulator: %w[ATests], macos: %w[BTests]) do |root|
-      assert_empty XctestClassCoverage.unsorted(root)
+    fixture(classes: %w[ATests BTests], simulator: %w[ATests], macos: %w[BTests BTests]) do |root|
+      assert_equal %w[.github/macos-test-classes.txt], XctestClassCoverage.duplicated(root)
     end
   end
 
-  def test_repository_lists_are_sorted_and_the_macos_list_is_checked_in
+  def test_repository_lists_have_no_duplicates
     assert File.exist?(File.join(ROOT, '.github/macos-test-classes.txt'))
-    assert_empty XctestClassCoverage.unsorted(ROOT), 'sort the list (LC_ALL=C sort) or run scripts/auto_rebase_list_conflicts.sh'
+    assert_empty XctestClassCoverage.duplicated(ROOT), 'a class is listed twice (a union merge can do this); remove one line'
   end
 
   def test_repository_has_no_test_class_without_a_job

@@ -2,8 +2,8 @@
 pretrained_models/** filter=lfs diff=lfs merge=lfs -text
 # Upstream eSpeak NG data keeps its own whitespace (phoneme tables, dictionaries).
 native/vendor/espeak-rs-sys/espeak-ng/** -whitespace
-# Sorted one-per-line class lists: two PRs adding different lines merge by union
-# (scripts/auto_rebase_list_conflicts.sh re-sorts a union that git left in conflict).
+# One-per-line class lists (sorted by convention): two PRs adding different lines merge by union;
+# order is not gated, duplicates are (scripts/auto_rebase_list_conflicts.sh re-sorts on request).
 .github/ios-simulator-test-classes.txt merge=union
 .github/macos-test-classes.txt merge=union
 .github/xctest-no-job-exclusions.txt merge=union

@@ -33,9 +33,8 @@ class IosSimulatorTestListTest < Minitest::Test
     end
   end
 
-  def test_list_is_one_sorted_unique_existing_class_per_line
+  def test_list_is_one_unique_existing_class_per_line
     refute_empty classes
-    assert_equal classes.sort, classes, 'keep the list sorted'
     assert_equal classes.uniq, classes
     sources = Dir[File.join(ROOT, 'ios/EpubToMp3/EpubToMp3Tests/**/*.swift')].map { |path| File.read(path) }.join
     missing = classes.reject { |name| name.match?(/\A\w+\z/) && sources.match?(/\bclass\s+#{name}\b/) }
