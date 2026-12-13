@@ -81,7 +81,11 @@ opt-level 3 and one codegen unit.
 A content stamp beside it skips cargo when the Rust inputs are unchanged, also
 across worktrees, and touches files whose content differs from that record so
 cargo cannot treat an edit with an older mtime than the shared output as fresh
-(observed: such a converter-core edit was skipped by cargo). A Debug-only post-build step embeds that
+(observed: such a converter-core edit was skipped by cargo). Before running
+cargo it asks `scripts/ffi_prebuilt.rb` for a CI-built `macos-x86_64` library
+with this checkout's content key: a `prebuilt HIT` installs it without
+compiling, and a `MISS` (the branch changes Rust inputs, or offline) compiles
+locally. A Debug-only post-build step embeds that
 dylib; it refuses other configurations and restores the release bytes on the
 next build without the setting. Release, packaging, CI, `mac:build` and
 `mac:validate` keep `target/release` and `[profile.release]` unchanged, and a

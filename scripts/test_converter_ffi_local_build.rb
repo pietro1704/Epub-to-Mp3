@@ -155,6 +155,30 @@ def test_touch_updates_only_the_listed_files_and_all_roots_covers_build_scripts
   files.each { |path| assert_equal now, File.mtime(path) }
 end
 
+  def test_prebuilt_hit_installs_the_library_and_skips_cargo
+    write("target/release/libconverter_ffi.dylib", "prebuilt bytes")
+    out, = capture_io { assert Build.install_prebuilt(@root, inputs, nil, ensure_release: -> { true }) }
+    assert_match(/HIT/, out)
+    assert_equal "prebuilt bytes", File.read(Build.library_path(@root))
+    assert_equal({ action: :reuse, touch: [], all_roots: false }, plan)
+  end
+
+  def test_prebuilt_miss_leaves_the_local_outputs_to_cargo
+    out, = capture_io { refute Build.install_prebuilt(@root, inputs, nil, ensure_release: -> { false }) }
+    assert_match(/MISS/, out)
+    refute_path_exists Build.library_path(@root)
+    refute_path_exists Build.stamp_path(@root)
+  end
+
+  def test_cargo_after_a_prebuilt_hit_still_sees_what_changed_since_its_own_last_build
+    build_library(inputs)
+    write("crates/core/src/lib.rs", "pub fn core() { /* master */ }\n")
+    write("target/release/libconverter_ffi.dylib", "prebuilt bytes")
+    capture_io { Build.install_prebuilt(@root, inputs, Build.read_stamp(@root), ensure_release: -> { true }) }
+    write("crates/ffi/src/lib.rs", "pub fn ffi() { /* branch */ }\n")
+    assert_equal building(touch: %w[crates/core/src/lib.rs crates/ffi/src/lib.rs]), plan
+  end
+
   def test_path_packages_come_from_cargo_metadata_without_registry_crates
     metadata = { "packages" => [
       { "name" => "core", "source" => nil, "manifest_path" => File.join(@root, "crates/core/Cargo.toml"),

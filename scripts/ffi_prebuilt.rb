@@ -535,7 +535,7 @@ module FfiPrebuilt
         return 3
       end
       result = ensure_installed(root, name, options[:profile], client: client || Gh.new, env: env)
-      puts "ffi-prebuilt: #{result == :current ? 'already installed' : 'installed verified prebuilt'} #{name} (#{profile_for(name, options[:profile])})"
+      puts "ffi-prebuilt: HIT: #{result == :current ? 'already installed' : 'installed verified prebuilt'} #{name} (#{profile_for(name, options[:profile])})"
     when 'package'
       puts package(root, argv.shift, options[:profile], options.fetch(:out))
     when 'package-data'
@@ -551,7 +551,7 @@ module FfiPrebuilt
     end
     0
   rescue Failure, KeyError, OptionParser::ParseError, SystemCallError, JSON::ParserError => error
-    warn "ffi-prebuilt: #{error.message}#{'; building locally' if command == 'ensure'}"
+    warn "ffi-prebuilt: #{'MISS: ' if command == 'ensure'}#{error.message}#{'; building locally' if command == 'ensure'}"
     command == 'ensure' ? 1 : 2
   end
 
