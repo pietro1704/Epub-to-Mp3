@@ -312,7 +312,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get narrateQuotationMarks => 'Narrar aspas';
 
   @override
+  String get narrateQuotationMarksDescription =>
+      'Dizer “abre aspas” e “fecha aspas” nas citações.';
+
+  @override
   String get narrateParentheses => 'Narrar parênteses';
+
+  @override
+  String get narrateParenthesesDescription =>
+      'Dizer “abre parênteses” e “fecha parênteses” no texto entre parênteses.';
 
   @override
   String get settingsAdvancedSection => 'Avançado';

@@ -9,6 +9,8 @@ import '../models/language_names.dart';
 import '../models/language_order.dart' show systemLocalesProvider;
 import '../models/tts_preferences.dart';
 import '../state/providers.dart';
+import '../features/conversion/embedded_conversion_contract.dart'
+    show EmbeddedConverterUnavailable;
 import '../features/playback/global_voice_migration.dart';
 import 'models_language_screen.dart';
 import 'models_languages_screen.dart';
@@ -118,7 +120,14 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
   /// the languages of the books in the library, and any language with a choice or an installed
   /// model. A row warns when a book of the library needs a language that has no voice.
   Future<_LanguageRows> _loadRows() async {
-    final data = await loadModelsData(ref);
+    final ModelsData data;
+    try {
+      data = await loadModelsData(ref);
+    } on EmbeddedConverterUnavailable {
+      // No converter (a host without the runtime, or a test): no rows, instead of an error the
+      // FutureBuilder would report.
+      return const _LanguageRows([]);
+    }
     final choices = ref.read(languageModelChoicesProvider);
     final corrections = ref.read(bookLanguageCorrectionsProvider);
     final books = ref

@@ -658,11 +658,23 @@ abstract class AppLocalizations {
   /// **'Narrate quotation marks'**
   String get narrateQuotationMarks;
 
+  /// No description provided for @narrateQuotationMarksDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Say “quote” and “end quote” around quoted text.'**
+  String get narrateQuotationMarksDescription;
+
   /// No description provided for @narrateParentheses.
   ///
   /// In en, this message translates to:
   /// **'Narrate parentheses'**
   String get narrateParentheses;
+
+  /// No description provided for @narrateParenthesesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Say “open paren” and “close paren” around text in parentheses.'**
+  String get narrateParenthesesDescription;
 
   /// No description provided for @settingsAdvancedSection.
   ///

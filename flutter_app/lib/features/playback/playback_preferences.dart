@@ -11,7 +11,6 @@ class PlaybackPreferences extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final rewindOptions = ref.watch(resumeRewindOptionsProvider);
-    final narration = settings.ttsPreferences;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -20,22 +19,6 @@ class PlaybackPreferences extends ConsumerWidget {
         Card(
           child: Column(
             children: [
-              SwitchListTile(
-                key: const ValueKey('tts-narrate-quotes'),
-                title: Text(t.narrateQuotationMarks),
-                value: narration.punctuationNarration.quotes,
-                onChanged: (value) => notifier.setTtsPreferences(
-                  narration.withPunctuationNarration(quotes: value),
-                ),
-              ),
-              SwitchListTile(
-                key: const ValueKey('tts-narrate-parentheses'),
-                title: Text(t.narrateParentheses),
-                value: narration.punctuationNarration.parentheses,
-                onChanged: (value) => notifier.setTtsPreferences(
-                  narration.withPunctuationNarration(parentheses: value),
-                ),
-              ),
               for (final forward in [false, true])
                 ListTile(
                   title: Text(

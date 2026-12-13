@@ -312,7 +312,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get narrateQuotationMarks => 'Narrar comillas';
 
   @override
+  String get narrateQuotationMarksDescription =>
+      'Decir «abre comillas» y «cierra comillas» alrededor de las citas.';
+
+  @override
   String get narrateParentheses => 'Narrar paréntesis';
+
+  @override
+  String get narrateParenthesesDescription =>
+      'Decir «abre paréntesis» y «cierra paréntesis» alrededor del texto entre paréntesis.';
 
   @override
   String get settingsAdvancedSection => 'Avanzado';
