@@ -11,9 +11,26 @@ if [[ ! -d "$data_root" ]]; then
   exit 1
 fi
 
-source="$(find "$data_root" -path '*/out/build/espeak-ng-data/phontab' -type f -print -quit | sed 's#/phontab$##')"
-if [[ -z "$source" || ! -f "$source/phondata" ]]; then
+# The host cache may keep several builds, including ones older than the vendored
+# snapshot (voices then drop sounds). Bundle only data that matches the pins.
+pins="$root/scripts/espeak_snapshot.sha256"
+source=""
+complete=0
+while IFS= read -r -d '' phontab; do
+  candidate="${phontab%/phontab}"
+  [[ -f "$candidate/phondata" ]] || continue
+  complete=1
+  if (cd "$candidate" && shasum -a 256 -c "$pins" >/dev/null 2>&1); then
+    source="$candidate"
+    break
+  fi
+done < <(find "$data_root" -path '*/out/build/espeak-ng-data/phontab' -type f -print0)
+if [[ "$complete" == 0 ]]; then
   echo "error: host build did not produce complete eSpeak NG runtime data" >&2
+  exit 1
+fi
+if [[ -z "$source" ]]; then
+  echo "error: eSpeak NG host data in $data_root is stale (does not match scripts/espeak_snapshot.sha256); delete it and rebuild with: mise run converter-ffi:build" >&2
   exit 1
 fi
 destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/espeak-ng-data"
