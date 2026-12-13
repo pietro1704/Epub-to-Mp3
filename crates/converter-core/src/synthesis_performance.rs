@@ -157,6 +157,34 @@ mod apple {
     }
 }
 
+/// Performance cores from per-core relative capacities (Linux `cpu_capacity`): the cores at half
+/// the strongest core's capacity or more. `None` when no core is that weak, so uniform chips keep
+/// every core. Android phones and tablets pair efficiency cores at about a third of the prime core.
+pub fn performance_cores_from_capacities(capacities: &[u32]) -> Option<usize> {
+    let strongest = capacities.iter().copied().max()?;
+    let performance = capacities
+        .iter()
+        .filter(|capacity| u64::from(**capacity) * 2 >= u64::from(strongest))
+        .count();
+    (performance >= 1 && performance < capacities.len()).then_some(performance)
+}
+
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn linux_core_capacities() -> Vec<u32> {
+    let mut capacities = Vec::new();
+    for index in 0.. {
+        let path = format!("/sys/devices/system/cpu/cpu{index}/cpu_capacity");
+        match std::fs::read_to_string(&path) {
+            Ok(text) => match text.trim().parse() {
+                Ok(capacity) => capacities.push(capacity),
+                Err(_) => return Vec::new(),
+            },
+            Err(_) => break,
+        }
+    }
+    capacities
+}
+
 fn host_topology() -> CoreTopology {
     #[cfg(target_vendor = "apple")]
     {
@@ -170,9 +198,13 @@ fn host_topology() -> CoreTopology {
     }
     #[cfg(not(target_vendor = "apple"))]
     {
+        #[cfg(any(target_os = "android", target_os = "linux"))]
+        let performance_cores = performance_cores_from_capacities(&linux_core_capacities());
+        #[cfg(not(any(target_os = "android", target_os = "linux")))]
+        let performance_cores = None;
         CoreTopology {
             physical_cores: std::thread::available_parallelism().map_or(1, usize::from),
-            performance_cores: None,
+            performance_cores,
         }
     }
 }
@@ -212,6 +244,28 @@ mod tests {
             );
             assert_eq!(profile.onnx_intra_op_threads.explicit_count(), None);
         }
+    }
+
+    #[test]
+    fn android_efficiency_cores_are_left_out_of_the_pool() {
+        // Galaxy Tab S10 FE (SM-X620): 4 A520 at 358, 3 A720 at 914, 1 prime at 1024.
+        let capacities = [358, 358, 358, 358, 914, 914, 914, 1024];
+        assert_eq!(performance_cores_from_capacities(&capacities), Some(4));
+        let profile = SynthesisPerformanceProfile::for_topology(CoreTopology {
+            physical_cores: 8,
+            performance_cores: performance_cores_from_capacities(&capacities),
+        });
+        assert_eq!(profile.onnx_intra_op_threads.explicit_count(), Some(4));
+    }
+
+    #[test]
+    fn uniform_or_missing_capacities_report_no_split() {
+        assert_eq!(performance_cores_from_capacities(&[]), None);
+        assert_eq!(performance_cores_from_capacities(&[1024; 8]), None);
+        assert_eq!(
+            performance_cores_from_capacities(&[1024, 900, 1024, 980]),
+            None
+        );
     }
 
     #[test]
