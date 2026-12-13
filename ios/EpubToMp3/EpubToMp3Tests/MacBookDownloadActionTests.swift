@@ -9,6 +9,7 @@ final class MacBookDownloadActionTests: XCTestCase {
     private var enqueued: [String] = []
     private var loaded: [String] = []
     private var alerts = 0
+    private var keptChapters: [[Int]] = []
 
     override func setUp() {
         super.setUp()
@@ -17,6 +18,7 @@ final class MacBookDownloadActionTests: XCTestCase {
         enqueued = []
         loaded = []
         alerts = 0
+        keptChapters = []
     }
 
     override func tearDown() {
@@ -57,6 +59,10 @@ final class MacBookDownloadActionTests: XCTestCase {
                 self.loaded.append(jobID)
                 onLoad()
                 return persisted[jobID]
+            },
+            keep: { [unowned self] _, snapshot, chapters in
+                self.enqueued.append(snapshot.jobId)
+                self.keptChapters.append(chapters)
             },
             enqueue: { [unowned self] snapshot in self.enqueued.append(snapshot.jobId) })
     }
@@ -135,6 +141,15 @@ final class MacBookDownloadActionTests: XCTestCase {
         XCTAssertFalse(result)
         XCTAssertEqual(enqueued, [])
         XCTAssertEqual(alerts, 0)
+    }
+
+    func testPartlyConvertedBookAlsoKeepsTheMissingChapters() async throws {
+        let store = try library([book(lastJobId: "job-a")])
+        var partly = snapshot(jobID: "job-a")
+        partly.sourceChaptersTotal = 3
+        let result = await action(library: store, persisted: ["job-a": partly]).download(bookID: "book-a")
+        XCTAssertTrue(result)
+        XCTAssertEqual(keptChapters, [[0, 1, 2]])
     }
 
     func testUnknownBookDoesNothing() async throws {

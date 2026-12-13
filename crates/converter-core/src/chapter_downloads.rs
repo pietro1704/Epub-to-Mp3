@@ -4,7 +4,7 @@
 //! Conversions list) renders the same value. Clients keep one board per book and
 //! change it only through [`ChapterDownloads::apply`].
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,20 +147,48 @@ const DOWNLOADED: ChapterDownload = ChapterDownload {
     progress: 1.0,
 };
 
+/// The chapters "download whole book" keeps on the device: every chapter of the
+/// book, so those without audio are converted first. `None` when nothing was
+/// converted yet, which leaves starting a conversion to the listener.
+pub fn whole_book_chapters(total: Option<u32>, converted: &[u32]) -> Option<Vec<u32>> {
+    if converted.is_empty() {
+        return None;
+    }
+    let chapters: BTreeSet<u32> = (0..total.unwrap_or(0))
+        .chain(converted.iter().copied())
+        .collect();
+    Some(chapters.into_iter().collect())
+}
+
 /// JSON in, JSON out: `{events:[..]}` is applied in order and the answer is
-/// `{chapters, summary}`.
+/// `{chapters, summary, wholeBook}`; `wholeBook: {total, converted}` asks for
+/// [`whole_book_chapters`].
 pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error> {
     #[derive(Deserialize)]
     struct Request {
         events: Vec<ChapterDownloadEvent>,
+        #[serde(default, rename = "wholeBook")]
+        whole_book: Option<WholeBook>,
     }
+    #[derive(Deserialize)]
+    struct WholeBook {
+        total: Option<u32>,
+        converted: Vec<u32>,
+    }
+    let request = serde_json::from_str::<Request>(request)?;
+    let whole_book = request
+        .whole_book
+        .and_then(|book| whole_book_chapters(book.total, &book.converted));
     let mut board = ChapterDownloads::default();
-    for event in serde_json::from_str::<Request>(request)?.events {
+    for event in request.events {
         board.apply(event);
     }
-    serde_json::to_string(
-        &serde_json::json!({"chapters": board.chapters, "summary": board.summary()}),
-    )
+    let mut reply = serde_json::json!({"chapters": board.chapters, "summary": board.summary()});
+    // Only a whole-book request is answered with the field; other replies keep their shape.
+    if let Some(chapters) = whole_book {
+        reply["wholeBook"] = chapters.into();
+    }
+    serde_json::to_string(&reply)
 }
 
 #[cfg(test)]
@@ -240,5 +268,14 @@ mod tests {
         board.apply(Request { chapters: vec![4] });
         board.apply(Kept { chapters: vec![3] });
         assert_eq!(phases(&board), [(3, Downloaded, 1.0), (4, Queued, 0.0)]);
+    }
+
+    #[test]
+    fn the_whole_book_includes_the_chapters_still_to_be_converted() {
+        assert_eq!(whole_book_chapters(Some(3), &[1]), Some(vec![0, 1, 2]));
+        assert_eq!(whole_book_chapters(None, &[2, 0]), Some(vec![0, 2]));
+        assert_eq!(whole_book_chapters(Some(3), &[]), None);
+        let reply = chapter_downloads_json(r#"{"events":[]}"#).unwrap();
+        assert!(!reply.contains("wholeBook"), "{reply}");
     }
 }
