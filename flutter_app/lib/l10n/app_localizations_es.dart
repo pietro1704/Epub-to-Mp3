@@ -373,6 +373,29 @@ class AppLocalizationsEs extends AppLocalizations {
   String get removeFromLibrary => 'Eliminar libro';
 
   @override
+  String get chooseBackupFolder => 'Elegir carpeta de copias de seguridad';
+
+  @override
+  String get backUpNow => 'Hacer copia de seguridad ahora';
+
+  @override
+  String get desktopBackupSaved => 'Copia de seguridad guardada.';
+
+  @override
+  String get desktopBackupFailed =>
+      'No se pudo guardar la copia de seguridad. Revisa la carpeta y los archivos de los libros.';
+
+  @override
+  String get libraryExcludeFromBackup => 'No incluir en la copia de seguridad';
+
+  @override
+  String get libraryIncludeInBackup => 'Incluir en la copia de seguridad';
+
+  @override
+  String get libraryBackupChangeFailed =>
+      'No se pudo cambiar la opción de copia de seguridad de este libro.';
+
+  @override
   String get libraryDownloadWholeBook => 'Descargar libro entero';
 
   @override

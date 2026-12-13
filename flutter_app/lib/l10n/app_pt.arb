@@ -125,6 +125,13 @@
   "offlineReady": "Offline",
   "cachingLabel": "Cacheando",
   "removeFromLibrary": "Remover livro",
+  "chooseBackupFolder": "Escolher pasta de backup",
+  "backUpNow": "Fazer backup agora",
+  "desktopBackupSaved": "Backup salvo.",
+  "desktopBackupFailed": "Não foi possível salvar o backup. Confira a pasta e os arquivos dos livros.",
+  "libraryExcludeFromBackup": "Não incluir no backup",
+  "libraryIncludeInBackup": "Incluir no backup",
+  "libraryBackupChangeFailed": "Não foi possível alterar a opção de backup deste livro.",
   "libraryDownloadWholeBook": "Baixar livro inteiro",
   "readerMoreOptions": "Mais opções do leitor",
 

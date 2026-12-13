@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../models/book_entity.dart';
+import '../../../services/conversion/converter_core_json.dart';
 
 class EpubMetadata {
   final String? title;
@@ -31,6 +32,9 @@ class EpubMetadata {
 }
 
 typedef EpubMetadataReader = Future<EpubMetadata> Function(String filePath);
+typedef LibraryBackupExclusionContract = Map<String, dynamic>? Function(
+  Map<String, dynamic> request,
+);
 
 /// One call for many books: the metadata of each path in order, null for a book it cannot read.
 typedef LibraryShelfReader = Future<List<EpubMetadata?>> Function(
@@ -51,8 +55,12 @@ class LibraryStore extends ChangeNotifier {
     this.defaultsKey = 'library.books.v1',
     EpubMetadataReader? metadataReader,
     LibraryShelfReader? shelfReader,
+    LibraryBackupExclusionContract? backupExclusionContract,
   })  : _readMetadata = metadataReader ?? _defaultMetadata,
-        _readShelf = shelfReader {
+        _readShelf = shelfReader,
+        _backupExclusionContract = backupExclusionContract ??
+            ((request) => ConverterCoreJson.sharedIfAvailable
+                ?.libraryBookBackupExclusion(request)) {
     _load();
   }
 
@@ -60,6 +68,7 @@ class LibraryStore extends ChangeNotifier {
   final String defaultsKey;
   final EpubMetadataReader _readMetadata;
   final LibraryShelfReader? _readShelf;
+  final LibraryBackupExclusionContract _backupExclusionContract;
   bool _disposed = false;
 
   @override
@@ -73,6 +82,41 @@ class LibraryStore extends ChangeNotifier {
 
   List<BookEntity> get books => List.unmodifiable(_books);
   String? get loadError => _loadError;
+
+  bool? isBookExcludedFromBackup(BookEntity book) =>
+      _bookBackupExclusion(book)?['excludedFromBackup'] as bool?;
+
+  Future<void> setBookExcludedFromBackup(String bookId, bool excluded) async {
+    final book = _books.where((entry) => entry.id == bookId).firstOrNull;
+    if (book == null) {
+      throw const LibraryStoreException(404, 'Book not found in library');
+    }
+    final result = _bookBackupExclusion(book, excluded: excluded) ??
+        (throw UnsupportedError('This converter does not support book backups'));
+    final updated = (result['metadata'] as Map)['excludedFromBackup'];
+    final previous = book.excludedFromBackup;
+    if (updated == previous) return;
+    book.excludedFromBackup = updated;
+    try {
+      if (!await _persist()) {
+        throw StateError('Could not save book backup exclusion');
+      }
+    } catch (_) {
+      book.excludedFromBackup = previous;
+      await _prefs.reload();
+      rethrow;
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  Map<String, dynamic>? _bookBackupExclusion(BookEntity book, {bool? excluded}) =>
+      _backupExclusionContract({
+        'metadata': {
+          'id': book.id,
+          'excludedFromBackup': ?book.excludedFromBackup,
+        },
+        'excludedFromBackup': ?excluded,
+      });
 
   static Future<EpubMetadata> _defaultMetadata(String path) async =>
       const EpubMetadata();
@@ -365,7 +409,7 @@ class LibraryStore extends ChangeNotifier {
     return stored;
   }
 
-  void _persist() {
+  Future<bool> _persist() {
     final onDisk = _syncCovers();
     final encoded = jsonEncode(
       _books.map((b) {
@@ -374,7 +418,7 @@ class LibraryStore extends ChangeNotifier {
         return json;
       }).toList(growable: false),
     );
-    _prefs.setString(defaultsKey, encoded);
+    return _prefs.setString(defaultsKey, encoded);
   }
 
   // ---- Helpers ------------------------------------------------------

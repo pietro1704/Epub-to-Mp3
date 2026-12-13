@@ -766,6 +766,48 @@ abstract class AppLocalizations {
   /// **'Remove book'**
   String get removeFromLibrary;
 
+  /// No description provided for @chooseBackupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup folder'**
+  String get chooseBackupFolder;
+
+  /// No description provided for @backUpNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backUpNow;
+
+  /// No description provided for @desktopBackupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved.'**
+  String get desktopBackupSaved;
+
+  /// No description provided for @desktopBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the backup. Check the folder and book files.'**
+  String get desktopBackupFailed;
+
+  /// No description provided for @libraryExcludeFromBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t include in backup'**
+  String get libraryExcludeFromBackup;
+
+  /// No description provided for @libraryIncludeInBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Include in backup'**
+  String get libraryIncludeInBackup;
+
+  /// No description provided for @libraryBackupChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change this book\'s backup setting.'**
+  String get libraryBackupChangeFailed;
+
   /// No description provided for @libraryDownloadWholeBook.
   ///
   /// In en, this message translates to:

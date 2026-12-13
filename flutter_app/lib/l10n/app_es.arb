@@ -125,6 +125,13 @@
   "offlineReady": "Sin conexión",
   "cachingLabel": "Cacheando",
   "removeFromLibrary": "Eliminar libro",
+  "chooseBackupFolder": "Elegir carpeta de copias de seguridad",
+  "backUpNow": "Hacer copia de seguridad ahora",
+  "desktopBackupSaved": "Copia de seguridad guardada.",
+  "desktopBackupFailed": "No se pudo guardar la copia de seguridad. Revisa la carpeta y los archivos de los libros.",
+  "libraryExcludeFromBackup": "No incluir en la copia de seguridad",
+  "libraryIncludeInBackup": "Incluir en la copia de seguridad",
+  "libraryBackupChangeFailed": "No se pudo cambiar la opción de copia de seguridad de este libro.",
   "libraryDownloadWholeBook": "Descargar libro entero",
   "readerMoreOptions": "Más opciones del lector",
 

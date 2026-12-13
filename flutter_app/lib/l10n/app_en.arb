@@ -129,6 +129,13 @@
   "offlineReady": "Offline",
   "cachingLabel": "Caching",
   "removeFromLibrary": "Remove book",
+  "chooseBackupFolder": "Choose backup folder",
+  "backUpNow": "Back up now",
+  "desktopBackupSaved": "Backup saved.",
+  "desktopBackupFailed": "Could not save the backup. Check the folder and book files.",
+  "libraryExcludeFromBackup": "Don't include in backup",
+  "libraryIncludeInBackup": "Include in backup",
+  "libraryBackupChangeFailed": "Could not change this book's backup setting.",
   "libraryDownloadWholeBook": "Download entire book",
   "readerMoreOptions": "More reader options",
 
