@@ -42,7 +42,8 @@ extension RustConversionCoordinator {
         let manifestJSON: Data
         let outputDirectory: URL
 
-        func validateSelectedChapters(_ positions: ClosedRange<Int>) throws {
+        /// `requested` holds the chapters the listener asked for while the job ran; they may be outside `positions`.
+        func validateSelectedChapters(_ positions: ClosedRange<Int>, requested: Set<Int> = []) throws {
             let envelope = try JSONDecoder().decode(Envelope.self, from: manifestJSON)
             guard envelope.manifest.jobId == jobID else {
                 throw EmbeddedConverterError.conversionFailed("Rust returned a different conversion job ID.")
@@ -51,7 +52,8 @@ extension RustConversionCoordinator {
             // equally sized, duplicated or reordered selection. Scoped jobs
             // require the explicit source identity emitted by the Rust worker.
             let actual = envelope.manifest.chapters.map(\.sourceIndex)
-            let expected = positions.map { Optional($0) }
+            let extras = requested.intersection(actual.compactMap { $0 })
+            let expected = Set(positions).union(extras).sorted().map { Optional($0) }
             guard actual == expected else {
                 throw EmbeddedConverterError.conversionFailed(
                     "Rust chapter identities do not match the selected range \(positions.lowerBound)...\(positions.upperBound)."

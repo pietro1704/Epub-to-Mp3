@@ -31,7 +31,8 @@ fn run_with_seek(
     streaming: impl Fn(&crate::conversion_control::ConversionControl),
     seek: impl Fn(&crate::conversion_control::ConversionControl) + Send + Sync + 'static,
     stop_at_target: bool,
-) -> (Vec<String>, usize) {
+    selection: Option<&[usize]>,
+) -> (Vec<String>, usize, Vec<usize>) {
     use crate::tts_session::*;
     let _serial = crate::conversion_control::SEEK_TEST_GATE
         .lock()
@@ -132,6 +133,7 @@ fn run_with_seek(
     let mut request = preference_test_request();
     request.input = input;
     request.job_id = "seek-priority".into();
+    request.chapter_indices = selection.map(|chapters| chapters.iter().map(usize::to_string).collect());
     request.tts_preferences = Some(crate::tts_preferences::TtsPreferences {
         primary: crate::tts_preferences::TtsSelection {
             engine: "seek-fixture".into(),
@@ -150,12 +152,14 @@ fn run_with_seek(
         ..Default::default()
     });
     let outcome = worker.run(request);
-    if !stop_at_target {
-        outcome.unwrap();
-    }
+    let manifest = if stop_at_target {
+        Vec::new()
+    } else {
+        outcome.unwrap().chapters.iter().map(|chapter| chapter.source_index).collect()
+    };
     let texts = texts.lock().unwrap().clone();
     let call = seek_call.lock().unwrap().expect("the seek was issued");
-    (texts, call)
+    (texts, call, manifest)
 }
 
 fn assert_target_follows_the_seek_within_one_segment(texts: &[String], seek_call: usize) {
@@ -179,18 +183,30 @@ fn assert_preempted_chapter_resumes(texts: &[String]) {
 
 #[test]
 fn prioritize_during_streaming_preempts_the_chapter_in_progress() {
-    let (texts, seek_call) = run_with_seek(
+    let (texts, seek_call, _) = run_with_seek(
         |control| control.set_playback_window(0, 3),
         |control| control.prioritize(2).unwrap(),
         false,
+        None,
     );
     assert_target_follows_the_seek_within_one_segment(&texts, seek_call);
     assert_preempted_chapter_resumes(&texts);
 }
 
 #[test]
+fn a_chapter_asked_for_outside_the_selection_keeps_its_book_position_in_the_manifest() {
+    let (_, _, manifest) = run_with_seek(
+        |control| control.set_playback_window(0, 3),
+        |control| control.prioritize(1).unwrap(),
+        false,
+        Some(&[0, 2]),
+    );
+    assert_eq!(manifest, [0, 1, 2]);
+}
+
+#[test]
 fn a_listening_seek_to_another_chapter_preempts_the_chapter_in_progress() {
-    let (texts, seek_call) = run_with_seek(
+    let (texts, seek_call, _) = run_with_seek(
         |control| {
             control
                 .set_listening_position(crate::tts_session::ListeningPosition { version: 2, chapter_index: 0, text_offset: 0, anchor: None })
@@ -202,6 +218,7 @@ fn a_listening_seek_to_another_chapter_preempts_the_chapter_in_progress() {
                 .unwrap();
         },
         true,
+        None,
     );
     assert_target_follows_the_seek_within_one_segment(&texts, seek_call);
 }
@@ -338,7 +355,7 @@ fn a_forward_seek_inside_the_chapter_in_progress_is_synthesized_next() {
         text_offset,
         anchor: Some("paragrafo 10 do capitulo longo".into()),
     };
-    let (texts, seek_call) = run_with_seek(
+    let (texts, seek_call, _) = run_with_seek(
         move |control| {
             control
                 .set_listening_position(crate::tts_session::ListeningPosition { text_offset: 0, anchor: None, ..position(0) })
@@ -349,6 +366,7 @@ fn a_forward_seek_inside_the_chapter_in_progress_is_synthesized_next() {
         },
         // A listening job waits for the player at the chapter end: stop there.
         true,
+        None,
     );
     let target = texts
         .iter()

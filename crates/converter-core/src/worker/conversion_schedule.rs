@@ -211,7 +211,8 @@ impl ConversionWorker {
             return Err(WorkerError::Cancelled);
         }
         let mut results = results.into_inner().unwrap();
-        results.sort_by_key(|item| item.0);
+        // Book order: a chapter the listener asked for later keeps its place in the manifest.
+        results.sort_by_key(|item| item.3.source_index);
         let files: Vec<_> = results
             .iter()
             .map(|(_, path, name, _)| (path.clone(), name.clone()))
