@@ -1,5 +1,6 @@
 package com.pietrocode.epubtomp3.flutter_app
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -31,5 +32,18 @@ class ConversionProgressLogTest {
         assertEquals(1, ConversionProgressLog.remainingMinutes(5))
         assertEquals(2, ConversionProgressLog.remainingMinutes(61))
         assertEquals(10, ConversionProgressLog.remainingMinutes(600))
+    }
+
+    @Test fun readsOnlyTheTailOfAGrowingLogSoTheMainThreadStaysFree() {
+        val file = File.createTempFile("conversion", ".log")
+        try {
+            file.writeText(line("10.0", "Some(900.0)") + "x".repeat(300_000) + "\n" + line("40.2", "Some(30.0)"))
+            assertEquals(ConversionProgress(40, 30L), ConversionProgressLog.latestInFile(file))
+            // A progress line older than the tail is never read: the cost stays bounded.
+            file.writeText(line("10.0", "Some(900.0)") + "x".repeat(300_000) + "\n")
+            assertNull(ConversionProgressLog.latestInFile(file))
+        } finally {
+            file.delete()
+        }
     }
 }
