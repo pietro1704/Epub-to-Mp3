@@ -17,5 +17,15 @@ internal object ConversionProgressLog {
         return ConversionProgress(percent, eta)
     }
 
+    /** Only the last [tailBytes] of a log that grows for the whole job: never the whole file. */
+    fun latestInFile(file: java.io.File, tailBytes: Long = 64 * 1024): ConversionProgress? =
+        java.io.RandomAccessFile(file, "r").use { input ->
+            val start = maxOf(0L, input.length() - tailBytes)
+            val bytes = ByteArray((input.length() - start).toInt())
+            input.seek(start)
+            input.readFully(bytes)
+            latest(String(bytes, Charsets.UTF_8))
+        }
+
     fun remainingMinutes(etaSeconds: Long): Int = maxOf(1, ceil(etaSeconds / 60.0).toInt())
 }
