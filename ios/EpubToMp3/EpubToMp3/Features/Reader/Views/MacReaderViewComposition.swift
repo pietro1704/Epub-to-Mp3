@@ -55,6 +55,13 @@ final class MacReaderViewComposition {
     private var contentBottomToSafeArea: NSLayoutConstraint?
     private var contentBottomToPageIndicator: NSLayoutConstraint?
     let toolbar = NSStackView()
+    /// Set when the window toolbar hosts close and the reader tools; the header then keeps only the title.
+    var onWindowToolbarChange: (() -> Void)?
+    private var closeButton: NSButton?
+    var windowToolbarViews: [NSView] {
+        guard onWindowToolbarChange != nil, !chromeIsHidden, let closeButton, let toolBar else { return [] }
+        return [closeButton] + toolBar.shownViews
+    }
     private let chromeBackground = NSVisualEffectView()
     let bookTitleLabel = NSTextField(labelWithString: "")
     let chapterTitleLabel = NSTextField(labelWithString: "")
@@ -103,13 +110,15 @@ final class MacReaderViewComposition {
             }
         }
         toolBar = tools
+        closeButton = close
 
         bookTitleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         bookTitleLabel.alignment = .center
         bookTitleLabel.lineBreakMode = .byTruncatingTail
         bookTitleLabel.setAccessibilityIdentifier("reader.title")
         bookTitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let leadingControls = NSStackView(views: [close])
+        let inWindowToolbar = onWindowToolbarChange != nil
+        let leadingControls = NSStackView(views: inWindowToolbar ? [] : [close])
         leadingControls.orientation = .horizontal
         leadingControls.spacing = 8
         let leadingSpacer = NSView()
@@ -120,7 +129,11 @@ final class MacReaderViewComposition {
         toolbar.addArrangedSubview(leadingSpacer)
         toolbar.addArrangedSubview(bookTitleLabel)
         toolbar.addArrangedSubview(trailingSpacer)
-        for tool in tools.views { toolbar.addArrangedSubview(tool) }
+        if inWindowToolbar {
+            tools.onChange = { [weak self] in self?.onWindowToolbarChange?() }
+        } else {
+            for tool in tools.views { toolbar.addArrangedSubview(tool) }
+        }
         toolbar.orientation = .horizontal
         toolbar.alignment = .centerY
         toolbar.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
@@ -272,6 +285,7 @@ final class MacReaderViewComposition {
         // Visibility never participates in the content constraints or text layout.
         for chrome in [toolbar, chapterTitleLabel, statusLabel, chromeBackground] { chrome.isHidden = hidden }
         chromeIsHidden = hidden
+        onWindowToolbarChange?()
         updateResumeFollowingButton()
     }
 

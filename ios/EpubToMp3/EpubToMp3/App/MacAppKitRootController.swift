@@ -144,7 +144,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     }
 
     func configureWindowToolbar(_ window: NSWindow) {
-        let toolbar = NSToolbar(identifier: "app.window.toolbar")
+        // Unique per window: AppKit mirrors item insertions across toolbars that share an identifier.
+        let toolbar = NSToolbar(identifier: "app.window.toolbar.\(UUID().uuidString)")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
@@ -159,8 +160,34 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         sidebarToolbarItemIdentifier, .sidebarTrackingSeparator,
     ]
 
+    private static func readerItemIdentifier(_ accessibilityIdentifier: String) -> NSToolbarItem.Identifier {
+        NSToolbarItem.Identifier("app." + accessibilityIdentifier)
+    }
+    private var readerToolbarViews: [NSToolbarItem.Identifier: NSView] = [:]
+
+    /// Close sits after the sidebar separator and the reader tools at the trailing
+    /// end, in the iPhone's order. Other screens keep only the sidebar toggle.
+    private func refreshReaderToolbar() {
+        guard let toolbar = view.window?.toolbar else { return }
+        while toolbar.items.count > Self.toolbarItemIdentifiers.count {
+            toolbar.removeItem(at: toolbar.items.count - 1)
+        }
+        let views = (detailController as? MacReaderViewController)?.windowToolbarViews ?? []
+        guard !views.isEmpty else { return }
+        var identifiers = views.map { view in
+            let identifier = Self.readerItemIdentifier(view.accessibilityIdentifier())
+            readerToolbarViews[identifier] = view
+            return identifier
+        }
+        identifiers.insert(.flexibleSpace, at: 1)
+        for identifier in identifiers {
+            toolbar.insertItem(withItemIdentifier: identifier, at: toolbar.items.count)
+        }
+    }
+
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.toolbarItemIdentifiers
+        let reader = ["reader.close", "reader.more"] + ReaderTool.allCases.map(\.accessibilityIdentifier)
+        return Self.toolbarItemIdentifiers + [.flexibleSpace] + reader.map(Self.readerItemIdentifier)
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -172,6 +199,14 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
+        if let button = readerToolbarViews[itemIdentifier] as? NSButton {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = button.toolTip ?? button.accessibilityLabel() ?? button.title
+            item.view = button
+            // Close leads the window, before the title, as on the iPhone.
+            item.isNavigational = button.accessibilityIdentifier() == "reader.close"
+            return item
+        }
         guard itemIdentifier == Self.sidebarToolbarItemIdentifier else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
         item.label = L10n.string("nav.toggleSidebar")
@@ -274,6 +309,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             contentView.bottomAnchor.constraint(equalTo: playerBar.view.topAnchor),
         ])
         detailController = controller
+        refreshReaderToolbar()
         refreshDetailAccessibilityChildren()
     }
 
@@ -330,6 +366,13 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                 self?.refreshPlayerBar()
             }
         )
+        // Without a window toolbar the reader keeps its actions in its own header.
+        if view.window?.toolbar != nil {
+            reader.onWindowToolbarChange = { [weak self, weak reader] in
+                guard let self, let reader, detailController === reader else { return }
+                refreshReaderToolbar()
+            }
+        }
         reader.setBook(bookID)
         warnMissingVoice(bookID: bookID, on: reader)
         if let current = detailController {
@@ -348,6 +391,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             contentView.bottomAnchor.constraint(equalTo: playerBar.view.topAnchor),
         ])
         detailController = reader
+        refreshReaderToolbar()
         refreshPlayerBar()
     }
 
