@@ -24,6 +24,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "rubygems/version"
+require_relative "ffi_prebuilt"
 
 module ConverterFfiLocalBuild
   TARGET_SUBDIRECTORY = "local-dev"
@@ -125,7 +126,8 @@ module ConverterFfiLocalBuild
        stamp["library_sha256"] == Digest::SHA256.file(library).hexdigest
       return { action: :reuse, touch: [], all_roots: false }
     end
-    previous = recorded.fetch("files", {})
+    # After a prebuilt install the intermediates still come from cargo's own last build.
+    previous = stamp.fetch("cargo_inputs", recorded).fetch("files", {})
     changed = current.fetch("files").reject { |file, digest| previous[file] && previous[file] == digest }.keys
     { action: :build, touch: changed, all_roots: false }
   end
@@ -150,12 +152,35 @@ module ConverterFfiLocalBuild
   end
 
   # library_sha256 is nil after a failed build: never reusable as is.
-  def write_stamp(root, inputs, library_sha256)
+  # cargo_inputs is what cargo last built, when the library did not come from it.
+  def write_stamp(root, inputs, library_sha256, cargo_inputs: nil)
     record = { "version" => STAMP_VERSION, "inputs" => inputs, "library_sha256" => library_sha256 }
+    record["cargo_inputs"] = cargo_inputs if cargo_inputs
     FileUtils.mkdir_p(File.dirname(stamp_path(root)))
     temporary = "#{stamp_path(root)}.tmp-#{Process.pid}"
     File.write(temporary, JSON.pretty_generate(record) + "\n")
     File.rename(temporary, stamp_path(root))
+  end
+
+  # A CI-built library whose content key matches this checkout (scripts/ffi_prebuilt.rb)
+  # makes it compile nothing: the key covers every Rust input, so it only matches
+  # when the branch changes none of them relative to a published build.
+  def ensure_release_prebuilt(root)
+    system("mise", "exec", "--", "ruby", "scripts/ffi_prebuilt.rb", "ensure", "macos-x86_64", chdir: root)
+  end
+
+  def install_prebuilt(root, current, stamp, ensure_release: -> { ensure_release_prebuilt(root) })
+    unless ensure_release.call
+      puts "converter-ffi local-dev: prebuilt MISS; compiling locally"
+      return false
+    end
+    library = library_path(root)
+    # A rename, never a copy into place: cargo hard-links this path to its own deps/ output.
+    FfiPrebuilt.atomic_install(File.join(root, "target/release", LIBRARY), library)
+    last_cargo = stamp && stamp["version"] == STAMP_VERSION ? stamp.fetch("cargo_inputs", stamp["inputs"]) : {}
+    write_stamp(root, current, Digest::SHA256.file(library).hexdigest, cargo_inputs: last_cargo)
+    puts "converter-ffi local-dev: prebuilt HIT; installed #{library} without compiling"
+    true
   end
 
   def macos12_compatible?(library)
@@ -199,12 +224,14 @@ module ConverterFfiLocalBuild
     packages = path_packages(JSON.parse(cargo_metadata(root)), root)
     current = inputs(root, packages, environment.merge(fingerprint))
     library = library_path(root)
-    decision = plan(current, read_stamp(root), library,
+    stamp = read_stamp(root)
+    decision = plan(current, stamp, library,
                     outputs_present: File.directory?(File.join(local_target_dir(root), "release")))
     if decision[:action] == :reuse
       puts "converter-ffi local-dev: Rust inputs unchanged; reusing #{library}"
       return 0
     end
+    return 0 if install_prebuilt(root, current, stamp)
     if decision[:all_roots]
       puts "converter-ffi local-dev: no input record for the existing outputs; rebuilding every path package"
       touch_all_roots(packages)

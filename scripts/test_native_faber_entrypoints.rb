@@ -31,7 +31,7 @@ class NativeFaberEntrypointsTest < Minitest::Test
     @lock = File.join(@directory, 'lease')
     @events = File.join(@directory, 'events')
     FileUtils.mkdir_p([@scripts, @bin, File.join(@directory, 'flutter_app')])
-    (DRIVERS.keys + %w[native_job.rb native_build_command.rb fetch_onnxruntime_android.rb fetch_onnxruntime_macos.rb]).each do |name|
+    (DRIVERS.keys + %w[native_job.rb native_build_command.rb fetch_onnxruntime_android.rb fetch_onnxruntime_macos.rb ffi_prebuilt.rb]).each do |name|
       content = File.read(File.join(ROOT, 'scripts', name))
       content = content.gsub('/tmp/epub2mp3.heavy-job.lock', @lock)
       File.write(File.join(@scripts, name), content)
