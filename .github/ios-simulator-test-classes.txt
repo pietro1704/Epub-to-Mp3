@@ -202,6 +202,7 @@ PreparedReaderChapterStoreTests
 ProjectTargetConfigurationTests
 PublicDomainCatalogTests
 PublicDomainDiscoveryTests
+PublicDomainRecordedCatalogTests
 ReaderAccessibilityContractTests
 ReaderBarPlayTransportTests
 ReaderBookLoadSessionTests
