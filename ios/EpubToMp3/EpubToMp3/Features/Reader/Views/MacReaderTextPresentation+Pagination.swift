@@ -9,7 +9,7 @@ extension MacReaderTextPresentation {
     /// The page on screen, or nil when the turn must be instant. A turn that interrupts a slide ends it first.
     func pageSlideSnapshot() -> NSImage? {
         pageSlide?.removeFromSuperview()
-        guard settings.readerLayout == .paginated, settings.pageTurnStyle.onMac == .slide,
+        guard settings.readerLayout == .paginated, settings.pageTurnStyle != .none,
               !reducesMotion() else { return nil }
         return visiblePageImage()
     }
@@ -28,6 +28,10 @@ extension MacReaderTextPresentation {
         guard let outgoing, let host = contentScrollView.superview else { return }
         contentScrollView.layoutSubtreeIfNeeded()
         guard let incoming = visiblePageImage() else { return }
+        if settings.pageTurnStyle == .flip {
+            curlPage(from: outgoing, to: incoming, forward: forward, in: host)
+            return
+        }
         let overlay = MacPageSlideView(frame: contentScrollView.frame)
         overlay.layer?.backgroundColor = settings.readerColors.background.cgColor
         let travel = forward ? overlay.bounds.width : -overlay.bounds.width
@@ -48,6 +52,19 @@ extension MacReaderTextPresentation {
         }, completionHandler: { [weak overlay] in
             MainActor.assumeIsolated { overlay?.removeFromSuperview() }
         })
+    }
+
+    private func curlPage(from outgoing: NSImage, to incoming: NSImage, forward: Bool, in host: NSView) {
+        guard let old = outgoing.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let new = incoming.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        let curl = MacPageCurlView(frame: contentScrollView.frame,
+                                   frames: .init(outgoing: old, incoming: new, forward: forward))
+        curl.setAccessibilityElement(true)
+        curl.setAccessibilityIdentifier("reader.pageCurl")
+        curl.setAccessibilityLabel(L10n.string("reader.pageTurning"))
+        host.addSubview(curl, positioned: .above, relativeTo: contentScrollView)
+        pageSlide = curl
+        curl.finish()
     }
 
     // MARK: - Pagination (viewport snap) + progress restoration
