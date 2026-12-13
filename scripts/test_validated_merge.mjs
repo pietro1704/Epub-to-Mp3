@@ -226,15 +226,17 @@ test('Auto Release publishes the validated SHA explicitly and refuses unvalidate
         process.stdout.write(process.env.EXISTING_SHA + '\\n');
       }`), { mode: 0o755 });
     writeFileSync(join(bin, 'gh'), tool(`
-      if (args[0] === 'release' && args[1] === 'view') process.exit(process.env.RELEASE_EXISTS ? 0 : 1);`), { mode: 0o755 });
+      if (args[0] === 'release' && args[1] === 'view') process.exit(process.env.RELEASE_EXISTS ? 0 : 1);
+      if (args[0] === 'api' && args[1].includes('/git/ref/tags/')) process.exit(process.env.EXISTING_SHA ? 0 : 1);`), { mode: 0o755 });
     const invoke = (version, identity, { existing = '', release = '', last = 'v1.2.2' } = {}) => spawnSync('/bin/bash', ['--noprofile', '--norc', '-c', script], {
       encoding: 'utf8',
-      env: { PATH: bin, CALLS: calls, VERSION_TAG: version, VALIDATED_SHA: identity, LAST_TAG: last, GH_TOKEN: 'token', EXISTING_SHA: existing, RELEASE_EXISTS: release }
+      env: { PATH: bin, CALLS: calls, VERSION_TAG: version, VALIDATED_SHA: identity, LAST_TAG: last, GH_TOKEN: 'token', GITHUB_REPOSITORY: 'owner/repo', EXISTING_SHA: existing, RELEASE_EXISTS: release }
     });
     const read = () => (existsSync(calls) ? readFileSync(calls, 'utf8') : '').trim().split('\n').filter(Boolean).map(JSON.parse);
     let result = invoke('v1.2.3', sha); assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(read().at(-1), ['gh', 'release', 'create', 'v1.2.3', '--target', sha, '--title', 'v1.2.3', '--generate-notes', '--latest', '--notes-start-tag', 'v1.2.2']);
-    assert.ok(read().every(command => !(command[0] === 'git' && ['tag', 'push'].includes(command[1]))), 'The release API creates the tag; no tag is pushed');
+    assert.deepEqual(read().at(-1), ['gh', 'release', 'create', 'v1.2.3', '--draft', '--verify-tag', '--target', sha, '--title', 'v1.2.3', '--generate-notes', '--notes-start-tag', 'v1.2.2']);
+    assert.ok(read().some(command => command[0] === 'gh' && command[1] === 'api' && command.includes('ref=refs/tags/v1.2.3') && command.includes('sha=' + sha)), 'The tag is created through the API before the draft release');
+    assert.ok(read().every(command => !(command[0] === 'git' && ['tag', 'push'].includes(command[1]))), 'The tag is created through the API; no tag is pushed');
     result = invoke('v1.2.3', sha, { last: '' }); assert.equal(result.status, 0, result.stderr);
     assert.ok(!read().at(-1).includes('--notes-start-tag'), 'A first release has no previous tag');
     let count = read().length;
