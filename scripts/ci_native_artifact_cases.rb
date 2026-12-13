@@ -132,8 +132,10 @@ class CiRuntimeScopeTest
     faber = YAML.load_file(File.expand_path('../.github/workflows/faber-integration.yml', __dir__))
     steps = faber.fetch('jobs').fetch('macos-preferences').fetch('steps')
     run = steps.find { |step| step['name'] == 'Run real macOS preference and installation XCTest' }.fetch('run')
-    assert_includes run, '-only-testing:EpubToMp3Tests/AudioPlayerDivergenceTests'
-    assert_includes run, '-only-testing:EpubToMp3Tests/FaberNativeInferenceTests'
+    assert_includes run, 'done < ../../.github/macos-test-classes.txt'
+    classes = File.readlines(File.expand_path('../.github/macos-test-classes.txt', __dir__), chomp: true)
+    assert_includes classes, 'AudioPlayerDivergenceTests'
+    assert_includes classes, 'FaberNativeInferenceTests'
     assert_includes run, "grep -F 'FABER_NATIVE firstChunkSeconds='"
     script = steps.find { |step| step['name'] == 'Verify actual player seek execution in the shared XCTest result' }.fetch('run')
     evidence = File.join(@root, '.reports/tts-preferences')
