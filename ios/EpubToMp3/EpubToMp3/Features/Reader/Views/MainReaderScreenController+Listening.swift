@@ -34,8 +34,8 @@ extension MainReaderScreenController {
             }
     }
 
-    func presentVoiceModels(bookID: String) {
-        let request = ReaderVoicePickerRequest(settings: settings, library: library, player: player,
+    func voicePickerRequest(bookID: String) -> ReaderVoicePickerRequest {
+        ReaderVoicePickerRequest(settings: settings, library: library, player: player,
             currentContext: { [weak self] in
                 guard let self, let book = currentBook, book.id == bookID else { return nil }
                 return listeningSession.voicePickerContext(for: book)
@@ -43,6 +43,18 @@ extension MainReaderScreenController {
                 self?.startListening(presentsFullPlayer: false, requestedChapter: target.chapter,
                     optionsOverride: options, voiceChange: target)
             }
+    }
+
+    /// Restarts the upcoming audio when a narration setting changes while listening.
+    func followNarrationSettings() {
+        narrationFollower = NarrationSettingsFollower(settings: settings) { [weak self] in
+            guard let self, let bookID = listeningSession.listeningBookID else { return }
+            await voicePickerRequest(bookID: bookID).applyChangedSettings()
+        }
+    }
+
+    func presentVoiceModels(bookID: String) {
+        let request = voicePickerRequest(bookID: bookID)
         ReaderVoicePickerPresentation.present(from: self, anchor: readerNavigation.readerNavigationItem.rightBarButtonItems?.first,
             request: request)
     }

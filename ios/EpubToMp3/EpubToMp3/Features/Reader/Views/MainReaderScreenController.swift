@@ -214,6 +214,8 @@ final class MainReaderScreenController: UIViewController {
             return true
         }
 
+        followNarrationSettings()
+
         library.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.render() }
@@ -229,6 +231,7 @@ final class MainReaderScreenController: UIViewController {
     }
 
     var warmedModelMenuBookID: String?
+    var narrationFollower: NarrationSettingsFollower?
 
     func render() {
         if let book = currentBook {

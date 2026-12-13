@@ -149,6 +149,7 @@ ModelsRootViewTests
 ModelsScreenAlertTests
 NarrationHotPathTests
 NarrationPlanContractTests
+NarrationSettingsFollowerTests
 NarrationTimelineHighlightTests
 NativeFormAccessibilityTests
 NativePlaybackFeedbackTests
