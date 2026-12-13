@@ -3,9 +3,11 @@ require 'minitest/autorun'
 require 'tmpdir'
 require 'fileutils'
 require 'open3'
+require 'digest'
 
 class EspeakIncrementalPackagingTest < Minitest::Test
   ROOT = File.expand_path(ENV.fetch('ESPEAK_TEST_ROOT', File.expand_path('..', __dir__)))
+  PINNED = { 'lang/roa/pt-BR' => 'voice-pinned', 'pt_dict' => 'dictionary-pinned' }.freeze
   SCRIPT = ENV.fetch('ESPEAK_BUNDLER_UNDER_TEST', File.join(ROOT, 'scripts/bundle_espeak_ng_data.sh'))
 
   def setup
@@ -18,6 +20,10 @@ class EspeakIncrementalPackagingTest < Minitest::Test
     File.write(File.join(@source, 'phontab'), 'table-original')
     File.write(File.join(@source, 'phondata'), 'data-original')
     File.write(File.join(@source, 'lang/pt'), 'voice-original')
+    FileUtils.mkdir_p(File.join(@source, 'lang/roa'))
+    PINNED.each { |path, bytes| File.write(File.join(@source, path), bytes) }
+    File.write(File.join(scripts, 'espeak_snapshot.sha256'),
+               PINNED.map { |path, bytes| "#{Digest::SHA256.hexdigest(bytes)}  #{path}\n" }.join)
     @script = File.join(scripts, 'bundle_espeak_ng_data.sh')
     FileUtils.cp(SCRIPT, @script)
     @trace = File.join(@temporary, 'copies')
@@ -116,7 +122,7 @@ class EspeakIncrementalPackagingTest < Minitest::Test
 
   def test_only_shipped_language_dictionaries_reach_the_app
     shipped = %w[pt en es it fr de la el grc].map { |language| "#{language}_dict" }
-    (shipped + %w[ru_dict cmn_dict]).each { |name| File.write(File.join(@source, name), name) }
+    (shipped - %w[pt_dict] + %w[ru_dict cmn_dict]).each { |name| File.write(File.join(@source, name), name) }
     bundle_success
     assert_equal shipped.sort, Dir.children(@destination).grep(/_dict\z/).sort
     assert_includes bundle_success, 'preserved existing resources'
@@ -124,6 +130,38 @@ class EspeakIncrementalPackagingTest < Minitest::Test
     bundle_success
     refute File.exist?(File.join(@destination, 'ru_dict'))
     assert File.exist?(File.join(@source, 'ru_dict')), 'The host data must stay complete'
+  end
+
+  def test_stale_source_fails_instead_of_being_bundled
+    PINNED.each_key do |path|
+      File.write(File.join(@source, path), 'older snapshot')
+      _output, error, status = bundle
+      refute status.success?, "stale #{path} must fail"
+      assert_includes error, 'stale'
+      refute File.exist?(@destination)
+      File.write(File.join(@source, path), PINNED.fetch(path))
+    end
+  end
+
+  def test_current_host_data_wins_over_stale_caches_whatever_the_order
+    copies = [@source] + %w[aaa zzz].map { |name| File.join(@temporary, "target/espeak-data/#{name}/out/build/espeak-ng-data") }
+    copies.drop(1).each do |copy|
+      FileUtils.mkdir_p(File.dirname(copy))
+      FileUtils.cp_r(@source, copy)
+    end
+    copies.each do |current|
+      copies.each { |copy| File.write(File.join(copy, 'pt_dict'), copy == current ? PINNED.fetch('pt_dict') : 'older snapshot') }
+      FileUtils.rm_rf(@destination)
+      bundle_success
+      assert_equal PINNED.fetch('pt_dict'), File.read(File.join(@destination, 'pt_dict')), current
+    end
+  end
+
+  def test_pinned_voice_is_the_vendored_one
+    pins = File.readlines(File.join(ROOT, 'scripts/espeak_snapshot.sha256'), chomp: true).to_h { |line| line.split.reverse }
+    vendored = File.join(ROOT, 'native/vendor/espeak-rs-sys/espeak-ng/espeak-ng-data/lang/roa/pt-BR')
+    assert_equal Digest::SHA256.file(vendored).hexdigest, pins.fetch('lang/roa/pt-BR')
+    assert pins.key?('pt_dict')
   end
 
   def test_disabled_piper_does_not_create_resources
