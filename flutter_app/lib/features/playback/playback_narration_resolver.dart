@@ -179,6 +179,7 @@ Future<PlaybackNarration> resolvePlaybackNarration({
     // resolution below.
     var language = primaryBookLanguage(analysis, corrected: correctedLanguage);
     LanguageModelResolution? resolution;
+    var languageVoices = const <String, TtsSelection>{};
     if (converter is NarrationPlanCapable &&
         (converter as NarrationPlanCapable).supportsNarrationPlan) {
       try {
@@ -206,6 +207,7 @@ Future<PlaybackNarration> resolvePlaybackNarration({
         }
         language = plan.decision.language;
         resolution = plan.main;
+        languageVoices = plan.languageVoices;
       } on Object catch (error) {
         debugPrint('Narration plan unavailable, resolving by language: $error');
       }
@@ -225,21 +227,26 @@ Future<PlaybackNarration> resolvePlaybackNarration({
       ),
     );
     final selection = resolution.selection;
+    // Passages in the book's other languages are read with the plan's voice for each.
+    final withVoices = configured.withLanguageVoices(languageVoices);
+    PlaybackNarration unchanged() => languageVoices.isEmpty
+        ? const UnchangedNarration()
+        : ResolvedNarration(withVoices, resolution!);
     switch (resolution.status) {
       case LanguageModelStatus.selected:
-        if (selection == null) return const UnchangedNarration();
+        if (selection == null) return unchanged();
         // The configured primary (or the automatic Piper entry, which ranks
         // installed models by language the same way) already narrates this
         // book: the job is exactly what it was.
         if (resolution.source == 'primary' ||
             (automaticPrimary && resolution.source == 'automatic') ||
             selection.representsSameRequest(primary)) {
-          return const UnchangedNarration();
+          return unchanged();
         }
-        return ResolvedNarration(configured.withPrimary(selection), resolution);
+        return ResolvedNarration(withVoices.withPrimary(selection), resolution);
       case LanguageModelStatus.systemFallback:
-        if (selection == null) return const UnchangedNarration();
-        return ResolvedNarration(configured.withPrimary(selection), resolution);
+        if (selection == null) return unchanged();
+        return ResolvedNarration(withVoices.withPrimary(selection), resolution);
       case LanguageModelStatus.missingModel:
         return MissingNarration(
           resolution.missing?.language ??

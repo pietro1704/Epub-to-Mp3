@@ -186,6 +186,7 @@ class TtsPreferences {
       footnoteNarration: footnoteNarration,
       silenceTrim: silenceTrim,
       punctuationNarration: punctuationNarration,
+      languageVoices: languageVoices,
     );
   }
 
@@ -199,6 +200,7 @@ class TtsPreferences {
     footnoteNarration: footnoteNarration,
     silenceTrim: silenceTrim,
     punctuationNarration: punctuationNarration,
+    languageVoices: languageVoices,
   );
 
   TtsPreferences withFootnoteNarration(FootnoteNarration value) =>
@@ -210,6 +212,7 @@ class TtsPreferences {
         footnoteNarration: value,
         silenceTrim: silenceTrim,
         punctuationNarration: punctuationNarration,
+        languageVoices: languageVoices,
       );
 
   TtsPreferences withSilenceTrim(SilenceTrim value) => TtsPreferences(
@@ -220,6 +223,7 @@ class TtsPreferences {
     footnoteNarration: footnoteNarration,
     silenceTrim: value,
     punctuationNarration: punctuationNarration,
+    languageVoices: languageVoices,
   );
 
   /// Policy 2 continues with an installed system voice when the chosen voices
@@ -234,6 +238,7 @@ class TtsPreferences {
     footnoteNarration: footnoteNarration,
     silenceTrim: silenceTrim,
     punctuationNarration: punctuationNarration,
+    languageVoices: languageVoices,
   );
 
   TtsPreferences withPunctuationNarration({
@@ -254,7 +259,22 @@ class TtsPreferences {
       dashes: dashes,
       colons: colons,
     ),
+    languageVoices: languageVoices,
   );
+
+  /// The narration plan's voice for each other language of the book (base tag -> voice): a
+  /// passage in that language is read with it instead of the book's main voice.
+  TtsPreferences withLanguageVoices(Map<String, TtsSelection> voices) =>
+      TtsPreferences(
+        primary: primary,
+        secondary: secondary,
+        allowOnlineFallback: allowOnlineFallback,
+        policyVersion: policyVersion,
+        footnoteNarration: footnoteNarration,
+        silenceTrim: silenceTrim,
+        punctuationNarration: punctuationNarration,
+        languageVoices: voices,
+      );
 
   const TtsPreferences({
     this.primary = TtsSelection.faber,
@@ -264,6 +284,7 @@ class TtsPreferences {
     this.footnoteNarration = FootnoteNarration.inline,
     this.silenceTrim = SilenceTrim.off,
     this.punctuationNarration = const PunctuationNarration(),
+    this.languageVoices = const {},
   });
 
   /// New app preferences only; legacy jobs retain their captured strict policy.
@@ -273,7 +294,8 @@ class TtsPreferences {
       policyVersion = 2,
       footnoteNarration = FootnoteNarration.inline,
       silenceTrim = SilenceTrim.off,
-      punctuationNarration = const PunctuationNarration();
+      punctuationNarration = const PunctuationNarration(),
+      languageVoices = const {};
   final TtsSelection primary;
   final TtsSelection? secondary;
   final bool allowOnlineFallback;
@@ -281,6 +303,7 @@ class TtsPreferences {
   final FootnoteNarration footnoteNarration;
   final SilenceTrim silenceTrim;
   final PunctuationNarration punctuationNarration;
+  final Map<String, TtsSelection> languageVoices;
   Map<String, dynamic> toJson({bool includeManualModel = true}) => {
     'primary': primary.toJson(includeManualModel: includeManualModel),
     'secondary': secondary?.toJson(includeManualModel: includeManualModel),
@@ -291,6 +314,11 @@ class TtsPreferences {
     if (silenceTrim != SilenceTrim.off) 'silence_trim': silenceTrim.name,
     if (!punctuationNarration.isDefault)
       'punctuation_narration': punctuationNarration.toJson(),
+    if (languageVoices.isNotEmpty)
+      'language_voices': {
+        for (final entry in languageVoices.entries)
+          entry.key: entry.value.toJson(includeManualModel: includeManualModel),
+      },
   };
   factory TtsPreferences.fromJson(Map<String, dynamic> json) => TtsPreferences(
     primary: TtsSelection.fromJson(
@@ -313,6 +341,14 @@ class TtsPreferences {
     punctuationNarration: PunctuationNarration.fromJson(
       json['punctuation_narration'],
     ),
+    languageVoices: {
+      if (json['language_voices'] is Map)
+        for (final entry in (json['language_voices'] as Map).entries)
+          if (entry.value is Map)
+            '${entry.key}': TtsSelection.fromJson(
+              Map<String, dynamic>.from(entry.value as Map),
+            ),
+    },
   );
   String optionsJson({
     String? modelsRoot,
