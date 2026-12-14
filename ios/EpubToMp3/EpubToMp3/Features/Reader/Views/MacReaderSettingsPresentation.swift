@@ -150,6 +150,8 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
         // Below the scroll view, so OK is visible without scrolling.
         let panel = NSStackView(views: [scrollView, ok])
         panel.orientation = .vertical
+        // The scroll view has no height of its own: it takes what OK leaves.
+        panel.distribution = .fill
         panel.spacing = 8
         panel.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 12, right: 0)
         scrollView.widthAnchor.constraint(equalTo: panel.widthAnchor).isActive = true
