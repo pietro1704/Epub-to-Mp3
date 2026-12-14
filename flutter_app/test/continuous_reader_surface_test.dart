@@ -172,4 +172,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('continuous-chapter-3')), findsNothing);
   });
+
+  group('a sideways swipe goes to the next or previous chapter', () {
+    Future<(List<ReaderScrollPosition>, ScrollController)> pump(
+      WidgetTester tester,
+      int chapter,
+    ) async {
+      final positions = <ReaderScrollPosition>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox(
+            height: 600,
+            child: ContinuousReaderSurface(
+              chapterCount: 6,
+              initial: ReaderScrollPosition(chapter: chapter, offset: 0),
+              planner: ReaderScrollPlanner(_fake),
+              estimate: 500,
+              onPosition: positions.add,
+              chapterBuilder: (context, i) =>
+                  SizedBox(height: 500, child: Text('chapter $i')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const ValueKey('continuous-viewport')),
+          )
+          .controller!;
+      return (positions, controller);
+    }
+
+    testWidgets('left goes forward and only the scroll position changes', (
+      tester,
+    ) async {
+      final (positions, _) = await pump(tester, 2);
+      await tester.fling(
+        find.byKey(const ValueKey('continuous-viewport')),
+        const Offset(-300, 0),
+        1500,
+      );
+      await tester.pumpAndSettle();
+      expect(positions.last.chapter, 3);
+      expect(positions.last.offset, 0);
+    });
+
+    testWidgets('right goes back, and stops at the first chapter', (
+      tester,
+    ) async {
+      final (positions, _) = await pump(tester, 2);
+      await tester.fling(
+        find.byKey(const ValueKey('continuous-viewport')),
+        const Offset(300, 0),
+        1500,
+      );
+      await tester.pumpAndSettle();
+      expect(positions.last.chapter, 1);
+      final (first, _) = await pump(tester, 0);
+      await tester.fling(
+        find.byKey(const ValueKey('continuous-viewport')),
+        const Offset(300, 0),
+        1500,
+      );
+      await tester.pumpAndSettle();
+      expect(first.where((p) => p.chapter < 0), isEmpty);
+      expect(first.isEmpty || first.last.chapter == 0, isTrue);
+    });
+  });
 }

@@ -216,11 +216,33 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
     }
   }
 
+  /// A sideways fling goes to the start of the next (left) or previous (right) chapter; only
+  /// the scroll position changes.
+  void _swiped(DragEndDetails details) {
+    final velocity = details.velocity.pixelsPerSecond;
+    if (velocity.dx.abs() < 700 ||
+        velocity.dx.abs() < velocity.dy.abs() * 1.5) {
+      return;
+    }
+    final chapter = (_position.chapter + (velocity.dx < 0 ? 1 : -1)).clamp(
+      0,
+      widget.chapterCount - 1,
+    );
+    if (chapter == _position.chapter) return;
+    _lastDrag = DateTime.now();
+    final target = ReaderScrollPosition(chapter: chapter, offset: 0);
+    widget.onPosition?.call(target);
+    _jumpTo(target);
+  }
+
   @override
   Widget build(BuildContext context) {
     final window = _window;
     if (window == null) return const SizedBox.shrink();
-    return NotificationListener<ScrollNotification>(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: _swiped,
+      child: NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: SingleChildScrollView(
         key: const ValueKey('continuous-viewport'),
@@ -236,6 +258,7 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
