@@ -114,6 +114,108 @@ extension _RichReaderPageTurns on _RichReaderSurfaceState {
     widget.onAutoHideChrome?.call();
   }
 
+  bool _curlCanStart(PointerDownEvent event) =>
+      _paginated &&
+      _pages.isNotEmpty &&
+      widget.settings.readerPageTurnStyle == 'flip' &&
+      !MediaQuery.disableAnimationsOf(context) &&
+      event.kind != PointerDeviceKind.mouse &&
+      !_curlAnimation.isAnimating &&
+      _curlPage == null;
+
+  /// The page a turn would land on, or null at a chapter edge.
+  double? _turnTarget(bool forward) {
+    final pages = _pages;
+    return forward
+        ? pages.where((offset) => offset > _offset + 0.5).firstOrNull
+        : pages.reversed.where((offset) => offset < _offset - 0.5).firstOrNull;
+  }
+
+  void _curlMove(PointerMoveEvent event, double width) {
+    final start = _curlStart;
+    if (start == null) return;
+    if (_curlPage == null) {
+      // A held press that then moves extends a selection instead (see [_isSwipe]).
+      if (_swipeWindow?.isActive != true) {
+        _curlStart = null;
+        return;
+      }
+      final delta = event.localPosition - start;
+      if (delta.dx.abs() < kTouchSlop * 1.5 ||
+          delta.dx.abs() < delta.dy.abs() * 1.5) {
+        return;
+      }
+      _beginCurl(delta.dx < 0);
+      if (_curlPage == null) {
+        _curlStart = null;
+        return;
+      }
+    }
+    _update(() => _curlX = event.localPosition.dx.clamp(0.0, width));
+  }
+
+  void _beginCurl(bool forward) {
+    final target = _turnTarget(forward);
+    final boundary = _pageKey.currentContext?.findRenderObject();
+    if (target == null ||
+        !_scroll.hasClients ||
+        boundary is! RenderRepaintBoundary ||
+        !boundary.hasSize) {
+      return;
+    }
+    _pairing.suspendAfterManualTurn();
+    _forceFollow = false;
+    final image = boundary.toImageSync(
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+    _curlRestore = _scroll.offset;
+    _scroll.jumpTo(
+      target.clamp(0, _scroll.position.maxScrollExtent).toDouble(),
+    );
+    _dropSwipeSelection();
+    _update(() {
+      _clearOutgoing();
+      _curlPage = image;
+      _curlForward = forward;
+      _curlX = forward ? boundary.size.width : 0;
+    });
+  }
+
+  /// Lets go of a curl: finishes the turn past the middle, otherwise lays the page back.
+  /// Returns whether a curl was in progress.
+  bool _curlEnd(double width, {bool cancelled = false}) {
+    _curlStart = null;
+    if (_curlPage == null) return false;
+    final progress = PageCurlGeometry(
+      width: width,
+      fingerX: _curlX,
+      forward: _curlForward,
+    ).progress;
+    final complete = !cancelled && progress > .4;
+    final from = _curlX;
+    final to = complete == _curlForward ? 0.0 : width;
+    _curlAnimation
+      ..removeListener(_curlTick)
+      ..duration = const Duration(milliseconds: 220);
+    _curlTween = Tween(begin: from, end: to);
+    _curlAnimation
+      ..addListener(_curlTick)
+      ..forward(from: 0).whenComplete(() {
+        _curlAnimation.removeListener(_curlTick);
+        if (!mounted) return;
+        if (!complete && _scroll.hasClients) _scroll.jumpTo(_curlRestore);
+        _update(() {
+          _curlPage?.dispose();
+          _curlPage = null;
+        });
+        if (complete) widget.onAutoHideChrome?.call();
+      });
+    return true;
+  }
+
+  void _curlTick() =>
+      _update(() => _curlX = _curlTween.evaluate(_curlAnimation));
+
   void _clearOutgoing() {
     _outgoing?.dispose();
     _outgoing = null;
@@ -145,6 +247,30 @@ extension _RichReaderPageTurns on _RichReaderSurfaceState {
   }
 
   Widget _withTurnOverlay(Widget page, Size size) {
+    final lifted = _curlPage;
+    if (lifted != null) {
+      return Stack(
+        children: [
+          page,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: PageCurlPainter(
+                  page: lifted,
+                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  curl: PageCurlGeometry(
+                    width: size.width,
+                    fingerX: _curlX,
+                    forward: _curlForward,
+                  ),
+                  paper: widget.background,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final image = _outgoing;
     if (image == null) return page;
     return Stack(

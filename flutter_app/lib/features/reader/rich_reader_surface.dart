@@ -17,6 +17,7 @@ import '../../models/ebook_fulltext.dart';
 import 'reader_chapter_content.dart';
 import 'narration_pairing.dart';
 import 'reader_document_geometry.dart';
+import 'page_curl.dart';
 import 'reader_page_indicator.dart';
 
 part 'rich_reader_highlights.dart';
@@ -126,7 +127,7 @@ this.onSetLanguage,
 }
 
 class _RichReaderSurfaceState extends State<RichReaderSurface>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _content = GlobalKey();
   final _pageKey = GlobalKey();
   late final AnimationController _turnAnimation = AnimationController(
@@ -138,6 +139,16 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
       }
     });
   ui.Image? _outgoing;
+
+  /// An interactive page curl in progress: the lifted page, where the finger is and
+  /// the offset to return to when the turn is let go.
+  ui.Image? _curlPage;
+  bool _curlForward = true;
+  double _curlX = 0;
+  double _curlRestore = 0;
+  Offset? _curlStart;
+  late final AnimationController _curlAnimation = AnimationController(vsync: this);
+  Tween<double> _curlTween = Tween(begin: 0, end: 0);
   bool _outgoingForward = true;
   String _outgoingStyle = 'none';
   final _scroll = ScrollController();
@@ -452,7 +463,9 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                 // A raw pointer tap: the SelectionArea below wins the tap gesture
                 // arena, so a GestureDetector tap never fired on touch (A8 2026-11-25).
                 child: Listener(
+                  onPointerMove: (event) => _curlMove(event, constraints.maxWidth),
                   onPointerDown: (event) {
+                    _curlStart = _curlCanStart(event) ? event.localPosition : null;
                     // A second click of a double-click selects a word; the first one must not tap.
                     _mouseTap?.cancel();
                     _swipeWindow?.cancel();
@@ -461,8 +474,15 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
                         ? (event.localPosition, event.timeStamp)
                         : null;
                   },
-                  onPointerCancel: (_) => _tapDown = null,
+                  onPointerCancel: (_) {
+                    _tapDown = null;
+                    _curlEnd(constraints.maxWidth, cancelled: true);
+                  },
                   onPointerUp: (event) {
+                    if (_curlEnd(constraints.maxWidth)) {
+                      _tapDown = null;
+                      return;
+                    }
                     final down = _tapDown;
                     _tapDown = null;
                     if (down != null && _isSwipe(down, event)) {
@@ -624,6 +644,8 @@ class _RichReaderSurfaceState extends State<RichReaderSurface>
     _mouseTap?.cancel();
     _swipeWindow?.cancel();
     _turnAnimation.dispose();
+    _curlAnimation.dispose();
+    _curlPage?.dispose();
     _clearOutgoing();
     _selection.dispose();
     _scroll.dispose();
