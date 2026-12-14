@@ -1,10 +1,18 @@
+import 'dart:convert';
 import 'dart:ui' show TextRange;
 
 import '../../models/ebook_fulltext.dart';
 import '../../models/job_snapshot.dart';
 import '../../models/reader_listening_position.dart';
+import '../../models/tts_preferences.dart';
 import '../conversion/converter_core_json.dart';
 import '../playback/chapter_duration_estimate.dart';
+
+/// Whether a Settings change alters how the book is narrated (voice, language voices, silence
+/// trim, punctuation, footnotes, fallback). While listening, the audio still to come is then made
+/// again with it; a change that leaves the narration as it is does nothing.
+bool narrationSettingsChanged(TtsPreferences before, TtsPreferences after) =>
+    jsonEncode(before.toJson()) != jsonEncode(after.toJson());
 
 /// Where a new listening job starts after the narration model changes, or
 /// `null` when nothing is playing: the choice is then only saved and the next

@@ -2,6 +2,7 @@ import 'dart:ui' show TextRange;
 
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/models/reader_listening_position.dart';
+import 'package:flutter_app/models/tts_preferences.dart';
 import 'package:flutter_app/features/reader/narration_switch_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/features/conversion/converter_core_json.dart';
@@ -11,6 +12,8 @@ void main() {
   // Sentences and follow-narration page turns come from converter-core.
   setUp(FakeConverterCoreJson.install);
   tearDown(() => ConverterCoreJson.shared = null);
+
+  settingChangeWhilePlayingTests();
 
   const position = ReaderListeningPosition(3, 120);
 
@@ -191,5 +194,21 @@ void _liveSentenceTests() {
       ),
       isNull,
     );
+  });
+}
+
+void settingChangeWhilePlayingTests() {
+  group('setting change while playing', () {
+    test('a changed voice, punctuation or footnote choice changes the narration', () {
+      const base = TtsPreferences.appDefaults();
+      expect(narrationSettingsChanged(base, base), isFalse);
+      expect(
+        narrationSettingsChanged(
+          base,
+          base.withPunctuationNarration(dashes: true),
+        ),
+        isTrue,
+      );
+    });
   });
 }
