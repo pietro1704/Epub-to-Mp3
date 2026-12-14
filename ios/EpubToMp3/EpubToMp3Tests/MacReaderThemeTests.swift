@@ -80,6 +80,10 @@ final class MacReaderThemeTests: XCTestCase {
             assertColor(text.backgroundColor, equals: expected.background)
             // Mixed body/link colors legitimately make NSTextView.textColor nil.
             assertColor(scroll.backgroundColor, equals: expected.background)
+            // The header band wears the theme too: the bare material stays white in a light-scheme theme.
+            let header = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? NSVisualEffectView }.first)
+            let paint = try XCTUnwrap(header.subviews.first?.layer?.backgroundColor, "Unpainted header for \(theme.rawValue)")
+            assertColor(try XCTUnwrap(NSColor(cgColor: paint)), equals: expected.background)
             // Chrome overlays the fixed text viewport on a native material (#1153);
             // the toolbar itself must not paint an opaque theme slab.
             XCTAssertNil(toolbar.layer?.backgroundColor, "Reader toolbar must stay transparent for \(theme.rawValue)")

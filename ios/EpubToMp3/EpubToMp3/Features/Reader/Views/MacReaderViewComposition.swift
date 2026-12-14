@@ -66,6 +66,7 @@ final class MacReaderViewComposition {
         return [closeButton] + toolBar.shownViews
     }
     private let chromeBackground = NSVisualEffectView()
+    let headerFill = NSView()
     let bookTitleLabel = NSTextField(labelWithString: "")
     let chapterTitleLabel = NSTextField(labelWithString: "")
     let statusLabel = NSTextField(labelWithString: "")
@@ -171,13 +172,16 @@ final class MacReaderViewComposition {
         textView.textContainer?.widthTracksTextView = true
         contentScrollView.documentView = textView
         contentScrollView.hasVerticalScroller = true
+        headerFill.autoresizingMask = [.width, .height]
+        chromeBackground.addSubview(headerFill)
         MacReaderTheme.apply(
             textSettings: ReaderTextSettings(settings: settings),
             surface: view,
             scrollView: contentScrollView,
             textView: textView,
             toolbar: toolbar,
-            labels: [bookTitleLabel, chapterTitleLabel, statusLabel]
+            labels: [bookTitleLabel, chapterTitleLabel, statusLabel],
+            headerFill: headerFill
         )
 
         toolbar.translatesAutoresizingMaskIntoConstraints = false
