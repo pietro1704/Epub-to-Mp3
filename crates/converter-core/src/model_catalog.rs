@@ -321,7 +321,9 @@ pub(crate) fn automatic_piper_models(language: &str) -> Vec<&'static TtsModelDes
             .iter()
             .any(|value| value.tag.eq_ignore_ascii_case(&tag));
         (
-            model.metadata.presentation.quality != QualityTier::High,
+            // Medium first: a high voice synthesizes several times slower, below real time on
+            // modest CPUs, and streaming playback stutters.
+            model.metadata.presentation.quality != QualityTier::Medium,
             !exact,
             model.default_rank,
         )
