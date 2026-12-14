@@ -18,41 +18,37 @@ extension DeviceWorkflowTests {
 
     // Apple tooling is replaced at the command boundary, not by parsing production sources.
 
-    func testLockedDeviceWaitsThenBlocksOnlyAfterTheTimeout() throws {
-        let phases = NSMutableArray()
-        var notices: [String] = []
-        let work = try workflow(["test"], runner: fakeRunner(phases: phases, locked: true),
-                                environment: ["DEVICE_UNLOCK_WAIT_SECONDS": "20"], notice: { notices.append($0) })
-        XCTAssertThrowsError(try work.execute())
-        // Initial query plus one poll per 5 s until the 20 s timeout; nothing is built or written.
-        XCTAssertEqual(phases as? [String], Array(repeating: "lockState", count: 5))
-        XCTAssertEqual(work.report["status"] as? String, "blocked")
-        XCTAssertEqual(notices.count, 1)
-        XCTAssertTrue(notices[0].hasPrefix("WAITING_FOR_UNLOCK device="), notices[0])
-        XCTAssertTrue(notices[0].contains(" since="))
-    }
-
-    /// DEVICE-WAIT-RELEASES-LEASE: a locked iPhone must not freeze every other native job on the Mac. The heavy lease is
-    /// taken only once the device is unlocked, and held from then on.
-    func testWaitingForUnlockDoesNotHoldTheHeavyLease() throws {
+    /// DEVICE-WAIT-VIA-XCODEBUILD: no poll and no quiet period; xcodebuild itself waits for the unlock.
+    func testLockedDeviceLaunchesAtOnceAndLetsXcodebuildWait() throws {
         _ = try appFixture()
         let heavy = root.appendingPathComponent("heavy.lock")
-        var freeDuringWait: [Bool] = []
-        let phases = NSMutableArray()
-        let work = try workflow(["test"], runner: fakeRunner(phases: phases, lockedQueries: 3),
-                                sleeper: { _ in freeDuringWait.append((try? FileLease(heavy)) != nil) })
+        let base = fakeRunner(phases: NSMutableArray(), locked: true)
+        var naps: [TimeInterval] = []
+        var notices: [String] = []
+        var launchTimeout: TimeInterval = 0
+        var launch: [String] = []
+        var build: [String] = []
+        var leaseFreeDuringTest = false
+        let work = try workflow(["test"], runner: { command, observe in
+            if command.phase == "build" { build = command.arguments }
+            if command.phase == "testWall" {
+                launchTimeout = command.timeout
+                launch = command.arguments
+                leaseFreeDuringTest = (try? FileLease(heavy)) != nil
+            }
+            return try base(command, observe)
+        }, environment: ["DEVICE_UNLOCK_WAIT_SECONDS": "5000"], sleeper: { naps.append($0) },
+           notice: { notices.append($0) })
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
-        // Three polls while locked and six in the quiet period after the unlock.
-        XCTAssertEqual(freeDuringWait, Array(repeating: true, count: 9), "Another job must be able to take the lease during the wait")
-        XCTAssertTrue((phases as? [String] ?? []).contains("build"), "The run still builds and tests once unlocked")
-    }
-
-    func testTimeoutWhileLockedNeverTookTheHeavyLease() throws {
-        let heavy = root.appendingPathComponent("heavy.lock")
-        let work = try workflow(["test"], runner: fakeRunner(phases: NSMutableArray(), locked: true),
-                                environment: ["DEVICE_UNLOCK_WAIT_SECONDS": "10"])
-        XCTAssertThrowsError(try work.execute())
-        XCTAssertNotNil(try? FileLease(heavy), "A blocked run leaves the lease free")
+        XCTAssertEqual(naps, [])
+        XCTAssertTrue(build.contains("generic/platform=iOS"), "The build must not need the phone: \(build)")
+        // Without it xcodebuild gives up on an unavailable destination long before the owner unlocks.
+        XCTAssertEqual(launch.firstIndex(of: "-destination-timeout").map { launch[$0 + 1] }, "5000")
+        XCTAssertTrue(launch.contains("platform=iOS,arch=arm64,id=hardware-udid"), "\(launch)")
+        XCTAssertGreaterThan(launchTimeout, 5000, "The timeout must cover the wait for the unlock")
+        XCTAssertTrue(leaseFreeDuringTest, "A phone that stays locked must not freeze other native jobs")
+        XCTAssertEqual(notices.count, 1)
+        XCTAssertTrue(notices[0].hasPrefix("WAITING_FOR_UNLOCK device="), notices[0])
     }
 
     func testZeroWaitKeepsTheImmediateRefusal() throws {
@@ -62,39 +58,6 @@ extension DeviceWorkflowTests {
         XCTAssertThrowsError(try work.execute())
         XCTAssertEqual(phases as? [String], ["lockState"])
         XCTAssertEqual(work.report["status"] as? String, "blocked")
-    }
-
-    func testLockedDeviceContinuesWhenItUnlocksDuringTheWait() throws {
-        _ = try appFixture()
-        let phases = NSMutableArray()
-        var notices: [String] = []
-        var statusesWhenAnnounced: [String] = []
-        var announcing: Workflow?
-        let work = try workflow(["test"], runner: fakeRunner(phases: phases, lockedQueries: 3),
-                                notice: { notices.append($0); statusesWhenAnnounced.append(announcing?.report["status"] as? String ?? "") })
-        announcing = work
-        let report = try work.execute()
-        XCTAssertEqual(report["status"] as? String, "passed")
-        XCTAssertEqual(notices.count, 1, "One WAITING_FOR_UNLOCK line, not one per poll.")
-        XCTAssertEqual(statusesWhenAnnounced, ["waiting_for_unlock"], "The report says so while it waits.")
-        let executed = phases as? [String] ?? []
-        XCTAssertEqual(Array(executed.prefix(4)), Array(repeating: "lockState", count: 4),
-                       "Three locked polls, then the unlocked one; the run goes on to details/build.")
-        XCTAssertTrue(executed.contains("build"))
-        XCTAssertNotNil(report["unlockedAfterWaitingSince"])
-        XCTAssertGreaterThanOrEqual((work.report["timings"] as? [String: Any])?["deviceWaitSeconds"] as? Double ?? 0, 10)
-    }
-
-    /// Unlocking is the owner's own input: the run starts only after 30 s without it locking again.
-    func testRunStartsOnlyAfterTheOwnerLeavesTheUnlockedPhoneAlone() throws {
-        _ = try appFixture()
-        let phases = NSMutableArray()
-        var naps: [TimeInterval] = []
-        let work = try workflow(["test"], runner: fakeRunner(phases: phases, lockedQueries: 1),
-                                sleeper: { naps.append($0) })
-        XCTAssertEqual(try work.execute()["status"] as? String, "passed")
-        // One nap while locked, then 30 s of quiet after the unlock.
-        XCTAssertEqual(naps.reduce(0, +), 35)
     }
 
     func testBuildAndGeneralTestShareCacheFiltersAndLock() throws {

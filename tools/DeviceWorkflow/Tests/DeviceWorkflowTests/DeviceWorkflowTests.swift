@@ -75,9 +75,9 @@ final class DeviceWorkflowTests: XCTestCase {
         let remainingLockedQueries = NSMutableArray(object: NSNumber(value: lockedQueries))
         return { command, observe in
             phases.add(command.phase)
-            // Waiting for an unlock only queries the device (DEVICE-WAIT-RELEASES-LEASE): every other command runs
-            // under the heavy lease.
-            if command.phase != "lockState" { XCTAssertThrowsError(try FileLease(self.root.appendingPathComponent("heavy.lock"))) }
+            // The first query and the test itself (which may wait for the unlock) hold no heavy lease; every other
+            // command runs under it.
+            if command.phase != "lockState" && command.phase != "testWall" { XCTAssertThrowsError(try FileLease(self.root.appendingPathComponent("heavy.lock"))) }
             XCTAssertThrowsError(try FileLease(self.root.appendingPathComponent(".reports/device/workflow.lock")))
             XCTAssertFalse(command.arguments.contains { $0.contains(".py") || $0 == "python" || $0 == "ruff" })
             XCTAssertFalse(command.arguments.contains { $0.contains("Library/Application Support") })

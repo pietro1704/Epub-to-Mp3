@@ -155,9 +155,6 @@ public final class Workflow {
     }
 
     private let foregroundPollSeconds: TimeInterval = 30
-    /// Automation resumes only after this long without the owner's input.
-    private let ownerQuietSeconds: TimeInterval = 30
-
     /// How long a locked or busy device is waited for before the run is `blocked`.
     static let defaultUnlockWaitSeconds: TimeInterval = 1800
 
@@ -166,59 +163,23 @@ public final class Workflow {
             ?? Self.defaultUnlockWaitSeconds
     }
 
-    /// A locked device does not abort the run: it is polled every few seconds, one
-    /// `WAITING_FOR_UNLOCK` line is emitted, the report says `waiting_for_unlock`, and
-    /// the run continues as soon as the device unlocks. Only the timeout marks `blocked`.
-    private func readiness(_ phase: String) throws {
-        var lock = try deviceJSON(["info", "lockState"], phase)
-        guard lock["passcodeRequired"] as? Bool != false else { return }
-        let previousStatus = report["status"] as? String ?? "preflight"
-        let previousNextAction = report["nextAction"] as? String
-        let since = Date()
-        let waitStart = ProcessInfo.processInfo.systemUptime
-        var slept: TimeInterval = 0
-        // Real elapsed time, or the requested sleeps when a test replaces the sleeper.
-        func waitedSeconds() -> TimeInterval { max(ProcessInfo.processInfo.systemUptime - waitStart, slept) }
-        let sinceUTC = ISO8601DateFormatter().string(from: since)
-        report["status"] = "waiting_for_unlock"
+    /// A locked device is not waited for here: `xcodebuild` is started anyway and runs the tests the moment the owner
+    /// unlocks it. Polling first and launching afterwards let the phone lock again before the app opened.
+    private func noteLockState(_ phase: String) throws {
+        let lock = try deviceJSON(["info", "lockState"], phase)
+        guard lock["passcodeRequired"] as? Bool != false, report["waitingForUnlockSince"] == nil else { return }
+        guard unlockWaitSeconds > 0 else {
+            report["status"] = "blocked"
+            report["nextAction"] = "Unlock the paired iPhone and explicitly retry."
+            throw WorkflowError("The paired iPhone is locked; unlock it and explicitly retry.")
+        }
+        let sinceUTC = ISO8601DateFormatter().string(from: Date())
         report["waitingForUnlockSince"] = sinceUTC
-        report["nextAction"] = "Unlock the paired iPhone; the run continues by itself (waits up to \(Int(unlockWaitSeconds)) s)."
         try checkpoint()
         notice("WAITING_FOR_UNLOCK device=\(options.device) since=\(sinceUTC)")
-        // Unlocking is the owner's own input: go on only after the phone stayed unlocked for the quiet period.
-        var quiet: TimeInterval = 0
-        while true {
-            let locked = lock["passcodeRequired"] as? Bool != false
-            if !locked, quiet >= ownerQuietSeconds { break }
-            let nap: TimeInterval
-            if locked {
-                quiet = 0
-                let waited = waitedSeconds()
-                guard waited < unlockWaitSeconds else {
-                    timings["deviceWaitSeconds", default: 0] += waited
-                    report["status"] = "blocked"
-                    report["nextAction"] = "Unlock the paired iPhone and explicitly retry."
-                    throw WorkflowError("The paired iPhone stayed locked for \(Int(waited)) s; unlock it and explicitly retry.")
-                }
-                nap = min(unlockPollSeconds, unlockWaitSeconds - waited)
-            } else {
-                nap = min(unlockPollSeconds, ownerQuietSeconds - quiet)
-                quiet += nap
-            }
-            sleeper(nap); slept += nap
-            // One query that times out must not end a long wait; the deadline and an interruption still do.
-            do { lock = try deviceJSON(["info", "lockState"], phase) } catch {
-                if HostInterruption.interrupted { throw error }
-            }
-        }
-        timings["deviceWaitSeconds", default: 0] += waitedSeconds()
-        report["status"] = previousStatus
-        report["nextAction"] = previousNextAction
-        report["unlockedAfterWaitingSince"] = sinceUTC
-        try checkpoint()
     }
 
-    /// The heavy lease is requested after the unlock wait. Another native job may be running by then, so it is waited for
+    /// The heavy lease is requested after the first device query. Another native job may be running by then, so it is waited for
     /// up to `EPUB_NATIVE_WAIT_SECONDS` (default 0: refuse at once, as before).
     private var heavyLeaseWaitSeconds: TimeInterval {
         environment["EPUB_NATIVE_WAIT_SECONDS"].flatMap(TimeInterval.init).map { max(0, $0) } ?? 0
@@ -240,11 +201,22 @@ public final class Workflow {
         }
     }
 
+    /// The evidence is collected under the lease again; whoever borrowed it is waited for.
+    private func retakeHeavyLease(_ take: () throws -> Void) throws {
+        var slept: TimeInterval = 0
+        while true {
+            do { return try take() } catch {
+                guard !HostInterruption.interrupted, slept < unlockWaitSeconds else { throw error }
+                sleeper(unlockPollSeconds); slept += unlockPollSeconds
+            }
+        }
+    }
+
     private func perform(takeHeavyLease: () throws -> Void, releaseHeavyLease: () -> Void) throws {
         let preflightStart = ProcessInfo.processInfo.systemUptime
         defer { timings["preflightSeconds"] = timings["preflightSeconds"] ?? ProcessInfo.processInfo.systemUptime - preflightStart }
-        // Read-only: waiting for the unlock only queries the device, so it holds no heavy lease.
-        try readiness("lockState")
+        // Read-only, so it holds no heavy lease.
+        try noteLockState("lockState")
         try takeHeavyLease()
         let details = try deviceJSON(["info", "details"], "details")
         guard let udid = Evidence.find(details, key: "udid") as? String, !udid.isEmpty,
@@ -264,9 +236,11 @@ public final class Workflow {
         let products = derivedData.appendingPathComponent("Build/Products")
         let app = products.appendingPathComponent("Debug-iphoneos/EpubToMp3.app")
         let scheme = benchmark ? "EpubToMp3-IntegrationTests" : "EpubToMp3"
-        let destination = ["-destination", "platform=iOS,id=\(udid)", "-parallel-testing-enabled", "NO"]
+        let destination = ["-destination", "platform=iOS,arch=arm64,id=\(udid)", "-parallel-testing-enabled", "NO"]
         let common = ["xcodebuild", "-quiet", "-jobs", "1", "-project", project.appendingPathComponent("EpubToMp3.xcodeproj").path,
                       "-scheme", scheme, "-derivedDataPath", derivedData.path] + destination
+        // An unavailable phone is no reason to fail a build.
+        let buildCommand = common.map { $0.hasPrefix("platform=iOS,") ? "generic/platform=iOS" : $0 }
         let selected = options.action == .test ? options.testFilters : (environment["IOS_TESTS"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         let filters = selected.filter { !$0.isEmpty }.map { "-only-testing:\($0)" }
         report["status"] = "preparing"
@@ -275,7 +249,7 @@ public final class Workflow {
             report["status"] = "building"
             try command(["xcodegen", "generate", "--spec", project.appendingPathComponent("project.yml").path, "--project", project.path], "projectGeneration")
             try command(["bash", root.appendingPathComponent("scripts/verify_converter_ffi_ios.sh").path], "rustArtifactVerification")
-            try command(common + filters + ["build-for-testing"], "build", timeout: 1800)
+            try command(buildCommand + filters + ["build-for-testing"], "build", timeout: 1800)
             timings["buildSeconds"] = ProcessInfo.processInfo.systemUptime - buildStart
         } else { timings["buildSeconds"] = 0 }
         try command(["codesign", "--verify", "--deep", "--strict", app.path], "signing")
@@ -309,7 +283,7 @@ public final class Workflow {
             try PropertyListSerialization.data(fromPropertyList: configured, format: .xml, options: 0).write(to: isolated, options: .atomic)
             testCommand = ["xcodebuild", "-quiet", "test-without-building", "-xctestrun", isolated.path] + destination + filters
         }
-        // Like Xcode: the build never depends on the phone, and the launch waits until the app can come to the front.
+        // Like Xcode: the build never depends on the phone, and `xcodebuild` itself waits for the unlock.
         // devicectl does not say which app is in front, so a launch that never reached the app is what tells.
         let foregroundStart = ProcessInfo.processInfo.systemUptime
         var slept: TimeInterval = 0
@@ -317,7 +291,7 @@ public final class Workflow {
         let resultBundle = directory.appendingPathComponent("tests.xcresult")
         var test: CommandResult
         while true {
-            try readiness("readinessBeforeTest")
+            try noteLockState("readinessBeforeTest")
             let processes = try deviceJSON(["info", "processes"], "processes")
             for process in processes["runningProcesses"] as? [[String: Any]] ?? [] {
                 guard let executable = process["executable"] as? String, executable.hasSuffix("/EpubToMp3.app/EpubToMp3") else { continue }
@@ -332,12 +306,19 @@ public final class Workflow {
             report["nextAction"] = "Observe the workflow owner; do not restart between child phases."
             let attemptCommand = testCommand + ["-resultBundlePath", resultBundle.path, "-test-timeouts-enabled", "YES",
                 "-default-test-execution-time-allowance", String(options.timeout), "-maximum-test-execution-time-allowance", String(options.timeout)]
+                + ["-destination-timeout", String(Int(unlockWaitSeconds))]
             let neverRan: Bool
             do {
-                test = try command(attemptCommand, "testWall", timeout: TimeInterval(options.timeout + 120), check: false)
+                // A UI test only drives the phone, so other native jobs may run while it waits or runs.
+                let lendsLease = options.action == .test
+                if lendsLease { releaseHeavyLease() }
+                let launched = Result { try command(attemptCommand, "testWall",
+                    timeout: TimeInterval(options.timeout + 120) + unlockWaitSeconds, check: false) }
+                if lendsLease { try retakeHeavyLease(takeHeavyLease) }
+                test = try launched.get()
                 neverRan = test.code != 0 && Evidence.neverReachedForeground(test.output)
             } catch {
-                // The phone locked after the check: xcodebuild waits for the unlock until this timeout ends it.
+                // Nobody unlocked the phone before the timeout ended the waiting xcodebuild.
                 let log = (try? String(contentsOf: directory.appendingPathComponent("testWall.log"), encoding: .utf8)) ?? ""
                 guard !HostInterruption.interrupted, Evidence.waitedForUnlockWithoutRunning(log) else { throw error }
                 test = CommandResult(code: 1, output: log)
