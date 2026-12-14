@@ -79,8 +79,63 @@ enum ReaderVoicePickerPresentation {
         return alert
     }
 }
+
+/// The book's punctuation groups, each a checkable row.
+@MainActor
+enum ReaderPunctuationPresentation {
+    static func present(from reader: UIViewController, anchor: UIBarButtonItem?, request: ReaderVoicePickerRequest) {
+        guard reader.presentedViewController == nil else { return }
+        let alert = UIAlertController(title: L10n.string("reader.punctuation"), message: nil, preferredStyle: .actionSheet)
+        alert.view.accessibilityIdentifier = "reader.punctuationPicker"
+        for choice in request.punctuationChoices() {
+            let title = choice.isOn ? "✓ \(choice.group.title)" : choice.group.title
+            alert.addAction(UIAlertAction(title: title, style: .default) { _ in
+                Task { @MainActor in await request.toggle(choice) }
+            })
+        }
+        alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel))
+        alert.popoverPresentationController?.barButtonItem = anchor
+        alert.popoverPresentationController?.sourceView = reader.view
+        alert.popoverPresentationController?.sourceRect = CGRect(
+            x: reader.view.bounds.midX, y: reader.view.bounds.minY, width: 1, height: 1)
+        reader.present(alert, animated: true)
+    }
+}
 #elseif os(macOS)
 import AppKit
+
+/// Holds the AppKit menu targets alive while tracking the book's punctuation menu.
+@MainActor
+final class MacReaderPunctuationMenu: NSObject {
+    let menu = NSMenu(title: L10n.string("reader.punctuation"))
+    private let choices: [PunctuationChoice]
+    private let request: ReaderVoicePickerRequest
+
+    init(request: ReaderVoicePickerRequest) {
+        self.request = request
+        choices = request.punctuationChoices()
+        super.init()
+        for (index, choice) in choices.enumerated() {
+            let item = NSMenuItem(title: choice.group.title, action: #selector(toggle(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = choice.isOn ? .on : .off
+            menu.addItem(item)
+        }
+    }
+
+    func popUp(from anchor: NSView) {
+        withExtendedLifetime(self) {
+            _ = menu.popUp(positioning: nil, at: NSPoint(x: anchor.bounds.minX, y: anchor.bounds.maxY), in: anchor)
+        }
+    }
+
+    @objc private func toggle(_ item: NSMenuItem) {
+        guard choices.indices.contains(item.tag) else { return }
+        let choice = choices[item.tag]
+        Task { await request.toggle(choice) }
+    }
+}
 
 @MainActor
 final class MacReaderVoicePickerPresenter {

@@ -59,6 +59,12 @@ extension MainReaderScreenController {
             request: request)
     }
 
+    func presentPunctuation(bookID: String) {
+        ReaderPunctuationPresentation.present(from: self,
+            anchor: readerNavigation.readerNavigationItem.rightBarButtonItems?.first,
+            request: voicePickerRequest(bookID: bookID))
+    }
+
     /// Opening a book no installed voice can read offers the voice models.
     func warnMissingVoice(for book: BookEntity) {
         Task { [weak self] in

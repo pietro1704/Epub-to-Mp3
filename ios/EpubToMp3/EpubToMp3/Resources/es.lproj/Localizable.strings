@@ -729,6 +729,7 @@
 "library.excludeFromBackup" = "No incluir en la copia de seguridad de iCloud";
 "library.includeInBackup" = "Incluir en la copia de seguridad de iCloud";
 "settings.narrateQuotes" = "Narrar comillas";
-"settings.narrateQuotesDescription" = "Decir «abre comillas» y «cierra comillas» alrededor de las citas.";
 "settings.narrateParentheses" = "Narrar paréntesis";
-"settings.narrateParenthesesDescription" = "Decir «abre paréntesis» y «cierra paréntesis» alrededor del texto entre paréntesis.";
+"settings.narrateDashes" = "Narrar rayas";
+"settings.narrateColons" = "Narrar dos puntos";
+"reader.punctuation" = "Narración de puntuación";

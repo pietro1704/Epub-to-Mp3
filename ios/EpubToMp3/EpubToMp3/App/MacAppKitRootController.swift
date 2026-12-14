@@ -350,6 +350,9 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             onVoiceModels: { [weak self] reader, anchor in
                 self?.presentVoiceModels(bookID: bookID, from: reader, anchoredTo: anchor)
             },
+            onPunctuation: { [weak self] reader, anchor in
+                self?.presentPunctuation(bookID: bookID, from: reader, anchoredTo: anchor)
+            },
             onPlaySelection: { [weak self] chapter, ratio, anchor in
                 guard let self else { return }
                 self.playbackSession.start(owner: self, chapterOverride: chapter, pageRatioOverride: ratio,
@@ -393,6 +396,14 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         detailController = reader
         refreshReaderToolbar()
         refreshPlayerBar()
+    }
+
+    private func presentPunctuation(bookID: String, from reader: NSViewController, anchoredTo anchor: NSView) {
+        let request = playbackSession.voicePickerRequest(bookID: bookID, owner: self) { [weak self, weak reader] in
+            guard let self, let reader else { return false }
+            return self.detailController === reader
+        }
+        MacReaderPunctuationMenu(request: request).popUp(from: anchor)
     }
 
     private func presentVoiceModels(bookID: String, from reader: NSViewController, anchoredTo anchor: NSView) {

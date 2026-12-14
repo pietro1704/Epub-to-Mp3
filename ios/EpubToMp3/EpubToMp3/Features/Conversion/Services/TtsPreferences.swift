@@ -43,11 +43,34 @@ enum FootnoteNarration: String, Codable, Sendable, Equatable {
 
 /// Rust `PunctuationNarration`: which punctuation groups Rust speaks in the book language.
 struct PunctuationNarration: Codable, Sendable, Equatable {
-    var quotes: Bool
-    var parentheses: Bool
+    var quotes = true
+    var parentheses = true
+    var dashes = false
+    var colons = false
 
-    /// What `TtsPreferences` carries: both on is the Rust default and is left out.
-    var sentValue: Self? { quotes && parentheses ? nil : self }
+    /// What `TtsPreferences` carries: the Rust default is left out.
+    var sentValue: Self? { self == Self() ? nil : self }
+}
+
+extension PunctuationNarration {
+    private enum Keys: String, CodingKey { case quotes, parentheses, dashes, colons }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: Keys.self)
+        self.init(quotes: try values.decodeIfPresent(Bool.self, forKey: .quotes) ?? true,
+                  parentheses: try values.decodeIfPresent(Bool.self, forKey: .parentheses) ?? true,
+                  dashes: try values.decodeIfPresent(Bool.self, forKey: .dashes) ?? false,
+                  colons: try values.decodeIfPresent(Bool.self, forKey: .colons) ?? false)
+    }
+
+    /// Dashes and colons are sent only when on, as Rust serializes them.
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: Keys.self)
+        try values.encode(quotes, forKey: .quotes)
+        try values.encode(parentheses, forKey: .parentheses)
+        if dashes { try values.encode(true, forKey: .dashes) }
+        if colons { try values.encode(true, forKey: .colons) }
+    }
 }
 
 /// Rust `SilenceTrim`, in the order the levels are offered. Rust does the trimming.

@@ -1,7 +1,7 @@
 import Foundation
 
 enum ReaderTool: String, CaseIterable {
-    case appearance, contents, search, footnotes, listen, voiceModels
+    case appearance, contents, search, footnotes, listen, voiceModels, punctuation
     func isAvailable(hasFootnotes: Bool) -> Bool { self != .footnotes || hasFootnotes }
 
     var title: String {
@@ -12,6 +12,7 @@ enum ReaderTool: String, CaseIterable {
         case .footnotes: return L10n.string("reader.footnotes.title")
         case .listen: return L10n.string("player.play")
         case .voiceModels: return L10n.string("settings.voiceModels")
+        case .punctuation: return L10n.string("reader.punctuation")
         }
     }
     var symbol: String {
@@ -22,6 +23,7 @@ enum ReaderTool: String, CaseIterable {
         case .footnotes: return "text.append"
         case .listen: return "play"
         case .voiceModels: return "waveform"
+        case .punctuation: return "quote.bubble"
         }
     }
     var accessibilityIdentifier: String {
@@ -32,6 +34,7 @@ enum ReaderTool: String, CaseIterable {
         case .footnotes: return "reader.footnotes"
         case .listen: return "reader.listen"
         case .voiceModels: return "reader.voiceModels"
+        case .punctuation: return "reader.punctuation"
         }
     }
 }
