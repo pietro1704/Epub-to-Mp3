@@ -260,8 +260,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       var offset = 0, scalar = 0;
       for (final rune in text.runes) {
         final shown = String.fromCharCode(rune);
-        if (keep.hasMatch(shown))
+        if (keep.hasMatch(shown)) {
           result.add((shown.toLowerCase(), offset, scalar));
+        }
         offset += shown.length;
         scalar++;
       }

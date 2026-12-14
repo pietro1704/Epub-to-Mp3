@@ -326,8 +326,9 @@ void main() {
           i < 100 && (player.onPrepareSourceChapter == null || waiting.isEmpty);
           i++
         ) {
-          if (player.onPrepareSourceChapter == null && waiting.isNotEmpty)
+          if (player.onPrepareSourceChapter == null && waiting.isNotEmpty) {
             waiting.removeAt(0).complete();
+          }
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
         // Next chapter, far ahead, before the job is listening for chapter changes.
