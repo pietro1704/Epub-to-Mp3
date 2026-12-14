@@ -153,8 +153,7 @@ final class ReaderThemeAppearanceTests: XCTestCase {
             settings.readerCustomColors = ((0.92, 0.87, 0.72), (0.12, 0.09, 0.04))
             // Exercise the settings sheet's public change callback used by its controls.
             sheet.onChange?()
-            try await Task.sleep(nanoseconds: 250_000_000)
-            reader.view.layoutIfNeeded()
+            try await self.confirm(sheet, reader: reader, settings: settings)
             let changed: (background: UIColor, foreground: UIColor) = (
                 UIColor(red: 0.92, green: 0.87, blue: 0.72, alpha: 1),
                 UIColor(red: 0.12, green: 0.09, blue: 0.04, alpha: 1))
@@ -193,8 +192,7 @@ final class ReaderThemeAppearanceTests: XCTestCase {
             let themes = ReaderTheme.allCases.filter { $0 != .custom }
             let row = try XCTUnwrap(themes.firstIndex(of: .dark))
             sheet.tableView(sheet.tableView, didSelectRowAt: IndexPath(row: row, section: 0))
-            try await Task.sleep(nanoseconds: 250_000_000)
-            reader.view.layoutIfNeeded()
+            try await self.confirm(sheet, reader: reader, settings: settings)
             XCTAssertEqual(settings.readerTheme, .dark)
             self.assertPalette(settings.readerTheme.previewColors, reader: reader, text: text, viewport: viewport)
             self.assertRenderedPalette(settings.readerTheme.previewColors, in: text)
@@ -216,6 +214,19 @@ final class ReaderThemeAppearanceTests: XCTestCase {
         try await Task.sleep(nanoseconds: 350_000_000)
         let navigation = try XCTUnwrap(reader.presentedViewController as? UINavigationController)
         return try XCTUnwrap(navigation.topViewController as? ReaderSettingsScreenController)
+    }
+
+    /// Changes reach the page on OK: tap it, then let the sheet leave and the text fade back in.
+    private func confirm(_ sheet: ReaderSettingsScreenController, reader: BookOpenScreenController,
+                         settings: AppSettings) async throws {
+        sheet.perform(NSSelectorFromString("doneTapped"))
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, settings.isEditingAppearance || reader.presentedViewController != nil {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(settings.isEditingAppearance, "OK must commit the menu")
+        try await Task.sleep(nanoseconds: 600_000_000)
+        reader.view.layoutIfNeeded()
     }
 
     private func assertPalette(_ colors: (background: UIColor, foreground: UIColor), reader: BookOpenScreenController,
