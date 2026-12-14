@@ -61,3 +61,18 @@ fn playback_auto_start_json_decides_and_names_its_default() {
         converter_string_free(options);
     }
 }
+
+#[test]
+fn playing_book_json_tells_whether_a_book_is_the_playing_one() {
+    let same = CString::new(r#"{"playingBookId":"a","bookId":"a"}"#).unwrap();
+    let other = CString::new(r#"{"playingBookId":"a","bookId":"b"}"#).unwrap();
+    unsafe {
+        let raw = converter_playing_book_json_v1(same.as_ptr());
+        assert_eq!(CStr::from_ptr(raw).to_str().unwrap(), r#"{"isPlaying":true}"#);
+        converter_string_free(raw);
+        let raw = converter_playing_book_json_v1(other.as_ptr());
+        assert_eq!(CStr::from_ptr(raw).to_str().unwrap(), r#"{"isPlaying":false}"#);
+        converter_string_free(raw);
+        assert!(converter_playing_book_json_v1(ptr::null()).is_null());
+    }
+}
