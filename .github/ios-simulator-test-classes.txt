@@ -254,6 +254,7 @@ ReaderScrollPlannerTests
 ReaderSearchScopeTests
 ReaderSearchViewportTests
 ReaderSelectionWiringTests
+ReaderSettingsApplyOnOKTests
 ReaderSettingsScopeHeaderTests
 ReaderTapActionTests
 ReaderTextHighlightTests
