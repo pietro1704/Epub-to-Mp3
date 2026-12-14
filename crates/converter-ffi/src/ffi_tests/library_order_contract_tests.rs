@@ -56,3 +56,28 @@ fn book_backup_exclusion_accepts_a_library_entry_and_rejects_bad_flags() {
         }
     }
 }
+
+#[test]
+fn library_restore_plan_returns_books_and_rejects_foreign_manifests() {
+    unsafe {
+        let id = "a".repeat(32);
+        let request = CString::new(format!(
+            r#"{{"manifest":{{"format":"epubtomp3-library-backup","version":1,"books":[{{"id":"{id}","filePath":"books/{id}.epub"}}],"positions":{{}},"settings":{{"wpm":200}}}},"existingBookIds":[],"existingSettingKeys":[]}}"#
+        ))
+        .unwrap();
+        let raw = converter_library_restore_plan_json_v1(request.as_ptr());
+        assert!(!raw.is_null());
+        let response: serde_json::Value =
+            serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+        converter_string_free(raw);
+        assert_eq!(response["books"][0]["archivePath"], format!("books/{id}.epub"));
+        assert_eq!(response["settings"]["wpm"], 200);
+
+        let foreign = CString::new(
+            r#"{"manifest":{"format":"other","version":1},"existingBookIds":[],"existingSettingKeys":[]}"#,
+        )
+        .unwrap();
+        assert!(converter_library_restore_plan_json_v1(foreign.as_ptr()).is_null());
+        converter_string_free(converter_last_error());
+    }
+}
