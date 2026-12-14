@@ -16,7 +16,8 @@ enum LibraryBookOpening {
     }
 
     static func prepare(_ book: BookEntity, fileManager: FileManager, importDirectory: URL?) throws -> Prepared {
-        let resolved = try LibraryBookmarkAccess.resolveBookBookmark(book.bookmark)
+        let resolved = try LibraryBookmarkAccess.resolve(book, fileManager: fileManager,
+                                                         importDirectory: importDirectory)
         let source = resolved.url
         #if os(macOS)
         if !LibraryImportFiles.isAppOwnedLibraryURL(source, baseDirectory: importDirectory) {

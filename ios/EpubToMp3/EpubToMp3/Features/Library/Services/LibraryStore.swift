@@ -288,7 +288,8 @@ final class LibraryStore: ObservableObject {
     func setBackupExcluded(_ excluded: Bool, of bookID: String, file: URL? = nil,
                            policy: BookBackupExclusion = BookBackupExclusion()) throws {
         guard let index = books.firstIndex(where: { $0.id == bookID }) else { return }
-        let url = try file ?? LibraryBookmarkAccess.resolveBookBookmark(books[index].bookmark).url
+        let url = try file ?? LibraryBookmarkAccess.resolve(books[index], fileManager: fileManager,
+                                                            importDirectory: importDirectory).url
         books[index] = try policy.apply(excluded, to: books[index], file: url)
         persist()
     }
@@ -370,7 +371,8 @@ final class LibraryStore: ObservableObject {
         // Try security-scoped resolution first (matches a sandboxed
         // signed build); fall back to a plain resolution so unsigned
         // Debug runs still work after switching configs.
-        let resolved = try LibraryBookmarkAccess.resolveBookBookmark(books[i].bookmark)
+        let resolved = try LibraryBookmarkAccess.resolve(books[i], fileManager: fileManager,
+                                                         importDirectory: importDirectory)
         let stale = resolved.stale
         var url = resolved.url
         #if os(macOS)

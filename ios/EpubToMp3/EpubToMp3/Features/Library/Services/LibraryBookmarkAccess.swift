@@ -92,6 +92,20 @@ enum LibraryBookmarkAccess {
         return try resolveBookmarkWithTimeout(bookmark, options: [])
     }
 
+    /// Where a book's file is. A device restore brings the library index and the app's
+    /// copies back into a new container, so the saved bookmark may point nowhere: the
+    /// app's own copy of this book then answers, marked stale so callers save a new bookmark.
+    static func resolve(_ book: BookEntity, fileManager: FileManager = .default,
+                        importDirectory: URL?) throws -> BookmarkResolution {
+        let saved = Result { try resolveBookBookmark(book.bookmark) }
+        if case .success(let value) = saved, fileManager.fileExists(atPath: value.url.path) { return value }
+        if let copy = LibraryImportFiles.appOwnedCopy(of: book, fileManager: fileManager,
+                                                      baseDirectory: importDirectory) {
+            return BookmarkResolution(url: copy, stale: true)
+        }
+        return try saved.get()
+    }
+
 }
 
 /// Cross-thread result box for `resolveBookmarkWithTimeout` — the
