@@ -79,6 +79,7 @@ MacReaderPageNumbersTests
 MacReaderPagePlaybackChoiceTests
 MacReaderPositionPersistenceTests
 MacReaderSearchTests
+MacReaderSettingsApplyOnOKTests
 MacReaderSpacingAlignmentTests
 MacReaderTextLayoutTests
 MacReaderThemeTests

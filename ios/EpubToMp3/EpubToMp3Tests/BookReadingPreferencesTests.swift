@@ -167,8 +167,8 @@ final class MacReadingPreferenceScopeTests: XCTestCase {
     }
 
     private func content(_ popover: NSPopover) -> NSView? {
-        guard let scroll = popover.contentViewController?.view as? NSScrollView else { return nil }
-        return scroll.documentView
+        let panel = popover.contentViewController?.view as? NSStackView
+        return panel?.views.lazy.compactMap { ($0 as? NSScrollView)?.documentView }.first
     }
 
     func testThePopoverStatesTheModeAndTheCheckboxKeepsTheSettingsForThisBookOnly() throws {

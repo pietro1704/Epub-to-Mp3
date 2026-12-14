@@ -177,7 +177,7 @@ final class MacReaderTextPresentation {
         settings.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self else { return }
+                guard let self, !self.settings.isEditingAppearance else { return }
                 if let pdf = self.contentScrollView.documentView as? MacReaderPDFView {
                     pdf.applyLayout(self.settings.readerLayout)
                     return
