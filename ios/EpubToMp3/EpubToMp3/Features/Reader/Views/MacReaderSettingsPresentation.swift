@@ -9,15 +9,23 @@ private final class TopAnchoredStackView: NSStackView {
 }
 
 @MainActor
-final class MacReaderSettingsPresentation: NSObject {
+final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
     private let settings: AppSettings
     private let settingsPopover: NSPopover
     private weak var pageNumbersToggle: NSButton?
     private var pageTurnControls: [NSView] = []
     private let bookPreferences: BookReadingPreferencesStore
 
-    init(settings: AppSettings, popover: NSPopover, bookPreferences: BookReadingPreferencesStore = .shared) {
+    /// The page behind the popover, faded out while OK lays it out again.
+    private let content: () -> NSView?
+    /// Set while the popover is open and something in it changed.
+    private var editing: AnyCancellable?
+    private var hasChanges = false
+
+    init(settings: AppSettings, popover: NSPopover, bookPreferences: BookReadingPreferencesStore = .shared,
+         content: @escaping () -> NSView? = { nil }) {
         self.settings = settings
+        self.content = content
         settingsPopover = popover
         self.bookPreferences = bookPreferences
         super.init()
@@ -136,11 +144,24 @@ final class MacReaderSettingsPresentation: NSObject {
         scrollView.autohidesScrollers = true
         scrollView.documentView = stack
         scrollView.drawsBackground = false
+        let ok = NSButton(title: L10n.string("common.ok"), target: self, action: #selector(confirm(_:)))
+        ok.keyEquivalent = "\r"
+        ok.setAccessibilityIdentifier("readerSettings.ok")
+        // Below the scroll view, so OK is visible without scrolling.
+        let panel = NSStackView(views: [scrollView, ok])
+        panel.orientation = .vertical
+        panel.spacing = 8
+        panel.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 12, right: 0)
+        // A scroll view has no size of its own, and the stack collapses it to nothing.
+        NSLayoutConstraint.activate([scrollView.widthAnchor.constraint(equalToConstant: 260),
+                                     scrollView.heightAnchor.constraint(equalToConstant: 370)])
         let controller = NSViewController()
-        controller.view = scrollView
+        controller.view = panel
         settingsPopover.contentViewController = controller
         settingsPopover.contentSize = NSSize(width: 260, height: 420)
-        settingsPopover.behavior = .transient
+        // Changes apply on OK, so OK is the way out.
+        settingsPopover.behavior = .applicationDefined
+        settingsPopover.delegate = self
     }
 
     /// The open book's own resume rewinds, each with "Use default" first (RESUME-REWIND-PER-BOOK).
@@ -177,8 +198,46 @@ final class MacReaderSettingsPresentation: NSObject {
 
     func showSettings(_ sender: NSButton) {
         settings.useBookScopeByDefault(store: bookPreferences)
+        settings.isEditingAppearance = true
+        hasChanges = false
+        editing = settings.objectWillChange.sink { [weak self] in self?.hasChanges = true }
         configureSettingsPopover()
         settingsPopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
+    }
+
+    @objc private func confirm(_ sender: NSButton) {
+        settingsPopover.performClose(sender)
+        commitAppearance()
+    }
+
+    /// Also covers a popover closed by the reader itself, so no change is ever left unapplied.
+    func popoverDidClose(_ notification: Notification) { commitAppearance() }
+
+    /// OK: fade the text out to the bare background, lay it out once with the new settings, fade it back in.
+    private func commitAppearance() {
+        guard editing != nil else { return }
+        editing = nil
+        guard hasChanges, let page = content() else {
+            settings.isEditingAppearance = false
+            settings.objectWillChange.send()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.15
+            page.animator().alphaValue = 0
+        }, completionHandler: { [self] in
+            MainActor.assumeIsolated {
+                self.settings.isEditingAppearance = false
+                self.settings.objectWillChange.send()
+                // The reader lays out on the next main-queue turn; fade in after it.
+                DispatchQueue.main.async {
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration = 0.2
+                        page.animator().alphaValue = 1
+                    }
+                }
+            }
+        })
     }
 
     @objc private func fontChanged(_ sender: NSPopUpButton) {

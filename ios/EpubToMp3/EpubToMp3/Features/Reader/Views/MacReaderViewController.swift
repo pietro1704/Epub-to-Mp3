@@ -215,7 +215,9 @@ final class MacReaderViewController: NSViewController {
     func numberOfRows(in tableView: NSTableView) -> Int { contentsPresentation.numberOfRows(in: tableView) }
     private func selectCurrentTOCRow() { contentsPresentation.selectCurrentTOCRow() }
 
-    private lazy var settingsPresentation: MacReaderSettingsPresentation = MacReaderSettingsPresentation(settings: settings, popover: composition.settingsPopover)
+    private lazy var settingsPresentation: MacReaderSettingsPresentation = MacReaderSettingsPresentation(
+        settings: settings, popover: composition.settingsPopover,
+        content: { [weak self] in self?.composition.contentScrollView })
     @objc private func showSettings(_ sender: NSButton) { settingsPresentation.showSettings(sender) }
 
     private func cancelActiveBookOpenJourney() { document.openJourney.cancelActiveBookOpenJourney() }

@@ -12,7 +12,7 @@ final class MacReaderSpacingAlignmentTests: XCTestCase {
         let popover = NSPopover()
         let presentation = MacReaderSettingsPresentation(settings: harness.settings, popover: popover)
         presentation.prepareForTesting()
-        let scroll = try XCTUnwrap(popover.contentViewController?.view as? NSScrollView)
+        let scroll = try scrollView(popover)
         let views = descendants(try XCTUnwrap(scroll.documentView))
 
         let alignment = try XCTUnwrap(views.compactMap { $0 as? NSPopUpButton }
@@ -27,6 +27,14 @@ final class MacReaderSpacingAlignmentTests: XCTestCase {
             .first { $0.accessibilityIdentifier() == "readerSettings.lineSpacing" }, "missing line spacing control")
         spacing.doubleValue = spacing.maxValue
         XCTAssertTrue(spacing.sendAction(spacing.action, to: spacing.target))
+        XCTAssertEqual(harness.settings.readerLineSpacing, PointPresetScale.lineSpacing.last)
+
+        let panel = try XCTUnwrap(popover.contentViewController?.view)
+        let ok = try XCTUnwrap(descendants(panel).compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == "readerSettings.ok" }, "missing OK")
+        ok.performClick(nil)
+        XCTAssertFalse(harness.settings.isEditingAppearance, "OK applies the changes")
+        XCTAssertEqual(harness.settings.readerTextAlignment, target)
         XCTAssertEqual(harness.settings.readerLineSpacing, PointPresetScale.lineSpacing.last)
     }
 
@@ -46,8 +54,9 @@ final class MacReaderSpacingAlignmentTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         presentation.showSettings(anchor)
         try await Task.sleep(nanoseconds: 300_000_000)
-        let scroll = try XCTUnwrap(popover.contentViewController?.view as? NSScrollView)
-        scroll.layoutSubtreeIfNeeded()
+        let scroll = try scrollView(popover)
+        popover.contentViewController?.view.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(scroll.frame.height, 300, "OK must not squeeze the controls away")
         let views = descendants(try XCTUnwrap(scroll.documentView))
 
         let sliders = views.compactMap { $0 as? NSSlider }
@@ -58,6 +67,12 @@ final class MacReaderSpacingAlignmentTests: XCTestCase {
         let font = try XCTUnwrap(views.first { $0.accessibilityIdentifier() == "readerSettings.font" })
         XCTAssertTrue(scroll.contentView.bounds.contains(font.convert(font.bounds, to: scroll.contentView)),
                       "the panel must open at its top")
+    }
+
+    /// The controls scroll above the pinned OK button.
+    private func scrollView(_ popover: NSPopover) throws -> NSScrollView {
+        let panel = popover.contentViewController?.view as? NSStackView
+        return try XCTUnwrap(panel?.views.lazy.compactMap { $0 as? NSScrollView }.first, "missing scroll view")
     }
 
     private func descendants(_ view: NSView) -> [NSView] {
