@@ -232,6 +232,36 @@ final class PDFStreamedNarrationTests: XCTestCase {
         try await assertMarksTheSpokenSentence(layout: .scrolling)
     }
 
+    /// PDF-SCROLL-MODE-FOLLOW-HIGHLIGHT: a page taller than the window is "visible" while the spoken line is below
+    /// it, so the reader never scrolled and the mark was never seen.
+    func testScrollingReaderKeepsTheMarkedSentenceInsideTheWindow() async throws {
+        let rig = try makeRig(layout: .scrolling)
+        defer { rig.teardown() }
+        rig.window.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+        rig.window.layoutIfNeeded()
+        let page = Self.narratedPage
+        let chapter = try rig.chapter(of: page)
+        try narrate(rig, chapter: chapter)
+        let item = NSObject()
+        // Down the page line by line: each sentence must be brought inside the window.
+        for line in [2, 14, 26] {
+            let chunk = try rig.chunk(page: page, lines: line...line)
+            var step = 0
+            let spoken = "Line \(line) of page \(page + 1) "
+            let inside = await eventually(rig, feeding: {
+                step += 1
+                rig.hear(item, chunk: chunk, chapter: chapter, itemSeconds: 0.3 + Double(step) * 0.025)
+            }) {
+                guard rig.highlightedText.contains(spoken), let selection = rig.highlighted.first,
+                      let marked = selection.pages.first else { return false }
+                return rig.view.bounds.insetBy(dx: 0, dy: -1).contains(
+                    CGPoint(x: rig.view.bounds.midX, y: rig.view.convert(selection.bounds(for: marked), from: marked).midY))
+            }
+            XCTAssertTrue(inside, "\(spoken)must be on screen, marked: \(rig.highlightedText)")
+        }
+        XCTAssertFalse(rig.pdf.isFollowPaused, "The narration moved, not the user")
+    }
+
     /// A sentence that starts on one page and ends on the next is marked where it is being spoken: the reader
     /// has already turned to that page.
     func testASentenceCrossingPagesIsMarkedOnThePageThatIsBeingSpoken() async throws {

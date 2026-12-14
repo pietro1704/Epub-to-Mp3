@@ -486,6 +486,48 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
             + "suspended \(following.isSuspended)")
     }
 
+    /// PDF-SCROLL-MODE-FOLLOW-HIGHLIGHT: in continuous scrolling a page taller than the window is "visible" while the
+    /// narrated line is below the window, so the reader never scrolled to it and the highlight was never seen.
+    func testScrollingPDFViewKeepsTheNarratedLineOnScreen() async throws {
+        let harness = try NativeReaderTestHarness(chapters: [])
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let source = try PdfFixture.createMultiPage(pages: [(heading: "Long page",
+            body: (["amber", "birch", "cedar", "delta", "ember", "fjord", "grove", "heron", "inlet", "jetty", "knoll", "larch",
+                    "marsh", "nettle", "orchid", "pebble", "quartz", "reed", "sorrel", "thistle", "umber", "vale", "willow", "yarrow"]
+                .map { "The \($0) river keeps flowing past the quiet bank." } + ["Lighthouse signals the harbor."])
+                .joined(separator: "\n"))])
+        defer { try? FileManager.default.removeItem(at: source) }
+        harness.controller.view.layoutSubtreeIfNeeded()
+        _ = await harness.text.showPDF(source)
+        let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
+        pdf.displayMode = .singlePageContinuous
+        pdf.autoScales = false
+        pdf.scaleFactor = 3
+        pdf.layoutDocumentView()
+        let page = try XCTUnwrap(pdf.document?.page(at: 0))
+        let text = try XCTUnwrap(pdf.audioMap?.chapters.first?.text)
+        let spoken = try XCTUnwrap(text.range(of: "Lighthouse"), "Narration text: \(text)")
+        let offset = text.utf16.distance(from: text.utf16.startIndex, to: spoken.lowerBound)
+        let onPage = (try XCTUnwrap(page.string) as NSString).range(of: "Lighthouse")
+        let line = try XCTUnwrap(page.selection(for: onPage)).bounds(for: page)
+        func shown() -> Bool {
+            let rect = pdf.convert(line, from: page)
+            return pdf.bounds.contains(CGPoint(x: pdf.bounds.midX, y: rect.midY))
+        }
+        pdf.go(to: PDFDestination(page: page, at: CGPoint(x: 0, y: page.bounds(for: .cropBox).maxY)))
+        XCTAssertFalse(shown(), "The fixture must start with the narrated line below the window")
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { _ in }, isUserInput: { false })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+
+        try narrate(harness.player, bookID: harness.id, textOffset: offset)
+        let followed = await eventually { shown() }
+        XCTAssertTrue(followed, "The narrated line must be scrolled into the window")
+    }
+
     /// MAC-PDF-NARRATION-HIGHLIGHT: iOS paints the narrated passage on the PDF page; the Mac reader painted nothing.
     func testPDFReaderHighlightsTheNarratedPassageOnlyWhileFollowAudioIsEnabled() async throws {
         let harness = try NativeReaderTestHarness(chapters: [])

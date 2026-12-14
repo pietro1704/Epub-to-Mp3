@@ -111,6 +111,15 @@ final class MacReaderNarrationFollowing {
         NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)
             .sink { [weak self] _ in self?.viewportMoved() }
             .store(in: &observations)
+        // PDFKit scrolls inside its own clip view, and scrolling within one page posts no page change.
+        NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification)
+            .sink { [weak self] note in
+                guard let self, let pdf = scrollView.documentView as? MacReaderPDFView,
+                      let inner = pdf.documentView?.enclosingScrollView?.contentView,
+                      note.object as? NSView === inner else { return }
+                viewportMoved()
+            }
+            .store(in: &observations)
         for name in [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
             NotificationCenter.default.publisher(for: name)
                 .sink { [weak self] note in
@@ -148,8 +157,10 @@ final class MacReaderNarrationFollowing {
         updateResumeFollowingOffer()
         let paired = computedPairing ?? computePaired()
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
-        let pdfPage = (scrollView.documentView as? MacReaderPDFView).flatMap { narratedPage(in: $0) }
-        follower.evaluate(paired: paired, spokenPage: pdfPage)
+        let spoken = (scrollView.documentView as? MacReaderPDFView).flatMap { pdf in
+            narratedPlace(in: pdf).map { PDFNarratedLine($0, in: pdf)?.id ?? $0.page }
+        }
+        follower.evaluate(paired: paired, spokenPage: spoken)
     }
 
     private func updateResumeFollowingOffer() {
@@ -214,7 +225,9 @@ final class MacReaderNarrationFollowing {
     private func computePaired() -> Bool {
         guard let bookID = document.currentBookId, player.isPlaybackForReaderBook(bookID) else { return false }
         if let pdf = scrollView.documentView as? MacReaderPDFView {
-            return ReaderNarrationPairing.isPaired(spokenPage: narratedPage(in: pdf), visiblePages: visiblePages(in: pdf))
+            let place = narratedPlace(in: pdf)
+            return ReaderNarrationPairing.isPaired(spokenPage: place?.page, visiblePages: visiblePages(in: pdf))
+                && place.flatMap { PDFNarratedLine($0, in: pdf) }?.isOnScreen != false
         }
         guard let location = ReaderPlaybackLocation(player: player),
               let text = scrollView.documentView as? NSTextView, let chapter = document.chapter(at: document.selectedChapter),
@@ -242,10 +255,10 @@ final class MacReaderNarrationFollowing {
     }
 
     /// The page pairing and following go by: see `PDFNarratedPlace`.
-    private func narratedPage(in pdf: MacReaderPDFView) -> Int? {
+    private func narratedPlace(in pdf: MacReaderPDFView) -> PDFNarratedPlace.Place? {
         guard let bookID = document.currentBookId, player.isPlaybackForReaderBook(bookID),
               let map = pdf.audioMap else { return nil }
-        return pdfPlace.resolve(player: player, map: map)?.page
+        return pdfPlace.resolve(player: player, map: map)
     }
 
     private func spokenPage(_ location: ReaderPlaybackLocation, in pdf: MacReaderPDFView) -> Int? {
@@ -273,7 +286,12 @@ final class MacReaderNarrationFollowing {
         if let pdf = scrollView.documentView as? MacReaderPDFView {
             // Following waits while a streamed listening has not reported where it is; "Go to reading" still
             // falls back to the chapter clock's estimate.
-            let page = narratedPage(in: pdf) ?? (follower.isRevealing ? nil
+            let place = narratedPlace(in: pdf)
+            if let line = place.flatMap({ PDFNarratedLine($0, in: pdf) }) {
+                pdf.go(to: line.destination)
+                return
+            }
+            let page = place?.page ?? (follower.isRevealing ? nil
                 : ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) })
             guard let page, let target = pdf.document?.page(at: page) else { return }
             pdf.go(to: target)
