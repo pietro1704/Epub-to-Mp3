@@ -131,7 +131,7 @@ final class PlaybackTransportCommands {
     }
 
     func resume() {
-        if !navigation.hasAnchor { navigation.rememberReaderPlaybackAnchor() }
+        if !navigation.hasAnchor { navigation.rememberReaderPlaybackAnchor(ofLoadedAudio: true) }
         rewindAfterPause()
         if pendingSeek.autoplay != nil { pendingSeek.autoplay = true }
         if pendingSeek.chapter?.isWaitingForAudio == true {

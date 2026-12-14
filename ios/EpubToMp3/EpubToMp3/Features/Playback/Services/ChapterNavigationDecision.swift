@@ -26,12 +26,15 @@ final class ChapterNavigationDecision {
         readerPlaybackAnchor?.bookID == bookID
     }
 
-    func rememberReaderPlaybackAnchor() {
+    /// `ofLoadedAudio`: nothing was chosen on a page (plain resume), so the narration is the loaded audio's,
+    /// whatever book is open now.
+    func rememberReaderPlaybackAnchor(ofLoadedAudio: Bool = false) {
         guard let chapter = location.readerChapter else { return }
         readerPlaybackAnchor = ReaderPlaybackAnchor(
-            // Resumed from the library (mini player or remote command) with no reader open: the narration
-            // still belongs to the playing book, and its reader must follow it once opened.
-            bookID: location.readingBookID ?? location.playingBookID,
+            // With no reader open (mini player or remote command), the narration still belongs to the
+            // playing book, and its reader must follow it once opened.
+            bookID: ofLoadedAudio ? location.playingBookID ?? location.readingBookID
+                : location.readingBookID ?? location.playingBookID,
             chapterIndex: chapter,
             pageRatio: location.pageRatio
         )
