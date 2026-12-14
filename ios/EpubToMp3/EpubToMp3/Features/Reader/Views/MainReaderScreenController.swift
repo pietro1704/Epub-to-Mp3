@@ -167,6 +167,7 @@ final class MainReaderScreenController: UIViewController {
         appearanceCancellable = settings.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                guard self?.settings.isEditingAppearance == false else { return }
                 self?.applyReaderColors()
                 self?.refreshBarReservation()
             }

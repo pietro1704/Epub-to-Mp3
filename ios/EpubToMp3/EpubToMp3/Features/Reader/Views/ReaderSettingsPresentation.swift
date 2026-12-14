@@ -15,6 +15,17 @@ final class ReaderSettingsPresentation {
     private let refreshProbe: () -> Void
     private var settingsUpdateWorkItem: DispatchWorkItem?
     private var settingsCancellable: AnyCancellable?
+    private var appearanceAtOpen: Appearance?
+
+    private struct Appearance: Equatable {
+        let text: ReaderTextSettings
+        let margin: Double
+        let layout: ReaderLayout
+        let showsNumbers: Bool
+        let columns: Int
+        let theme: ReaderTheme
+        let pageTurn: PageTurnStyle
+    }
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition, settings: AppSettings,
          textPresentation: ReaderTextPresentation, readingPosition: ReaderReadingPosition,
@@ -32,6 +43,7 @@ final class ReaderSettingsPresentation {
     }
 
     func observe() {
+        settings.isEditingAppearance = false
         settingsCancellable = settings.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.scheduleReaderSettingsUpdate() }
@@ -41,17 +53,55 @@ final class ReaderSettingsPresentation {
     /// modal sheet (mirrors `presentTOC()` / `showFootnotes()`).
     func presentReaderSettings() {
         settings.useBookScopeByDefault()
+        appearanceAtOpen = appearance()
         let controller = ReaderSettingsScreenController(settings: settings, isPDF: composition.contentSurface.kind == .pdf)
         controller.onChange = { [weak self] in
             self?.scheduleReaderSettingsUpdate()
         }
         controller.onDismiss = { [weak self] in
-            self?.refreshProbe()
+            self?.commitAppearance()
         }
-        present(UINavigationController(rootViewController: controller))
+        settings.isEditingAppearance = true
+        let navigation = UINavigationController(rootViewController: controller)
+        // Changes apply on OK, so OK is the way out.
+        navigation.isModalInPresentation = true
+        present(navigation)
+    }
+
+    /// OK: fade the text out to the bare background, lay it out once with the new settings, fade it back in.
+    private func commitAppearance() {
+        let content = composition.scrollView
+        settings.isEditingAppearance = false
+        guard appearanceAtOpen != appearance() else {
+            settings.objectWillChange.send()
+            refreshProbe()
+            return
+        }
+        UIView.animate(withDuration: 0.15, animations: { content.alpha = 0 }, completion: { [weak self] _ in
+            guard let self else { return }
+            self.applyReaderColors()
+            if self.composition.contentSurface.kind == .pdf || self.isLoading()
+                || (self.document.fulltext == nil && self.document.activePreparedChapter == nil) {
+                self.scheduleReaderSettingsUpdate()
+            } else {
+                self.applyReaderSettingsImmediately()
+            }
+            // Everything else that waited for OK (bars, shell) catches up.
+            self.settings.objectWillChange.send()
+            UIView.animate(withDuration: 0.2, animations: { content.alpha = 1 },
+                           completion: { [weak self] _ in self?.refreshProbe() })
+        })
+    }
+
+    private func appearance() -> Appearance {
+        Appearance(text: ReaderTextSettings(settings: settings), margin: settings.readerMargin,
+                   layout: settings.readerLayout, showsNumbers: settings.readerShowPageNumbers,
+                   columns: settings.readerColumns, pageTurn: settings.pageTurnStyle,
+                   theme: settings.readerTheme)
     }
 
     func scheduleReaderSettingsUpdate() {
+        guard !settings.isEditingAppearance else { return }
         if composition.contentSurface.kind == .pdf {
             applyReaderColors()
             textPresentation.applyReaderLayoutMode()

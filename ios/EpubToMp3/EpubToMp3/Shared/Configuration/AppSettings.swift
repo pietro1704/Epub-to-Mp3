@@ -26,6 +26,8 @@ final class AppSettings: ObservableObject {
     static let playbackSkipIntervals: Set<Double> = [15, 30, 45, 60]
     private let defaults: UserDefaults
     private var loadingPersistedValues = true
+    /// The reading-appearance menu is up: the page behind it waits for OK before it lays out again.
+    var isEditingAppearance = false
     /// Narration choices and their rules; `AppSettings` forwards its speech
     /// surface to it (`AppSpeechPreferences.swift`) and republishes its changes.
     let speechPreferences: SpeechPreferences
