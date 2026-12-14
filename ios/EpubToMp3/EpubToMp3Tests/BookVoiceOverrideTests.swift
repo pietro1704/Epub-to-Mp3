@@ -30,6 +30,34 @@ final class BookVoiceOverrideTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(request.picker()).selection, cadu, "The book keeps the picked voice")
     }
 
+    func testPunctuationPickedInTheReaderBelongsToThatBookAndReachesConversion() async throws {
+        let suite = "book-punctuation-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        let book = BookEntity(id: suite, title: "Book", bookmark: Data([1]), displayFilename: "book.epub", addedAt: Date())
+        let request = ReaderVoicePickerRequest(settings: settings, library: LibraryStore(defaults: defaults),
+            player: AudioPlayer(),
+            currentContext: { .init(book: book, startingPosition: .init(chapter: 0, pageRatio: 0, seek: nil, autoplay: true)) },
+            restart: { _, _ in })
+        XCTAssertEqual(request.punctuationChoices().map(\.isOn), [true, true, false, false],
+                       "A new book starts with the default: quotes and parentheses only")
+
+        for index in [0, 2] { await request.toggle(request.punctuationChoices()[index]) }
+
+        XCTAssertEqual(request.punctuationChoices().map(\.isOn), [false, true, true, false])
+        var options = ConversionOptions()
+        options.ttsPreferences = settings.ttsPreferences
+        let sent = settings.bookPunctuation.applying(to: options, bookID: book.id)
+        XCTAssertEqual(sent.ttsPreferences?.punctuationNarration,
+                       PunctuationNarration(quotes: false, parentheses: true, dashes: true, colons: false))
+        let json = try JSONEncoder().encode(try XCTUnwrap(sent.ttsPreferences?.punctuationNarration))
+        XCTAssertEqual(try JSONDecoder().decode([String: Bool].self, from: json),
+                       ["quotes": false, "parentheses": true, "dashes": true], "Colons off is left out, as in Rust")
+        XCTAssertNil(settings.bookPunctuation.applying(to: options, bookID: "another").ttsPreferences?.punctuationNarration,
+                     "Other books keep the default")
+    }
+
     func testPlaybackAsksRustWithTheBookVoiceAndAppliesItWithoutALanguage() async throws {
         let suite = "book-voice-playback-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

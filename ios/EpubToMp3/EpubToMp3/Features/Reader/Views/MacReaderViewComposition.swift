@@ -18,12 +18,14 @@ final class MacReaderViewComposition {
         let footnotes: Selector
         let listen: Selector
         let voiceModels: Selector
+        let punctuation: Selector
         let retryLoading: Selector
 
         init(close: Selector, contents: Selector, search: Selector, settings: Selector,
              footnotes: Selector = NSSelectorFromString("showFootnotes"),
              listen: Selector = NSSelectorFromString("listenFromReader"),
-             voiceModels: Selector = NSSelectorFromString("showVoiceModels:"), retryLoading: Selector) {
+             voiceModels: Selector = NSSelectorFromString("showVoiceModels:"),
+             punctuation: Selector = NSSelectorFromString("showPunctuation:"), retryLoading: Selector) {
             self.close = close
             self.contents = contents
             self.search = search
@@ -31,6 +33,7 @@ final class MacReaderViewComposition {
             self.footnotes = footnotes
             self.listen = listen
             self.voiceModels = voiceModels
+            self.punctuation = punctuation
             self.retryLoading = retryLoading
         }
     }
@@ -107,6 +110,7 @@ final class MacReaderViewComposition {
             case .footnotes: self.target.perform(self.actions.footnotes)
             case .listen: self.target.perform(self.actions.listen)
             case .voiceModels: self.target.perform(self.actions.voiceModels, with: sender)
+            case .punctuation: self.target.perform(self.actions.punctuation, with: sender)
             }
         }
         toolBar = tools

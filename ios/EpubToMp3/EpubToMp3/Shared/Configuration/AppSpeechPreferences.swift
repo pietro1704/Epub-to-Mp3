@@ -36,6 +36,7 @@ extension AppSettings {
     }
     func clearLanguageModel(for language: String) { speechPreferences.clearLanguageModel(for: language) }
     var bookVoices: BookVoiceOverrides { speechPreferences.bookVoices }
+    var bookPunctuation: BookPunctuation { speechPreferences.bookPunctuation }
     func selectPrimaryNarration(_ selection: TtsSelection) { speechPreferences.selectPrimaryNarration(selection) }
     func selectSecondaryNarration(_ selection: TtsSelection?) { speechPreferences.selectSecondaryNarration(selection) }
 

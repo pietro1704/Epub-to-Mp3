@@ -24,8 +24,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
     private let automaticFallbackButton = NSSwitch()
     private let onlineFallbackButton = NSSwitch()
     private let footnotesButton = NSSwitch()
-    private let quotesButton = NSSwitch()
-    private let parenthesesButton = NSSwitch()
     private let silenceTrimPopup = NSPopUpButton()
     private let bookLanguages: () -> [String]
     private var items: [Item] = []
@@ -93,10 +91,6 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
              "settings.tts.onlineConsent", #selector(onlineFallbackChanged)),
             (footnotesButton, "settings.footnoteNarration", "settings.footnoteNarrationDescription",
              "settings.tts.footnoteNarration", #selector(footnotesChanged)),
-            (quotesButton, "settings.narrateQuotes", "settings.narrateQuotesDescription",
-             "settings.tts.narrateQuotes", #selector(quotesChanged)),
-            (parenthesesButton, "settings.narrateParentheses", "settings.narrateParenthesesDescription",
-             "settings.tts.narrateParentheses", #selector(parenthesesChanged)),
         ]
         var rows: [NSView] = options.map { toggle, titleKey, descriptionKey, identifier, action in
             toggle.target = self
@@ -189,15 +183,11 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
         automaticFallbackButton.state = model.allowAutomaticSystemVoiceFallback ? .on : .off
         onlineFallbackButton.state = model.allowOnlineFallback ? .on : .off
         footnotesButton.state = model.narratesFootnotes ? .on : .off
-        quotesButton.state = model.narratesQuotes ? .on : .off
-        parenthesesButton.state = model.narratesParentheses ? .on : .off
         silenceTrimPopup.selectItem(at: SilenceTrim.allCases.firstIndex(of: model.silenceTrim) ?? 0)
     }
 
     @objc private func automaticFallbackChanged() { model.allowAutomaticSystemVoiceFallback = automaticFallbackButton.state == .on }
     @objc private func footnotesChanged() { model.narratesFootnotes = footnotesButton.state == .on }
-    @objc private func quotesChanged() { model.narratesQuotes = quotesButton.state == .on }
-    @objc private func parenthesesChanged() { model.narratesParentheses = parenthesesButton.state == .on }
     @objc private func silenceTrimChanged() {
         model.silenceTrim = SilenceTrim.allCases[silenceTrimPopup.indexOfSelectedItem]
     }

@@ -122,6 +122,7 @@ final class SpeechPreferences: ObservableObject {
     }
 
     var bookVoices: BookVoiceOverrides { BookVoiceOverrides(defaults: defaults) }
+    var bookPunctuation: BookPunctuation { BookPunctuation(defaults: defaults) }
 
     /// The stored key for a language: its lowercase base tag.
     static func languageKey(_ language: String) -> String {
