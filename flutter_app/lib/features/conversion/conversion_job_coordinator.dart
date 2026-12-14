@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../../models/tts_preferences.dart';
@@ -199,6 +200,46 @@ class ConversionJobCoordinator {
         status: LocalConversionJobStatus.pending,
         clearError: true,
       );
+
+  /// Gives a job the options it is now run with. Audio made with another punctuation
+  /// narration (dashes, colons, quotes, parentheses) is not what the listener asked for any
+  /// more, so its chapters are made again; every other change keeps the ready audio.
+  Future<LocalConversionJob> applyOptions(
+    LocalConversionJob job,
+    String optionsJson,
+  ) async {
+    final previous = job.conversionOptionsJson;
+    if (previous == optionsJson) return job;
+    final redo = previous != null && _punctuation(previous) != _punctuation(optionsJson);
+    final now = _now();
+    return _persist(
+      job.copyWith(
+        conversionOptionsJson: optionsJson,
+        updatedAt: now,
+        status: redo ? LocalConversionJobStatus.pending : null,
+        completedOutputs: redo ? const [] : null,
+        chapters: redo
+            ? [
+                for (final chapter in job.chapters)
+                  chapter.status == 'completed'
+                      ? chapter.copyWith(
+                          status: 'pending',
+                          clearOutputPath: true,
+                          updatedAt: now,
+                        )
+                      : chapter,
+              ]
+            : null,
+      ),
+    );
+  }
+
+  static String _punctuation(String optionsJson) {
+    final options = jsonDecode(optionsJson);
+    final preferences = options is Map ? options['tts_preferences'] : null;
+    final narration = preferences is Map ? preferences['punctuation_narration'] : null;
+    return jsonEncode(narration ?? const PunctuationNarration().toJson());
+  }
 
   Future<LocalConversionJob> cancel(LocalConversionJob job) => _persist(
     job.copyWith(status: LocalConversionJobStatus.cancelled, updatedAt: _now()),
