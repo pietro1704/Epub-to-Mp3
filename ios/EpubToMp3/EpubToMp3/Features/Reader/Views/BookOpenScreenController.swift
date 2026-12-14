@@ -195,6 +195,14 @@ private func listenFromToolBar() {
 /// Stable native bar items let the direct-access tool update without replacing the host bar.
 func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.install(in: item) }
 
+    /// The host lays its top bar over scrolling text; chapter starts must land below it.
+    func clearTopBar(_ bar: UIView) {
+        composition.topBarOverlap = { [weak bar, weak composition] in
+            guard let bar, let viewport = composition?.scrollView, !bar.isHidden else { return 0 }
+            return max(0, bar.convert(bar.bounds, to: viewport.superview).maxY - viewport.frame.minY)
+        }
+    }
+
     init(book initialBook: BookEntity, library: LibraryStore, settings: AppSettings, bookmarkStore: BookmarkStore,
          player: AudioPlayer, preparedRenderer: PreparedChapterRenderer? = nil,
          preparedChapterStore: PreparedReaderChapterStore = .shared,

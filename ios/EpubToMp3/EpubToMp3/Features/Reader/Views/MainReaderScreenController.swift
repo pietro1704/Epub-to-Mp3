@@ -363,6 +363,7 @@ final class MainReaderScreenController: UIViewController {
         readerController = reader
         readerBookID = book.id
         reader.installNavigationBarButtonItems(in: readerNavigation.readerNavigationItem)
+        reader.clearTopBar(readerNavigation.readerNavigationBar)
         if playbackLocationRequest?.bookID != book.id {
             PlaybackBindingStore.setCurrentlyPlaying(
                 bookID: book.id,

@@ -26,6 +26,8 @@ final class AppSettings: ObservableObject {
     static let playbackSkipIntervals: Set<Double> = [15, 30, 45, 60]
     private let defaults: UserDefaults
     private var loadingPersistedValues = true
+    /// UI-test overrides outlive a change of reading scope, such as opening a book.
+    private let launchArguments: [String]
     /// The reading-appearance menu is up: the page behind it waits for OK before it lays out again.
     var isEditingAppearance = false
     /// Narration choices and their rules; `AppSettings` forwards its speech
@@ -33,7 +35,8 @@ final class AppSettings: ObservableObject {
     let speechPreferences: SpeechPreferences
     private var speechPreferencesObservation: AnyCancellable?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, launchArguments: [String] = ProcessInfo.processInfo.arguments) {
+        self.launchArguments = launchArguments
         self.defaults = defaults
         self.readerDefaults = defaults
         self.speechPreferences = SpeechPreferences(defaults: defaults)
@@ -50,7 +53,7 @@ final class AppSettings: ObservableObject {
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
         self.resumeRewindLongSeconds = defaults.object(forKey: PlaybackResumeRewind.longRewindKey) as? Int
         self.playbackRate = (defaults.object(forKey: "playbackRate") as? Float).flatMap(PlaybackRate.init(rawValue:)) ?? .x100
-        reloadReaderPreferences(from: defaults, arguments: ProcessInfo.processInfo.arguments)
+        reloadReaderPreferences(from: defaults)
         loadingPersistedValues = false
         // Synchronous, like the `@Published` speech properties it replaces:
         // observers still hear about a change before the value moves.
@@ -84,11 +87,11 @@ final class AppSettings: ObservableObject {
         isBookSpecific ? "readerSettings.scope.thisBookHint" : "readerSettings.scope.defaultHint"
     }
 
-    private func reloadReaderPreferences(from source: UserDefaults, arguments: [String] = []) {
+    private func reloadReaderPreferences(from source: UserDefaults) {
         let wasLoading = loadingPersistedValues
         loadingPersistedValues = true
         defer { loadingPersistedValues = wasLoading }
-        let reader = ReaderLayoutPreferences(defaults: source, arguments: arguments)
+        let reader = ReaderLayoutPreferences(defaults: source, arguments: launchArguments)
         self.readerFontSize = reader.readerFontSize
         self.readerFontFamily = reader.readerFontFamily
         self.readerTheme = reader.readerTheme

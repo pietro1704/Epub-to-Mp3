@@ -15,6 +15,12 @@ import UIKit
 @MainActor
 final class ReaderContinuousScroll {
     private let scrollView: UIScrollView
+    private var topOverlap: () -> CGFloat = { 0 }
+
+    func clearing(_ overlap: @escaping () -> CGFloat) -> Self {
+        topOverlap = overlap
+        return self
+    }
     private let textView: UITextView
     private let planner: ReaderScrollPlanner
     private let chapterCount: () -> Int
@@ -99,20 +105,23 @@ final class ReaderContinuousScroll {
     func didScroll() {
         guard activeChapter != nil, !isSettling, !scrollView.isDecelerating,
               let active = activeChapter, let height = heights[active] else { return }
-        let top = Double(scrollView.contentOffset.y)
+        let top = firstVisibleOffset
         if top < 0 || top >= height { settle() }
     }
+
+    /// The offset of the first line not covered by the top bar.
+    private var firstVisibleOffset: Double { Double(scrollView.contentOffset.y + topOverlap()) }
 
     /// Makes the chapter under the viewport top the active one, without moving any text.
     func settle() {
         guard let active = activeChapter, let window, !isSettling,
-              canSwap(viewportTop: Double(scrollView.contentOffset.y), active: active),
+              canSwap(viewportTop: firstVisibleOffset, active: active),
               let origin = origin(of: active, in: window) else { return }
-        let windowOffset = origin + Double(scrollView.contentOffset.y)
+        let windowOffset = origin + firstVisibleOffset
         guard let position = try? planner.resolve(window: window, heights: heightsArray(), estimate: estimate,
                                                   windowOffset: windowOffset),
               position.chapter != active, siblings[position.chapter] != nil else { return }
-        swapActive(to: position.chapter, offset: CGFloat(position.offset))
+        swapActive(to: position.chapter, offset: CGFloat(position.offset) - topOverlap())
     }
 
     /// The Rust model answers either the active chapter or one on the side the viewport top left it by. Without
@@ -261,6 +270,8 @@ final class ReaderContinuousScroll {
 
     private func applyInsets(top: CGFloat, bottom: CGFloat) {
         appliedGeometry = top != 0 || bottom != 0
+        // The first chapter has nothing above it, yet its start still has to clear the top bar.
+        let top = max(top, topOverlap())
         guard scrollView.contentInset.top != top || scrollView.contentInset.bottom != bottom else { return }
         scrollView.contentInset.top = top
         scrollView.contentInset.bottom = bottom

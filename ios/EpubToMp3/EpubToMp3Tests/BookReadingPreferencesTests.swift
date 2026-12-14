@@ -40,6 +40,14 @@ final class BookReadingPreferencesTests: XCTestCase {
         XCTAssertFalse(books.isTurnedOff("book-a"))
     }
 
+    @MainActor
+    func testALaunchLayoutOverrideSurvivesOpeningABook() throws {
+        let app = try defaults()
+        let settings = AppSettings(defaults: app, launchArguments: ["-uiTestReaderLayout", "scrolling"])
+        settings.enterBookScope("book-a", store: store(app))
+        XCTAssertEqual(settings.readerLayout, .scrolling)
+    }
+
     override func tearDown() {
         for name in suiteNames { UserDefaults().removePersistentDomain(forName: name) }
         super.tearDown()
