@@ -178,4 +178,23 @@ final class ReaderListeningReleasedChapterJumpTests: XCTestCase {
         }
         XCTAssertTrue(harness.player.isPlaying, "Play intent survives the jump")
     }
+
+    /// "Next" pressed while the job has no audio yet must reach the job instead of being dropped.
+    func testNextBeforeTheFirstAudioRequestsAndPlaysTheNextChapter() async throws {
+        let harness = try Harness()
+        defer { harness.finish() }
+        let data = try audio()
+        harness.start(chapter: 1)
+        try await harness.waitUntil("the first job") { !harness.chunkSinks.isEmpty }
+
+        harness.player.nextChapter()
+
+        try await harness.waitUntil("the next chapter to be requested") { harness.positions.prioritized.contains(2) }
+        await harness.deliver(sink: harness.chunkSinks.count - 1, chapter: 2, segment: 0, data: data)
+        try await harness.waitUntil("chapter 2 audible") {
+            harness.player.currentChapterIndex == 2 && !harness.player.isSeeking
+                && harness.player.services.queue.player?.currentItem != nil
+        }
+        XCTAssertTrue(harness.player.isPlaying, "Play intent survives the jump")
+    }
 }

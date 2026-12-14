@@ -31,6 +31,7 @@ final class PlaybackTransportCommands {
         let playing: (Bool) -> Void
         let paused: (Bool) -> Void
         let speech: (Bool) -> Void
+        let segmentMode: (Bool) -> Void
         let rate: (PlaybackRate) -> Void
         let play: (JobSnapshot, Int, Bool) -> Void
         let publish: () -> Void
@@ -222,6 +223,7 @@ final class PlaybackTransportCommands {
         clock.audioOutput.clear()
         // Keep a waiting page seek and its Pause intent until the first file.
         if player == nil, pendingSeek.chapter != nil { return }
+        if requestChapterFromSilentJob(direction) { return }
         if !isSegmentMode {
             seeking.cancel()
             if case .backward = direction, ProcessInfo.processInfo.arguments.contains("-readerNavigationDebug") {
@@ -254,6 +256,17 @@ final class PlaybackTransportCommands {
             actions.chapterChanged()
             actions.publish()
         }
+    }
+
+    /// A running job with no audio yet has nothing to load: ask it for the neighbouring chapter.
+    private func requestChapterFromSilentJob(_ direction: PlaybackChapterQueue.ChapterNavigationDirection) -> Bool {
+        guard player == nil, !isUsingSpeechFallback, let snapshot, snapshot.state == "running",
+              snapshot.playableChapters.isEmpty, let index = PlaybackChapterQueue.chapterNavigationIndex(
+                  currentIndex: currentChapterIndex, direction: direction,
+                  chapterCount: snapshot.chapterProgress?.count ?? 0) else { return false }
+        actions.segmentMode(true)
+        seeking.navigateToSegmentChapter(index)
+        return true
     }
 
     func setRate(_ rate: PlaybackRate) {
