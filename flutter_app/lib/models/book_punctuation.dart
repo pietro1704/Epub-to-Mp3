@@ -27,6 +27,21 @@ class BookPunctuation {
     return entry is Map ? PunctuationNarration.fromJson(entry) : null;
   }
 
+  /// Puts the book's choice into Rust conversion options JSON, for a new job and for one
+  /// being resumed alike; a book without a choice keeps the options as they are.
+  String applying(String optionsJson, {required String bookId}) {
+    final choice = forBook(bookId);
+    if (choice == null) return optionsJson;
+    final options = Map<String, dynamic>.from(jsonDecode(optionsJson) as Map);
+    final preferences = options['tts_preferences'];
+    if (preferences is! Map) return optionsJson;
+    options['tts_preferences'] = {
+      ...preferences,
+      'punctuation_narration': choice.toJson(),
+    };
+    return jsonEncode(options);
+  }
+
   Future<void> set(String bookId, PunctuationNarration value) =>
       _prefs.setString(
         preferenceKey,
