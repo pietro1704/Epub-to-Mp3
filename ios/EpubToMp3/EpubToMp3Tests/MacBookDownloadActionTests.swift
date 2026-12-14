@@ -152,6 +152,44 @@ final class MacBookDownloadActionTests: XCTestCase {
         XCTAssertEqual(keptChapters, [[0, 1, 2]])
     }
 
+    func testDownloadContinuesACancelledConversionInsteadOfAskingToConvert() async throws {
+        let store = try library([book(lastJobId: nil)])
+        var resumed: [String] = []
+        var subject = action(library: store, persisted: ["job-a": snapshot(jobID: "job-a")])
+        subject.resume = { bookID in
+            resumed.append(bookID)
+            store.recordConversion(jobId: "job-a", for: bookID)
+            return true
+        }
+        let started = await subject.download(bookID: "book-a")
+        XCTAssertTrue(started)
+        XCTAssertEqual(resumed, ["book-a"])
+        XCTAssertEqual(enqueued, ["job-a"])
+        XCTAssertEqual(alerts, 0)
+    }
+
+    func testResumeRunsOnlyACancelledConversionWithItsCheckpoint() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("book.epub")
+        try Data("book".utf8).write(to: file)
+        let store = BookConversionRecoveryStore(root: root)
+        let jobID = UUID().uuidString
+        let bookID = try await store.begin(bookURL: file, jobID: jobID, options: nil)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(jobID), withIntermediateDirectories: true)
+        var jobs: [String?] = []
+        let subject = CancelledConversionResume(
+            store: store, run: { _, options in jobs.append(options.recoveryJobID) },
+            onError: { XCTFail("\($0)") })
+        let whileRunning = await subject.resume(bookID: bookID)
+        XCTAssertFalse(whileRunning, "A conversion that is still running is not started twice")
+        try await store.finish(bookID: bookID, jobID: jobID, succeeded: false)
+        let resumed = await subject.resume(bookID: bookID)
+        XCTAssertTrue(resumed)
+        XCTAssertEqual(jobs, [jobID])
+    }
+
     func testUnknownBookDoesNothing() async throws {
         let store = try library([book(lastJobId: "job-a")])
         let result = await action(library: store).download(bookID: "missing-book")

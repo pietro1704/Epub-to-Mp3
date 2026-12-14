@@ -38,7 +38,20 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             return (bookID, jobID)
         },
         presentUnavailable: { [weak self] in MacBookDownloadAction.presentUnavailable(in: self?.view.window) },
-        keep: { [weak self] book, snapshot, chapters in self?.keepOffline(book, snapshot: snapshot, chapters: chapters) })
+        keep: { [weak self] book, snapshot, chapters in self?.keepOffline(book, snapshot: snapshot, chapters: chapters) },
+        resume: { [library, weak self] bookID in
+            await CancelledConversionResume(
+                run: { try await CancelledConversionResume.convert(bookID: $0, options: $1, library: library) },
+                onError: { error in
+                    guard let window = self?.view.window else { return }
+                    let alert = NSAlert()
+                    alert.messageText = L10n.string("convert.title")
+                    alert.informativeText = AppErrorReporter.message(error, context: "Library download")
+                    alert.addButton(withTitle: L10n.string("common.ok"))
+                    alert.beginSheetModal(for: window)
+                }
+            ).resume(bookID: bookID)
+        })
 
     init(
         settings: AppSettings,

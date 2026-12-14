@@ -203,6 +203,21 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
             downloads.start(chapters)
             return
         }
+        let resumed = await CancelledConversionResume(
+            run: { [library] in try await CancelledConversionResume.convert(bookID: $0, options: $1, library: library) },
+            onError: { [weak self] error in
+                self?.presentMessage(title: L10n.string("convert.title"),
+                                     message: AppErrorReporter.message(error, context: "Library download"))
+            }
+        ).resume(bookID: book.id)
+        if resumed {
+            // Keep the finished book; a run cancelled again recorded no job.
+            if let updated = library.books.first(where: { $0.id == book.id }), updated.lastJobId != book.lastJobId {
+                await downloadWholeBook(updated)
+            }
+            return
+        }
+        guard downloadRequestID == requestID else { return }
         do {
             let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
             guard downloadRequestID == requestID else { return }
