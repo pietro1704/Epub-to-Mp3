@@ -116,6 +116,8 @@ struct BookLanguageAnalysis: Decodable, Sendable, Equatable {
     let inconclusiveSamples: Int
     /// The whole-book profile (additive; absent from an older library).
     var profile: BookLanguageProfile? = nil
+    /// Rust's untouched answer, which the narration plan takes back whole.
+    var raw: Data? = nil
 
     /// The language a book is read in: the user's correction, else the whole-book profile's primary language, else
     /// the confirmed one. Never `languages.first` (an alphabetical set of the sampled languages: a Portuguese book with

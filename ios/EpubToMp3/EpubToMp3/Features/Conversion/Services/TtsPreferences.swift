@@ -26,6 +26,8 @@ struct TtsPreferences: Codable, Sendable, Equatable {
     var silenceTrim: SilenceTrim? = nil
     /// Spoken quotation marks and parentheses; nil is the Rust default (both on) and is not sent.
     var punctuationNarration: PunctuationNarration? = nil
+    /// The voice of each other language of the book, from Rust's narration plan; nil is not sent.
+    var languageVoices: [String: TtsSelection]? = nil
     enum CodingKeys: String, CodingKey {
         case primary, secondary
         case allowOnlineFallback = "allow_online_fallback"
@@ -33,6 +35,7 @@ struct TtsPreferences: Codable, Sendable, Equatable {
         case footnoteNarration = "footnote_narration"
         case silenceTrim = "silence_trim"
         case punctuationNarration = "punctuation_narration"
+        case languageVoices = "language_voices"
     }
 }
 
