@@ -8,7 +8,7 @@ extension XCTestCase {
     /// Polls instead of sleeping a fixed time, because the hosted Intel runner
     /// is much slower than a local Mac. The caller still asserts the outcome.
     @MainActor
-    func pollUntil(timeout: TimeInterval = 30, _ condition: () -> Bool) async throws {
+    @nonobjc func pollUntil(timeout: TimeInterval = 30, _ condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
     }
