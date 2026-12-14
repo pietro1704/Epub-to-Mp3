@@ -1,4 +1,5 @@
 #if os(iOS)
+import OSLog
 import UIKit
 
 /// Serializes page/chapter input against final viewport readiness. Animations
@@ -16,6 +17,7 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     private let toggleChromeVisibility: () -> Void
     private let refreshProbe: () -> Void
     private var scrollView: UIScrollView { composition.scrollView }
+    private let gestureLog = Logger(subsystem: "epub2mp3", category: "ReaderGesture")
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition, settings: AppSettings,
          textPresentation: ReaderTextPresentation, readingPosition: ReaderReadingPosition,
@@ -130,6 +132,10 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     func handleHorizontalSwipe(_ gesture: UIPanGestureRecognizer) {
         guard canNavigateReader, gesture.state == .ended else { return }
         let translation = gesture.translation(in: scrollView)
+        gestureLog.notice("""
+            sideways swipe ended dx=\(Int(translation.x)) dy=\(Int(translation.y)) \
+            paginated=\(self.textPresentation.isPaginatedMode) chapter=\(self.document.selectedChapter)
+            """)
         if textPresentation.isPaginatedMode {
             guard !pageNavigation.curl.isTurning else { return }
             guard abs(translation.x) > 40, abs(translation.x) > abs(translation.y) else { return }
@@ -190,7 +196,9 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         guard canNavigateReader else { return false }
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in: composition.view)
-        return ReaderSideSwipe.beginsAsPageTurn(velocity: velocity)
+        let begins = ReaderSideSwipe.beginsAsPageTurn(velocity: velocity)
+        gestureLog.notice("pan should begin=\(begins) vx=\(Int(velocity.x)) vy=\(Int(velocity.y))")
+        return begins
     }
 
     private func isLink(at point: CGPoint) -> Bool {
