@@ -249,8 +249,8 @@ final class MacReaderPageNumbersTests: XCTestCase {
         XCTAssertEqual(settings.readerShowPageNumbers, !before)
     }
 
-    /// PARITY-MAC-READER-6: the Mac offers Slide and None; the iPhone's Flip has no AppKit counterpart.
-    func testAppearancePanelOffersSlideAndNoneOnlyForPaginatedPages() throws {
+    /// PAGE-TURN-NATIVE-CURL: the Mac offers the iPhone's three styles and Flip curls the sheet.
+    func testAppearancePanelOffersEveryPageTurnStyleOnlyForPaginatedPages() throws {
         let harness = try NativeReaderTestHarness(chapters: [NativeReaderTestHarness.chapter("Synthetic text.")])
         harness.installTeardown(in: self)
         let settings = harness.settings
@@ -264,10 +264,10 @@ final class MacReaderPageNumbersTests: XCTestCase {
             return descendant(of: root, identifier: "readerSettings.pageTurnStyle") as? NSPopUpButton
         }
         let popup = try XCTUnwrap(try picker(), "missing page turn style picker")
-        XCTAssertEqual(popup.itemTitles, [PageTurnStyle.slide.displayName, PageTurnStyle.none.displayName])
-        XCTAssertEqual(popup.titleOfSelectedItem, PageTurnStyle.slide.displayName, "a stored Flip reads as Slide")
+        XCTAssertEqual(popup.itemTitles, PageTurnStyle.allCases.map(\.displayName))
+        XCTAssertEqual(popup.titleOfSelectedItem, PageTurnStyle.flip.displayName)
         XCTAssertEqual(settings.pageTurnStyle, .flip, "opening the panel must not rewrite the stored value")
-        popup.selectItem(at: 1)
+        popup.selectItem(at: 2)
         popup.sendAction(popup.action, to: popup.target)
         XCTAssertEqual(settings.pageTurnStyle, PageTurnStyle.none)
         settings.readerLayout = .scrolling
@@ -276,7 +276,7 @@ final class MacReaderPageNumbersTests: XCTestCase {
 
     func testPageTurnSlidesOnlyWhenTheStyleAsksForIt() async throws {
         // Reduce Motion is injected: the result must not depend on the machine that runs the test.
-        for (style, reduced, slides) in [(PageTurnStyle.slide, false, true), (.flip, false, true),
+        for (style, reduced, slides) in [(PageTurnStyle.slide, false, true), (.flip, false, false),
                                          (.none, false, false), (.slide, true, false)] {
             try await withReader(turnStyle: style, reducesMotion: reduced) { textView, indicator in
                 let root = try XCTUnwrap(textView.window?.contentView)
@@ -289,6 +289,72 @@ final class MacReaderPageNumbersTests: XCTestCase {
                 XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first, "the page must advance")
             }
         }
+    }
+
+    func testFlipTurnsThePageWithACurl() async throws {
+        try await withReader(turnStyle: .flip, reducesMotion: false) { textView, _ in
+            let root = try XCTUnwrap(textView.window?.contentView)
+            XCTAssertEqual(textView.onPageTap?(true), true)
+            XCTAssertNotNil(self.descendant(of: root, identifier: "reader.pageCurl"))
+            try await Task.sleep(nanoseconds: 900_000_000)
+            XCTAssertNil(self.descendant(of: root, identifier: "reader.pageCurl"))
+        }
+    }
+
+    func testASidewaysSwipeDragsThePageAndReleasesItEitherWay() async throws {
+        try await withReader(turnStyle: .flip, reducesMotion: false) { textView, indicator in
+            let root = try XCTUnwrap(textView.window?.contentView)
+            let scroll = try XCTUnwrap(textView.enclosingScrollView as? MacReaderScrollView)
+            let swipe = try XCTUnwrap(scroll.onSwipe)
+            let width = scroll.bounds.width
+            @MainActor func curl() -> MacPageCurlView? {
+                self.descendant(of: root, identifier: "reader.pageCurl") as? MacPageCurlView
+            }
+            let first = try XCTUnwrap(indicator()).stringValue
+
+            XCTAssertFalse(swipe(0, -20, .began, []), "vertical gestures keep scrolling")
+            XCTAssertTrue(swipe(-width * 0.2, 0, .began, []))
+            XCTAssertEqual(try XCTUnwrap(curl()).progress, 0.2, accuracy: 0.02, "the sheet follows the fingers")
+            XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "nothing turns while dragging")
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            try await Task.sleep(nanoseconds: 700_000_000)
+            XCTAssertNil(curl())
+            XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "a short drag falls back")
+
+            XCTAssertTrue(swipe(-width * 0.5, 0, .began, []))
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            XCTAssertTrue(swipe(-30, 0, [], .began), "momentum does not scroll the new page")
+            try await Task.sleep(nanoseconds: 700_000_000)
+            XCTAssertNil(curl())
+            XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first)
+        }
+    }
+
+    /// The sheet must fold along the vertical spine from the right edge, in both directions.
+    func testCurlPeelsFromTheRightEdgeAndFollowsProgress() throws {
+        func solid(_ red: CGFloat, _ blue: CGFloat) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(red: red, green: 0, blue: blue, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+            return try XCTUnwrap(context.makeImage())
+        }
+        let red = try solid(1, 0), blue = try solid(0, 1)
+        func isRed(_ image: CGImage, _ x: Int, _ y: Int) throws -> Bool {
+            let color = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y))
+            return color.redComponent > 0.6 && color.blueComponent < 0.4
+        }
+        let forward = MacPageCurlFrames(outgoing: red, incoming: blue, forward: true)
+        let early = try XCTUnwrap(forward.image(at: 0.3))
+        for y in [20, 150, 280] {
+            XCTAssertTrue(try isRed(early, 10, y), "the spine side still shows the outgoing page")
+            XCTAssertFalse(try isRed(early, 395, y), "the right edge already shows the next page")
+        }
+        XCTAssertFalse(try isRed(try XCTUnwrap(forward.image(at: 1)), 200, 150))
+        let backward = MacPageCurlFrames(outgoing: red, incoming: blue, forward: false)
+        let late = try XCTUnwrap(backward.image(at: 0.7))
+        XCTAssertFalse(try isRed(late, 10, 150), "the previous page returns from the spine")
+        XCTAssertTrue(try isRed(late, 395, 150))
     }
 
     private func descendant(of view: NSView, identifier: String) -> NSView? {

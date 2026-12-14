@@ -319,6 +319,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get narrateParentheses => 'Narrar parênteses';
 
   @override
+  String get readerPunctuationNarrationTitle =>
+      'Narração da pontuação (este livro)';
+
+  @override
+  String get narrateDashes => 'Narrar travessões';
+
+  @override
+  String get narrateColons => 'Narrar dois-pontos';
+
+  @override
   String get narrateParenthesesDescription =>
       'Dizer “abre parênteses” e “fecha parênteses” no texto entre parênteses.';
 

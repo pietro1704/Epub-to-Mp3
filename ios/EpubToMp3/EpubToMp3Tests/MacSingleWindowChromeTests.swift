@@ -40,6 +40,47 @@ final class MacSingleWindowChromeTests: XCTestCase {
         }
     }
 
+    // MARK: - Reader actions live in the window toolbar
+
+    @MainActor
+    func testReaderActionsAreInTheWindowToolbarOnlyWhileTheReaderIsOpen() throws {
+        let fixture = try makeShippingWindow()
+        defer { fixture.cleanup() }
+        let (root, window) = fixture.setup
+        let toolbar = try XCTUnwrap(window.toolbar)
+        func actions() -> [String] { toolbar.items.compactMap { $0.view?.accessibilityIdentifier() } }
+
+        root.showReader(bookID: "missing-book")
+        window.layoutIfNeeded()
+
+        let tools = ReaderTool.allCases.filter { $0.isAvailable(hasFootnotes: false) }.map(\.accessibilityIdentifier)
+        XCTAssertEqual(actions(), ["reader.close"] + tools, "Same set and order as the iPhone")
+        XCTAssertEqual(toolbar.items.filter(\.isNavigational).compactMap { $0.view?.accessibilityIdentifier() },
+                       ["reader.close"], "Close leads the window")
+        let flexible = try XCTUnwrap(toolbar.items.firstIndex { $0.itemIdentifier == .flexibleSpace })
+        XCTAssertEqual(toolbar.items.count - flexible - 1, tools.count, "Tools sit at the trailing end")
+
+        root.showSettings(nil)
+
+        XCTAssertEqual(actions(), [])
+        XCTAssertEqual(toolbar.items.map(\.itemIdentifier), MacAppKitRootController.toolbarItemIdentifiers)
+    }
+
+    /// AppKit mirrors item insertions across toolbars that share an identifier.
+    @MainActor
+    func testOpeningTheReaderDoesNotChangeAnotherWindowsToolbar() throws {
+        let other = try makeShippingWindow()
+        defer { other.cleanup() }
+        let fixture = try makeShippingWindow()
+        defer { fixture.cleanup() }
+
+        fixture.setup.root.showReader(bookID: "missing-book")
+        fixture.setup.window.layoutIfNeeded()
+
+        XCTAssertEqual(other.setup.window.toolbar?.items.map(\.itemIdentifier),
+                       MacAppKitRootController.toolbarItemIdentifiers)
+    }
+
     // MARK: - Sidebar toggle placement
 
     @MainActor

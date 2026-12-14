@@ -55,7 +55,7 @@ final class MacReadingPreferencesViewController: NSViewController {
         alignmentPopup.addItems(withTitles: ReaderTextAlignment.allCases.map(\.displayName))
         alignmentPopup.target = self
         alignmentPopup.action = #selector(alignmentChanged(_:))
-        pageTurnPopup.addItems(withTitles: PageTurnStyle.macCases.map(\.displayName))
+        pageTurnPopup.addItems(withTitles: PageTurnStyle.allCases.map(\.displayName))
         pageTurnPopup.target = self
         pageTurnPopup.action = #selector(pageTurnChanged(_:))
         pageNumbersToggle.target = self
@@ -126,7 +126,7 @@ final class MacReadingPreferencesViewController: NSViewController {
         select(ReaderTheme.allCases.firstIndex(of: settings.readerTheme), in: themePopup)
         select(ReaderLayout.allCases.firstIndex(of: settings.readerLayout), in: layoutPopup)
         select(ReaderTextAlignment.allCases.firstIndex(of: settings.readerTextAlignment), in: alignmentPopup)
-        select(PageTurnStyle.macCases.firstIndex(of: settings.pageTurnStyle.onMac), in: pageTurnPopup)
+        select(PageTurnStyle.allCases.firstIndex(of: settings.pageTurnStyle), in: pageTurnPopup)
         pageNumbersToggle.state = settings.readerShowPageNumbers ? .on : .off
         showPaginatedRows()
     }
@@ -173,7 +173,7 @@ final class MacReadingPreferencesViewController: NSViewController {
     }
 
     @objc private func pageTurnChanged(_ sender: NSPopUpButton) {
-        settings.pageTurnStyle = PageTurnStyle.macCases[sender.indexOfSelectedItem]
+        settings.pageTurnStyle = PageTurnStyle.allCases[sender.indexOfSelectedItem]
     }
 
     @objc private func pageNumbersChanged(_ sender: NSButton) {

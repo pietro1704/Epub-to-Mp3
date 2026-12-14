@@ -239,7 +239,7 @@ final class MacSettingsLinuxLayoutTests: XCTestCase {
         _ = try find("settings.margin")
         try choose("settings.alignment", try XCTUnwrap(ReaderTextAlignment.allCases.firstIndex(of: .left)))
         XCTAssertEqual(settings.readerTextAlignment, .left)
-        try choose("settings.pageTurnStyle", 1)
+        try choose("settings.pageTurnStyle", try XCTUnwrap(PageTurnStyle.allCases.firstIndex(of: PageTurnStyle.none)))
         XCTAssertEqual(settings.pageTurnStyle, PageTurnStyle.none)
         let numbers = try XCTUnwrap(try find("settings.pageNumbers") as? NSButton)
         let shown = settings.readerShowPageNumbers

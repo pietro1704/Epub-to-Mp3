@@ -2,7 +2,9 @@ import Foundation
 
 /// The voice picker can present the active job's voice independently of Settings.
 struct ReaderVoicePicker {
-    let selection: TtsSelection
+    var selection: TtsSelection
+    /// Nothing playing and no voice of its own: the book follows its language's voice.
+    var followsLanguageDefault = false
     var resolvedTitle: String? = nil
     let onChange: @MainActor (TtsSelection) -> Void
     /// Present while the book has its own voice: goes back to the language's voice.
@@ -153,6 +155,11 @@ struct ReaderVoiceChange {
         guard let snapshot = player.snapshot,
               belongsToBook(player: player, snapshot: snapshot, book: book, ownedJobID: ownedJobID) else { return nil }
         return snapshot.activeVoiceDisplayName
+    }
+
+    static func isPlaying(player: AudioPlayer, book: BookEntity, ownedJobID: String?) -> Bool {
+        guard let snapshot = player.snapshot else { return false }
+        return belongsToBook(player: player, snapshot: snapshot, book: book, ownedJobID: ownedJobID)
     }
 
     static func selection(player: AudioPlayer, book: BookEntity, ownedJobID: String?,

@@ -1,4 +1,4 @@
-# EpubToMp3Tests classes of the macOS preference and installation XCTest (faber-integration.yml): one per line, sorted (LC_ALL=C).
+# EpubToMp3Tests classes of the macOS preference and installation XCTest (faber-integration.yml): one per line, sorted by convention (LC_ALL=C), no duplicates.
 AppIsolationTests
 AppKitMigrationTests
 AppStartupTimingTests
@@ -54,6 +54,7 @@ MacMouseInteractionTests
 MacNarrationPainterTests
 MacPiperVoiceComparisonTests
 MacPlayerBarAccessibilityTests
+MacPlayerBarRefreshRateTests
 MacPlayerClockLabelsTests
 MacReaderAccessibilityTests
 MacReaderActiveChapterTests

@@ -25,7 +25,9 @@ extension _PdfReaderNarration on _PdfReaderScreenState {
     final previous = _shown;
     _shown = highlight;
     widget.highlight?.value = highlight;
-    if (_controller.isReady &&
+    // The same range again repaints nothing: only a changed highlight invalidates the viewer.
+    if (highlight != previous &&
+        _controller.isReady &&
         (highlight?.page == _page - 1 || previous?.page == _page - 1)) {
       _controller.invalidate();
     }

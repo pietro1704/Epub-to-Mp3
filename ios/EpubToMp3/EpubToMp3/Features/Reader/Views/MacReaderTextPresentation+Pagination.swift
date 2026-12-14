@@ -9,7 +9,7 @@ extension MacReaderTextPresentation {
     /// The page on screen, or nil when the turn must be instant. A turn that interrupts a slide ends it first.
     func pageSlideSnapshot() -> NSImage? {
         pageSlide?.removeFromSuperview()
-        guard settings.readerLayout == .paginated, settings.pageTurnStyle.onMac == .slide,
+        guard settings.readerLayout == .paginated, settings.pageTurnStyle != .none,
               !reducesMotion() else { return nil }
         return visiblePageImage()
     }
@@ -28,6 +28,10 @@ extension MacReaderTextPresentation {
         guard let outgoing, let host = contentScrollView.superview else { return }
         contentScrollView.layoutSubtreeIfNeeded()
         guard let incoming = visiblePageImage() else { return }
+        if settings.pageTurnStyle == .flip {
+            curlPage(from: outgoing, to: incoming, forward: forward, in: host)
+            return
+        }
         let overlay = MacPageSlideView(frame: contentScrollView.frame)
         overlay.layer?.backgroundColor = settings.readerColors.background.cgColor
         let travel = forward ? overlay.bounds.width : -overlay.bounds.width
@@ -50,6 +54,95 @@ extension MacReaderTextPresentation {
         })
     }
 
+    private func curlPage(from outgoing: NSImage, to incoming: NSImage, forward: Bool, in host: NSView) {
+        guard let old = outgoing.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let new = incoming.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        curlOverlay(.init(outgoing: old, incoming: new, forward: forward), in: host).finish()
+    }
+
+    // MARK: - Trackpad swipe
+
+    /// The sheet follows two fingers moving sideways over a paginated page; releasing past a third of the
+    /// page turns it, otherwise it falls back.
+    func swipePage(deltaX: CGFloat, deltaY: CGFloat, phase: NSEvent.Phase, momentum: NSEvent.Phase) -> Bool {
+        // Momentum after a sideways release must not scroll the page that just turned.
+        if !momentum.isEmpty { return swallowsMomentum }
+        if phase.contains(.began) { swallowsMomentum = false }
+        if pageSwipe == nil {
+            guard phase.contains(.began) || phase.contains(.changed), abs(deltaX) > abs(deltaY) else { return false }
+            guard settings.pageTurnStyle == .flip, !reducesMotion(), let starts = pageStarts() else { return false }
+            pageSwipe = beginSwipe(forward: deltaX < 0, starts: starts)
+            swallowsMomentum = true
+        }
+        guard var swipe = pageSwipe else { return false }
+        swipe.travel += swipe.forward ? -deltaX : deltaX
+        let progress = max(0, swipe.travel) / max(1, contentScrollView.bounds.width)
+        swipe.overlay?.show(progress)
+        pageSwipe = swipe
+        if phase.contains(.ended) || phase.contains(.cancelled) {
+            pageSwipe = nil
+            endSwipe(swipe, turns: phase.contains(.ended) && progress > 0.3)
+        }
+        return true
+    }
+
+    private func beginSwipe(forward: Bool, starts: [CGFloat]) -> MacPageSwipe {
+        pageSlide?.removeFromSuperview()
+        let clip = contentScrollView.contentView.bounds
+        let target = forward ? starts.first { $0 > clip.minY + 0.5 } : starts.last { $0 < clip.minY - 0.5 }
+        guard let target, let host = contentScrollView.superview,
+              let outgoing = visiblePageImage()?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let incoming = pageImage(at: target) else {
+            return MacPageSwipe(forward: forward, target: nil, overlay: nil)
+        }
+        let overlay = curlOverlay(.init(outgoing: outgoing, incoming: incoming, forward: forward), in: host)
+        return MacPageSwipe(forward: forward, target: target, overlay: overlay)
+    }
+
+    /// The neighbouring page, drawn without moving the viewport, so reading state is untouched until release.
+    private func pageImage(at offset: CGFloat) -> CGImage? {
+        let clip = contentScrollView.contentView.bounds
+        let rect = NSRect(x: clip.minX, y: offset, width: clip.width, height: clip.height)
+        updatePageMask(at: offset)
+        defer { updatePageMask() }
+        guard let bitmap = textView.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
+        textView.cacheDisplay(in: rect, to: bitmap)
+        let image = NSImage(size: rect.size, flipped: false) { [background = settings.readerColors.background] bounds in
+            background.setFill()
+            bounds.fill()
+            return bitmap.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1,
+                               respectFlipped: true, hints: nil)
+        }
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    private func endSwipe(_ swipe: MacPageSwipe, turns: Bool) {
+        guard turns else {
+            swipe.overlay?.finish(toward: 0, duration: 0.25)
+            return
+        }
+        guard let target = swipe.target, let overlay = swipe.overlay else {
+            scrollPage(forward: swipe.forward)
+            return
+        }
+        let clip = contentScrollView.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: target))
+        contentScrollView.reflectScrolledClipView(clip)
+        updatePageMask()
+        overlay.finish(duration: 0.3)
+        persistReadingProgress()
+    }
+
+    private func curlOverlay(_ frames: MacPageCurlFrames, in host: NSView) -> MacPageCurlView {
+        let curl = MacPageCurlView(frame: contentScrollView.frame, frames: frames)
+        curl.setAccessibilityElement(true)
+        curl.setAccessibilityIdentifier("reader.pageCurl")
+        curl.setAccessibilityLabel(L10n.string("reader.pageTurning"))
+        host.addSubview(curl, positioned: .above, relativeTo: contentScrollView)
+        pageSlide = curl
+        return curl
+    }
+
     // MARK: - Pagination (viewport snap) + progress restoration
 
     /// The line-aligned page starts of paginated one-column text, nil for every other surface.
@@ -66,8 +159,9 @@ extension MacReaderTextPresentation {
     }
 
     /// Covers the lines at the bottom of a page that belong to the next one. A free scroll shows everything.
-    func updatePageMask() {
-        let bounds = contentScrollView.contentView.bounds
+    func updatePageMask(at offset: CGFloat? = nil) {
+        var bounds = contentScrollView.contentView.bounds
+        if let offset { bounds.origin.y = offset }
         guard let starts = pageStarts() else { pageMask.isHidden = true; return }
         let index = MacReaderTextLayout.pageIndex(of: bounds.origin.y, in: starts)
         guard abs(starts[index] - bounds.origin.y) <= 1, index + 1 < starts.count,

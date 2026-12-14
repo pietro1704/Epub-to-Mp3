@@ -35,7 +35,7 @@ class PrepushFastTest < Minitest::Test
 
   def test_ci_list_change_selects_coverage_and_order_guard
     out = plan('.github/macos-test-classes.txt')
-    assert_includes out, 'XCTest class coverage and list order'
+    assert_includes out, 'XCTest class coverage and duplicate guard'
     assert_includes out, 'CI runtime scope'
   end
 

@@ -52,6 +52,8 @@ jobs:
       flutter: ${{ steps.scope.outputs.flutter }}
       android: ${{ steps.scope.outputs.android }}
       apple: ${{ steps.scope.outputs.apple }}
+      ios_simulator: ${{ steps.scope.outputs.ios_simulator }}
+      macos_app: ${{ steps.scope.outputs.macos_app }}
       contracts: ${{ steps.scope.outputs.contracts }}
       rails: ${{ steps.scope.outputs.rails }}
       lockfile: ${{ steps.scope.outputs.lockfile }}
@@ -71,7 +73,7 @@ jobs:
         shell: ruby {0}
         run: |
           require 'open3'
-          scopes = %w[rust flutter android apple rails lockfile native_host].to_h { |name| [name, false] }
+          scopes = %w[rust flutter android apple ios_simulator macos_app rails lockfile native_host].to_h { |name| [name, false] }
           contracts = true
           evidence_scope = ENV.fetch('EVIDENCE_SCOPE', 'auto')
           evidence_scope = 'auto' if evidence_scope.empty?
@@ -85,6 +87,7 @@ jobs:
             else
               scopes[evidence_scope] = true
               scopes['native_host'] = true if evidence_scope == 'apple'
+              scopes['ios_simulator'] = scopes['macos_app'] = true if evidence_scope == 'apple'
             end
           else
             abort 'A scoped run requires a pull request base' unless %w[pull_request workflow_dispatch].include?(ENV.fetch('EVENT_NAME')) && ENV.fetch('BASE_SHA').match?(/\A[0-9a-f]{40}\z/)
@@ -110,7 +113,15 @@ jobs:
                 path.match?(/\Ascripts\/(?:native_[a-z_]+|test_native_[a-z_]+|mac_build_budget|test_mac_build_budget|test_device_workflow_entrypoint|mac_human_input_gate|test_mac_human_input_gate|ios_simulator_smoke)\.(?:rb|swift)\z/)
               gate_script = %w[scripts/fetch_onnxruntime_macos.rb scripts/prepare_onnxruntime_macos.rb scripts/capture_native_test_metadata.rb].include?(path)
               scopes['native_host'] ||= native_host
-              scopes['apple'] ||= orchestration || shared_build || shared_core || native_abi || native_host || gate_script || path.start_with?('ios/EpubToMp3/') || %w[.github/workflows/ios-simulator-tests.yml .github/ios-simulator-test-classes.txt .github/macos-test-classes.txt].include?(path)
+              apple_trigger = orchestration || shared_build || shared_core || native_abi || native_host || gate_script || path.start_with?('ios/EpubToMp3/') || %w[.github/workflows/ios-simulator-tests.yml .github/ios-simulator-test-classes.txt .github/macos-test-classes.txt].include?(path)
+              scopes['apple'] ||= apple_trigger
+              # A change only to macOS-only (Mac*.swift, the macOS class list) or iOS-only (IOS*.swift, the Simulator
+              # list and workflow) files skips the other platform's suite instead of queueing a macOS runner for it.
+              apple_source = %r{\Aios/EpubToMp3/(?:EpubToMp3|EpubToMp3Tests)/(?:.*/)?}
+              mac_only = path == '.github/macos-test-classes.txt' || path.match?(%r{#{apple_source}Mac[^/]*\.swift\z})
+              ios_only = %w[.github/ios-simulator-test-classes.txt .github/workflows/ios-simulator-tests.yml].include?(path) || path.match?(%r{#{apple_source}IOS[^/]*\.swift\z})
+              scopes['ios_simulator'] ||= apple_trigger && !mac_only
+              scopes['macos_app'] ||= apple_trigger && !ios_only
               scopes['lockfile'] ||= path == 'Cargo.lock' || path.end_with?('Cargo.toml') || path == '.github/workflows/rust-dependency-audit.yml'
             end
           end
@@ -572,7 +583,7 @@ jobs:
   apple-app:
     name: Apple app tests
     needs: [changes]
-    if: needs.changes.outputs.apple == 'true' && !(inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@'))
+    if: needs.changes.outputs.macos_app == 'true' && !(inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@'))
     uses: ./.github/workflows/faber-integration.yml
     with:
       macos_only: true
@@ -587,7 +598,7 @@ jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
     needs: [changes]
-    if: needs.changes.outputs.apple == 'true' && format('{0}', inputs.ios_simulator) != 'false'
+    if: needs.changes.outputs.ios_simulator == 'true' && format('{0}', inputs.ios_simulator) != 'false'
     uses: ./.github/workflows/ios-simulator-tests.yml
     with:
       tests: ${{ inputs.test_filter }}
@@ -642,7 +653,7 @@ jobs:
           abort 'Missing validation mode' unless %w[true false].include?(integrated) && %w[true false].include?(ios_simulator_enabled)
           %w[changes production-packaging-guard].each { |job| abort "Required job failed: #{job}" unless needs.fetch(job).fetch('result') == 'success' }
           scopes = needs.fetch('changes').fetch('outputs')
-          { 'rust' => 'rust', 'flutter' => 'flutter', 'android-jvm' => 'android', 'apple-app' => 'apple', 'ios-simulator' => 'apple', 'rails-web' => 'rails',
+          { 'rust' => 'rust', 'flutter' => 'flutter', 'android-jvm' => 'android', 'apple-app' => 'macos_app', 'ios-simulator' => 'ios_simulator', 'rails-web' => 'rails',
             'jni-contracts' => 'rust', 'rails-browser' => 'rails', 'rust-audit' => 'lockfile' }.each do |job, scope|
             selected = scopes.fetch(scope)
             abort "Missing scope evidence: #{scope}" unless %w[true false].include?(selected)

@@ -64,6 +64,8 @@ struct ReaderVoicePickerRequest {
             options.forceReprocess = true
             restart(target, options)
         }
+        picker.followsLanguageDefault = bookVoice == nil && context.requestedVoice == nil
+            && !ReaderVoiceChange.isPlaying(player: player, book: context.book, ownedJobID: context.jobID)
         guard bookVoice != nil else { return picker }
         picker.useDefault = {
             guard let current = currentContext(), current.book.id == bookID else { return }

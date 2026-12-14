@@ -319,6 +319,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get narrateParentheses => 'Narrate parentheses';
 
   @override
+  String get readerPunctuationNarrationTitle =>
+      'Punctuation narration (this book)';
+
+  @override
+  String get narrateDashes => 'Narrate dashes';
+
+  @override
+  String get narrateColons => 'Narrate colons';
+
+  @override
   String get narrateParenthesesDescription =>
       'Say “open paren” and “close paren” around text in parentheses.';
 

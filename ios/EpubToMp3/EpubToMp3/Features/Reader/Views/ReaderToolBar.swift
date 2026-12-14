@@ -104,12 +104,15 @@ final class MacReaderToolBar: NSObject {
     var hasFootnotes = false {
         didSet { if hasFootnotes != oldValue { refresh() } }
     }
+    /// The shown buttons changed (footnotes, window width).
+    var onChange: (() -> Void)?
     let more = NSButton()
     private var buttons: [ReaderTool: NSButton] = [:]
     private var capacity = ReaderTool.allCases.count
 
     /// Toolbar views in reading order.
     var views: [NSView] { ReaderTool.allCases.compactMap { buttons[$0] } + [more] }
+    var shownViews: [NSView] { views.filter { !$0.isHidden } }
 
     init(defaults: UserDefaults = .standard, perform: @escaping (ReaderTool, NSButton) -> Void) {
         preference = ReaderToolPreference(defaults: defaults)
@@ -150,6 +153,7 @@ final class MacReaderToolBar: NSObject {
         for (tool, button) in buttons { button.isHidden = !layout.inline.contains(tool) }
         more.isHidden = layout.overflow.isEmpty
         more.menu = makeMenu(layout.overflow)
+        onChange?()
     }
 
     @objc private func useTool(_ button: NSButton) {
