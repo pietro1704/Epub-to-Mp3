@@ -243,6 +243,23 @@ impl SpokenChapter {
         self.spans.iter().map(|span| span.spoken.end)
     }
 
+    /// Where the source range is read on the spoken axis: one range per run of source text it
+    /// overlaps (a note inserted in the middle splits it). Removed note bodies yield nothing.
+    pub fn spoken_ranges(&self, source: Range<usize>) -> Vec<Range<usize>> {
+        self.spans
+            .iter()
+            .filter(|span| span.kind == SpanKind::Source)
+            .filter_map(|span| {
+                let start = source.start.max(span.source.start);
+                let end = source.end.min(span.source.end);
+                (start < end).then(|| {
+                    let from = span.spoken.start + (start - span.source.start);
+                    from..from + (end - start)
+                })
+            })
+            .collect()
+    }
+
     /// Map a spoken range (one synthesized segment) back to the source text.
     pub fn binding(&self, spoken: Range<usize>) -> Option<Binding> {
         let span = self
@@ -367,6 +384,26 @@ mod tests {
             "the source paragraph ends map onto the spoken axis: {:?}",
             spoken.paragraph_ends
         );
+    }
+
+    #[test]
+    fn a_source_range_maps_onto_the_spoken_axis_around_the_inserted_note() {
+        let spoken = derive(
+            &[mark(13, "1", "Corpo da nota.", Some(24..38))],
+            FootnoteNarration::Inline,
+        );
+        // Source 8..13 ("antes") is before the note: same place. Source 14..20 resumes after it.
+        assert_eq!(spoken.spoken_ranges(8..13), vec![8..13]);
+        let note_end = "Texto antes 1 ".chars().count()
+            + "Início da nota de rodapé 1. Corpo da nota. Fim da nota de rodapé 1."
+                .chars()
+                .count();
+        assert_eq!(
+            spoken.spoken_ranges(14..20),
+            vec![note_end + 1..note_end + 7]
+        );
+        // The removed note body has no source narration.
+        assert!(spoken.spoken_ranges(24..38).is_empty());
     }
 
     #[test]

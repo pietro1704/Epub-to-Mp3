@@ -186,6 +186,11 @@ pub struct ExecutionOptions {
 
 pub struct ConversionWorker {
     language_overrides: Vec<crate::language::LanguageOverride>,
+    /// Per chapter being narrated, by source index: its markup languages on the axis the language
+    /// planner reads (spoken text plus the chapter offset of its first scalar), and whether the
+    /// request's language is only the monolingual default (so passages may still switch).
+    chapter_markup_languages:
+        Mutex<std::collections::HashMap<usize, (Vec<crate::language::LanguageSpan>, bool)>>,
     source_identity: Mutex<Option<String>>,
     /// The parsed source the next run reuses while its file is unchanged.
     book_source: Mutex<Option<Arc<crate::book_source::BookSource>>>,
@@ -230,6 +235,7 @@ impl ConversionWorker {
         let jobs = ConversionJobStore::new(&config.paths.jobs_dir)?;
         Ok(Self {
             language_overrides: Vec::new(),
+            chapter_markup_languages: Mutex::new(std::collections::HashMap::new()),
             source_identity: Mutex::new(None),
             book_source: Mutex::new(None),
             repairing: Default::default(),

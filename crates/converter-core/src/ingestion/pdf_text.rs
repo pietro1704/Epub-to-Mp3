@@ -270,6 +270,7 @@ impl PdfTextIngestion {
                 text: content,
                 paragraph_ends,
                 heading_ends: Vec::new(),
+                language_spans: Vec::new(),
                 level: *level,
                 footnotes: Vec::new(),
                 note_marks: Vec::new(),

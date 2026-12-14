@@ -342,3 +342,30 @@ fn diverging_conclusive_languages_stay_unconfirmed_even_with_one_inconclusive_sa
     assert_eq!(result.languages.len(), 2);
     assert!(result.confirmed.is_none());
 }
+
+#[test]
+fn markup_language_switches_a_phrase_too_short_to_detect_and_loses_to_a_manual_language() {
+    let text = "Ele disse good morning e saiu.";
+    let start = text.find("good").unwrap();
+    let markup = [LanguageSpan {
+        start,
+        end: start + "good morning".len(),
+        language: "en".into(),
+    }];
+    let found = passages_with_markup(text, &[], Some("pt"), &[], &markup, 0, 0, None);
+    let at = |needle: &str, list: &[LanguagePassage]| {
+        let byte = text.find(needle).unwrap();
+        list.iter()
+            .find(|p| p.bytes.contains(&byte))
+            .and_then(|p| p.language.clone())
+    };
+    assert_eq!(at("good", &found).as_deref(), Some("en"));
+    assert_eq!(at("Ele", &found).as_deref(), Some("pt"));
+    assert_eq!(at("saiu", &found).as_deref(), Some("pt"));
+    // Without markup the phrase stays in the book language.
+    let plain = passages(text, &[], Some("pt"), &[], 0, 0, None);
+    assert_eq!(at("good", &plain).as_deref(), Some("pt"));
+    // A manual language for the whole conversion outranks markup.
+    let manual = passages_with_markup(text, &[], Some("pt"), &[], &markup, 0, 0, Some("es"));
+    assert_eq!(at("good", &manual).as_deref(), Some("es"));
+}

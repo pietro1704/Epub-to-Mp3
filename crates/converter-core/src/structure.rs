@@ -136,6 +136,7 @@ mod tests {
                 text: "Readable".into(),
                 paragraph_ends: Vec::new(),
                 heading_ends: Vec::new(),
+                language_spans: Vec::new(),
                 level: 1,
                 footnotes: Vec::new(),
                 note_marks: Vec::new(),

@@ -151,6 +151,13 @@ fn append(previous: &mut Chapter, next: Chapter) {
         .heading_ends
         .extend(next.heading_ends.iter().map(|end| end + base));
     previous
+        .language_spans
+        .extend(next.language_spans.into_iter().map(|mut span| {
+            span.start += base;
+            span.end += base;
+            span
+        }));
+    previous
         .note_marks
         .extend(next.note_marks.into_iter().map(|mut mark| {
             mark.reference_end += base;
