@@ -236,7 +236,7 @@ final class MacFullPlayerParityTests: XCTestCase {
         let remaining = try XCTUnwrap(view("fullPlayer.remaining", in: controller.view) as? NSTextField)
 
         player.playbackClock.update(positionSeconds: 15, durationSeconds: 30)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await pollUntil { elapsed.stringValue == "0:10" }
 
         XCTAssertEqual(elapsed.stringValue, "0:10")
         XCTAssertEqual(remaining.stringValue, "−0:10")

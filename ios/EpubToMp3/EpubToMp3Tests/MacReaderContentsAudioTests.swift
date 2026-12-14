@@ -47,14 +47,17 @@ final class MacReaderContentsAudioTests: XCTestCase {
         }
         let contents = try XCTUnwrap(MacReaderToolControl.find(.contents, in: controller.view))
         XCTAssertTrue(contents.send())
-        try await Task.sleep(nanoseconds: 500_000_000)
-
-        let list = try XCTUnwrap(NSApp.windows.lazy.compactMap { candidate in
+        func contentsList() -> NSTableView? {
+            NSApp.windows.lazy.compactMap { candidate in
             candidate.contentView.flatMap { content in
                 self.descendants(content).compactMap { $0 as? NSTableView }
                     .first { $0.delegate is MacReaderContentsPresentation }
             }
-        }.first)
+        }.first
+        }
+        try await pollUntil { contentsList() != nil }
+
+        let list = try XCTUnwrap(contentsList())
         list.layoutSubtreeIfNeeded()
         for row in 0..<list.numberOfRows { _ = list.view(atColumn: 0, row: row, makeIfNecessary: true) }
         let popover = try XCTUnwrap(list.window?.contentView)

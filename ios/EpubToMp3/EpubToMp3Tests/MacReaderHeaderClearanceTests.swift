@@ -94,7 +94,7 @@ final class MacReaderHeaderClearanceTests: XCTestCase {
         XCTAssertEqual(first.location, 0, "the chapter opening must be readable")
 
         XCTAssertEqual(textView.onPageTap?(true), true)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await pollUntil { readableCharacters().location > first.location }
         let second = readableCharacters()
         XCTAssertGreaterThan(second.location, first.location, "the page turned")
         XCTAssertLessThanOrEqual(second.location, NSMaxRange(first), "a page turn must not skip any line")

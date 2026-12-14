@@ -42,7 +42,7 @@ final class MacMiniPlayerBookRemovalTests: XCTestCase {
         XCTAssertFalse(dismiss.isHiddenOrHasHiddenAncestor)
 
         library.remove(id: book.id)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await pollUntil { dismiss.isHiddenOrHasHiddenAncestor }
 
         XCTAssertTrue(dismiss.isHiddenOrHasHiddenAncestor, "The mini player must not keep a removed book")
     }

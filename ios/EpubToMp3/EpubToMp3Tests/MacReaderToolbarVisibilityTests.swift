@@ -133,6 +133,7 @@ final class MacReaderToolbarVisibilityTests: XCTestCase {
             descendants(controller.view).compactMap { $0 as? NSButton }
                 .filter { $0.toolTip == L10n.string("player.play") && !$0.isHiddenOrHasHiddenAncestor }
         }
+        try await pollUntil { !miniPlayerButtons().isEmpty }
         XCTAssertFalse(miniPlayerButtons().isEmpty, "the mini player starts visible")
         let viewport = scroll.convert(scroll.bounds, to: controller.view)
         for (index, hidden) in [true, false, true].enumerated() {

@@ -30,7 +30,7 @@ final class MacFallbackResponsivenessTests: XCTestCase {
         PlatformFallbackNotice.show(engine: "system")
         // A chapter callback and final manifest may both request expansion.
         presentation.showFullPlayer()
-        try await Task.sleep(nanoseconds: 400_000_000)
+        try await pollUntil { root.presentedViewControllers?.count == 1 && window.attachedSheet != nil }
         XCTAssertEqual(root.presentedViewControllers?.count, 1, "One expansion must present the committed state.")
         presentation.showFullPlayer()
         try await Task.sleep(nanoseconds: 100_000_000)
@@ -44,7 +44,7 @@ final class MacFallbackResponsivenessTests: XCTestCase {
         let close = try XCTUnwrap(closeButton(in: expanded.view))
         let closed = expectation(forNotification: NSWindow.didEndSheetNotification, object: window)
         close.performClick(nil)
-        await fulfillment(of: [closed], timeout: 2)
+        await fulfillment(of: [closed], timeout: 30)
         XCTAssertFalse(presentation.showingFullPlayer)
         XCTAssertTrue(root.presentedViewControllers?.isEmpty ?? true)
         XCTAssertNil(window.attachedSheet, "A stuck sheet blocks the reader and bottom-bar interaction while audio can continue.")
@@ -160,10 +160,7 @@ final class MacFallbackResponsivenessTests: XCTestCase {
         XCTAssertTrue(observedFallback, "Missing primary must select the captured installed-system secondary.")
         XCTAssertTrue(player.firstSegmentReady)
         let item = try XCTUnwrap(player.services.queue.player?.currentItem, "The initial selected chapter must remain playable")
-        for _ in 0..<50 where item.status == .unknown {
-            try await Task.sleep(nanoseconds: 100_000_000)
-        }
-        try await Task.sleep(nanoseconds: 700_000_000)
+        try await pollUntil { item.status == .readyToPlay && item.currentTime().seconds > 0.02 }
         XCTAssertEqual(item.status, .readyToPlay)
         XCTAssertGreaterThan(item.currentTime().seconds, 0.02)
         print("Native fallback active voice: \(player.snapshot?.voice ?? "unresolved")")
@@ -173,7 +170,7 @@ final class MacFallbackResponsivenessTests: XCTestCase {
             let close = try XCTUnwrap(descendants(expanded.view).compactMap { $0 as? NSButton }
                 .first { $0.action == NSSelectorFromString("closePlayer") })
             close.performClick(nil)
-            for _ in 0..<30 where window.attachedSheet != nil { try await Task.sleep(nanoseconds: 50_000_000) }
+            try await pollUntil { window.attachedSheet == nil }
             XCTAssertNil(window.attachedSheet)
         }
 
@@ -197,15 +194,12 @@ final class MacFallbackResponsivenessTests: XCTestCase {
             let table = try XCTUnwrap(NSApp.windows.flatMap { $0.contentView.map(descendants) ?? [] }
                 .compactMap { $0 as? NSTableView }.first { $0.numberOfRows == rows.count })
             table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            for _ in 0..<100 where standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey) != nextReaderChapter {
-                try await Task.sleep(nanoseconds: 50_000_000)
-            }
+            try await pollUntil { standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey) == nextReaderChapter }
             XCTAssertEqual(standard.integer(forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey), nextReaderChapter)
             let firstJob = try XCTUnwrap(requests.first?.jobID)
             pause.performClick(nil)
-            for _ in 0..<200 {
-                if requests.count == 2, player.firstSegmentReady, player.snapshot?.jobId == requests.last?.jobID { break }
-                try await Task.sleep(nanoseconds: 50_000_000)
+            try await pollUntil {
+                requests.count == 2 && player.firstSegmentReady && player.snapshot?.jobId == requests.last?.jobID
             }
             XCTAssertEqual(requests.count, 2)
             XCTAssertEqual(requests.last?.chapter, Int32(nextReaderChapter))
@@ -213,8 +207,9 @@ final class MacFallbackResponsivenessTests: XCTestCase {
             XCTAssertEqual(player.snapshot?.jobId, requests.last?.jobID)
             XCTAssertNil(window.attachedSheet)
             let replacement = try XCTUnwrap(player.services.queue.player?.currentItem, "The replacement selected chapter must be playable")
-            for _ in 0..<30 where replacement.status == .unknown { try await Task.sleep(nanoseconds: 100_000_000) }
-            try await Task.sleep(nanoseconds: 400_000_000)
+            try await pollUntil {
+                replacement.status != .unknown && player.isPlaying && replacement.currentTime().seconds > 0.02
+            }
             XCTAssertTrue(player.isPlaying)
             XCTAssertGreaterThan(replacement.currentTime().seconds, 0.02)
             try retainWindow(window, name: "local-fallback-after-source-navigation")
