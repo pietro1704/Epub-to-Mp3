@@ -47,7 +47,7 @@ function sessionFor(chapters, calls) {
   }
 }
 
-function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = async () => true, languageVoice } = {}) {
+function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = async () => true, languageVoice, passageVoices } = {}) {
   const calls = { next: 0, accepted: 0, providerFailed: 0, cancelled: 0, freed: 0, created: [], synthesized: [], positions: [] }
   const runtime = {
     validateSelection: async () => {},
@@ -63,7 +63,7 @@ function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = 
   const execution = new JobExecution({ runtime, repository, seal: async () => undefined })
   let saved = strict()
   let ids = 0
-  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, languageVoice, randomId: () => `job-${++ids}` })
+  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, languageVoice, passageVoices, randomId: () => `job-${++ids}` })
   return { client, runtime, calls, store, setSaved: (value) => { saved = value } }
 }
 const poll = (client, jobId) => client.poll(jobId, { intervalMs: 1 })
@@ -157,6 +157,19 @@ test("the voice for the book language comes from the language resolver, not from
   assert.equal((await client.fetch(jobId)).voice, english.model_id)
   await poll(client, jobId)
   assert.equal(calls.created[0].preferences.primary.model_id, english.model_id)
+})
+
+test("the voices of the book's other languages reach the job preferences", async () => {
+  const english = { engine: "piper", model_id: "en_US-ljspeech-high", voice: null }
+  const seen = []
+  const { client, calls } = fixture({ passageVoices: async (document, preferences) => {
+    seen.push(document.chapters.length)
+    return { ...preferences, language_voices: { en: english } }
+  } })
+  const { jobId } = await client.submit({ document: book(2) })
+  await poll(client, jobId)
+  assert.deepEqual(seen, [ 2 ])
+  assert.deepEqual(calls.created[0].preferences.language_voices, { en: english })
 })
 
 test("a failing primary with a model secondary continues and logs the secondary voice", async () => {

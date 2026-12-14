@@ -9,6 +9,7 @@
  * @property {TtsSelection} primary
  * @property {TtsSelection | null} secondary
  * @property {boolean} allow_online_fallback
+ * @property {Record<string, TtsSelection>} [language_voices] the narration plan's voice for each other language of the book
  * @property {{quotes?: boolean, parentheses?: boolean, dashes?: boolean, colons?: boolean}} [punctuation_narration]
  */
 

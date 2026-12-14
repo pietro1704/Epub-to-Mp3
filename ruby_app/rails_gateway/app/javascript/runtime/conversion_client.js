@@ -65,12 +65,13 @@ export class ConversionClient {
   /**
    * @param {{runtime: ConversionRuntime, repository: JobRepository, execution: JobExecution, loadPreferences: () => TtsPreferences, languageVoice?: (preferences: TtsPreferences, language?: string) => Promise<TtsPreferences>, chapterRangeRule?: () => Promise<((request: object) => any) | null>, randomId?: () => string}} dependencies
    */
-  constructor({ runtime, repository, execution, loadPreferences, languageVoice = async (preferences) => { const { languages: _languages, ...base } = preferences; return base }, chapterRangeRule = async () => null, randomId = () => crypto.randomUUID() }) {
+  constructor({ runtime, repository, execution, loadPreferences, passageVoices = async (_document, preferences) => preferences, languageVoice = async (preferences) => { const { languages: _languages, ...base } = preferences; return base }, chapterRangeRule = async () => null, randomId = () => crypto.randomUUID() }) {
     this.runtime = runtime
     this.repository = repository
     this.execution = execution
     this.loadPreferences = loadPreferences
     this.languageVoice = languageVoice
+    this.passageVoices = passageVoices
     this.chapterRangeRule = chapterRangeRule
     this.randomId = randomId
   }
@@ -83,6 +84,8 @@ export class ConversionClient {
     if (preferences.primary.engine === "system" || preferences.primary.engine === "edge" || preferences.secondary?.engine === "edge")
       throw new Error(EDGE_UNAVAILABLE_ERROR)
     await this.runtime.validateSelection(preferences.primary)
+    // Rust's narration plan: each other language of the book has its own voice.
+    if (request.document) preferences = await this.passageVoices(request.document, preferences)
     preferences = await this.runtime.capturePreferences(preferences)
     await this.repository.ensureRestored()
     if (!request.document) throw new Error("Select an EPUB in this browser session.")

@@ -169,6 +169,9 @@ export function createConversionRuntime({ loadBindings, loadCatalog, synthesis }
         ...structuredClone(preferences),
         primary: capture(preferences.primary),
         secondary: preferences.secondary ? capture(preferences.secondary) : null,
+        ...(preferences.language_voices
+          ? { language_voices: Object.fromEntries(Object.entries(preferences.language_voices).map(([ language, voice ]) => [ language, capture(voice) ])) }
+          : {}),
       }
     },
     validateSelection: async (selection) => {

@@ -72,6 +72,45 @@ pub fn tts_resolve_language_model_json_v1(request_json: &str) -> Result<String, 
     .map_err(|e| error(e.to_string()))
 }
 
+/// The narration plan of a book (pure; never downloads). Same contract as
+/// `converter_book_narration_plan_json_v1`, except that the browser has no book file: it sends
+/// the chapter texts as `chapter_texts` and the language analysis and profile are made here.
+#[wasm_bindgen]
+pub fn book_narration_plan_json_v1(request_json: &str) -> Result<String, JsValue> {
+    let error = |message: String| JsValue::from_str(&message);
+    let mut value: serde_json::Value =
+        serde_json::from_str(request_json).map_err(|e| error(e.to_string()))?;
+    let texts: Vec<String> = match value
+        .as_object_mut()
+        .and_then(|o| o.remove("chapter_texts"))
+    {
+        Some(texts) => serde_json::from_value(texts).map_err(|e| error(e.to_string()))?,
+        None => Vec::new(),
+    };
+    let mut request: converter_core::narration_plan::PlanRequest =
+        serde_json::from_value(value).map_err(|e| error(e.to_string()))?;
+    if request.schema_version != converter_core::narration_plan::SCHEMA_VERSION {
+        return Err(error(format!(
+            "unsupported narration plan request schema {}",
+            request.schema_version
+        )));
+    }
+    if !texts.is_empty() && request.analysis.is_none() {
+        let declared = request.declared.clone();
+        let texts = || texts.iter().map(String::as_str);
+        request.analysis = Some(
+            converter_core::language::analyze_book(texts(), declared.as_deref(), &|| false)
+                .map_err(|_| error("cancelled".into()))?,
+        );
+        request.profile = Some(
+            converter_core::language::profile::profile(texts(), declared.as_deref(), &|| false)
+                .map_err(|_| error("cancelled".into()))?,
+        );
+    }
+    serde_json::to_string(&converter_core::narration_plan::plan(&request))
+        .map_err(|e| error(e.to_string()))
+}
+
 /// Voices to download on first launch for the device languages (pure; never downloads). Same
 /// contract as `converter_tts_first_launch_models_json_v1`.
 #[wasm_bindgen]
@@ -345,6 +384,27 @@ mod tests {
             serde_json::from_str(&tts_first_launch_models_json_v1(&request).expect("plan"))
                 .expect("json");
         assert_eq!(value["models"][0]["model_id"], "pt_BR-faber-medium");
+    }
+
+    #[test]
+    fn plans_the_voice_of_an_english_chapter_of_a_portuguese_book() {
+        let pt = "A tarde caiu devagar sobre a casa do jardim e ninguém ousou romper o silêncio que se instalara entre as velhas paredes. ".repeat(30);
+        let en = "The afternoon fell slowly over the house in the garden and nobody dared to break the silence that had settled between the old walls. ".repeat(20);
+        let request = serde_json::json!({
+            "schema_version": 1,
+            "chapter_texts": [pt, en],
+            "declared": "pt-BR",
+            "installed_model_ids": ["pt_BR-faber-medium", "en_US-ljspeech-high"],
+            "platform": "Linux",
+        })
+        .to_string();
+        let value: serde_json::Value =
+            serde_json::from_str(&book_narration_plan_json_v1(&request).expect("plan"))
+                .expect("json");
+        assert_eq!(
+            value["language_voices"]["en"]["model_id"],
+            "en_US-ljspeech-high"
+        );
     }
 
     #[test]
