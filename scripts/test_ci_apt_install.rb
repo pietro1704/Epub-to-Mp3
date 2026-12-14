@@ -22,9 +22,17 @@ class CiAptInstallTest < Minitest::Test
     @bin = File.join(@dir, 'bin')
     FileUtils.mkdir_p(@bin)
     shim('sudo', 'echo "sudo $*" >> "$LOG"; case "$*" in *normalize_ubuntu*) exit 0;; esac; exec "$@"')
-    shim('apt-get', 'echo "apt-get $*" >> "$LOG"; case "$*" in *install*) n=$(cat "$COUNT" 2>/dev/null || echo 0); echo $((n+1)) > "$COUNT"; [ "$n" -lt "${FAIL_INSTALLS:-0}" ] && exit 100;; esac; exit 0')
+    shim('apt-get', 'echo "apt-get $*" >> "$LOG"; case "$*" in *update*) grep -qs packages.microsoft.com "$CI_APT_SOURCES_DIR"/*.list "$CI_APT_SOURCES_DIR"/*.sources && echo "update saw microsoft source" >> "$LOG";; esac; case "$*" in *install*) n=$(cat "$COUNT" 2>/dev/null || echo 0); echo $((n+1)) > "$COUNT"; [ "$n" -lt "${FAIL_INSTALLS:-0}" ] && exit 100;; esac; exit 0')
     shim('timeout', 'echo "timeout $1 $2" >> "$LOG"; while [[ "$1" == --* ]]; do shift; done; shift; n=$(cat "$TCOUNT" 2>/dev/null || echo 0); echo $((n+1)) > "$TCOUNT"; [ "$n" -lt "${TIMEOUT_FIRST:-0}" ] && exit 124; exec "$@"')
     shim('dpkg', 'for last; do :; done; case " $INSTALLED " in *" $last "*) exit 0;; esac; exit 1')
+  end
+
+  def sources_dir
+    File.join(@dir, 'sources.list.d').tap do |dir|
+      FileUtils.mkdir_p(dir)
+      File.write(File.join(dir, 'microsoft-prod.list'), "deb [arch=amd64] https://packages.microsoft.com/ubuntu/24.04/prod noble main\n")
+      File.write(File.join(dir, 'ubuntu.sources'), "Types: deb\nURIs: http://azure.archive.ubuntu.com/ubuntu\n")
+    end
   end
 
   def teardown = FileUtils.remove_entry(@dir)
@@ -37,7 +45,7 @@ class CiAptInstallTest < Minitest::Test
 
   def run_script(*args, **env)
     Open3.capture3({ 'PATH' => "#{@bin}:#{ENV.fetch('PATH')}", 'LOG' => @log, 'COUNT' => File.join(@dir, 'count'), 'TCOUNT' => File.join(@dir, 'tcount'),
-                     'CI_APT_RETRY_DELAY' => '0' }.merge(env.transform_keys(&:to_s)), 'bash', SCRIPT, *args)
+                     'CI_APT_RETRY_DELAY' => '0', 'CI_APT_SOURCES_DIR' => sources_dir }.merge(env.transform_keys(&:to_s)), 'bash', SCRIPT, *args)
   end
 
   def log = File.exist?(@log) ? File.read(@log) : ''
@@ -51,6 +59,15 @@ class CiAptInstallTest < Minitest::Test
     assert_includes log, 'APT::Update::Error-Mode=any'
     assert_includes log, 'normalize_ubuntu_package_mirror.rb'
     refute_match(/allow-unauthenticated|allow-insecure|trusted=yes/, log)
+  end
+
+  def test_a_preinstalled_microsoft_source_never_reaches_apt_update_but_ubuntu_sources_stay
+    out, err, status = run_script('cmake')
+    assert status.success?, "#{out}#{err}"
+    refute_includes log, 'update saw microsoft source'
+    assert_includes log, 'Error-Mode=any'
+    assert File.exist?(File.join(@dir, 'sources.list.d/ubuntu.sources'))
+    assert File.exist?(File.join(@dir, 'sources.list.d/microsoft-prod.list.disabled'))
   end
 
   def test_skips_apt_entirely_when_everything_is_installed

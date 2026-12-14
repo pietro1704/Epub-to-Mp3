@@ -52,6 +52,19 @@ fi
 ruby_bin="$(command -v /usr/bin/ruby || command -v ruby)"
 sudo "$ruby_bin" "$root/scripts/normalize_ubuntu_package_mirror.rb"
 
+# The runner image preinstalls third-party sources we never install from. When one stops being
+# signed (packages.microsoft.com answered 403 "no longer signed"), Error-Mode=any fails every
+# attempt, so those sources are moved aside. Ubuntu sources and signature checks are untouched.
+sources_dir="${CI_APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
+shopt -s nullglob
+for source in "$sources_dir"/*.list "$sources_dir"/*.sources; do
+  if grep -qs 'packages\.microsoft\.com' "$source"; then
+    echo "apt: disabling unused third-party source $source"
+    sudo mv "$source" "$source.disabled"
+  fi
+done
+shopt -u nullglob
+
 for (( n = 1; n <= attempts; n++ )); do
   echo "apt: attempt $n/$attempts (limit ${limit}s): ${missing[*]}"
   status=0

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { decideBatch, FORCE_AFTER_MS } from './post_merge_batch.mjs';
+import { decideBatch, FORCE_AFTER_MS, retryRead } from './post_merge_batch.mjs';
 
 const head = 'a'.repeat(40), older = 'b'.repeat(40);
 const now = Date.parse('2026-11-23T21:00:00Z');
@@ -50,4 +50,15 @@ test('the workflows wire the batch and no longer start validation per merge', ()
   const script = readFileSync(new URL('./post_merge_batch.mjs', import.meta.url), 'utf8');
   assert.match(script, /'workflow', 'run', 'post-merge-validation\.yml'.*'-f', 'scoped=true'/);
   assert.doesNotMatch(readFileSync(new URL('../.github/workflows/auto-merge-dependabot.yml', import.meta.url), 'utf8'), /gh workflow run post-merge-validation/);
+});
+
+test('a transient metadata failure is retried a bounded number of times', () => {
+  const sleeps = [];
+  let calls = 0;
+  const flaky = () => { if (++calls < 3) throw new Error('GitHub metadata unavailable'); return 'ok'; };
+  assert.equal(retryRead(flaky, { attempts: 3, delayMs: 10, sleep: ms => sleeps.push(ms) }), 'ok');
+  assert.deepEqual(sleeps, [10, 20]);
+  calls = 0;
+  assert.throws(() => retryRead(() => { calls++; throw new Error('GitHub metadata unavailable'); }, { attempts: 3, delayMs: 1, sleep: () => {} }), /metadata unavailable/);
+  assert.equal(calls, 3);
 });
