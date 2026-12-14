@@ -177,6 +177,13 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   /// A new narration model applies immediately while listening: a fresh job
   /// starts at the reader's current position and captures the saved model.
   /// Idle readers only persist the choice; the next listen uses it.
+  /// A narration setting changed in Settings while this book is being listened to: the audio
+  /// still to come is made again with it, from where the listener is.
+  Future<void> _narrationSettingsChanged() => _narrationModelChanged(
+    ref.read(settingsProvider).ttsPreferences.primary,
+    null,
+  );
+
   Future<void> _narrationModelChanged(
     TtsSelection selection,
     ReaderListeningPosition? sentence,

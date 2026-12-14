@@ -132,6 +132,15 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
       final loaded = _initialLoad = _load();
       if (coldOpen) unawaited(loaded.then((_) => _autoResumeOnOpen()));
     }
+    // Settings changed while listening: the audio still to come follows them.
+    ref.listenManual<TtsPreferences>(
+      settingsProvider.select((settings) => settings.ttsPreferences),
+      (before, after) {
+        if (mounted && before != null && narrationSettingsChanged(before, after)) {
+          unawaited(_narrationSettingsChanged());
+        }
+      },
+    );
     // Library "Download whole book" on a converted book: keep every chapter offline from here.
     ref.listenManual<String?>(wholeBookDownloadRequestProvider, (_, bookId) {
       if (bookId != widget.bookId) return;
