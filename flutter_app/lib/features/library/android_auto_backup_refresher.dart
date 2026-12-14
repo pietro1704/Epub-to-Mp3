@@ -12,13 +12,37 @@ class AndroidAutoBackupRefresher with WidgetsBindingObserver {
   AndroidAutoBackupRefresher({
     required this._backup,
     required this._directory,
+    this._booksDirectory,
   }) {
     WidgetsBinding.instance.addObserver(this);
   }
 
   final DesktopLibraryBackup _backup;
   final Future<Directory> Function() _directory;
+  final Future<Directory> Function()? _booksDirectory;
   Future<void> _last = Future.value();
+
+  /// After Android Auto Backup returns the archive to a fresh install, brings the
+  /// library back from it. Runs ahead of every write so an empty library never
+  /// replaces the restored archive; a library that already has books is left alone.
+  Future<void> restoreIfLibraryEmpty() {
+    final books = _booksDirectory;
+    if (books == null) return _last;
+    return _last = _last.then((_) async {
+      try {
+        if (!(_backup.libraryIsEmpty)) return;
+        final archive = File(
+          '${(await _directory()).path}/${DesktopLibraryBackup.fileName}',
+        );
+        if (!archive.existsSync()) return;
+        final target = await books();
+        await target.create(recursive: true);
+        await _backup.restoreFrom(archive, target);
+      } on Object catch (error) {
+        debugPrint('Android Auto Backup archive not restored: $error');
+      }
+    });
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

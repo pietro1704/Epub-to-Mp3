@@ -20,6 +20,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     };
   }
 
+  /// No restore plan: the rule is converter-core's, tested in Rust.
+  @override
+  Map<String, dynamic>? libraryRestorePlan(Map<String, dynamic> request) => null;
+
   @override
   List<Map<String, dynamic>>? speechAlignment(Uint8List tag) => null;
 

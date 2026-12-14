@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -26,7 +27,12 @@ final androidAutoBackupProvider = Provider<AndroidAutoBackupRefresher>((ref) {
       final support = await getApplicationSupportDirectory();
       return Directory('${support.path}/auto-backup');
     },
+    booksDirectory: () async {
+      final support = await getApplicationSupportDirectory();
+      return Directory('${support.path}/restored-books');
+    },
   );
+  unawaited(refresher.restoreIfLibraryEmpty());
   ref.onDispose(refresher.dispose);
   return refresher;
 });
@@ -78,6 +84,47 @@ class _DesktopBackupSettingsState extends ConsumerState<DesktopBackupSettings> {
     if (mounted) _showMessage(AppLocalizations.of(context)!.desktopBackupSaved);
   }
 
+  Future<void> _restore() async {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: AppLocalizations.of(context)!.restoreFromBackup,
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    if (picked == null || !mounted) return;
+    final support = await getApplicationSupportDirectory();
+    var path = picked.path;
+    if (path == null) {
+      // A content URI (Android) has no file path: copy the archive first.
+      final copy = File('${support.path}/restore-incoming.zip');
+      final sink = copy.openWrite();
+      await sink.addStream(picked.readAsByteStream());
+      await sink.close();
+      path = copy.path;
+    }
+    final books = await Directory('${support.path}/restored-books')
+        .create(recursive: true);
+    final result = await ref
+        .read(desktopLibraryBackupProvider)
+        .restoreFrom(File(path), books);
+    if (!mounted) return;
+    _showMessage(
+      AppLocalizations.of(context)!.desktopRestoreDone(result.restored),
+    );
+  }
+
+  Future<void> _runRestore() async {
+    if (_busy) return;
+    final t = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    try {
+      await _restore();
+    } on Object {
+      if (mounted) _showMessage(t.desktopRestoreFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -106,6 +153,11 @@ class _DesktopBackupSettingsState extends ConsumerState<DesktopBackupSettings> {
                   )
                 : null,
             onTap: _busy ? null : () => _run(_backUpNow),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_backup_restore),
+            title: Text(t.restoreFromBackup),
+            onTap: _busy ? null : _runRestore,
           ),
         ],
       ),

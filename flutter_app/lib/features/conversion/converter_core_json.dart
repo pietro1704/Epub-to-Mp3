@@ -254,6 +254,12 @@ class ConverterCoreJson {
               'converter_library_book_backup_exclusion_json_v1',
             )
           : null,
+      _libraryRestorePlan =
+          library.providesSymbol('converter_library_restore_plan_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_library_restore_plan_json_v1',
+            )
+          : null,
       _chapterDurationEstimates =
           library.providesSymbol('converter_chapter_duration_estimates_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
@@ -343,6 +349,7 @@ class ConverterCoreJson {
   final _JsonNative _speedWrite;
   final _JsonNative _recentOrder;
   final _JsonNative? _bookBackupExclusion;
+  final _JsonNative? _libraryRestorePlan;
   final _JsonNative? _chapterDurationEstimates;
   final _JsonNative? _chapterRange;
   final _ReadingProgressDart? _readingProgress;
@@ -462,6 +469,13 @@ class ConverterCoreJson {
   Map<String, dynamic>? libraryBookBackupExclusion(Map<String, dynamic> request) {
     final call = _bookBackupExclusion;
     return call == null ? null : _callJson(call, request, 'book backup exclusion');
+  }
+
+  /// What a backup restore brings back: `{books, skipped, positions, settings}` for
+  /// `{manifest, existingBookIds, existingSettingKeys}`, or null with an older library.
+  Map<String, dynamic>? libraryRestorePlan(Map<String, dynamic> request) {
+    final call = _libraryRestorePlan;
+    return call == null ? null : _callJson(call, request, 'library restore plan');
   }
 
   /// The response of `converter_chapter_duration_estimates_json_v1` for
