@@ -284,7 +284,9 @@ final class MacReaderPageNumbersTests: XCTestCase {
                 let first = try XCTUnwrap(indicator()).stringValue
                 XCTAssertEqual(textView.onPageTap?(true), true)
                 XCTAssertEqual(outgoing() != nil, slides, "style \(style.rawValue), reduced \(reduced)")
-                try await self.waitUntilGone("the transition must not stay over the text") { outgoing() }
+                // Flip and no-animation turns have no slide overlay: wait for the page to advance too.
+                try await self.waitUntil { outgoing() == nil && indicator()?.stringValue != first }
+                XCTAssertNil(outgoing(), "the transition must not stay over the text")
                 XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first, "the page must advance")
             }
         }
@@ -295,9 +297,14 @@ final class MacReaderPageNumbersTests: XCTestCase {
     @MainActor
     private func waitUntilGone(_ what: String, timeout: TimeInterval = 5,
                                _ find: () -> NSView?) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while find() != nil, Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        try await waitUntil(timeout: timeout) { find() == nil }
         XCTAssertNil(find(), what)
+    }
+
+    @MainActor
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
     }
 
     func testFlipTurnsThePageWithACurl() async throws {
