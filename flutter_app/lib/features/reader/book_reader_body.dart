@@ -110,9 +110,13 @@ class _BookReaderBody extends ConsumerWidget {
           DesktopEmbeddedConverter() => converter.repairPdfWordBoxes,
           _ => null,
         },
-        // The contents come from the cached parse, else from a parse of the file (converter-core
-        // outline), cached for the first listen too.
-        loadContents: () => loadPdfContents(
+        // Opening a PDF does not parse it (the OCR pass is costly): the list shows from the cached
+        // parse, else the Contents action parses the file (converter-core outline) and caches it.
+        loadContents: () async {
+          final book = await ref.read(localFulltextCacheProvider).read(bookId);
+          return book == null ? const [] : pdfContentsRows(book);
+        },
+        parseContents: () => loadPdfContents(
           readCached: () => ref.read(localFulltextCacheProvider).read(bookId),
           parseAndCache: () async {
             final cache = ref.read(localFulltextCacheProvider);

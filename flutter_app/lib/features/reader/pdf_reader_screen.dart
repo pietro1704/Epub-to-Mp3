@@ -82,6 +82,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.loadDocument,
     this.repairOcrWordBoxes,
     this.loadContents,
+    this.parseContents,
     this.loadNarration,
     this.onListenFrom,
     this.onListeningPosition,
@@ -121,6 +122,10 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// The automatic contents list; the Contents action shows only when it has rows.
   final PdfContentsLoader? loadContents;
+
+  /// Parses the book for its contents when the user opens the list and none is cached yet; a PDF
+  /// is not parsed on open (the OCR pass is costly).
+  final PdfContentsLoader? parseContents;
 
   /// The page-to-narration map; Listen shows only once the book has been parsed for listening.
   final PdfNarrationLoader? loadNarration;

@@ -110,6 +110,15 @@ extension _PdfReaderSearch on _PdfReaderScreenState {
   }
 
   Future<void> _showContents() async {
+    if (_contents.isEmpty && widget.parseContents != null) {
+      try {
+        final rows = await widget.parseContents!();
+        if (!mounted) return;
+        if (rows.isNotEmpty) _update(() => _contents = rows);
+      } catch (_) {
+        // A failing parse leaves the pages as the contents.
+      }
+    }
     // Without an outline or sections the contents are the pages, as on the iPhone.
     final rows = _contents.isNotEmpty
         ? _contents
