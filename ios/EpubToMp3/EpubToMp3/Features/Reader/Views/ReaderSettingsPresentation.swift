@@ -96,8 +96,8 @@ final class ReaderSettingsPresentation {
     private func appearance() -> Appearance {
         Appearance(text: ReaderTextSettings(settings: settings), margin: settings.readerMargin,
                    layout: settings.readerLayout, showsNumbers: settings.readerShowPageNumbers,
-                   columns: settings.readerColumns, pageTurn: settings.pageTurnStyle,
-                   theme: settings.readerTheme)
+                   columns: settings.readerColumns, theme: settings.readerTheme,
+                   pageTurn: settings.pageTurnStyle)
     }
 
     func scheduleReaderSettingsUpdate() {
