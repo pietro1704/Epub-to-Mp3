@@ -104,7 +104,7 @@ class _BookReaderBody extends ConsumerWidget {
         title: bookTitle,
         filePath: shown.path,
         prefs: ref.watch(sharedPrefsProvider),
-        layout: ref.watch(readerSettingsProvider(bookId)).readerLayout,
+        layout: ref.watch(appliedReaderSettingsProvider(bookId)).readerLayout,
         repairOcrWordBoxes: switch (converter) {
           AndroidEmbeddedConverter() => converter.repairPdfWordBoxes,
           DesktopEmbeddedConverter() => converter.repairPdfWordBoxes,

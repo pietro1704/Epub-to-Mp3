@@ -33,7 +33,7 @@ class RootScreen extends ConsumerWidget {
     final reader = destination == AppDestination.reader && book != null;
     final chromeVisible = !reader || ref.watch(readerChromeVisibleProvider);
     final readerSettings = reader
-        ? ref.watch(readerSettingsProvider(book))
+        ? ref.watch(appliedReaderSettingsProvider(book))
         : null;
     final readerBackground = readerSettings == null
         ? null
