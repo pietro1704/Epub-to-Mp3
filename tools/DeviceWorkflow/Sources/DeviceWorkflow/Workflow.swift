@@ -236,7 +236,7 @@ public final class Workflow {
         let products = derivedData.appendingPathComponent("Build/Products")
         let app = products.appendingPathComponent("Debug-iphoneos/EpubToMp3.app")
         let scheme = benchmark ? "EpubToMp3-IntegrationTests" : "EpubToMp3"
-        let destination = ["-destination", "platform=iOS,id=\(udid)", "-parallel-testing-enabled", "NO"]
+        let destination = ["-destination", "platform=iOS,arch=arm64,id=\(udid)", "-parallel-testing-enabled", "NO"]
         let common = ["xcodebuild", "-quiet", "-jobs", "1", "-project", project.appendingPathComponent("EpubToMp3.xcodeproj").path,
                       "-scheme", scheme, "-derivedDataPath", derivedData.path] + destination
         let selected = options.action == .test ? options.testFilters : (environment["IOS_TESTS"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -304,6 +304,7 @@ public final class Workflow {
             report["nextAction"] = "Observe the workflow owner; do not restart between child phases."
             let attemptCommand = testCommand + ["-resultBundlePath", resultBundle.path, "-test-timeouts-enabled", "YES",
                 "-default-test-execution-time-allowance", String(options.timeout), "-maximum-test-execution-time-allowance", String(options.timeout)]
+                + ["-destination-timeout", String(Int(unlockWaitSeconds))]
             let neverRan: Bool
             do {
                 // A UI test only drives the phone, so other native jobs may run while it waits or runs.

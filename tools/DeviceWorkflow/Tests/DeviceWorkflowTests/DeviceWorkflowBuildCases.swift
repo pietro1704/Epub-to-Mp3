@@ -26,10 +26,12 @@ extension DeviceWorkflowTests {
         var naps: [TimeInterval] = []
         var notices: [String] = []
         var launchTimeout: TimeInterval = 0
+        var launch: [String] = []
         var leaseFreeDuringTest = false
         let work = try workflow(["test"], runner: { command, observe in
             if command.phase == "testWall" {
                 launchTimeout = command.timeout
+                launch = command.arguments
                 leaseFreeDuringTest = (try? FileLease(heavy)) != nil
             }
             return try base(command, observe)
@@ -37,6 +39,9 @@ extension DeviceWorkflowTests {
            notice: { notices.append($0) })
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
         XCTAssertEqual(naps, [])
+        // Without it xcodebuild gives up on an unavailable destination long before the owner unlocks.
+        XCTAssertEqual(launch.firstIndex(of: "-destination-timeout").map { launch[$0 + 1] }, "5000")
+        XCTAssertTrue(launch.contains("platform=iOS,arch=arm64,id=hardware-udid"), "\(launch)")
         XCTAssertGreaterThan(launchTimeout, 5000, "The timeout must cover the wait for the unlock")
         XCTAssertTrue(leaseFreeDuringTest, "A phone that stays locked must not freeze other native jobs")
         XCTAssertEqual(notices.count, 1)

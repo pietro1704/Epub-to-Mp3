@@ -59,7 +59,8 @@ the phone locked again between the poll and the launch. Both waits are bounded b
 (default 30 min each):
 
 - **Locked** (`WAITING_FOR_UNLOCK`, printed once): the build runs anyway, then `xcodebuild test-without-building` is
-  started and runs the tests the moment the phone unlocks. Its timeout includes the unlock wait. During a `test` run the
+  started and runs the tests the moment the phone unlocks. It gets `-destination-timeout`, without which it gives up on an unavailable phone
+  (exit 70, "Timed out waiting for all destinations"). Its timeout includes the unlock wait. During a `test` run the
   heavy native lease is released meanwhile and taken back to collect the evidence.
 - **App cannot come to the front** (`WAITING_FOR_FOREGROUND`): `devicectl` is not used to ask which app is in front, because
   we know of no query for it. Instead, when every error of a test launch is "Failed to get launch progress … could not be
