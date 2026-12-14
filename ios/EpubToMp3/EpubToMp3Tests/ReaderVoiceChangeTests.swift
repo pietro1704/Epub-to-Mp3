@@ -410,6 +410,33 @@ final class ReaderVoiceChangeTests: XCTestCase {
 
     /// A listening job of `engine` playing chapter 19 of `book` with the player's clock at `seconds` of `duration`.
     /// Audio position carries a sentence id only when `sentenceID` is given: engines without timing publish none.
+    /// PUNCTUATION-CHANGE-REUSES-OLD-AUDIO: audio synthesized again after a change is loaded but was never
+    /// played; the next change must replace it too instead of leaving it to be replayed.
+    func testLoadedAudioThatWasNeverPlayedCanBeChanged() throws {
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp3")
+        try Data(count: 1_024).write(to: audio)
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let player = AudioPlayer()
+        defer { player.stop() }
+        let book = BookEntity(id: "never-played-\(UUID().uuidString)", title: "Book", bookmark: Data([1]),
+            displayFilename: "book.epub", addedAt: Date())
+        let chapter = JobSnapshot.Chapter(index: 0, name: "One", status: "completed",
+            downloadUrl: audio.absoluteString, chars: nil, charsProcessed: nil, progressRatio: 1,
+            durationSeconds: nil, startedAt: nil, completedAt: nil)
+        player.play(snapshot: JobSnapshot(jobId: "fresh", state: "finished", bookTitle: book.title,
+            bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "piper",
+            voice: TtsSelection.defaultPiperModelID, language: "pt-BR", progressPercent: 100,
+            chaptersTotal: 1, chaptersCompleted: 1, chapterProgress: [chapter], outputs: nil,
+            logUrl: nil, error: nil, lastActivityAt: nil, chapterIndexBase: 0), restoreAutoplay: false)
+        XCTAssertTrue(player.hasLoadedAudioQueue)
+        XCTAssertFalse(player.hasPausedPlaybackToResume)
+
+        let change = ReaderVoiceChange.capture(player: player, book: book, starting: nil, ownedJobID: "fresh")
+
+        XCTAssertEqual(change?.chapter, 0)
+        XCTAssertEqual(change?.autoplay, false)
+    }
+
     private func playingFixture(engine: String, voice: String, seconds: Double, duration: Double,
                                 sentenceID: (String) -> String?) throws -> SwitchFixture {
         let suite = "voice-switch-resume-\(UUID().uuidString)"
