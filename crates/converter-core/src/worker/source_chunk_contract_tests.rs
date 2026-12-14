@@ -161,6 +161,48 @@ fn typed_worker_narrates_punctuation_after_seeking_inside_quotes() {
 }
 
 #[test]
+fn typed_worker_narrates_dashes_and_colons_when_the_book_turns_them_on() {
+    let root = tempfile::tempdir().unwrap();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let worker = chunk_worker(root.path(), calls.clone());
+    let text = "Ela disse: sim — não.";
+    *worker.render_progress.lock().unwrap() =
+        render_progress::RenderProgress::new([(0, text.chars().count())]);
+    let mut preferences = chunk_preferences();
+    let synthesize = |preferences: &TtsPreferences| {
+        worker
+            .synthesize_preferences_at_generation(
+                &preference_test_request(),
+                preferences,
+                text,
+                &root.path().join("dash.mp3"),
+                0,
+                Some("pt-BR"),
+                &std::sync::atomic::AtomicBool::new(false),
+                &Mutex::new(Vec::new()),
+                1,
+                None,
+                &[],
+                &[],
+                None,
+                None,
+            )
+            .unwrap();
+    };
+    synthesize(&preferences);
+    preferences.punctuation_narration.dashes = true;
+    preferences.punctuation_narration.colons = true;
+    synthesize(&preferences);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [
+            "Ela disse: sim — não.",
+            "Ela disse dois-pontos sim travessão não.",
+        ],
+    );
+}
+
+#[test]
 fn typed_worker_consumes_boundary_whitespace_and_uses_paragraph_metadata() {
     let root = tempfile::tempdir().unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
