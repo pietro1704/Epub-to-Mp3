@@ -528,5 +528,6 @@
   "discoveryMore": "More results",
   "discoverySearching": "Searching book catalogs…",
   "discoverySearchFailed": "Search unavailable. Try again.",
+  "discoverySearchTimedOut": "The catalog is slow to answer. Try again in a moment.",
   "discoveryGutenbergUnavailable": "Project Gutenberg search is unavailable. Showing verified editions that match your search."
 }

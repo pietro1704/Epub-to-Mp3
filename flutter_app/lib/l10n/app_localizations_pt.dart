@@ -1577,6 +1577,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverySearchFailed => 'Busca indisponível. Tente novamente.';
 
   @override
+  String get discoverySearchTimedOut =>
+      'O catálogo está demorando para responder. Tente novamente em instantes.';
+
+  @override
   String get discoveryGutenbergUnavailable =>
       'A busca do Project Gutenberg está indisponível. Veja as edições verificadas que correspondem à sua busca.';
 }

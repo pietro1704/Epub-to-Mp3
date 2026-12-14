@@ -9,6 +9,20 @@ import 'public_book_download.dart';
 /// The language filter of the 16e discovery screen.
 enum PublicBookLanguage { all, pt, en }
 
+/// A non-200 answer from the catalog; [status] 5xx is retried once.
+class PublicBookSearchHttpError extends HttpException {
+  const PublicBookSearchHttpError(this.status)
+    : super('Public book search returned $status');
+  final int status;
+}
+
+/// The catalog did not answer within the time limit.
+class PublicBookSearchTimeout implements Exception {
+  const PublicBookSearchTimeout();
+  @override
+  String toString() => 'Public book search timed out';
+}
+
 class PublicBookPage {
   const PublicBookPage({
     required this.books,
@@ -27,8 +41,20 @@ class PublicBookPage {
 /// (`PublicDomainCatalog.swift`): public-domain editions only, with the verified
 /// editions as the fallback when the first page cannot be fetched.
 class PublicBookSearch {
-  PublicBookSearch({Future<String> Function(Uri uri)? fetch})
-    : _fetch = fetch ?? _get;
+  PublicBookSearch({
+    Future<String> Function(Uri uri)? fetch,
+    Duration timeout = _timeout,
+    Map<String, ({DateTime at, PublicBookPage page})>? cache,
+  }) : _fetch = fetch ?? _get,
+       _limit = timeout,
+       _cache = cache ?? (fetch == null ? _shared : {});
+
+  /// Recent queries, shared by every search the app opens (live catalog only).
+  static final _shared = <String, ({DateTime at, PublicBookPage page})>{};
+  static const _cacheTtl = Duration(minutes: 15);
+  static const _cacheSize = 30;
+  final Duration _limit;
+  final Map<String, ({DateTime at, PublicBookPage page})> _cache;
 
   static const _host = 'gutendex.com';
   static const _maxBytes = 4 * 1024 * 1024;
@@ -110,12 +136,22 @@ class PublicBookSearch {
               if (book.source != 'Project Gutenberg') book,
           ]
         : const <PublicBook>[];
+    final key = '${query.trim().toLowerCase()}|${language.name}|$page';
+    final hit = _cache[key];
+    if (hit != null && DateTime.now().difference(hit.at) < _cacheTtl) {
+      return hit.page;
+    }
     try {
-      final live = decode(await _fetch(searchUri(query, language, page)));
-      return PublicBookPage(
+      final live = decode(
+        await _fetchWithRetry(searchUri(query, language, page)),
+      );
+      final result = PublicBookPage(
         books: [...local, ...live.books],
         hasMore: live.hasMore,
       );
+      if (_cache.length >= _cacheSize) _cache.remove(_cache.keys.first);
+      _cache[key] = (at: DateTime.now(), page: result);
+      return result;
     } on Exception {
       if (page != 1 || verified().isEmpty) rethrow;
       return PublicBookPage(
@@ -126,6 +162,20 @@ class PublicBookSearch {
     }
   }
 
+  /// One try plus one retry on a 5xx, each bounded by the time limit.
+  Future<String> _fetchWithRetry(Uri uri) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _fetch(uri).timeout(
+          _limit,
+          onTimeout: () => throw const PublicBookSearchTimeout(),
+        );
+      } on PublicBookSearchHttpError catch (e) {
+        if (attempt > 0 || e.status < 500) rethrow;
+      }
+    }
+  }
+
   static Future<String> _get(Uri uri) async {
     final client = HttpClient()..connectionTimeout = _timeout;
     try {
@@ -133,9 +183,7 @@ class PublicBookSearch {
       request.followRedirects = false;
       final response = await request.close().timeout(_timeout);
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException(
-          'Public book search returned ${response.statusCode}',
-        );
+        throw PublicBookSearchHttpError(response.statusCode);
       }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(_timeout)) {

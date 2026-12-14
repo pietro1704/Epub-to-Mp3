@@ -1573,6 +1573,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discoverySearchFailed => 'Search unavailable. Try again.';
 
   @override
+  String get discoverySearchTimedOut =>
+      'The catalog is slow to answer. Try again in a moment.';
+
+  @override
   String get discoveryGutenbergUnavailable =>
       'Project Gutenberg search is unavailable. Showing verified editions that match your search.';
 }

@@ -45,6 +45,7 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
   bool _hasMore = false;
   bool _searching = false;
   bool _gutenbergUnavailable = false;
+  bool _searchTimedOut = false;
   bool _searchFailed = false;
   int _searchRun = 0;
   int _page = 1;
@@ -96,6 +97,7 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
     setState(() {
       _searching = true;
       _searchFailed = false;
+      _searchTimedOut = false;
       if (reset) _live = const [];
     });
     try {
@@ -107,8 +109,13 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
         _page = page;
         _gutenbergUnavailable = result.gutenbergUnavailable;
       });
-    } on Exception {
-      if (mounted && run == _searchRun) setState(() => _searchFailed = true);
+    } on Exception catch (e) {
+      if (mounted && run == _searchRun) {
+        setState(() {
+          _searchFailed = true;
+          _searchTimedOut = e is PublicBookSearchTimeout;
+        });
+      }
     } finally {
       if (mounted && run == _searchRun) setState(() => _searching = false);
     }
@@ -280,7 +287,9 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    t.discoverySearchFailed,
+                    _searchTimedOut
+                        ? t.discoverySearchTimedOut
+                        : t.discoverySearchFailed,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
