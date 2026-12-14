@@ -213,16 +213,17 @@ fn json_contract_defaults_and_snake_case_response() {
 
 #[test]
 fn the_automatic_step_follows_the_jobs_own_ranking_before_any_other_installed_model() {
-    // The job's automatic Piper ranking prefers the high-quality English voice over the medium one.
+    // The job's automatic Piper ranking prefers the medium English voice: the high one synthesizes
+    // several times slower and cannot keep up with streaming playback on modest CPUs.
     let both = resolve(&request(
         "en-US",
         &["en_US-ljspeech-medium", "en_US-ljspeech-high"],
     ));
     assert_eq!(both.source, Some(Source::Automatic));
-    assert_eq!(both.selection, Some(piper("en_US-ljspeech-high")));
+    assert_eq!(both.selection, Some(piper("en_US-ljspeech-medium")));
     // Only the lower-ranked one installed: it is still used rather than reporting a missing model.
-    let medium = resolve(&request("en-US", &["en_US-ljspeech-medium"]));
-    assert_eq!(medium.selection, Some(piper("en_US-ljspeech-medium")));
+    let high = resolve(&request("en-US", &["en_US-ljspeech-high"]));
+    assert_eq!(high.selection, Some(piper("en_US-ljspeech-high")));
 }
 
 #[test]
