@@ -7,7 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/reader_scope.dart';
 
-Future<void> _pump(WidgetTester t, PdfContentsLoader? contents) async {
+Future<void> _pump(
+  WidgetTester t,
+  PdfContentsLoader? contents, [
+  PdfContentsLoader? parse,
+]) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await t.pumpWidget(
@@ -23,6 +27,7 @@ Future<void> _pump(WidgetTester t, PdfContentsLoader? contents) async {
           prefs: prefs,
           loadDocument: () async {},
           loadContents: contents,
+          parseContents: parse,
           viewerBuilder: (context, path, page, onPageChanged) =>
               const SizedBox(),
         ),
@@ -59,4 +64,19 @@ void main() {
       expect(find.byKey(const ValueKey('pdf-contents-1')), findsOneWidget);
     },
   );
+
+  testWidgets('opening the PDF does not parse it; the Contents action does', (
+    t,
+  ) async {
+    var parses = 0;
+    await _pump(t, () async => const [], () async {
+      parses++;
+      return const [PdfContentsRow(title: 'Parsed', level: 0, page: 9)];
+    });
+    expect(parses, 0);
+    await t.tap(find.byKey(const ValueKey('reader-tool-contents')));
+    await t.pumpAndSettle();
+    expect(parses, 1);
+    expect(find.text('Parsed'), findsOneWidget);
+  });
 }

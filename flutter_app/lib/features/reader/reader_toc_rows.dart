@@ -120,3 +120,14 @@ int? _pdfPage(String? sourcePath) {
   );
   return page != null && page >= 1 ? page : null;
 }
+
+/// The PDF contents list: from the cached parse when there is one, else from a parse of the
+/// file itself (converter-core's outline, or its chapters/pages), which is then cached so the
+/// list shows on open instead of only after the first listen. A failing parse is no list.
+Future<List<PdfContentsRow>> loadPdfContents({
+  required Future<EbookFulltext?> Function() readCached,
+  required Future<EbookFulltext?> Function() parseAndCache,
+}) async {
+  final book = await readCached() ?? await parseAndCache();
+  return book == null ? const [] : pdfContentsRows(book);
+}
