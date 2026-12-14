@@ -23,7 +23,7 @@ final class ChapterNavigationDecision {
 
 
     func isPlaybackForReaderBook(_ bookID: String) -> Bool {
-        readerPlaybackAnchor?.bookID == bookID
+        PlayingBook.isPlaying(playingBookID: readerPlaybackAnchor?.bookID, bookID: bookID)
     }
 
     /// `ofLoadedAudio`: nothing was chosen on a page (plain resume), so the narration is the loaded audio's,
@@ -57,7 +57,7 @@ final class ChapterNavigationDecision {
         if isPlaying { return .pause }
         guard let snapshot else { return .resume }
         if let bookID = readerPlaybackAnchor?.bookID,
-           bookID != location.readingBookID {
+           !PlayingBook.isPlaying(playingBookID: bookID, bookID: location.readingBookID) {
             return .resume
         }
         // With audio to continue and a reader on screen, only the page decides: the choice is
@@ -307,4 +307,21 @@ final class ChapterNavigationDecision {
     /// prefers this precise sentence anchor over the ratio
     /// approximation. Cleared on chapter change.
     static let readerCurrentSentenceIdDefaultsKey = ReaderLocation.Key.sentence
+}
+
+/// converter-core's "is this the playing book" rule (`converter_playing_book_json_v1`). Swift keeps no copy:
+/// when the converter library cannot answer, no book is the playing one.
+enum PlayingBook {
+    static func isPlaying(playingBookID: String?, bookID: String?) -> Bool {
+        struct Request: Encodable { let playingBookId: String?; let bookId: String? }
+        struct Response: Decodable { let isPlaying: Bool }
+        do {
+            let request = try JSONEncoder().encode(Request(playingBookId: playingBookID, bookId: bookID))
+            let answer = try ConverterFFIAdapter.shared.playingBookJSON(request: request)
+            return try JSONDecoder().decode(Response.self, from: answer).isPlaying
+        } catch {
+            NSLog("Playing book unavailable: %@", error.localizedDescription)
+            return false
+        }
+    }
 }

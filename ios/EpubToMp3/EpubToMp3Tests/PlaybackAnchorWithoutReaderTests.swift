@@ -48,4 +48,11 @@ final class PlaybackAnchorWithoutReaderTests: XCTestCase {
         XCTAssertFalse(player.isPlaybackForReaderBook("opened"), "the other book must not show its highlight")
         XCTAssertTrue(player.isPlaybackForReaderBook("narrated"))
     }
+
+    /// The rule is converter-core's: it trims ids and never matches a blank one.
+    func testThePlayingBookQuestionIsAnsweredByConverterCore() {
+        XCTAssertTrue(PlayingBook.isPlaying(playingBookID: " narrated ", bookID: "narrated"))
+        XCTAssertFalse(PlayingBook.isPlaying(playingBookID: "narrated", bookID: "another"))
+        XCTAssertFalse(PlayingBook.isPlaying(playingBookID: "", bookID: ""))
+    }
 }

@@ -99,6 +99,9 @@ extension ConverterFFIAdapter {
         return Data(String(cString: result).utf8)
     }
 
+    /// Whether a book is the one playing, as the JSON of `converter_playing_book_json_v1`.
+    func playingBookJSON(request: Data) throws -> Data { try callJSON(playingBook, request: request) }
+
     /// Whether a reading position may be written, as the JSON of `converter_reading_position_decide_save_json_v1`.
     func readingPositionDecideSaveJSON(request: Data) throws -> Data { try callJSON(readingPositionDecideSave, request: request) }
 
