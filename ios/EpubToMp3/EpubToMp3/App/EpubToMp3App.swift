@@ -334,13 +334,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         guard conversionResumeTask == nil else { return }
         let library = self.library
         let resumer = InterruptedConversionResumer { bookID, options in
-            guard let file = try? await library.openBookFileAsync(id: bookID) else { return }
-            let accessing = file.startAccessingSecurityScopedResource()
-            defer { if accessing { file.stopAccessingSecurityScopedResource() } }
-            if let result = try? await RustConversionCoordinator().convert(
-                bookURL: file, jobID: UUID().uuidString, options: options) {
-                library.recordConversion(jobId: result.jobID, for: bookID)
-            }
+            try? await CancelledConversionResume.convert(bookID: bookID, options: options, library: library)
         }
         conversionResumeTask = Task { await resumer.resumeOnce() }
     }

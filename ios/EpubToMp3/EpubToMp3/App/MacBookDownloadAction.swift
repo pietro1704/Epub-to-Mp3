@@ -18,6 +18,8 @@ struct MacBookDownloadAction {
     /// Keeps these chapters offline, converting the ones without audio.
     var keep: @MainActor (BookEntity, JobSnapshot, [Int]) -> Void = { _, _, _ in }
     var enqueue: Enqueuer = { await AudiobookDownloads.shared.enqueueAll(snapshot: $0, baseURL: nil) }
+    /// Continues the book's cancelled conversion and records it. False when there is none.
+    var resume: @MainActor (String) async -> Bool = { _ in false }
 
     /// Returns whether a download of the book started.
     @discardableResult
@@ -27,8 +29,13 @@ struct MacBookDownloadAction {
             return await keepOffline(book, live)
         }
         guard let jobID = book.lastJobId else {
-            presentUnavailable()
-            return false
+            guard await resume(bookID) else {
+                presentUnavailable()
+                return false
+            }
+            // A run that was cancelled again records no job: nothing to keep, nothing to say.
+            guard library.books.first(where: { $0.id == bookID })?.lastJobId != nil else { return false }
+            return await download(bookID: bookID)
         }
         let persisted = await loadSnapshot(jobID)
         // The book may have been removed or reconverted while the snapshot loaded.
