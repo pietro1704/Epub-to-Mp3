@@ -150,11 +150,11 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
         // Below the scroll view, so OK is visible without scrolling.
         let panel = NSStackView(views: [scrollView, ok])
         panel.orientation = .vertical
-        // The scroll view has no height of its own: it takes what OK leaves.
-        panel.distribution = .fill
         panel.spacing = 8
         panel.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 12, right: 0)
-        scrollView.widthAnchor.constraint(equalTo: panel.widthAnchor).isActive = true
+        // A scroll view has no size of its own, and the stack collapses it to nothing.
+        NSLayoutConstraint.activate([scrollView.widthAnchor.constraint(equalToConstant: 260),
+                                     scrollView.heightAnchor.constraint(equalToConstant: 370)])
         let controller = NSViewController()
         controller.view = panel
         settingsPopover.contentViewController = controller
@@ -225,10 +225,10 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.15
             page.animator().alphaValue = 0
-        }, completionHandler: { [settings] in
+        }, completionHandler: { [self] in
             MainActor.assumeIsolated {
-                settings.isEditingAppearance = false
-                settings.objectWillChange.send()
+                self.settings.isEditingAppearance = false
+                self.settings.objectWillChange.send()
                 // The reader lays out on the next main-queue turn; fade in after it.
                 DispatchQueue.main.async {
                     NSAnimationContext.runAnimationGroup { context in
