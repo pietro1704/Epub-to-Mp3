@@ -38,6 +38,9 @@ enum LanguageModelPlayback {
         var bookAnalysis: (BookEntity) async -> BookLanguageAnalysis? = { _ in nil }
         /// The language the user set for the whole book (BookLanguageCorrections); wins over every analysis.
         var userLanguage: (BookEntity) -> String? = { _ in nil }
+        /// The voices of the book's other languages, as Rust's narration plan answers them.
+        var languageVoices: (LanguageModelResolutionRequest, BookLanguageAnalysis, _ correction: String?) -> [String: TtsSelection]
+            = { LanguageModelPlayback.planLanguageVoices($0, analysis: $1, correction: $2) }
         /// Why a book is not read by a Piper model: one line with the language and Rust's reasons, no book data.
         var record: (String) -> Void = { LanguageModelPlayback.log.notice("\($0, privacy: .public)") }
 
@@ -84,8 +87,22 @@ enum LanguageModelPlayback {
             return .missing(language: language)
         case .selected, .systemFallback:
             guard let selection = resolution.selection else { return .useSettings }
-            return use(selection, settings: settings)
+            var voices: [String: TtsSelection] = [:]
+            if let analysis = await dependencies.bookAnalysis(book) {
+                voices = dependencies.languageVoices(request, analysis, dependencies.userLanguage(book))
+            }
+            return use(selection, languageVoices: voices, settings: settings)
         }
+    }
+
+    nonisolated static func planLanguageVoices(
+        _ request: LanguageModelResolutionRequest, analysis: BookLanguageAnalysis, correction: String?
+    ) -> [String: TtsSelection] {
+        guard let json = analysis.raw else { return [:] }
+        var inputs = NarrationPlanInputs(voices: request)
+        inputs.userCorrection = correction
+        inputs.bookVoice = request.bookVoice
+        return (try? ConverterFFIAdapter.shared.narrationPlan(bookLanguageJSON: json, inputs: inputs))?.languageVoices ?? [:]
     }
 
     /// What is missing when a book is opened and no installed voice can read it.
@@ -120,16 +137,22 @@ enum LanguageModelPlayback {
         openModels(missing.language)
     }
 
-    /// The saved preferences with `selection` as the primary.
-    private static func use(_ selection: TtsSelection, settings: AppSettings) -> Outcome {
+    /// The saved preferences with `selection` as the primary and the voices of the book's other languages.
+    private static func use(
+        _ selection: TtsSelection, languageVoices: [String: TtsSelection] = [:], settings: AppSettings
+    ) -> Outcome {
         let current = settings.ttsPreferences
         // An online voice never comes back without the consent.
-        guard selection != current.primary, !selection.isEdge || current.allowOnlineFallback else { return .useSettings }
+        let allowed = { (voice: TtsSelection) in !voice.isEdge || current.allowOnlineFallback }
+        let others = languageVoices.filter { allowed($0.value) }
+        let primary = allowed(selection) ? selection : current.primary
+        guard primary != current.primary || !others.isEmpty else { return .useSettings }
         var preferences = current
-        preferences.primary = selection
+        preferences.primary = primary
+        preferences.languageVoices = others.isEmpty ? nil : others
         // The reserve must still differ from the primary and respect the online consent.
         if let secondary = preferences.secondary,
-           !secondary.canBeSecondary(to: selection, allowOnlineFallback: preferences.allowOnlineFallback) {
+           !secondary.canBeSecondary(to: primary, allowOnlineFallback: preferences.allowOnlineFallback) {
             preferences.secondary = nil
         }
         return .use(preferences)

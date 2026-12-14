@@ -320,6 +320,28 @@ final class LanguageModelPlaybackTests: XCTestCase {
                        "The resolver gets the profile's primary language, not the first sampled one")
     }
 
+    func testAPassageInAnotherLanguageSendsItsVoiceWithThePreferences() async throws {
+        let (settings, defaults, name) = try makeSettings()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let json = Data("""
+            {"schema_version":1,"declared":"pt","confirmed":"pt-BR","languages":["en","pt-BR"],"samples_examined":32,
+             "inconclusive_samples":0,"detector":"whatlang-0.18/book-consensus-v1",
+             "profile":{"version":2,"detector":"whatlang-0.18/book-profile-v1","class":"bilingual","primary":"pt-BR",
+               "languages":[{"language":"pt-BR","chars":600,"fraction":0.6,"longest_section_chars":600,"role":"main"},
+                            {"language":"en","chars":400,"fraction":0.4,"longest_section_chars":400,"role":"significant"}],
+               "incidental":[],"total_chars":1000,"undetermined_chars":0}}
+            """.utf8)
+        var analysis = try JSONDecoder().decode(BookLanguageAnalysis.self, from: json)
+        analysis.raw = json
+        var dependencies = analysisDependencies(analysis, requests: Requests())
+        dependencies.installedModelIDs = { ["pt_BR-faber-medium", "en_US-ljspeech-high"] }
+        let options = try await LanguageModelPlayback.conversionOptions(
+            for: book, settings: settings, dependencies: dependencies)
+        XCTAssertEqual(options.ttsPreferences?.languageVoices?["en"]?.modelID, "en_US-ljspeech-high")
+        let sent = try JSONEncoder().encode(try XCTUnwrap(options.ttsPreferences))
+        XCTAssertTrue(String(decoding: sent, as: UTF8.self).contains("\"language_voices\""))
+    }
+
     func testABookTheUserCorrectedResolvesTheCorrectedLanguage() async throws {
         let (settings, defaults, name) = try makeSettings()
         defer { defaults.removePersistentDomain(forName: name) }

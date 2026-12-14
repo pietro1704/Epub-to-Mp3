@@ -43,7 +43,9 @@ struct ConverterLanguageModels {
     func bookLanguage(at url: URL) throws -> BookLanguageAnalysis {
         guard let read = bookLanguageJSON else { throw EmbeddedConverterError.artifactUnavailable }
         let data = try owned(url.path.withCString { read($0) })
-        return try JSONDecoder().decode(BookLanguageAnalysis.self, from: data)
+        var analysis = try JSONDecoder().decode(BookLanguageAnalysis.self, from: data)
+        analysis.raw = data
+        return analysis
     }
 
     /// The narration plan of one book, from Rust's own book-language answer. Pure; never downloads.
