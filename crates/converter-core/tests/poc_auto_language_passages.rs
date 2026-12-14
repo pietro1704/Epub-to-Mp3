@@ -112,11 +112,15 @@ fn known_gaps_are_the_ones_the_findings_note_lists() {
         language_of(text, &found, "the quick brown fox").as_deref(),
         Some("pt")
     );
-    // Gap 2: a short sentence after a foreign one inherits the paragraph's detection.
+    // Gap 2 (fixed): a short sentence after a foreign one keeps the book language.
     let text = "He quoted the old saying. Der Mensch ist, was er isst, und das gilt auch heute noch für alle Menschen. Then he left.";
     let found = passages(text, &[], Some("en"), &[], 0, 0, None);
     assert_eq!(
         language_of(text, &found, "Then he left").as_deref(),
+        Some("en")
+    );
+    assert_eq!(
+        language_of(text, &found, "Der Mensch").as_deref(),
         Some("de")
     );
 }

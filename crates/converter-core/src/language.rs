@@ -448,6 +448,11 @@ pub fn passages(
             .or_else(|| manual_language.map(str::to_owned))
             .or_else(|| detect(&text[bytes.clone()], fallback))
             .or_else(|| {
+                // A sentence too short to judge never inherits a foreign language from its
+                // paragraph: the book's language wins whenever it is known.
+                if fallback.is_some() {
+                    return None;
+                }
                 let paragraph_start = paragraph_ends
                     .iter()
                     .copied()
