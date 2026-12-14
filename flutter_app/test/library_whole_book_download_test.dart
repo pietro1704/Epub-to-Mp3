@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter_app/features/conversion/local_conversion_record.dart';
-import 'package:flutter_app/features/library/storage/local_conversion_store.dart';
+import 'package:flutter_app/features/conversion/local_conversion_job.dart';
 import 'package:flutter_app/features/library/whole_book_download.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 LocalConversionJob _job(String bookId, List<LocalConversionChapter> chapters) =>
     LocalConversionJob(
@@ -112,6 +112,36 @@ void main() {
     expect(
       wholeBookChapters('a', history, core: (_) => throw StateError('no ffi')),
       isNull,
+    );
+  });
+
+  test('a new whole-book job reuses the chapters 0 and 1 already converted '
+      'with the same voice, so only the rest is left to convert', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final coordinator = ConversionJobCoordinator(
+      LocalConversionJobStore(prefs),
+    );
+    final earlier = _job('b', [
+      done(0),
+      done(1),
+    ]).copyWith(jobId: 'convert-tab', conversionOptionsJson: '{"v":1}');
+    final fresh = await coordinator.createJob(
+      bookId: 'b',
+      jobId: 'local-b',
+      conversionOptionsJson: '{"v":1}',
+      chapters: [
+        for (var i = 0; i < 4; i++) LocalConversionChapterSpec(i, 'c$i'),
+      ],
+    );
+    final job = await adoptEarlierAudio(
+      coordinator,
+      fresh,
+      _history([earlier]),
+    );
+    expect(
+      [for (final c in job.chapters) c.status],
+      ['completed', 'completed', 'pending', 'pending'],
     );
   });
 }

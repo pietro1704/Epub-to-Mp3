@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../../services/audio_share.dart' show availableAudioPaths;
 import '../conversion/converter_core_json.dart';
-import '../conversion/local_conversion_record.dart';
-import 'storage/local_conversion_store.dart';
+import '../conversion/local_conversion_job.dart';
 
 /// The chapters the library's "Download whole book" keeps offline, as converter-core answers
 /// (`chapter_downloads_json` `wholeBook`; the chapters still to convert are among them), or null
@@ -45,3 +44,15 @@ List<int>? wholeBookChapters(
 
 /// The book id the reader should download whole as soon as it has loaded; the reader clears it.
 final wholeBookDownloadRequestProvider = StateProvider<String?>((ref) => null);
+
+/// A new whole-book job starts from the audio the book already has: chapters that an earlier job
+/// (the Convert tab, a listen job) finished with the same voice options are marked completed, so
+/// only the chapters converter-core still lists are synthesized.
+Future<LocalConversionJob> adoptEarlierAudio(
+  ConversionJobCoordinator coordinator,
+  LocalConversionJob job,
+  LocalConversionHistory history,
+) => coordinator.adoptConverted(
+  job,
+  history.jobs.where((earlier) => earlier.bookId == job.bookId),
+);
