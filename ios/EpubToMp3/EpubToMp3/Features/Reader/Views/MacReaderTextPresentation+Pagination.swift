@@ -68,6 +68,7 @@ extension MacReaderTextPresentation {
         // Momentum after a sideways release must not scroll the page that just turned.
         if !momentum.isEmpty { return swallowsMomentum }
         if phase.contains(.began) { swallowsMomentum = false }
+        if isContinuousMode { return swipeChapter(deltaX: deltaX, deltaY: deltaY, phase: phase) }
         if pageSwipe == nil {
             guard phase.contains(.began) || phase.contains(.changed), abs(deltaX) > abs(deltaY) else { return false }
             guard settings.pageTurnStyle == .flip, !reducesMotion(), let starts = pageStarts() else { return false }
@@ -83,6 +84,30 @@ extension MacReaderTextPresentation {
             pageSwipe = nil
             endSwipe(swipe, turns: phase.contains(.ended) && progress > 0.3)
         }
+        return true
+    }
+
+    /// Whole-book scroll: a sideways swipe moves to the start of the neighbouring chapter.
+    private func swipeChapter(deltaX: CGFloat, deltaY: CGFloat, phase: NSEvent.Phase) -> Bool {
+        if chapterSwipeTravel == nil {
+            guard phase.contains(.began) || phase.contains(.changed), abs(deltaX) > abs(deltaY) else { return false }
+            chapterSwipeTravel = 0
+            swallowsMomentum = true
+        }
+        let travel = (chapterSwipeTravel ?? 0) + deltaX
+        chapterSwipeTravel = travel
+        guard phase.contains(.ended) || phase.contains(.cancelled) else { return true }
+        chapterSwipeTravel = nil
+        let target = selectedChapter + (travel < 0 ? 1 : -1)
+        guard phase.contains(.ended), abs(travel) > 60, chapter(at: target) != nil else { return true }
+        persistReadingProgress()
+        selectedChapter = target
+        // A mounted chapter activates in place (no reload); only the scroll position moves to its start.
+        showChapter(target)
+        contentScrollView.contentView.scroll(to: .zero)
+        contentScrollView.reflectScrolledClipView(contentScrollView.contentView)
+        selectCurrentTOCRow()
+        persistReadingProgress()
         return true
     }
 

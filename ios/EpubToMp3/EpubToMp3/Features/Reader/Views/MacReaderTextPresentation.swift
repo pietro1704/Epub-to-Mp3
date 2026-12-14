@@ -29,6 +29,8 @@ final class MacReaderTextPresentation {
     weak var pageSlide: NSView?
     var pageSwipe: MacPageSwipe?
     var swallowsMomentum = false
+    /// Sideways travel of the current whole-book-scroll swipe; nil between gestures.
+    var chapterSwipeTravel: CGFloat?
     var onPlayPDF: ((PDFReadingAudioMap.Anchor) -> Void)?
     var pageIndicator: NSTextField { composition.pageIndicator }
     var textView: MacReaderTextView { composition.textView }

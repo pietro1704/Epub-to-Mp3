@@ -330,6 +330,30 @@ final class MacReaderPageNumbersTests: XCTestCase {
         }
     }
 
+    func testASidewaysSwipeInWholeBookScrollMovesToTheNeighbouringChapterStart() async throws {
+        try await withReader(layout: .scrolling, columns: 1, extraChapters: ["Second"]) { textView, _ in
+            let scroll = try XCTUnwrap(textView.enclosingScrollView as? MacReaderScrollView)
+            let swipe = try XCTUnwrap(scroll.onSwipe)
+            @MainActor func moveDown() {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: 900))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            moveDown()
+
+            XCTAssertFalse(swipe(0, -20, .began, []), "vertical gestures keep scrolling")
+            XCTAssertTrue(swipe(-200, 0, .began, []))
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            XCTAssertTrue(textView.string.hasPrefix("Second."))
+            XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
+
+            moveDown()
+            XCTAssertTrue(swipe(200, 0, .began, []))
+            XCTAssertTrue(swipe(0, 0, .ended, []))
+            XCTAssertTrue(textView.string.hasPrefix("A synthetic sentence"))
+            XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
+        }
+    }
+
     /// The sheet must fold along the vertical spine from the right edge, in both directions.
     func testCurlPeelsFromTheRightEdgeAndFollowsProgress() throws {
         func solid(_ red: CGFloat, _ blue: CGFloat) throws -> CGImage {
@@ -365,7 +389,7 @@ final class MacReaderPageNumbersTests: XCTestCase {
 
     private func withReader(
         showsNumbers: Bool = true, layout: ReaderLayout = .paginated, turnStyle: PageTurnStyle = .none,
-        reducesMotion: Bool = false, columns: Int? = nil,
+        reducesMotion: Bool = false, columns: Int? = nil, extraChapters: [String] = [],
         inspect: @MainActor (MacReaderTextView, () -> NSTextField?) async throws -> Void
     ) async throws {
         let identifier = "reader-pages-\(UUID().uuidString)"
@@ -385,9 +409,12 @@ final class MacReaderPageNumbersTests: XCTestCase {
                               displayFilename: "pages.epub", addedAt: Date())
         defaults.set(try JSONEncoder().encode([book]), forKey: "library")
         let text = String(repeating: "A synthetic sentence that fills the reading column with words. ", count: 600)
-        let payload = EbookFulltext(jobId: identifier, bookTitle: nil, bookAuthor: nil, chapters: [
-            .init(index: 1, name: "Pages", text: text, html: nil, css: nil, charCount: text.count, segments: nil),
-        ])
+        let chapters = [("Pages", text)] + extraChapters.map { ($0, "\($0). " + text) }
+        let payload = EbookFulltext(jobId: identifier, bookTitle: nil, bookAuthor: nil,
+                                    chapters: chapters.enumerated().map { position, chapter in
+            .init(index: position + 1, name: chapter.0, text: chapter.1, html: nil, css: nil,
+                  charCount: chapter.1.count, segments: nil)
+        })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(identifier)
         let renderer = PreparedChapterRenderer(store: PreparedChapterArchiveStore(directory: directory))
         let chapterStore = PreparedReaderChapterStore(directory: directory.appendingPathComponent("chapters"))
