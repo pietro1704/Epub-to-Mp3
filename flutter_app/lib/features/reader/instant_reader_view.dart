@@ -1,3 +1,4 @@
+import '../playback/playing_book.dart';
 import '../playback/measured_playback_binding.dart';
 import '../playback/measured_speech_alignment.dart';
 import 'reader_reserved_system_insets.dart';
@@ -398,7 +399,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
         : player!.chapterIndexForPlayerIndex(player.currentIndexValue!);
     final ownsHighlight =
         player != null &&
-        player.currentBookId == widget.bookId &&
+        player.holdsBook(widget.bookId) &&
         queueIndex >= 0 &&
         queueIndex < player.chapters.length &&
         player.chapters[queueIndex].index ==

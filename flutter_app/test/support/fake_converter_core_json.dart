@@ -9,7 +9,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   static void install() => ConverterCoreJson.shared = FakeConverterCoreJson();
 
   @override
-  Map<String, dynamic> libraryBookBackupExclusion(Map<String, dynamic> request) {
+  Map<String, dynamic> libraryBookBackupExclusion(
+    Map<String, dynamic> request,
+  ) {
     final metadata = Map<String, dynamic>.from(request['metadata'] as Map);
     final update = request['excludedFromBackup'] as bool?;
     if (update == true) metadata['excludedFromBackup'] = true;
@@ -22,7 +24,8 @@ class FakeConverterCoreJson implements ConverterCoreJson {
 
   /// No restore plan: the rule is converter-core's, tested in Rust.
   @override
-  Map<String, dynamic>? libraryRestorePlan(Map<String, dynamic> request) => null;
+  Map<String, dynamic>? libraryRestorePlan(Map<String, dynamic> request) =>
+      null;
 
   @override
   List<Map<String, dynamic>>? speechAlignment(Uint8List tag) => null;
@@ -35,7 +38,8 @@ class FakeConverterCoreJson implements ConverterCoreJson {
 
   /// No resume rewind: the rule is converter-core's, tested in Rust and with the real library.
   @override
-  Map<String, dynamic>? playbackResumeRewind(Map<String, dynamic> request) => null;
+  Map<String, dynamic>? playbackResumeRewind(Map<String, dynamic> request) =>
+      null;
 
   @override
   Map<String, dynamic>? playbackResumeRewindOptions() => null;
@@ -51,9 +55,23 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackAutoStartOptions() => null;
 
+  /// Mirrors `converter_core::playing_book::is_playing`, tested in Rust.
+  @override
+  Map<String, dynamic>? playingBook(Map<String, dynamic> request) {
+    String? id(Object? value) {
+      final text = (value as String?)?.trim();
+      return text == null || text.isEmpty ? null : text;
+    }
+
+    final playing = id(request['playingBookId']);
+    return {'isPlaying': playing != null && playing == id(request['bookId'])};
+  }
+
   /// Mirrors `converter_core::reading_position::decide_save`, whose rules are tested in Rust.
   @override
-  Map<String, dynamic>? readingPositionDecideSave(Map<String, dynamic> request) {
+  Map<String, dynamic>? readingPositionDecideSave(
+    Map<String, dynamic> request,
+  ) {
     final chapter = (request['candidate'] as Map)['chapterIndex'] as int;
     final count = request['chapterCount'] as int?;
     if (request['restoreResolved'] != true) {
@@ -67,7 +85,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
 
   /// Mirrors `converter_core::reading_position::restore_target`, whose rules are tested in Rust.
   @override
-  Map<String, dynamic>? readingPositionRestoreTarget(Map<String, dynamic> request) {
+  Map<String, dynamic>? readingPositionRestoreTarget(
+    Map<String, dynamic> request,
+  ) {
     final count = request['chapterCount'] as int;
     if (count <= 0) return null;
     final saved = request['savedChapterIndex'] as int;
@@ -77,7 +97,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
 
   /// Mirrors `converter_core::playback_resume::restore_target`, whose rules are tested in Rust.
   @override
-  Map<String, dynamic>? playbackResumeRestoreTarget(Map<String, dynamic> request) {
+  Map<String, dynamic>? playbackResumeRestoreTarget(
+    Map<String, dynamic> request,
+  ) {
     final queue = (request['queue'] as List).cast<Map>();
     int? position(int chapter) {
       final i = queue.indexWhere((q) => q['chapterIndex'] == chapter);
@@ -122,7 +144,8 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     final states = <String, String>{};
     for (final chapter in (job['chapters'] as List).cast<Map>()) {
       final state = switch (chapter['status']) {
-        'completed' when (chapter['outputPath'] as String? ?? '').isNotEmpty => 'ready',
+        'completed' when (chapter['outputPath'] as String? ?? '').isNotEmpty =>
+          'ready',
         'running' when running => 'converting',
         'failed' => 'failed',
         _ => null,
@@ -154,8 +177,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       throw UnimplementedError('Only the real library applies download events');
 
   @override
-  Map<String, dynamic> conversionChapterProgress(Map<String, dynamic> request) =>
-      throw UnimplementedError('Only the real library folds chapter progress');
+  Map<String, dynamic> conversionChapterProgress(
+    Map<String, dynamic> request,
+  ) => throw UnimplementedError('Only the real library folds chapter progress');
 
   @override
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
@@ -176,7 +200,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   /// Keeps the given order and gives no read dates: only the real library decides them.
   @override
   Map<String, dynamic> libraryRecentOrder(Map<String, dynamic> request) => {
-    'ids': [for (final book in (request['books'] as List).cast<Map>()) book['id']],
+    'ids': [
+      for (final book in (request['books'] as List).cast<Map>()) book['id'],
+    ],
     'lastReadAt': const <String, Object>{},
   };
 
@@ -212,7 +238,12 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   }
 
   @override
-  int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
+  int? libraryReadingProgressPercent(
+    int index,
+    int total,
+    int offset,
+    int length,
+  ) {
     if (index < 0 || index >= total) return null;
     final fraction = length > 0 ? offset.clamp(0, length) / length : 0;
     return ((index + fraction) * 100 / total).floor();
@@ -229,7 +260,8 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       var offset = 0, scalar = 0;
       for (final rune in text.runes) {
         final shown = String.fromCharCode(rune);
-        if (keep.hasMatch(shown)) result.add((shown.toLowerCase(), offset, scalar));
+        if (keep.hasMatch(shown))
+          result.add((shown.toLowerCase(), offset, scalar));
         offset += shown.length;
         scalar++;
       }
@@ -238,7 +270,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
 
     int? start(Map chapter) {
       final path = chapter['sourcePath'] as String;
-      final number = path.startsWith('page-') ? int.tryParse(path.substring(5)) : null;
+      final number = path.startsWith('page-')
+          ? int.tryParse(path.substring(5))
+          : null;
       return number == null || number < 1 ? null : number - 1;
     }
 

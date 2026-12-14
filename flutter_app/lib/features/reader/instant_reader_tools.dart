@@ -25,7 +25,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
     final playerIndex = player?.currentIndexValue;
     if (player == null ||
         playerIndex == null ||
-        player.currentBookId != widget.bookId) {
+        !player.holdsBook(widget.bookId)) {
       return null;
     }
     final queueIndex = player.chapterIndexForPlayerIndex(playerIndex);
@@ -74,9 +74,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
     final player = widget.player;
     final position = widget.fulltext.chapters.indexOf(chapter);
     final audio =
-        player != null &&
-            !player.isPlaying &&
-            player.currentBookId == widget.bookId
+        player != null && !player.isPlaying && player.holdsBook(widget.bookId)
         ? await _liveSentencePosition()
         : null;
     if (!mounted) return;
@@ -164,7 +162,7 @@ extension _InstantReaderTools on _InstantReaderViewState {
     final index = player?.currentIndexValue;
     if (player == null ||
         index == null ||
-        player.currentBookId != widget.bookId ||
+        !player.holdsBook(widget.bookId) ||
         chapter < 0 ||
         chapter >= widget.fulltext.chapters.length) {
       return null;

@@ -98,7 +98,7 @@ extension _InstantReaderFollow on _InstantReaderViewState {
     if (!mounted ||
         player == null ||
         !player.isPlaying ||
-        player.currentBookId != widget.bookId ||
+        !player.holdsBook(widget.bookId) ||
         !ref.read(settingsProvider).readerAutoScroll) {
       return;
     }
@@ -138,9 +138,7 @@ extension _InstantReaderFollow on _InstantReaderViewState {
     _publishLeftPlayingChapter(false);
     final player = widget.player;
     final index = player?.currentIndexValue;
-    if (player == null ||
-        index == null ||
-        player.currentBookId != widget.bookId) {
+    if (player == null || index == null || !player.holdsBook(widget.bookId)) {
       return;
     }
     final queue = player.chapterIndexForPlayerIndex(index);

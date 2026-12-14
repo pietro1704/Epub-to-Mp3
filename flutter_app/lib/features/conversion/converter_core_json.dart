@@ -84,9 +84,7 @@ class ChunkAnchor {
     return ChunkAnchor(
       sourceOffset: offset,
       sourceLength: length,
-      marks: note
-          ? const []
-          : _marks(value['marks'], offset, offset + length),
+      marks: note ? const [] : _marks(value['marks'], offset, offset + length),
       holdsEnd: note,
     );
   }
@@ -247,9 +245,10 @@ class ConverterCoreJson {
       _recentOrder = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_library_recent_order_json_v1',
       ),
-      _bookBackupExclusion = library.providesSymbol(
-        'converter_library_book_backup_exclusion_json_v1',
-      )
+      _bookBackupExclusion =
+          library.providesSymbol(
+            'converter_library_book_backup_exclusion_json_v1',
+          )
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_library_book_backup_exclusion_json_v1',
             )
@@ -266,63 +265,87 @@ class ConverterCoreJson {
               'converter_chapter_duration_estimates_json_v1',
             )
           : null,
-      _chapterRange =
-          library.providesSymbol('converter_chapter_range_json_v1')
+      _chapterRange = library.providesSymbol('converter_chapter_range_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_chapter_range_json_v1',
             )
           : null,
-      _readerScrollPlan = library.providesSymbol('converter_reader_scroll_plan_json_v1')
+      _readerScrollPlan =
+          library.providesSymbol('converter_reader_scroll_plan_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_reader_scroll_plan_json_v1',
             )
           : null,
-      _readingProgress = library.providesSymbol('converter_library_reading_progress_percent_v1')
-          ? library.lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
-              'converter_library_reading_progress_percent_v1',
-            )
+      _readingProgress =
+          library.providesSymbol(
+            'converter_library_reading_progress_percent_v1',
+          )
+          ? library
+                .lookupFunction<_ReadingProgressNative, _ReadingProgressDart>(
+                  'converter_library_reading_progress_percent_v1',
+                )
           : null,
-      _resumeRewind = library.providesSymbol('converter_playback_resume_rewind_json_v1')
+      _resumeRewind =
+          library.providesSymbol('converter_playback_resume_rewind_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playback_resume_rewind_json_v1',
             )
           : null,
       _resumeRewindOptions =
-          library.providesSymbol('converter_playback_resume_rewind_options_json_v1')
-          ? library.lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
-              'converter_playback_resume_rewind_options_json_v1',
-            )
+          library.providesSymbol(
+            'converter_playback_resume_rewind_options_json_v1',
+          )
+          ? library
+                .lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
+                  'converter_playback_resume_rewind_options_json_v1',
+                )
           : null,
       _readingSaveDecision =
-          library.providesSymbol('converter_reading_position_decide_save_json_v1')
+          library.providesSymbol(
+            'converter_reading_position_decide_save_json_v1',
+          )
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_reading_position_decide_save_json_v1',
             )
           : null,
       _readingRestoreTarget =
-          library.providesSymbol('converter_reading_position_restore_target_json_v1')
+          library.providesSymbol(
+            'converter_reading_position_restore_target_json_v1',
+          )
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_reading_position_restore_target_json_v1',
             )
           : null,
       _playbackRestoreTarget =
-          library.providesSymbol('converter_playback_resume_restore_target_json_v1')
+          library.providesSymbol(
+            'converter_playback_resume_restore_target_json_v1',
+          )
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playback_resume_restore_target_json_v1',
             )
           : null,
-      _autoStart = library.providesSymbol('converter_playback_auto_start_json_v1')
+      _autoStart =
+          library.providesSymbol('converter_playback_auto_start_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playback_auto_start_json_v1',
             )
           : null,
-      _autoStartOptions =
-          library.providesSymbol('converter_playback_auto_start_options_json_v1')
-          ? library.lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
-              'converter_playback_auto_start_options_json_v1',
+      _playingBook = library.providesSymbol('converter_playing_book_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_playing_book_json_v1',
             )
           : null,
-      _sentenceTiming = library.providesSymbol('converter_sentence_timing_json_v1')
+      _autoStartOptions =
+          library.providesSymbol(
+            'converter_playback_auto_start_options_json_v1',
+          )
+          ? library
+                .lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
+                  'converter_playback_auto_start_options_json_v1',
+                )
+          : null,
+      _sentenceTiming =
+          library.providesSymbol('converter_sentence_timing_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_sentence_timing_json_v1',
             )
@@ -359,6 +382,7 @@ class ConverterCoreJson {
   final _JsonNative? _readingRestoreTarget;
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
+  final _JsonNative? _playingBook;
   final _NoArgumentJsonNative? _autoStartOptions;
   final _JsonNative? _sentenceTiming;
   final _FollowTargetDart? _followTarget;
@@ -432,7 +456,9 @@ class ConverterCoreJson {
   /// continuous-scroll model. Null with an older library.
   Map<String, dynamic>? readerScrollPlan(Map<String, dynamic> request) {
     final call = _readerScrollPlan;
-    return call == null ? null : _callJson(call, request, 'reader scroll plan request');
+    return call == null
+        ? null
+        : _callJson(call, request, 'reader scroll plan request');
   }
 
   /// The response of `converter_pdf_reading_map_json_v1` for [request].
@@ -444,8 +470,9 @@ class ConverterCoreJson {
       _callJson(_downloads, request, 'chapter download events');
 
   /// The response of `converter_conversion_chapter_progress_json_v1` for `{status, chapters, events}`.
-  Map<String, dynamic> conversionChapterProgress(Map<String, dynamic> request) =>
-      _callJson(_chapterProgress, request, 'conversion chapter progress');
+  Map<String, dynamic> conversionChapterProgress(
+    Map<String, dynamic> request,
+  ) => _callJson(_chapterProgress, request, 'conversion chapter progress');
 
   /// `{speed, source}` of `converter_playback_speed_read_json_v1` for `{position, defaultSpeed}`.
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
@@ -466,16 +493,22 @@ class ConverterCoreJson {
       _callJson(_recentOrder, request, 'library recent order request');
 
   /// Reads or updates the backup flag in one library entry's metadata.
-  Map<String, dynamic>? libraryBookBackupExclusion(Map<String, dynamic> request) {
+  Map<String, dynamic>? libraryBookBackupExclusion(
+    Map<String, dynamic> request,
+  ) {
     final call = _bookBackupExclusion;
-    return call == null ? null : _callJson(call, request, 'book backup exclusion');
+    return call == null
+        ? null
+        : _callJson(call, request, 'book backup exclusion');
   }
 
   /// What a backup restore brings back: `{books, skipped, positions, settings}` for
   /// `{manifest, existingBookIds, existingSettingKeys}`, or null with an older library.
   Map<String, dynamic>? libraryRestorePlan(Map<String, dynamic> request) {
     final call = _libraryRestorePlan;
-    return call == null ? null : _callJson(call, request, 'library restore plan');
+    return call == null
+        ? null
+        : _callJson(call, request, 'library restore plan');
   }
 
   /// The response of `converter_chapter_duration_estimates_json_v1` for
@@ -497,7 +530,12 @@ class ConverterCoreJson {
   }
 
   /// Whole-book percentage, or null for an invalid position or an older library.
-  int? libraryReadingProgressPercent(int index, int total, int offset, int length) {
+  int? libraryReadingProgressPercent(
+    int index,
+    int total,
+    int offset,
+    int length,
+  ) {
     final percent = _readingProgress?.call(index, total, offset, length);
     return percent == -1 ? null : percent;
   }
@@ -507,7 +545,9 @@ class ConverterCoreJson {
   /// `{pause, rewindSeconds, positionSeconds}`. Null with an older library.
   Map<String, dynamic>? playbackResumeRewind(Map<String, dynamic> request) {
     final call = _resumeRewind;
-    return call == null ? null : _callJson(call, request, 'resume rewind request');
+    return call == null
+        ? null
+        : _callJson(call, request, 'resume rewind request');
   }
 
   /// The rewind choices, defaults and pause thresholds:
@@ -516,23 +556,33 @@ class ConverterCoreJson {
   Map<String, dynamic>? playbackResumeRewindOptions() {
     final call = _resumeRewindOptions;
     final json = call == null ? null : _take(call());
-    return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
+    return json == null
+        ? null
+        : Map<String, dynamic>.from(jsonDecode(json) as Map);
   }
 
   /// converter-core's `reading_position::decide_save`: whether the reading position may replace
   /// the saved one. Request `{restoreResolved, candidate:{chapterIndex}, chapterCount?}`,
   /// response `{write, reason}`. Null with an older library.
-  Map<String, dynamic>? readingPositionDecideSave(Map<String, dynamic> request) {
+  Map<String, dynamic>? readingPositionDecideSave(
+    Map<String, dynamic> request,
+  ) {
     final call = _readingSaveDecision;
-    return call == null ? null : _callJson(call, request, 'reading position save request');
+    return call == null
+        ? null
+        : _callJson(call, request, 'reading position save request');
   }
 
   /// converter-core's `reading_position::restore_target`: the chapter a saved reading position
   /// opens. Request `{savedChapterIndex, chapterCount}`, response `{chapterIndex, exact}`.
   /// Null for a book without chapters or with an older library.
-  Map<String, dynamic>? readingPositionRestoreTarget(Map<String, dynamic> request) {
+  Map<String, dynamic>? readingPositionRestoreTarget(
+    Map<String, dynamic> request,
+  ) {
     final call = _readingRestoreTarget;
-    return call == null ? null : _callJson(call, request, 'reading position restore request');
+    return call == null
+        ? null
+        : _callJson(call, request, 'reading position restore request');
   }
 
   /// converter-core's `playback_resume::restore_target`: where a rebuilt playback queue opens.
@@ -540,14 +590,18 @@ class ConverterCoreJson {
   /// readerChapterIndex?, queue:[{chapterIndex, textOffset?}]}`, response
   /// `{queueIndex, positionSeconds, exact}`. Null when the queue must not be loaded (empty, or
   /// without the chapter that was heard) or with an older library.
-  Map<String, dynamic>? playbackResumeRestoreTarget(Map<String, dynamic> request) {
+  Map<String, dynamic>? playbackResumeRestoreTarget(
+    Map<String, dynamic> request,
+  ) {
     final call = _playbackRestoreTarget;
     if (call == null) return null;
     final text = jsonEncode(request).toNativeUtf8();
     try {
       final json = _take(call(text));
       if (json == null) {
-        throw StateError('converter-core rejected the playback restore request');
+        throw StateError(
+          'converter-core rejected the playback restore request',
+        );
       }
       final decoded = jsonDecode(json);
       return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
@@ -563,11 +617,22 @@ class ConverterCoreJson {
     return call == null ? null : _callJson(call, request, 'auto start request');
   }
 
+  /// converter-core's answer whether a book is the one the player holds
+  /// (`{isPlaying}`, PLAYING-BOOK-IDENTITY-IN-CORE-20261214). Null with an older library.
+  Map<String, dynamic>? playingBook(Map<String, dynamic> request) {
+    final call = _playingBook;
+    return call == null
+        ? null
+        : _callJson(call, request, 'playing book request');
+  }
+
   /// `{defaultEnabled}` of "Resume playback when the app opens". Null with an older library.
   Map<String, dynamic>? playbackAutoStartOptions() {
     final call = _autoStartOptions;
     final json = call == null ? null : _take(call());
-    return json == null ? null : Map<String, dynamic>.from(jsonDecode(json) as Map);
+    return json == null
+        ? null
+        : Map<String, dynamic>.from(jsonDecode(json) as Map);
   }
 
   /// converter-core's `sentence_spans::sentence_timing` for one chapter: request
@@ -576,7 +641,9 @@ class ConverterCoreJson {
   /// with offsets in Unicode scalars of `text`. Null with an older library.
   Map<String, dynamic>? sentenceTiming(Map<String, dynamic> request) {
     final call = _sentenceTiming;
-    return call == null ? null : _callJson(call, request, 'sentence timing request');
+    return call == null
+        ? null
+        : _callJson(call, request, 'sentence timing request');
   }
 
   /// converter-core's `narration_pairing::follow_target`: the page to turn to so the reader

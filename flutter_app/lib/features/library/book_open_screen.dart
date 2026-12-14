@@ -10,6 +10,7 @@
 // This widget is embedded inside the Reader tab (not pushed as a route)
 // so the MiniPlayerBar and NavigationBar remain visible.
 
+import '../playback/playing_book.dart';
 import 'storage/chapter_layout_switch.dart';
 import 'cover_decoder.dart';
 import 'whole_book_download.dart';

@@ -19,6 +19,7 @@ import 'package:flutter_app/features/library/book_open_screen.dart';
 import 'package:flutter_app/features/reader/pdf_reader_screen.dart';
 import 'package:flutter_app/features/playback/audio_player_service.dart';
 
+import 'support/fake_converter_core_json.dart';
 import 'support/fake_audio_player_service.dart';
 
 import 'package:flutter_app/features/library/storage/local_fulltext_cache.dart';
@@ -146,15 +147,21 @@ class _ThreeChapterConverter extends _DesktopFakeConverter {
   static const _writeDelay = Duration(milliseconds: 300);
 
   @override
-  Future<EbookFulltext> parse({required String inputPath, String jobId = ''}) async =>
-      EbookFulltext.fromJson({
-        'jobId': jobId,
-        'bookTitle': 'Desktop book',
-        'chapters': [
-          for (var i = 0; i < 3; i++)
-            {'index': i, 'name': 'Chapter $i', 'text': 'Um texto em português para ouvir.'},
-        ],
-      });
+  Future<EbookFulltext> parse({
+    required String inputPath,
+    String jobId = '',
+  }) async => EbookFulltext.fromJson({
+    'jobId': jobId,
+    'bookTitle': 'Desktop book',
+    'chapters': [
+      for (var i = 0; i < 3; i++)
+        {
+          'index': i,
+          'name': 'Chapter $i',
+          'text': 'Um texto em português para ouvir.',
+        },
+    ],
+  });
 
   @override
   Future<ConvertedChapterAudio> convertChapter({
@@ -242,7 +249,10 @@ Widget _wrap(
 /// Waits until the conversion job that outlives the widget has wound down: no
 /// chapter is being written and the directory tree stopped changing. A job that
 /// never settles fails the test instead of being deleted underneath.
-Future<void> _awaitConversionSettled(Directory directory, _ThreeChapterConverter converter) async {
+Future<void> _awaitConversionSettled(
+  Directory directory,
+  _ThreeChapterConverter converter,
+) async {
   String snapshot() => directory
       .listSync(recursive: true)
       .map((e) => '${e.path}:${e is File ? e.lengthSync() : 0}')
@@ -255,11 +265,18 @@ Future<void> _awaitConversionSettled(Directory directory, _ThreeChapterConverter
     stable = converter.inFlight == 0 && current == previous ? stable + 1 : 0;
     previous = current;
   }
-  expect(stable, greaterThanOrEqualTo(5), reason: 'the conversion job never settled');
+  expect(
+    stable,
+    greaterThanOrEqualTo(5),
+    reason: 'the conversion job never settled',
+  );
 }
 
 void main() {
-  testWidgets('a chapter chosen while the job is starting is converted', (t) async {
+  setUp(FakeConverterCoreJson.install);
+  testWidgets('a chapter chosen while the job is starting is converted', (
+    t,
+  ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     const channel = MethodChannel('plugins.flutter.io/path_provider');
     final waiting = <Completer<void>>[];
@@ -289,15 +306,28 @@ void main() {
     final player = FakeAudioPlayerService();
     try {
       await t.pumpWidget(
-        _wrap(prefs, 'desktop', cache: _FakeFulltextCache(), player: player, converter: converter),
+        _wrap(
+          prefs,
+          'desktop',
+          cache: _FakeFulltextCache(),
+          player: player,
+          converter: converter,
+        ),
       );
       await t.pumpAndSettle();
-      final container = ProviderScope.containerOf(t.element(find.byType(BookOpenScreen)));
+      final container = ProviderScope.containerOf(
+        t.element(find.byType(BookOpenScreen)),
+      );
       await t.runAsync(() async {
         unawaited(container.read(playbackRequestProvider)!());
         // Let the start advance until the player can ask for chapters, then hold it.
-        for (var i = 0; i < 100 && (player.onPrepareSourceChapter == null || waiting.isEmpty); i++) {
-          if (player.onPrepareSourceChapter == null && waiting.isNotEmpty) waiting.removeAt(0).complete();
+        for (
+          var i = 0;
+          i < 100 && (player.onPrepareSourceChapter == null || waiting.isEmpty);
+          i++
+        ) {
+          if (player.onPrepareSourceChapter == null && waiting.isNotEmpty)
+            waiting.removeAt(0).complete();
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
         // Next chapter, far ahead, before the job is listening for chapter changes.
@@ -322,7 +352,11 @@ void main() {
         await directory.delete(recursive: true);
         // Nothing may write into the removed directory afterwards.
         await Future<void>.delayed(const Duration(milliseconds: 600));
-        expect(directory.existsSync(), isFalse, reason: 'a conversion outlived the test');
+        expect(
+          directory.existsSync(),
+          isFalse,
+          reason: 'a conversion outlived the test',
+        );
       });
     }
   });
@@ -420,44 +454,56 @@ void main() {
 
   // Switching from an open book parses at once, with the viewer still unaware of the text.
   for (final switched in [false, true]) {
-  testWidgets(
-    'first Play on a PDF (switched from another book: $switched) starts at the page on screen',
-    (t) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      const channel = MethodChannel('plugins.flutter.io/path_provider');
-      late Directory directory;
-      await t.runAsync(() async {
-        directory = await Directory.systemTemp.createTemp('pdf-first-play-');
-      });
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (_) async => directory.path);
-      final book = BookEntity(
-        id: 'paged',
-        title: 'Paged book',
-        filePath: '/tmp/paged.pdf',
-        displayFilename: 'paged.pdf',
-        addedAt: DateTime(2025),
-      );
-      final other = BookEntity(
-        id: 'other',
-        title: 'Other book',
-        filePath: '/tmp/other.pdf',
-        displayFilename: 'other.pdf',
-        addedAt: DateTime(2025),
-      );
-      final prefs = await _mockPrefs({
-        'library.books.v1': '[${book.encode()},${other.encode()}]',
-        'reader.pdf.page.paged': 2,
-      });
-      final converter = _PagedPdfConverter();
-      final player = FakeAudioPlayerService();
-      final cache = _FakeFulltextCache();
-      try {
-        if (switched) {
+    testWidgets(
+      'first Play on a PDF (switched from another book: $switched) starts at the page on screen',
+      (t) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        const channel = MethodChannel('plugins.flutter.io/path_provider');
+        late Directory directory;
+        await t.runAsync(() async {
+          directory = await Directory.systemTemp.createTemp('pdf-first-play-');
+        });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (_) async => directory.path);
+        final book = BookEntity(
+          id: 'paged',
+          title: 'Paged book',
+          filePath: '/tmp/paged.pdf',
+          displayFilename: 'paged.pdf',
+          addedAt: DateTime(2025),
+        );
+        final other = BookEntity(
+          id: 'other',
+          title: 'Other book',
+          filePath: '/tmp/other.pdf',
+          displayFilename: 'other.pdf',
+          addedAt: DateTime(2025),
+        );
+        final prefs = await _mockPrefs({
+          'library.books.v1': '[${book.encode()},${other.encode()}]',
+          'reader.pdf.page.paged': 2,
+        });
+        final converter = _PagedPdfConverter();
+        final player = FakeAudioPlayerService();
+        final cache = _FakeFulltextCache();
+        try {
+          if (switched) {
+            await t.pumpWidget(
+              _wrap(
+                prefs,
+                'other',
+                cache: cache,
+                player: player,
+                converter: converter,
+                pdfPageTexts: _pageTexts,
+              ),
+            );
+            await t.pumpAndSettle();
+          }
           await t.pumpWidget(
             _wrap(
               prefs,
-              'other',
+              'paged',
               cache: cache,
               player: player,
               converter: converter,
@@ -465,44 +511,32 @@ void main() {
             ),
           );
           await t.pumpAndSettle();
+          final container = ProviderScope.containerOf(
+            t.element(find.byType(BookOpenScreen)),
+          );
+          // The job stays open while the player has chapters ahead: wait for the first
+          // conversion only.
+          await t.runAsync(() async {
+            unawaited(container.read(playbackRequestProvider)!());
+            for (var i = 0; i < 100 && converter.converted.isEmpty; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            }
+          });
+          expect(converter.converted.first, 1);
+        } finally {
+          await t.pumpWidget(const SizedBox.shrink());
+          await player.dispose();
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+          debugDefaultTargetPlatformOverride = null;
+          await t.runAsync(() async {
+            await directory.delete(recursive: true);
+          });
         }
-        await t.pumpWidget(
-          _wrap(
-            prefs,
-            'paged',
-            cache: cache,
-            player: player,
-            converter: converter,
-            pdfPageTexts: _pageTexts,
-          ),
-        );
-        await t.pumpAndSettle();
-        final container = ProviderScope.containerOf(
-          t.element(find.byType(BookOpenScreen)),
-        );
-        // The job stays open while the player has chapters ahead: wait for the first
-        // conversion only.
-        await t.runAsync(() async {
-          unawaited(container.read(playbackRequestProvider)!());
-          for (var i = 0; i < 100 && converter.converted.isEmpty; i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 50));
-          }
-        });
-        expect(converter.converted.first, 1);
-      } finally {
-        await t.pumpWidget(const SizedBox.shrink());
-        await player.dispose();
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
-        debugDefaultTargetPlatformOverride = null;
-        await t.runAsync(() async {
-          await directory.delete(recursive: true);
-        });
-      }
-    },
-    // The page is placed by converter-core (EPUB2MP3_CONVERTER_FFI).
-    skip: !ConverterCoreJson.available,
-  );
+      },
+      // The page is placed by converter-core (EPUB2MP3_CONVERTER_FFI).
+      skip: !ConverterCoreJson.available,
+    );
   }
 
   for (final (platform, extension) in [
