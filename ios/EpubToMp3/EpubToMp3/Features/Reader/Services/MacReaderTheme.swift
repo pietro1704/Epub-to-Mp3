@@ -12,7 +12,8 @@ enum MacReaderTheme {
         scrollView: NSScrollView,
         textView: NSTextView,
         toolbar: NSView? = nil,
-        labels: [NSTextField] = []
+        labels: [NSTextField] = [],
+        headerFill: NSView? = nil
     ) {
         let appearanceName: NSAppearance.Name?
         switch textSettings.preferredColorScheme {
@@ -37,6 +38,9 @@ enum MacReaderTheme {
         surface.layer?.backgroundColor = colors.background.cgColor
         toolbar?.wantsLayer = true
         toolbar?.layer?.backgroundColor = nil
+        // The header's material follows only light or dark: the theme's page colour goes over it.
+        headerFill?.wantsLayer = true
+        headerFill?.layer?.backgroundColor = colors.background.cgColor
         scrollView.drawsBackground = true
         scrollView.backgroundColor = colors.background
         textView.drawsBackground = true

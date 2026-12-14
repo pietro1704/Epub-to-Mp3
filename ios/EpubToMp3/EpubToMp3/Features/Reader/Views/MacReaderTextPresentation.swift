@@ -269,7 +269,8 @@ final class MacReaderTextPresentation {
             scrollView: contentScrollView,
             textView: textView,
             toolbar: toolbar,
-            labels: [bookTitleLabel, chapterTitleLabel, statusLabel]
+            labels: [bookTitleLabel, chapterTitleLabel, statusLabel],
+            headerFill: composition.headerFill
         )
     }
 
