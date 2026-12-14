@@ -32,12 +32,22 @@ export function decideBatch({ head, runs, prCiActive, now = Date.now(), forceAft
   return { dispatch: true, reason: prCiActive > 0 ? 'last validation is older than the forced interval' : 'no pull request CI is waiting' };
 }
 
+// Transient API errors must not fail the whole scheduled decision: read calls retry with backoff.
+export function retryRead(call, { attempts = 3, delayMs = 2000, sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try { return call(); } catch (error) {
+      if (attempt >= attempts) throw error;
+      sleep(delayMs * attempt);
+    }
+  }
+}
+
 function gh(args) {
   const result = spawnSync('gh', args, { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
   ensure(!result.error && result.status === 0, 'GitHub metadata unavailable');
   return result.stdout;
 }
-const api = path => JSON.parse(gh(['api', path]));
+const api = path => JSON.parse(retryRead(() => gh(['api', path])));
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {

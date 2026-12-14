@@ -21,7 +21,13 @@ class RunnerAcquisitionRetryTest < Minitest::Test
       #!#{RbConfig.ruby}
       require 'json'
       File.open(ENV.fetch('GH_LOG'), 'a') { |file| file.puts ARGV.join(' ') }
-      exit 0 if ARGV.first(2) == %w[run rerun]
+      if ARGV.first(2) == %w[run rerun]
+        if ENV['RERUN_ERROR']
+          warn ENV['RERUN_ERROR']
+          exit 1
+        end
+        exit 0
+      end
       endpoint = ARGV.find { |argument| argument.start_with?('repos/') }.sub(/\\?.*/, '')
       print JSON.parse(File.read(ENV.fetch('GH_FIXTURE'))).fetch(endpoint)
     RUBY
@@ -36,7 +42,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     @workflow.fetch('jobs').fetch('retry')
   end
 
-  def execute(jobs:, annotations: {}, attempt: 1, event: 'pull_request', current: HEAD, pr: '7')
+  def execute(jobs:, annotations: {}, attempt: 1, event: 'pull_request', current: HEAD, pr: '7', rerun_error: nil)
     fixture = {
       'repos/o/r/actions/runs/9' => JSON.generate('run_attempt' => attempt),
       'repos/o/r/pulls/7' => current,
@@ -49,8 +55,9 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     environment = { 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'GH_LOG' => @log,
       'GH_FIXTURE' => File.join(@root, 'fixture.json'), 'REPO' => 'o/r', 'RUN_ID' => '9',
       'HEAD_SHA' => HEAD, 'RUN_EVENT' => event, 'PR_NUMBER' => pr }
-    _out, err, status = Open3.capture3(environment, 'bash', '-c', job.fetch('steps').first.fetch('run'))
-    assert status.success?, err
+    environment['RERUN_ERROR'] = rerun_error if rerun_error
+    @out, @err, @status = Open3.capture3(environment, 'bash', '-c', job.fetch('steps').first.fetch('run'))
+    assert @status.success?, @err unless rerun_error
     File.readlines(@log, chomp: true)
   end
 
@@ -103,5 +110,16 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     refute rerun?(execute(jobs: jobs, annotations: annotations, pr: ''))
     assert rerun?(execute(jobs: jobs, annotations: annotations, event: 'workflow_dispatch'))
     refute rerun?(execute(jobs: jobs, annotations: annotations, event: 'push', current: 'b' * 40))
+  end
+
+  def test_a_rerun_that_raced_another_one_is_a_logged_no_op_but_other_errors_stay_fatal
+    jobs = [[1, 'build']]
+    annotations = { 1 => [MARKER] }
+    execute(jobs: jobs, annotations: annotations,
+            rerun_error: 'run 9 cannot be rerun; This workflow is already running')
+    assert @status.success?, @err
+    assert_includes @out, 'already running'
+    execute(jobs: jobs, annotations: annotations, rerun_error: 'HTTP 500: server error')
+    refute @status.success?, 'any other rerun error must fail the step'
   end
 end

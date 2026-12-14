@@ -84,7 +84,17 @@ jobs:
 
           if (( unacquired > 0 && other == 0 )); then
             echo "Re-running $unacquired unacquired job(s) and their dependents at most twice."
-            gh run rerun "$RUN_ID" --failed --repo "$REPO"
+            # A manual rerun may have raced this one; that answer means the work is already underway.
+            rerun_status=0
+            rerun_output="$(gh run rerun "$RUN_ID" --failed --repo "$REPO" 2>&1)" || rerun_status=$?
+            if (( rerun_status != 0 )); then
+              if grep -Fq 'This workflow is already running' <<< "$rerun_output"; then
+                echo "Run $RUN_ID is already being re-run; nothing to do: $rerun_output"
+              else
+                echo "$rerun_output" >&2
+                exit "$rerun_status"
+              fi
+            fi
           else
             echo "No automatic re-run (unacquired=$unacquired, other failures=$other)."
           fi
