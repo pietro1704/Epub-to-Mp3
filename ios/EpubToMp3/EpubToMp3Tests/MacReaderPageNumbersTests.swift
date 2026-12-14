@@ -284,11 +284,27 @@ final class MacReaderPageNumbersTests: XCTestCase {
                 let first = try XCTUnwrap(indicator()).stringValue
                 XCTAssertEqual(textView.onPageTap?(true), true)
                 XCTAssertEqual(outgoing() != nil, slides, "style \(style.rawValue), reduced \(reduced)")
-                try await Task.sleep(nanoseconds: 800_000_000)
+                // Flip and no-animation turns have no slide overlay: wait for the page to advance too.
+                try await self.waitUntil { outgoing() == nil && indicator()?.stringValue != first }
                 XCTAssertNil(outgoing(), "the transition must not stay over the text")
                 XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first, "the page must advance")
             }
         }
+    }
+
+    /// Page-turn overlays leave on an animation completion, which a busy hosted runner can delay
+    /// well past the animation length; poll instead of sleeping a fixed time.
+    @MainActor
+    private func waitUntilGone(_ what: String, timeout: TimeInterval = 5,
+                               _ find: () -> NSView?) async throws {
+        try await waitUntil(timeout: timeout) { find() == nil }
+        XCTAssertNil(find(), what)
+    }
+
+    @MainActor
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
     }
 
     func testFlipTurnsThePageWithACurl() async throws {
@@ -296,8 +312,7 @@ final class MacReaderPageNumbersTests: XCTestCase {
             let root = try XCTUnwrap(textView.window?.contentView)
             XCTAssertEqual(textView.onPageTap?(true), true)
             XCTAssertNotNil(self.descendant(of: root, identifier: "reader.pageCurl"))
-            try await Task.sleep(nanoseconds: 900_000_000)
-            XCTAssertNil(self.descendant(of: root, identifier: "reader.pageCurl"))
+            try await self.waitUntilGone("the curl must finish") { self.descendant(of: root, identifier: "reader.pageCurl") }
         }
     }
 
@@ -317,15 +332,13 @@ final class MacReaderPageNumbersTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(curl()).progress, 0.2, accuracy: 0.02, "the sheet follows the fingers")
             XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "nothing turns while dragging")
             XCTAssertTrue(swipe(0, 0, .ended, []))
-            try await Task.sleep(nanoseconds: 700_000_000)
-            XCTAssertNil(curl())
+            try await self.waitUntilGone("a short drag must settle") { curl() }
             XCTAssertEqual(try XCTUnwrap(indicator()).stringValue, first, "a short drag falls back")
 
             XCTAssertTrue(swipe(-width * 0.5, 0, .began, []))
             XCTAssertTrue(swipe(0, 0, .ended, []))
             XCTAssertTrue(swipe(-30, 0, [], .began), "momentum does not scroll the new page")
-            try await Task.sleep(nanoseconds: 700_000_000)
-            XCTAssertNil(curl())
+            try await self.waitUntilGone("a long drag must finish the turn") { curl() }
             XCTAssertNotEqual(try XCTUnwrap(indicator()).stringValue, first)
         }
     }
