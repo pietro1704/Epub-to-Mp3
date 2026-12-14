@@ -115,25 +115,17 @@ mixin BookLocalPlaybackExecution
           );
         }
       }
-      if (isNewJob) {
-        // The book's own punctuation choices (reading menu) apply from this new audio on.
-        final bookPunctuation = ref.read(
-          bookPunctuationProvider(widget.bookId),
-        );
-        if (bookPunctuation != null) {
-          ttsSnapshot = ttsSnapshot.withPunctuationNarration(
-            quotes: bookPunctuation.quotes,
-            parentheses: bookPunctuation.parentheses,
-            dashes: bookPunctuation.dashes,
-            colons: bookPunctuation.colons,
-          );
-        }
-      }
       final ttsSupport = await getApplicationSupportDirectory();
       if (!_isCurrentConversion(generation)) return;
       final corrections = ref.read(bookLanguageCorrectionsProvider);
-      final requestedOptionsJson = corrections.applying(
-        ttsSnapshot.optionsJson(modelsRoot: '${ttsSupport.path}/tts-models'),
+      // The book's own punctuation choices (reading menu) reach every job: new, running
+      // or resumed.
+      final bookPunctuation = BookPunctuation(ref.read(sharedPrefsProvider));
+      final requestedOptionsJson = bookPunctuation.applying(
+        corrections.applying(
+          ttsSnapshot.optionsJson(modelsRoot: '${ttsSupport.path}/tts-models'),
+          bookId: widget.bookId,
+        ),
         bookId: widget.bookId,
       );
       late LocalConversionJob job;
@@ -171,8 +163,11 @@ mixin BookLocalPlaybackExecution
         );
         // A language the user corrected since this job was created applies to
         // its remaining chapters too.
-        final corrected = corrections.applying(
-          job.conversionOptionsJson ?? requestedOptionsJson,
+        final corrected = bookPunctuation.applying(
+          corrections.applying(
+            job.conversionOptionsJson ?? requestedOptionsJson,
+            bookId: widget.bookId,
+          ),
           bookId: widget.bookId,
         );
         if (corrected != job.conversionOptionsJson) {
