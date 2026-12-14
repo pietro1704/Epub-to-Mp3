@@ -456,3 +456,15 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         ApplicationSupportRoot.isRunningUnderXCTest(environment: environment, classLookup: classLookup)
     }
 }
+
+extension CancelledConversionResume {
+    /// Converts a library book and records the job on it.
+    static func convert(bookID: String, options: ConversionOptions, library: LibraryStore) async throws {
+        let file = try await library.openBookFileAsync(id: bookID, markingRead: false)
+        let accessing = file.startAccessingSecurityScopedResource()
+        defer { if accessing { file.stopAccessingSecurityScopedResource() } }
+        let result = try await RustConversionCoordinator().convert(
+            bookURL: file, jobID: UUID().uuidString, options: options)
+        library.recordConversion(jobId: result.jobID, for: bookID)
+    }
+}
