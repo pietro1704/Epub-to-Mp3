@@ -323,6 +323,8 @@ final class ReaderListeningSession {
                 bindPlayback(book.id, priority)
                 player.playbackClock.audioOutput.bindReaderJob(pending.jobId, to: book.id)
                 player.play(snapshot: pending, startingAt: 0, restoreAutoplay: false)
+                // No audio yet: the player still has to know which chapter the job is producing.
+                player.services.queue.selectChapter(priority)
                 updateChapterEstimates(self.chapterEstimates, for: book.id)
                 player.approximateSeekJobID = jobID
                 installedPending = true

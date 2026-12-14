@@ -135,6 +135,7 @@ final class PlaybackServices {
             playing: { [weak authority] in authority?.playbackPlayingChanged($0) },
             paused: { [weak authority] in authority?.playbackPauseOwnershipChanged($0) },
             speech: { [weak authority] in authority?.playbackSpeechChanged($0) },
+            segmentMode: { [weak authority] in authority?.playbackSegmentModeChanged($0) },
             rate: { [weak authority] in authority?.playbackRateChanged($0) },
             play: { [weak authority] in authority?.play(snapshot: $0, startingAt: $1, restoreAutoplay: $2) },
             publish: { [weak self] in self?.observation.updateNowPlayingInfo() },
