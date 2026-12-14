@@ -73,12 +73,14 @@ NarrationPlan _plan({
   bool mainMissing = false,
   bool question = false,
   List<NarrationMissingNotice> notices = const [],
+  Map<String, TtsSelection> languageVoices = const {},
 }) => NarrationPlan(
   decision: NarrationDecision(
     language: language,
     source: language == null ? NarrationDecisionSource.undetermined : NarrationDecisionSource.profile,
   ),
   main: main,
+  languageVoices: languageVoices,
   mainMissing: mainMissing,
   needsLanguageQuestion: question,
   notifyMissing: notices,
@@ -300,6 +302,32 @@ void main() {
       final result = await _resolve(converter, cache, path);
       expect(result, isA<UnchangedNarration>());
       expect(converter.requests, isEmpty, reason: 'neither the first detected nor the declared language is guessed');
+    });
+  });
+
+  group('the plan voices for the other languages reach the job', () {
+    const english = TtsSelection(engine: 'piper', modelId: 'en_US-ljspeech-medium');
+
+    test('a pt book keeping its primary still carries the en voice', () async {
+      final (cache, path) = await _fixture();
+      final converter = _PlanConverter(
+        analysis: _analysis(confirmed: 'pt', languages: ['pt', 'en'], primary: 'pt'),
+        plan: _plan(
+          language: 'pt',
+          main: _answer(LanguageModelStatus.selected, selection: _faber, source: 'primary'),
+          languageVoices: {'en': english},
+        ),
+      );
+      final result = await _resolve(
+        converter,
+        cache,
+        path,
+        configured: _faberPrimary,
+        installed: {'pt_BR-faber-medium', 'en_US-ljspeech-medium'},
+      );
+      expect(result, isA<ResolvedNarration>());
+      final json = (result as ResolvedNarration).preferences.toJson();
+      expect((json['language_voices'] as Map)['en']['model_id'], 'en_US-ljspeech-medium');
     });
   });
 

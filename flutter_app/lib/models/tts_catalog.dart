@@ -148,6 +148,10 @@ class TtsCatalog {
       footnoteNarration: preferences.footnoteNarration,
       silenceTrim: preferences.silenceTrim,
       punctuationNarration: preferences.punctuationNarration,
+      languageVoices: {
+        for (final entry in preferences.languageVoices.entries)
+          entry.key: capture(entry.value),
+      },
     );
   }
 
