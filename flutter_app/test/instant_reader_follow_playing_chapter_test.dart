@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_converter_core_json.dart';
 import 'support/fake_audio_player_service.dart';
 
 Future<FakeAudioPlayerService> _openReader(
@@ -60,6 +61,7 @@ Future<void> _playChapter(
 }
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   testWidgets('a reader that left the playing chapter stays until asked back', (
     tester,
   ) async {

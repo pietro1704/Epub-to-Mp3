@@ -12,7 +12,7 @@ extension _BookPlayerBinding on BookPlaybackSession {
         if (source[index].text.trim().isNotEmpty) index,
     ];
     player.onPrepareSourceChapter = (target, {required seekable}) {
-      if (!mounted || player.currentBookId != widget.bookId) {
+      if (!mounted || !player.holdsBook(widget.bookId)) {
         return Future.value(false);
       }
       _playbackStartup.invalidate();
@@ -41,7 +41,7 @@ extension _BookPlayerBinding on BookPlaybackSession {
         readerSettingsProvider(widget.bookId)
             .select((settings) => settings.audioRate),
         (_, rate) {
-          if (player.currentBookId == widget.bookId) {
+          if (player.holdsBook(widget.bookId)) {
             unawaited(player.setSpeed(rate));
           }
         },
@@ -50,7 +50,7 @@ extension _BookPlayerBinding on BookPlaybackSession {
     player.onSkipOutsideCache = (sourceChapter, target) async {
       final chapters = _fulltext?.chapters;
       if (!mounted ||
-          player.currentBookId != widget.bookId ||
+          !player.holdsBook(widget.bookId) ||
           chapters == null ||
           sourceChapter < 0 ||
           sourceChapter >= chapters.length ||

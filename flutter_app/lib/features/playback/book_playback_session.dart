@@ -122,9 +122,8 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   /// Where the page the PDF viewer shows starts in the narration; null when it
   /// cannot be placed.
   Future<ReaderListeningPosition?> _pdfPagePosition() async {
-    final page = PdfPageStore(
-      ref.read(sharedPrefsProvider),
-    ).savedPage(widget.bookId);
+    final page = PdfPageStore(ref.read(sharedPrefsProvider))
+        .savedPage(widget.bookId);
     if (page == null) return null;
     try {
       final book = ref
@@ -348,8 +347,12 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     _resumeGuard = ResumeRestorationGuard();
 
     if (nextBookId != null) {
-      final cleared = ref.read(playbackCoordinatorProvider).selectBook(nextBookId);
-      unawaited(service == null ? cleared : cleared.whenComplete(service.cancel));
+      final cleared = ref
+          .read(playbackCoordinatorProvider)
+          .selectBook(nextBookId);
+      unawaited(
+        service == null ? cleared : cleared.whenComplete(service.cancel),
+      );
     } else if (service != null) {
       unawaited(service.cancel());
     }
@@ -361,7 +364,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
     final player = _boundPlayer;
     _boundPlayer = null;
     if (player != null &&
-        player.currentBookId == widget.bookId &&
+        player.holdsBook(widget.bookId) &&
         player.hasQueuedAudio) {
       unawaited(() async {
         try {

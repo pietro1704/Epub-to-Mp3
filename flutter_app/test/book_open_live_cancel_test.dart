@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_converter_core_json.dart';
 import 'support/fake_audio_player_service.dart';
 
 class _MapFulltextCache extends LocalFulltextCache {
@@ -237,6 +238,7 @@ Future<bool> _waitFor(
 }
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   testWidgets(
     'opening another book while live narration plays clears playback to idle before cancelling',
     (tester) async {
