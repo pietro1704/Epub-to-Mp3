@@ -35,6 +35,7 @@ fn finished_chapter_artifact_syncs_once_regardless_of_chunk_count() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,

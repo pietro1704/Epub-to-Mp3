@@ -136,6 +136,24 @@ fn compatible_secondary_is_language_routing_without_mutating_preferences() {
 }
 
 #[test]
+fn a_language_voice_of_the_plan_reads_its_language_over_the_book_voice() {
+    let mut preferences = crate::tts_preferences::TtsPreferences::app_default(true);
+    let mut english = preferences.primary.clone();
+    english.model_id = Some("en_US-ljspeech-medium".into());
+    preferences
+        .language_voices
+        .insert("en".into(), english.clone());
+    let routed = preferences_for_language(&preferences, Some("en-US"));
+    assert_eq!(routed.primary, english);
+    assert!(routed.language_voices.is_empty());
+    // The book language keeps the book voice.
+    assert_eq!(
+        preferences_for_language(&preferences, Some("pt-BR")),
+        preferences
+    );
+}
+
+#[test]
 fn markup_language_is_validated_and_its_region_is_preserved_when_content_agrees() {
     assert_eq!(
         markup_language("<html xml:lang=\"pt-PT\"><body>text</body></html>"),

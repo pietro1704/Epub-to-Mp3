@@ -127,6 +127,7 @@ fn streamed_sentence_marks_follow_the_encoded_audio_even_from_the_cache() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         primary: TtsSelection {
             engine: "mark-contract".into(),
             model_id: None,

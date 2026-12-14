@@ -52,6 +52,7 @@ fn typed_policy_staging_stays_in_job_output_and_is_cleaned_on_every_exit() {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             policy_version: None,
             primary: TtsSelection {
                 session: None,

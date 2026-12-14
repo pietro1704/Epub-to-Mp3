@@ -16,6 +16,7 @@ fn empty_typed_manifest_metadata_preserves_legacy_shape_and_nondefault_round_tri
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: primary.clone(),
         secondary: None,

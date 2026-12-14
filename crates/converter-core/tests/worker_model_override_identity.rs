@@ -71,6 +71,7 @@ fn explicit_selection_never_reuses_another_models_audio() {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             policy_version: None,
             primary: converter_core::tts_preferences::TtsSelection {
                 session: None,
