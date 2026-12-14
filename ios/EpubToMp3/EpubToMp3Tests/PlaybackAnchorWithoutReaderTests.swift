@@ -27,4 +27,25 @@ final class PlaybackAnchorWithoutReaderTests: XCTestCase {
         XCTAssertTrue(player.isPlaybackForReaderBook("narrated"), "its reader must follow the narration")
         XCTAssertFalse(player.isPlaybackForReaderBook("another"))
     }
+
+    /// OTHER-BOOK-SHOWS-PREVIOUS-HIGHLIGHT: another book is opened over the restored audio before the first resume.
+    func testResumingUnderAnotherBooksReaderKeepsTheAudioWithItsOwnBook() throws {
+        let suite = "playback-anchor-other-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let location = ReaderLocation(defaults: defaults)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: location)
+        defer {
+            player.stop()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        location.bindPlayingBook("narrated", chapter: 0)
+        location.readerChapter = 0
+        location.setReadingBook("opened")
+
+        player.resume()
+
+        XCTAssertFalse(player.isPlaybackForReaderBook("opened"), "the other book must not show its highlight")
+        XCTAssertTrue(player.isPlaybackForReaderBook("narrated"))
+    }
 }
