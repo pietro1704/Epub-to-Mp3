@@ -238,6 +238,7 @@ mod chapter_duration_boundary;
 mod chapter_range_boundary;
 mod conversion_chapter_progress_boundary;
 mod conversion_queue_boundary;
+mod device_log_boundary;
 mod library_order_boundary;
 mod library_progress_boundary;
 mod playback_resume_boundary;
