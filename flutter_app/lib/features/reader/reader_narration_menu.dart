@@ -330,7 +330,10 @@ class ReaderNarrationMenu extends ConsumerWidget {
         // Per book, and used from the next audio generated: nothing playing is changed.
         await ref
             .read(bookPunctuationProvider(bookId!).notifier)
-            .change((current) => value.toggled(current));
+            .change(
+              (current) => value.toggled(current),
+              base: globalPreferences.punctuationNarration,
+            );
         return;
       }
       if (value == _openModels) {

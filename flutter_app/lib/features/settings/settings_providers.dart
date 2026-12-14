@@ -212,8 +212,12 @@ class BookPunctuationNotifier extends StateNotifier<PunctuationNarration?> {
   final BookPunctuation _store;
   final String _bookId;
 
-  Future<void> change(PunctuationNarration Function(PunctuationNarration) edit) async {
-    state = edit(state ?? const PunctuationNarration());
+  /// [base] is what the book reads with while it has no choice of its own (the global setting).
+  Future<void> change(
+    PunctuationNarration Function(PunctuationNarration) edit, {
+    PunctuationNarration base = const PunctuationNarration(),
+  }) async {
+    state = edit(state ?? base);
     await _store.set(_bookId, state!);
   }
 }
