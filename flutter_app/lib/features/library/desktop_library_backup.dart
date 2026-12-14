@@ -5,14 +5,30 @@ import 'dart:isolate';
 import 'package:archive/archive_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../conversion/converter_core_json.dart';
 import 'storage/library_store.dart';
+
+typedef LibraryRestorePlan = Map<String, dynamic>? Function(
+  Map<String, dynamic> request,
+);
+
+/// What a restore brought back.
+class LibraryRestoreResult {
+  const LibraryRestoreResult({required this.restored, required this.skipped});
+  final int restored;
+  final int skipped;
+}
 
 /// A portable copy of library books, saved positions and app preferences.
 class DesktopLibraryBackup {
   DesktopLibraryBackup({
     required this._library,
     required this._preferences,
-  });
+    LibraryRestorePlan? restorePlan,
+  }) : _restorePlan =
+           restorePlan ??
+           ((request) => ConverterCoreJson.sharedIfAvailable
+               ?.libraryRestorePlan(request));
 
   static const fileName = 'EpubToMp3 Backup.zip';
   static const _format = 'epubtomp3-library-backup';
@@ -59,6 +75,91 @@ class DesktopLibraryBackup {
 
   final LibraryStore _library;
   final SharedPreferences _preferences;
+  final LibraryRestorePlan _restorePlan;
+
+  /// Brings books, positions and settings back from [archive]. converter-core
+  /// decides what returns (local data wins); this only extracts the books into
+  /// [booksDirectory] and stores the planned values. Generated audio and speech
+  /// models are not in a backup and are regenerated on demand.
+  bool get libraryIsEmpty => _library.books.isEmpty;
+
+  Future<LibraryRestoreResult> restoreFrom(
+    File archive,
+    Directory booksDirectory,
+  ) async {
+    if (_library.loadError != null) {
+      throw StateError('Cannot restore into an unreadable library index');
+    }
+    final manifest = await Isolate.run(() => _readManifest(archive.path));
+    final plan = _restorePlan({
+      'manifest': manifest,
+      'existingBookIds': [for (final book in _library.books) book.id],
+      'existingSettingKeys': _preferences.getKeys().toList(),
+    });
+    if (plan == null) {
+      throw UnsupportedError(
+        'This converter does not support restoring backups',
+      );
+    }
+    final planned = (plan['books'] as List).cast<Map>();
+    final extracted = await Isolate.run(
+      () => _extractBooks(archive.path, booksDirectory.path, [
+        for (final book in planned)
+          (id: book['id'] as String, path: book['archivePath'] as String),
+      ]),
+    );
+    var restored = 0;
+    var skipped = (plan['skipped'] as List).length;
+    for (final book in planned) {
+      final id = book['id'] as String;
+      final path = extracted[id];
+      if (path == null) {
+        skipped++;
+        continue;
+      }
+      final imported = await _library.importBook(
+        path,
+        displayFilename: (book['entry'] as Map)['displayFilename'] as String?,
+      );
+      if (imported.id != id) {
+        // The file does not match the id in the manifest: not the book it claims.
+        _library.remove(imported.id);
+        await File(path).delete();
+        skipped++;
+        continue;
+      }
+      restored++;
+      final saved = (plan['positions'] as Map)[id] as Map?;
+      if (saved != null) {
+        final keys = _positionKeys(id);
+        for (final entry in saved.entries) {
+          final key = keys[entry.key];
+          if (key != null) await _store(key, entry.value);
+        }
+      }
+    }
+    for (final entry in (plan['settings'] as Map).entries) {
+      await _store(entry.key as String, entry.value);
+    }
+    return LibraryRestoreResult(restored: restored, skipped: skipped);
+  }
+
+  Future<void> _store(String key, Object? value) async {
+    switch (value) {
+      case final bool v:
+        await _preferences.setBool(key, v);
+      case final int v:
+        await _preferences.setInt(key, v);
+      case final double v:
+        await _preferences.setDouble(key, v);
+      case final String v:
+        await _preferences.setString(key, v);
+      case final List<dynamic> v when v.every((item) => item is String):
+        await _preferences.setStringList(key, v.cast<String>());
+      default:
+        break;
+    }
+  }
 
   Future<File> writeTo(Directory directory) async {
     if (_library.loadError != null) {
@@ -104,7 +205,10 @@ class DesktopLibraryBackup {
     return _writeArchive(directory, files, manifest);
   }
 
-  Map<String, Object> _positions(String bookId) => _readPreferences({
+  Map<String, Object> _positions(String bookId) =>
+      _readPreferences(_positionKeys(bookId));
+
+  static Map<String, String> _positionKeys(String bookId) => {
     'readingChapterIndex': 'readPos_ch_$bookId',
     'readingPageIndex': 'readPos_pg_$bookId',
     'pdfPageNumber': 'reader.pdf.page.$bookId',
@@ -115,7 +219,7 @@ class DesktopLibraryBackup {
     'listeningTextOffset': 'resume:book:$bookId:textOffset',
     'listeningHeardAt': 'resume:book:$bookId:heardAt',
     'listeningMovedAfterPause': 'resume:book:$bookId:movedAfterPause',
-  });
+  };
 
   Map<String, Object> _readPreferences(Map<String, String> keys) => {
     for (final key in keys.entries)
@@ -182,6 +286,53 @@ bool _isLibraryBackup(File file) {
         manifest['version'] == 1;
   } on Exception {
     return false;
+  } finally {
+    input.closeSync();
+  }
+}
+
+Map<String, dynamic> _readManifest(String archivePath) {
+  final input = InputFileStream(archivePath);
+  try {
+    final entry = ZipDecoder()
+        .decodeStream(input)
+        .find(DesktopLibraryBackup._manifestName);
+    if (entry == null) throw const FormatException('Not a library backup');
+    final manifest = jsonDecode(utf8.decode(entry.content));
+    if (manifest is! Map<String, dynamic>) {
+      throw const FormatException('Not a library backup');
+    }
+    return manifest;
+  } finally {
+    input.closeSync();
+  }
+}
+
+/// Writes the planned books next to each other under [directory]; returns id to file.
+Future<Map<String, String>> _extractBooks(
+  String archivePath,
+  String directory,
+  List<({String id, String path})> books,
+) async {
+  final input = InputFileStream(archivePath);
+  try {
+    final archive = ZipDecoder().decodeStream(input);
+    final out = <String, String>{};
+    for (final book in books) {
+      final entry = archive.find(book.path);
+      if (entry == null || !entry.isFile) continue;
+      final target = File(
+        '$directory${Platform.pathSeparator}${book.path.split('/').last}',
+      );
+      final sink = OutputFileStream(target.path);
+      try {
+        entry.writeContent(sink);
+      } finally {
+        await sink.close();
+      }
+      out[book.id] = target.path;
+    }
+    return out;
   } finally {
     input.closeSync();
   }

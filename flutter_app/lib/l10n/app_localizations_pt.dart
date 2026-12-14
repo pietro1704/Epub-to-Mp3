@@ -400,6 +400,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopBackupSaved => 'Backup salvo.';
 
   @override
+  String get restoreFromBackup => 'Restaurar do backup';
+
+  @override
+  String desktopRestoreDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count livros restaurados.',
+      one: '1 livro restaurado.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get desktopRestoreFailed =>
+      'Não foi possível restaurar o backup. Escolha um arquivo de backup do EpubToMp3.';
+
+  @override
   String get desktopBackupFailed =>
       'Não foi possível salvar o backup. Confira a pasta e os arquivos dos livros.';
 

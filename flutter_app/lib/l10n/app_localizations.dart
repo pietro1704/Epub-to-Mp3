@@ -814,6 +814,24 @@ abstract class AppLocalizations {
   /// **'Backup saved.'**
   String get desktopBackupSaved;
 
+  /// No description provided for @restoreFromBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get restoreFromBackup;
+
+  /// No description provided for @desktopRestoreDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book restored.} other{{count} books restored.}}'**
+  String desktopRestoreDone(int count);
+
+  /// No description provided for @desktopRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the backup. Choose an EpubToMp3 backup archive.'**
+  String get desktopRestoreFailed;
+
   /// No description provided for @desktopBackupFailed.
   ///
   /// In en, this message translates to:

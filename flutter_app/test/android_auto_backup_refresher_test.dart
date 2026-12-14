@@ -67,4 +67,82 @@ void main() {
     addTearDown(broken.dispose);
     await broken.refresh(AppLifecycleState.paused);
   });
+
+  test(
+    'restores the Auto Backup archive into an empty library before any write',
+    () async {
+      final book = File('${root.path}/poem.epub')..writeAsStringSync('epub');
+      await library.importBook(book.path);
+      await refresher.refresh(AppLifecycleState.paused);
+      final saved = archive().readAsBytesSync();
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fresh = LibraryStore(prefs: prefs);
+      addTearDown(fresh.dispose);
+      final restored = <String>[];
+      final restoring = _RestoringBackup(fresh, prefs, restored);
+      final next = AndroidAutoBackupRefresher(
+        backup: restoring,
+        directory: () async => Directory('${root.path}/auto-backup'),
+        booksDirectory: () async => Directory('${root.path}/restored'),
+      );
+      addTearDown(next.dispose);
+
+      await next.restoreIfLibraryEmpty();
+      await next.refresh(AppLifecycleState.paused);
+
+      expect(restored, [archive().path]);
+      expect(
+        restoring.events,
+        ['restore', 'write'],
+        reason:
+            'the archive is restored before an empty library can replace it',
+      );
+      expect(saved, isNotEmpty);
+    },
+  );
+
+  test('a library with books is never restored over', () async {
+    final book = File('${root.path}/poem.epub')..writeAsStringSync('epub');
+    await library.importBook(book.path);
+    await refresher.refresh(AppLifecycleState.paused);
+    final restored = <String>[];
+    final prefs = await SharedPreferences.getInstance();
+    final next = AndroidAutoBackupRefresher(
+      backup: _RestoringBackup(library, prefs, restored),
+      directory: () async => Directory('${root.path}/auto-backup'),
+      booksDirectory: () async => Directory('${root.path}/restored'),
+    );
+    addTearDown(next.dispose);
+    await next.restoreIfLibraryEmpty();
+    expect(restored, isEmpty);
+  });
+}
+
+class _RestoringBackup extends DesktopLibraryBackup {
+  _RestoringBackup(this.store, SharedPreferences preferences, this.restored)
+    : super(library: store, preferences: preferences);
+
+  final LibraryStore store;
+  final List<String> restored;
+  final events = <String>[];
+  var _count = 0;
+
+  @override
+  Future<LibraryRestoreResult> restoreFrom(
+    File archive,
+    Directory books,
+  ) async {
+    restored.add(archive.path);
+    events.add('restore');
+    _count++;
+    return LibraryRestoreResult(restored: _count, skipped: 0);
+  }
+
+  @override
+  Future<File> writeTo(Directory directory) async {
+    events.add('write');
+    return super.writeTo(directory);
+  }
 }
