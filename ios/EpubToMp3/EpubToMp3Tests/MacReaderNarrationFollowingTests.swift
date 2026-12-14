@@ -493,7 +493,9 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         harness.installTeardown(in: self)
         harness.document.hasRestoredInitialPosition = true
         let source = try PdfFixture.createMultiPage(pages: [(heading: "Long page",
-            body: ((1...37).map { _ in "The calm synthetic river keeps flowing." } + ["Lighthouse signals the harbor."])
+            body: (["amber", "birch", "cedar", "delta", "ember", "fjord", "grove", "heron", "inlet", "jetty", "knoll", "larch",
+                    "marsh", "nettle", "orchid", "pebble", "quartz", "reed", "sorrel", "thistle", "umber", "vale", "willow", "yarrow"]
+                .map { "The \($0) river keeps flowing past the quiet bank." } + ["Lighthouse signals the harbor."])
                 .joined(separator: "\n"))])
         defer { try? FileManager.default.removeItem(at: source) }
         harness.controller.view.layoutSubtreeIfNeeded()
@@ -501,11 +503,11 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         let pdf = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
         pdf.displayMode = .singlePageContinuous
         pdf.autoScales = false
-        pdf.scaleFactor = 2
+        pdf.scaleFactor = 3
         pdf.layoutDocumentView()
         let page = try XCTUnwrap(pdf.document?.page(at: 0))
         let text = try XCTUnwrap(pdf.audioMap?.chapters.first?.text)
-        let spoken = try XCTUnwrap(text.range(of: "Lighthouse"))
+        let spoken = try XCTUnwrap(text.range(of: "Lighthouse"), "Narration text: \(text)")
         let offset = text.utf16.distance(from: text.utf16.startIndex, to: spoken.lowerBound)
         let onPage = (try XCTUnwrap(page.string) as NSString).range(of: "Lighthouse")
         let line = try XCTUnwrap(page.selection(for: onPage)).bounds(for: page)
