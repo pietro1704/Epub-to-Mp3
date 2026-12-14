@@ -58,6 +58,25 @@ final class BookVoiceOverrideTests: XCTestCase {
                      "Other books keep the default")
     }
 
+    func testBookPunctuationReachesAJobThatCarriesNoSpeechPreferences() throws {
+        let suite = "book-punctuation-bare-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let punctuation = BookPunctuation(defaults: defaults)
+        punctuation.set(\.dashes, true, bookID: suite)
+        punctuation.set(\.colons, true, bookID: suite)
+        var options = ConversionOptions()
+        options.engine = "piper"
+        options.modelID = cadu.modelID
+
+        let sent = try XCTUnwrap(punctuation.applying(to: options, bookID: suite).ttsPreferences)
+
+        XCTAssertEqual(sent.punctuationNarration?.dashes, true)
+        XCTAssertEqual(sent.punctuationNarration?.colons, true)
+        XCTAssertEqual(sent.primary, cadu, "The job keeps its own voice")
+        XCTAssertFalse(sent.allowOnlineFallback, "Online consent is never invented")
+    }
+
     func testPlaybackAsksRustWithTheBookVoiceAndAppliesItWithoutALanguage() async throws {
         let suite = "book-voice-playback-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

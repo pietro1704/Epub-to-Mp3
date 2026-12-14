@@ -55,8 +55,14 @@ struct BookPunctuation {
 
     /// Puts the book's choices into the options conversion receives.
     func applying(to options: ConversionOptions, bookID: String) -> ConversionOptions {
-        guard stored[bookID] != nil, var preferences = options.ttsPreferences else { return options }
+        guard stored[bookID] != nil else { return options }
         var options = options
+        // A job may carry only its engine and voice; the book's choice still has to reach Rust.
+        // Online fallback stays at the user's stored consent.
+        var preferences = options.ttsPreferences ?? TtsPreferences(
+            primary: TtsSelection(engine: options.engine ?? "piper", modelID: options.modelID, voice: options.voice),
+            secondary: nil,
+            allowOnlineFallback: defaults.bool(forKey: SpeechPreferenceMigration.Key.onlineFallbackConsent))
         preferences.punctuationNarration = narration(bookID: bookID, general: preferences.punctuationNarration).sentValue
         options.ttsPreferences = preferences
         return options
