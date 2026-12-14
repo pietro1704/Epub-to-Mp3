@@ -178,6 +178,31 @@ impl ConversionWorker {
         let note_edges: &[usize] = spoken_chapter
             .as_ref()
             .map_or(&[], |spoken| &spoken.note_edges);
+        let markup = super::language_routing::markup_languages_for_narration(
+            &chapter.language_spans,
+            text_offset,
+            spoken_chapter.as_ref(),
+        );
+        // The monolingual default routes every passage to the main language only until the
+        // chapter holds a passage that is confidently another one.
+        let soft_language = request.language.is_some() && context.request.language.is_none();
+        let foreign_passages = if soft_language || !markup.is_empty() {
+            crate::language::foreign_passages(
+                text,
+                &paragraph_ends,
+                request.language.as_deref().or(language),
+                &self.language_overrides,
+                &markup,
+                source_index,
+                text_offset,
+            )
+        } else {
+            Vec::new()
+        };
+        self.chapter_markup_languages
+            .lock()
+            .expect("markup languages lock")
+            .insert(source_index, (markup, soft_language));
         let engine = &preferences.primary.engine;
         let base_request_key = chapter_audio_request_key(
             &book_key,
@@ -207,6 +232,21 @@ impl ConversionWorker {
                     &self.language_overrides,
                 ))
                 .expect("language request identity")
+                .as_slice(),
+            )
+        };
+        // Passages read in another language than the book's (by markup or confident detection)
+        // are part of the chapter's audio identity; chapters without any keep their audio.
+        let base_request_key = if foreign_passages.is_empty() {
+            base_request_key
+        } else {
+            cache::sha256_bytes(
+                serde_json::to_vec(&(
+                    "book-passage-language-v1",
+                    &base_request_key,
+                    &foreign_passages,
+                ))
+                .expect("passage language identity")
                 .as_slice(),
             )
         };

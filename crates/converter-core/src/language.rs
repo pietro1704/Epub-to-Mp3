@@ -36,6 +36,15 @@ impl LanguageOverride {
     }
 }
 
+/// A range of a chapter's text (Unicode scalars) that the book's own markup tags with a language
+/// (`lang` / `xml:lang`). It outranks detection and ranks below a manual or corrected language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LanguageSpan {
+    pub start: usize,
+    pub end: usize,
+    pub language: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanguagePassage {
     pub bytes: Range<usize>,
@@ -387,12 +396,68 @@ pub fn analyze_book<'a>(
     Ok(result)
 }
 
+/// The passages of `text` read in a language other than the book's `main` one: (scalar range,
+/// language base). Empty when the whole text is in the book language.
+pub fn foreign_passages(
+    text: &str,
+    paragraph_ends: &[usize],
+    main: Option<&str>,
+    overrides: &[LanguageOverride],
+    markup: &[LanguageSpan],
+    chapter: usize,
+    source_offset: usize,
+) -> Vec<(usize, usize, String)> {
+    let main_base = main.map(|tag| base(tag).to_ascii_lowercase());
+    passages_with_markup(
+        text,
+        paragraph_ends,
+        main,
+        overrides,
+        markup,
+        chapter,
+        source_offset,
+        None,
+    )
+    .into_iter()
+    .filter_map(|passage| {
+        let language = base(passage.language.as_deref()?).to_ascii_lowercase();
+        (Some(&language) != main_base.as_ref())
+            .then(|| (passage.scalars.start, passage.scalars.end, language))
+    })
+    .collect()
+}
+
 /// Retains source order and coordinates; it never interleaves parallel translations.
 pub fn passages(
     text: &str,
     paragraph_ends: &[usize],
     fallback: Option<&str>,
     overrides: &[LanguageOverride],
+    chapter: usize,
+    source_offset: usize,
+    manual_language: Option<&str>,
+) -> Vec<LanguagePassage> {
+    passages_with_markup(
+        text,
+        paragraph_ends,
+        fallback,
+        overrides,
+        &[],
+        chapter,
+        source_offset,
+        manual_language,
+    )
+}
+
+/// `passages` plus the languages the book's markup declares for ranges of `text` (same
+/// coordinates as `overrides`: chapter scalars, `source_offset` being where `text` starts).
+#[allow(clippy::too_many_arguments)]
+pub fn passages_with_markup(
+    text: &str,
+    paragraph_ends: &[usize],
+    fallback: Option<&str>,
+    overrides: &[LanguageOverride],
+    markup: &[LanguageSpan],
     chapter: usize,
     source_offset: usize,
     manual_language: Option<&str>,
@@ -414,6 +479,16 @@ pub fn passages(
         .filter(|value| value.chapter_index == chapter)
     {
         for absolute in [correction.start, correction.end] {
+            if let Some(relative) = absolute
+                .checked_sub(source_offset)
+                .filter(|offset| *offset > 0 && *offset < total)
+            {
+                ends.insert(relative);
+            }
+        }
+    }
+    for span in markup {
+        for absolute in [span.start, span.end] {
             if let Some(relative) = absolute
                 .checked_sub(source_offset)
                 .filter(|offset| *offset > 0 && *offset < total)
@@ -446,6 +521,16 @@ pub fn passages(
             })
             .map(|value| value.language.clone())
             .or_else(|| manual_language.map(str::to_owned))
+            .or_else(|| {
+                // Innermost markup wins: spans arrive outer first.
+                markup
+                    .iter()
+                    .rev()
+                    .find(|span| {
+                        span.start <= start + source_offset && span.end >= end + source_offset
+                    })
+                    .map(|span| span.language.clone())
+            })
             .or_else(|| detect(&text[bytes.clone()], fallback))
             .or_else(|| {
                 // A sentence too short to judge never inherits a foreign language from its

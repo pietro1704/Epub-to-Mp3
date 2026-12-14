@@ -255,3 +255,58 @@ mod text_node_tests {
         assert_eq!(note_positions(html)[0].end, "Texto 1".chars().count());
     }
 }
+
+#[cfg(test)]
+mod language_span_tests {
+    use super::*;
+    use crate::language::LanguageSpan;
+
+    fn spans(html: &str) -> (String, Vec<(String, String)>) {
+        let (text, _, _) = html_to_text_projection(html);
+        let found = html_language_spans(html)
+            .into_iter()
+            .map(|span: LanguageSpan| {
+                let words: String = text
+                    .chars()
+                    .skip(span.start)
+                    .take(span.end - span.start)
+                    .collect();
+                (words, span.language)
+            })
+            .collect();
+        (text, found)
+    }
+
+    #[test]
+    fn an_inline_lang_attribute_marks_its_words_on_the_text_axis() {
+        let (_, found) = spans(
+            "<html lang=\"pt-BR\"><body><p>Ele disse <span lang=\"en\">good morning</span> e saiu.</p></body></html>",
+        );
+        assert_eq!(found, [("good morning".to_string(), "en".to_string())]);
+    }
+
+    #[test]
+    fn xml_lang_a_whole_block_and_nesting_are_reported_outer_first() {
+        let (_, found) = spans(
+            "<body xml:lang=\"pt\"><blockquote xml:lang=\"fr\"><p>Bonjour le monde, <i lang=\"la\">veni vidi</i> fin.</p></blockquote><p>Resto.</p></body>",
+        );
+        assert_eq!(
+            found,
+            [
+                (
+                    "Bonjour le monde, veni vidi fin.".to_string(),
+                    "fr".to_string()
+                ),
+                ("veni vidi".to_string(), "la".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn the_document_language_and_empty_or_invalid_values_are_not_spans() {
+        let (_, found) = spans(
+            "<html lang=\"pt\"><body lang=\"pt\"><p lang=\"\">um</p><p lang=\"not a tag!\">dois</p></body></html>",
+        );
+        assert!(found.is_empty(), "{found:?}");
+    }
+}

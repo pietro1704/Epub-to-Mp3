@@ -17,6 +17,9 @@ pub(super) struct RawProjection {
     pub(super) ref_marks: Vec<(usize, usize, String, bool)>,
     /// Raw (start, end) of every element that carries an `id`.
     pub(super) id_ranges: HashMap<String, (usize, usize)>,
+    /// Raw (start, end, language) of every element below `<body>` that declares a valid
+    /// `lang`/`xml:lang`, in closing order (inner before outer).
+    pub(super) lang_ranges: Vec<(usize, usize, String)>,
 }
 
 pub(super) fn project_raw(html: &str) -> RawProjection {
@@ -29,6 +32,9 @@ pub(super) fn project_raw(html: &str) -> RawProjection {
     let mut heading_start = None;
     let mut ref_marks = Vec::new();
     let mut id_ranges = HashMap::new();
+    let mut lang_ranges = Vec::new();
+    // Parallel to `open`: the language the element declares and its raw start.
+    let mut open_lang: Vec<Option<(usize, String)>> = Vec::new();
     // A superscript or note link just opened: its first text may be a note label.
     let mut label_opened = false;
     // Open elements outside skipped subtrees: (id, raw start) and the open link, if any.
@@ -52,6 +58,15 @@ pub(super) fn project_raw(html: &str) -> RawProjection {
                     let start = out.len();
                     open.push(attribute(&event, b"id").map(|id| (id, start)));
                     open_meta.push((start, is_block_element(name)));
+                    // The document's own language (html/body) is the book's, not a span.
+                    open_lang.push(
+                        (!matches!(name, b"html" | b"body"))
+                            .then(|| attribute(&event, b"lang"))
+                            .flatten()
+                            .map(|value| value.trim().replace('_', "-"))
+                            .filter(|value| crate::language::valid_tag(value))
+                            .map(|value| (start, value)),
+                    );
                     if name == b"a" && open_ref.is_none() {
                         if let Some(fragment) = note_fragment(&event) {
                             open_ref = Some((start, fragment, open.len()));
@@ -79,6 +94,9 @@ pub(super) fn project_raw(html: &str) -> RawProjection {
                     skip_depth -= 1;
                 } else {
                     let meta = open_meta.pop();
+                    if let Some(Some((start, language))) = open_lang.pop() {
+                        lang_ranges.push((start, out.len(), language));
+                    }
                     let closing_depth = open.len();
                     if let Some(Some((id, start))) = open.pop() {
                         let first = !id_ranges.contains_key(&id);
@@ -168,7 +186,45 @@ pub(super) fn project_raw(html: &str) -> RawProjection {
         heading_boundaries,
         ref_marks,
         id_ranges,
+        lang_ranges,
     }
+}
+
+/// The languages the markup declares for ranges of the normalized chapter text, outer first,
+/// on the same Unicode-scalar axis as `html_to_text_projection`.
+pub(crate) fn html_language_spans(html: &str) -> Vec<crate::language::LanguageSpan> {
+    let raw = project_raw(html);
+    if raw.lang_ranges.is_empty() {
+        return Vec::new();
+    }
+    // (raw start, scalar start, scalar end) of each token of the normalized text.
+    let mut tokens = Vec::new();
+    let (mut cursor, mut scalars) = (0, 0);
+    for token in raw.out.split_whitespace() {
+        let start = cursor + raw.out[cursor..].find(token).expect("source token");
+        if !tokens.is_empty() {
+            scalars += 1;
+        }
+        let first = scalars;
+        scalars += token.chars().count();
+        tokens.push((start, first, scalars));
+        cursor = start + token.len();
+    }
+    let mut spans = raw
+        .lang_ranges
+        .iter()
+        .filter_map(|(from, to, language)| {
+            let first = tokens.iter().find(|token| token.0 >= *from)?;
+            let last = tokens.iter().rev().find(|token| token.0 < *to)?;
+            (first.1 < last.2).then(|| crate::language::LanguageSpan {
+                start: first.1,
+                end: last.2,
+                language: language.clone(),
+            })
+        })
+        .collect::<Vec<_>>();
+    spans.sort_by_key(|span| (span.start, std::cmp::Reverse(span.end)));
+    spans
 }
 
 pub(crate) fn html_to_text_projection(html: &str) -> (String, Vec<usize>, Vec<usize>) {

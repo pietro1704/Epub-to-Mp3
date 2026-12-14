@@ -138,6 +138,7 @@ mod tests {
             text: "t".into(),
             paragraph_ends: vec![],
             heading_ends: vec![],
+            language_spans: vec![],
             level: 1,
             footnotes: vec![],
             note_marks: vec![],

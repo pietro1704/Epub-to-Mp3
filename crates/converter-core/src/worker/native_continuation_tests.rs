@@ -306,3 +306,139 @@ fn bilingual_worker_narrates_both_languages_in_source_order() {
         .unwrap();
     assert!(last_en < first_pt, "Recorded passage languages: {spoken:?}");
 }
+
+/// A phrase too short for detection is read in the language the book's markup declares for it.
+#[test]
+fn a_lang_tagged_phrase_is_read_in_its_language_and_untagged_text_is_not() {
+    struct Recorder(Arc<Mutex<Vec<(String, String)>>>);
+    impl PlatformTts for Recorder {
+        fn synthesize_wav(
+            &self,
+            text: &str,
+            language: &str,
+            output: &Path,
+            cancelled: &(dyn Fn() -> bool + Sync),
+        ) -> Result<(), String> {
+            if cancelled() {
+                return Err("cancelled".into());
+            }
+            self.0.lock().unwrap().push((text.into(), language.into()));
+            fs::write(output, test_system_wav()).map_err(|error| error.to_string())
+        }
+    }
+    let pt = "O leitor acompanha a história por um país maravilhoso onde os seus amigos estão à espera das crianças. ";
+    let spoken_languages = |phrase: &str| {
+        let root = tempfile::tempdir().unwrap();
+        let input = root.path().join("tagged.epub");
+        let text = format!("{}Ele disse {phrase} e saiu. {}", pt.repeat(3), pt.repeat(3));
+        platform_test_book_in_language(&input, &text, "pt");
+        let config = AppConfig::from_paths(crate::paths::resolve_paths_from(
+            std::iter::empty::<(String, String)>(),
+            root.path().to_path_buf(),
+        ));
+        let spoken = Arc::new(Mutex::new(Vec::new()));
+        let worker = ConversionWorker::new(config)
+            .unwrap()
+            .with_platform_tts(Arc::new(Recorder(Arc::clone(&spoken))));
+        let mut request = preference_test_request();
+        request.input = input;
+        request.language = None;
+        request.tts_preferences = Some(crate::tts_preferences::TtsPreferences {
+            footnote_narration: Default::default(),
+            silence_trim: Default::default(),
+            punctuation_narration: Default::default(),
+            primary: crate::tts_preferences::TtsSelection {
+                engine: "system".into(),
+                model_id: None,
+                voice: None,
+                session: None,
+            },
+            secondary: None,
+            allow_online_fallback: false,
+            policy_version: Some(3),
+        });
+        worker.run(request).unwrap();
+        let spoken = spoken.lock().unwrap().clone();
+        spoken
+    };
+    let tagged = spoken_languages("<span lang=\"en\">good morning</span>");
+    assert!(
+        tagged
+            .iter()
+            .any(|(text, language)| text.contains("good morning") && language.starts_with("en")),
+        "{tagged:?}"
+    );
+    let plain = spoken_languages("good morning");
+    assert!(
+        plain.iter().all(|(_, language)| language.starts_with("pt")),
+        "{plain:?}"
+    );
+}
+
+/// POC #2509: a whole foreign sentence switches voice even when nothing in the markup says so.
+#[test]
+fn a_confidently_detected_foreign_sentence_in_a_monolingual_book_is_read_in_its_language() {
+    struct Recorder(Arc<Mutex<Vec<(String, String)>>>);
+    impl PlatformTts for Recorder {
+        fn synthesize_wav(
+            &self,
+            text: &str,
+            language: &str,
+            output: &Path,
+            cancelled: &(dyn Fn() -> bool + Sync),
+        ) -> Result<(), String> {
+            if cancelled() {
+                return Err("cancelled".into());
+            }
+            self.0.lock().unwrap().push((text.into(), language.into()));
+            fs::write(output, test_system_wav()).map_err(|error| error.to_string())
+        }
+    }
+    let pt = "O leitor acompanha a história por um país maravilhoso onde os seus amigos estão à espera das crianças. ";
+    let spoken_languages = |phrase: &str| {
+        let root = tempfile::tempdir().unwrap();
+        let input = root.path().join("tagged.epub");
+        let text = format!("{}Ele disse {phrase} e saiu. {}", pt.repeat(3), pt.repeat(3));
+        platform_test_book_in_language(&input, &text, "pt");
+        let config = AppConfig::from_paths(crate::paths::resolve_paths_from(
+            std::iter::empty::<(String, String)>(),
+            root.path().to_path_buf(),
+        ));
+        let spoken = Arc::new(Mutex::new(Vec::new()));
+        let worker = ConversionWorker::new(config)
+            .unwrap()
+            .with_platform_tts(Arc::new(Recorder(Arc::clone(&spoken))));
+        let mut request = preference_test_request();
+        request.input = input;
+        request.language = None;
+        request.tts_preferences = Some(crate::tts_preferences::TtsPreferences {
+            footnote_narration: Default::default(),
+            silence_trim: Default::default(),
+            punctuation_narration: Default::default(),
+            primary: crate::tts_preferences::TtsSelection {
+                engine: "system".into(),
+                model_id: None,
+                voice: None,
+                session: None,
+            },
+            secondary: None,
+            allow_online_fallback: false,
+            policy_version: Some(3),
+        });
+        worker.run(request).unwrap();
+        let spoken = spoken.lock().unwrap().clone();
+        spoken
+    };
+    let english = "The committee decided that the proposal should be revised before the next meeting";
+    let found = spoken_languages(english);
+    assert!(
+        found
+            .iter()
+            .any(|(text, language)| text.contains("The committee decided") && language.starts_with("en")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|(_, language)| language.starts_with("pt")),
+        "{found:?}"
+    );
+}

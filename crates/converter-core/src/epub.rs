@@ -26,7 +26,7 @@ use zip::ZipArchive;
 
 use crate::toc::{parse_nav, parse_ncx, TocItem};
 
-pub(crate) use epub_chapter_content::html_to_text_projection;
+pub(crate) use epub_chapter_content::{html_language_spans, html_to_text_projection};
 
 #[derive(Debug, Error)]
 pub enum EpubError {
@@ -92,6 +92,8 @@ pub struct Chapter {
     pub paragraph_ends: Vec<usize>,
     /// Heading ends on the same unchanged normalized Unicode-scalar axis.
     pub heading_ends: Vec<usize>,
+    /// Languages the book's markup declares for ranges of `text` (outer first); empty when none.
+    pub language_spans: Vec<crate::language::LanguageSpan>,
     pub level: u32,
     /// Plain-text bodies of the notes this chapter links to; empty when none.
     pub footnotes: Vec<Footnote>,
@@ -273,6 +275,7 @@ fn parse_epub_document<R: Read + Seek>(
             continue;
         }
         let (text, paragraph_ends, heading_ends) = html_to_text_projection(&html);
+        let language_spans = html_language_spans(&html);
         // A generated title page often carries the tool's language, not the book's.
         let title_page = href.to_ascii_lowercase().contains("titlepage");
         if markup_language.is_none() && !title_page && !text.trim().is_empty() {
@@ -337,6 +340,7 @@ fn parse_epub_document<R: Read + Seek>(
             text,
             paragraph_ends,
             heading_ends,
+            language_spans,
             level,
             footnotes,
             note_marks,

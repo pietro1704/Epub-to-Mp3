@@ -19,3 +19,16 @@ splits segments at every language change (`worker/language_routing.rs`). Measure
 Not done (needs Pietro's decision before any product change): split quoted and parenthetical
 spans as their own passages, and stop the paragraph fallback from overriding a short sentence
 whose neighbours disagree. Both would be flag-gated in `language::passages`.
+
+## Wired into conversion (2026-12-13)
+
+- Markup first: `lang`/`xml:lang` on any element below `<body>` is a language span of the chapter
+  (`Chapter.language_spans`, mapped onto the spoken layer when footnotes are narrated). It outranks
+  detection and loses only to an explicit request language or a passage correction.
+- Detection second: a monolingual book's main language is now a default, not a command, so a
+  confidently detected foreign sentence is read with that language's voice (streaming and export,
+  every client: the routing is in `converter-core`). Without an installed voice the passage keeps
+  the book's voice, as before.
+- Cache identity: only chapters that hold a foreign passage get a new key; all other audio is kept.
+- Not done: quotations inside one sentence (gap 1) stay with the sentence's language unless the
+  markup tags them.
