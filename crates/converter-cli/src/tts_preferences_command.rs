@@ -109,6 +109,7 @@ pub(super) fn parse_captured_preferences(
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: captured.punctuation_narration,
+        language_voices: Default::default(),
         policy_version: captured.policy_version,
         primary: captured.primary.into_selection(),
         secondary: captured.secondary.map(CapturedTtsSelection::into_selection),

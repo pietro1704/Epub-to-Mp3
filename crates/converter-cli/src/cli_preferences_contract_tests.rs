@@ -38,6 +38,7 @@ fn only_explicit_legacy_engine_overrides_the_faber_default() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -74,6 +75,7 @@ fn manual_override_is_strict_and_model_reaches_effective_preferences() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {
@@ -173,6 +175,7 @@ fn explicit_consent_revocation_overrides_saved_consent_without_mutating_it() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {
@@ -272,6 +275,7 @@ fn captured_preferences_replace_saved_voice_and_consent_without_writing_the_prof
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -290,6 +294,7 @@ fn captured_preferences_replace_saved_voice_and_consent_without_writing_the_prof
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -340,6 +345,7 @@ fn captured_preferences_reject_invalid_schema_policy_and_duplicate_arguments() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection::default(),
         secondary: Some(TtsSelection {

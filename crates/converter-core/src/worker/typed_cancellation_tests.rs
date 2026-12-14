@@ -131,6 +131,7 @@ fn typed_provider_returning_audio_after_cancellation_never_publishes_or_falls_ba
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -180,6 +181,7 @@ fn typed_policy_stops_third_failure_and_cancellation_never_falls_back() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,

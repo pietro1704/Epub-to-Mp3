@@ -100,6 +100,11 @@ pub struct TtsPreferences {
     pub silence_trim: SilenceTrim,
     #[serde(skip_serializing_if = "PunctuationNarration::is_default")]
     pub punctuation_narration: PunctuationNarration,
+    /// Additive: the voice of each other language of the book (base tag -> selection), from the
+    /// narration plan's `language_voices`. A passage in that language is read with it, not with
+    /// the book voice. Absent keeps every earlier job and cache identity unchanged.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub language_voices: std::collections::BTreeMap<String, TtsSelection>,
 }
 impl TtsPreferences {
     /// App settings opt into recovery; unversioned headless/job selections stay strict.
@@ -150,6 +155,7 @@ impl TtsPreferences {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: self.punctuation_narration,
+            language_voices: Default::default(),
             policy_version: if use_secondary {
                 self.policy_version
             } else {

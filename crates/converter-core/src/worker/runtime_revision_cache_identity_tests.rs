@@ -108,6 +108,7 @@ fn chapter_request_key_is_byte_identical_to_the_package_version_era() {
         },
         secondary: None,
         allow_online_fallback: true,
+        language_voices: Default::default(),
     };
     for (preferences, expected) in [
         (

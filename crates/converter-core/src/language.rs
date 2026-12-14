@@ -622,6 +622,19 @@ pub fn preferences_for_language(
     let supports = |selection: &crate::tts_preferences::TtsSelection| {
         selection_supports_language(selection, language)
     };
+    // The plan's voice for this language wins over the book voice, even when the book voice
+    // could technically speak it.
+    if let Some(voice) = preferences
+        .language_voices
+        .get(&base(language).to_ascii_lowercase())
+    {
+        return crate::tts_preferences::TtsPreferences {
+            primary: voice.clone(),
+            secondary: None,
+            language_voices: Default::default(),
+            ..preferences.clone()
+        };
+    }
     if supports(&preferences.primary) {
         return preferences.clone();
     }
@@ -634,6 +647,7 @@ pub fn preferences_for_language(
             footnote_narration: preferences.footnote_narration,
             silence_trim: preferences.silence_trim,
             punctuation_narration: preferences.punctuation_narration,
+            language_voices: Default::default(),
             primary: secondary.clone(),
             secondary: None,
             policy_version: preferences.policy_version,

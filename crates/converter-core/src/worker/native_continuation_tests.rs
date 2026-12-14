@@ -129,6 +129,7 @@ fn app_policy_rate_limited_primary_waits_while_native_continues() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: Some(2),
         primary: TtsSelection {
             session: None,
@@ -268,6 +269,7 @@ fn bilingual_worker_narrates_both_languages_in_source_order() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         primary: crate::tts_preferences::TtsSelection {
             engine: "system".into(),
             model_id: None,
@@ -347,6 +349,7 @@ fn a_lang_tagged_phrase_is_read_in_its_language_and_untagged_text_is_not() {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             primary: crate::tts_preferences::TtsSelection {
                 engine: "system".into(),
                 model_id: None,
@@ -415,6 +418,7 @@ fn a_confidently_detected_foreign_sentence_in_a_monolingual_book_is_read_in_its_
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             primary: crate::tts_preferences::TtsSelection {
                 engine: "system".into(),
                 model_id: None,

@@ -428,6 +428,7 @@ impl PreferenceIdentity {
                 // The wire default is skipped, so the level is written only below.
                 silence_trim: SilenceTrim::default(),
                 punctuation_narration: Default::default(),
+                language_voices: Default::default(),
                 ..preferences.clone()
             },
             silence_trim: (level != SilenceTrim::Light).then_some(level),

@@ -25,6 +25,7 @@ fn fallback_metadata_tracks_actual_role_when_primary_and_secondary_resolve_to_sa
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             policy_version: None,
             primary: TtsSelection {
                 session: None,
@@ -154,6 +155,7 @@ fn typed_primary_success_persists_zero_before_resuming_after_another_failure() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -200,6 +202,7 @@ fn typed_primary_success_persists_zero_before_resuming_after_another_failure() {
         footnote_narration: Default::default(),
         silence_trim: Default::default(),
         punctuation_narration: Default::default(),
+        language_voices: Default::default(),
         policy_version: None,
         primary: TtsSelection {
             session: None,
@@ -259,6 +262,7 @@ fn typed_failure_policy_survives_separate_single_chapter_requests() {
             footnote_narration: Default::default(),
             silence_trim: Default::default(),
             punctuation_narration: Default::default(),
+            language_voices: Default::default(),
             policy_version: None,
             primary: TtsSelection {
                 session: None,
