@@ -110,18 +110,24 @@ class _BookReaderBody extends ConsumerWidget {
           DesktopEmbeddedConverter() => converter.repairPdfWordBoxes,
           _ => null,
         },
-        // A PDF is not parsed on open (the OCR pass is costly): the list shows once the book
-        // has been parsed for listening and cached.
-        loadContents: () async {
-          final book = await ref.read(localFulltextCacheProvider).read(bookId);
-          return book == null ? const [] : pdfContentsRows(book);
-        },
+        // The contents come from the cached parse, else from a parse of the file (converter-core
+        // outline), cached for the first listen too.
+        loadContents: () => loadPdfContents(
+          readCached: () => ref.read(localFulltextCacheProvider).read(bookId),
+          parseAndCache: () async {
+            final cache = ref.read(localFulltextCacheProvider);
+            final parsed = await converter.parse(
+              inputPath: shown.path,
+              jobId: bookId,
+            );
+            await cache.save(parsed, bookId);
+            return parsed;
+          },
+        ),
         loadNarration: () => loadPdfReadingAudioMap(
           readBook: () => ref.read(localFulltextCacheProvider).read(bookId),
-          readPageTexts: () async => withOcrPageTexts(
-            shown.path,
-            await readPdfPageTexts(shown.path),
-          ),
+          readPageTexts: () async =>
+              withOcrPageTexts(shown.path, await readPdfPageTexts(shown.path)),
         ),
         onListenFrom: onListenFrom,
         onListeningPosition: onListeningPosition,
@@ -241,15 +247,17 @@ class _BookReaderBody extends ConsumerWidget {
                   initialChapterIndex: playableChapters.isEmpty
                       ? 0
                       : ResumePositionRouter(
-                              playableChapters: List.of(playableChapters),
-                            ).restoreTarget(
-                              saved: ref
-                                  .read(resumeStoreProvider)
-                                  .loadBookPosition(bookId),
-                              savedTextOffset: ref
-                                  .read(resumeStoreProvider)
-                                  .loadBookTextOffset(bookId),
-                            )?.queueIndex ??
+                                  playableChapters: List.of(playableChapters),
+                                )
+                                .restoreTarget(
+                                  saved: ref
+                                      .read(resumeStoreProvider)
+                                      .loadBookPosition(bookId),
+                                  savedTextOffset: ref
+                                      .read(resumeStoreProvider)
+                                      .loadBookTextOffset(bookId),
+                                )
+                                ?.queueIndex ??
                             0,
                 ),
                 if (isConverting)
