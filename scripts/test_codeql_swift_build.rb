@@ -18,6 +18,8 @@ class IosDeviceTaskEnvironmentTest < Minitest::Test
     @lease = File.join(@root, 'fixture.lease')
     FileUtils.mkdir_p([@bin, File.join(@root, 'scripts')])
     FileUtils.cp(File.join(ROOT, 'scripts/apple_target_clang.sh'), File.join(@root, 'scripts'))
+    # No prebuilt to install (`ensure` fails) and the stamp is covered by its own test.
+    File.write(File.join(@root, 'scripts/ffi_prebuilt.rb'), "exit(ARGV.first == 'ensure' ? 1 : 0)\n")
     File.write(File.join(@root, 'scripts/native_job.rb'), <<~'RUBY')
       expected = ['--build-dir', ENV.fetch('CARGO_TARGET_DIR'), '--build-dir', 'target/espeak-data', 'build', '--']
       abort 'Unexpected fixture lease invocation' unless ARGV.shift(expected.length) == expected
