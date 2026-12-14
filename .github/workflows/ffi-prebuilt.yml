@@ -37,8 +37,10 @@ permissions:
 
 concurrency:
   group: ffi-prebuilt-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
-  # The newest hash replaces an older run: macOS runners are scarce and a stale hash is useless.
-  cancel-in-progress: true
+  # Pull requests: the newest commit replaces an older run. Master: a running publish finishes
+  # (cancelling it on every merge left no current prebuilt), and GitHub keeps only the newest
+  # pending run, so a burst of merges still builds at most one extra hash.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   EPUB2MP3_FFI_PREBUILT: '0'

@@ -371,10 +371,12 @@ class FfiPrebuiltTest < Minitest::Test
   end
 
   # Each run holds up to three macOS runners; PR checks queued 15 minutes behind master pushes.
+  # Pull requests supersede older runs; a running master publish finishes, because cancelling it on
+  # every merge left master without a current prebuilt during merge bursts.
   def test_workflow_never_queues_macos_runners_for_prs_and_supersedes_older_runs
     require 'yaml'
     workflow = YAML.load_file(File.join(File.expand_path('..', __dir__), '.github/workflows/ffi-prebuilt.yml'))
-    assert_equal true, workflow.fetch('concurrency').fetch('cancel-in-progress')
+    assert_equal "${{ github.event_name == 'pull_request' }}", workflow.fetch('concurrency').fetch('cancel-in-progress')
     plan = workflow.fetch('jobs').fetch('plan').fetch('steps').find { |step| step['id'] == 'plan' }
     assert_includes plan.fetch('run'), 'pull_request', 'the plan must switch the macOS targets off for pull requests'
     refute_equal "${{ github.event_name != 'push' }}", plan.fetch('env').fetch('FORCE'),
