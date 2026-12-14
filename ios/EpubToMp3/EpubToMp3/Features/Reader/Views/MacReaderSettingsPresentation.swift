@@ -105,8 +105,8 @@ final class MacReaderSettingsPresentation: NSObject {
         pageNumbersToggle = pageNumbers
 
         let pageTurn = NSPopUpButton()
-        pageTurn.addItems(withTitles: PageTurnStyle.macCases.map(\.displayName))
-        pageTurn.selectItem(at: PageTurnStyle.macCases.firstIndex(of: settings.pageTurnStyle.onMac) ?? 0)
+        pageTurn.addItems(withTitles: PageTurnStyle.allCases.map(\.displayName))
+        pageTurn.selectItem(at: PageTurnStyle.allCases.firstIndex(of: settings.pageTurnStyle) ?? 0)
         pageTurn.setAccessibilityLabel(L10n.string("readerSettings.pageTurnStyle"))
         pageTurn.setAccessibilityIdentifier("readerSettings.pageTurnStyle")
         pageTurn.target = self
@@ -202,7 +202,7 @@ final class MacReaderSettingsPresentation: NSObject {
     }
 
     @objc private func pageTurnChanged(_ sender: NSPopUpButton) {
-        settings.pageTurnStyle = PageTurnStyle.macCases[sender.indexOfSelectedItem]
+        settings.pageTurnStyle = PageTurnStyle.allCases[sender.indexOfSelectedItem]
     }
 
     @objc private func pageNumbersChanged(_ sender: NSButton) {
