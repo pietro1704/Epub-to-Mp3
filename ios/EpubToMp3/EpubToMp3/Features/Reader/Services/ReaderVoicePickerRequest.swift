@@ -51,8 +51,8 @@ struct ReaderVoicePickerRequest {
     func toggle(_ choice: PunctuationChoice) async {
         guard let context = currentContext() else { return }
         settings.bookPunctuation.set(choice.group.stored, !choice.isOn, bookID: context.book.id)
-        guard context.runningPreferences != nil,
-              var options = try? await LanguageModelPlayback.conversionOptions(
+        // Loaded audio counts even when paused with no job: it was synthesized without this choice.
+        guard var options = try? await LanguageModelPlayback.conversionOptions(
                 for: context.book, settings: settings, dependencies: dependencies ?? .live(library: library)),
               let current = currentContext(), current.book.id == context.book.id,
               let target = ReaderVoiceChange.capture(player: player, book: current.book,

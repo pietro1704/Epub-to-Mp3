@@ -60,7 +60,7 @@ struct ReaderVoiceChange {
         guard let snapshot = player.snapshot,
               belongsToBook(player: player, snapshot: snapshot, book: book, ownedJobID: ownedJobID),
               player.isPlaying || player.hasPendingAutoplay || player.isConverting
-                || player.hasPausedPlaybackToResume else { return nil }
+                || player.hasPausedPlaybackToResume || player.hasLoadedAudioQueue else { return nil }
         let autoplay = player.isPlaying || player.hasPendingAutoplay
         // The PDF clock is relative to the selected source suffix. Carry that
         // suffix's exact origin alongside the time within it.
