@@ -212,6 +212,16 @@ fn automatic_piper_ranks_eligible_voices_and_preserves_explicit_choices() {
     );
     assert_eq!(
         selected("en-GB", |_| true).model_id.as_deref(),
+        Some("en_GB-cori-medium"),
+        "a voice of the book's own region comes first"
+    );
+    assert_eq!(
+        selected("en", |_| true).model_id.as_deref(),
+        Some("en_US-ljspeech-medium"),
+        "English without a region"
+    );
+    assert_eq!(
+        selected("en-US", |_| true).model_id.as_deref(),
         Some("en_US-ljspeech-medium")
     );
     assert_eq!(

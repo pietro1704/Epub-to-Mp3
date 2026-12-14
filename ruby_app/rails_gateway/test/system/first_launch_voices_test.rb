@@ -29,7 +29,7 @@ class FirstLaunchVoicesTest < ApplicationSystemTestCase
     assert_selector "body" # the download starts after a short idle wait
     begin; Timeout.timeout(20) { sleep 0.2 until page.evaluate_script("window.modelFetches.length").positive? }; rescue Timeout::Error; flunk "no request: #{page.evaluate_script("window.warnings")} langs=#{page.evaluate_script("navigator.languages")}"; end
     urls = page.evaluate_script("window.modelFetches")
-    assert urls.all? { |url| url.include?("en_US-ljspeech-high") }, "en-US asks for its ideal voice: #{urls}"
+    assert urls.all? { |url| url.include?("en_US-ljspeech-medium") }, "en-US asks for its ideal voice: #{urls}"
     assert_nil page.evaluate_script("localStorage.getItem('ebook-tts:first-launch-voices:v1')"), "a failed download is not remembered"
   end
 end
