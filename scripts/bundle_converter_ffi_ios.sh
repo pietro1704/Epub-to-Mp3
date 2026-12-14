@@ -30,12 +30,29 @@ case "${PLATFORM_NAME:-}" in
 esac
 root="$(cd "${SRCROOT:?}/../.." && pwd)"
 artifact="$root/target/$rust_target/$rust_profile/libconverter_ffi.dylib"
-if [[ ! -f "$artifact" || "${CONVERTER_FFI_BUILD_ALWAYS:-0}" == 1 ]]; then
+# A dylib is reused only while it matches the Rust sources. There is no published
+# content key for the arm64 Simulator, so that one is only checked for existence.
+case "$rust_target" in
+  aarch64-apple-ios) stamp_target=ios-device ;;
+  x86_64-apple-ios) stamp_target=ios-simulator-x86_64 ;;
+  *) stamp_target="" ;;
+esac
+# Xcode build phases get a minimal PATH.
+PATH="$PATH:${HOME:-}/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+current() {
+  [[ -z "$stamp_target" ]] && return 0
+  mise -C "$root" exec -- ruby "$root/scripts/ffi_prebuilt.rb" check "$stamp_target" \
+    --profile "$rust_profile" --root "$root"
+}
+if [[ ! -f "$artifact" || "${CONVERTER_FFI_BUILD_ALWAYS:-0}" == 1 ]] || ! current; then
+  # The Cargo target is shared between worktrees and trusts mtimes: make it rebuild these sources.
+  find "$root/crates" -path '*/src/lib.rs' -exec touch {} + 2>/dev/null || true
   if [[ "$PLATFORM_NAME" == iphonesimulator ]]; then
     CONVERTER_FFI_BUILD_PROFILE="$rust_profile" mise -C "$root" run converter-ffi:ios-simulator
   else
     mise -C "$root" run converter-ffi:ios-device
   fi
+  current || { echo "error: $artifact was built from older Rust sources; refusing to embed it" >&2; exit 1; }
 fi
 CONVERTER_FFI_IOS_ARTIFACT="$artifact" CONVERTER_FFI_IOS_ARCH="$expected_arch" \
   CONVERTER_FFI_IOS_PLATFORM="$expected_platform" bash "$root/scripts/verify_converter_ffi_ios.sh"

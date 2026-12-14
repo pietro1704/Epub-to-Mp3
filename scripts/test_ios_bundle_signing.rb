@@ -39,6 +39,9 @@ class IosBundleSigningTest < Minitest::Test
       fi
     SH
     File.chmod(0o755, signing)
+    # The stale-source check has its own test; here the artifact is current.
+    File.write(File.join(@bin, 'mise'), "#!/bin/sh\nexit 0\n")
+    File.chmod(0o755, File.join(@bin, 'mise'))
   end
 
   def teardown
