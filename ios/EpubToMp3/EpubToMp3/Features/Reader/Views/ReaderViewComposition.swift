@@ -65,6 +65,15 @@ final class ReaderViewComposition {
     var scrollingTextHeightConstraint: NSLayoutConstraint!
     var scrollTopToSafeArea: NSLayoutConstraint!
     var scrollTopToRoot: NSLayoutConstraint!
+    /// How much of the top of the viewport the overlaid top bar covers; zero when the bar is hidden or reserved.
+    var topBarOverlap: () -> CGFloat = { 0 }
+
+    /// Puts the first line of the chapter below the top bar. Text still scrolls under the bar from there.
+    func scrollToChapterStart() {
+        let overlap = topBarOverlap()
+        scrollView.contentInset.top = max(scrollView.contentInset.top, overlap)
+        scrollView.setContentOffset(CGPoint(x: 0, y: -overlap), animated: false)
+    }
     var scrollBottomToPageIndicator: NSLayoutConstraint!
     var scrollBottomToSafeArea: NSLayoutConstraint!
     var scrollBottomToRoot: NSLayoutConstraint!

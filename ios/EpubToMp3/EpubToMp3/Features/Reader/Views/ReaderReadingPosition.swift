@@ -127,7 +127,7 @@ final class ReaderReadingPosition {
             scheduledInitialRestore = nil
             document.pendingProjectionAnchor = nil
             document.hasRestoredInitialPosition = true
-            composition.scrollView.setContentOffset(.zero, animated: false)
+            composition.scrollToChapterStart()
         case let .heading(heading, _):
             scheduledInitialRestore = nil
             document.pendingProjectionAnchor = nil

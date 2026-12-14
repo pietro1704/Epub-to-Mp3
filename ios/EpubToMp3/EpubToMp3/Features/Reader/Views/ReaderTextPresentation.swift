@@ -41,7 +41,7 @@ final class ReaderTextPresentation {
         chapterCount: { [weak self] in self?.document.fulltext?.chapters.count ?? 0 },
         render: { [weak self] in self?.renderNeighbour($0) },
         activated: { [weak self] in self?.continuousDidActivate($0) }
-    )
+    ).clearing { [weak composition] in composition?.topBarOverlap() ?? 0 }
 
     var isContinuousMode: Bool {
         settings.readerLayout.scrollsAcrossChapters && document.fulltext != nil

@@ -299,7 +299,7 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         document.selectedChapter = next
         textPresentation.showChapter(document.selectedChapter)
         composition.view.layoutIfNeeded()
-        scrollView.setContentOffset(.zero, animated: false)
+        composition.scrollToChapterStart()
         readingPosition.persistReadingProgress()
     }
 
