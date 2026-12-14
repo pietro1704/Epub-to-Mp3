@@ -95,7 +95,9 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(backup.restored, ['/picked/${_FolderPicker.selectedFile}']);
+    expect(backup.restored, [
+      Uri.file('/picked/${_FolderPicker.selectedFile}').toFilePath(),
+    ]);
     expect(find.text('2 books restored.'), findsOneWidget);
   });
 }
