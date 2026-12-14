@@ -493,5 +493,6 @@
   "discoveryMore": "Más resultados",
   "discoverySearching": "Buscando en catálogos de libros…",
   "discoverySearchFailed": "Búsqueda no disponible. Inténtalo de nuevo.",
+  "discoverySearchTimedOut": "El catálogo tarda en responder. Inténtalo de nuevo en un momento.",
   "discoveryGutenbergUnavailable": "La búsqueda de Project Gutenberg no está disponible. Se muestran las ediciones verificadas que coinciden con tu búsqueda."
 }

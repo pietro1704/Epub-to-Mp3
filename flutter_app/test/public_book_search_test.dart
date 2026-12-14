@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_app/features/library/public_book_download.dart';
@@ -151,5 +152,84 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  group('resilience against a slow or failing Gutendex', () {
+    test('one retry on a 5xx, then the live result is used', () async {
+      var calls = 0;
+      final search = PublicBookSearch(
+        fetch: (uri) async {
+          calls++;
+          if (calls == 1) throw const PublicBookSearchHttpError(503);
+          return _page();
+        },
+      );
+      final page = await search.search(
+        'frankenstein',
+        PublicBookLanguage.en,
+        1,
+      );
+      expect(calls, 2);
+      expect(page.books.single.title, 'Frankenstein');
+    });
+
+    test('a second 5xx is not retried again', () async {
+      var calls = 0;
+      final search = PublicBookSearch(
+        fetch: (uri) async {
+          calls++;
+          throw const PublicBookSearchHttpError(503);
+        },
+      );
+      await expectLater(
+        search.search('zzzz unknown', PublicBookLanguage.pt, 1),
+        throwsA(isA<PublicBookSearchHttpError>()),
+      );
+      expect(calls, 2);
+    });
+
+    test('a 4xx is not retried', () async {
+      var calls = 0;
+      final search = PublicBookSearch(
+        fetch: (uri) async {
+          calls++;
+          throw const PublicBookSearchHttpError(404);
+        },
+      );
+      await expectLater(
+        search.search('zzzz unknown', PublicBookLanguage.en, 1),
+        throwsA(isA<PublicBookSearchHttpError>()),
+      );
+      expect(calls, 1);
+    });
+
+    test('a request past the time limit fails with a timeout error', () async {
+      final search = PublicBookSearch(
+        timeout: const Duration(milliseconds: 20),
+        fetch: (uri) => Completer<String>().future,
+      );
+      await expectLater(
+        search.search('victor hugo', PublicBookLanguage.pt, 1),
+        throwsA(isA<PublicBookSearchTimeout>()),
+      );
+    });
+
+    test('a repeated query is served from the cache', () async {
+      var calls = 0;
+      final search = PublicBookSearch(
+        fetch: (uri) async {
+          calls++;
+          return _page();
+        },
+      );
+      await search.search('Frankenstein', PublicBookLanguage.en, 1);
+      final again = await search.search(
+        ' frankenstein ',
+        PublicBookLanguage.en,
+        1,
+      );
+      expect(calls, 1);
+      expect(again.books.single.title, 'Frankenstein');
+    });
   });
 }

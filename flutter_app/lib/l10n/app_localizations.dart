@@ -2770,6 +2770,12 @@ abstract class AppLocalizations {
   /// **'Search unavailable. Try again.'**
   String get discoverySearchFailed;
 
+  /// No description provided for @discoverySearchTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The catalog is slow to answer. Try again in a moment.'**
+  String get discoverySearchTimedOut;
+
   /// No description provided for @discoveryGutenbergUnavailable.
   ///
   /// In en, this message translates to:
