@@ -74,3 +74,11 @@ test("native fallback remains available when the loaded bindings predate punctua
   const client = failedJobClient(async () => ({}))
   assert.deepEqual(await client.getNativePlaybackPolicy("fixture"), { language: "es", voice: null })
 })
+
+test("changing quotes or parentheses keeps a saved dashes and colons choice", () => {
+  const base = { ...preferences.loadTtsPreferences(memoryStorage()), punctuation_narration: { dashes: true, colons: true } }
+  const quotesOff = preferences.withPunctuationNarration(base, "quotes", false)
+  assert.deepEqual(quotesOff.punctuation_narration, { quotes: false, dashes: true, colons: true })
+  const quotesBack = preferences.withPunctuationNarration(quotesOff, "quotes", true)
+  assert.deepEqual(quotesBack.punctuation_narration, { dashes: true, colons: true })
+})

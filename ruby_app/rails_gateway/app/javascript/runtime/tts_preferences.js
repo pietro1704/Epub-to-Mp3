@@ -9,7 +9,7 @@
  * @property {TtsSelection} primary
  * @property {TtsSelection | null} secondary
  * @property {boolean} allow_online_fallback
- * @property {{quotes?: boolean, parentheses?: boolean}} [punctuation_narration]
+ * @property {{quotes?: boolean, parentheses?: boolean, dashes?: boolean, colons?: boolean}} [punctuation_narration]
  */
 
 export const TTS_PREFERENCES_KEY = "ebook-tts.preferences.v1"
@@ -124,14 +124,15 @@ export function withPunctuationNarration(preferences, mark, enabled) {
   const punctuation = { ...previous, [mark]: enabled }
   const quotesOff = punctuation.quotes === false
   const parenthesesOff = punctuation.parentheses === false
-  if (!quotesOff && !parenthesesOff) return rest
-  return {
-    ...rest,
-    punctuation_narration: {
-      ...(quotesOff ? { quotes: false } : {}),
-      ...(parenthesesOff ? { parentheses: false } : {}),
-    },
+  // Dashes and colons are off by default (opt-in), so only a true value is kept.
+  const kept = {
+    ...(quotesOff ? { quotes: false } : {}),
+    ...(parenthesesOff ? { parentheses: false } : {}),
+    ...(punctuation.dashes === true ? { dashes: true } : {}),
+    ...(punctuation.colons === true ? { colons: true } : {}),
   }
+  if (Object.keys(kept).length === 0) return rest
+  return { ...rest, punctuation_narration: kept }
 }
 
 // iPhone settings.onlineFallback: consent to send failed passages (or an Edge primary) to an online voice.
