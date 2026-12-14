@@ -13,8 +13,9 @@ the execution policy. Then:
    to confirm an unlock.
 2. Build and run through `scripts/device-workflow.sh`; rebuild the FFI if Rust
    changed. The build does not depend on the phone.
-3. Let the workflow wait for the phone (`WAITING_FOR_UNLOCK`,
-   `WAITING_FOR_FOREGROUND`, 30 min each). Do not launch by hand around those waits.
+3. Never poll for the unlock or add a quiet period before the launch: build first, then leave
+   `xcodebuild test-without-building` running, which starts the test the moment the phone unlocks. The
+   workflow does this (`WAITING_FOR_UNLOCK` is only a notice; `WAITING_FOR_FOREGROUND` still relaunches).
 4. Run the focused case (`-only-testing`). On failure, match the failure-signature
    table, apply the known fix and retry; add a row for any new signature.
 5. Report the red and green results with log excerpts and the result bundle path,

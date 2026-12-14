@@ -53,24 +53,7 @@ extension DeviceWorkflowTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: (bundles as? [String])?.last ?? ""))
     }
 
-    /// A long wait must survive a device query that times out; only the deadline ends it.
-    func testAFailedLockQueryDuringTheWaitKeepsWaiting() throws {
-        _ = try appFixture()
-        let base = fakeRunner(phases: NSMutableArray(), lockedQueries: 2)
-        var queries = 0
-        let work = try workflow(["test"], runner: { command, observe in
-            if command.phase == "lockState" {
-                queries += 1
-                if queries == 2 { return CommandResult(code: 2, output: "ERROR: Command timeout of 30.0 seconds exceeded.") }
-            }
-            return try base(command, observe)
-        })
-        XCTAssertEqual(try work.execute()["status"] as? String, "passed")
-        XCTAssertGreaterThanOrEqual(queries, 3)
-    }
-
-    /// The phone can lock between the readiness check and the launch: xcodebuild then waits for the unlock until
-    /// the workflow times it out. Nothing ran, so the run goes back to waiting.
+    /// xcodebuild waits for the unlock until the workflow times it out. Nothing ran, so it is launched again.
     func testLockBetweenTheCheckAndTheLaunchWaitsAndRunsAgain() throws {
         _ = try appFixture()
         let base = fakeRunner(phases: NSMutableArray())

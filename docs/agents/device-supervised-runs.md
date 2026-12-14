@@ -8,8 +8,9 @@ At least five sessions up to 2026-11-24 lost a device run before any test execut
 1. Ask Pietro once, in one message and before the build, for everything only a human can do: Developer Mode on, Settings >
    Developer > Enable UI Automation granted, the Mac trusted, Auto-Lock set to Never for the session, and iPhone Mirroring
    closed when the case drives SpringBoard. Never start the build and discover these afterwards.
-2. Run through `scripts/device-workflow.sh`, which works like Xcode: it builds without depending on the phone, then waits
-   until the phone can run the test (see "Waiting for the phone"). Do not ask Pietro to confirm the unlock.
+2. Run through `scripts/device-workflow.sh`, which works like Xcode: it builds without depending on the phone, then leaves
+   `xcodebuild test-without-building` running until the phone is unlocked (see "Waiting for the phone"). Do not ask Pietro
+   to confirm the unlock.
 3. Confirm the Xcode selection is the expected one (`xcode-select -p`, `DEVELOPER_DIR`) and that mise does not override it
    (see the toolchain section of the [execution policy](execution-policy.md)).
 4. Rebuild the FFI through the repository task when Rust changed; never test against an older signed FFI copy.
@@ -27,9 +28,9 @@ detected, pause; after 30 s without any input of his, resume without asking.
   Not verified: input arriving through remote-control software (Universal Control, screen sharing), which may carry a
   process id and go unnoticed.
 - **16e.** iOS gives the host and XCUITest no notice of a human touch and `devicectl` has no query for the app in front, so
-  touches **cannot** be detected. What `scripts/device-workflow.sh` does: after it found the phone locked, it starts only
-  once the phone stayed unlocked for 30 s; after a launch that could not reach the foreground, it waits 30 s. A test
-  already running is not paused; the stop rules for a foreign app or alert still apply.
+  touches **cannot** be detected. There is no quiet period before a run starts (Pietro, 2026-12-14: by then the phone had
+  locked again); after a launch that could not reach the foreground, the workflow waits 30 s. A test already running is
+  not paused; the stop rules for a foreign app or alert still apply.
 - **Android.** `getevent` on the touchscreen sees only physical touches (`adb input` and UIAutomator bypass `/dev/input`).
 
 ## Failure signatures
@@ -38,8 +39,9 @@ Map each new device failure to a row here so later runs apply the fix instead of
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Test runner fails at start with a LocalAuthentication error (-1) | UI Automation not enabled/authorized on the phone | Pietro enables Settings > Developer > Enable UI Automation; ask before the build (preflight 1) |
-| `WAITING_FOR_UNLOCK`, `passcodeRequired`, or the phone locks during the build | Auto-Lock while the build runs | Let the workflow wait; do not ask for a confirmation. Auto-Lock Never during supervised sessions |
+| `WAITING_FOR_UNLOCK`, `passcodeRequired`, or the phone locks during the build | Auto-Lock while the build runs | Leave `xcodebuild` waiting; do not ask for a confirmation. Auto-Lock Never during supervised sessions |
 | `CoreDeviceError 10004`, "Failed to get launch progress", "process identifier of the launched application could not be determined" before any touch | `-destination` without `arch=arm64` (`id=` alone). Confirmed 2026-12-01 on the 16e: the same `test-without-building -xctestrun` failed in about 3 s, before and after a reboot and with UI Automation on, and passed once the destination had `arch=arm64`. An app in front can cause the same message on 2026-11-27 runs | Pass `-destination 'platform=iOS,arch=arm64,id=<device>'` (see the `Bad CPU type` row). If it still fails, the workflow waits and launches again (`WAITING_FOR_FOREGROUND`) |
+| "The test runner failed to initialize for UI testing (Timed out while enabling automation mode)" | Settings > Developer > Enable UI Automation is off (16e, 2026-12-13) | Pietro turns it on (preflight 1); run again at once |
 | UI test stalls on the "Continue from where?" dialog | The resume prompt is an app dialog, not a system alert | Handle it explicitly in the test by accessibility identifier; interruption monitors only cover system alerts |
 | UI test taps the wrong Play button | Label query matches more than one control | Query by accessibility identifier, scoped to the intended container |
 | Device behavior does not match the Rust change | Stale signed FFI copy in the build products | Rebuild the FFI through the repository task, then rebuild the test bundle |
@@ -52,21 +54,24 @@ Map each new device failure to a row here so later runs apply the fix instead of
 | Runner fails to initialize with `com.apple.sharing.authentication` error 12 | iPhone Mirroring is open on the Mac, so the phone refuses the automation session | Close iPhone Mirroring and rerun; report it at once instead of waiting |
 
 ## Waiting for the phone
-`scripts/device-workflow.sh` never needs a human to say the phone is ready. Both waits are bounded by
-`DEVICE_UNLOCK_WAIT_SECONDS` (default 30 min each) and hold no heavy native lease while they sleep:
+`scripts/device-workflow.sh` never needs a human to say the phone is ready, and it does not poll for the unlock itself:
+the phone locked again between the poll and the launch. Both waits are bounded by `DEVICE_UNLOCK_WAIT_SECONDS`
+(default 30 min each):
 
-- **Locked** (`WAITING_FOR_UNLOCK`): the workflow polls `lockState` every 5 s. It goes on after 30 s unlocked; the lease is taken then (#1435).
+- **Locked** (`WAITING_FOR_UNLOCK`, printed once): the build runs anyway, then `xcodebuild test-without-building` is
+  started and runs the tests the moment the phone unlocks. Its timeout includes the unlock wait. During a `test` run the
+  heavy native lease is released meanwhile and taken back to collect the evidence.
 - **App cannot come to the front** (`WAITING_FOR_FOREGROUND`): `devicectl` is not used to ask which app is in front, because
   we know of no query for it. Instead, when every error of a test launch is "Failed to get launch progress … could not be
   determined" and no test passed, nothing was touched: the workflow waits 30 s, checks the lock again and launches again
   without rebuilding. It deletes the result bundle of that launch unread, because it may hold a recording of another app.
   Any other test failure ends the run at once.
 
-A lock query that fails during the unlock wait does not end it. If the phone locks between the check and the launch,
-`xcodebuild` asks to unlock it until the test timeout; when no test case started, the workflow goes back to waiting.
+If the timeout ends an `xcodebuild` that was still asking to unlock and no test case started, the workflow launches it
+again while the wait budget lasts.
 
 If another job owns the lease, the workflow waits up to `EPUB_NATIVE_WAIT_SECONDS` (one `WAITING_FOR_LEASE` line). When a
-wait times out the report says `blocked`; re-enqueue the same run. This changes only when a run starts: tests still touch
+wait times out the report says `blocked`; re-enqueue the same run. Tests still touch
 only our app, and a case that finds another app or a system alert in front still stops.
 Not verified on a device: that the second launch succeeds once the other app leaves the front.
 
