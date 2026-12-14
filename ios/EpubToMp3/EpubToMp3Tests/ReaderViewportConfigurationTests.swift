@@ -90,25 +90,22 @@ final class ReaderViewportConfigurationTests: XCTestCase {
     }
 
     @MainActor
-    func testForwardPageFoldsAroundTheBookSpineAndBackwardPageUnfolds() throws {
+    func testBothDirectionsTurnWithTheSystemPageCurl() throws {
         try withAnimatedReader(longFirstChapter: true) { controller, textView, scrollView in
             XCTAssertGreaterThan(scrollView.contentSize.height, scrollView.bounds.height * 2)
-            controller.perform(NSSelectorFromString("turnPageRight"))
-            let forward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertEqual(forward.layer.anchorPoint.x, 0, accuracy: 0.001,
-                           "The forward page must fold around the left book spine.")
-            XCTAssertEqual(forward.layer.transform.m11, 0, accuracy: 0.01)
-            XCTAssertGreaterThan(scrollView.contentOffset.y, 0)
-            settleAnimation(controller)
-            controller.perform(NSSelectorFromString("turnPageLeft"))
-            let backward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertEqual(backward.layer.anchorPoint.x, 0, accuracy: 0.001)
-            XCTAssertTrue(CATransform3DIsIdentity(backward.layer.transform),
-                          "The previous page must unfold into view, ending flat rather than folding away.")
+            for selector in ["turnPageRight", "turnPageLeft"] {
+                controller.perform(NSSelectorFromString(selector))
+                let surface = try XCTUnwrap(pageCurl(in: controller.view))
+                let pages = try XCTUnwrap(surface.next as? UIPageViewController)
+                XCTAssertEqual(pages.transitionStyle, .pageCurl)
+                XCTAssertEqual(pages.navigationOrientation, .horizontal)
+                XCTAssertEqual(pages.spineLocation, .min)
+                if selector == "turnPageRight" { XCTAssertGreaterThan(scrollView.contentOffset.y, 0) }
+                settleAnimation(controller)
+                XCTAssertNil(pageCurl(in: controller.view), "Animation must remove its transient surface.")
+            }
             XCTAssertEqual(scrollView.contentOffset.y, 0, accuracy: 0.5)
             XCTAssertTrue(textView.text.hasPrefix("First chapter."))
-            settleAnimation(controller)
-            XCTAssertNil(pageCurl(in: controller.view), "Animation must remove its transient surface.")
         }
     }
 
@@ -129,7 +126,7 @@ final class ReaderViewportConfigurationTests: XCTestCase {
             controller.perform(NSSelectorFromString("turnPageRight"))
             let page = try XCTUnwrap(pageCurl(in: controller.view))
             for (rect, color) in expected {
-                XCTAssertTrue(page.subviews.contains { $0.frame == rect && $0.backgroundColor == color },
+                XCTAssertTrue(descendants(of: page).contains { $0.frame == rect && $0.backgroundColor == color },
                               "The turning snapshot must protect the same partial glyphs as its source viewport.")
             }
             settleAnimation(controller)
@@ -147,7 +144,7 @@ final class ReaderViewportConfigurationTests: XCTestCase {
             settleAnimation(controller)
             controller.perform(NSSelectorFromString("turnPageLeft"))
             let backward = try XCTUnwrap(pageCurl(in: controller.view))
-            XCTAssertTrue(CATransform3DIsIdentity(backward.layer.transform))
+            XCTAssertTrue(backward.transform.isIdentity)
             XCTAssertTrue(textView.text.hasPrefix("First chapter."))
             settleAnimation(controller)
         }
@@ -160,8 +157,15 @@ final class ReaderViewportConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    private func descendants(of view: UIView) -> [UIView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
+    }
+
+    @MainActor
     private func settleAnimation(_ controller: UIViewController) {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+        let deadline = Date().addingTimeInterval(3)
+        repeat { RunLoop.current.run(until: Date().addingTimeInterval(0.45)) }
+        while pageCurl(in: controller.view) != nil && Date() < deadline
         controller.view.layoutIfNeeded()
     }
 

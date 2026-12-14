@@ -231,6 +231,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         configureNativeReader()
+        interaction.installPageCurl()
         settingsPresentation.applyReaderColors()
         settingsPresentation.observe()
         audioHighlight.observe()
