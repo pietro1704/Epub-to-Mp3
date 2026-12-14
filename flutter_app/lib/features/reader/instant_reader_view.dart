@@ -11,12 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../models/app_settings.dart' show ReaderFontFamilyX, ReaderLayout, ReadingPositionSettings;
+import '../../models/app_settings.dart'
+    show ReaderFontFamilyX, ReaderLayout, ReadingPositionSettings;
 import '../../models/ebook_fulltext.dart';
 import '../playback/audio_player_service.dart';
 import '../playback/sentence_sync_coordinator.dart';
 import '../playback/sync_engine.dart';
 import 'reading_position_saver.dart';
+import '../../models/reading_overrides.dart' show ReadingOverrides;
 import '../../state/providers.dart';
 
 import 'reader_opening_chapter.dart';
@@ -310,12 +312,39 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     _positionSaver?.chapterChanged(_currentChapterIndex);
   }
 
-  void _showReaderSettings() {
-    Navigator.of(context).push(
+  /// 0 while the page fades out to the bare background after OK and back in once it is laid out
+  /// with the new settings.
+  double _pageOpacity = 1;
+
+  /// The Aa menu: the page waits with the settings it has while the menu is open; OK closes it,
+  /// fades the text out, lays it out once with the new settings and fades it back in.
+  Future<void> _showReaderSettings() async {
+    final id = widget.bookId;
+    final prefs = ref.read(sharedPrefsProvider);
+    ref
+        .read(readerAppearanceFrozenProvider.notifier)
+        .state = snapshotReaderSettings(
+      prefs,
+      id,
+      id == null
+          ? const ReadingOverrides()
+          : ref.read(bookReadingOverridesProvider(id)),
+    );
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ReadingPreferencesScreen(bookId: widget.bookId),
       ),
     );
+    if (!mounted) {
+      ref.read(readerAppearanceFrozenProvider.notifier).state = null;
+      return;
+    }
+    setState(() => _pageOpacity = 0);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (!mounted) return;
+    ref.read(readerAppearanceFrozenProvider.notifier).state = null;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) setState(() => _pageOpacity = 1);
   }
 
   @override
@@ -326,7 +355,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
       readerPlaybackJumpProvider,
       (_, request) => _applyPlaybackJump(request),
     );
-    final settings = ref.watch(readerSettingsProvider(widget.bookId));
+    final settings = ref.watch(appliedReaderSettingsProvider(widget.bookId));
     final chapter = _resolveChapter(_currentChapterIndex);
     // Slice 25: re-prime the sentence-sync engine for the resolved
     // chapter whenever it changes. loadIfChanged is idempotent on
@@ -421,64 +450,71 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
                 ),
 
                 Expanded(
-                  child: _wrapContinuous(
-                    settings,
-                    ReaderView(
-                    key: ValueKey((
-                      _currentChapterIndex,
-                      _requestedSourceOffset,
-                      _contentsJumpCount,
-                    )),
-                    initialSourceOffset:
-                        _requestedSourceOffset ??
-                        settings.savedSourceOffset(
-                          widget.bookId,
+                  child: AnimatedOpacity(
+                    key: const ValueKey('reader-page-fade'),
+                    opacity: _pageOpacity,
+                    duration: Duration(
+                      milliseconds: _pageOpacity == 0 ? 150 : 200,
+                    ),
+                    child: _wrapContinuous(
+                      settings,
+                      ReaderView(
+                        key: ValueKey((
                           _currentChapterIndex,
-                        ),
-                    bookId: widget.bookId,
-                    chapterPosition: _currentChapterIndex,
-                    onLinkTap: (href) => _openLink(href, chapter),
-                    onPlayFromHere: widget.onListenFrom == null
-                        ? null
-                        : (utf16) => _playFromHere(chapter, utf16),
-                    pageProbe: _pageProbe,
-                    onVisibleTextOffset: (offset) {
-                      _visibleTextOffset = offset ?? _visibleTextOffset;
-                      final book = widget.bookId;
-                      if (book != null && offset != null) {
-                        _positionSaver?.offsetChanged(
-                          _currentChapterIndex,
-                          offset,
-                        );
-                      }
-                      widget.onVisibleTextOffset?.call(
-                        widget.fulltext.chapters.indexOf(chapter),
-                        offset,
-                      );
-                    },
-                    chapter: chapter,
-                    measuredHighlight: _measuredRange,
-                    spans: spans,
-                    // Live sentence id (driven by SyncEngine + position stream
-                    // through slice 25) takes precedence over the static prop.
-                    // A streamed chunk anchor beats the words-per-minute estimate; the
-                    // binding already limits it to this chapter and drops it on a seek.
-                    currentSentenceId:
-                        _anchoredSentenceId ??
-                        (ownsHighlight && !_sentenceReleased
-                            ? _liveSentenceId ?? widget.activeSentenceId
-                            : null),
-                    onAdvanceChapter: advanceToNextChapter,
-                    onPreviousChapter: returnToPreviousChapter,
-                    onCenterTap: () => _setChromeVisible(!_chromeVisible),
-                    onAutoHideChrome: () => _setChromeVisible(false),
-                  ),
-                    spans: spans,
-                    sentenceId:
-                        _anchoredSentenceId ??
-                        (ownsHighlight && !_sentenceReleased
-                            ? _liveSentenceId ?? widget.activeSentenceId
-                            : null),
+                          _requestedSourceOffset,
+                          _contentsJumpCount,
+                        )),
+                        initialSourceOffset:
+                            _requestedSourceOffset ??
+                            settings.savedSourceOffset(
+                              widget.bookId,
+                              _currentChapterIndex,
+                            ),
+                        bookId: widget.bookId,
+                        chapterPosition: _currentChapterIndex,
+                        onLinkTap: (href) => _openLink(href, chapter),
+                        onPlayFromHere: widget.onListenFrom == null
+                            ? null
+                            : (utf16) => _playFromHere(chapter, utf16),
+                        pageProbe: _pageProbe,
+                        onVisibleTextOffset: (offset) {
+                          _visibleTextOffset = offset ?? _visibleTextOffset;
+                          final book = widget.bookId;
+                          if (book != null && offset != null) {
+                            _positionSaver?.offsetChanged(
+                              _currentChapterIndex,
+                              offset,
+                            );
+                          }
+                          widget.onVisibleTextOffset?.call(
+                            widget.fulltext.chapters.indexOf(chapter),
+                            offset,
+                          );
+                        },
+                        chapter: chapter,
+                        measuredHighlight: _measuredRange,
+                        spans: spans,
+                        // Live sentence id (driven by SyncEngine + position stream
+                        // through slice 25) takes precedence over the static prop.
+                        // A streamed chunk anchor beats the words-per-minute estimate; the
+                        // binding already limits it to this chapter and drops it on a seek.
+                        currentSentenceId:
+                            _anchoredSentenceId ??
+                            (ownsHighlight && !_sentenceReleased
+                                ? _liveSentenceId ?? widget.activeSentenceId
+                                : null),
+                        onAdvanceChapter: advanceToNextChapter,
+                        onPreviousChapter: returnToPreviousChapter,
+                        onCenterTap: () => _setChromeVisible(!_chromeVisible),
+                        onAutoHideChrome: () => _setChromeVisible(false),
+                      ),
+                      spans: spans,
+                      sentenceId:
+                          _anchoredSentenceId ??
+                          (ownsHighlight && !_sentenceReleased
+                              ? _liveSentenceId ?? widget.activeSentenceId
+                              : null),
+                    ),
                   ),
                 ),
               ],

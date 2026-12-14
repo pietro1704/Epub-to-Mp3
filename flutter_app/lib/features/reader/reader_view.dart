@@ -258,7 +258,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
       if (mounted) setState(() {});
     });
     final settings = ref.watch(
-      readerSettingsProvider(ref.watch(currentlyReadingBookIdProvider)),
+      appliedReaderSettingsProvider(ref.watch(currentlyReadingBookIdProvider)),
     );
     final bg = ReaderThemeColors.background(
       settings.readerTheme,

@@ -231,3 +231,75 @@ final readerSettingsProvider = Provider.family<AppSettings, String?>((ref, bookI
   final overrides = ref.watch(bookReadingOverridesProvider(bookId));
   return overrides.isEmpty ? base : BookScopedAppSettings(ref.watch(sharedPrefsProvider), overrides);
 });
+
+/// The settings the open page was laid out with while the Aa menu is up; null when it is closed.
+/// Changes made in the menu reach the page only when it closes (OK), as on the iPhone.
+final readerAppearanceFrozenProvider = StateProvider<AppSettings?>(
+  (ref) => null,
+);
+
+/// What the page of [bookId] draws with: the frozen settings while the Aa menu is open, else the
+/// live reader settings.
+final appliedReaderSettingsProvider = Provider.family<AppSettings, String?>(
+  (ref, bookId) =>
+      ref.watch(readerAppearanceFrozenProvider) ??
+      ref.watch(readerSettingsProvider(bookId)),
+);
+
+/// Reads of [_real] as they were when the snapshot was taken; writes go to the real store.
+class _SnapshotPrefs implements SharedPreferences {
+  _SnapshotPrefs(this._real)
+    : _values = {for (final k in _real.getKeys()) k: _real.get(k)};
+
+  final SharedPreferences _real;
+  final Map<String, Object?> _values;
+
+  @override
+  Object? get(String key) => _values[key];
+  @override
+  String? getString(String key) => _values[key] as String?;
+  @override
+  bool? getBool(String key) => _values[key] as bool?;
+  @override
+  int? getInt(String key) => _values[key] as int?;
+  @override
+  double? getDouble(String key) => (_values[key] as num?)?.toDouble();
+  @override
+  List<String>? getStringList(String key) =>
+      (_values[key] as List?)?.cast<String>();
+  @override
+  bool containsKey(String key) => _values.containsKey(key);
+  @override
+  Set<String> getKeys() => _values.keys.toSet();
+  @override
+  Future<bool> setString(String key, String value) =>
+      _real.setString(key, value);
+  @override
+  Future<bool> setBool(String key, bool value) => _real.setBool(key, value);
+  @override
+  Future<bool> setInt(String key, int value) => _real.setInt(key, value);
+  @override
+  Future<bool> setDouble(String key, double value) =>
+      _real.setDouble(key, value);
+  @override
+  Future<bool> setStringList(String key, List<String> value) =>
+      _real.setStringList(key, value);
+  @override
+  Future<bool> remove(String key) => _real.remove(key);
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('$invocation');
+}
+
+/// The reader settings of [bookId] as they are now, held still while the Aa menu changes the
+/// live ones.
+AppSettings snapshotReaderSettings(
+  SharedPreferences prefs,
+  String? bookId,
+  ReadingOverrides overrides,
+) {
+  final held = _SnapshotPrefs(prefs);
+  return bookId == null || overrides.isEmpty
+      ? MirrorAppSettings(held)
+      : BookScopedAppSettings(held, overrides);
+}

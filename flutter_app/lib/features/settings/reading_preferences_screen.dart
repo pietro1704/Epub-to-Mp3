@@ -140,7 +140,17 @@ class _ReadingPreferencesScreenState
         ? settings.readerFontFamily
         : ReaderFontFamily.original;
     return Scaffold(
-      appBar: AppBar(title: Text(t.readerSettingsTitle)),
+      appBar: AppBar(
+        title: Text(t.readerSettingsTitle),
+        actions: [
+          if (widget.bookId != null)
+            TextButton(
+              key: const ValueKey('reader-appearance-ok'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: Text(MaterialLocalizations.of(context).okButtonLabel),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
