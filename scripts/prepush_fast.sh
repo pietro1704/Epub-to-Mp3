@@ -76,7 +76,7 @@ if has '^(crates|native)/.*\.rs$|(^|/)Cargo\.(toml|lock)$'; then
   add "cargo fmt --check" "mise_x cargo fmt --all -- --check"
   crates=$(printf '%s\n' "$changed" | sed -n 's#^crates/\([^/]*\)/.*#\1#p' | sort -u)
   for crate in $crates; do
-    add "cargo check $crate" "nice -n 15 mise_x cargo check -q --locked -p $crate --all-targets"
+    add "cargo check $crate" "mise_x nice -n 15 cargo check -q --locked -p $crate --all-targets"
   done
 fi
 

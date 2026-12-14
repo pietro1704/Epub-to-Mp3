@@ -45,6 +45,11 @@ class PrepushFastTest < Minitest::Test
     assert_includes out, 'cargo check converter-core'
   end
 
+  def test_no_gate_runs_a_shell_function_through_nice
+    out = plan('crates/converter-core/src/x.rs')
+    refute_match(/nice -n 15 mise_x/, out)
+  end
+
   def test_touched_script_selects_its_own_test
     out = plan('scripts/xctest_class_coverage.rb', 'scripts/test_xctest_class_coverage.rb')
     assert_equal 1, out.scan('script test scripts/test_xctest_class_coverage.rb').size

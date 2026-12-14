@@ -11,8 +11,8 @@ splits segments at every language change (`worker/language_routing.rs`). Measure
   phrases ("Good morning") and names ("Nova York", "San Francisco") do not switch falsely.
 - Gap 1: a quotation inside one sentence ("Ele disse que "the quick brown fox ..." era ...") is
   not split out; the unit is the sentence.
-- Gap 2: a short sentence after a foreign one in the same paragraph is judged by the whole
-  paragraph and inherits the foreign language ("Then he left." read as German).
+- Gap 2 (fixed in conversion, 2026-12-13): a short sentence after a foreign one no longer inherits the
+  paragraph's detection; with a known book language it keeps that language ("Then he left." stays English).
 - Cost: 5,000 words (800 passages) take 2.6 s in an unoptimized test build, single thread.
   Release timing was not measured.
 
