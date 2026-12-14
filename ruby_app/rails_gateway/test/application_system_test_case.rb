@@ -33,7 +33,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # The first-launch voice download (runtime/first_launch_voices.js) has its own test; every other
   # system test starts with it already done, so no test contacts a model host by accident.
   FIRST_LAUNCH_DONE = <<~JS.freeze
-    localStorage.setItem("ebook-tts:first-launch-voices:v1", JSON.stringify(["en_US-ljspeech-high", "pt_BR-faber-medium"]))
+    localStorage.setItem("ebook-tts:first-launch-voices:v1", JSON.stringify(["en_US-ljspeech-medium", "pt_BR-faber-medium"]))
   JS
 
   class_attribute :first_launch_voices_done, default: true

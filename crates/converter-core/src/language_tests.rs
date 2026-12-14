@@ -212,14 +212,24 @@ fn automatic_piper_ranks_eligible_voices_and_preserves_explicit_choices() {
     );
     assert_eq!(
         selected("en-GB", |_| true).model_id.as_deref(),
-        Some("en_US-ljspeech-high")
+        Some("en_GB-cori-medium"),
+        "a voice of the book's own region comes first"
+    );
+    assert_eq!(
+        selected("en", |_| true).model_id.as_deref(),
+        Some("en_US-ljspeech-medium"),
+        "English without a region"
+    );
+    assert_eq!(
+        selected("en-US", |_| true).model_id.as_deref(),
+        Some("en_US-ljspeech-medium")
     );
     assert_eq!(
         selected("en-US", |voice| voice.model_id.as_deref()
-            == Some("en_US-ljspeech-medium"))
+            == Some("en_US-ljspeech-high"))
         .model_id
         .as_deref(),
-        Some("en_US-ljspeech-medium")
+        Some("en_US-ljspeech-high")
     );
     assert_eq!(
         selected("es", |_| true).model_id.as_deref(),
@@ -227,7 +237,7 @@ fn automatic_piper_ranks_eligible_voices_and_preserves_explicit_choices() {
     );
     assert_eq!(
         selected("en", |_| false).model_id.as_deref(),
-        Some("en_US-ljspeech-high")
+        Some("en_US-ljspeech-medium")
     );
     // No commercially usable Arabic voice is catalogued, so narration falls back to system.
     assert_eq!(selected("ar", |_| false).engine, "system");
