@@ -12,6 +12,7 @@ final class ReaderPDFPresentation {
     private weak var player: AudioPlayer?
     private var settings: AppSettings?
     private var observers: Set<AnyCancellable> = []
+    private var scrollObservation: NSKeyValueObservation?
     private var highlight: PDFNarrationHighlight?
     private var hasLoaded = false
     private var searchTask: Task<Void, Never>?
@@ -124,6 +125,7 @@ final class ReaderPDFPresentation {
             else { view.go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y))) }
         }
         hasLoaded = true
+        watchScrolling()
         settleShownPages()
         publishPosition()
     }
@@ -212,6 +214,7 @@ final class ReaderPDFPresentation {
             if mode == .paginated || wasPaginated || resizedPage != nil, let sourcePage { view.go(to: sourcePage) }
             else if let destination { view.go(to: destination) }
         }
+        watchScrolling()
         publishPosition()
     }
 
@@ -269,7 +272,20 @@ final class ReaderPDFPresentation {
         guard let player else { return }
         let paired = computePaired(player)
         player.readerPairing.publish(paired: paired, owner: ObjectIdentifier(self))
-        follower?.evaluate(paired: paired, spokenPage: spokenPage(player))
+        let place = spokenPlace(player)
+        follower?.evaluate(paired: paired,
+                           spokenPage: place.map { PDFNarratedLine($0, in: view)?.id ?? $0.page })
+    }
+
+    /// Scrolling inside one page posts no page change, so the user's own scroll is watched directly.
+    private func watchScrolling() {
+        scrollObservation = documentScrollView?.observe(\.contentOffset) { [weak self] scroll, _ in
+            MainActor.assumeIsolated {
+                guard scroll.isDragging || scroll.isDecelerating, let self, let player = self.player,
+                      self.follower?.isSuspended == false, !self.computePaired(player) else { return }
+                self.follower?.userTurnedThePage()
+            }
+        }
     }
 
     /// Any page change that the reader did not make itself came from the user (page turn, scroll, contents).
@@ -330,16 +346,17 @@ final class ReaderPDFPresentation {
         self.follower = follower
     }
 
-    private func spokenPage(_ player: AudioPlayer) -> Int? {
+    private func spokenPlace(_ player: AudioPlayer) -> PDFNarratedPlace.Place? {
         guard hasLoaded, player.isPlaybackForReaderBook(bookID), let map = audioMap else { return nil }
-        return narratedPlace.resolve(player: player, map: map)?.page
+        return narratedPlace.resolve(player: player, map: map)
     }
 
     private func computePaired(_ player: AudioPlayer) -> Bool {
-        guard let spoken = spokenPage(player), let document = view.document else { return false }
+        guard let spoken = spokenPlace(player), let document = view.document else { return false }
         var visible = view.visiblePages.map { document.index(for: $0) }.filter { $0 != NSNotFound }
         if let current = currentPage { visible.append(current) }
-        return ReaderNarrationPairing.isPaired(spokenPage: spoken, visiblePages: visible)
+        return ReaderNarrationPairing.isPaired(spokenPage: spoken.page, visiblePages: visible)
+            && PDFNarratedLine(spoken, in: view)?.isOnScreen != false
     }
 
     private func publishPosition() {
@@ -467,11 +484,8 @@ final class ReaderPDFPresentation {
             return
         }
         moveItself {
-            if !view.isUsingPageViewController,
-               let text = page.string, match.character < text.utf16.count,
-               let selection = page.selection(for: (text as NSString).rangeOfComposedCharacterSequence(at: match.character)) {
-                let bounds = selection.bounds(for: page)
-                view.go(to: PDFDestination(page: page, at: CGPoint(x: bounds.minX, y: bounds.maxY)))
+            if let line = PDFNarratedLine(match, in: view) {
+                view.go(to: line.destination)
             } else {
                 view.go(to: page)
             }
