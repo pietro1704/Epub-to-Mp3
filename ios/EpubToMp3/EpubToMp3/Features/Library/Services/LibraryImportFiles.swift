@@ -88,6 +88,19 @@ enum LibraryImportFiles {
             .appendingPathComponent("ImportedBooks", isDirectory: true)
     }
 
+    /// The app's copy of a book: in the book's folder, or in the folder a macOS opening published.
+    static func appOwnedCopy(of book: BookEntity, fileManager: FileManager, baseDirectory: URL?) -> URL? {
+        guard !book.id.isEmpty, !book.displayFilename.isEmpty,
+              let root = try? importedBooksDirectory(fileManager: fileManager, baseDirectory: baseDirectory)
+        else { return nil }
+        let directory = root.appendingPathComponent(book.id, isDirectory: true)
+        let openings = ((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { $0.hasPrefix(".opening-") }.sorted()
+        return ([directory] + openings.map { directory.appendingPathComponent($0, isDirectory: true) })
+            .map { $0.appendingPathComponent(book.displayFilename) }
+            .first { fileManager.fileExists(atPath: $0.path) }
+    }
+
     #if os(macOS)
     static func isAppOwnedLibraryURL(_ url: URL, baseDirectory: URL? = nil) -> Bool {
         guard let root = try? importedBooksDirectory(

@@ -162,6 +162,30 @@ final class LibraryStoreTests: XCTestCase {
     #if os(macOS)
     #endif
 
+    /// After a device restore the saved bookmark points into the old container.
+    @MainActor
+    func testRestoredBookOpensFromTheAppCopyWhenItsBookmarkPointsNowhere() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let imported = root.appendingPathComponent("ImportedBooks", isDirectory: true)
+        let copy = imported.appendingPathComponent("restored/Book.epub")
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("book".utf8).write(to: copy)
+        let suite = "library.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let book = BookEntity(id: "restored", title: "Restored", bookmark: Data("old container".utf8),
+                              displayFilename: "Book.epub", addedAt: Date())
+        defaults.set(try JSONEncoder().encode([book]), forKey: "library.books.v1")
+        let store = LibraryStore(defaults: defaults, defaultsKey: "library.books.v1", importDirectory: imported)
+
+        let url = try await store.openBookFileAsync(id: "restored")
+
+        XCTAssertEqual(url.resolvingSymlinksInPath().path, copy.resolvingSymlinksInPath().path)
+        XCTAssertNotEqual(store.books.first?.bookmark, book.bookmark, "the new location is saved")
+        try store.flushPersistenceSync()
+    }
+
     func ephemeralStore() -> (LibraryStore, UserDefaults, String) {
         let suite = "library.test.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

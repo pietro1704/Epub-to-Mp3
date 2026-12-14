@@ -65,7 +65,7 @@ final class LibraryBookMeasurements: @unchecked Sendable {
 
     func pageCount(of book: BookEntity) -> Int? {
         if let known = lock.withLock({ pages[book.id] }) { return known }
-        guard let url = try? LibraryBookmarkAccess.resolveBookBookmark(book.bookmark).url else { return nil }
+        guard let url = try? LibraryBookmarkAccess.resolve(book, importDirectory: nil).url else { return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let count = PDFDocument(url: url)?.pageCount, count > 0 else { return nil }
