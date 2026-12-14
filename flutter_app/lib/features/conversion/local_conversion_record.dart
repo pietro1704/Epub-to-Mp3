@@ -42,6 +42,7 @@ class LocalConversionChapter {
     String? error,
     DateTime? updatedAt,
     bool clearError = false,
+    bool clearOutputPath = false,
   }) => LocalConversionChapter(
     usedSelections: usedSelections ?? this.usedSelections,
     fallbackUsed: fallbackUsed ?? this.fallbackUsed,
@@ -49,7 +50,7 @@ class LocalConversionChapter {
     index: index,
     name: name,
     status: status ?? this.status,
-    outputPath: outputPath ?? this.outputPath,
+    outputPath: clearOutputPath ? null : (outputPath ?? this.outputPath),
     error: clearError ? null : (error ?? this.error),
     updatedAt: updatedAt ?? this.updatedAt,
   );

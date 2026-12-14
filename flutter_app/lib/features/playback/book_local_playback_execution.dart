@@ -170,10 +170,7 @@ mixin BookLocalPlaybackExecution
           ),
           bookId: widget.bookId,
         );
-        if (corrected != job.conversionOptionsJson) {
-          job = job.copyWith(conversionOptionsJson: corrected);
-          await coordinator.store.save(job);
-        }
+        job = await coordinator.applyOptions(job, corrected);
         job = await coordinator.watchdog(job);
         for (final chapter in job.chapters.where((c) => c.status == 'failed')) {
           job = await coordinator.retryChapter(job, chapter.index);
