@@ -53,7 +53,7 @@ final class MacReaderSpacingAlignmentTests: XCTestCase {
         try XCTUnwrap(window.contentView).addSubview(anchor)
         window.makeKeyAndOrderFront(nil)
         presentation.showSettings(anchor)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await pollUntil { ((try? scrollView(popover))?.frame.height ?? 0) > 300 }
         let scroll = try scrollView(popover)
         popover.contentViewController?.view.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(scroll.frame.height, 300, "OK must not squeeze the controls away")

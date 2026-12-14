@@ -4,6 +4,16 @@ import AVFoundation
 import XCTest
 @testable import EpubToMp3
 
+extension XCTestCase {
+    /// Polls instead of sleeping a fixed time, because the hosted Intel runner
+    /// is much slower than a local Mac. The caller still asserts the outcome.
+    @MainActor
+    @nonobjc func pollUntil(timeout: TimeInterval = 30, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+    }
+}
+
 @MainActor
 final class MacReaderPagePlaybackChoiceTests: XCTestCase {
     func testPaginatedSnapKeepsShortChapterTailReachable() throws {
@@ -154,7 +164,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         controller.view.layoutSubtreeIfNeeded()
         let item = try XCTUnwrap(player.services.queue.player?.currentItem)
-        for _ in 0..<30 where item.status == .unknown { try await Task.sleep(nanoseconds: 100_000_000) }
+        try await pollUntil { item.status != .unknown }
         XCTAssertEqual(item.status, .readyToPlay)
         // Let startup reader restoration finish before driving transport.
         try await Task.sleep(nanoseconds: 500_000_000)
@@ -164,10 +174,8 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         standard.set(0.6, forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
         // Transport notifications and the AVPlayer observer update AppKit on
         // subsequent run-loop turns; wait for the actual paused control.
-        for _ in 0..<20 where !buttons(in: controller.view).contains(where: {
-            $0.toolTip == L10n.string("player.play")
-        }) {
-            try await Task.sleep(nanoseconds: 50_000_000)
+        try await pollUntil {
+            buttons(in: controller.view).contains { $0.toolTip == L10n.string("player.play") }
         }
         XCTAssertFalse(player.isPlaying)
         let play = try XCTUnwrap(buttons(in: controller.view).first { $0.toolTip == L10n.string("player.play") })
@@ -177,6 +185,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).listenTitle
         })
         page.performClick(nil)
+        try await pollUntil { window.attachedSheet == nil }
         try await waitForPlayback(player, minimum: 35)
         player.pause()
         let pausedAt = player.positionSeconds
@@ -187,6 +196,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).returnTitle
         })
         continuation.performClick(nil)
+        try await pollUntil { window.attachedSheet == nil }
         try await waitForPlayback(player, minimum: pausedAt - 1)
         XCTAssertLessThan(player.positionSeconds, pausedAt + 3)
         XCTAssertFalse(buttons(in: controller.view).contains {
@@ -205,7 +215,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         ]))
         let cancel = try XCTUnwrap(sheetButtons.first { $0.title == L10n.string("common.cancel") })
         cancel.performClick(nil)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await pollUntil { window.attachedSheet == nil }
         XCTAssertFalse(player.isPlaying)
         XCTAssertEqual(player.positionSeconds, cancelledAt, accuracy: 0.5)
         play.performClick(nil)
@@ -213,6 +223,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         try XCTUnwrap(buttons(in: try XCTUnwrap(newPageSheet.contentView)).first {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).listenTitle
         }).performClick(nil)
+        try await pollUntil { window.attachedSheet == nil }
         try await waitForPlayback(player, minimum: 17)
         player.pause()
         play.performClick(nil)
@@ -229,14 +240,12 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
     }
 
     private func waitForSheet(_ window: NSWindow) async throws -> NSWindow {
-        for _ in 0..<30 where window.attachedSheet == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        try await pollUntil { window.attachedSheet != nil }
         return try XCTUnwrap(window.attachedSheet, "Paused Play after reader movement must offer a choice.")
     }
 
     private func waitForPlayback(_ player: AudioPlayer, minimum: Double) async throws {
-        for _ in 0..<50 where !player.isPlaying || player.isSeeking || player.positionSeconds < minimum {
-            try await Task.sleep(nanoseconds: 100_000_000)
-        }
+        try await pollUntil { player.isPlaying && !player.isSeeking && player.positionSeconds >= minimum }
         XCTAssertTrue(player.isPlaying)
         XCTAssertFalse(player.isSeeking)
         XCTAssertGreaterThanOrEqual(player.positionSeconds, minimum)

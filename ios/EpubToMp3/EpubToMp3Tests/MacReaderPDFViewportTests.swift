@@ -144,7 +144,7 @@ final class MacReaderPDFViewportTests: XCTestCase {
         let item = try playMenuItem(in: pdf, page: 1, text: "Second")
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
         XCTAssertEqual(played, 1, "The notice must not hold back playback")
-        try await Task.sleep(nanoseconds: 500_000_000)
+        try await pollUntil { window.attachedSheet != nil }
         let sheet = try XCTUnwrap(window.attachedSheet, "Listening must tell that a page was skipped")
         func labels(_ view: NSView) -> [String] {
             ((view as? NSTextField).map { [$0.stringValue] } ?? []) + view.subviews.flatMap(labels)
@@ -152,7 +152,7 @@ final class MacReaderPDFViewportTests: XCTestCase {
         let expected = L10n.string("convert.pdfPagesSkipped.one")
         XCTAssertTrue(labels(try XCTUnwrap(sheet.contentView)).contains(expected))
         window.endSheet(sheet)
-        try await Task.sleep(nanoseconds: 500_000_000)
+        try await pollUntil { window.attachedSheet == nil }
 
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
         XCTAssertEqual(played, 2)
@@ -183,14 +183,16 @@ final class MacReaderPDFViewportTests: XCTestCase {
         let first = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
         first.layoutDocumentView()
         first.go(to: try XCTUnwrap(first.document?.page(at: 2)))
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await pollUntil {
+            ReaderProgressStore.savedPDFPage(bookId: bookID, defaults: harness.player.location.defaults) == 2
+        }
         XCTAssertEqual(ReaderProgressStore.savedPDFPage(bookId: bookID, defaults: harness.player.location.defaults), 2)
 
         harness.document.loadGeneration = UUID()
         _ = await harness.text.showPDF(source)
         let reopened = try XCTUnwrap(harness.composition.contentScrollView.documentView as? MacReaderPDFView)
         XCTAssertFalse(reopened === first)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await pollUntil { reopened.currentPage.flatMap { reopened.document?.index(for: $0) } == 2 }
         let page = try XCTUnwrap(reopened.currentPage)
         XCTAssertEqual(reopened.document?.index(for: page), 2)
         XCTAssertEqual(ReaderProgressStore.savedPDFPage(bookId: bookID, defaults: harness.player.location.defaults), 2)
