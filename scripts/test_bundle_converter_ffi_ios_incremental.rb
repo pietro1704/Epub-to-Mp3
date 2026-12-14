@@ -35,6 +35,9 @@ class BundleConverterFfiIosIncrementalTest < Minitest::Test
       exit 0
     SH
     File.chmod(0o755, File.join(bin, 'codesign'))
+    # The stale-source check has its own test; here the artifact is current.
+    File.write(File.join(bin, 'mise'), "#!/bin/sh\nexit 0\n")
+    File.chmod(0o755, File.join(bin, 'mise'))
     @build = File.join(@temporary, 'build')
     @embedded = File.join(@build, 'Fixture.app/Frameworks/libconverter_ffi.dylib')
     @environment = {

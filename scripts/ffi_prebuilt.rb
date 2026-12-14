@@ -14,6 +14,8 @@
 # locally exactly as before. EPUB2MP3_FFI_PREBUILT=0 skips the whole mechanism.
 #
 #   ffi_prebuilt.rb key TARGET [--profile P]
+#   ffi_prebuilt.rb check TARGET [--profile P]       exit 0 the built library matches the sources, 1 stale
+#   ffi_prebuilt.rb stamp TARGET [--profile P]       record the sources a local compile was built from
 #   ffi_prebuilt.rb ensure TARGET [--profile P]      exit 0 installed/current, 1 build locally, 3 disabled/n.a.
 #   ffi_prebuilt.rb package TARGET --profile P --out DIR     (CI producer)
 #   ffi_prebuilt.rb package-data --out DIR                   (CI producer)
@@ -400,6 +402,14 @@ module FfiPrebuilt
     "#{library}.prebuilt.json"
   end
 
+  # A local compile gets the same record as a downloaded prebuilt, so `check` covers both.
+  def stamp(root, name, profile)
+    library = library_path(root, name, profile_for(name, profile))
+    raise Failure, "No built library at #{library}" unless File.file?(library)
+
+    File.write(stamp_path(library), JSON.generate('key' => key(root, name, profile), 'library_sha256' => sha256(library)))
+  end
+
   def current?(library, key)
     stamp = JSON.parse(File.read(stamp_path(library)))
     stamp['key'] == key && File.file?(library) && sha256(library) == stamp['library_sha256']
@@ -526,6 +536,12 @@ module FfiPrebuilt
     when 'key'
       name = argv.shift
       puts key(root, name, options[:profile])
+    when 'check'
+      name = argv.shift
+      library = library_path(root, name, profile_for(name, options[:profile]))
+      return 1 unless current?(library, key(root, name, options[:profile]))
+    when 'stamp'
+      stamp(root, argv.shift, options[:profile])
     when 'ensure'
       return 3 unless enabled?(env)
 
@@ -546,7 +562,7 @@ module FfiPrebuilt
     when 'publish'
       puts publish(argv.shift || options.fetch(:out), client: client || Gh.new)
     else
-      warn 'Usage: ffi_prebuilt.rb key|ensure|package|package-data|plan|publish ...'
+      warn 'Usage: ffi_prebuilt.rb key|check|stamp|ensure|package|package-data|plan|publish ...'
       return 2
     end
     0
