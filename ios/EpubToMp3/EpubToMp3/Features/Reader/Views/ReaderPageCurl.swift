@@ -22,6 +22,12 @@ final class ReaderPageCurl: NSObject, UIPageViewControllerDataSource, UIPageView
     private var offered: [ObjectIdentifier: () -> Void] = [:]
     private var ready: (forward: Bool, neighbor: Neighbor)?
     private var isTransitioning = false
+    /// The picture covers the live text and blocks page turns, so it never outlives this.
+    private static let settleLimit: UInt64 = 1_500_000_000
+    private var expiry: Task<Void, Never>?
+    /// What a tapped turn still owes its caller.
+    private var turnCompletion: (() -> Void)?
+    private weak var fingerPan: UIPanGestureRecognizer?
 
     init(host: UIView) {
         self.host = host
@@ -45,11 +51,31 @@ final class ReaderPageCurl: NSObject, UIPageViewControllerDataSource, UIPageView
     /// The animated turn for taps, keys and buttons.
     func turn(from outgoing: UIView, to incoming: UIView, frame: CGRect, forward: Bool,
               completion: @escaping () -> Void) {
+        fingerPan = nil
         present(outgoing, frame: frame)
+        turnCompletion = completion
         pageController.setViewControllers([Self.sheet(incoming)], direction: forward ? .forward : .reverse,
                                           animated: true) { [weak self] _ in
-            self?.dismiss()
-            completion()
+            self?.finishTurn()
+        }
+    }
+
+    /// Runs once per tapped turn: from UIKit, or from the expiry when UIKit drops the completion.
+    private func finishTurn() {
+        guard let completion = turnCompletion else { return }
+        dismiss()
+        completion()
+    }
+
+    private func scheduleExpiry() {
+        expiry?.cancel()
+        expiry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: Self.settleLimit)
+            guard !Task.isCancelled, let self, self.isTurning else { return }
+            switch self.fingerPan?.state {
+            case .began, .changed: self.scheduleExpiry() // The finger still holds the sheet.
+            default: self.turnCompletion == nil ? self.dismiss() : self.finishTurn()
+            }
         }
     }
 
@@ -65,9 +91,12 @@ final class ReaderPageCurl: NSObject, UIPageViewControllerDataSource, UIPageView
         pageController.view.frame = frame
         pageController.view.isUserInteractionEnabled = false
         pageController.setViewControllers([Self.sheet(page)], direction: .forward, animated: false)
+        scheduleExpiry()
     }
 
     private func dismiss() {
+        expiry?.cancel()
+        turnCompletion = nil
         pageController.willMove(toParent: nil)
         pageController.view.removeFromSuperview()
         pageController.removeFromParent()
@@ -78,6 +107,8 @@ final class ReaderPageCurl: NSObject, UIPageViewControllerDataSource, UIPageView
 
     @objc private func panChanged(_ pan: UIPanGestureRecognizer) {
         guard pan.state == .ended || pan.state == .cancelled else { return }
+        // The settle animation gets the whole limit from the moment the finger lifts.
+        if isTurning { scheduleExpiry() }
         // UIKit reports no transition for a drag too short to start one.
         Task { [weak self] in
             guard let self, !self.isTransitioning else { return }
@@ -132,6 +163,7 @@ final class ReaderPageCurl: NSObject, UIPageViewControllerDataSource, UIPageView
         let forward = velocity.x < 0
         guard let next = neighbor(forward) else { return false }
         ready = (forward, next)
+        fingerPan = pan
         present(current.page, frame: current.frame)
         return true
     }
