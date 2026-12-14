@@ -239,6 +239,8 @@ public final class Workflow {
         let destination = ["-destination", "platform=iOS,arch=arm64,id=\(udid)", "-parallel-testing-enabled", "NO"]
         let common = ["xcodebuild", "-quiet", "-jobs", "1", "-project", project.appendingPathComponent("EpubToMp3.xcodeproj").path,
                       "-scheme", scheme, "-derivedDataPath", derivedData.path] + destination
+        // An unavailable phone is no reason to fail a build.
+        let buildCommand = common.map { $0.hasPrefix("platform=iOS,") ? "generic/platform=iOS" : $0 }
         let selected = options.action == .test ? options.testFilters : (environment["IOS_TESTS"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         let filters = selected.filter { !$0.isEmpty }.map { "-only-testing:\($0)" }
         report["status"] = "preparing"
@@ -247,7 +249,7 @@ public final class Workflow {
             report["status"] = "building"
             try command(["xcodegen", "generate", "--spec", project.appendingPathComponent("project.yml").path, "--project", project.path], "projectGeneration")
             try command(["bash", root.appendingPathComponent("scripts/verify_converter_ffi_ios.sh").path], "rustArtifactVerification")
-            try command(common + filters + ["build-for-testing"], "build", timeout: 1800)
+            try command(buildCommand + filters + ["build-for-testing"], "build", timeout: 1800)
             timings["buildSeconds"] = ProcessInfo.processInfo.systemUptime - buildStart
         } else { timings["buildSeconds"] = 0 }
         try command(["codesign", "--verify", "--deep", "--strict", app.path], "signing")

@@ -27,8 +27,10 @@ extension DeviceWorkflowTests {
         var notices: [String] = []
         var launchTimeout: TimeInterval = 0
         var launch: [String] = []
+        var build: [String] = []
         var leaseFreeDuringTest = false
         let work = try workflow(["test"], runner: { command, observe in
+            if command.phase == "build" { build = command.arguments }
             if command.phase == "testWall" {
                 launchTimeout = command.timeout
                 launch = command.arguments
@@ -39,6 +41,7 @@ extension DeviceWorkflowTests {
            notice: { notices.append($0) })
         XCTAssertEqual(try work.execute()["status"] as? String, "passed")
         XCTAssertEqual(naps, [])
+        XCTAssertTrue(build.contains("generic/platform=iOS"), "The build must not need the phone: \(build)")
         // Without it xcodebuild gives up on an unavailable destination long before the owner unlocks.
         XCTAssertEqual(launch.firstIndex(of: "-destination-timeout").map { launch[$0 + 1] }, "5000")
         XCTAssertTrue(launch.contains("platform=iOS,arch=arm64,id=hardware-udid"), "\(launch)")
