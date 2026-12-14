@@ -58,6 +58,26 @@ final class BookVoiceOverrideTests: XCTestCase {
                      "Other books keep the default")
     }
 
+    /// PUNCTUATION-CHANGE-REUSES-OLD-AUDIO: audio already loaded but paused has no running job, yet it was
+    /// synthesized without the new punctuation and must be synthesized again, not replayed.
+    func testPunctuationToggledOverPausedAudioSynthesizesItAgain() async throws {
+        let suite = "book-punctuation-paused-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        let book = BookEntity(id: suite, title: "Book", bookmark: Data([1]), displayFilename: "book.epub", addedAt: Date())
+        var restarted: [ConversionOptions] = []
+        let request = ReaderVoicePickerRequest(
+            settings: settings, library: LibraryStore(defaults: defaults), player: AudioPlayer(),
+            currentContext: { .init(book: book, startingPosition: .init(chapter: 0, pageRatio: 0, seek: nil, autoplay: false)) },
+            restart: { _, options in restarted.append(options) })
+
+        await request.toggle(request.punctuationChoices()[2])
+
+        XCTAssertEqual(restarted.count, 1, "The paused audio is synthesized again")
+        XCTAssertEqual(restarted.first?.forceReprocess, true)
+    }
+
     func testBookPunctuationReachesAJobThatCarriesNoSpeechPreferences() throws {
         let suite = "book-punctuation-bare-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
