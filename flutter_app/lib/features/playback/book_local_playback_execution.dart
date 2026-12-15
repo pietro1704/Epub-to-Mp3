@@ -61,58 +61,37 @@ mixin BookLocalPlaybackExecution
       if (isNewJob) {
         final configured = settings.configuredTtsPreferences;
         if (converter is ListeningScheduleFactory) {
-          final catalog = TtsCatalog.decode(await converter.ttsModels());
-          if (!_isCurrentConversion(generation)) return;
-          var base = configured ?? catalog.recommendedPreferences;
-          final narration = await _resolveNarration(
-            converter,
-            inputPath,
-            base,
-            explicit: explicitNarration,
-          );
-          if (!_isCurrentConversion(generation)) return;
-          if (narration is MissingNarration) {
-            await _offerModelsFor(narration, generation);
-            return;
-          }
-          if (narration is ResolvedNarration) base = narration.preferences;
-          unawaited(
-            _warnAboutMissingLanguageModels(converter, inputPath, base),
-          );
-          ttsSnapshot = catalog.captureNewPreferences(base);
-        } else if (converter is AndroidEmbeddedConverter) {
-          TtsCatalog? catalog;
-          try {
-            final loaded = await ref.read(ttsCatalogProvider.future);
-            catalog = loaded;
-            if (configured == null) ttsSnapshot = loaded.recommendedPreferences;
-          } catch (error) {
-            debugPrint('Listening voice catalog unavailable: $error');
-          }
-          if (!_isCurrentConversion(generation)) return;
-          final narration = await _resolveNarration(
-            converter,
-            inputPath,
-            ttsSnapshot,
-            androidApi: catalog?.androidApi,
-            explicit: explicitNarration,
-          );
-          if (!_isCurrentConversion(generation)) return;
-          if (narration is MissingNarration) {
-            await _offerModelsFor(narration, generation);
-            return;
-          }
-          if (narration is ResolvedNarration) {
-            ttsSnapshot = narration.preferences;
-          }
-          unawaited(
-            _warnAboutMissingLanguageModels(
+          final androidTransport = converter is AndroidEmbeddedConverter;
+          final result = await resolveNewJobNarration(
+            current: ttsSnapshot,
+            configured: configured,
+            loadCatalog: () => androidTransport
+                ? ref.read(ttsCatalogProvider.future)
+                : converter.ttsModels().then(TtsCatalog.decode),
+            resolve: (base, androidApi) => _resolveNarration(
               converter,
               inputPath,
-              ttsSnapshot,
-              androidApi: catalog?.androidApi,
+              base,
+              androidApi: androidApi,
+              explicit: explicitNarration,
             ),
+            warnMissing: (base, androidApi) => unawaited(
+              _warnAboutMissingLanguageModels(
+                converter,
+                inputPath,
+                base,
+                androidApi: androidApi,
+              ),
+            ),
+            isCurrent: () => _isCurrentConversion(generation),
           );
+          if (result.stale) return;
+          final missing = result.missing;
+          if (missing != null) {
+            await _offerModelsFor(missing, generation);
+            return;
+          }
+          ttsSnapshot = result.snapshot!;
         }
       }
       final ttsSupport = await getApplicationSupportDirectory();
