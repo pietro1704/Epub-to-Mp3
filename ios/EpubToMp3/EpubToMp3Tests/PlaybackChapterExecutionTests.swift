@@ -1,10 +1,15 @@
 #if canImport(AVFoundation) && canImport(MediaPlayer)
 import AVFoundation
 import Foundation
+import os.log
 import XCTest
 @testable import EpubToMp3
 
 final class PlaybackChapterExecutionTests: XCTestCase {
+    func testNoPlayableChaptersIsInfoUntilTheJobIsTerminal() {
+        XCTAssertEqual(PlaybackChapterExecution.noPlayableChaptersLogLevel(isTerminal: false), .info)
+        XCTAssertEqual(PlaybackChapterExecution.noPlayableChaptersLogLevel(isTerminal: true), .error)
+    }
     private func chapter(_ index: Int, url: URL? = nil) -> JobSnapshot.Chapter {
         .init(index: index, name: "Chapter \(index)", status: url == nil ? "pending" : "completed",
               downloadUrl: url?.absoluteString, chars: nil, charsProcessed: nil,

@@ -27,6 +27,16 @@ final class MacPlayerBarAccessibilityTests: XCTestCase {
         try fixture.captureIfRequested(name: "visible-persistent-player-accessibility", test: self)
     }
 
+    func testCoverSizeConstraintsYieldToTheCollapsedBarHeight() throws {
+        let fixture = try PlayerAccessibilityFixture(hasSnapshot: true)
+        defer { fixture.cleanup() }
+        let cover = try XCTUnwrap(PlayerAccessibilityFixture.descendants(try fixture.bar()).compactMap { $0 as? NSImageView }
+            .first { $0.constraints.contains { $0.constant == 44 && type(of: $0) == NSLayoutConstraint.self } })
+        let sizes = cover.constraints.filter { $0.constant == 44 && type(of: $0) == NSLayoutConstraint.self }
+        XCTAssertEqual(sizes.count, 2, sizes.map { "\($0.firstAttribute.rawValue)@\($0.priority.rawValue) \($0)" }.joined(separator: " | "))
+        for size in sizes { XCTAssertLessThan(size.priority, .required, "a required 44pt cover conflicts with the 0pt collapsed bar") }
+    }
+
     func testReaderErrorReplacesContentWithoutLosingPersistentPlayer() async throws {
         let fixture = try PlayerAccessibilityFixture(hasSnapshot: true)
         defer { fixture.cleanup() }
@@ -200,7 +210,7 @@ private final class PlayerAccessibilityFixture {
         NSApp.setActivationPolicy(policy)
     }
 
-    private static func descendants(_ view: NSView) -> [NSView] {
+    static func descendants(_ view: NSView) -> [NSView] {
         [view] + view.subviews.flatMap(descendants)
     }
 
