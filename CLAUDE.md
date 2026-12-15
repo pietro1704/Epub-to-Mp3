@@ -73,6 +73,8 @@ what remains (the shared build lease).
   for retargeting, required checks, and automatic merge to `master`.
 - Multi-file changes, regressions and integration: read
   [delivery workflow](docs/agent-workflow.md).
+- Every bug Pietro reports: a red-first regression test that CI runs, in each
+  affected client ([execution policy](docs/agents/execution-policy.md)).
 - Review: read [coding standards](CODING_STANDARDS.md).
 - Conversion, FFI, client routing and runtime tests: read
   [runtime navigation](docs/agents/runtime-navigation.md).
