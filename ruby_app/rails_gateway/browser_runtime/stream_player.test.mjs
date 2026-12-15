@@ -150,3 +150,23 @@ for (const [ name, pageText ] of [
     player.stop()
   })
 }
+
+test("a bookmark whose segment is another audio after the manifest changed restarts the chapter", async () => {
+  const chunks = [ { index: 0, url: "blob:zero", durationSeconds: 3, text: "First." }, { index: 2, url: "blob:two", durationSeconds: 3, text: "Replacement text." } ]
+  const { player, values, audio } = fixture(async () => ({ chunks }))
+  values.set("epub-to-mp3:player-pos:job", JSON.stringify({ chapterIndex: 4, segmentIndex: 2, segmentText: "Original text." }))
+  player.start()
+  await settled()
+  assert.equal(audio.src, "blob:zero")
+  player.stop()
+})
+
+test("a bookmark whose segment still starts with the saved text resumes there", async () => {
+  const chunks = [ { index: 0, url: "blob:zero", durationSeconds: 3, text: "First." }, { index: 2, url: "blob:two", durationSeconds: 3, text: "Same text." } ]
+  const { player, values, audio } = fixture(async () => ({ chunks }))
+  values.set("epub-to-mp3:player-pos:job", JSON.stringify({ chapterIndex: 4, segmentIndex: 2, segmentText: "Same text." }))
+  player.start()
+  await settled()
+  assert.equal(audio.src, "blob:two")
+  player.stop()
+})
