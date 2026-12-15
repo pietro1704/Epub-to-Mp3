@@ -16,9 +16,8 @@ pub(super) fn cancellable_transaction(
         }
         match MODEL_TRANSACTION.try_lock() {
             Ok(guard) => return Ok(guard),
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                return Err(PiperError::Synthesis("Piper runtime lock poisoned".into()))
-            }
+            // The lock guards no data: a panic while holding it must not end Piper for the run.
+            Err(std::sync::TryLockError::Poisoned(held)) => return Ok(held.into_inner()),
             Err(std::sync::TryLockError::WouldBlock) => {
                 std::thread::sleep(std::time::Duration::from_millis(10))
             }

@@ -77,12 +77,12 @@ extension MacReaderTextPresentation {
         }
         guard var swipe = pageSwipe else { return false }
         swipe.travel += swipe.forward ? -deltaX : deltaX
-        let progress = max(0, swipe.travel) / max(1, contentScrollView.bounds.width)
+        let progress = PageCurlSwipe.progress(travel: swipe.travel, width: contentScrollView.bounds.width)
         swipe.overlay?.show(progress)
         pageSwipe = swipe
         if phase.contains(.ended) || phase.contains(.cancelled) {
             pageSwipe = nil
-            endSwipe(swipe, turns: phase.contains(.ended) && progress > 0.3)
+            endSwipe(swipe, turns: phase.contains(.ended) && PageCurlSwipe.turns(at: progress))
         }
         return true
     }
@@ -158,8 +158,8 @@ extension MacReaderTextPresentation {
         persistReadingProgress()
     }
 
-    private func curlOverlay(_ frames: MacPageCurlFrames, in host: NSView) -> MacPageCurlView {
-        let curl = MacPageCurlView(frame: contentScrollView.frame, frames: frames)
+    private func curlOverlay(_ frames: PageCurlFrames, in host: NSView) -> PageCurlView {
+        let curl = PageCurlView(frame: contentScrollView.frame, frames: frames)
         curl.setAccessibilityElement(true)
         curl.setAccessibilityIdentifier("reader.pageCurl")
         curl.setAccessibilityLabel(L10n.string("reader.pageTurning"))
@@ -230,6 +230,7 @@ extension MacReaderTextPresentation {
     func showPage(_ page: Int, of total: Int) {
         let value = L10n.string("reader.pageOf", page, total)
         if pageIndicator.stringValue != value { pageIndicator.stringValue = value }
+        DeviceLog.readerPage(value)
         DeviceLog.readerPage(value)
     }
 

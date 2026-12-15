@@ -37,6 +37,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var exportMP3JSON: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var pdfReadingMap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var conversionQueue: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var chapterDownloadState: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var libraryRecentOrder: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var libraryBookBackupExclusion: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -44,6 +45,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
+    var keepScreenOn: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playingBook: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playbackSpeedRead: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -157,6 +159,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         conversionQueue = symbol("converter_conversion_queue_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        chapterDownloadState = symbol("converter_chapter_download_state_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         libraryRecentOrder = symbol("converter_library_recent_order_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         libraryBookBackupExclusion = symbol("converter_library_book_backup_exclusion_json_v1",
@@ -171,6 +175,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                   as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         resumeRewindOptions = symbol("converter_playback_resume_rewind_options_json_v1",
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
+        keepScreenOn = symbol("converter_keep_screen_on_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         playingBook = symbol("converter_playing_book_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",

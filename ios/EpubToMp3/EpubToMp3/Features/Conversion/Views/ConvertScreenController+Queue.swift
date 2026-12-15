@@ -28,38 +28,16 @@ extension ConvertScreenController {
         return file.deletingPathExtension().lastPathComponent
     }
 
-    func syncQueueProgress() {
-        guard let id = queueEntryID, let percent = viewModel.session.progress?.percent, percent.isFinite,
-              viewModel.session.phase == .converting else { return }
-        queue.progress(id, ratio: min(max(percent, 0), 100) / 100, attempt: queueAttempt)
-    }
-
-    func finishQueueEntry(_ id: String, attempt: Int) {
-        let session = viewModel.session
-        switch session.phase {
-        case .completed:
-            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID, attempt: attempt) }
-            else { queue.fail(id, error: viewModel.error ?? "", attempt: attempt) }
-        case .cancelled:
-            queue.cancel(id, attempt: attempt)
-        default:
-            queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "", attempt: attempt)
-        }
-    }
-
     /// Starts the first waiting conversion when none runs; the form shows what converts.
     func startNextIfIdle() {
-        guard queueEntryID == nil, !viewModel.isSubmitting,
-              let id = queue.summary.next, let entry = queue.entry(id) else { return }
-        queue.start(id)
-        guard queue.summary.current == id else { return }
-        queueEntryID = id
-        queueAttempt = entry.attempt ?? 0
+        guard let next = runner.next, let entry = runner.start(next.id) else { return }
+        let id = entry.id
+        let attempt = entry.attempt ?? 0
         viewModel.recoverySelection = nil
         viewModel.recoveryLanguage = nil
         viewModel.selectedFile = URL(fileURLWithPath: entry.source)
         currentBookID = entry.payload?["bookID"].flatMap { $0.isEmpty ? nil : $0 }
-        run(entryID: id, attempt: queueAttempt, payload: entry.payload, recoveryJobID: entry.resumeJobID)
+        run(entryID: id, attempt: attempt, payload: entry.payload, recoveryJobID: entry.resumeJobID)
     }
 
     func submit() {
@@ -89,45 +67,29 @@ extension ConvertScreenController {
             } catch {
                 self.viewModel.session.reportValidationFailure(L10n.string("convert.error.invalidChapterRange"))
             }
-            self.queueEntryID = nil
             self.queueRunTask = nil
             guard !Task.isCancelled else {
+                self.runner.release()
                 self.reloadData()
                 self.startNextIfIdle()
                 return
             }
-            self.finishQueueEntry(entryID, attempt: attempt)
+            self.runner.finish(.init(id: entryID, number: attempt))
             if let jobId = self.viewModel.submittedJobId, let bookID {
                 self.library.recordConversion(jobId: jobId, for: bookID)
             }
             self.reloadData()
             if let converted { await self.prepareDelivery(source: converted) }
-            if let failure = self.viewModel.session.failure, BookLanguageUncertain.decode(failure) != nil,
-               let file = self.viewModel.selectedFile {
-                let requestID = self.viewModel.session.requestID
-                do {
-                    let bookID = try await Task.detached { try ConvertViewModel.sourceIdentity(of: file) }.value
-                    let recovered = await BookLanguagePicker.recover(failure, bookID: bookID, isCurrent: { [weak self] in
-                        guard let self else { return false }
-                        return self.navigationController?.topViewController === self
-                            && self.viewModel.selectedFile == file && self.viewModel.session.requestID == requestID && !self.viewModel.isSubmitting
-                    })
-                    if recovered { self.submit() }
-                } catch { _ = AppErrorReporter.message(error, context: "Identify conversion source") }
-            } else if let failure = self.viewModel.session.failure, TtsLanguageMismatch.decode(failure) != nil {
-                let file = self.viewModel.selectedFile
-                let requestID = self.viewModel.session.requestID
-                let choice = await TtsRecoveryAlert.choose(for: failure, isCurrent: { [weak self] in
+            let file = self.viewModel.selectedFile
+            let requestID = self.viewModel.session.requestID
+            if let file, await self.runner.recover(
+                bookID: { try await Task.detached { try ConvertViewModel.sourceIdentity(of: file) }.value },
+                isCurrent: { [weak self] in
                     guard let self else { return false }
                     return self.navigationController?.topViewController === self
-                        && self.viewModel.selectedFile == file && self.viewModel.session.requestID == requestID && !self.viewModel.isSubmitting
-                })
-                if let choice {
-                    self.viewModel.recoverySelection = choice.candidate
-                    self.viewModel.recoveryLanguage = choice.language
-                    self.submit()
-                }
-            }
+                        && self.viewModel.selectedFile == file && self.viewModel.session.requestID == requestID
+                        && !self.viewModel.isSubmitting
+                }) { self.submit() }
             self.startNextIfIdle()
         }
     }
@@ -137,23 +99,15 @@ extension ConvertScreenController {
 
     @discardableResult
     func toggleQueuePause(id: String) -> Bool {
-        guard let entry = queue.entry(id) else { return false }
-        switch entry.state {
-        case .paused:
-            queue.resume(id)
-        case .running, .queued:
-            let jobID = queueEntryID == id ? viewModel.session.activeJobID : nil
-            queue.pause(id, jobID: jobID)
-            if queue.entry(id)?.state == .paused, queueEntryID == id {
-                queueRunTask?.cancel()
-                viewModel.cancel()
-            }
-        case .completed, .cancelled, .failed:
-            return false
+        let before = queue.entry(id)?.state
+        let toggled = runner.togglePause(id) {
+            queueRunTask?.cancel()
+            viewModel.cancel()
         }
+        guard toggled else { return false }
         startNextIfIdle()
         reloadData()
-        return queue.entry(id)?.state != entry.state
+        return queue.entry(id)?.state != before
     }
 }
 

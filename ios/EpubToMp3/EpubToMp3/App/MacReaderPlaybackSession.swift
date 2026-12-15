@@ -79,6 +79,7 @@ final class MacReaderPlaybackSession {
         guard let bookID = location.readingBookID,
               let book = library.books.first(where: { $0.id == bookID }),
               book.fileType.supportsAudioConversion else { return }
+        MiniPlayerDismissal().allowPlayback(bookID: book.id)
         let chapter = pdfAnchor?.chapterIndex ?? chapterOverride
             ?? ReaderPlaybackPriorityChapter.index(bookID: book.id, location: location)
         let pageRatio = pdfAnchor == nil ? (pageRatioOverride ?? location.pageRatio) : nil
@@ -100,12 +101,11 @@ final class MacReaderPlaybackSession {
                   pageRatioOverride: .some(pageRatio), pdfAnchor: pdfAnchor, voiceChange: voiceChange,
                   textAnchor: textAnchor)
         }
-        let chapters = LocalFulltextCache.inMemoryPayload(bookId: bookID)?.chapters ?? []
+        let estimates = ReaderListeningStart.chapterEstimates(bookID: bookID)
         observePlayback()
-        listening.start(book: book, priority: chapter, pageRatio: pageRatio, catalog: [],
+        listening.start(book: book, priority: chapter, pageRatio: pageRatio, catalog: ReaderListeningStart.catalog(bookID: bookID),
                         conversionOptions: options, presentsFullPlayer: false,
-                        chapterEstimates: chapters.isEmpty ? readerChapterEstimates(bookID)
-                            : ChapterPlaybackTimeline.estimates(for: chapters),
+                        chapterEstimates: estimates.isEmpty ? readerChapterEstimates(bookID) : estimates,
                         voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor,
                         owner: owner)
     }
@@ -122,39 +122,18 @@ final class MacReaderPlaybackSession {
             guard let self else { return }
             // Not handed over (superseded, cancelled alert, deallocated owner): the pending book is dropped.
             defer { if languageResolution == token || languageResolution == nil { resolvingBookID = nil } }
-            let outcome = await LanguageModelPlayback.outcome(
-                for: book, settings: settings, hasExplicitSelection: false, dependencies: .live(library: library))
             let stillWanted = { [weak self] in
                 self?.languageResolution == token && self?.player.location.readingBookID == book.id
             }
-            guard stillWanted(), let owner else { return }
-            if case .missing = outcome {} else {
-                // BOOK-LANGUAGE-PROFILE: warn about the profile's languages without a voice, before playing, never blocking.
-                let dependencies = LanguageModelPlayback.Dependencies.live(library: library)
-                Task { @MainActor [settings] in
-                    PlatformFallbackNotice.showMissingProfileLanguages(
-                        await LanguageModelPlayback.missingProfileLanguages(for: book, settings: settings, dependencies: dependencies))
-                }
-            }
-            @MainActor func begin(_ options: ConversionOptions) {
-                languageResolution = nil
-                resolvingBookID = nil
-                // Explicit options: the resolver is skipped on this second pass.
-                start(owner: owner, optionsOverride: options, chapterOverride: chapterOverride,
-                      pageRatioOverride: pageRatioOverride, pdfAnchor: pdfAnchor, voiceChange: voiceChange,
-                      textAnchor: textAnchor)
-            }
-            let saved = NarrationConversionOptions.current(for: settings.ttsPreferences)
-            switch outcome {
-            case .useSettings: begin(saved)
-            case let .use(preferences): begin(NarrationConversionOptions.current(for: preferences))
-            case let .missing(language):
-                // Never downloads on its own: the recovery alert asks (download, system voice, Models).
-                let error = LanguageModelPlayback.missingModelError(language: language)
-                if let choice = await TtsRecoveryAlert.choose(for: error, isCurrent: stillWanted), stillWanted() {
-                    begin(saved.recovering(with: choice.candidate, language: choice.language))
-                }
-            }
+            guard let options = await ReaderListeningStart.options(for: book, settings: settings, library: library,
+                                                                   isCurrent: stillWanted),
+                  let owner else { return }
+            languageResolution = nil
+            resolvingBookID = nil
+            // Explicit options: the resolver is skipped on this second pass.
+            start(owner: owner, optionsOverride: options, chapterOverride: chapterOverride,
+                  pageRatioOverride: pageRatioOverride, pdfAnchor: pdfAnchor, voiceChange: voiceChange,
+                  textAnchor: textAnchor)
         }
     }
 

@@ -24,6 +24,18 @@ pub fn conversion_chapter_progress_json_v1(request_json: &str) -> Result<String,
         .map_err(js_error)
 }
 
+/// `{savedChapterIndex, chapterCount}` in, `{chapterIndex, exact}` or `null` out.
+#[wasm_bindgen]
+pub fn reading_position_restore_target_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::reading_position::restore_target_json(request_json).map_err(js_error)
+}
+
+/// `{restoreResolved, candidate:{chapterIndex}, chapterCount?}` in, `{write, reason}` out.
+#[wasm_bindgen]
+pub fn reading_position_decide_save_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::reading_position::decide_save_json(request_json).map_err(js_error)
+}
+
 /// `{position: {..}|null, defaultSpeed}` in, `{speed, source: "book"|"default"}` out.
 #[wasm_bindgen]
 pub fn playback_speed_read_json_v1(request_json: &str) -> Result<String, JsValue> {

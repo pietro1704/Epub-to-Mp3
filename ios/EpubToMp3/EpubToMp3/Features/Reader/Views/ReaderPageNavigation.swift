@@ -16,6 +16,9 @@ final class ReaderPageNavigation {
     private var isPageTransitioning = false
     private(set) lazy var curl = ReaderPageCurl(host: view)
 
+    /// The sheet a finger is holding. The reader does not move until the release turns it.
+    private var held: (curl: PageCurlView, forward: Bool, target: CGPoint)?
+
     init(view: UIView, scrollView: UIScrollView, pageUnderflowGuard: UIView,
          pageOverflowGuard: UIView, settings: AppSettings, beforeSnapshot: @escaping () -> Void) {
         self.view = view
@@ -34,9 +37,66 @@ final class ReaderPageNavigation {
 
     func settle() { isPageTransitioning = false }
 
+    var motionAllowed: Bool {
+        !UIAccessibility.isReduceMotionEnabled
+            && !ProcessInfo.processInfo.arguments.contains("-uiTestReduceMotion")
+    }
+
+    /// Moves the held sheet with the finger; `target` is asked once, for the neighbouring page.
+    /// False when nothing can be held, so the release is an ordinary swipe.
+    func drag(translation: CGPoint, target: (_ forward: Bool) -> CGPoint?) -> Bool {
+        if held == nil {
+            let forward = translation.x < 0
+            guard settings.pageTurnStyle == .flip, motionAllowed, abs(translation.x) > abs(translation.y),
+                  let offset = target(forward), begin() else { return false }
+            let current = scrollView.contentOffset
+            guard let outgoing = renderPage() else { settle(); return false }
+            // Drawn and put back within one run loop turn, so the screen never shows the move.
+            scrollView.setContentOffset(offset, animated: false)
+            let incoming = renderPage()
+            scrollView.setContentOffset(current, animated: false)
+            beforeSnapshot()
+            guard let incoming else { settle(); return false }
+            let sheet = PageCurlView(frame: scrollView.convert(scrollView.bounds, to: view),
+                                     frames: PageCurlFrames(outgoing: outgoing, incoming: incoming, forward: forward))
+            sheet.accessibilityIdentifier = "reader.pageCurl"
+            view.addSubview(sheet)
+            held = (sheet, forward, offset)
+        }
+        guard let held else { return false }
+        held.curl.show(PageCurlSwipe.progress(travel: held.forward ? -translation.x : translation.x,
+                                              width: held.curl.bounds.width))
+        return true
+    }
+
+    /// Ends a held drag. Nil when no sheet was held; true when it turned and the offset moved.
+    func release(cancelled: Bool) -> Bool? {
+        guard let held else { return nil }
+        self.held = nil
+        let turns = !cancelled && PageCurlSwipe.turns(at: held.curl.progress)
+        if turns { scrollView.setContentOffset(held.target, animated: false) }
+        held.curl.finish(toward: turns ? 1 : 0, duration: 0.25)
+        settle()
+        return turns
+    }
+
+    private func renderPage() -> CGImage? {
+        beforeSnapshot()
+        scrollView.layoutIfNeeded()
+        let viewport = scrollView.convert(scrollView.bounds, to: view)
+        return UIGraphicsImageRenderer(size: viewport.size).image { context in
+            (scrollView.backgroundColor ?? view.backgroundColor ?? .systemBackground).setFill()
+            context.fill(CGRect(origin: .zero, size: viewport.size))
+            scrollView.drawHierarchy(in: CGRect(origin: .zero, size: viewport.size), afterScreenUpdates: true)
+            for mask in [pageUnderflowGuard, pageOverflowGuard] where !mask.isHidden {
+                mask.backgroundColor?.setFill()
+                context.fill(mask.frame.offsetBy(dx: -viewport.minX, dy: -viewport.minY))
+            }
+        }.cgImage
+    }
+
     func setPageOffset(_ offset: CGPoint, forward: Bool, outgoingPage: UIView?) {
-        guard !UIAccessibility.isReduceMotionEnabled,
-              !ProcessInfo.processInfo.arguments.contains("-uiTestReduceMotion") else {
+        guard motionAllowed else {
             scrollView.setContentOffset(offset, animated: false)
             isPageTransitioning = false
             return

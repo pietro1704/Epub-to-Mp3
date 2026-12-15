@@ -69,6 +69,9 @@ extension ConverterFFIAdapter {
     /// Applies chapter download events, as the JSON of `converter_chapter_downloads_json_v1`.
     func chapterDownloadsJSON(request: Data) throws -> Data { try callJSON(chapterDownloads, request: request) }
 
+    /// A Contents row's kept-audio state, as the JSON of `converter_chapter_download_state_json_v1`.
+    func chapterDownloadStateJSON(request: Data) throws -> Data { try callJSON(chapterDownloadState, request: request) }
+
     /// Applies conversion queue events, as the JSON of `converter_conversion_queue_json_v1`.
     func conversionQueueJSON(request: Data) throws -> Data { try callJSON(conversionQueue, request: request) }
 
@@ -98,6 +101,9 @@ extension ConverterFFIAdapter {
         defer { freeString(result) }
         return Data(String(cString: result).utf8)
     }
+
+    /// Whether the screen must be held awake, as the JSON of `converter_keep_screen_on_json_v1`.
+    func keepScreenOnJSON(request: Data) throws -> Data { try callJSON(keepScreenOn, request: request) }
 
     /// Whether a book is the one playing, as the JSON of `converter_playing_book_json_v1`.
     func playingBookJSON(request: Data) throws -> Data { try callJSON(playingBook, request: request) }

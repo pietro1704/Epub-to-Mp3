@@ -110,6 +110,27 @@ final class MacReaderContinuousScrollTests: XCTestCase {
         XCTAssertEqual(rig.controller.activeChapter, 3, "a mounted neighbour below still takes over")
     }
 
+    func testResizingRemeasuresTheNeighbours() {
+        let rig = makeRig()
+        let before = rig.controller.height(of: 3) ?? 0
+        rig.textView.setFrameSize(NSSize(width: 90, height: 1000))
+        rig.controller.refresh(activeHeight: 1000, textWidth: 90)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertGreaterThan(rig.controller.height(of: 3) ?? 0, before, "narrower text wraps into more lines")
+        XCTAssertEqual(rig.controller.activeChapter, 2)
+    }
+
+    func testABouncePastTheFirstChapterKeepsItActive() {
+        let rig = makeRig(active: 0)
+        let clip = rig.scrollView.contentView
+        clip.scroll(to: NSPoint(x: 0, y: -40))
+        rig.scrollView.reflectScrolledClipView(clip)
+        rig.controller.didScroll()
+        rig.controller.settle()
+        XCTAssertEqual(rig.controller.activeChapter, 0)
+        XCTAssertEqual(rig.activations.chapters, [])
+    }
+
     func testDisablingReleasesNeighboursAndInsets() {
         let rig = makeRig()
         rig.controller.disable()

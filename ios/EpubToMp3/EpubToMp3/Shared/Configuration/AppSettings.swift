@@ -20,6 +20,7 @@ import AppKit
 /// and republishes their changes through its `objectWillChange`.
 final class AppSettings: ObservableObject {
     static let playbackForwardSecondsKey = "playbackForwardSeconds"
+    static let keepScreenOnKey = "readerKeepScreenOn"
     static let resumePlaybackAfterInterruptionKey = "resumePlaybackAfterInterruption"
     static let resumePlaybackOnOpenKey = "resumePlaybackOnOpen"
     static let playbackBackwardSecondsKey = "playbackBackwardSeconds"
@@ -48,6 +49,7 @@ final class AppSettings: ObservableObject {
         )
         self.remoteButtonMode = RemoteButtonMode.stored(in: defaults)
         self.resumePlaybackAfterInterruption = defaults.bool(forKey: Self.resumePlaybackAfterInterruptionKey)
+        self.keepScreenOn = defaults.bool(forKey: Self.keepScreenOnKey)
         self.resumePlaybackOnOpen = defaults.object(forKey: Self.resumePlaybackOnOpenKey) as? Bool ?? PlaybackAutoStart.defaultEnabled
         self.resumeRewindMicroSeconds = defaults.object(forKey: PlaybackResumeRewind.microRewindKey) as? Int
         self.resumeRewindShortSeconds = defaults.object(forKey: PlaybackResumeRewind.shortRewindKey) as? Int
@@ -199,6 +201,10 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// Off before the user chooses, as Rust's `keep_screen_on::DEFAULT_ENABLED`.
+    @Published var keepScreenOn = false {
+        didSet { defaults.set(keepScreenOn, forKey: Self.keepScreenOnKey) }
+    }
     @Published var resumePlaybackAfterInterruption = false {
         didSet { defaults.set(resumePlaybackAfterInterruption, forKey: Self.resumePlaybackAfterInterruptionKey) }
     }

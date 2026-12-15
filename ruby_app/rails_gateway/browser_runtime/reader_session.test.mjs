@@ -70,7 +70,8 @@ test("a link with no destination keeps the reading position and says so", async 
     await session.followLink(index, fragment)
     assert.equal(session.state.chapterIndex, "1", `${index}#${fragment}`)
     assert.equal(session.state.pageIndex, 1)
-    assert.equal(session.state.followPaused, false)
+    // The manual turn above paused following; the failed link leaves that untouched.
+    assert.equal(session.state.followPaused, true)
     assert.equal(session.state.linkUnavailable, true)
     session.setPage(0)
     assert.equal(session.state.linkUnavailable, false)
@@ -398,4 +399,60 @@ test("without a highlight store the request has no highlights", async () => {
   const session = make({ render: async request => { requests.push(request); return layout } })
   await session.open(book())
   assert.deepEqual(requests.at(-1).highlights, [])
+})
+
+test("a manual page turn in the narrated chapter pauses following until an explicit action", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "first" })
+  assert.equal(session.state.pageIndex, 1)
+  session.setPage(0)
+  assert.equal(session.state.followPaused, true)
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "next" })
+  assert.equal(session.state.pageIndex, 0)
+  assert.equal(session.canResumeFollowing(), true)
+  session.followAgain()
+  assert.equal(session.canResumeFollowing(), false)
+})
+
+
+const clampRules = {
+  restoreTarget: ({ savedChapterIndex, chapterCount }) => chapterCount <= 0 ? null
+    : { chapterIndex: Math.min(Math.max(savedChapterIndex, 0), chapterCount - 1), exact: savedChapterIndex < chapterCount },
+  decideSave: ({ restoreResolved, candidate, chapterCount }) => ({ write: restoreResolved && candidate.chapterIndex >= 0 && candidate.chapterIndex < chapterCount }),
+}
+const memoryPosition = (saved = {}) => ({ rules: clampRules, load: (id) => saved[id] ?? null, save: (id, value) => { saved[id] = value }, saved })
+
+test("closing and reopening a book returns to the saved chapter and page", async () => {
+  const position = memoryPosition()
+  const first = make({ position })
+  await first.open(book())
+  await first.selectChapter("2.1")
+  first.setPage(1)
+  assert.deepEqual(position.saved.book, { chapterIndex: 1, offset: 5 })
+  first.close()
+  const again = make({ position })
+  await again.open(book())
+  assert.equal(again.state.chapterIndex, "2.1")
+  assert.equal(again.state.pageIndex, 1)
+})
+
+test("a saved chapter past a shortened book opens the last chapter, and a stale open never writes", async () => {
+  const position = memoryPosition({ book: { chapterIndex: 9, offset: 0 } })
+  const session = make({ position })
+  await session.open(book())
+  assert.equal(session.state.chapterIndex, "2.1")
+  assert.equal(position.saved.book.chapterIndex, 9)
+})
+
+test("opening another book while the first is still loading never saves into either", async () => {
+  const position = memoryPosition()
+  const slow = deferred()
+  const queue = [slow.promise, Promise.resolve(document)]
+  const session = make({ position, inspect: () => queue.shift() })
+  const a = session.open(book("a")), b = session.open(book("b"))
+  await b
+  slow.resolve(document)
+  await a
+  assert.equal(position.saved.a, undefined)
 })

@@ -53,6 +53,54 @@ final class MacReaderPositionPersistenceTests: XCTestCase {
         XCTAssertFalse(harness.document.hasRestoredInitialPosition)
     }
 
+    /// SHARED-A2: only the scroll fraction was saved, so a book reopened with another font size landed elsewhere.
+    func testReopeningWithAnotherFontSizeShowsTheSamePassage() throws {
+        // Short lines grow only in height with a larger font, long paragraphs also wrap more: a fraction drifts.
+        let short = (0..<200).map { "Line \($0)." }
+        let long = (0..<60).map { number in
+            "Paragraph \(number). " + String(repeating: "The river winds through the quiet valley and forest. ", count: 8)
+        }
+        let text = (short + long).joined(separator: "\n\n")
+        let harness = try NativeReaderTestHarness(chapters: [NativeReaderTestHarness.chapter(text, index: 1)])
+        harness.installTeardown(in: self)
+        let settings = harness.settings
+        let size = settings.readerFontSize, layout = settings.readerLayout, columns = settings.readerColumns
+        addTeardownBlock { @MainActor in
+            settings.readerFontSize = size
+            settings.readerLayout = layout
+            settings.readerColumns = columns
+        }
+        settings.readerLayout = .scrolling
+        settings.readerColumns = 1
+        settings.readerFontSize = 2
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.showChapter(0)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.document.hasRestoredInitialPosition = true
+        let scroll = harness.composition.contentScrollView
+        let textView = harness.composition.textView
+        func topParagraphCharacter() -> Int {
+            MacReaderTextLayout.characterRange(in: scroll.contentView.documentVisibleRect.insetBy(dx: 0, dy: 8),
+                                               of: textView)?.location ?? -1
+        }
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: textView.frame.height / 2))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let read = topParagraphCharacter()
+        harness.text.persistReadingProgress()
+
+        // A new session with a larger font.
+        settings.readerFontSize = 6
+        harness.text.heldPassage = nil
+        harness.text.applyCurrentReaderTheme()
+        harness.showChapter(0)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: .zero)
+        harness.document.hasRestoredInitialPosition = false
+        harness.text.restoreReadingProgressIfNeeded(bookId: harness.id) {}
+
+        XCTAssertEqual(Double(topParagraphCharacter()), Double(read), accuracy: 250)
+    }
+
     /// With the real converter-ffi.
     func testTheEmbeddedCoreRefusesAnUnrestoredWrite() {
         harness.positionPolicy = ReadingPositionPolicy()

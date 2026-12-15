@@ -87,6 +87,16 @@ final class ConversionQueueStore {
     func cancel(_ id: String, attempt: Int = 0) {
         apply([["type": "cancel", "id": id, "attempt": attempt]])
     }
+    /// How the manual session ended, told to the queue. A completion without a job ID is a failure.
+    func finish(_ id: String, attempt: Int, phase: ManualConversionSession.Phase, jobID: String?, error: String) {
+        switch phase {
+        case .completed:
+            if let jobID { complete(id, jobID: jobID, attempt: attempt) }
+            else { fail(id, error: error, attempt: attempt) }
+        case .cancelled: cancel(id, attempt: attempt)
+        default: fail(id, error: error, attempt: attempt)
+        }
+    }
     func move(_ id: String, to position: Int) { apply([["type": "move", "id": id, "to": position]]) }
     func pause(_ id: String, jobID: String? = nil) {
         var event = ["type": "pause", "id": id]

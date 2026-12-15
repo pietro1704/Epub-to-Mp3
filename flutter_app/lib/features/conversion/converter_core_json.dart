@@ -347,6 +347,12 @@ class ConverterCoreJson {
               'converter_playback_auto_start_json_v1',
             )
           : null,
+      _nowPlayingLeaf =
+          library.providesSymbol('converter_now_playing_leaf_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_now_playing_leaf_json_v1',
+            )
+          : null,
       _logOpen = library.providesSymbol('converter_device_log_open_v1')
           ? library.lookupFunction<_LogOpenNative, _LogOpenDart>(
               'converter_device_log_open_v1',
@@ -426,6 +432,7 @@ class ConverterCoreJson {
   final _JsonNative? _readingRestoreTarget;
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
+  final _JsonNative? _nowPlayingLeaf;
   final _JsonNative? _playingBook;
   final _JsonNative? _keepScreenOn;
   final _NoArgumentJsonNative? _keepScreenOnOptions;
@@ -664,6 +671,29 @@ class ConverterCoreJson {
   Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) {
     final call = _autoStart;
     return call == null ? null : _callJson(call, request, 'auto start request');
+  }
+
+  /// converter-core's smallest contents entry being narrated, with its own time range
+  /// (NOW-PLAYING-LEAF-CHAPTER-20261214). Request `{toc, anchors, chapterIndex (1-based),
+  /// chapterTextLength, audioStartOffset?, positionSeconds, durationSeconds}`, response
+  /// `{title, number, startSeconds, endSeconds, durationSeconds, elapsedSeconds}`. Null when the
+  /// book has no contents list or with an older library.
+  Map<String, dynamic>? nowPlayingLeaf(Map<String, dynamic> request) {
+    final call = _nowPlayingLeaf;
+    if (call == null) return null;
+    final text = jsonEncode(request).toNativeUtf8();
+    try {
+      final json = _take(call(text));
+      if (json == null) {
+        throw StateError(
+          'converter-core rejected the now playing leaf request',
+        );
+      }
+      final decoded = jsonDecode(json);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } finally {
+      malloc.free(text);
+    }
   }
 
   /// converter-core's answer whether a book is the one the player holds

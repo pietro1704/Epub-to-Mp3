@@ -1,5 +1,8 @@
 import 'design_system/app_theme.dart';
+import 'features/conversion/converter_core_json.dart';
+import 'features/library/storage/local_fulltext_cache.dart';
 import 'features/playback/background_audio_config.dart';
+import 'features/playback/now_playing_leaf.dart';
 import 'services/device_log.dart';
 import 'services/ui_trace.dart';
 import 'services/legal/third_party_licenses.dart';
@@ -108,6 +111,12 @@ Future<void> _initializeAndroidAudio(
       builder: () => BackgroundAudioHandler(
         player,
         snapshotStore: WidgetPlaybackSnapshotStore(prefs),
+        leafResolver: ConverterCoreJson.available
+            ? NowPlayingLeafResolver(
+                core: ConverterCoreJson.shared,
+                loadFulltext: LocalFulltextCache().read,
+              )
+            : null,
       ),
       config: backgroundAudioConfig(),
     );
@@ -169,11 +178,12 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
     });
   }
 
-  /// First launch on Linux/Windows: fetch the ideal Piper voice of each device language (Rust
-  /// picks it and enforces the licence rules). Android and Apple clients have their own paths.
+  /// First launch on Android, Linux and Windows: fetch the ideal Piper voice of each device language (Rust
+  /// picks it and enforces the licence rules). Apple clients have their own path.
   Future<void> _installDeviceLanguageVoices() async {
     if (defaultTargetPlatform != TargetPlatform.linux &&
-        defaultTargetPlatform != TargetPlatform.windows) {
+        defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     try {
@@ -186,9 +196,11 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
         installedModelIds: (await ref.read(
           installedNarrationModelIdsProvider.future,
         )).toList()..sort(),
-        platform: defaultTargetPlatform == TargetPlatform.windows
-            ? 'Windows'
-            : 'Linux',
+        platform: switch (defaultTargetPlatform) {
+          TargetPlatform.windows => 'Windows',
+          TargetPlatform.android => 'Android',
+          _ => 'Linux',
+        },
       );
       ref.invalidate(installedNarrationModelIdsProvider);
     } on Object catch (error) {

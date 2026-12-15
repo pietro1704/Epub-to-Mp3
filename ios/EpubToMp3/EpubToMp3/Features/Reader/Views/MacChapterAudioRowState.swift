@@ -24,16 +24,10 @@ struct MacChapterAudioRowState: Equatable {
             return
         }
         isButtonHidden = false
-        let state = isDownloaded ? nil : artifact
-        statusText = withSize(isDownloaded ? L10n.string("toc.downloaded")
-            : (TocChapterPresentation.artifactStatusText(for: state) ?? ""))
-        isButtonEnabled = state != .generating && state != .waitingForWiFi
-        switch state {
-        case .generating: symbol = "arrow.triangle.2.circlepath.circle"
-        case .waitingForWiFi: symbol = "wifi"
-        case .failed: symbol = "arrow.clockwise.circle"
-        default: symbol = isDownloaded ? "checkmark.circle.fill" : "arrow.down.circle"
-        }
+        let row = ChapterDownloadRow(downloaded: isDownloaded, artifact: artifact)
+        statusText = withSize(row.statusText ?? "")
+        isButtonEnabled = !row.isWorking
+        symbol = row.symbol
     }
 }
 #endif

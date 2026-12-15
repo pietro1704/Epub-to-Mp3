@@ -151,6 +151,25 @@ final class ReaderContinuousScrollTests: XCTestCase {
         XCTAssertEqual(rig.controller.activeChapter, 1, "a mounted neighbour below still takes over")
     }
 
+    func testResizingRemeasuresTheNeighbours() {
+        let rig = makeRig()
+        let before = rig.controller.height(of: 3) ?? 0
+        rig.textView.frame.size.width = 90
+        rig.controller.refresh(activeHeight: 1000, textWidth: 90)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertGreaterThan(rig.controller.height(of: 3) ?? 0, before, "narrower text wraps into more lines")
+        XCTAssertEqual(rig.controller.activeChapter, 2)
+    }
+
+    func testABouncePastTheFirstChapterKeepsItActive() {
+        let rig = makeRig(active: 0)
+        rig.scrollView.contentOffset = CGPoint(x: 0, y: -40)
+        rig.controller.didScroll()
+        rig.controller.settle()
+        XCTAssertEqual(rig.controller.activeChapter, 0)
+        XCTAssertEqual(rig.activations.chapters, [])
+    }
+
     func testDisablingRestoresPlainChapterScrolling() {
         let rig = makeRig()
         rig.controller.disable()

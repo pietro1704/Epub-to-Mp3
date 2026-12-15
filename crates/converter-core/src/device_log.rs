@@ -33,6 +33,31 @@ const SENSITIVE_KEYS: [&str; 8] = [
     "body",
 ];
 
+static GLOBAL: std::sync::Mutex<Option<DeviceLog>> = std::sync::Mutex::new(None);
+
+/// Makes `log` the process-wide device log that [`record`] and the native boundary write to.
+pub fn install(log: DeviceLog) {
+    *GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(log);
+}
+
+/// Runs `action` on the installed log; `None` when no client opened one.
+pub fn with_installed<R>(
+    action: impl FnOnce(&mut DeviceLog) -> io::Result<R>,
+) -> Option<io::Result<R>> {
+    let mut guard = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_mut().map(action)
+}
+
+/// Best-effort event from inside core (a failed Piper segment, say); a missing log or a write
+/// error is ignored because logging must never change what the work does.
+pub fn record(component: &str, event: &str, fields: &Value) {
+    let _ = with_installed(|log| log.append(component, event, fields));
+}
+
 pub struct DeviceLog {
     dir: PathBuf,
     client: String,

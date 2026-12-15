@@ -40,6 +40,8 @@ export class StreamPlayer {
           Number.isSafeInteger(saved.segmentIndex) && saved.segmentIndex >= 0) {
         chapter = saved.chapterIndex
         segment = saved.segmentIndex
+        // The audio the bookmark meant: a replaced manifest can reuse the same index.
+        this.restoreText = typeof saved.segmentText === "string" ? saved.segmentText : null
       }
     } catch { /* An invalid bookmark starts at the first chapter. */ }
     this.started = true
@@ -248,7 +250,7 @@ export class StreamPlayer {
 
   bookmark() {
     try {
-      this.storage?.setItem(positionKey(this.jobId), JSON.stringify({ chapterIndex: this.chapter, segmentIndex: this.segment }))
+      this.storage?.setItem(positionKey(this.jobId), JSON.stringify({ chapterIndex: this.chapter, segmentIndex: this.segment, segmentText: this.chunks?.find(entry => entry.index === this.segment)?.text?.slice(0, 80) }))
     } catch { /* Optional. */ }
   }
 
@@ -273,6 +275,12 @@ export class StreamPlayer {
       if (onPage) { this.segment = onPage.index; this.bookmark() }
     }
     this.pageText = ""
+    const restoreText = this.restoreText
+    this.restoreText = null
+    if (restoreText !== null && restoreText !== undefined && this.segment > 0) {
+      const meant = this.chunks.find(entry => entry.index === this.segment)
+      if (meant?.text !== undefined && !meant.text.startsWith(restoreText)) { this.segment = 0; this.bookmark() }
+    }
     if (manifest?.legacyWholeChapter && this.segment > 0 && !advancing) {
       return this.fail(null, "unmapped")
     }

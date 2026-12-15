@@ -63,6 +63,7 @@ import '../reader/instant_reader_view.dart';
 import 'library_screen.dart';
 import '../conversion/missing_narration_dialog.dart';
 import '../playback/playback_narration_resolver.dart';
+import '../playback/new_job_narration.dart';
 import '../reader/reader_narration_menu.dart'
     show installedNarrationModelIdsProvider;
 import '../reader/reader_toc_audio_state.dart' show ReaderDownloadActions;

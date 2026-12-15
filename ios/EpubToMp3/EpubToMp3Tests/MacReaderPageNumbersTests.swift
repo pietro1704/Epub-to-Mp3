@@ -322,8 +322,8 @@ final class MacReaderPageNumbersTests: XCTestCase {
             let scroll = try XCTUnwrap(textView.enclosingScrollView as? MacReaderScrollView)
             let swipe = try XCTUnwrap(scroll.onSwipe)
             let width = scroll.bounds.width
-            @MainActor func curl() -> MacPageCurlView? {
-                self.descendant(of: root, identifier: "reader.pageCurl") as? MacPageCurlView
+            @MainActor func curl() -> PageCurlView? {
+                self.descendant(of: root, identifier: "reader.pageCurl") as? PageCurlView
             }
             let first = try XCTUnwrap(indicator()).stringValue
 
@@ -381,17 +381,34 @@ final class MacReaderPageNumbersTests: XCTestCase {
             let color = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y))
             return color.redComponent > 0.6 && color.blueComponent < 0.4
         }
-        let forward = MacPageCurlFrames(outgoing: red, incoming: blue, forward: true)
+        let forward = PageCurlFrames(outgoing: red, incoming: blue, forward: true)
         let early = try XCTUnwrap(forward.image(at: 0.3))
         for y in [20, 150, 280] {
             XCTAssertTrue(try isRed(early, 10, y), "the spine side still shows the outgoing page")
             XCTAssertFalse(try isRed(early, 395, y), "the right edge already shows the next page")
         }
         XCTAssertFalse(try isRed(try XCTUnwrap(forward.image(at: 1)), 200, 150))
-        let backward = MacPageCurlFrames(outgoing: red, incoming: blue, forward: false)
+        let backward = PageCurlFrames(outgoing: red, incoming: blue, forward: false)
         let late = try XCTUnwrap(backward.image(at: 0.7))
         XCTAssertFalse(try isRed(late, 10, 150), "the previous page returns from the spine")
         XCTAssertTrue(try isRed(late, 395, 150))
+    }
+
+    /// The back of the turning sheet is the page itself in the reader's theme, never white paper.
+    func testCurlBackOfADarkPageStaysDark() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        let dark = try XCTUnwrap(context.makeImage())
+        for forward in [true, false] {
+            let middle = try XCTUnwrap(PageCurlFrames(outgoing: dark, incoming: dark, forward: forward).image(at: 0.5))
+            let pixels = NSBitmapImageRep(cgImage: middle)
+            let brightest = try stride(from: 0, to: 400, by: 2).map {
+                try XCTUnwrap(pixels.colorAt(x: $0, y: 150)).redComponent
+            }.max()
+            XCTAssertLessThan(try XCTUnwrap(brightest), 0.4)
+        }
     }
 
     private func descendant(of view: NSView, identifier: String) -> NSView? {

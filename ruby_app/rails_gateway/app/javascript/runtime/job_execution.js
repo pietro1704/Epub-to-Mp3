@@ -200,7 +200,7 @@ export class JobExecution {
         job.snapshot.totalSegments = segment.total
         job.snapshot.progressPercent = (100 * (segment.index + 1)) / segment.total
         const chapter = job.snapshot.chapterProgress?.find((/** @type {any} */ entry) => entry.index === segment.chapter)
-        if (chapter) chapter.status = complete ? "completed" : "processing"
+        if (chapter) chapter.status = "processing"
         if (!complete) continue
         const audio = job.session.chapter_audio()
         const blob = new Blob([ audio ], { type: "audio/mpeg" })
@@ -224,6 +224,7 @@ export class JobExecution {
         if (isCancelled(job)) return
         if (epoch !== job.listeningEpoch) continue
         const output = URL.createObjectURL(blob)
+        if (chapter) chapter.status = "completed"
         if (chapter) chapter.downloadUrl = output
         job.snapshot.outputs?.push({ name, url: output, sizeBytes: audio.length })
         job.snapshot.chaptersCompleted = (job.snapshot.chaptersCompleted ?? 0) + 1

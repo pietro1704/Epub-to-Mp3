@@ -1,12 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
 import 'package:flutter_app/features/library/chapter_range_picker.dart';
 import 'package:flutter_app/features/conversion/convert_screen.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
+import 'package:flutter_app/features/conversion/manual_conversion_inputs.dart';
 import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // CONVERT-CHAPTER-RANGE-PICKER: a print-dialog style "All chapters / Range" choice with From and
@@ -64,7 +68,37 @@ Future<void> _choose(WidgetTester tester, String key, String label) async {
   await tester.pumpAndSettle();
 }
 
+class _NoRangeRule extends FakeConverterCoreJson {
+  @override
+  Map<String, dynamic>? chapterRange(Map<String, dynamic> request) => null;
+}
+
 void main() {
+  setUp(FakeConverterCoreJson.install);
+
+  test('the chapter list comes from Rust on every native platform, Android included', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final labels = await chapterLabelsLoader(
+      structure: (_) async => {
+        'chapters': [
+          {'index': '1', 'name': 'One'},
+          {'index': '2.1', 'name': 'Nested'},
+        ],
+      },
+    )('book.epub');
+    expect(labels, ['1 One', '2.1 Nested']);
+  });
+
+
+
+  test('without the Rust rule a typed range is not parsed in Dart', () {
+    ConverterCoreJson.shared = _NoRangeRule();
+    expect(parseChapterRange('2.1', chapterLabels: _labels).error, isNotNull);
+    expect(parseChapterRange('2.1', chapterLabels: _labels).start, isNull);
+    expect(chapterRangeFromText('2', 5), (all: false, from: null, to: null));
+    expect(chapterRangeText(1, 3, _labels), '2-4');
+  });
   test('labels carry the Rust chapter index, nested levels included', () {
     expect(
       chapterRangeLabels([

@@ -255,6 +255,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
     }
 
     override func viewDidAppear(_ animated: Bool) {
+        KeepScreenOn.shared.readerAppeared(self)
         observeOpenStage("reader_view_did_appear_started")
         super.viewDidAppear(animated)
         observeOpenStage("reader_view_did_appear_completed")
@@ -373,6 +374,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
     }
 
     override func viewDidDisappear(_ animated: Bool) {
+        KeepScreenOn.shared.readerDisappeared(self)
         super.viewDidDisappear(animated)
         // The reader is closed (not just covered by a sheet): the default applies to the next book.
         if isBeingDismissed || isMovingFromParent || navigationController?.isBeingDismissed == true { settings.leaveBookScope() }

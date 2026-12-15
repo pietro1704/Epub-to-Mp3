@@ -4,6 +4,7 @@ require 'tmpdir'
 require 'fileutils'
 require 'open3'
 require 'rbconfig'
+require 'yaml'
 
 # The Xcode build phases embed an existing converter-ffi dylib only when it was built
 # from the current Rust sources; an older one is rebuilt, or the build is refused.
@@ -28,6 +29,8 @@ class ConverterFfiStaleDylibTest < Minitest::Test
       [ "$1" = -C ] && shift 2
       if [ "$1" = exec ]; then shift 2; [ "$1" = ruby ] && { shift; exec "#{RbConfig.ruby}" "$@"; }; exec "$@"; fi
       echo "$2" >> "$FFI_TEST_TRACE"
+      [ -n "$FFI_TEST_ENV" ] && printf '%s\\n%s\\n' "$SDKROOT" "${PATH%%:*}" > "$FFI_TEST_ENV"
+      unset SDKROOT # the recorded SDK is fake; the git calls of the stamp need none
       [ -n "$FFI_TEST_BUILD_FAILS_TO_STAMP" ] && exit 0
       printf new > "$FFI_TEST_ARTIFACT"
       "#{RbConfig.ruby}" "#{path('scripts/ffi_prebuilt.rb')}" stamp "$FFI_TEST_TARGET" --root "#{@root}"
@@ -85,5 +88,30 @@ class ConverterFfiStaleDylibTest < Minitest::Test
     stale_dylib('target/release/libconverter_ffi.dylib', 'macos-x86_64')
     assert_rebuilt_and_refused('check_converter_ffi_macos.sh',
                                { 'PLATFORM_NAME' => 'macosx', 'FFI_HOST_ARCH' => 'x86_64' }, 'converter-ffi:build')
+  end
+
+  # The phase runs under /bin/sh without `set -e`: a failed check followed by more commands
+  # used to leave the build green with the old dylib.
+  def test_xcode_phase_fails_when_the_macos_check_fails
+    stale_dylib('target/release/libconverter_ffi.dylib', 'macos-x86_64')
+    File.write(path('build/Frameworks/libconverter_ffi.dylib'), 'old')
+    project = YAML.safe_load_file(File.join(ROOT, 'ios/EpubToMp3/project.yml'), aliases: true)
+    phase = project.dig('targets', 'EpubToMp3', 'postBuildScripts')
+                   .find { |script| script['name'] == 'Verify macOS Rust packaging' }
+    environment = @environment.merge('PLATFORM_NAME' => 'macosx', 'FFI_HOST_ARCH' => 'x86_64',
+                                     'FFI_TEST_BUILD_FAILS_TO_STAMP' => '1')
+    _, error, status = Open3.capture3(environment, '/bin/sh', '-c', phase.fetch('script'))
+    refute status.success?, "the phase must stop the build: #{error}"
+  end
+
+  def test_macos_rebuild_uses_the_macos_sdk_and_system_compiler
+    stale_dylib('target/release/libconverter_ffi.dylib', 'macos-x86_64')
+    executable('bin/xcrun', "#!/bin/sh\necho /sdk/MacOSX.sdk\n")
+    out, error, status = run_script('check_converter_ffi_macos.sh',
+                                    { 'PLATFORM_NAME' => 'macosx', 'FFI_HOST_ARCH' => 'x86_64',
+                                      'SDKROOT' => '/sdk/iPhoneOS.sdk', 'XCRUN' => path('bin/xcrun'),
+                                      'FFI_TEST_ENV' => path('build/env') })
+    assert status.success?, "#{out}\n#{error}"
+    assert_equal ['/sdk/MacOSX.sdk', '/usr/bin'], File.readlines(path('build/env'), chomp: true)
   end
 end

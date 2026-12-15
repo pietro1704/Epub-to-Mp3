@@ -17,7 +17,16 @@ current() {
 }
 current && exit 0
 find "$root/crates" -path '*/src/lib.rs' -exec touch {} + 2>/dev/null || true
-mise -C "$root" run converter-ffi:build
+# Xcode's environment can point at another SDK and at the toolchain clang, which finds no
+# headers by itself (ring: TargetConditionals.h). Build with the macOS SDK and /usr/bin/cc.
+if command -v "${XCRUN:-xcrun}" >/dev/null; then
+  mise_bin="$(command -v mise)"
+  sdk="$("${XCRUN:-xcrun}" --sdk macosx --show-sdk-path)"
+  env SDKROOT="$sdk" PATH="/usr/bin:$PATH" "$mise_bin" -C "$root" run converter-ffi:build
+else
+  # No Xcode (the script tests on Linux): nothing to override.
+  mise -C "$root" run converter-ffi:build
+fi
 current || { echo "error: $artifact was built from older Rust sources; refusing to embed it" >&2; exit 1; }
 embedded="${TARGET_BUILD_DIR:?}/${FRAMEWORKS_FOLDER_PATH:?}/libconverter_ffi.dylib"
 cp "$artifact" "$embedded"

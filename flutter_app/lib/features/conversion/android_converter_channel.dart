@@ -2,6 +2,7 @@ import '../reader/epub_reader_resources.dart';
 import '../library/storage/local_fulltext_cache.dart';
 
 import 'dart:async';
+import 'dart:ffi' as ffi;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -16,6 +17,11 @@ import 'model_install/model_install_models.dart';
 import 'model_install/model_install_runner.dart';
 import 'embedded_conversion_result.dart';
 import 'pdf_ocr_preparer.dart';
+import 'converter_core_json.dart' show converterLibraryPath;
+import 'desktop_language_model_bindings.dart';
+import 'first_launch_voices.dart';
+import '../playback/desktop_listening_schedule.dart';
+import '../playback/listening_schedule.dart';
 import '../playback/growing_chapter_audio_source.dart';
 import '../playback/android_speech_fallback.dart';
 
@@ -33,12 +39,56 @@ class AndroidEmbeddedConverter
         StreamingChapterConverter,
         PositionedChapterConverter,
         CancellableEmbeddedConverter,
+        ListeningScheduleFactory,
+        FirstLaunchVoicesCapable,
         FoldedLayoutParser {
   AndroidEmbeddedConverter({
     MethodChannel? channel,
     Stream<dynamic>? chunkEvents,
+    this._scheduleOpener,
+    this._firstLaunchPlan,
   }) : _channel = channel ?? const MethodChannel(channelName),
        _chunkEvents = chunkEvents ?? _androidChunkEvents;
+
+  final ListeningSchedule Function(int initialChapterIndex)? _scheduleOpener;
+
+  /// Reads converter-core's `first_launch_plan`; null opens the app's native library (SHARED-F10).
+  final String Function(String requestJson)? _firstLaunchPlan;
+  late final DesktopLanguageModelBindings _bindings = DesktopLanguageModelBindings(
+    library: ffi.DynamicLibrary.open(converterLibraryPath()),
+  );
+
+  @override
+  bool get supportsFirstLaunchVoices =>
+      _firstLaunchPlan != null || _bindings.hasFirstLaunchModels;
+
+  @override
+  Future<List<FirstLaunchVoice>> firstLaunchVoices({
+    required List<String> deviceLanguages,
+    required List<String> installedModelIds,
+    required String platform,
+    int? androidApi,
+  }) async => FirstLaunchVoice.parseAll(
+    (_firstLaunchPlan ?? _bindings.firstLaunchModelsJson)(
+      jsonEncode({
+        'schema_version': 1,
+        'device_languages': deviceLanguages,
+        'installed_model_ids': installedModelIds,
+        'platform': platform,
+        'android_api': ?androidApi,
+      }),
+    ),
+  );
+
+  /// The same converter-core scheduler Linux and Windows use (SHARED-F2): window, seek,
+  /// feedback and generation come from Rust, not from a fixed Dart window.
+  @override
+  ListeningSchedule createListeningSchedule(int initialChapterIndex) =>
+      (_scheduleOpener ??
+      (chapter) => DesktopListeningSchedule(
+        ffi.DynamicLibrary.open(converterLibraryPath()),
+        chapter,
+      ))(initialChapterIndex);
 
   static const channelName = 'epub_to_mp3/embedded_converter';
   @override
@@ -123,6 +173,13 @@ class AndroidEmbeddedConverter
     int? textOffset,
     required Future<void> Function(GrowingChapterAudioSource) onFirstAudio,
   }) async {
+    if (_liveStreams.containsKey(outputPath)) {
+      // Same rule as the desktop transport: the first stream keeps the output directory.
+      throw EmbeddedConversionFailure(
+        'CONVERSION_BUSY',
+        'An active stream already owns this output directory',
+      );
+    }
     final source = GrowingChapterAudioSource(outputPath);
     _liveStreams[outputPath] = source;
     void checkActive() {

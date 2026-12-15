@@ -66,7 +66,8 @@ class ReadingPositionSaver with WidgetsBindingObserver {
     );
   }
 
-  /// converter-core decides; an older library without the rule keeps any in-range chapter.
+  /// converter-core decides; without its answer nothing is written, so no client-side range
+  /// rule can disagree with the core.
   bool _allowed(int chapter) {
     final request = {
       // The saved place is read synchronously when the reader opens: nothing is left to resolve.
@@ -81,7 +82,7 @@ class ReadingPositionSaver with WidgetsBindingObserver {
     } on Object catch (error) {
       debugPrint('Reading position decision unavailable: $error');
     }
-    return chapter >= 0 && chapter < _chapterCount;
+    return false;
   }
 
   @override
