@@ -245,6 +245,25 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     Map<String, dynamic> request,
   ) => throw UnimplementedError('Only the real library folds chapter progress');
 
+  /// Mirrors `converter_core::running_progress` (tested in Rust) for the progress widget tests.
+  @override
+  Map<String, dynamic>? runningProgress(String log) {
+    final line = RegExp(
+      r'state=running chapter=(?:None|Some\((\d+)\)) completed=(\d+) total=(\d+) percent=([\d.]+) ',
+    );
+    for (final text in log.split('\n').reversed) {
+      final match = line.firstMatch(text);
+      if (match == null || match.group(3) == '0') continue;
+      return {
+        'completed': int.parse(match.group(2)!),
+        'total': int.parse(match.group(3)!),
+        'fraction': (double.parse(match.group(4)!) / 100).clamp(0, 0.99),
+        if (match.group(1) != null) 'chapterIndex': int.parse(match.group(1)!),
+      };
+    }
+    return null;
+  }
+
   @override
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library resolves the book speed');

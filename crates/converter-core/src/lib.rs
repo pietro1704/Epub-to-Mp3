@@ -61,6 +61,7 @@ mod parallel_columns;
 pub mod paths;
 pub mod pcm;
 mod pdf_reading_map;
+pub mod running_progress;
 pub use pdf_reading_map::pdf_reading_map_json;
 pub mod device_log;
 pub mod keep_screen_on;

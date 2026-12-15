@@ -1,3 +1,5 @@
+import 'converter_core_json.dart';
+
 /// Chapter progress the Rust core appends to a job's `conversion.log`.
 class RunningProgress {
   const RunningProgress({
@@ -14,24 +16,15 @@ class RunningProgress {
   final int? chapterIndex;
 }
 
-/// The latest running progress line, or null before Rust reports one.
+/// The latest running progress of [log], as converter-core's `running_progress` reads it; null
+/// before Rust reports one (or without the library). The log parsing and the 99% cap are Rust's.
 RunningProgress? runningProgressFromLog(String log) {
-  final progress = RegExp(
-    r'state=running chapter=(?:None|Some\((\d+)\)) '
-    r'completed=(\d+) total=(\d+) percent=([\d.]+) ',
+  final answer = ConverterCoreJson.sharedIfAvailable?.runningProgress(log);
+  if (answer == null) return null;
+  return RunningProgress(
+    completed: answer['completed'] as int,
+    total: answer['total'] as int,
+    fraction: (answer['fraction'] as num).toDouble(),
+    chapterIndex: answer['chapterIndex'] as int?,
   );
-  for (final line in log.split('\n').reversed) {
-    final match = progress.firstMatch(line);
-    if (match == null) continue;
-    final total = int.parse(match.group(3)!);
-    if (total == 0) continue;
-    final chapter = match.group(1);
-    return RunningProgress(
-      completed: int.parse(match.group(2)!),
-      total: total,
-      fraction: ((double.tryParse(match.group(4)!) ?? 0) / 100).clamp(0, 0.99),
-      chapterIndex: chapter == null ? null : int.parse(chapter),
-    );
-  }
-  return null;
 }
