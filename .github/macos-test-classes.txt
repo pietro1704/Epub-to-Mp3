@@ -120,3 +120,4 @@ RemoteTrackCommandPathTests
 ToolbarSettingsParityTests
 WidgetSmallLayoutTests
 ReaderBookAdapterEquivalenceTests
+PlaybackChapterExecutionTests

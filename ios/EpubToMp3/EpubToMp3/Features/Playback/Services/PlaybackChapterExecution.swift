@@ -9,6 +9,9 @@ import UIKit
 /// handoff. Only AudioPlayer grants transport intent and invalidates generation.
 @MainActor
 final class PlaybackChapterExecution {
+    /// An empty chapter list is normal before the first chapter is converted (Info); it is an Error only once the
+    /// job is terminal and still produced nothing playable.
+    nonisolated static func noPlayableChaptersLogLevel(isTerminal: Bool) -> OSLogType { isTerminal ? .error : .info }
     struct State {
         let snapshot: JobSnapshot?
         let segmentMode: Bool
@@ -121,7 +124,8 @@ final class PlaybackChapterExecution {
         guard let queue = chapterSession.install(snapshot: snapshot, startingAt: chapterIndex,
             queueSession: queueSession, resolveURL: { self.actions.resolveURL($0, $1, $2) }) else {
             if snapshot.playableChapters.isEmpty {
-                log.warning("[load] no playable chapters — player not started")
+                log.log(level: Self.noPlayableChaptersLogLevel(isTerminal: snapshot.isTerminal),
+                        "[load] no playable chapters — player not started")
                 if snapshot.isTerminal { actions.failed(.noPlayableChapters) }
             }
             return

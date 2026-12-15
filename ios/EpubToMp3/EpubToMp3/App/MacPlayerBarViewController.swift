@@ -20,6 +20,7 @@ final class MacPlayerBarViewController: NSViewController {
     private let rateButton = NSButton()
     private var cancellable: AnyCancellable?
     private var contentEdgeConstraints: [NSLayoutConstraint] = []
+    static let coverSizePriority = NSLayoutConstraint.Priority(999)
     private var isCollapsed = true
     private(set) var refreshCount = 0
     private var shownCover: Data?
@@ -119,9 +120,14 @@ final class MacPlayerBarViewController: NSViewController {
         ]
         NSLayoutConstraint.activate([
             info.widthAnchor.constraint(greaterThanOrEqualToConstant: 220),
-            coverView.widthAnchor.constraint(equalToConstant: 44),
-            coverView.heightAnchor.constraint(equalToConstant: 44),
         ])
+        // The cover size is a preference, not a requirement: the bar collapses to height 0 while nothing is playing
+        // and a required 44pt cover would make AppKit log "Unable to simultaneously satisfy constraints".
+        for constraint in [coverView.widthAnchor.constraint(equalToConstant: 44),
+                           coverView.heightAnchor.constraint(equalToConstant: 44)] {
+            constraint.priority = Self.coverSizePriority
+            constraint.isActive = true
+        }
         if !isCollapsed {
             NSLayoutConstraint.activate(contentEdgeConstraints)
         }
