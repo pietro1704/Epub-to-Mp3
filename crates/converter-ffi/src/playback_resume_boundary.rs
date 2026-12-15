@@ -145,8 +145,6 @@ pub unsafe extern "C" fn converter_keep_screen_on_json_v1(
         },
     )
 }
-||||||| parent of 8267908d8 (feat(core,flutter): Now Playing shows the narrated leaf contents entry and its own times)
-
 
 /// Takes `{toc:[{title, chapterIndex?, fragment?, children}], anchors:{"<chapter>":{"<id>":offset}},
 /// chapterIndex, chapterTextLength, textOffset?, positionSeconds, durationSeconds}` and returns
