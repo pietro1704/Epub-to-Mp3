@@ -36,6 +36,7 @@ BackgroundSynthesisPacingTests
 BookBackupExclusionTests
 BookChapterProgressTests
 BookDetailWiringTests
+BookDownloadActionTests
 BookDownloadMaintenanceTests
 BookEntityTests
 BookFileTypeTests

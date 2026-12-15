@@ -1,9 +1,8 @@
-#if os(macOS)
 import XCTest
 @testable import EpubToMp3
 
 @MainActor
-final class MacBookDownloadActionTests: XCTestCase {
+final class BookDownloadActionTests: XCTestCase {
     private var suite = ""
     private var defaults: UserDefaults!
     private var enqueued: [String] = []
@@ -13,7 +12,7 @@ final class MacBookDownloadActionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        suite = "MacBookDownload.\(UUID().uuidString)"
+        suite = "BookDownload.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)
         enqueued = []
         loaded = []
@@ -49,8 +48,8 @@ final class MacBookDownloadActionTests: XCTestCase {
     private func action(library: LibraryStore, current: JobSnapshot? = nil,
                         owner: (bookID: String, jobID: String)? = nil,
                         persisted: [String: JobSnapshot] = [:],
-                        onLoad: @escaping () -> Void = {}) -> MacBookDownloadAction {
-        MacBookDownloadAction(
+                        onLoad: @escaping () -> Void = {}) -> BookDownloadAction {
+        BookDownloadAction(
             library: library,
             currentSnapshot: { current },
             streamingOwner: { owner },
@@ -190,6 +189,18 @@ final class MacBookDownloadActionTests: XCTestCase {
         XCTAssertEqual(jobs, [jobID])
     }
 
+    func testRequestReplacedWhileLoadingDoesNothing() async throws {
+        let store = try library([book(lastJobId: "job-a")])
+        var replaced = false
+        var subject = action(library: store, persisted: ["job-a": snapshot(jobID: "job-a")],
+                             onLoad: { replaced = true })
+        subject.isCurrent = { !replaced }
+        let result = await subject.download(bookID: "book-a")
+        XCTAssertFalse(result)
+        XCTAssertEqual(enqueued, [])
+        XCTAssertEqual(alerts, 0)
+    }
+
     func testUnknownBookDoesNothing() async throws {
         let store = try library([book(lastJobId: "job-a")])
         let result = await action(library: store).download(bookID: "missing-book")
@@ -198,4 +209,3 @@ final class MacBookDownloadActionTests: XCTestCase {
         XCTAssertEqual(alerts, 0)
     }
 }
-#endif

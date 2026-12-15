@@ -1,20 +1,25 @@
+import Foundation
 #if os(macOS)
 import AppKit
+#endif
 
-/// Library "Download" for one book, acting directly without an intermediate
-/// screen. Audio is resolved by book and job identity, never by title.
+/// Library "Download" for one book on Mac, iPhone and iPad, acting directly without an
+/// intermediate screen. Audio is resolved by book and job identity, never by title.
 @MainActor
-struct MacBookDownloadAction {
+struct BookDownloadAction {
     typealias SnapshotLoader = @MainActor (String) async -> JobSnapshot?
     typealias Enqueuer = @MainActor (JobSnapshot) async -> Void
 
     let library: LibraryStore
     /// The snapshot currently loaded in the player, if any.
-    let currentSnapshot: () -> JobSnapshot?
+    var currentSnapshot: () -> JobSnapshot? = { nil }
     /// The book and job of a live local streaming session that has not been recorded yet.
-    let streamingOwner: () -> (bookID: String, jobID: String)?
-    let presentUnavailable: () -> Void
-    var loadSnapshot: SnapshotLoader = MacBookDownloadAction.persistedSnapshot
+    var streamingOwner: () -> (bookID: String, jobID: String)? = { nil }
+    /// There is no audio to keep and no cancelled conversion to continue.
+    let presentUnavailable: () async -> Void
+    /// False once a newer request replaced this one.
+    var isCurrent: @MainActor () -> Bool = { true }
+    var loadSnapshot: SnapshotLoader = BookDownloadAction.persistedSnapshot
     /// Keeps these chapters offline, converting the ones without audio.
     var keep: @MainActor (BookEntity, JobSnapshot, [Int]) -> Void = { _, _, _ in }
     var enqueue: Enqueuer = { await AudiobookDownloads.shared.enqueueAll(snapshot: $0, baseURL: nil) }
@@ -28,23 +33,22 @@ struct MacBookDownloadAction {
         if let live = ownedLiveSnapshot(for: book), !live.playableChapters.isEmpty {
             return await keepOffline(book, live)
         }
-        guard let jobID = book.lastJobId else {
-            guard await resume(bookID) else {
-                presentUnavailable()
-                return false
+        if let jobID = book.lastJobId {
+            let persisted = await loadSnapshot(jobID)
+            // The book may have been removed or reconverted while the snapshot loaded.
+            guard isCurrent(), library.books.first(where: { $0.id == bookID })?.lastJobId == jobID else { return false }
+            if let persisted, persisted.jobId == jobID, !persisted.playableChapters.isEmpty {
+                return await keepOffline(book, persisted)
             }
-            // A run that was cancelled again records no job: nothing to keep, nothing to say.
-            guard library.books.first(where: { $0.id == bookID })?.lastJobId != nil else { return false }
-            return await download(bookID: bookID)
         }
-        let persisted = await loadSnapshot(jobID)
-        // The book may have been removed or reconverted while the snapshot loaded.
-        guard library.books.first(where: { $0.id == bookID })?.lastJobId == jobID else { return false }
-        guard let persisted, persisted.jobId == jobID, !persisted.playableChapters.isEmpty else {
-            presentUnavailable()
+        guard await resume(bookID) else {
+            if isCurrent() { await presentUnavailable() }
             return false
         }
-        return await keepOffline(book, persisted)
+        // A run that was cancelled again records no job: nothing to keep, nothing to say.
+        guard let updated = library.books.first(where: { $0.id == bookID })?.lastJobId,
+              updated != book.lastJobId else { return false }
+        return await download(bookID: bookID)
     }
 
     /// Converts what is missing before keeping the book. Embedded audio has nothing to convert.
@@ -54,7 +58,7 @@ struct MacBookDownloadAction {
             return true
         }
         guard case let .download(chapters) = LibraryWholeBookDownload.plan(for: snapshot) else {
-            presentUnavailable()
+            await presentUnavailable()
             return false
         }
         keep(book, snapshot, chapters)
@@ -78,6 +82,7 @@ struct MacBookDownloadAction {
         }.value
     }
 
+#if os(macOS)
     static func presentUnavailable(in window: NSWindow?) {
         let alert = NSAlert()
         alert.messageText = L10n.string("bookDetail.download")
@@ -85,5 +90,5 @@ struct MacBookDownloadAction {
         alert.addButton(withTitle: L10n.string("common.ok"))
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
-}
 #endif
+}

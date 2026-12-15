@@ -29,7 +29,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     private lazy var playbackSession = MacReaderPlaybackSession(
         settings: settings, library: library, player: player,
         playerPresentation: playerPresentation, conversionExecutor: conversionExecutor)
-    private lazy var bookDownload = MacBookDownloadAction(
+    private lazy var bookDownload = BookDownloadAction(
         library: library,
         currentSnapshot: { [weak self] in self?.player.snapshot },
         streamingOwner: { [weak self] in
@@ -37,7 +37,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                   let jobID = session.localPlaybackGeneration else { return nil }
             return (bookID, jobID)
         },
-        presentUnavailable: { [weak self] in MacBookDownloadAction.presentUnavailable(in: self?.view.window) },
+        presentUnavailable: { [weak self] in BookDownloadAction.presentUnavailable(in: self?.view.window) },
         keep: { [weak self] book, snapshot, chapters in self?.keepOffline(book, snapshot: snapshot, chapters: chapters) },
         resume: { [library, weak self] bookID in
             await CancelledConversionResume(
