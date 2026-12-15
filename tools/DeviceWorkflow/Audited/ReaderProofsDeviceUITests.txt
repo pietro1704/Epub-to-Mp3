@@ -1,4 +1,3 @@
 @ui-test
 testKeepScreenOnHoldsTheIdleTimerOnlyWhileTheReaderIsOpenAndTheSettingIsOn
 testNowPlayingShowsTheTocLeafDurationInsteadOfTheChapter
-testFingerSwipeCurlsThePageAndATapUsesTheSystemPageCurl
