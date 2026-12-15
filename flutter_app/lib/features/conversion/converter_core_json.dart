@@ -327,6 +327,11 @@ class ConverterCoreJson {
               'converter_chapter_range_json_v1',
             )
           : null,
+      _readerBook = library.providesSymbol('converter_reader_book_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_reader_book_json_v1',
+            )
+          : null,
       _readerScrollPlan =
           library.providesSymbol('converter_reader_scroll_plan_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
@@ -467,6 +472,7 @@ class ConverterCoreJson {
   final _Id3TagDart? _narrationTimeline;
   final _JsonNative _readingMap;
   final _JsonNative? _readerScrollPlan;
+  final _JsonNative? _readerBook;
   final _JsonNative _audioState;
   final _JsonNative _downloads;
   final _JsonNative _queue;
@@ -572,6 +578,23 @@ class ConverterCoreJson {
     return call == null
         ? null
         : _callJson(call, request, 'reader scroll plan request');
+  }
+
+  /// The reader projection of the EPUB file at [path] (`converter_reader_book_json_v1`):
+  /// chapters with their markup, CSS and inlined images, plus the nested contents. Null with an
+  /// older library or when Rust cannot read the book.
+  Map<String, dynamic>? readerBook(String path) {
+    final call = _readerBook;
+    if (call == null) return null;
+    final text = path.toNativeUtf8();
+    try {
+      final json = _take(call(text));
+      return json == null
+          ? null
+          : Map<String, dynamic>.from(jsonDecode(json) as Map);
+    } finally {
+      malloc.free(text);
+    }
   }
 
   /// The response of `converter_pdf_reading_map_json_v1` for [request].

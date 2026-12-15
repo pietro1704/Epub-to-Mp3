@@ -7,6 +7,7 @@ import 'package:flutter_app/features/reader/epub_reader_resources.dart';
 
 void main() {
   percentEncodedResources();
+  rustReaderBookResources();
   test(
     'adds presentation resources without changing Rust source identity or text',
     () async {
@@ -121,5 +122,53 @@ void percentEncodedResources() {
     final chapter = (result['chapters'] as List).single as Map;
     expect(chapter['html'], contains('data:image/png;base64,AQID'));
     expect(chapter['css'], contains('italic'));
+  });
+}
+
+// Audit B7: the markup, CSS and images come from the Rust reader book when it is available.
+void rustReaderBookResources() {
+  test('chapters Rust returned take its markup and CSS; others keep the Dart walk', () {
+    final directory = Directory.systemTemp.createTempSync('reader-resources-rust-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final archive = Archive();
+    void add(String name, List<int> bytes) =>
+        archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    add('OPS/b.xhtml', utf8.encode('<html><body><img src="x.png"/></body></html>'));
+    add('OPS/x.png', [1, 2, 3]);
+    final path = '${directory.path}/book.epub';
+    File(path).writeAsBytesSync(ZipEncoder().encode(archive));
+    final asked = <String>[];
+    final result = EpubReaderResources.enrichSync(
+      {
+        'chapters': [
+          <String, dynamic>{'index': 1, 'sourcePath': 'OPS/a.xhtml', 'textChars': 5},
+          <String, dynamic>{'index': 2, 'sourcePath': 'OPS/b.xhtml', 'textChars': 7},
+        ],
+      },
+      path,
+      readerBook: (p) {
+        asked.add(p);
+        return {
+          'chapters': [
+            {'sourcePath': 'OPS/a.xhtml', 'html': '<p>Rust</p>', 'css': 'p{color:red}'},
+          ],
+        };
+      },
+    );
+    final chapters = (result['chapters'] as List).cast<Map>();
+    expect(asked, [path]);
+    expect(chapters[0]['html'], '<p>Rust</p>');
+    expect(chapters[0]['css'], 'p{color:red}');
+    expect(chapters[0]['charCount'], 5);
+    expect(chapters[1]['html'], contains('data:image/png;base64,AQID'));
+  });
+
+  test('a library without the reader book leaves the Dart walk in charge', () {
+    final result = EpubReaderResources.enrichSync(
+      {'chapters': <dynamic>[]},
+      '/missing.epub',
+      readerBook: (_) => null,
+    );
+    expect(result['chapters'], isEmpty);
   });
 }
