@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/library/public_book_catalog.dart';
 import 'package:flutter_app/features/library/public_book_discovery_sheet.dart';
 import 'package:flutter_app/features/library/public_book_download.dart';
@@ -122,101 +123,112 @@ void main() {
     }
   });
 
-  group('search, download, import and open', () {
-    late Directory dir;
-    late LibraryStore store;
+  group(
+    'search, download, import and open',
+    () {
+      late Directory dir;
+      late LibraryStore store;
 
-    setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      store = LibraryStore(prefs: await SharedPreferences.getInstance());
-      dir = await Directory.systemTemp.createTemp('public_domain_flow_');
-    });
-    tearDown(() => dir.delete(recursive: true));
-
-    Future<BookEntity> fetchAndImport(PublicBook book, List<int> bytes) async {
-      final client = FakeHttpClient([
-        FakeResponse(body: [bytes]),
-      ]);
-      final staged = await PublicBookDownload(createClient: () => client)
-          .download(uri: book.downloadUri, format: book.format, directory: dir);
-      return importDownloadedPublicBook(
-        store: store,
-        download: staged,
-        displayFilename: '${book.title}.${book.format.name}',
-        cancellation: PublicBookCancellation(),
-      );
-    }
-
-    test('a downloaded edition lands in the library once', () async {
-      final epub = fakeEpub();
-      final book = searchPublicBooks('alice', 'en').single;
-      final imported = await fetchAndImport(book, epub);
-      expect(store.books.map((b) => b.id), [imported.id]);
-      expect(await File(imported.filePath).readAsBytes(), epub);
-      final again = await fetchAndImport(book, epub);
-      expect(again.id, imported.id);
-      expect(store.books, hasLength(1));
-    });
-
-    testWidgets('search a recorded Portuguese work, download it and open it', (
-      tester,
-    ) async {
-      BookEntity? opened;
-      // Real I/O cannot finish inside the widget test's fake clock: download
-      // and import the recorded edition first, then let the sheet pick it.
-      final recorded = await tester.runAsync(() async {
-        final page = await _recordedSearch().search(
-          'machado de assis',
-          PublicBookLanguage.pt,
-          1,
-        );
-        final book = _gutenberg(page)
-            .firstWhere((b) => b.title == 'Dom Casmurro');
-        return (book, await fetchAndImport(book, fakeEpub()));
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        store = LibraryStore(prefs: await SharedPreferences.getInstance());
+        dir = await Directory.systemTemp.createTemp('public_domain_flow_');
       });
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () async {
-                  opened = await showModalBottomSheet<BookEntity>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => PublicBookDiscoverySheet(
-                      search: _recordedSearch().search,
-                      onPickFile: () {},
-                      onDownload: (book) async {
-                        expect(book.language, 'pt');
-                        expect(book.sourcePage, recorded!.$1.sourcePage);
-                        return recorded.$2;
-                      },
-                    ),
-                  );
-                },
-                child: const Text('Open discovery'),
+      tearDown(() => dir.delete(recursive: true));
+
+      Future<BookEntity> fetchAndImport(
+        PublicBook book,
+        List<int> bytes,
+      ) async {
+        final client = FakeHttpClient([
+          FakeResponse(body: [bytes]),
+        ]);
+        final staged = await PublicBookDownload(
+          createClient: () => client,
+        ).download(uri: book.downloadUri, format: book.format, directory: dir);
+        return importDownloadedPublicBook(
+          store: store,
+          download: staged,
+          displayFilename: '${book.title}.${book.format.name}',
+          cancellation: PublicBookCancellation(),
+        );
+      }
+
+      test('a downloaded edition lands in the library once', () async {
+        final epub = fakeEpub();
+        final book = searchPublicBooks('alice', 'en').single;
+        final imported = await fetchAndImport(book, epub);
+        expect(store.books.map((b) => b.id), [imported.id]);
+        expect(await File(imported.filePath).readAsBytes(), epub);
+        final again = await fetchAndImport(book, epub);
+        expect(again.id, imported.id);
+        expect(store.books, hasLength(1));
+      });
+
+      testWidgets('search a recorded Portuguese work, download it and open it', (
+        tester,
+      ) async {
+        BookEntity? opened;
+        // Real I/O cannot finish inside the widget test's fake clock: download
+        // and import the recorded edition first, then let the sheet pick it.
+        final recorded = await tester.runAsync(() async {
+          final page = await _recordedSearch().search(
+            'machado de assis',
+            PublicBookLanguage.pt,
+            1,
+          );
+          final book = _gutenberg(page)
+              .firstWhere((b) => b.title == 'Dom Casmurro');
+          return (book, await fetchAndImport(book, fakeEpub()));
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async {
+                    opened = await showModalBottomSheet<BookEntity>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => PublicBookDiscoverySheet(
+                        search: _recordedSearch().search,
+                        onPickFile: () {},
+                        onDownload: (book) async {
+                          expect(book.language, 'pt');
+                          expect(book.sourcePage, recorded!.$1.sourcePage);
+                          return recorded.$2;
+                        },
+                      ),
+                    );
+                  },
+                  child: const Text('Open discovery'),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('Open discovery'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'machado de assis');
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pumpAndSettle();
-      // The Câmara edition is listed first; the second is the Gutenberg record.
-      expect(find.text('Dom Casmurro'), findsNWidgets(2));
-      await tester.tap(find.text('Dom Casmurro').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Open book'));
-      await tester.pumpAndSettle();
-      expect(opened, isNotNull);
-      expect(store.books.map((b) => b.id), [opened!.id]);
-      expect(File(opened!.filePath).existsSync(), isTrue);
-    });
-  });
+        );
+        await tester.tap(find.text('Open discovery'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'machado de assis');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        // The Câmara edition is listed first; the second is the Gutenberg record.
+        expect(find.text('Dom Casmurro'), findsNWidgets(2));
+        await tester.tap(find.text('Dom Casmurro').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Open book'));
+        await tester.pumpAndSettle();
+        expect(opened, isNotNull);
+        expect(store.books.map((b) => b.id), [opened!.id]);
+        expect(File(opened!.filePath).existsSync(), isTrue);
+      });
+    },
+    // The EPUB acceptance policy is converter-core's: the flow needs the built library.
+    skip: ConverterCoreJson.available
+        ? null
+        : 'needs the converter library (EPUB2MP3_CONVERTER_FFI)',
+  );
 }
