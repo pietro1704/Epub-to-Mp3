@@ -13,6 +13,7 @@ enum ReaderSpokenTextResolver {
         private var wordRanges: [SpeechAudioAlignment.Passage: [Int: NSRange]] = [:]
         private var chunkTexts: [Range<Int>: String?] = [:]
         private(set) var matchComputations = 0
+        private(set) var chunkComputations = 0
         private let limit = 24
 
         struct MatchKey: Hashable { let text: String; let sourceOffset: Int? }
@@ -32,6 +33,7 @@ enum ReaderSpokenTextResolver {
         func cachedChunkText(_ scalars: Range<Int>, compute: () -> String?) -> String? {
             if let hit = chunkTexts[scalars] { return hit }
             if chunkTexts.count >= limit { chunkTexts.removeAll() }
+            chunkComputations += 1
             let text = compute()
             chunkTexts[scalars] = .some(text)
             return text
@@ -57,15 +59,18 @@ enum ReaderSpokenTextResolver {
         func reset() {
             lock.lock(); defer { lock.unlock() }
             chapterText = ""; renderedText = ""
-            matches.removeAll(); wordRanges.removeAll(); chunkTexts.removeAll(); matchComputations = 0
+            matches.removeAll(); wordRanges.removeAll(); chunkTexts.removeAll(); matchComputations = 0; chunkComputations = 0
         }
 
         var computations: Int { lock.lock(); defer { lock.unlock() }; return matchComputations }
+        var chunkWork: Int { lock.lock(); defer { lock.unlock() }; return chunkComputations }
     }
     private static let memo = Memo()
 
     /// How many full-chapter passage matches ran since `resetMemoForTesting()`. Test seam.
     static var matchComputationCount: Int { memo.computations }
+    /// How many chunk texts were cut out of the chapter since `resetMemoForTesting()`. Test seam.
+    static var chunkComputationCount: Int { memo.chunkWork }
     static func resetMemoForTesting() { memo.reset() }
 
     /// Whether two texts have the same UTF-16 units, which is what every cached range is measured in. `==`
