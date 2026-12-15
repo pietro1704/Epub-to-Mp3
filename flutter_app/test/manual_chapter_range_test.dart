@@ -8,9 +8,11 @@ import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
   const converterChannel = MethodChannel(AndroidEmbeddedConverter.channelName);
   const pathsChannel = MethodChannel('plugins.flutter.io/path_provider');
   const noticesChannel = MethodChannel('epub_to_mp3/platform_voice');
