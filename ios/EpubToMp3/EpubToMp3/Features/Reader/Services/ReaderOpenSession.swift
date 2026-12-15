@@ -85,6 +85,27 @@ final class ReaderOpenSession {
         }
     }
 
+    /// Where a book came from and whether reading it again repairs generated chapter titles.
+    struct Opened {
+        let arrival: Arrival
+        let repairsTitles: Bool
+
+        /// Once the source was read, its titles are as good as it has them; a disk copy repairs nothing.
+        func markTitlesRepairedIfRead(bookID: String) {
+            if case .text(_, fromDisk: false) = arrival, repairsTitles {
+                ReaderPreparedCache.markTitlesRepaired(bookID: bookID)
+            }
+        }
+    }
+
+    /// The one cold-open route of every client: judge the cached fulltext, then resolve the source.
+    func open(_ attempt: Attempt, cached: EbookFulltext?, openSource: (String) async throws -> URL,
+              parseText: (URL, Attempt) async throws -> EbookFulltext) async throws -> Opened {
+        let cache = ReaderPreparedCache.usable(cached, bookID: attempt.book.id)
+        let arrival = try await resolve(attempt, cached: cache.payload, openSource: openSource, parseText: parseText)
+        return Opened(arrival: arrival, repairsTitles: cache.repairsTitles)
+    }
+
     func resolve(_ attempt: Attempt, cached: EbookFulltext?,
                  openSource: (String) async throws -> URL,
                  parseText: (URL, Attempt) async throws -> EbookFulltext) async throws -> Arrival {

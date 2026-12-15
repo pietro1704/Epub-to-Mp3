@@ -107,6 +107,7 @@ PublicDomainRecordedCatalogTests
 ReaderContentsToolTitleTests
 ReaderDocumentPreparationTests
 ReaderDocumentTests
+ReaderOpenSessionTests
 ReaderProgressiveListeningTests
 ReaderSearchScopeTests
 ReaderSelectionWiringTests
