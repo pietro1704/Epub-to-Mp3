@@ -278,20 +278,12 @@ final class ModelsScreenController: UITableViewController {
         if onlyLanguage == nil { return showLanguage(languageItems[indexPath.row].language) }
         let group = groups[indexPath.section - 1]
         let row = group.rows[indexPath.row]
-        switch row.availability {
-        case .ready:
-            if row.isChosen { model.clearChoice(in: group.language) }
-            else if row.isExplicitOnly { Task { [weak self] in await self?.model.chooseExplicit(row, in: group.language) } }
-            else { model.choose(row, in: group.language) }
-        case .downloadable:
-            Task { [weak self] in await self?.model.download(row, in: group.language) }
-        case .needsConsent:
-            let alert = UIAlertController(title: L10n.string("models.consent.title"),
-                                          message: L10n.string("models.consent.message"), preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default))
-            present(alert, animated: true)
-        case .unavailable: break
-        }
+        if model.activate(row, in: group.language) { explainOnlineConsent() }
+    }
+
+    private func explainOnlineConsent() {
+        SettingsAlertPresentation.info(on: self, title: L10n.string("models.consent.title"),
+                                       message: L10n.string("models.consent.message"))
     }
 
     override func tableView(_ tableView: UITableView, accessoryButtonTappedForRowWith indexPath: IndexPath) {
@@ -301,38 +293,29 @@ final class ModelsScreenController: UITableViewController {
     }
 
     private func hasActions(_ row: ModelsByLanguageViewState.Row, in language: String) -> Bool {
-        row.availability == .ready && row.selection.engine != "edge" || model.progress[row.id] != nil
-            || model.entry(forRow: row, in: language).map { model.isTermsAccepted(for: $0) && $0.licence.requiresAcceptance } == true
+        !model.actions(for: row, in: language).isEmpty
     }
 
     private func presentActions(for row: ModelsByLanguageViewState.Row, in language: String, source: IndexPath) {
         let alert = UIAlertController(title: row.title, message: nil, preferredStyle: .actionSheet)
-        if model.progress[row.id] != nil {
-            alert.addAction(UIAlertAction(title: L10n.string("settings.modelInstall.cancel"), style: .destructive) { [weak self] _ in
-                Task { await self?.model.cancelDownload(row) }
-            })
-        }
-        if row.availability == .ready {
-            alert.addAction(UIAlertAction(title: model.libraryState(for: language).actionTitle(for: .preview), style: .default) { [weak self] _ in
-                self?.preview(row, in: language)
-            })
-            if row.isChosen {
-                alert.addAction(UIAlertAction(title: L10n.string("models.action.useAutomatic"), style: .default) { [weak self] _ in
-                    self?.model.clearChoice(in: language)
-                })
-            }
-            if row.selection.engine == "piper" {
-                alert.addAction(UIAlertAction(title: model.libraryState(for: language).actionTitle(for: .remove), style: .destructive) { [weak self] _ in
-                    self?.confirmRemoval(row, in: language)
-                })
-            }
-        }
-        if let entry = model.entry(forRow: row, in: language), entry.licence.requiresAcceptance, model.isTermsAccepted(for: entry) {
-            alert.addAction(UIAlertAction(title: model.libraryState(for: language).actionTitle(for: .revokeTerms), style: .destructive) { [weak self] _ in
-                self?.model.revokeTerms(for: entry)
+        for action in model.actions(for: row, in: language) {
+            alert.addAction(UIAlertAction(title: model.title(of: action, in: language),
+                                          style: action.isDestructive ? .destructive : .default) { [weak self] _ in
+                self?.run(action, row: row, in: language)
             })
         }
         SettingsAlertPresentation.actionSheet(alert, on: self, tableView: tableView, source: source)
+    }
+
+    private func run(_ action: ModelsByLanguageModel.RowAction, row: ModelsByLanguageViewState.Row,
+                     in language: String) {
+        switch action {
+        case .cancelDownload: Task { [model] in await model.cancelDownload(row) }
+        case .preview: preview(row, in: language)
+        case .useAutomatic: model.clearChoice(in: language)
+        case .remove: confirmRemoval(row, in: language)
+        case .revokeTerms: model.entry(forRow: row, in: language).map { model.revokeTerms(for: $0) }
+        }
     }
 
     private func preview(_ row: ModelsByLanguageViewState.Row, in language: String) {

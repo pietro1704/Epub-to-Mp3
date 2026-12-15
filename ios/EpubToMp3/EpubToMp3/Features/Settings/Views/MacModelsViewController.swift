@@ -347,53 +347,28 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
             return push(MacModelsViewController(sharing: model, onlyLanguage: item.language))
         }
         guard case let .model(row, language) = items[index] else { return }
-        switch row.availability {
-        case .ready:
-            if row.isChosen { model.clearChoice(in: language) }
-            else if row.isExplicitOnly { Task { [weak self] in await self?.model.chooseExplicit(row, in: language) } }
-            else { model.choose(row, in: language) }
-        case .downloadable:
-            Task { [weak self] in await self?.model.download(row, in: language) }
-        case .needsConsent:
-            explainOnlineConsent()
-        case .unavailable: break
-        }
+        if model.activate(row, in: language) { explainOnlineConsent() }
     }
 
     private struct MenuAction { let title: String; let destructive: Bool; let run: () -> Void }
 
     private func actions(for row: ModelsByLanguageViewState.Row, in language: String) -> [MenuAction] {
-        var result: [MenuAction] = []
-        let library = model.libraryState(for: language)
-        if model.progress[row.id] != nil {
-            result.append(MenuAction(title: L10n.string("settings.modelInstall.cancel"), destructive: true) { [weak self] in
-                Task { await self?.model.cancelDownload(row) }
-            })
-        }
-        // An online voice offers its sample even before the consent: choosing it explains why it cannot play.
-        if row.availability == .ready || (row.selection.isEdge && row.availability == .needsConsent) {
-            result.append(MenuAction(title: library.actionTitle(for: .preview), destructive: false) { [weak self] in
-                self?.preview(row, in: language)
-            })
-        }
-        if row.availability == .ready {
-            if row.isChosen {
-                result.append(MenuAction(title: L10n.string("models.action.useAutomatic"), destructive: false) { [weak self] in
-                    self?.model.clearChoice(in: language)
-                })
-            }
-            if row.selection.engine == "piper" {
-                result.append(MenuAction(title: library.actionTitle(for: .remove), destructive: true) { [weak self] in
-                    self?.confirmRemoval(row, in: language)
-                })
+        model.actions(for: row, in: language, onlineSamples: true).map { action in
+            MenuAction(title: model.title(of: action, in: language), destructive: action.isDestructive) { [weak self] in
+                self?.run(action, row: row, in: language)
             }
         }
-        if let entry = model.entry(forRow: row, in: language), entry.licence.requiresAcceptance, model.isTermsAccepted(for: entry) {
-            result.append(MenuAction(title: library.actionTitle(for: .revokeTerms), destructive: true) { [weak self] in
-                self?.model.revokeTerms(for: entry)
-            })
+    }
+
+    private func run(_ action: ModelsByLanguageModel.RowAction, row: ModelsByLanguageViewState.Row,
+                     in language: String) {
+        switch action {
+        case .cancelDownload: Task { [model] in await model.cancelDownload(row) }
+        case .preview: preview(row, in: language)
+        case .useAutomatic: model.clearChoice(in: language)
+        case .remove: confirmRemoval(row, in: language)
+        case .revokeTerms: model.entry(forRow: row, in: language).map { model.revokeTerms(for: $0) }
         }
-        return result
     }
 
     /// Runs one entry of a row's menu by its title (also driven directly by tests).
@@ -433,8 +408,7 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
     }
 
     private func preview(_ row: ModelsByLanguageViewState.Row, in language: String) {
-        // Read at play time: Edge samples go online only while the consent is on.
-        if row.selection.isEdge, !model.allowOnlineFallback { return explainOnlineConsent() }
+        if model.previewNeedsConsent(row) { return explainOnlineConsent() }
         Task { [weak self] in
             guard let self else { return }
             do {

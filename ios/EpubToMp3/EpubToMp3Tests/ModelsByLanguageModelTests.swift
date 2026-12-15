@@ -336,6 +336,27 @@ final class ModelsByLanguageModelTests: XCTestCase {
         XCTAssertEqual(preview.selection.modelID, "pt_BR-cadu-medium")
     }
 
+    func testRowActionsFollowTheRowState() async throws {
+        let source = FakeSource()
+        source.requiresTerms = true
+        let (model, settings, defaults, name) = try make(source)
+        defer { defaults.removePersistentDomain(forName: name) }
+        await model.load()
+        func row(_ id: String) throws -> ModelsByLanguageViewState.Row {
+            try XCTUnwrap(model.state.sections[0].rows.first { $0.id == "piper:" + id })
+        }
+        XCTAssertEqual(model.actions(for: try row("pt_BR-faber-medium"), in: "pt"), [.preview, .remove])
+        XCTAssertEqual(model.actions(for: try row("pt_BR-cadu-medium"), in: "pt"), [])
+        XCTAssertFalse(model.activate(try row("pt_BR-faber-medium"), in: "pt"))
+        await settle()
+        XCTAssertEqual(settings.languageModelChoices["pt"]?.modelID, "pt_BR-faber-medium")
+        XCTAssertEqual(model.actions(for: try row("pt_BR-faber-medium"), in: "pt"), [.preview, .useAutomatic, .remove])
+
+        await model.download(try row("pt_BR-cadu-medium"), in: "pt")
+        await model.acceptPendingTerms()
+        XCTAssertEqual(model.actions(for: try row("pt_BR-cadu-medium"), in: "pt"), [.cancelDownload, .revokeTerms])
+    }
+
     func testNarrationSettingsLiveOnTheModelsScreen() async throws {
         let (model, settings, defaults, name) = try make(FakeSource())
         defer { defaults.removePersistentDomain(forName: name) }
