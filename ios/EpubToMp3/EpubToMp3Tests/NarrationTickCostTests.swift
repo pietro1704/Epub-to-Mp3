@@ -17,12 +17,16 @@ final class NarrationTickCostTests: XCTestCase {
         }
         XCTAssertNotNil(tick())
 
-        let started = ProcessInfo.processInfo.systemUptime
+        // Work, not wall-clock time: a tick that goes back over the chapter recomputes, and the counts show it.
+        let first = (match: ReaderSpokenTextResolver.matchComputationCount,
+                     chunk: ReaderSpokenTextResolver.chunkComputationCount)
         for _ in 0..<100 { _ = tick() }
-        let elapsed = ProcessInfo.processInfo.systemUptime - started
 
-        XCTAssertEqual(ReaderSpokenTextResolver.matchComputationCount, 1)
-        XCTAssertLessThan(elapsed, 0.5, "100 repeated ticks over a \(chapter.utf16.count)-unit chapter")
+        XCTAssertEqual(ReaderSpokenTextResolver.matchComputationCount, first.match,
+                       "100 repeated ticks over a \(chapter.utf16.count)-unit chapter")
+        XCTAssertEqual(ReaderSpokenTextResolver.chunkComputationCount, first.chunk,
+                       "100 repeated ticks over a \(chapter.utf16.count)-unit chapter")
+        XCTAssertGreaterThan(first.match + first.chunk, 0, "the first tick must do the work once")
     }
 
     func testAnEditedPageIsStillNoticed() {
