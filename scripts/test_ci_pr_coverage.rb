@@ -61,7 +61,7 @@ class CiPrCoverageTest < Minitest::Test
     gate = workflow('faber-integration.yml').fetch('jobs').fetch('macos-preferences').fetch('steps')
     host = gate.select { |step| step['if'].to_s.include?('inputs.native_host_tests == true') }
     refute_empty host
-    host.each { |step| assert_includes step.fetch('if'), "matrix.arch == 'arm64'" }
+    host.each { |step| assert_includes step.fetch('if'), "env.PRIMARY_MAC_TESTS == 'true'" }
     commands = host.map { |step| step['run'] }.join("\n")
     old.reject { |command| command.start_with?('mise install') }.each do |command|
       command.lines.map(&:strip).reject(&:empty?).each { |line| assert_includes commands, line.sub(/ --jobs 1\z/, '') }

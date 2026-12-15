@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       macos_only:
-        description: Run the ARM64 native app gate without other platform jobs
+        description: Run the native app gate without other platform jobs (Intel on pull requests)
         type: boolean
         default: false
       physical_fixture_apk:
@@ -15,11 +15,11 @@ on:
         type: boolean
         default: true
       native_host_tests:
-        description: Also run the Mac host and native fixture regressions in the ARM64 job
+        description: Also run the Mac host and native fixture regressions in the primary macOS job
         type: boolean
         default: false
       macos_preferences:
-        description: Run the macOS preferences and installation matrix (post-merge passes false when untouched or already green on the merged PR head)
+        description: Run the macOS preferences and installation matrix (post-merge passes false when macOS inputs are unchanged)
         type: boolean
         default: true
       intel_prebuilt:
@@ -44,8 +44,12 @@ on:
         description: Run only the Intel macOS preferences and installation job
         type: boolean
         default: false
+      fallback_sha:
+        description: Exact post-merge SHA for an Intel runner-acquisition fallback
+        type: string
+        default: ''
       native_host_tests:
-        description: Also run the Mac host and native fixture regressions in the ARM64 job
+        description: Also run the Mac host and native fixture regressions in the primary macOS job
         type: boolean
         default: true
       intel_prebuilt:
@@ -340,12 +344,16 @@ jobs:
           retention-days: 14
 
   macos-preferences:
-    name: Faber macOS preferences and installation (${{ matrix.arch }})
+    # Keep the existing app gate check name for branch protection.
+    name: Faber macOS preferences and installation (${{ inputs.macos_only == true && 'arm64' || matrix.arch }})
     if: format('{0}', inputs.macos_preferences) != 'false'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.macos_only == true && '[{"os":"macos-15","arch":"arm64"}]' || github.event_name == 'workflow_dispatch' && inputs.intel_only == true && '[{"os":"macos-15-intel","arch":"x86_64"}]' || '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"}]') }}
+        include: >-
+          ${{ fromJSON((inputs.macos_only == true && github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' && inputs.intel_only == true)
+          && '[{"os":"macos-15-intel","arch":"x86_64"}]' || inputs.macos_only == true && '[{"os":"macos-15","arch":"arm64"}]'
+          || '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ inputs.macos_only == true && 30 || 60 }}
     env:
@@ -354,7 +362,19 @@ jobs:
       MISE_ENABLE_TOOLS: ${{ matrix.arch == 'x86_64' && inputs.intel_prebuilt && 'aqua:git-lfs/git-lfs' || matrix.arch == 'x86_64' && 'rust' || 'rust,ruby' }}
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       EXPECTED_ARCH: ${{ matrix.arch }}
+      # The primary matrix entry owns these tests. The Intel PR gate and Intel
+      # acquisition fallback take over that coverage when they replace arm64.
+      PRIMARY_MAC_TESTS: ${{ matrix.arch == 'arm64' || inputs.macos_only == true || inputs.fallback_sha != '' }}
     steps:
+      - name: Require the original post-merge SHA for an Intel fallback
+        if: inputs.fallback_sha != ''
+        env:
+          FALLBACK_SHA: ${{ inputs.fallback_sha }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master || "$GITHUB_SHA" != "$FALLBACK_SHA" || "$EXPECTED_ARCH" != x86_64 ]]; then
+            echo "::error::Intel fallback must validate post-merge master at $FALLBACK_SHA."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -400,16 +420,16 @@ jobs:
           cmp "$RUNNER_TEMP/faber-ruby-direct.txt" "$RUNNER_TEMP/faber-ruby-mise.txt"
           cat "$RUNNER_TEMP/faber-ruby-direct.txt"
       # Formerly the separate Apple Foundation tests job: it shares this job's
-      # Xcode 16.4 runner, so the PR app gate and post-merge arm64 run it here.
+      # Xcode 16.4 runner, so the primary macOS job runs it here.
       - name: Test the Foundation-only Apple production seam
-        if: matrix.arch == 'arm64'
+        if: env.PRIMARY_MAC_TESTS == 'true'
         timeout-minutes: 10
         run: |
           set -o pipefail
           mkdir -p .reports/tts-preferences
           mise run apple:foundation:test 2>&1 | tee .reports/tts-preferences/apple-foundation-test.log
       - name: Require the conversion history regression suite
-        if: matrix.arch == 'arm64'
+        if: env.PRIMARY_MAC_TESTS == 'true'
         shell: ruby {0}
         run: |
           log = File.read('.reports/tts-preferences/apple-foundation-test.log')
@@ -420,10 +440,10 @@ jobs:
       # The former native-hook-safety job; the PR gate runs it when the change touches
       # the native scripts, storage budget or DeviceWorkflow package.
       - name: Install the host test dependency
-        if: matrix.arch == 'arm64' && inputs.native_host_tests == true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.native_host_tests == true || matrix.arch == 'x86_64'
         run: mise exec -- gem install minitest --version 6.1.0 --no-document --bindir "$RUNNER_TEMP/minitest-bin"
       - name: Verify real Mac filesystem, storage and native fixture contracts
-        if: matrix.arch == 'arm64' && inputs.native_host_tests == true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.native_host_tests == true
         run: |
           mise exec -- ruby scripts/test_mac_build_budget.rb
           mise exec -- ruby scripts/test_mac_human_input_gate.rb
@@ -435,13 +455,13 @@ jobs:
           mise exec -- ruby scripts/test_device_workflow_entrypoint.rb
           mise exec -- ruby scripts/test_fetch_onnxruntime_macos_download.rb
       - name: Type-check inherited-lease adapter without launching it
-        if: matrix.arch == 'arm64' && inputs.native_host_tests == true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.native_host_tests == true
         run: mise exec -- ruby scripts/native_job.rb build -- xcrun swiftc -typecheck scripts/ios_simulator_smoke.swift
       - name: Test the actual DeviceWorkflow Swift package
-        if: matrix.arch == 'arm64' && inputs.native_host_tests == true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.native_host_tests == true
         run: mise exec -- ruby scripts/native_job.rb build -- xcrun swift test --package-path tools/DeviceWorkflow
       - name: Build the actual eSpeak dependency
-        if: matrix.arch == 'arm64' && inputs.native_host_tests == true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.native_host_tests == true
         run: mise exec -- ruby scripts/native_job.rb build -- cargo check --locked -p espeak-rs-sys
       - name: Download and verify the pinned Intel converter-ffi artifact
         if: matrix.arch == 'x86_64' && inputs.intel_prebuilt
@@ -500,6 +520,8 @@ jobs:
       - name: Build embedded host runtime without Simulator
         id: ffi-build
         if: matrix.arch != 'x86_64' || !inputs.intel_prebuilt
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: mise run converter-ffi:build
       - name: Verify actual FFI and pinned ORT architectures
         id: ffi-architecture
@@ -521,7 +543,7 @@ jobs:
           cat .reports/tts-preferences/native-architectures.log
       # The package run above has no dylib yet and skips this test; run it against the real one.
       - name: Test the chunk anchor highlight with the built FFI
-        if: matrix.arch == 'arm64'
+        if: env.PRIMARY_MAC_TESTS == 'true'
         timeout-minutes: 10
         run: |
           set -o pipefail
@@ -553,7 +575,7 @@ jobs:
       - name: Expose the native Faber test model
         run: echo "EPUB2MP3_PIPER_TEST_MODEL_ROOT=$RUNNER_TEMP/faber-models" >> "$GITHUB_ENV"
       - name: Verify native Piper cancellation and subsequent inference
-        if: matrix.arch == 'arm64'
+        if: env.PRIMARY_MAC_TESTS == 'true'
         env:
           MACOSX_DEPLOYMENT_TARGET: '12.0'
           ORT_PREFER_DYNAMIC_LINK: '1'
@@ -629,7 +651,7 @@ jobs:
       # target, run as its own xcodebuild process (isolated from the other suites)
       # with no voice-weight location in the environment or build settings.
       - name: Run only adapter isolation XCTest with the real bundled library
-        if: matrix.arch == 'arm64' && inputs.macos_only != true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.macos_only != true
         working-directory: ios/EpubToMp3
         run: |
           set -euo pipefail
@@ -646,7 +668,7 @@ jobs:
             2>&1 | tee ../../.reports/ffi-test-isolation/xctest.log
           test -s .build/faber-ci/Build/Products/Debug/EpubToMp3.app/Contents/Frameworks/libconverter_ffi.dylib
       - name: Require all five adapter cases without skips and retain summary metadata
-        if: matrix.arch == 'arm64' && inputs.macos_only != true
+        if: env.PRIMARY_MAC_TESTS == 'true' && inputs.macos_only != true
         run: |
           set -o pipefail
           xcrun xcresulttool get test-results summary \
@@ -658,7 +680,7 @@ jobs:
             abort "Adapter isolation cannot skip or fail" unless summary.fetch("skippedTests") == 0 && summary.fetch("failedTests") == 0
           ' .reports/ffi-test-isolation/summary.json
       - name: Retain focused adapter isolation evidence
-        if: always() && matrix.arch == 'arm64' && inputs.macos_only != true
+        if: always() && env.PRIMARY_MAC_TESTS == 'true' && inputs.macos_only != true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-ffi-test-isolation

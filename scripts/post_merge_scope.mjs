@@ -3,8 +3,7 @@
 // be skipped only when every change since the newest successful post-merge
 // validation of an ancestor commit is confined to other areas; anything
 // unrecognized, any API or Git doubt, and workflow_dispatch select everything.
-// macOS jobs (apple, ios-simulator, faber-native) may also be skipped when the
-// merge commit tree equals a merged same-repo PR head tree whose PR gate passed.
+// Apple and shared changes keep the master macOS matrix: the PR gate runs on Intel.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -49,23 +48,18 @@ export const MACOS_SURFACES = Object.freeze(['apple', 'ios-simulator', 'faber-na
 const macosSelection = enabled => Object.fromEntries(MACOS_SURFACES.map(name => [name, enabled]));
 
 // changes: [{ status, path }] from git diff --name-status.
-export function selectJobs(changes, { full = false, prGateValidated = false } = {}) {
+export function selectJobs(changes, { full = false } = {}) {
   ensure(Array.isArray(changes), 'Missing changed paths');
   const areas = new Set(changes.map(({ status, path }) => classifyPath(path, status)));
   const everything = full || areas.has('shared');
-  const jobs = Object.fromEntries(Object.entries(SCOPED).map(([job, surfaces]) => [job, everything || surfaces.some(surface => areas.has(surface))]));
-  // When only Apple (and optional docs) changed and the merged tree already passed the PR gate,
-  // faber has no Linux/Android work left to run.
-  if (prGateValidated && !everything && !areas.has('flutter')) jobs.faber = false;
-  return jobs;
+  return Object.fromEntries(Object.entries(SCOPED).map(([job, surfaces]) => [job, everything || surfaces.some(surface => areas.has(surface))]));
 }
 
-export function selectMacos(changes, { full = false, prGateValidated = false } = {}) {
+export function selectMacos(changes, { full = false } = {}) {
   ensure(Array.isArray(changes), 'Missing changed paths');
   if (full) return macosSelection(true);
   const areas = new Set(changes.map(({ status, path }) => classifyPath(path, status)));
-  const needsMacos = areas.has('apple') || areas.has('shared');
-  return macosSelection(needsMacos && !prGateValidated);
+  return macosSelection(areas.has('apple') || areas.has('shared'));
 }
 
 // Newest successful post-merge validation of a strict ancestor; null means full.
@@ -80,48 +74,6 @@ export function selectBase({ sha, runs, ancestors, repo }) {
     if (ancestors.has(run.head_sha)) return run.head_sha;
   }
   return null;
-}
-
-function macosJobsPassedInRun({ repo, runId, api }) {
-  const response = api(`/repos/${repo}/actions/runs/${runId}/jobs?per_page=100`);
-  const jobs = Array.isArray(response?.jobs) ? response.jobs : [];
-  const appleApp = jobs.some(job => job?.conclusion === 'success' && typeof job.name === 'string' && job.name.startsWith('Apple app tests / '));
-  const iosSim = jobs.some(job => job?.conclusion === 'success' && typeof job.name === 'string' && job.name.startsWith('iOS Simulator UIKit tests / '));
-  return appleApp && iosSim;
-}
-
-// True only when `sha`'s Git tree equals a merged same-repo PR head's tree whose
-// pull_request CI gate succeeded (and, for multi-commit batches, actually ran both
-// macOS checks on that exact tree). Any API doubt returns false (fail closed).
-export function isPrGateValidated({ sha, repo, singleCommit, api }) {
-  try {
-    const pulls = api(`/repos/${repo}/commits/${sha}/pulls?per_page=100`);
-    if (!Array.isArray(pulls)) return false;
-    const merged = pulls.filter(pr => pr && pr.state === 'closed'
-      && typeof pr.merged_at === 'string' && pr.merged_at.length > 0
-      && pr.merge_commit_sha === sha && pr.base?.ref === 'master'
-      && pr.base?.repo?.full_name === repo && pr.head?.repo?.full_name === repo
-      && SHA.test(pr.head?.sha ?? ''));
-    if (merged.length === 0) return false;
-    const mergeTree = api(`/repos/${repo}/git/commits/${sha}`)?.tree?.sha;
-    if (!SHA.test(mergeTree ?? '')) return false;
-    for (const pr of merged) {
-      const headTree = api(`/repos/${repo}/git/commits/${pr.head.sha}`)?.tree?.sha;
-      if (!SHA.test(headTree ?? '') || headTree !== mergeTree) continue;
-      const response = api(`/repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${pr.head.sha}&event=pull_request&status=success&per_page=100`);
-      const runs = Array.isArray(response?.workflow_runs) ? response.workflow_runs : [];
-      const trusted = runs.filter(run => run && run.status === 'completed' && run.conclusion === 'success'
-        && run.event === 'pull_request' && run.head_sha === pr.head.sha
-        && run.repository?.full_name === repo && run.head_repository?.full_name === repo
-        && Number.isSafeInteger(run.id));
-      for (const ciRun of trusted.sort((a, b) => b.id - a.id)) {
-        if (singleCommit || macosJobsPassedInRun({ repo, runId: ciRun.id, api })) return true;
-      }
-    }
-    return false;
-  } catch {
-    return false;
-  }
 }
 
 export function parseNameStatus(output) {
@@ -160,15 +112,12 @@ export function decide({ sha, event, repo, scopedDispatch = false, api = gh, run
   const diff = run(['diff', '--no-renames', '--name-status', '-z', base, sha]);
   ensure(diff.status === 0, 'Cannot establish the integrated diff');
   const changes = parseNameStatus(diff.stdout);
-  const needsMacosBeforePr = selectMacos(changes).apple;
-  const singleCommit = revList[0] === sha && revList[1] === base;
-  const prGateValidated = needsMacosBeforePr && isPrGateValidated({ sha, repo, singleCommit, api });
   return {
     base,
-    reason: prGateValidated ? `changes since ${base} (macOS validated on PR head)` : `changes since ${base}`,
+    reason: `changes since ${base}`,
     changes,
-    jobs: selectJobs(changes, { prGateValidated }),
-    macos: selectMacos(changes, { prGateValidated }),
+    jobs: selectJobs(changes),
+    macos: selectMacos(changes),
   };
 }
 

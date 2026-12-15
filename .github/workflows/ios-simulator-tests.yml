@@ -37,11 +37,12 @@ concurrency:
 jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      MISE_ENABLE_TOOLS: rust,ruby
+      MISE_ENABLE_TOOLS: ${{ github.event_name == 'pull_request' && 'rust' || 'rust,ruby' }}
+      SIMULATOR_ARCH: ${{ github.event_name == 'pull_request' && 'x86_64' || 'arm64' }}
       # Only the `mise install` step installs. Inside `mise run`, a nested `mise exec` sees the
       # exported CARGO_HOME/RUSTUP_HOME, misreads Rust as missing and would redownload it.
       MISE_EXEC_AUTO_INSTALL: 'false'
@@ -58,10 +59,22 @@ jobs:
           version: 2026.11.3
           cache: false
           install: false
+      - name: Install official prebuilt Ruby for Intel
+        if: runner.arch == 'X64'
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0.10'
       - run: mise install
         env:
           MISE_GITHUB_TOKEN: ${{ github.token }}
-      - run: mise exec -- rustup target add aarch64-apple-ios-sim
+      - name: Install the host Simulator Rust target
+        run: |
+          test "$(uname -m)" = "$SIMULATOR_ARCH"
+          case "$SIMULATOR_ARCH" in
+            x86_64) mise exec -- rustup target add x86_64-apple-ios ;;
+            arm64) mise exec -- rustup target add aarch64-apple-ios-sim ;;
+            *) exit 1 ;;
+          esac
       - uses: ./.github/actions/rust-build-cache
         with:
           namespace: ffi-ios-sim-nopiper
@@ -104,7 +117,7 @@ jobs:
           # and gave no measurable gain on this job.)
           xcodebuild build-for-testing -project EpubToMp3.xcodeproj -scheme EpubToMp3-UnitTests -derivedDataPath .build/ios-sim \
             -jobs 3 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= CONVERTER_FFI_ENABLE_PIPER=0 \
-            -destination 'generic/platform=iOS Simulator' 2>&1 | tee ../../.reports/ios-simulator/build.log | tail -5
+            ARCHS="$SIMULATOR_ARCH" -destination 'generic/platform=iOS Simulator' 2>&1 | tee ../../.reports/ios-simulator/build.log | tail -5
       - name: Wait for the Simulator
         if: inputs.seed_only != true
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b

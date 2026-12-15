@@ -56,7 +56,7 @@ class CiMacosJobBudgetTest < Minitest::Test
     steps = workflow('faber-integration.yml').fetch('jobs').fetch('macos-preferences').fetch('steps')
     run = steps.find { |step| step['name'] == 'Run only adapter isolation XCTest with the real bundled library' }
     refute_nil run
-    assert_equal "matrix.arch == 'arm64' && inputs.macos_only != true", run.fetch('if')
+    assert_equal "env.PRIMARY_MAC_TESTS == 'true' && inputs.macos_only != true", run.fetch('if')
     assert_includes run.fetch('run'), 'env -u EPUB2MP3_PIPER_TEST_MODEL_ROOT'
     refute_includes run.fetch('run'), 'EPUB2MP3_PIPER_TEST_MODEL_ROOT='
     assert_includes run.fetch('run'), '-only-testing:EpubToMp3Tests/ConverterFFIAdapterTests'
