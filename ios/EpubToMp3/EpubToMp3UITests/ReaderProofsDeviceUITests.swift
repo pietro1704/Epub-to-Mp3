@@ -82,8 +82,7 @@ final class ReaderProofsDeviceUITests: XCTestCase {
         func page() -> String { indicator.value as? String ?? indicator.label }
         let first = page()
 
-        // A slow swipe keeps the finger down long enough for the page to follow it past the turn threshold.
-        app.swipeLeft(velocity: .slow)
+        app.swipeLeft()
         XCTAssertTrue(waitUntil { (probe(app)["curlDrags"] as? Int ?? 0) > 0 },
                       "The swipe must pick the page up and curl it under the finger: \(probe(app))")
         XCTAssertTrue(waitUntil { page() != first }, "The swipe must advance the page: \(first) -> \(page()), \(probe(app))")
