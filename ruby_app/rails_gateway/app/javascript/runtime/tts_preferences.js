@@ -53,7 +53,7 @@ export function loadTtsPreferences(storage) {
     const stored = storage?.getItem(TTS_PREFERENCES_KEY)
     if (stored) {
       const value = JSON.parse(stored)
-      if ([ "piper", "edge", "system" ].includes(value?.primary?.engine)) return migrateUnconsentedEdgePrimary(withoutLowFallback(value))
+      if ([ "piper", "edge", "system" ].includes(value?.primary?.engine)) return withoutLowFallback(value)
     }
   } catch { /* An inaccessible or malformed store uses fresh defaults. */ }
   return { policy_version: 2, primary: { ...faber }, secondary: { ...system }, allow_online_fallback: false }

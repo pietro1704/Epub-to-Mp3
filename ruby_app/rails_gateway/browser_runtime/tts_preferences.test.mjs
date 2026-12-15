@@ -37,9 +37,7 @@ test("withdrawing the Edge consent drops a secondary that would now repeat the P
   assert.equal(withOnlineFallback(edgePrimary, false).secondary, null)
 })
 
-test("a saved Edge primary without consent loads as the default Piper voice", () => {
-  const stored = JSON.stringify({ policy_version: 2, primary: { engine: "edge", model_id: null, voice: null }, secondary: { ...faberVoice }, allow_online_fallback: false })
-  const loaded = loadDefaults({ getItem: () => stored })
-  assert.deepEqual(loaded.primary, faberVoice)
-  assert.equal(loaded.secondary, null)
+test("a saved Edge primary without consent is kept on load, so the job is refused instead of silently using Piper", () => {
+  const stored = JSON.stringify({ policy_version: 2, primary: { engine: "edge", model_id: null, voice: null }, secondary: null, allow_online_fallback: false })
+  assert.equal(loadDefaults({ getItem: () => stored }).primary.engine, "edge")
 })
