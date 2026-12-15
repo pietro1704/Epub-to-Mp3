@@ -18,6 +18,8 @@ import 'model_install/model_install_runner.dart';
 import 'embedded_conversion_result.dart';
 import 'pdf_ocr_preparer.dart';
 import 'converter_core_json.dart' show converterLibraryPath;
+import 'desktop_language_model_bindings.dart';
+import 'first_launch_voices.dart';
 import '../playback/desktop_listening_schedule.dart';
 import '../playback/listening_schedule.dart';
 import '../playback/growing_chapter_audio_source.dart';
@@ -38,15 +40,45 @@ class AndroidEmbeddedConverter
         PositionedChapterConverter,
         CancellableEmbeddedConverter,
         ListeningScheduleFactory,
+        FirstLaunchVoicesCapable,
         FoldedLayoutParser {
   AndroidEmbeddedConverter({
     MethodChannel? channel,
     Stream<dynamic>? chunkEvents,
     this._scheduleOpener,
+    this._firstLaunchPlan,
   }) : _channel = channel ?? const MethodChannel(channelName),
        _chunkEvents = chunkEvents ?? _androidChunkEvents;
 
   final ListeningSchedule Function(int initialChapterIndex)? _scheduleOpener;
+
+  /// Reads converter-core's `first_launch_plan`; null opens the app's native library (SHARED-F10).
+  final String Function(String requestJson)? _firstLaunchPlan;
+  late final DesktopLanguageModelBindings _bindings = DesktopLanguageModelBindings(
+    library: ffi.DynamicLibrary.open(converterLibraryPath()),
+  );
+
+  @override
+  bool get supportsFirstLaunchVoices =>
+      _firstLaunchPlan != null || _bindings.hasFirstLaunchModels;
+
+  @override
+  Future<List<FirstLaunchVoice>> firstLaunchVoices({
+    required List<String> deviceLanguages,
+    required List<String> installedModelIds,
+    required String platform,
+    int? androidApi,
+  }) async => FirstLaunchVoice.parseAll(
+    (_firstLaunchPlan ?? _bindings.firstLaunchModelsJson)(
+      jsonEncode({
+        'schema_version': 1,
+        'device_languages': deviceLanguages,
+        'installed_model_ids': installedModelIds,
+        'platform': platform,
+        'android_api': ?androidApi,
+      }),
+    ),
+  );
 
   /// The same converter-core scheduler Linux and Windows use (SHARED-F2): window, seek,
   /// feedback and generation come from Rust, not from a fixed Dart window.
