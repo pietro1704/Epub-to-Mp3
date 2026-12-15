@@ -53,7 +53,7 @@ final class PlaybackServices {
         toggle: { [weak authority] in authority?.togglePlayPause() },
         next: { [weak authority] in authority?.nextChapter() },
         previous: { [weak authority] in authority?.previousChapter(restartsCurrentChapter: false) },
-        seek: { [weak authority] in authority?.seek(to: $0) },
+        seek: { [weak authority] in authority?.seekFromSystemTimeline($0) },
         skip: { [weak authority] in authority?.skip(by: $0) },
         setRate: { [weak authority] in authority?.setRate($0) },
         interruption: { [weak self] type, options in

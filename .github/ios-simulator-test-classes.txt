@@ -159,6 +159,7 @@ NativeResponsiveScreenTests
 NativeSettingsProjectionTests
 NativeTransportFeedbackTests
 NoteLabelHighlightTests
+NowPlayingLeafTests
 NowPlayingSpeedChangeTests
 PDFLandscapeLayoutTests
 PDFNowPlayingTimelineTests

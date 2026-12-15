@@ -15,6 +15,8 @@ final class NowPlayingPublication {
     /// because the singleton does not round-trip reads in a headless host.
     var write: ([String: Any]?) -> Void = { MPNowPlayingInfoCenter.default().nowPlayingInfo = $0 }
 
+    let leaves = NowPlayingLeafResolver()
+
     init(location: ReaderLocation = .standard) {
         self.location = location
     }
@@ -55,7 +57,8 @@ final class NowPlayingPublication {
         // The chapter is the primary Now Playing label; the book remains
         // secondary metadata so Control Center and the lock screen identify
         // the exact text currently being read.
-        info[MPMediaItemPropertyTitle] = chapterTitle
+        let leaf = narratedLeaf(state)
+        info[MPMediaItemPropertyTitle] = leaf?.title ?? chapterTitle
         info[MPMediaItemPropertyAlbumTitle] = bookTitle
         // The system player should identify the audiobook author when
         // available. Falling back to the book title keeps older backend
@@ -69,8 +72,11 @@ final class NowPlayingPublication {
         // the speed as rate would leave the remaining time at the old duration.
         // A speed change republishes through `setRate` (player menus, the remote
         // change-rate command and the macOS settings binding all end there).
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = state.playbackPositionSeconds
-        info[MPMediaItemPropertyPlaybackDuration] = state.nowPlayingDurationSeconds
+        // With contents inside the chapter, the timeline is the narrated entry's own.
+        let elapsed = leaf.map { timeline($0.elapsedSeconds, state) } ?? state.playbackPositionSeconds
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
+        info[MPMediaItemPropertyPlaybackDuration] = leaf.map { max(timeline($0.durationSeconds, state), elapsed) }
+            ?? state.nowPlayingDurationSeconds
         info[MPNowPlayingInfoPropertyPlaybackRate] = state.content.isPlaying ? 1.0 : 0.0
         info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = Float(1.0)
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
@@ -79,6 +85,24 @@ final class NowPlayingPublication {
             info[MPMediaItemPropertyArtwork] = artwork
         }
         return info
+    }
+
+    /// The chapter audio position for a time picked on the system scrubber, which spans the
+    /// narrated entry at playback speed.
+    func audioSeconds(forTimeline seconds: TimeInterval, _ state: PlaybackTransportState.Sample) -> TimeInterval {
+        (narratedLeaf(state)?.startSeconds ?? 0) + seconds * Double(state.content.rate.rawValue)
+    }
+
+    private func timeline(_ audioSeconds: TimeInterval, _ state: PlaybackTransportState.Sample) -> TimeInterval {
+        PlaybackChapterQueue.rateAdjustedDuration(seconds: audioSeconds, rate: state.content.rate)
+    }
+
+    private func narratedLeaf(_ state: PlaybackTransportState.Sample) -> NowPlayingLeaf? {
+        guard let bookID = state.content.job?.jobId, let chapter = state.content.chapter else { return nil }
+        return leaves.leaf(bookID: bookID, chapterIndex: chapter.index,
+                           audioStartOffset: chapter.textOffset ?? 0,
+                           positionSeconds: state.clock.positionSeconds,
+                           durationSeconds: max(state.effectiveDurationSeconds, state.clock.positionSeconds))
     }
 
     private func syncWidgetNowPlaying(_ state: PlaybackTransportState.Sample) {
