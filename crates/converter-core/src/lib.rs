@@ -41,6 +41,7 @@ pub mod device_language_models;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod embedded;
 pub mod epub;
+pub mod epub_download_check;
 pub mod ingestion;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod jobs;

@@ -135,7 +135,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $env:EPUB2MP3_CONVERTER_FFI = $env:EPUB_DART_FABER_LIBRARY
           Set-Location flutter_app
-          mise exec -- flutter test --concurrency=2 test/desktop_library_backup_test.dart test/desktop_backup_settings_test.dart --reporter expanded
+          mise exec -- flutter test --concurrency=2 test/desktop_library_backup_test.dart test/desktop_backup_settings_test.dart test/public_book_download_test.dart test/public_domain_flow_test.dart --reporter expanded
           if ($LASTEXITCODE -ne 0) { throw 'Windows library backup regression failed' }
       - name: Verify Windows audio publication and cancellation
         run: |

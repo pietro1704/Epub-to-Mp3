@@ -265,6 +265,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   }
 
   @override
+  String? epubDownloadRejection(String path) =>
+      throw UnimplementedError('Only the real library checks downloaded EPUBs');
+
+  @override
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library resolves the book speed');
 
