@@ -68,3 +68,30 @@ class ConvertedChapterAudio {
     );
   }
 }
+
+/// The one reading of converter-ffi's conversion result, shared by every transport: an inline
+/// manifest answers its own JSON (it must hold chapters when [requireChapters]), a flat `{audioPath, manifestPath?}`
+/// answers the manifest path or else the audio path, anything else is the raw text.
+String decodeConversionResult(String raw, {bool requireChapters = false}) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map<String, dynamic>) return raw;
+  final manifest = decoded['manifest'];
+  if (manifest is Map) {
+    final chapters = manifest['chapters'];
+    if (requireChapters && (chapters is! List || chapters.isEmpty)) {
+      throw EmbeddedConversionFailure(
+        'EMPTY_MANIFEST',
+        'Rust converter returned no chapters',
+      );
+    }
+    return jsonEncode(Map<String, dynamic>.from(manifest));
+  }
+  final audioPath = decoded['audioPath'];
+  if (audioPath is String) {
+    final manifestPath = decoded['manifestPath'];
+    return manifestPath is String && manifestPath.isNotEmpty
+        ? manifestPath
+        : audioPath;
+  }
+  return raw;
+}

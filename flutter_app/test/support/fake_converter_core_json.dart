@@ -265,6 +265,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   }
 
   @override
+  String? epubDownloadRejection(String path) =>
+      throw UnimplementedError('Only the real library checks downloaded EPUBs');
+
+  @override
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library resolves the book speed');
 
@@ -509,6 +513,12 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       ],
     };
   }
+
+  /// Mirrors `converter_core::playback_clock::clock_seconds`, tested in Rust and by the shared
+  /// `playbackClock` contract with the real library.
+  @override
+  double playbackClockSeconds(double audioSeconds, double speed) =>
+      audioSeconds / (speed.isFinite && speed > 0 ? speed : 1);
 
   /// Mirrors `converter_core::narration_pairing::follow_target`, tested in Rust and by the
   /// shared `followPairing` contract with the real library.

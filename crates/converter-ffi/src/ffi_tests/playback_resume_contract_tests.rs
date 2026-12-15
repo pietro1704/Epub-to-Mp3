@@ -57,7 +57,10 @@ fn playback_auto_start_json_decides_and_names_its_default() {
         converter_string_free(error);
         assert!(converter_playback_auto_start_json_v1(ptr::null()).is_null());
         let options = converter_playback_auto_start_options_json_v1();
-        assert_eq!(CStr::from_ptr(options).to_str().unwrap(), r#"{"defaultEnabled":true}"#);
+        assert_eq!(
+            CStr::from_ptr(options).to_str().unwrap(),
+            r#"{"defaultEnabled":true}"#
+        );
         converter_string_free(options);
     }
 }
@@ -68,24 +71,51 @@ fn playing_book_json_tells_whether_a_book_is_the_playing_one() {
     let other = CString::new(r#"{"playingBookId":"a","bookId":"b"}"#).unwrap();
     unsafe {
         let raw = converter_playing_book_json_v1(same.as_ptr());
-        assert_eq!(CStr::from_ptr(raw).to_str().unwrap(), r#"{"isPlaying":true}"#);
+        assert_eq!(
+            CStr::from_ptr(raw).to_str().unwrap(),
+            r#"{"isPlaying":true}"#
+        );
         converter_string_free(raw);
         let raw = converter_playing_book_json_v1(other.as_ptr());
-        assert_eq!(CStr::from_ptr(raw).to_str().unwrap(), r#"{"isPlaying":false}"#);
+        assert_eq!(
+            CStr::from_ptr(raw).to_str().unwrap(),
+            r#"{"isPlaying":false}"#
+        );
         converter_string_free(raw);
         assert!(converter_playing_book_json_v1(ptr::null()).is_null());
     }
 }
 
 #[test]
+fn play_tap_json_decides_from_the_facts() {
+    let request = CString::new(r#"{"isPlaying":false,"hasSnapshot":true,"readerChapterIndex":0,"hasPausedPlaybackToResume":false,"isSegmentMode":false,"hasPlayer":false,"currentChapterIndex":0,"playableChapterIndexes":[5]}"#).unwrap();
+    unsafe {
+        let raw = converter_play_tap_json_v1(request.as_ptr());
+        assert_eq!(
+            CStr::from_ptr(raw).to_str().unwrap(),
+            r#"{"decision":"offerStartChoice"}"#
+        );
+        converter_string_free(raw);
+        assert!(converter_play_tap_json_v1(ptr::null()).is_null());
+    }
+}
+
+#[test]
 fn keep_screen_on_defaults_off_and_holds_only_in_an_open_foreground_reader() {
     let on = CString::new(r#"{"enabled":true,"readerOpen":true,"foreground":true}"#).unwrap();
-    let background = CString::new(r#"{"enabled":true,"readerOpen":true,"foreground":false}"#).unwrap();
+    let background =
+        CString::new(r#"{"enabled":true,"readerOpen":true,"foreground":false}"#).unwrap();
     unsafe {
         let options = converter_keep_screen_on_options_json_v1();
-        assert_eq!(CStr::from_ptr(options).to_str().unwrap(), r#"{"defaultEnabled":false}"#);
+        assert_eq!(
+            CStr::from_ptr(options).to_str().unwrap(),
+            r#"{"defaultEnabled":false}"#
+        );
         converter_string_free(options);
-        for (request, expected) in [(&on, r#"{"hold":true}"#), (&background, r#"{"hold":false}"#)] {
+        for (request, expected) in [
+            (&on, r#"{"hold":true}"#),
+            (&background, r#"{"hold":false}"#),
+        ] {
             let answer = converter_keep_screen_on_json_v1(request.as_ptr());
             assert_eq!(CStr::from_ptr(answer).to_str().unwrap(), expected);
             converter_string_free(answer);
@@ -93,7 +123,6 @@ fn keep_screen_on_defaults_off_and_holds_only_in_an_open_foreground_reader() {
         assert!(converter_keep_screen_on_json_v1(ptr::null()).is_null());
     }
 }
-
 
 #[test]
 fn now_playing_leaf_json_names_the_nested_entry_and_its_own_times() {

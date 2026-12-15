@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xml/xml.dart';
+
+import '../conversion/converter_core_json.dart';
 
 enum PublicBookFormat { epub, pdf }
 
@@ -226,90 +226,14 @@ class PublicBookDownload {
   static Future<void> _validateEpub(String path) =>
       Isolate.run(() => _validateEpubSync(path));
 
+  /// The acceptance policy is converter-core's; an unreadable library never accepts a download.
   static void _validateEpubSync(String path) {
-    final input = InputFileStream(path);
+    final String? reason;
     try {
-      final directory = ZipDirectory();
-      ZipFileHeader? mimetype;
-      ZipFileHeader? container;
-      for (final entry in directory.headers(input, verify: true)) {
-        switch (entry.filename) {
-          case 'mimetype':
-            if (mimetype != null) {
-              throw const FormatException(
-                'EPUB has duplicate mimetype entries',
-              );
-            }
-            mimetype = entry;
-          case 'META-INF/container.xml':
-            if (container != null) {
-              throw const FormatException('EPUB has duplicate containers');
-            }
-            container = entry;
-        }
-      }
-      if (mimetype == null ||
-          mimetype.localHeaderOffset != 0 ||
-          mimetype.compressionMethod != 0 ||
-          mimetype.uncompressedSize != 20 ||
-          mimetype.compressedSize != 20 ||
-          utf8.decode(_readEpubEntry(mimetype)) != 'application/epub+zip' ||
-          container == null ||
-          container.uncompressedSize <= 0 ||
-          container.uncompressedSize > 64 * 1024 ||
-          container.compressedSize > 128 * 1024) {
-        throw const FormatException('Public book is not an EPUB');
-      }
-      final rootFiles = _readEpubRootFiles(container);
-      if (!directory
-          .headers(input, verify: true, files: false)
-          .any(
-            (entry) =>
-                entry.uncompressedSize > 0 &&
-                rootFiles.contains(entry.filename),
-          )) {
-        throw const FormatException('EPUB package is missing');
-      }
-    } on XmlException {
-      throw const FormatException('Public book has an invalid EPUB container');
-    } on ArchiveException {
-      throw const FormatException('Public book has an invalid EPUB archive');
-    } finally {
-      input.closeSync();
+      reason = ConverterCoreJson.shared.epubDownloadRejection(path);
+    } on Object {
+      throw const FormatException('Public book could not be checked');
     }
-  }
-
-  static Set<String> _readEpubRootFiles(ZipFileHeader container) {
-    const namespace = 'urn:oasis:names:tc:opendocument:xmlns:container';
-    final root = XmlDocument.parse(utf8.decode(_readEpubEntry(container)))
-        .rootElement;
-    if (root.localName != 'container' || root.namespaceUri != namespace) {
-      throw const FormatException('EPUB container has an invalid root element');
-    }
-    return {
-      for (final list in root.findElements(
-        'rootfiles',
-        namespaceUri: namespace,
-      ))
-        for (final entry in list.findElements(
-          'rootfile',
-          namespaceUri: namespace,
-        ))
-          if (entry.getAttribute('media-type') ==
-              'application/oebps-package+xml')
-            if (entry.getAttribute('full-path') case final String path) path,
-    };
-  }
-
-  static List<int> _readEpubEntry(ZipFileHeader entry) {
-    final file = entry.file!;
-    file
-      ..verify = true
-      ..throwOnError = true;
-    return ArchiveFile.file(
-      entry.filename,
-      entry.uncompressedSize,
-      file,
-    ).content;
+    if (reason != null) throw FormatException(reason);
   }
 }

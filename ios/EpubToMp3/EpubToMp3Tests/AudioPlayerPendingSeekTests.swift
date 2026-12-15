@@ -148,6 +148,16 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
                                  from: LatencyObservationStore.shared.exportData())
     }
 
+    /// Waits for an observable condition instead of a fixed delay, which a loaded runner can outlast.
+    @MainActor
+    func waitUntil(_ what: String, timeout: TimeInterval = 10, _ condition: () throws -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while try !condition() {
+            if Date() > deadline { XCTFail("Timed out waiting for \(what)."); return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     @MainActor
     func waitForNavigation(_ player: AudioPlayer) async throws {
         for _ in 0..<100 {
@@ -185,7 +195,13 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
             if confirmImmediately { player.resume() }
             let previous = Set(try self.exportedJourneys().map(\.id))
             player.seek(to: 35)
-            if !confirmImmediately { try await Task.sleep(nanoseconds: 100_000_000) }
+            if !confirmImmediately {
+                try await self.waitUntil("the pending seek and its journey") {
+                    let journeys = try self.exportedJourneys()
+                    return player.pendingNavigation != nil
+                        && journeys.contains { !previous.contains($0.id) && $0.kind == .seek }
+                }
+            }
             let pending = try XCTUnwrap(player.pendingNavigation)
             XCTAssertEqual(pending.chapterIndex, 1)
             XCTAssertEqual(player.positionSeconds, 35, accuracy: 0.1)
@@ -220,7 +236,10 @@ final class AudioPlayerPendingSeekTests: XCTestCase {
         let originalIDs = Set(try exportedJourneys().map(\.id))
         if player.services.segments.activeIdentity != nil { player.nextChapter() }
         else { player.seek(to: player.durationSeconds) }
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await waitUntil("the pending seek journey") {
+            let journeys = try self.exportedJourneys()
+            return journeys.contains { !originalIDs.contains($0.id) && $0.kind == .seek } && player.isLoading
+        }
         let seeks = try exportedJourneys().filter { !originalIDs.contains($0.id) && $0.kind == .seek }
         XCTAssertEqual(seeks.count, 1)
         let journey = try XCTUnwrap(seeks.first)

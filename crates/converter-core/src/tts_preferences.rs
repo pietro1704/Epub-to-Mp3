@@ -81,6 +81,33 @@ impl SilenceTrim {
     }
 }
 
+/// The answer of [`TtsPreferences::override_decision`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverrideDecision {
+    pub keep_secondary: bool,
+    pub carry_policy_version: bool,
+    pub allow_online_fallback: bool,
+}
+
+/// `{saved, override, useSecondary?}` in, the [`OverrideDecision`] JSON out.
+pub fn override_decision_json(request_json: &str) -> Result<String, serde_json::Error> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Request {
+        saved: TtsPreferences,
+        r#override: TtsSelection,
+        #[serde(default)]
+        use_secondary: bool,
+    }
+    let request: Request = serde_json::from_str(request_json)?;
+    serde_json::to_string(
+        &request
+            .saved
+            .override_decision(&request.r#override, request.use_secondary),
+    )
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TtsPreferences {
@@ -168,6 +195,28 @@ impl TtsPreferences {
                 None
             },
             allow_online_fallback: self.allow_online_fallback,
+        }
+    }
+    /// What a per-job voice override keeps of these saved preferences (shared by every client):
+    /// the saved secondary only when requested and not repeating the override, the policy version
+    /// only with that secondary, and the saved online consent only where an online voice is
+    /// actually used (that secondary, or an Edge override itself).
+    pub fn override_decision(
+        &self,
+        override_selection: &TtsSelection,
+        use_secondary: bool,
+    ) -> OverrideDecision {
+        let keep_secondary = use_secondary
+            && self.secondary.as_ref().is_some_and(|secondary| {
+                !(secondary.engine == override_selection.engine
+                    && secondary.model_id == override_selection.model_id
+                    && secondary.voice == override_selection.voice)
+            });
+        OverrideDecision {
+            keep_secondary,
+            carry_policy_version: keep_secondary && self.policy_version.is_some(),
+            allow_online_fallback: (keep_secondary || override_selection.engine == "edge")
+                && self.allow_online_fallback,
         }
     }
     /// Serialized policy plus caller-supplied content identities; hash at the I/O seam.

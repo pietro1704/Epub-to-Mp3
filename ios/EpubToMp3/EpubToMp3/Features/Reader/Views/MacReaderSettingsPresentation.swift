@@ -20,7 +20,7 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
     private let content: () -> NSView?
     /// Set while the popover is open and something in it changed.
     private var editing: AnyCancellable?
-    private var hasChanges = false
+    private var appearanceAtOpen: ReaderAppearanceSnapshot?
 
     init(settings: AppSettings, popover: NSPopover, bookPreferences: BookReadingPreferencesStore = .shared,
          content: @escaping () -> NSView? = { nil }) {
@@ -199,8 +199,8 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
     func showSettings(_ sender: NSButton) {
         settings.useBookScopeByDefault(store: bookPreferences)
         settings.isEditingAppearance = true
-        hasChanges = false
-        editing = settings.objectWillChange.sink { [weak self] in self?.hasChanges = true }
+        appearanceAtOpen = ReaderAppearanceSnapshot(settings: settings)
+        editing = settings.objectWillChange.sink { _ in }
         configureSettingsPopover()
         settingsPopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
     }
@@ -217,7 +217,7 @@ final class MacReaderSettingsPresentation: NSObject, NSPopoverDelegate {
     private func commitAppearance() {
         guard editing != nil else { return }
         editing = nil
-        guard hasChanges, let page = content() else {
+        guard appearanceAtOpen != ReaderAppearanceSnapshot(settings: settings), let page = content() else {
             settings.isEditingAppearance = false
             settings.objectWillChange.send()
             return

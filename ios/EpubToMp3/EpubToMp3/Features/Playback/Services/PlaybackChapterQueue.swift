@@ -113,9 +113,10 @@ enum PlaybackChapterQueue {
         return clockSeconds(audioSeconds: seconds, speed: Double(rate.rawValue))
     }
 
-    /// Mirrors `converter_core::playback_clock::clock_seconds`: an unusable speed counts as normal speed.
+    /// `converter_core::playback_clock::clock_seconds` through the FFI: an unusable speed counts as
+    /// normal speed. Without the library the audio seconds stand for themselves.
     nonisolated static func clockSeconds(audioSeconds: TimeInterval, speed: Double) -> TimeInterval {
-        audioSeconds / (speed.isFinite && speed > 0 ? speed : 1)
+        ConverterFFIAdapter.shared.playbackClockSeconds?(audioSeconds, speed) ?? audioSeconds
     }
 
     enum ChapterNavigationDirection {

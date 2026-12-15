@@ -47,6 +47,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var keepScreenOn: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var playTap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playingBook: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionOpeningTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -54,10 +55,12 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var playbackSpeedWrite: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var followTargetPage: (@convention(c) (Bool, Int32, Int32, Bool) -> Int32)?
+    var playbackClockSeconds: (@convention(c) (Double, Double) -> Double)?
     var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterRange: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var conversionChapterProgress: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterDownloads: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var readerBook: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readerScrollPlan: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var auditionVoice: ConverterVoiceAudition?
     var prepareAudio: (@convention(c) (UnsafePointer<CChar>?) -> Bool)?
@@ -157,6 +160,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         chapterDownloads = symbol("converter_chapter_downloads_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        readerBook = symbol("converter_reader_book_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
+            -> UnsafeMutablePointer<CChar>?).self)
         readerScrollPlan = symbol("converter_reader_scroll_plan_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
         conversionQueue = symbol("converter_conversion_queue_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
@@ -181,6 +186,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         keepScreenOn = symbol("converter_keep_screen_on_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        playTap = symbol("converter_play_tap_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         playingBook = symbol("converter_playing_book_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",
@@ -193,6 +200,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
                                     as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         chapterDurationEstimates = symbol("converter_chapter_duration_estimates_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)
             -> UnsafeMutablePointer<CChar>?).self)
+        playbackClockSeconds = symbol("converter_playback_clock_seconds_v1",
+            as: (@convention(c) (Double, Double) -> Double).self)
         followTargetPage = symbol("converter_follow_target_page_v1",
             as: (@convention(c) (Bool, Int32, Int32, Bool) -> Int32).self)
         sentenceTiming = symbol("converter_sentence_timing_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)

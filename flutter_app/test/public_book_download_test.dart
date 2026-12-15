@@ -3,8 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter_app/features/conversion/converter_core_json.dart';
 import 'package:flutter_app/features/library/public_book_download.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+// The EPUB acceptance policy is converter-core's: those tests need the built library
+// (EPUB2MP3_CONVERTER_FFI) and run in the Rust/Flutter library jobs.
+final _noLibrary = ConverterCoreJson.available
+    ? null
+    : 'needs the converter library (EPUB2MP3_CONVERTER_FFI)';
 
 void main() {
   final gutenberg = Uri.https(
@@ -34,6 +41,7 @@ void main() {
 
   test(
     'follows an HTTPS redirect within Gutenberg and stages an EPUB',
+    skip: _noLibrary,
     () async {
       final book = _epub();
       final client = _Client([
@@ -223,6 +231,7 @@ void main() {
 
   test(
     'rejects HTML and invalid EPUB structure, removing partial files',
+    skip: _noLibrary,
     () async {
       final cases = [
         (PublicBookFormat.pdf, ascii.encode('<html>Sign in</html>')),

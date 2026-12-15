@@ -397,22 +397,14 @@ final class MacReaderTextPresentation {
         } else {
             atEnd = visibleBounds.origin.y >= maximumY - 1
         }
-        if forward && atEnd, selectedChapter + 1 < (fulltext?.chapters.count ?? 0) {
+        if case let .chapter(next) = PageTurn.target(forward: forward, atChapterStart: atStart, atChapterEnd: atEnd,
+                                                    chapter: selectedChapter,
+                                                    chapterCount: fulltext?.chapters.count ?? 0) {
             persistReadingProgress()
             let outgoing = pageSlideSnapshot()
-            selectedChapter += 1
-            showChapter(selectedChapter)
-            slidePage(from: outgoing, forward: true)
-            selectCurrentTOCRow()
-            persistReadingProgress()
-            return
-        }
-        if !forward && atStart, selectedChapter > 0 {
-            persistReadingProgress()
-            let outgoing = pageSlideSnapshot()
-            selectedChapter -= 1
-            showChapter(selectedChapter, scrollToEnd: true)
-            slidePage(from: outgoing, forward: false)
+            selectedChapter = next
+            showChapter(selectedChapter, scrollToEnd: !forward)
+            slidePage(from: outgoing, forward: forward)
             selectCurrentTOCRow()
             persistReadingProgress()
             return

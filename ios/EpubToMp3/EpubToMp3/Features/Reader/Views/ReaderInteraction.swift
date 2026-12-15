@@ -337,22 +337,23 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         let outgoingPage = settings.pageTurnStyle == .none || UIAccessibility.isReduceMotionEnabled
             || ProcessInfo.processInfo.arguments.contains("-uiTestReduceMotion")
             ? nil : pageNavigation.snapshotReaderPage(afterScreenUpdates: false)
-        if forward, current >= estimatedTotal, document.selectedChapter + 1 < fulltext.chapters.count {
-            readingPosition.persistReadingProgress(); document.selectedChapter += 1; textPresentation.showChapter(document.selectedChapter)
-            composition.view.layoutIfNeeded()
-            pageNavigation.setPageOffset(.zero, forward: true, outgoingPage: outgoingPage)
-            textPresentation.updatePageIndicator(); readingPosition.persistReadingProgress(); return
-        }
-        if !forward, current <= 1, document.selectedChapter > 0 {
-            readingPosition.persistReadingProgress(); document.selectedChapter -= 1; textPresentation.showChapter(document.selectedChapter)
+        if case let .chapter(chapter) = PageTurn.target(forward: forward, atChapterStart: current <= 1,
+                                                       atChapterEnd: current >= estimatedTotal,
+                                                       chapter: document.selectedChapter,
+                                                       chapterCount: fulltext.chapters.count) {
+            readingPosition.persistReadingProgress(); document.selectedChapter = chapter; textPresentation.showChapter(document.selectedChapter)
             // Chapter rendering resets viewport facts and defers pagination.
             // Resolve the destination chapter before reading its final page.
             composition.view.layoutIfNeeded()
-            let previousTotal = measuredPageCount
-            if ProcessInfo.processInfo.arguments.contains("-uiTestFixture") {
-                textPresentation.uiTestPageNumber = previousTotal
+            var offset = CGPoint.zero
+            if !forward {
+                let previousTotal = measuredPageCount
+                if ProcessInfo.processInfo.arguments.contains("-uiTestFixture") {
+                    textPresentation.uiTestPageNumber = previousTotal
+                }
+                offset.y = pageOffset(for: previousTotal)
             }
-            pageNavigation.setPageOffset(CGPoint(x: 0, y: pageOffset(for: previousTotal)), forward: false, outgoingPage: outgoingPage)
+            pageNavigation.setPageOffset(offset, forward: forward, outgoingPage: outgoingPage)
             textPresentation.updatePageIndicator(); readingPosition.persistReadingProgress(); return
         }
         if (forward && current >= estimatedTotal) || (!forward && current <= 1) {

@@ -19,6 +19,7 @@ include!("ffi_tests/installed_piper_session_tests.rs");
 include!("ffi_tests/panic_boundary_contract_tests.rs");
 include!("ffi_tests/library_metadata_contract_tests.rs");
 include!("ffi_tests/chapter_names_contract_tests.rs");
+include!("ffi_tests/reader_book_contract_tests.rs");
 include!("ffi_tests/reader_scroll_contract_tests.rs");
 include!("ffi_tests/library_order_contract_tests.rs");
 include!("ffi_tests/reading_position_contract_tests.rs");

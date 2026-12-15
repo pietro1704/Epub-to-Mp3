@@ -57,6 +57,9 @@ extension ConverterFFIAdapter {
     /// Where each PDF page sits in the narration, as the JSON of `converter_pdf_reading_map_json_v1`.
     func pdfReadingMapJSON(request: Data) throws -> Data { try callJSON(pdfReadingMap, request: request) }
 
+    /// The reader projection of the EPUB at `path`, as the JSON of `converter_reader_book_json_v1`.
+    func readerBookJSON(path: String) throws -> Data { try callJSON(readerBook, request: Data(path.utf8)) }
+
     /// Continuous-scroll window/position model, as the JSON of `converter_reader_scroll_plan_json_v1`.
     func readerScrollPlanJSON(request: Data) throws -> Data { try callJSON(readerScrollPlan, request: request) }
 
@@ -107,6 +110,9 @@ extension ConverterFFIAdapter {
 
     /// Whether the screen must be held awake, as the JSON of `converter_keep_screen_on_json_v1`.
     func keepScreenOnJSON(request: Data) throws -> Data { try callJSON(keepScreenOn, request: request) }
+
+    /// What a Play tap does, as the JSON of `converter_play_tap_json_v1`.
+    func playTapJSON(request: Data) throws -> Data { try callJSON(playTap, request: request) }
 
     /// Whether a book is the one playing, as the JSON of `converter_playing_book_json_v1`.
     func playingBookJSON(request: Data) throws -> Data { try callJSON(playingBook, request: request) }

@@ -19,6 +19,13 @@ final class PlaybackClockTests: XCTestCase {
         )
     }
 
+    func testTheClockDividesBySpeedAndTreatsAnUnusableSpeedAsNormal() {
+        XCTAssertEqual(PlaybackChapterQueue.clockSeconds(audioSeconds: 90, speed: 1.5), 60, accuracy: 0.0001)
+        for unusable in [0, -1, Double.nan, Double.infinity] {
+            XCTAssertEqual(PlaybackChapterQueue.clockSeconds(audioSeconds: 90, speed: unusable), 90, "\(unusable)")
+        }
+    }
+
     @MainActor
     func testPartialUpdatePreservesOtherFields() {
         let clock = PlaybackClock()

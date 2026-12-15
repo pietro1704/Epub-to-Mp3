@@ -28,6 +28,13 @@ pub unsafe extern "C" fn converter_sentence_timing_json_v1(
     )
 }
 
+/// Real seconds needed to hear `audio_seconds` at `speed`
+/// (`converter_core::playback_clock::clock_seconds`); an unusable speed counts as normal speed.
+#[no_mangle]
+pub extern "C" fn converter_playback_clock_seconds_v1(audio_seconds: f64, speed: f64) -> f64 {
+    converter_core::playback_clock::clock_seconds(audio_seconds, speed)
+}
+
 /// The page the reader turns to while following the narration, or -1 to stay
 /// (`converter_core::narration_pairing::follow_target`). A negative `narrated` means nothing is
 /// narrated here; a negative `shown` is invalid and stays.

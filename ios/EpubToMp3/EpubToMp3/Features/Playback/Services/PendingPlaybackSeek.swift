@@ -422,7 +422,12 @@ final class PendingPlaybackSeek {
         // A completed suffix starts at local media time zero. If the original
         // producer wins the race before replacement, its complete file can
         // satisfy the original seconds without a text restart.
-        let position = pending.startsAtGeneratedOrigin ? 0 : pending.position
+        var position = pending.startsAtGeneratedOrigin ? 0 : pending.position
+        // The complete file is the end of the chapter: a seek that was waiting for audio beyond it lands on its end
+        // instead of carrying the unreachable position into the rebuilt queue (the player clamps, the state did not).
+        if let duration = snapshot.playableChapters[target].durationSeconds, duration.isFinite, duration > 0 {
+            position = min(position, duration)
+        }
         let navigationTarget: PlaybackNavigationTarget?
         if case .approximateTime = pending.navigationTarget { navigationTarget = .chapterTime(position) }
         else { navigationTarget = pending.navigationTarget }

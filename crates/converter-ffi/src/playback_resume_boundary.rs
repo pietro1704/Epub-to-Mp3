@@ -102,6 +102,26 @@ pub unsafe extern "C" fn converter_playing_book_json_v1(
     )
 }
 
+/// Takes the facts of a Play tap (see `converter_core::play_tap::PlayTapRequest`) and returns
+/// `{decision}`: `pause`, `resume`, `startFromReaderPage` or `offerStartChoice` (SHARED-B14), or a
+/// null pointer with a stored error. Free the result with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_play_tap_json_v1(request_json: *const c_char) -> *mut c_char {
+    ffi_guard("converter_play_tap_json_v1", std::ptr::null_mut(), || {
+        clear_last_error();
+        let result = unsafe { c_string(request_json, "request_json") }.and_then(|request| {
+            converter_core::play_tap::decide_json(&request).map_err(|error| error.to_string())
+        });
+        match result.and_then(|json| CString::new(json).map_err(|error| error.to_string())) {
+            Ok(json) => json.into_raw(),
+            Err(error) => fail(error),
+        }
+    })
+}
+
 /// `{defaultEnabled}`: the "Keep screen on" reader setting before the user chose (off). Free the
 /// result with `converter_string_free`.
 #[no_mangle]
