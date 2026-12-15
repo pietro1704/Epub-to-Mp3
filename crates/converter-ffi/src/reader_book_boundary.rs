@@ -28,7 +28,7 @@ pub unsafe extern "C" fn converter_reader_book_json_v1(path: *const c_char) -> *
                     Ok(value) => value.into_raw(),
                     Err(error) => fail(format!("result contains NUL: {error}")),
                 },
-                Err(error) => fail(error),
+                Err(error) => fail(error.to_string()),
             }
         },
     )
