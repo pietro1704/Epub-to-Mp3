@@ -26,6 +26,8 @@ typedef _FollowTargetNative = ffi.Int32 Function(
   ffi.Bool,
 );
 typedef _FollowTargetDart = int Function(bool, int, int, bool);
+typedef _PlaybackClockNative = ffi.Double Function(ffi.Double, ffi.Double);
+typedef _PlaybackClockDart = double Function(double, double);
 typedef _FreeNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeDart = void Function(ffi.Pointer<Utf8>);
 typedef _LogOpenNative = ffi.Int32 Function(
@@ -451,6 +453,11 @@ class ConverterCoreJson {
               'converter_follow_target_page_v1',
             )
           : null,
+      _playbackClock = library.providesSymbol('converter_playback_clock_seconds_v1')
+          ? library.lookupFunction<_PlaybackClockNative, _PlaybackClockDart>(
+              'converter_playback_clock_seconds_v1',
+            )
+          : null,
       _free = library.lookupFunction<_FreeNative, _FreeDart>(
         'converter_string_free',
       );
@@ -491,6 +498,7 @@ class ConverterCoreJson {
   final _NoArgumentJsonNative? _autoStartOptions;
   final _JsonNative? _sentenceTiming;
   final _FollowTargetDart? _followTarget;
+  final _PlaybackClockDart? _playbackClock;
   final _FreeDart _free;
 
   static ConverterCoreJson? _shared;
@@ -867,6 +875,11 @@ class ConverterCoreJson {
         ? null
         : _callJson(call, request, 'sentence timing request');
   }
+
+  /// converter-core's `playback_clock::clock_seconds`: real seconds to hear [audioSeconds] at
+  /// [speed]; without the library the audio seconds stand for themselves.
+  double playbackClockSeconds(double audioSeconds, double speed) =>
+      _playbackClock?.call(audioSeconds, speed) ?? audioSeconds;
 
   /// converter-core's `narration_pairing::follow_target`: the page to turn to so the reader
   /// shows the narrated page, or null to stay (also with an older library).
