@@ -587,3 +587,17 @@ test("sentence marks stay with their segment through storage and restore", async
   await restored.ensureRestored()
   assert.deepEqual(restored.get(jobId).chunks.get(0).chunks[0].marks, marks)
 })
+
+test("a chapter is not reported completed when its audio could not be stored", async () => {
+  const store = new MemoryJobStore()
+  const save = store.save.bind(store)
+  store.save = async job => {
+    if (job.audio.length && job.snapshot.state === "running") throw new Error("Local audio storage is full")
+    await save(job)
+  }
+  const { client } = fixture({ store })
+  const { jobId } = await client.submit({ document: book(1), preferences: strict() })
+  const result = await poll(client, jobId)
+  assert.equal(result.state, "failed")
+  assert.notEqual(result.chapterProgress?.[0]?.status, "completed")
+})
