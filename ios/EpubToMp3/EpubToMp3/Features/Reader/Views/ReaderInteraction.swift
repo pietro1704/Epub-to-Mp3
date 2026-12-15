@@ -130,8 +130,25 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     func turnPageRight() { turnPage(forward: true) }
 
     func handleHorizontalSwipe(_ gesture: UIPanGestureRecognizer) {
-        guard canNavigateReader, gesture.state == .ended else { return }
         let translation = gesture.translation(in: scrollView)
+        if gesture.state == .changed {
+            if textPresentation.isPaginatedMode, canNavigateReader {
+                _ = pageNavigation.drag(translation: translation, target: neighbourPageOffset)
+            }
+            return
+        }
+        if gesture.state == .ended || gesture.state == .cancelled {
+            // The release position counts too: a fast finger lifts past its last change.
+            _ = pageNavigation.drag(translation: translation) { _ in nil }
+            if let turned = pageNavigation.release(cancelled: gesture.state == .cancelled) {
+                if turned {
+                    onUserNavigation?()
+                    textPresentation.updatePageIndicator(); readingPosition.persistReadingProgress()
+                }
+                return
+            }
+        }
+        guard canNavigateReader, gesture.state == .ended else { return }
         gestureLog.notice("""
             sideways swipe ended dx=\(Int(translation.x)) dy=\(Int(translation.y)) \
             paginated=\(self.textPresentation.isPaginatedMode) chapter=\(self.document.selectedChapter)
@@ -297,6 +314,15 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         composition.view.layoutIfNeeded()
         composition.scrollToChapterStart()
         readingPosition.persistReadingProgress()
+    }
+
+    /// The offset of the page beside this one in the same chapter. At a chapter edge there is none, and
+    /// the release turns the page instead.
+    private func neighbourPageOffset(forward: Bool) -> CGPoint? {
+        composition.view.layoutIfNeeded()
+        let next = composition.textViewport.pageNumber(at: scrollView.contentOffset.y) + (forward ? 1 : -1)
+        guard next >= 1, next <= measuredPageCount else { return nil }
+        return CGPoint(x: 0, y: pageOffset(for: next))
     }
 
     func navigatePage(forward: Bool) {
