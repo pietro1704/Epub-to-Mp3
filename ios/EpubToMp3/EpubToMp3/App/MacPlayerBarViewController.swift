@@ -125,7 +125,7 @@ final class MacPlayerBarViewController: NSViewController {
         // and a required 44pt cover would make AppKit log "Unable to simultaneously satisfy constraints".
         for constraint in [coverView.widthAnchor.constraint(equalToConstant: 44),
                            coverView.heightAnchor.constraint(equalToConstant: 44)] {
-            constraint.priority = Self.coverSizePriority
+            // TEMP-RED: fix reverted for the red CI run
             constraint.isActive = true
         }
         if !isCollapsed {
