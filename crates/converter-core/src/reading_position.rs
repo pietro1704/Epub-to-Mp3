@@ -130,7 +130,11 @@ pub fn opening_target(request: &OpeningRequest) -> Option<RestoreTarget> {
     let mut chapter = request.current_chapter_index;
     if chapter == 0 {
         let substantive = |chars: &i64| *chars >= SUBSTANTIVE_CHAPTER_CHARS;
-        chapter = request.chapter_chars.iter().position(substantive).unwrap_or(0) as i64;
+        chapter = request
+            .chapter_chars
+            .iter()
+            .position(substantive)
+            .unwrap_or(0) as i64;
     }
     restore_target(&RestoreRequest {
         saved_chapter_index: chapter,
