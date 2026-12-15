@@ -140,6 +140,7 @@ final class MacReaderViewController: NSViewController {
     }
 
     override func viewDidAppear() {
+        KeepScreenOn.shared.readerAppeared(self)
         observeOpenStage("reader_view_did_appear_started")
         super.viewDidAppear()
         view.window?.makeFirstResponder(view)
@@ -161,6 +162,7 @@ final class MacReaderViewController: NSViewController {
     }
 
     override func viewWillDisappear() {
+        KeepScreenOn.shared.readerDisappeared(self)
         super.viewWillDisappear()
         narrationFollowing.stop()
         persistReadingProgress()

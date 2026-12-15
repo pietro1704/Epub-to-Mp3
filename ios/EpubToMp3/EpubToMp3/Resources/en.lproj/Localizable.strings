@@ -458,6 +458,7 @@
 "settings.resumeRewindShort" = "Rewind after a short pause";
 "settings.resumeRewindLong" = "Rewind after a long pause";
 "settings.resumeRewindOff" = "Off";
+"settings.keepScreenOn" = "Keep screen on";
 "settings.resumePlaybackOnOpen" = "Resume playback when the app opens";
 "settings.resumePlaybackOnOpenDescription" = "A book stopped part-way resumes from its saved place when you launch the app again. This may interrupt audio from another app.";
 "settings.playbackResume" = "Pause and Resume";
