@@ -8,6 +8,27 @@ import AppKit
 
 /// Exercise production palettes rather than a separate table of sample colors.
 final class ReaderThemeContrastTests: XCTestCase {
+    func testFixedThemesUseOnePaletteOnEveryPlatform() {
+        let expected: [(ReaderTheme, [Double], [Double])] = [
+            (.sepia, [0.96, 0.91, 0.80], [0.22, 0.16, 0.10]),
+            (.parchment, [0.90, 0.85, 0.72], [0.18, 0.14, 0.08]),
+            (.paper, [0.98, 0.98, 0.95], [0.12, 0.12, 0.12]),
+            (.black, [0, 0, 0], [1, 1, 1]),
+        ]
+        for (theme, background, foreground) in expected {
+            #if canImport(UIKit)
+            let colors = theme.previewColors
+            #else
+            let colors = theme.macOSColors
+            #endif
+            for (actual, wanted) in [(channels(colors.background, dark: false), background),
+                                     (channels(colors.foreground, dark: false), foreground)] {
+                XCTAssertEqual(actual.count, 3)
+                for (a, w) in zip(actual, wanted) { XCTAssertEqual(a, w, accuracy: 0.01, "\(theme)") }
+            }
+        }
+    }
+
     private func channels(_ color: PlatformColor, dark: Bool) -> [Double] {
         #if canImport(UIKit)
         let color = color.resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light))
