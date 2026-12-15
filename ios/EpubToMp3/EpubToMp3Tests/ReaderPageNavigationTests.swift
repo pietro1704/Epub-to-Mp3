@@ -28,28 +28,20 @@ final class ReaderPageNavigationTests: XCTestCase {
         navigation.settle()
     }
 
-    /// IOS-READER-FROZEN-TOP-REGION: a pan UIKit never ends must not leave the page picture over the text.
-    func testCurlPictureLeavesWhenUIKitNeverEndsThePan() async throws {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
-        let host = UIView(frame: window.bounds)
-        window.addSubview(host)
-        window.isHidden = false
-        defer { window.isHidden = true }
+    /// IOS-READER-FROZEN-TOP-REGION: a turn UIKit never completes must not leave the page picture over the text.
+    func testCurlPictureLeavesEvenWhenUIKitDropsTheCompletion() async throws {
+        // A host outside any view controller: UIKit never gets to animate the curl.
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let curl = ReaderPageCurl(host: host)
-        curl.currentPage = { (UIView(), CGRect(x: 0, y: 0, width: 320, height: 300)) }
-        curl.neighbor = { _ in .init(page: UIView(), commit: {}) }
+        var completions = 0
 
-        XCTAssertTrue(curl.gestureRecognizerShouldBegin(LeftwardPan()))
-        XCTAssertTrue(curl.isTurning)
+        curl.turn(from: UIView(), to: UIView(), frame: host.bounds, forward: true) { completions += 1 }
         let deadline = Date().addingTimeInterval(5)
         while curl.isTurning, Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
 
         XCTAssertFalse(curl.isTurning, "the picture froze the page and blocked every later turn")
         XCTAssertNil(curl.pageController.view.superview)
-    }
-
-    private final class LeftwardPan: UIPanGestureRecognizer {
-        override func velocity(in view: UIView?) -> CGPoint { CGPoint(x: -500, y: 0) }
+        XCTAssertEqual(completions, 1)
     }
 
     /// PAGE-TURN-NATIVE-CURL: Flip is the system page curl, in both directions.

@@ -1,0 +1,4 @@
+# Page turns on the fixture book; touches only our app.
+@ui-test
+testFingerSwipeTurnsThePageWithTheCurl
+testAnimatedForwardAndBackwardTurnsRestoreThePage
