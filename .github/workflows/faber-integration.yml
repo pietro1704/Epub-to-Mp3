@@ -355,7 +355,8 @@ jobs:
           && '[{"os":"macos-15-intel","arch":"x86_64"}]' || inputs.macos_only == true && '[{"os":"macos-15","arch":"arm64"}]'
           || '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ inputs.macos_only == true && 30 || 60 }}
+    # Intel runners take about twice as long as arm64; give them the full hour.
+    timeout-minutes: ${{ inputs.macos_only == true && matrix.arch != 'x86_64' && 30 || 60 }}
     env:
       # The Intel prebuilt path needs neither Rust nor mise Ruby; it enables only a small
       # pinned tool so the filter stays non-empty.
