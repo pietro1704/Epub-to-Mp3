@@ -289,7 +289,7 @@ targets:
         basedOnDependencyAnalysis: false
         showEnvVars: false
         script: |
-          bash "$SRCROOT/../../scripts/check_converter_ffi_macos.sh"
+          bash "$SRCROOT/../../scripts/check_converter_ffi_macos.sh" || exit 1
           if [ "$PLATFORM_NAME" = "macosx" ]; then
             artifact="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libconverter_ffi.dylib"
             if [ ! -f "$artifact" ]; then
