@@ -141,6 +141,24 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     return {'chapterIndex': chapter, 'exact': chapter == saved};
   }
 
+  /// Mirrors `converter_core::reading_position::opening_target` (1000-character rule), tested in Rust.
+  @override
+  Map<String, dynamic>? readingPositionOpeningTarget(
+    Map<String, dynamic> request,
+  ) {
+    final chars = (request['chapterChars'] as List).cast<int>();
+    if (chars.isEmpty) return null;
+    var chapter =
+        (request['savedChapterIndex'] as int?) ??
+        (request['currentChapterIndex'] as int? ?? 0);
+    if (request['savedChapterIndex'] == null && chapter == 0) {
+      final first = chars.indexWhere((c) => c >= 1000);
+      chapter = first < 0 ? 0 : first;
+    }
+    final clamped = chapter.clamp(0, chars.length - 1);
+    return {'chapterIndex': clamped, 'exact': clamped == chapter};
+  }
+
   /// Mirrors `converter_core::playback_resume::restore_target`, whose rules are tested in Rust.
   @override
   Map<String, dynamic>? playbackResumeRestoreTarget(

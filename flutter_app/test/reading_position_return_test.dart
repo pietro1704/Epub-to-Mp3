@@ -15,6 +15,11 @@ import 'support/fake_converter_core_json.dart';
 // READING-POSITION-LOST-ON-RETURN (Pietro 2026-12-07): coming back to a book sometimes opened its
 // first chapter. The reader opened the chapter of the listening resume (the audio queue index)
 // whenever there was one, and ignored where the reading had stopped.
+/// Characters per chapter where only [first] and later chapters are long enough to open on.
+List<int> _chars(int count, {int first = 0}) => [
+  for (var i = 0; i < count; i++) i < first ? 100 : 1500,
+];
+
 EbookFulltext _book([int chapters = 4]) => EbookFulltext.fromJson({
   'jobId': 'position-job',
   'bookTitle': 'Livro',
@@ -75,8 +80,7 @@ void main() {
         readerOpeningChapter(
           savedChapter: 2,
           initialChapterIndex: 1,
-          firstReadable: 0,
-          chapterCount: 4,
+          chapterChars: _chars(4, first: 0),
         ),
         2,
       );
@@ -87,8 +91,7 @@ void main() {
         readerOpeningChapter(
           savedChapter: null,
           initialChapterIndex: 3,
-          firstReadable: 1,
-          chapterCount: 4,
+          chapterChars: _chars(4, first: 1),
         ),
         3,
       );
@@ -96,8 +99,19 @@ void main() {
         readerOpeningChapter(
           savedChapter: null,
           initialChapterIndex: 0,
-          firstReadable: 1,
-          chapterCount: 4,
+          chapterChars: _chars(4, first: 1),
+        ),
+        1,
+      );
+    });
+
+    test('a short preface does not take the opening of a never-read book', () {
+      // Chapter 0 has 100 characters, chapter 1 has 1500: the shared 1000-character rule.
+      expect(
+        readerOpeningChapter(
+          savedChapter: null,
+          initialChapterIndex: 0,
+          chapterChars: [100, 1500, 1500],
         ),
         1,
       );
@@ -108,8 +122,7 @@ void main() {
         readerOpeningChapter(
           savedChapter: 0,
           initialChapterIndex: 3,
-          firstReadable: 1,
-          chapterCount: 4,
+          chapterChars: _chars(4, first: 1),
         ),
         0,
       );
@@ -121,8 +134,7 @@ void main() {
         readerOpeningChapter(
           savedChapter: 30,
           initialChapterIndex: 0,
-          firstReadable: 0,
-          chapterCount: 20,
+          chapterChars: _chars(20, first: 0),
         ),
         19,
       );
@@ -135,8 +147,7 @@ void main() {
           readerOpeningChapter(
             savedChapter: 30,
             initialChapterIndex: 0,
-            firstReadable: 0,
-            chapterCount: 20,
+            chapterChars: _chars(20, first: 0),
           ),
           19,
         );
@@ -144,8 +155,7 @@ void main() {
           readerOpeningChapter(
             savedChapter: 30,
             initialChapterIndex: 1,
-            firstReadable: 0,
-            chapterCount: 20,
+            chapterChars: _chars(20, first: 0),
           ),
           19,
         );

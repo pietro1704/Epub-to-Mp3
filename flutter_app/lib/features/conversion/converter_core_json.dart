@@ -333,6 +333,14 @@ class ConverterCoreJson {
               'converter_reading_position_restore_target_json_v1',
             )
           : null,
+      _readingOpeningTarget =
+          library.providesSymbol(
+            'converter_reading_position_opening_target_json_v1',
+          )
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_reading_position_opening_target_json_v1',
+            )
+          : null,
       _playbackRestoreTarget =
           library.providesSymbol(
             'converter_playback_resume_restore_target_json_v1',
@@ -430,6 +438,7 @@ class ConverterCoreJson {
   final _NoArgumentJsonNative? _resumeRewindOptions;
   final _JsonNative? _readingSaveDecision;
   final _JsonNative? _readingRestoreTarget;
+  final _JsonNative? _readingOpeningTarget;
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
   final _JsonNative? _nowPlayingLeaf;
@@ -639,6 +648,18 @@ class ConverterCoreJson {
     return call == null
         ? null
         : _callJson(call, request, 'reading position restore request');
+  }
+
+  /// converter-core's `reading_position::opening_target`: the chapter a book opens at. Request
+  /// `{savedChapterIndex?, currentChapterIndex?, chapterChars:[int]}`, response
+  /// `{chapterIndex, exact}`; null for a book without chapters or with an older library.
+  Map<String, dynamic>? readingPositionOpeningTarget(
+    Map<String, dynamic> request,
+  ) {
+    final call = _readingOpeningTarget;
+    return call == null
+        ? null
+        : _callJson(call, request, 'reading position opening request');
   }
 
   /// converter-core's `playback_resume::restore_target`: where a rebuilt playback queue opens.
