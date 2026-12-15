@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app/features/conversion/embedded_converter.dart';
+import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -133,12 +134,14 @@ void main() {
             return result.future;
           });
       var completed = false;
+      GrowingChapterAudioSource? live;
       final conversion = converter
           .streamChapter(
             inputPath: '/book.epub',
             outputPath: root.path,
             chapterIndex: 4,
             onFirstAudio: (source) async {
+              live = source;
               final response = await source.request();
               expect(await response.stream.first, [1, 2, 3]);
               expect(source.isComplete, false);
@@ -186,7 +189,11 @@ void main() {
           },
         }),
       );
-      expect((await conversion).chapterIndex, 4);
+      final converted = await conversion;
+      expect(converted.chapterIndex, 4);
+      // Same finalization as desktop: the live source learns the finished file.
+      expect(live!.completedPath, converted.path);
+      expect(converted.path, isNotEmpty);
       events.add({
         'requestId': root.path,
         'chapterIndex': 4,
