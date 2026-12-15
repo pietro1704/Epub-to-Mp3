@@ -228,6 +228,8 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         player.pause()
         play.performClick(nil)
         XCTAssertNil(window.attachedSheet, "Unchanged reader page must resume without another choice.")
+        // Resuming starts the player asynchronously; wait for it instead of reading it at once.
+        try await pollUntil(timeout: 10) { player.isPlaying }
         XCTAssertTrue(player.isPlaying)
     }
 
