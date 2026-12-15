@@ -40,68 +40,49 @@ final class ChapterNavigationDecision {
         )
     }
 
-    private func readerMovedFromPlaybackAnchor(chapterIndex: Int, pageRatio: Double?) -> Bool {
-        guard let anchor = readerPlaybackAnchor else { return false }
-        if anchor.bookID != location.readingBookID
-            || anchor.chapterIndex != chapterIndex { return true }
-        guard let pageRatio, let previous = anchor.pageRatio else { return pageRatio != anchor.pageRatio }
-        return abs(pageRatio - previous) > 0.001
-    }
-
     func playTapDecision(
         readerChapterIndex: Int,
         readerPageRatio: Double? = nil, snapshot: JobSnapshot?, isPlaying: Bool,
         hasPausedPlaybackToResume: Bool, isSegmentMode: Bool, hasPlayer: Bool, currentChapterIndex: Int,
         narrationOnVisiblePage: Bool? = nil
     ) -> PlayTapDecision {
-        if isPlaying { return .pause }
-        guard let snapshot else { return .resume }
-        if let bookID = readerPlaybackAnchor?.bookID,
-           !PlayingBook.isPlaying(playingBookID: bookID, bookID: location.readingBookID) {
-            return .resume
+        // The rule is converter-core's (`converter_play_tap_json_v1`); Swift only reports the facts.
+        struct Anchor: Encodable { let bookId: String?; let chapterIndex: Int; let pageRatio: Double? }
+        struct Request: Encodable {
+            let isPlaying: Bool
+            let hasSnapshot: Bool
+            let anchor: Anchor?
+            let readingBookId: String?
+            let readerChapterIndex: Int
+            let readerPageRatio: Double?
+            let hasPausedPlaybackToResume: Bool
+            let isSegmentMode: Bool
+            let hasPlayer: Bool
+            let currentChapterIndex: Int
+            let narrationOnVisiblePage: Bool?
+            let playableChapterIndexes: [Int]
         }
-        // With audio to continue and a reader on screen, only the page decides: the choice is
-        // for audio that is somewhere else than the highlight the listener can see.
-        if hasPausedPlaybackToResume || (isSegmentMode && hasPlayer), let narrationOnVisiblePage {
-            return narrationOnVisiblePage ? .resume : .offerStartChoice
+        struct Response: Decodable { let decision: String }
+        let request = Request(
+            isPlaying: isPlaying, hasSnapshot: snapshot != nil,
+            anchor: readerPlaybackAnchor.map { Anchor(bookId: $0.bookID, chapterIndex: $0.chapterIndex, pageRatio: $0.pageRatio) },
+            readingBookId: location.readingBookID, readerChapterIndex: readerChapterIndex,
+            readerPageRatio: readerPageRatio, hasPausedPlaybackToResume: hasPausedPlaybackToResume,
+            isSegmentMode: isSegmentMode, hasPlayer: hasPlayer, currentChapterIndex: currentChapterIndex,
+            narrationOnVisiblePage: narrationOnVisiblePage,
+            playableChapterIndexes: (snapshot?.playableChapters ?? []).map(\.index))
+        do {
+            let answer = try ConverterFFIAdapter.shared.playTapJSON(request: JSONEncoder().encode(request))
+            switch try JSONDecoder().decode(Response.self, from: answer).decision {
+            case "pause": return .pause
+            case "startFromReaderPage": return .startFromReaderPage
+            case "offerStartChoice": return .offerStartChoice
+            default: return .resume
+            }
+        } catch {
+            NSLog("Play tap decision unavailable: %@", error.localizedDescription)
+            return isPlaying ? .pause : .resume
         }
-        if readerMovedFromPlaybackAnchor(chapterIndex: readerChapterIndex, pageRatio: readerPageRatio) {
-            return .offerStartChoice
-        }
-        if hasPausedPlaybackToResume { return .resume }
-        // Embedded-runtime path: chapters are fed through `enqueueSegment`
-        // and the snapshot carries no `downloadUrl`s, so
-        // `playableChapters` is permanently empty even though a live
-        // AVQueuePlayer is loaded with audio. Without this short-circuit
-        // every play tap returned `.offerStartChoice`; picking any
-        // option then called `play(snapshot:)` which teardown the live
-        // queue and refused to rebuild it (no URLs to build from) —
-        // visible to the user as "asks to download but never plays".
-        // When we're in segment mode with a live player, the divergence
-        // dialog has nothing to resolve: just resume the existing queue.
-        if isSegmentMode, hasPlayer { return .resume }
-        // `readerChapterIndex` is the EPUB-zero-based chapter index
-        // (the same space `fulltext.chapters[i].index - 1` lives in).
-        // `currentChapterIndex` is an index into `playableChapters` —
-        // the filtered subset. Compare in the *playable* space so
-        // unplayable chapters between user and player (footnotes,
-        // image-only sections) don't spuriously fire the dialog.
-        //
-        // When the reader sits BEFORE any playable chapter (e.g. the
-        // book starts with a non-narratable preface and `playable[0]`
-        // is EPUB index 5 while reader is at EPUB 0), there's no
-        // matching playable for the reader — translation returns nil.
-        // Treat that as divergent so the user gets the dialog instead
-        // of a silent no-op.
-        let reader = playableIndex(forEpubZeroBased: readerChapterIndex, in: snapshot)
-        guard let reader else { return .offerStartChoice }
-        // A concrete reader anchor is an explicit listener choice. It wins
-        // even when the chapter matches the audio cursor, so tapping Play on
-        // a later page never silently resumes an earlier passage.
-        if reader == currentChapterIndex {
-            return readerPageRatio == nil ? .resume : .startFromReaderPage
-        }
-        return .offerStartChoice
     }
 
     /// Convert an EPUB zero-based chapter index (what the reader views

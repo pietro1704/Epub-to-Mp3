@@ -71,6 +71,7 @@ pub mod platform_tts;
 pub mod playback_auto_start;
 pub mod playback_clock;
 pub mod playback_resume;
+pub mod play_tap;
 pub mod playing_book;
 pub mod pronunciation;
 pub mod punctuation_narration;

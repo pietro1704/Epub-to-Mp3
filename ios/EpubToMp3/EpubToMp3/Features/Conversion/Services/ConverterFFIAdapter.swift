@@ -47,6 +47,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var keepScreenOn: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var playTap: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playingBook: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionOpeningTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -180,6 +181,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         resumeRewindOptions = symbol("converter_playback_resume_rewind_options_json_v1",
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         keepScreenOn = symbol("converter_keep_screen_on_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        playTap = symbol("converter_play_tap_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         playingBook = symbol("converter_playing_book_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
