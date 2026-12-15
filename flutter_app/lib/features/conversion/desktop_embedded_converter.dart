@@ -309,11 +309,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
       chapterEnd ?? -1,
       optionsJson,
     );
-    final decoded = jsonDecode(raw);
-    if (decoded is Map<String, dynamic> && decoded['manifest'] is Map) {
-      return jsonEncode(decoded['manifest']);
-    }
-    return raw;
+    return decodeConversionResult(raw);
   }
 
   @override
