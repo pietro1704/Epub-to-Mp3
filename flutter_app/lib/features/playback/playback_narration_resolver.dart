@@ -227,6 +227,15 @@ Future<PlaybackNarration> resolvePlaybackNarration({
       ),
     );
     final selection = resolution.selection;
+    debugPrint(
+      narrationVoiceLogLine(
+        language: language,
+        status: resolution.status,
+        source: resolution.source,
+        engine: selection?.engine,
+        voice: selection?.voice ?? selection?.modelId,
+      ),
+    );
     // Passages in the book's other languages are read with the plan's voice for each.
     final withVoices = configured.withLanguageVoices(languageVoices);
     PlaybackNarration unchanged() => languageVoices.isEmpty
@@ -396,4 +405,23 @@ class BookLanguageNotices {
     }
     return fresh;
   }
+}
+
+/// One Info-style line saying which voice narrates a book and whether the system voice stood in. Rust's plan or
+/// language resolution decides; the client only records it, the same fields the Apple clients log.
+String narrationVoiceLogLine({
+  required String language,
+  required LanguageModelStatus status,
+  required String? source,
+  required String? engine,
+  required String? voice,
+}) {
+  final statusName = switch (status) {
+    LanguageModelStatus.selected => 'selected',
+    LanguageModelStatus.systemFallback => 'system_fallback',
+    LanguageModelStatus.missingModel => 'missing_model',
+    LanguageModelStatus.unknown => 'unknown',
+  };
+  return '[voice] language=$language status=$statusName source=${source ?? '-'} '
+      'engine=${engine ?? '-'} voice=${voice ?? '-'}';
 }
