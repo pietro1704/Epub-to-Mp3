@@ -304,4 +304,18 @@ final class ReaderPaginatedTextLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(next - page, 120 - 24 + 0.5, "\(offsets)")
         }
     }
+
+    func testAPageTurnLeavesTheChapterOnlyFromItsEdgeAndTowardsAnExistingOne() {
+        func target(_ forward: Bool, start: Bool, end: Bool, chapter: Int) -> PageTurn {
+            PageTurn.target(forward: forward, atChapterStart: start, atChapterEnd: end, chapter: chapter, chapterCount: 3)
+        }
+        XCTAssertEqual(target(true, start: false, end: true, chapter: 0), .chapter(1))
+        XCTAssertEqual(target(false, start: true, end: false, chapter: 1), .chapter(0))
+        XCTAssertEqual(target(true, start: false, end: true, chapter: 2), .withinChapter)
+        XCTAssertEqual(target(false, start: true, end: false, chapter: 0), .withinChapter)
+        XCTAssertEqual(target(true, start: true, end: false, chapter: 1), .withinChapter)
+        XCTAssertFalse(PageCurlSwipe.turns(at: 0.9, cancelled: true), "A cancelled swipe never turns")
+        XCTAssertTrue(PageCurlSwipe.turns(at: 0.31, cancelled: false))
+    }
+
 }

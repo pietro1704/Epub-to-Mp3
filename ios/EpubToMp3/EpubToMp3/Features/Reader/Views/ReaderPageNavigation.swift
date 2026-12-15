@@ -73,7 +73,7 @@ final class ReaderPageNavigation {
     func release(cancelled: Bool) -> Bool? {
         guard let held else { return nil }
         self.held = nil
-        let turns = !cancelled && PageCurlSwipe.turns(at: held.curl.progress)
+        let turns = PageCurlSwipe.turns(at: held.curl.progress, cancelled: cancelled)
         if turns { scrollView.setContentOffset(held.target, animated: false) }
         held.curl.finish(toward: turns ? 1 : 0, duration: 0.25)
         settle()

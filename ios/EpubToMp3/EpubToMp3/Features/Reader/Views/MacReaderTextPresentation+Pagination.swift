@@ -82,7 +82,7 @@ extension MacReaderTextPresentation {
         pageSwipe = swipe
         if phase.contains(.ended) || phase.contains(.cancelled) {
             pageSwipe = nil
-            endSwipe(swipe, turns: phase.contains(.ended) && PageCurlSwipe.turns(at: progress))
+            endSwipe(swipe, turns: PageCurlSwipe.turns(at: progress, cancelled: !phase.contains(.ended)))
         }
         return true
     }
