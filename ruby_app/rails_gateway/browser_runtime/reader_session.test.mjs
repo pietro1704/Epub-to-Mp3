@@ -414,3 +414,45 @@ test("a manual page turn in the narrated chapter pauses following until an expli
   session.followAgain()
   assert.equal(session.canResumeFollowing(), false)
 })
+
+
+const clampRules = {
+  restoreTarget: ({ savedChapterIndex, chapterCount }) => chapterCount <= 0 ? null
+    : { chapterIndex: Math.min(Math.max(savedChapterIndex, 0), chapterCount - 1), exact: savedChapterIndex < chapterCount },
+  decideSave: ({ restoreResolved, candidate, chapterCount }) => ({ write: restoreResolved && candidate.chapterIndex >= 0 && candidate.chapterIndex < chapterCount }),
+}
+const memoryPosition = (saved = {}) => ({ rules: clampRules, load: (id) => saved[id] ?? null, save: (id, value) => { saved[id] = value }, saved })
+
+test("closing and reopening a book returns to the saved chapter and page", async () => {
+  const position = memoryPosition()
+  const first = make({ position })
+  await first.open(book())
+  await first.selectChapter("2.1")
+  first.setPage(1)
+  assert.deepEqual(position.saved.book, { chapterIndex: 1, offset: 5 })
+  first.close()
+  const again = make({ position })
+  await again.open(book())
+  assert.equal(again.state.chapterIndex, "2.1")
+  assert.equal(again.state.pageIndex, 1)
+})
+
+test("a saved chapter past a shortened book opens the last chapter, and a stale open never writes", async () => {
+  const position = memoryPosition({ book: { chapterIndex: 9, offset: 0 } })
+  const session = make({ position })
+  await session.open(book())
+  assert.equal(session.state.chapterIndex, "2.1")
+  assert.equal(position.saved.book.chapterIndex, 9)
+})
+
+test("opening another book while the first is still loading never saves into either", async () => {
+  const position = memoryPosition()
+  const slow = deferred()
+  const queue = [slow.promise, Promise.resolve(document)]
+  const session = make({ position, inspect: () => queue.shift() })
+  const a = session.open(book("a")), b = session.open(book("b"))
+  await b
+  slow.resolve(document)
+  await a
+  assert.equal(position.saved.a, undefined)
+})

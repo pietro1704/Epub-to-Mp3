@@ -31,7 +31,26 @@ export function highlightsFor(bookId) {
   if (!highlightStores.has(bookId)) highlightStores.set(bookId, new Highlights(pageStorage, bookId))
   return highlightStores.get(bookId)
 }
+/** Where each book was last read, in localStorage; converter-core's rules (WASM) decide restore and save. */
+let positionRules = null
+loadConverterRuntime().then((wasm) => {
+  if (typeof wasm.reading_position_restore_target_json_v1 !== "function") return
+  positionRules = {
+    restoreTarget: (request) => JSON.parse(wasm.reading_position_restore_target_json_v1(JSON.stringify(request))),
+    decideSave: (request) => JSON.parse(wasm.reading_position_decide_save_json_v1(JSON.stringify(request))),
+  }
+}).catch(() => undefined)
+const readerPosition = {
+  get rules() { return positionRules },
+  load(bookId) {
+    try { return JSON.parse(pageStorage?.getItem(`readerPosition:${bookId}`) ?? "null") } catch { return null }
+  },
+  save(bookId, value) {
+    try { pageStorage?.setItem(`readerPosition:${bookId}`, JSON.stringify(value)) } catch { /* Position stays in memory only. */ }
+  },
+}
 export const readerSession = new ReaderSession({
+  position: readerPosition,
   highlights: highlightsFor,
   inspect: inspectReaderBook, inspectPdf: inspectPdfBook, render: renderReaderChapter, renderAudio: renderReaderAudio,
   preferences: loadReaderPreferences(pageStorage),
