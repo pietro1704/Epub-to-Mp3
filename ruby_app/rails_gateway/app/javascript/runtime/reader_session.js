@@ -8,7 +8,10 @@ import { ReaderSessionPdf } from "runtime/reader_session_pdf"
  * Module singleton ownership keeps this state alive across Turbo navigation.
  */
 export class ReaderSession {
-  constructor({ inspect, inspectPdf, render, renderAudio, preferences, savePreferences, latency, ocr, highlights }) {
+  constructor({ inspect, inspectPdf, render, renderAudio, preferences, savePreferences, latency, ocr, highlights, position }) {
+    /** Optional `{rules, load(bookId), save(bookId, {chapterIndex, offset})}`: where reading stopped, decided by converter-core's reading_position rules. */
+    this.position = position
+    this.restored = false
     this.highlightStore = highlights
     this.ocr = ocr
     /** Page number to recognised text for the scanned pages of the open PDF. */
@@ -70,6 +73,7 @@ export class ReaderSession {
       pdfMatch: null, pdfReveal: null, pdfSearch: null, pdfPage: 1, pdfPageCount: 0, skippedPages: 0,
       matchIndex: -1, followPaused: false, anchorTarget: null, linkUnavailable: false, linkPreview: null,
     })
+    this.restored = false
     this.notify()
     if (/\.pdf$/i.test(book.file.name)) {
       // A PDF is drawn page by page by the PDF view; its chapters only serve listening.
@@ -88,11 +92,32 @@ export class ReaderSession {
         chapters: document.chapters,
         chapterIndex: document.chapters[0]?.index ?? null,
       })
-      await this.refresh()
+      const restoreOffset = this.restorePosition(book.id, document.chapters)
+      await this.refresh(restoreOffset === null ? {} : { startOffset: restoreOffset })
+      this.restored = true
     } catch (error) {
       if (revision !== this.revision) return
       this.fail(error)
     }
+  }
+
+  /** Applies the saved place through the shared rule; returns the offset to land on, or null. */
+  restorePosition(bookId, chapters) {
+    const saved = this.position?.load(bookId)
+    if (!saved || !this.position.rules) return null
+    const target = this.position.rules.restoreTarget({ savedChapterIndex: saved.chapterIndex, chapterCount: chapters.length })
+    if (!target) return null
+    this.state.chapterIndex = chapters[target.chapterIndex].index
+    return target.exact ? saved.offset : 0
+  }
+
+  /** Writes the place on screen when the shared rule admits it. */
+  savePosition() {
+    const { bookId, chapterIndex, chapters, result, pageIndex, pdf } = this.state
+    if (!this.position?.rules || !bookId || pdf || chapterIndex === null) return
+    const candidate = chapters.findIndex((chapter) => chapter.index === chapterIndex)
+    const decision = this.position.rules.decideSave({ restoreResolved: this.restored, candidate: { chapterIndex: candidate }, chapterCount: chapters.length })
+    if (decision?.write) this.position.save(bookId, { chapterIndex: candidate, offset: result?.pages[pageIndex]?.start ?? 0 })
   }
 
   startJourney() {
@@ -153,6 +178,7 @@ export class ReaderSession {
     this.state.followPaused = true
     this.pauseAudioChapter = this.playback?.chapterIndex ?? null
     this.notify()
+    this.savePosition()
   }
 
   async search(query) {
@@ -277,7 +303,7 @@ export class ReaderSession {
     return { ...base, audioMatch: audioMatch ?? null, pages: base.pages.map((page, index) => painted.get(index) ?? page) }
   }
 
-  async refresh({ search = false, audio = false, fragment = "" } = {}) {
+  async refresh({ search = false, audio = false, fragment = "", startOffset = null } = {}) {
     if (this.state.pdf) return this.refreshPdf({ audio })
     const chapter = this.document?.chapters.find((chapter) => chapter.index === this.state.chapterIndex)
     if (!chapter) {
@@ -288,7 +314,7 @@ export class ReaderSession {
       return
     }
     const revision = ++this.revision
-    const oldStart = this.state.result?.pages[this.state.pageIndex]?.start ?? 0
+    const oldStart = startOffset ?? this.state.result?.pages[this.state.pageIndex]?.start ?? 0
     this.state.phase = "loading"
     this.state.error = ""
     this.notify()
@@ -321,6 +347,7 @@ export class ReaderSession {
       }
       if (this.state.phase === "empty") this.cancelJourney()
       this.notify()
+      if (this.restored) this.savePosition()
       // The subscriber applies the page and control state synchronously.
       if (revision === this.revision && this.journey) {
         this.latency.record(this.journey, "readable_content")
