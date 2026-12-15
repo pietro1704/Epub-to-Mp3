@@ -66,6 +66,51 @@ final class MacReaderListeningRestartTests: XCTestCase {
         XCTAssertNotEqual(offset, Int((Double(count) * 0.9).rounded(.down)))
     }
 
+    /// SHARED-A6: every iOS reader Play brings back a dismissed mini player and lists the book's chapters
+    /// while the audio is prepared; the Mac session did neither.
+    func testReaderPlayRestoresADismissedMiniPlayerAndListsTheChapters() async throws {
+        let suite = "mac-listening-entry-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library", importDirectory: root)
+        let source = try EpubFixture.createWithChapters(["First chapter.", "Second chapter."])
+        let book = try library.importBook(from: source)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: ReaderLocation(defaults: defaults))
+        LocalFulltextCache.save(EbookFulltext(jobId: book.id, bookTitle: "Book", bookAuthor: nil, chapters: [
+            NativeReaderTestHarness.chapter("First chapter.", index: 1, name: "One"),
+            NativeReaderTestHarness.chapter("Second chapter.", index: 2, name: "Two"),
+        ]), bookId: book.id)
+        let submitted = expectation(description: "Listening job submitted")
+        var session: MacReaderPlaybackSession!
+        session = MacReaderPlaybackSession(settings: AppSettings(defaults: defaults), library: library,
+            player: player, playerPresentation: PlayerPresentation(defaults: defaults),
+            conversionExecutor: { _, _, _, _, _, _, _, _, _ in
+                submitted.fulfill()
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+                throw CancellationError()
+            })
+        defer {
+            session.cancel()
+            session = nil
+            player.stop()
+            MiniPlayerDismissal().allowPlayback(bookID: book.id)
+            LocalFulltextCache.evict(bookId: book.id)
+            defaults.removePersistentDomain(forName: suite)
+            for url in [root, source] { try? FileManager.default.removeItem(at: url) }
+        }
+        player.location.setReadingBook(book.id)
+        player.location.setReaderAnchor(chapter: 0, pageRatio: 0)
+        MiniPlayerDismissal().dismiss(bookID: book.id)
+        XCTAssertTrue(MiniPlayerDismissal().isDismissed(bookID: book.id))
+
+        session.start(owner: self)
+        await fulfillment(of: [submitted], timeout: 5)
+
+        XCTAssertFalse(MiniPlayerDismissal().isDismissed(bookID: book.id))
+        XCTAssertEqual(player.snapshot?.chapterProgress?.compactMap(\.name), ["One", "Two"])
+    }
+
     func testStartCapturesChapterBeforeAsyncBookAccess() async throws {
         let suite = "MacReaderCapturedStart.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
