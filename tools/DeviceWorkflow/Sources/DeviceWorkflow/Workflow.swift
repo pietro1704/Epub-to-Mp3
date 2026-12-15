@@ -316,7 +316,8 @@ public final class Workflow {
                     timeout: TimeInterval(options.timeout + 120) + unlockWaitSeconds, check: false) }
                 if lendsLease { try retakeHeavyLease(takeHeavyLease) }
                 test = try launched.get()
-                neverRan = test.code != 0 && Evidence.neverReachedForeground(test.output)
+                neverRan = test.code != 0 && (Evidence.neverReachedForeground(test.output)
+                    || Evidence.waitedForUnlockWithoutRunning(test.output))
             } catch {
                 // Nobody unlocked the phone before the timeout ended the waiting xcodebuild.
                 let log = (try? String(contentsOf: directory.appendingPathComponent("testWall.log"), encoding: .utf8)) ?? ""
