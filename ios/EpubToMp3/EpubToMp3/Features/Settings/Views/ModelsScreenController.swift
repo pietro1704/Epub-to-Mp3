@@ -319,7 +319,6 @@ final class ModelsScreenController: UITableViewController {
     }
 
     private func preview(_ row: ModelsByLanguageViewState.Row, in language: String) {
-        if model.previewNeedsConsent(row) { return explainOnlineConsent() }
         Task { [weak self] in
             guard let self else { return }
             do {

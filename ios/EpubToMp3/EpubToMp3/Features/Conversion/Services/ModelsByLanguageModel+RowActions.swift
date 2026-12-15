@@ -8,14 +8,17 @@ extension ModelsByLanguageModel {
         var isDestructive: Bool { self == .cancelDownload || self == .remove || self == .revokeTerms }
     }
 
-    func actions(for row: ModelsByLanguageViewState.Row, in language: String) -> [RowAction] {
+    /// `onlineSamples` is the Mac's deliberate sample of online (Edge) voices, shown even before the
+    /// consent; the iPhone does not offer it and a ready online row has no menu there.
+    func actions(for row: ModelsByLanguageViewState.Row, in language: String,
+                 onlineSamples: Bool = false) -> [RowAction] {
         var result: [RowAction] = []
         if progress[row.id] != nil { result.append(.cancelDownload) }
-        // An online voice offers its sample even before the consent: playing it explains why it cannot.
-        if row.availability == .ready || (row.selection.isEdge && row.availability == .needsConsent) {
+        let offersMenu = onlineSamples || !row.selection.isEdge
+        if offersMenu, row.availability == .ready || (row.selection.isEdge && row.availability == .needsConsent) {
             result.append(.preview)
         }
-        if row.availability == .ready {
+        if offersMenu, row.availability == .ready {
             if row.isChosen { result.append(.useAutomatic) }
             if row.selection.engine == TtsSelection.piperEngine { result.append(.remove) }
         }

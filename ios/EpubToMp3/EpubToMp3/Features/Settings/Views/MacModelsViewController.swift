@@ -353,7 +353,7 @@ final class MacModelsViewController: NSViewController, NSTableViewDataSource, NS
     private struct MenuAction { let title: String; let destructive: Bool; let run: () -> Void }
 
     private func actions(for row: ModelsByLanguageViewState.Row, in language: String) -> [MenuAction] {
-        model.actions(for: row, in: language).map { action in
+        model.actions(for: row, in: language, onlineSamples: true).map { action in
             MenuAction(title: model.title(of: action, in: language), destructive: action.isDestructive) { [weak self] in
                 self?.run(action, row: row, in: language)
             }
