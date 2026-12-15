@@ -26,12 +26,9 @@ final class ReaderNarrationPairingPresentation {
     private let document: ReaderBookDocument
     private let player: AudioPlayer
     private let composition: ReaderViewComposition
-    private var observations: Set<AnyCancellable> = []
     private var isObserving = false
     private let follower: ReaderNarrationFollower
-    /// Whole-book scroll: whether the spoken character of a mounted neighbour chapter (reader position, rendered
-    /// character offset) is already on screen. nil when the neighbour is not mounted or scroll is per chapter.
-    var neighbourVisibility: ((_ readerChapter: Int, _ characterOffset: (String) -> Int) -> Bool?)?
+    var neighbourVisibility: NarrationNeighbourVisibility?
 
     /// `reveal` moves the reader to the spoken passage (READER-FOLLOW-NARRATION).
     init(document: ReaderBookDocument, player: AudioPlayer, composition: ReaderViewComposition,
@@ -56,22 +53,15 @@ final class ReaderNarrationPairingPresentation {
         guard !isObserving else { return }
         isObserving = true
         follower.onSuspensionChange = { [weak self] in self?.onFollowStateChange?() }
-        player.readerPages = ReaderPageSource(current: { [weak self] in self?.currentPageNumber() },
-                                              narrated: { [weak self] in self?.pageNumber(of: $0) })
-        follower.start { [weak self] in self?.refresh() }
-        player.playbackClock.audioOutput.$position
-            .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
-            .sink { [weak self] _ in self?.refresh() }
-            .store(in: &observations)
-        player.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refresh() }
-            .store(in: &observations)
+        follower.observe(player,
+                         pages: ReaderPageSource(current: { [weak self] in self?.currentPageNumber() },
+                                                 narrated: { [weak self] in self?.pageNumber(of: $0) }),
+                         onJump: { [weak self] in self?.refresh() },
+                         refresh: { [weak self] in self?.refresh() })
         refresh()
     }
 
     func stop() {
-        observations.removeAll()
         follower.stop()
         isObserving = false
         player.readerPairing.release(owner: ObjectIdentifier(self))
@@ -100,24 +90,11 @@ final class ReaderNarrationPairingPresentation {
         guard player.isPlaybackForReaderBook(document.book.id),
               let chapter = currentChapter,
               let location else { return false }
-        if location.chapterIndex != chapter.zeroBasedEpubIndex, let neighbour = neighbourPairing(for: location) {
-            return neighbour
-        }
         let textView = composition.textView
-        let offset = location.chapterIndex == chapter.zeroBasedEpubIndex
-            ? location.characterOffset(chapter: chapter, renderedText: textView.text) : nil
         return ReaderNarrationPairing.isPaired(
-            spokenChapter: location.chapterIndex, spokenOffset: offset,
-            readerChapter: chapter.zeroBasedEpubIndex, visible: Self.visibleCharacterRange(in: textView, scrollView: composition.scrollView))
-    }
-
-    /// The spoken chapter may be a visible neighbour of the active one in whole-book scrolling.
-    private func neighbourPairing(for location: ReaderPlaybackLocation) -> Bool? {
-        guard let chapters = document.fulltext?.chapters,
-              let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex }),
-              let visibility = neighbourVisibility else { return nil }
-        let chapter = chapters[index]
-        return visibility(index) { location.characterOffset(chapter: chapter, renderedText: $0) }
+            location, shown: chapter, chapters: document.fulltext?.chapters, renderedText: textView.text,
+            visible: { Self.visibleCharacterRange(in: textView, scrollView: composition.scrollView) },
+            neighbour: neighbourVisibility)
     }
 
     private func currentPageNumber() -> Int? {

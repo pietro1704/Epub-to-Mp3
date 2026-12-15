@@ -668,6 +668,50 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
                        .resume, "Play on the narrated page continues instead of starting again")
     }
 
+    /// SHARED-A7: in whole-book scrolling the narrated chapter may be the neighbour already on screen. iOS holds
+    /// there; the Mac reader only looked at the active chapter and pulled the neighbour to its top.
+    func testNarrationInAVisibleNeighbourChapterIsPairedAndDoesNotMoveTheReader() async throws {
+        let chapters: [EbookFulltext.Chapter] = (1...3).map { index in
+            NativeReaderTestHarness.chapter("Chapter \(index).\n\n" + String(repeating:
+                "Travellers crossed the quiet valley and followed the winding river through the forest.\n\n", count: 30),
+                index: index, name: "Chapter \(index)")
+        }
+        let harness = try NativeReaderTestHarness(chapters: chapters)
+        harness.installTeardown(in: self)
+        harness.document.hasRestoredInitialPosition = true
+        let savedLayout = harness.settings.readerLayout, savedColumns = harness.settings.readerColumns
+        addTeardownBlock { @MainActor in
+            harness.settings.readerLayout = savedLayout
+            harness.settings.readerColumns = savedColumns
+        }
+        harness.settings.readerLayout = .scrolling
+        harness.settings.readerColumns = 1
+        harness.controller.view.layoutSubtreeIfNeeded()
+        harness.showChapter(0)
+        harness.controller.view.layoutSubtreeIfNeeded()
+        let mounted = await eventually { harness.text.continuous.isMounted(1) }
+        XCTAssertTrue(mounted, "The next chapter must be mounted below the first")
+        let clip = harness.composition.contentScrollView.contentView
+        let offset = harness.composition.textView.frame.height - clip.bounds.height / 2
+        clip.scroll(to: NSPoint(x: 0, y: offset))
+        harness.composition.contentScrollView.reflectScrolledClipView(clip)
+        let following = MacReaderNarrationFollowing(
+            document: harness.document, composition: harness.composition, player: harness.player,
+            settings: harness.settings, showChapterIndex: { [harness] in harness.showChapter($0) },
+            isUserInput: { false },
+            neighbourVisibility: { [harness] in
+                harness.text.neighbourSpokenLineIsVisible(chapter: $0, characterOffset: $1)
+            })
+        following.observe()
+        addTeardownBlock { @MainActor in following.stop() }
+
+        try narrate(harness.player, bookID: harness.id, chapter: 2, textOffset: 0)
+        let paired = await eventually { harness.player.readerPairing.isPaired }
+        XCTAssertTrue(paired, "The narrated line of the next chapter is on screen")
+        XCTAssertEqual(harness.document.selectedChapter, 0, "A visible narration must not move the reader")
+        XCTAssertEqual(clip.bounds.origin.y, offset, accuracy: 1)
+    }
+
     func testOnlyUserInputEventsCountAsManualMoves() throws {
         func event(_ type: NSEvent.EventType) -> NSEvent? {
             switch type {

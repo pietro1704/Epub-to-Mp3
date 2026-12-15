@@ -29,6 +29,22 @@ final class ReaderNarrationPairing: ObservableObject {
         return visiblePages.contains(spokenPage)
     }
 
+    /// Text readers: the narrated passage is on screen, either in the chapter the reader shows or, in whole-book
+    /// scrolling, in a mounted neighbour of it.
+    static func isPaired(_ location: ReaderPlaybackLocation, shown: EbookFulltext.Chapter,
+                         chapters: [EbookFulltext.Chapter]?, renderedText: String, visible: () -> NSRange?,
+                         neighbour: NarrationNeighbourVisibility?) -> Bool {
+        let isShown = location.chapterIndex == shown.zeroBasedEpubIndex
+        if !isShown, let chapters,
+           let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex }),
+           let onScreen = neighbour?(index, { location.characterOffset(chapter: chapters[index], renderedText: $0) }) {
+            return onScreen
+        }
+        return isPaired(spokenChapter: location.chapterIndex,
+                        spokenOffset: isShown ? location.characterOffset(chapter: shown, renderedText: renderedText) : nil,
+                        readerChapter: shown.zeroBasedEpubIndex, visible: visible())
+    }
+
     /// Paired when the reader shows the chapter being narrated and the spoken character is on the visible page.
     nonisolated static func isPaired(spokenChapter: Int?, spokenOffset: Int?,
                                      readerChapter: Int?, visible: NSRange?) -> Bool {

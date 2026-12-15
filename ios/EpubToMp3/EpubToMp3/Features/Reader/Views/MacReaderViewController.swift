@@ -52,6 +52,9 @@ final class MacReaderViewController: NSViewController {
             textPresentation.showChapter(index)
             selectCurrentTOCRow()
             textPresentation.persistReadingProgress()
+        },
+        neighbourVisibility: { [weak self] in
+            self?.textPresentation.neighbourSpokenLineIsVisible(chapter: $0, characterOffset: $1)
         })
     private func showLoading(for book: BookEntity) { composition.loading.showLoading(for: book) }
     private func hideLoading() { composition.loading.hideLoading() }
