@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:archive/archive.dart';
 import 'package:html/parser.dart' as html;
 
+import '../conversion/converter_core_json.dart';
 import '../library/storage/local_fulltext_resources.dart';
 
 /// Adds presentation resources to Rust-owned chapter identities and text.
@@ -34,6 +35,7 @@ abstract final class EpubReaderResources {
     String path, {
     Directory? cacheDirectory,
     String? bookId,
+    Map<String, dynamic>? Function(String path)? readerBook,
   }) {
     metadata['bookTitle'] ??= metadata['title'];
     metadata['bookAuthor'] ??= metadata['author'];
@@ -42,6 +44,18 @@ abstract final class EpubReaderResources {
     if (!file.existsSync() || file.lengthSync() > 64 * 1024 * 1024) {
       return metadata;
     }
+    // Rust owns the projection (path resolution, CSS, images, limits); the archive walk below
+    // only serves chapters Rust did not return, or a library without the symbol.
+    final book = (readerBook ?? _sharedReaderBook)(path);
+    final remaining = book == null
+        ? null
+        : _applyRustBook(
+            metadata,
+            book,
+            cacheDirectory: cacheDirectory,
+            safeBookId: bookId == null ? null : sanitizeFulltextBookId(bookId),
+          );
+    if (remaining != null && remaining == 0) return metadata;
     // Entries are read lazily from the file, so the archive is never held whole in memory,
     // and only the entries that are read are decompressed.
     final input = InputFileStream(path);
@@ -55,6 +69,60 @@ abstract final class EpubReaderResources {
     } finally {
       input.closeSync();
     }
+  }
+
+  static Map<String, dynamic>? _sharedReaderBook(String path) {
+    try {
+      return ConverterCoreJson.sharedIfAvailable?.readerBook(path);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Takes markup and CSS from Rust for every chapter whose `sourcePath` Rust also read, and
+  /// returns how many chapters are left for the Dart fallback.
+  static int _applyRustBook(
+    Map<String, dynamic> metadata,
+    Map<String, dynamic> book, {
+    Directory? cacheDirectory,
+    String? safeBookId,
+  }) {
+    final bySource = <String, Map>{
+      for (final chapter in book['chapters'] as List? ?? const [])
+        if (chapter is Map && chapter['sourcePath'] is String)
+          chapter['sourcePath'] as String: chapter,
+    };
+    final pattern = RegExp(r'data:([\w.+/-]+);base64,([A-Za-z0-9+/=]+)');
+    String spill(String value) {
+      if (cacheDirectory == null || safeBookId == null) return value;
+      return value.replaceAllMapped(pattern, (match) {
+        final bytes = base64Decode(match[2]!);
+        if (bytes.length <= kInlineResourceLimitBytes) return match[0]!;
+        try {
+          return writeContentAddressedResourceSync(
+            cacheDirectory,
+            safeBookId,
+            bytes,
+          );
+        } catch (_) {
+          return match[0]!;
+        }
+      });
+    }
+
+    var remaining = 0;
+    for (final entry in metadata['chapters'] as List? ?? const []) {
+      if (entry is! Map || entry['sourcePath'] is! String) continue;
+      final rust = bySource[entry['sourcePath']];
+      if (rust == null || rust['html'] is! String) {
+        remaining++;
+        continue;
+      }
+      entry['html'] = spill(rust['html'] as String);
+      entry['css'] = spill((rust['css'] as String?) ?? '');
+      entry['charCount'] = entry['textChars'];
+    }
+    return remaining;
   }
 
   static Map<String, dynamic> _enrichFrom(

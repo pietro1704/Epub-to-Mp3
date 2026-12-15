@@ -277,6 +277,9 @@ class FakeConverterCoreJson implements ConverterCoreJson {
       throw UnimplementedError('Only the real library writes the book speed');
 
   @override
+  Map<String, dynamic>? readerBook(String path) => null;
+
+  @override
   Map<String, dynamic>? readerScrollPlan(Map<String, dynamic> request) =>
       throw UnimplementedError('Only the real library plans continuous scroll');
 
