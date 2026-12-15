@@ -7,6 +7,13 @@ import XCTest
 /// button per chapter and the download all, cancel and remove actions.
 @MainActor
 final class MacReaderContentsAudioTests: XCTestCase {
+    /// The row state comes from the embedded Rust library.
+    func testAFailedChapterOffersARetry() {
+        let row = MacChapterAudioRowState(isDownloaded: false, artifact: .failed, hasDownloads: true, isChapterRow: true)
+        XCTAssertEqual(row.symbol, "arrow.clockwise.circle")
+        XCTAssertTrue(row.isButtonEnabled)
+    }
+
     func testContentsOffersTheiPhoneChapterAudioControls() async throws {
         let suite = "mac-contents-audio-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -23,9 +23,8 @@ enum TocAudioAvailabilityPresentation {
         if let charCount = row.charCount {
             secondary.append(L10n.string("toc.charsCount", charCount))
         }
-        if row.downloaded {
-            secondary.append(L10n.string("toc.downloaded"))
-        } else if let status = TocChapterPresentation.artifactStatusText(for: row.artifactState) {
+        let audio = ChapterDownloadRow(downloaded: row.downloaded, artifact: row.artifactState)
+        if let status = audio.statusText {
             secondary.append(status)
         } else if (!row.audioReady || !isSelectable) && row.zeroBasedIndex >= 0 {
             secondary.append(L10n.string("toc.textOnly"))
@@ -43,10 +42,8 @@ enum TocAudioAvailabilityPresentation {
         cell.accessoryType = row.isCurrent ? .checkmark : .none
         cell.accessoryView = makeAccessoryView(for: row, onDownload: onDownload, onRemoveDownload: onRemoveDownload)
         cell.accessibilityLabel = row.title
-        cell.accessibilityValue = row.zeroBasedIndex < 0 ? nil : row.downloaded
-            ? L10n.string("toc.downloaded")
-            : (TocChapterPresentation.artifactStatusText(for: row.artifactState)
-                ?? (row.audioReady && isSelectable ? L10n.string("player.downloadChapter") : L10n.string("toc.textOnly")))
+        cell.accessibilityValue = row.zeroBasedIndex < 0 ? nil : audio.statusText
+            ?? (row.audioReady && isSelectable ? L10n.string("player.downloadChapter") : L10n.string("toc.textOnly"))
         cell.selectionStyle = isSelectable ? .default : .none
         cell.isUserInteractionEnabled = true
         cell.accessibilityTraits = row.zeroBasedIndex < 0 ? .header : (isSelectable ? .button : .staticText)
@@ -56,20 +53,9 @@ enum TocAudioAvailabilityPresentation {
     static func makeAccessoryView(for row: Row, onDownload: ((Int) -> Void)?, onRemoveDownload: ((Int, String) -> Void)?) -> UIView? {
         guard let onDownload else { return nil }
         let button = UIButton(type: .system)
-        let isWorking = row.artifactState == .generating || row.artifactState == .waitingForWiFi
-        let imageName: String
-        if row.downloaded {
-            imageName = "checkmark.circle.fill"
-        } else if row.artifactState == .generating {
-            imageName = "arrow.triangle.2.circlepath.circle"
-        } else if row.artifactState == .waitingForWiFi {
-            imageName = "wifi"
-        } else if row.artifactState == .failed {
-            imageName = "arrow.clockwise.circle"
-        } else {
-            imageName = "arrow.down.circle"
-        }
-        button.setImage(UIImage(systemName: imageName), for: .normal)
+        let audio = ChapterDownloadRow(downloaded: row.downloaded, artifact: row.artifactState)
+        let isWorking = audio.isWorking
+        button.setImage(UIImage(systemName: audio.symbol), for: .normal)
         button.tintColor = .secondaryLabel
         button.isEnabled = !isWorking && (row.downloaded ? onRemoveDownload != nil : row.audioReady)
         button.accessibilityLabel = row.downloaded
@@ -81,7 +67,7 @@ enum TocAudioAvailabilityPresentation {
         // the button make it escape the trailing accessory slot on iOS 18.
         button.frame.size = CGSize(width: 44, height: 44)
         if isWorking {
-            button.accessibilityValue = TocChapterPresentation.artifactStatusText(for: row.artifactState)
+            button.accessibilityValue = audio.statusText
         } else if row.downloaded, let onRemoveDownload {
             button.showsMenuAsPrimaryAction = true
             button.menu = UIMenu(children: [
