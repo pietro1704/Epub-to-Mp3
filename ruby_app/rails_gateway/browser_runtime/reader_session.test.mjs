@@ -70,7 +70,8 @@ test("a link with no destination keeps the reading position and says so", async 
     await session.followLink(index, fragment)
     assert.equal(session.state.chapterIndex, "1", `${index}#${fragment}`)
     assert.equal(session.state.pageIndex, 1)
-    assert.equal(session.state.followPaused, false)
+    // The manual turn above paused following; the failed link leaves that untouched.
+    assert.equal(session.state.followPaused, true)
     assert.equal(session.state.linkUnavailable, true)
     session.setPage(0)
     assert.equal(session.state.linkUnavailable, false)
@@ -398,4 +399,18 @@ test("without a highlight store the request has no highlights", async () => {
   const session = make({ render: async request => { requests.push(request); return layout } })
   await session.open(book())
   assert.deepEqual(requests.at(-1).highlights, [])
+})
+
+test("a manual page turn in the narrated chapter pauses following until an explicit action", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "first" })
+  assert.equal(session.state.pageIndex, 1)
+  session.setPage(0)
+  assert.equal(session.state.followPaused, true)
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "next" })
+  assert.equal(session.state.pageIndex, 0)
+  assert.equal(session.canResumeFollowing(), true)
+  session.followAgain()
+  assert.equal(session.canResumeFollowing(), false)
 })

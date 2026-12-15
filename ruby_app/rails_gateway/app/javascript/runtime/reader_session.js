@@ -149,6 +149,9 @@ export class ReaderSession {
     Object.assign(this.state, { anchorTarget: null, linkUnavailable: false, linkPreview: null })
     const count = this.state.result?.pages.length ?? 0
     this.state.pageIndex = Math.max(0, Math.min(Math.max(0, count - 1), index))
+    // A manual turn suspends following until the reader asks for it (core narration_pairing).
+    this.state.followPaused = true
+    this.pauseAudioChapter = this.playback?.chapterIndex ?? null
     this.notify()
   }
 
