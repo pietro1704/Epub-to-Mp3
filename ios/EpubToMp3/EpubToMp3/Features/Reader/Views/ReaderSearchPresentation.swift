@@ -10,8 +10,7 @@ final class ReaderSearchPresentation {
     private let showChapter: (Int) -> Void
     private let present: (UIViewController) -> Void
     private let isCurrentBook: () -> Bool
-    private var task: Task<Void, Never>?
-    private var requestID = UUID()
+    private let session = ReaderSearchSession()
     private weak var prompt: UIAlertController?
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition,
@@ -25,20 +24,13 @@ final class ReaderSearchPresentation {
         self.isCurrentBook = isCurrentBook
     }
 
-    deinit { task?.cancel() }
-
     func cancel() {
-        cancelQuery()
+        session.cancel()
         prompt?.dismiss(animated: false)
         prompt = nil
     }
 
-    private func cancelQuery() {
-        requestID = UUID()
-        task?.cancel()
-    }
-
-    func waitForCompletion() async { await task?.value }
+    func waitForCompletion() async { await session.task?.value }
 
     func promptSearch() {
         guard isCurrentBook(), prompt == nil else { return }
@@ -56,7 +48,7 @@ final class ReaderSearchPresentation {
             $0.clearButtonMode = .whileEditing
         }
         alert.addAction(UIAlertAction(title: L10n.string("common.cancel"), style: .cancel) { [weak self] _ in
-            self?.cancelQuery()
+            self?.session.cancel()
             self?.prompt = nil
         })
         let action = UIAlertAction(title: L10n.string("common.ok"), style: .default) { [weak self, weak alert] _ in
@@ -79,53 +71,10 @@ final class ReaderSearchPresentation {
     }
 
     func performSearch(query: String) {
-        cancelQuery()
+        session.cancel()
         guard isCurrentBook(), !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         guard composition.contentSurface.kind == .text else { showMessage("reader.search.unavailable"); return }
-        let request = requestID
-        let generation = document.loadGenerationID
-        let origin = document.selectedChapter
-        let originOffset = composition.scrollView.contentOffset
-        var chapters = document.fulltext?.chapters.enumerated().map {
-            ReaderBookSearch.Chapter(position: $0.offset, text: $0.element.text)
-        } ?? []
-        let displayed = composition.textView.attributedText?.string ?? ""
-        if let index = chapters.firstIndex(where: { $0.position == origin }) {
-            chapters[index] = .init(position: origin, text: displayed)
-        } else if !displayed.isEmpty {
-            chapters = [.init(position: origin, text: displayed)]
-        }
-        let sources = chapters
-        task = Task { [weak self] in
-            guard !Task.isCancelled else { return }
-            let worker = Task.detached(priority: .userInitiated) {
-                ReaderBookSearch.candidates(query: query, chapters: sources, startingAt: origin,
-                    isCancelled: { Task.isCancelled })
-            }
-            let candidates = await withTaskCancellationHandler {
-                await worker.value
-            } onCancel: { worker.cancel() }
-            guard let self, !Task.isCancelled, requestID == request, isCurrentBook(),
-                  document.loadGenerationID == generation, document.selectedChapter == origin else { return }
-            for chapter in candidates {
-                if chapter != document.selectedChapter {
-                    document.selectedChapter = chapter
-                    showChapter(chapter)
-                }
-                composition.view.layoutIfNeeded()
-                guard let range = ReaderBookSearch.firstRange(query: query, in: composition.textView.attributedText?.string ?? ""),
-                      composition.textViewport.reveal(range) else { continue }
-                persist()
-                return
-            }
-            if document.selectedChapter != origin {
-                document.selectedChapter = origin
-                showChapter(origin)
-                composition.view.layoutIfNeeded()
-                composition.scrollView.setContentOffset(originOffset, animated: false)
-            }
-            showMessage("reader.search.noResults")
-        }
+        session.search(query, document: document, viewport: self)
     }
 
     private func showMessage(_ key: String) {
@@ -133,5 +82,21 @@ final class ReaderSearchPresentation {
         alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default))
         present(alert)
     }
+}
+
+extension ReaderSearchPresentation: ReaderSearchViewport {
+    var searchLoadIdentity: AnyHashable? { document.loadGenerationID }
+    var isSearchedBookCurrent: Bool { isCurrentBook() }
+    var renderedSearchText: String { composition.textView.attributedText?.string ?? "" }
+    func showSearchChapter(_ position: Int) { showChapter(position) }
+    func layoutSearchViewport() { composition.view.layoutIfNeeded() }
+    func captureSearchViewport() -> () -> Void {
+        let offset = composition.scrollView.contentOffset
+        return { [composition] in composition.scrollView.setContentOffset(offset, animated: false) }
+    }
+    func revealSearchResult(_ range: NSRange) -> Bool { composition.textViewport.reveal(range) }
+    func willLeaveSearchOrigin() {}
+    func didFindSearchResult() { persist() }
+    func didFindNoSearchResult() { showMessage("reader.search.noResults") }
 }
 #endif
