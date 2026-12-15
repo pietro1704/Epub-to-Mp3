@@ -494,5 +494,7 @@
   "discoverySearching": "Buscando en catálogos de libros…",
   "discoverySearchFailed": "Búsqueda no disponible. Inténtalo de nuevo.",
   "discoverySearchTimedOut": "El catálogo tarda en responder. Inténtalo de nuevo en un momento.",
-  "discoveryGutenbergUnavailable": "La búsqueda de Project Gutenberg no está disponible. Se muestran las ediciones verificadas que coinciden con tu búsqueda."
+  "discoveryGutenbergUnavailable": "La búsqueda de Project Gutenberg no está disponible. Se muestran las ediciones verificadas que coinciden con tu búsqueda.",
+  "keepScreenOnTitle": "Mantener la pantalla encendida",
+  "keepScreenOnDescription": "La pantalla no se apaga mientras un libro está abierto en el lector."
 }

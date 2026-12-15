@@ -362,6 +362,18 @@ class ConverterCoreJson {
               'converter_device_log_flush_v1',
             )
           : null,
+      _keepScreenOn = library.providesSymbol('converter_keep_screen_on_json_v1')
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_keep_screen_on_json_v1',
+            )
+          : null,
+      _keepScreenOnOptions =
+          library.providesSymbol('converter_keep_screen_on_options_json_v1')
+          ? library
+                .lookupFunction<_NoArgumentJsonNative, _NoArgumentJsonNative>(
+                  'converter_keep_screen_on_options_json_v1',
+                )
+          : null,
       _playingBook = library.providesSymbol('converter_playing_book_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playing_book_json_v1',
@@ -415,6 +427,8 @@ class ConverterCoreJson {
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
   final _JsonNative? _playingBook;
+  final _JsonNative? _keepScreenOn;
+  final _NoArgumentJsonNative? _keepScreenOnOptions;
   final _LogOpenDart? _logOpen;
   final _LogAppendDart? _logAppend;
   final _LogFlushDart? _logFlush;
@@ -659,6 +673,23 @@ class ConverterCoreJson {
     return call == null
         ? null
         : _callJson(call, request, 'playing book request');
+  }
+
+  /// `{hold}`: whether the reader must keep the screen awake. Null with an older library.
+  Map<String, dynamic>? keepScreenOn(Map<String, dynamic> request) {
+    final call = _keepScreenOn;
+    return call == null
+        ? null
+        : _callJson(call, request, 'keep screen on request');
+  }
+
+  /// `{defaultEnabled}` of "Keep screen on". Null with an older library.
+  Map<String, dynamic>? keepScreenOnOptions() {
+    final call = _keepScreenOnOptions;
+    final json = call == null ? null : _take(call());
+    return json == null
+        ? null
+        : Map<String, dynamic>.from(jsonDecode(json) as Map);
   }
 
   /// Opens the bounded on-device log (DEVICE-LOGS-BOUNDED-20261214) in [directory]. False

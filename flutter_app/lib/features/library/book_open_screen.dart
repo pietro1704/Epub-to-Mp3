@@ -10,6 +10,7 @@
 // This widget is embedded inside the Reader tab (not pushed as a route)
 // so the MiniPlayerBar and NavigationBar remain visible.
 
+import '../reader/keep_screen_on.dart';
 import '../playback/playing_book.dart';
 import 'storage/chapter_layout_switch.dart';
 import 'cover_decoder.dart';
@@ -94,11 +95,15 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
         BookLocalPlaybackExecution,
         WidgetsBindingObserver {
   Future<void>? _initialLoad;
+  KeepScreenOnHold? _keepScreenOn;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _keepScreenOn = KeepScreenOnHold(
+      isEnabled: () => ref.read(settingsProvider).keepScreenOn,
+    );
     if (Platform.isAndroid) {
       _platformVoiceSubscription = _platformVoiceSession.listen((engine) {
         if (!mounted) return;
@@ -137,7 +142,9 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     ref.listenManual<TtsPreferences>(
       settingsProvider.select((settings) => settings.ttsPreferences),
       (before, after) {
-        if (mounted && before != null && narrationSettingsChanged(before, after)) {
+        if (mounted &&
+            before != null &&
+            narrationSettingsChanged(before, after)) {
           unawaited(_narrationSettingsChanged());
         }
       },
@@ -171,6 +178,7 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
     _localConversionGeneration++;
     _stopPlaybackOnDispose();
     _platformVoiceSubscription?.cancel();
+    _keepScreenOn?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _chapterIndexSub?.cancel();
     _chapterIndexSub = null;
@@ -186,7 +194,12 @@ class _BookOpenScreenState extends ConsumerState<BookOpenScreen>
   }
 
   @override
-  Widget build(BuildContext context) => _BookReaderBody(
+  Widget build(BuildContext context) {
+    ref.listen(settingsProvider, (_, _) => _keepScreenOn?.refresh());
+    return _buildBody(context);
+  }
+
+  Widget _buildBody(BuildContext context) => _BookReaderBody(
     bookId: widget.bookId,
     phase: _phase,
     errorMessage: _errorMessage,

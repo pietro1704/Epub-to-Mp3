@@ -1583,4 +1583,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get discoveryGutenbergUnavailable =>
       'A busca do Project Gutenberg está indisponível. Veja as edições verificadas que correspondem à sua busca.';
+
+  @override
+  String get keepScreenOnTitle => 'Manter tela ligada';
+
+  @override
+  String get keepScreenOnDescription =>
+      'A tela não apaga enquanto um livro está aberto no leitor.';
 }

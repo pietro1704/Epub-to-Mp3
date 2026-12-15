@@ -21,6 +21,7 @@ en:
     remoteButtons: "Headset and car buttons"
     remoteChapter: "Next / previous chapter"
     remoteSkip: "Skip forward / back by seconds"
+    keepScreenOn: "Keep screen on"
     seconds: "%{seconds} seconds"
     stop: Stop
     waiting: Waiting for the next segment…

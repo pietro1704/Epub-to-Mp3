@@ -18,6 +18,7 @@ pt-BR:
     forward: "Avançar {seconds} s"
     skipBackward: "Voltar (intervalo)"
     skipForward: "Avançar (intervalo)"
+    keepScreenOn: "Manter tela ligada"
     remoteButtons: "Botões do fone e do carro"
     remoteChapter: "Capítulo seguinte / anterior"
     remoteSkip: "Avançar / voltar em segundos"
