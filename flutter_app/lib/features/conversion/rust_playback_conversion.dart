@@ -92,9 +92,15 @@ class RustPlaybackConversionService {
       throw EmbeddedConverterUnavailable('This runtime cannot start at a source text position');
     }
     var currentChapter = startChapter;
-    final schedule = converter is ListeningScheduleFactory
-        ? (converter as ListeningScheduleFactory).createListeningSchedule(startChapter)
-        : null;
+    ListeningSchedule? schedule;
+    if (converter is ListeningScheduleFactory) {
+      try {
+        schedule = (converter as ListeningScheduleFactory).createListeningSchedule(startChapter);
+      } on Object {
+        // A library without the scheduler keeps the fixed window below.
+        schedule = null;
+      }
+    }
     _schedule = schedule;
     _currentChapter = currentChapter;
     bool permits(int chapter) => schedule?.permits(chapter) ?? window.contains(currentChapter, chapter);
