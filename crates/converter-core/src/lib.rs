@@ -62,6 +62,7 @@ pub mod pcm;
 mod pdf_reading_map;
 pub use pdf_reading_map::pdf_reading_map_json;
 pub mod device_log;
+pub mod keep_screen_on;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]

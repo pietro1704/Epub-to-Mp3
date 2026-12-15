@@ -76,3 +76,20 @@ fn playing_book_json_tells_whether_a_book_is_the_playing_one() {
         assert!(converter_playing_book_json_v1(ptr::null()).is_null());
     }
 }
+
+#[test]
+fn keep_screen_on_defaults_off_and_holds_only_in_an_open_foreground_reader() {
+    let on = CString::new(r#"{"enabled":true,"readerOpen":true,"foreground":true}"#).unwrap();
+    let background = CString::new(r#"{"enabled":true,"readerOpen":true,"foreground":false}"#).unwrap();
+    unsafe {
+        let options = converter_keep_screen_on_options_json_v1();
+        assert_eq!(CStr::from_ptr(options).to_str().unwrap(), r#"{"defaultEnabled":false}"#);
+        converter_string_free(options);
+        for (request, expected) in [(&on, r#"{"hold":true}"#), (&background, r#"{"hold":false}"#)] {
+            let answer = converter_keep_screen_on_json_v1(request.as_ptr());
+            assert_eq!(CStr::from_ptr(answer).to_str().unwrap(), expected);
+            converter_string_free(answer);
+        }
+        assert!(converter_keep_screen_on_json_v1(ptr::null()).is_null());
+    }
+}

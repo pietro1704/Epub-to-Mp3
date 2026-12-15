@@ -101,3 +101,47 @@ pub unsafe extern "C" fn converter_playing_book_json_v1(
         },
     )
 }
+
+/// `{defaultEnabled}`: the "Keep screen on" reader setting before the user chose (off). Free the
+/// result with `converter_string_free`.
+#[no_mangle]
+pub extern "C" fn converter_keep_screen_on_options_json_v1() -> *mut c_char {
+    ffi_guard(
+        "converter_keep_screen_on_options_json_v1",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            match CString::new(converter_core::keep_screen_on::options_json()) {
+                Ok(json) => json.into_raw(),
+                Err(error) => fail(error.to_string()),
+            }
+        },
+    )
+}
+
+/// Takes `{enabled, readerOpen, foreground}` and returns `{hold}`: whether the client must hold
+/// the screen awake (KEEP-SCREEN-ON-SETTING-20261214), or a null pointer with a stored error.
+/// Free the result with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_keep_screen_on_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(
+        "converter_keep_screen_on_json_v1",
+        std::ptr::null_mut(),
+        || {
+            clear_last_error();
+            let result = unsafe { c_string(request_json, "request_json") }.and_then(|request| {
+                converter_core::keep_screen_on::should_hold_json(&request)
+                    .map_err(|e| e.to_string())
+            });
+            match result.and_then(|json| CString::new(json).map_err(|e| e.to_string())) {
+                Ok(json) => json.into_raw(),
+                Err(error) => fail(error),
+            }
+        },
+    )
+}
