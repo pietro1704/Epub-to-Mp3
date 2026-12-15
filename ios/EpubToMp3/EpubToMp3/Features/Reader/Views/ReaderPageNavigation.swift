@@ -42,6 +42,12 @@ final class ReaderPageNavigation {
             && !ProcessInfo.processInfo.arguments.contains("-uiTestReduceMotion")
     }
 
+#if DEBUG
+    /// Finger drags that picked up the page and curled it under the finger, read by the UI tests' state probe.
+    private(set) static var debugCurlDrags = 0
+    private(set) static var debugLastRelease = ""
+#endif
+
     /// Moves the held sheet with the finger; `target` is asked once, for the neighbouring page.
     /// False when nothing can be held, so the release is an ordinary swipe.
     func drag(translation: CGPoint, target: (_ forward: Bool) -> CGPoint?) -> Bool {
@@ -62,6 +68,9 @@ final class ReaderPageNavigation {
             sheet.accessibilityIdentifier = "reader.pageCurl"
             view.addSubview(sheet)
             held = (sheet, forward, offset)
+#if DEBUG
+            Self.debugCurlDrags += 1
+#endif
         }
         guard let held else { return false }
         held.curl.show(PageCurlSwipe.progress(travel: held.forward ? -translation.x : translation.x,
@@ -74,6 +83,9 @@ final class ReaderPageNavigation {
         guard let held else { return nil }
         self.held = nil
         let turns = PageCurlSwipe.turns(at: held.curl.progress, cancelled: cancelled)
+#if DEBUG
+        Self.debugLastRelease = "turns=\(turns) cancelled=\(cancelled) progress=\(Int(held.curl.progress * 100))"
+#endif
         if turns { scrollView.setContentOffset(held.target, animated: false) }
         held.curl.finish(toward: turns ? 1 : 0, duration: 0.25)
         settle()
