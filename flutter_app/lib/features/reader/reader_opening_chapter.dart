@@ -2,34 +2,31 @@ import 'package:flutter/foundation.dart';
 
 import '../conversion/converter_core_json.dart';
 
-/// The chapter the reader opens (card READING-POSITION-LOST-ON-RETURN).
+/// The chapter the reader opens (card READING-POSITION-LOST-ON-RETURN, SHARED-A1).
 ///
 /// [savedChapter] is where the reading stopped (null when nothing was saved; a saved 0 counts) and
-/// [initialChapterIndex] the chapter of the listening resume, which a caller
-/// passes whenever the book has audio. Where the reading stopped is the place
-/// the user returns to; the listening position only decides a book that was
-/// never read.
+/// [initialChapterIndex] the chapter of the listening resume. The choice is converter-core's
+/// `reading_position::opening_target`, the same rule the Apple clients use: the saved place wins,
+/// then the chapter already held, then the first chapter of at least 1000 characters.
+/// [chapterChars] is the text length of each chapter in reading order.
 int readerOpeningChapter({
   required int? savedChapter,
   required int initialChapterIndex,
-  required int firstReadable,
-  required int chapterCount,
+  required List<int> chapterChars,
 }) {
-  final last = chapterCount > 0 ? chapterCount - 1 : 0;
-  if (savedChapter != null) {
-    // A reparse with fewer chapters opens the last one, never the first: converter-core's
-    // `reading_position::restore_target`, as on the iPhone.
-    try {
-      final target = ConverterCoreJson.shared.readingPositionRestoreTarget({
-        'savedChapterIndex': savedChapter,
-        'chapterCount': chapterCount,
-      });
-      final chapter = target?['chapterIndex'];
-      if (chapter is int) return chapter;
-    } on Object catch (error) {
-      debugPrint('Reading position restore unavailable: $error');
-    }
-    return savedChapter > last ? last : savedChapter;
+  if (chapterChars.isEmpty) return 0;
+  try {
+    final target = ConverterCoreJson.shared.readingPositionOpeningTarget({
+      'savedChapterIndex': ?savedChapter,
+      'currentChapterIndex': initialChapterIndex,
+      'chapterChars': chapterChars,
+    });
+    final chapter = target?['chapterIndex'];
+    if (chapter is int) return chapter;
+  } on Object catch (error) {
+    debugPrint('Reading position opening unavailable: $error');
   }
-  return initialChapterIndex == 0 ? firstReadable : initialChapterIndex;
+  // No rule available (older library): stay inside the book, no local reading heuristic.
+  final wanted = savedChapter ?? initialChapterIndex;
+  return wanted.clamp(0, chapterChars.length - 1).toInt();
 }

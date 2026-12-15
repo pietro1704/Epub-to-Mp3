@@ -143,8 +143,10 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
           ? null
           : settings.savedReadingPosition(bookId)?.chapter,
       initialChapterIndex: widget.initialChapterIndex,
-      firstReadable: _firstReadableIndex,
-      chapterCount: widget.fulltext.chapters.length,
+      chapterChars: [
+        for (final chapter in widget.fulltext.chapters)
+          chapter.text.trim().runes.length,
+      ],
     );
     // Slice 25: wire the SyncEngine so the read-along surface shipped
     // through book_open_screen → InstantReaderView gets the same
@@ -200,13 +202,6 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     setState(() => _chromeVisible = visible);
     ref.read(readerChromeVisibleProvider.notifier).state = visible;
     _applySystemChrome();
-  }
-
-  int get _firstReadableIndex {
-    final idx = widget.fulltext.chapters.indexWhere(
-      (c) => c.text.trim().isNotEmpty,
-    );
-    return idx >= 0 ? idx : 0;
   }
 
   Chapter? _resolveChapter(int index) {
