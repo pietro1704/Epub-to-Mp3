@@ -2,6 +2,9 @@
 use super::{FailureKind, TtsFailure};
 use crate::tts_preferences::{SegmentPolicy, TtsPreferences, TtsSelection};
 
+const AUTOMATIC_SYSTEM: u8 = 2;
+const PRIMARY_RETRY: u8 = 3;
+
 #[derive(Clone)]
 pub struct RecoveryAttempt {
     policy: SegmentPolicy,
@@ -9,6 +12,7 @@ pub struct RecoveryAttempt {
     selection: TtsSelection,
     stage: u8,
     installed_system: bool,
+    first_failure: Option<TtsFailure>,
 }
 impl RecoveryAttempt {
     pub fn new(
@@ -22,6 +26,7 @@ impl RecoveryAttempt {
             selection: preferences.primary.clone(),
             stage: 0,
             installed_system,
+            first_failure: None,
         };
         if !attempt.policy.should_try_primary(preferences) {
             attempt.advance(None)?;
@@ -32,13 +37,14 @@ impl RecoveryAttempt {
         &self.selection
     }
     pub fn fallback_used(&self) -> bool {
-        self.stage != 0
+        self.stage != 0 && self.stage != PRIMARY_RETRY
     }
     pub fn failed(&mut self, failure: &TtsFailure) -> Result<(), TtsFailure> {
         if failure.terminal() {
             return Err(failure.clone());
         }
         if self.stage == 0 {
+            self.first_failure = Some(failure.clone());
             self.policy
                 .provider_failed(false, &self.preferences)
                 .map_err(|message| {
@@ -85,18 +91,31 @@ impl RecoveryAttempt {
                 model_id: None,
                 voice: None,
             };
-            self.stage = 2;
+            self.stage = AUTOMATIC_SYSTEM;
             return Ok(());
         }
-        Err(failure.cloned().unwrap_or_else(|| {
+        // The automatic system voice is the last resort, not a reason to lose the job: a
+        // one-off primary failure gets one more try before the conversion stops.
+        if self.stage == AUTOMATIC_SYSTEM && failure.is_some() {
+            self.selection = self.preferences.primary.clone();
+            self.stage = PRIMARY_RETRY;
+            return Ok(());
+        }
+        let mut terminal = failure.cloned().unwrap_or_else(|| {
             TtsFailure::new(
                 FailureKind::Unavailable,
                 "No provider is ready during recovery cooldown",
             )
-        }))
+        });
+        if let Some(first) = self.first_failure.as_ref().filter(|_| self.stage != 0) {
+            if first.message != terminal.message {
+                terminal.message = format!("{}; primary: {}", terminal.message, first.message);
+            }
+        }
+        Err(terminal)
     }
     pub fn accepted(mut self) -> SegmentPolicy {
-        if self.stage == 0 {
+        if self.stage == 0 || self.stage == PRIMARY_RETRY {
             self.policy.primary_succeeded();
         }
         if self.stage == 1 {
