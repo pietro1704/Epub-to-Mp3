@@ -253,6 +253,13 @@ class ConverterCoreJson {
       _chapterProgress = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_conversion_chapter_progress_json_v1',
       ),
+      _runningProgress = library.providesSymbol(
+            'converter_running_progress_json_v1',
+          )
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_running_progress_json_v1',
+            )
+          : null,
       _speedRead = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_playback_speed_read_json_v1',
       ),
@@ -426,6 +433,7 @@ class ConverterCoreJson {
   final _JsonNative _downloads;
   final _JsonNative _queue;
   final _JsonNative _chapterProgress;
+  final _JsonNative? _runningProgress;
   final _JsonNative _speedRead;
   final _JsonNative _speedWrite;
   final _JsonNative _recentOrder;
@@ -538,6 +546,23 @@ class ConverterCoreJson {
   Map<String, dynamic> conversionChapterProgress(
     Map<String, dynamic> request,
   ) => _callJson(_chapterProgress, request, 'conversion chapter progress');
+
+  /// converter-core's `running_progress`: the latest chapter progress of the running job in
+  /// [log] as `{completed, total, fraction, chapterIndex?}`; null before one exists or when the
+  /// library predates it.
+  Map<String, dynamic>? runningProgress(String log) {
+    final call = _runningProgress;
+    if (call == null) return null;
+    final text = jsonEncode({'log': log}).toNativeUtf8();
+    try {
+      final json = _take(call(text));
+      if (json == null) throw StateError('converter-core rejected the log');
+      final answer = jsonDecode(json);
+      return answer is Map ? Map<String, dynamic>.from(answer) : null;
+    } finally {
+      malloc.free(text);
+    }
+  }
 
   /// `{speed, source}` of `converter_playback_speed_read_json_v1` for `{position, defaultSpeed}`.
   Map<String, dynamic> playbackSpeedRead(Map<String, dynamic> request) =>

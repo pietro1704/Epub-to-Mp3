@@ -244,6 +244,7 @@ mod library_progress_boundary;
 mod playback_resume_boundary;
 mod reading_position_boundary;
 mod resume_rewind_boundary;
+mod running_progress_boundary;
 mod sentence_spans_boundary;
 pub use chapter_audio_state_boundary::*;
 pub use chapter_downloads_boundary::*;

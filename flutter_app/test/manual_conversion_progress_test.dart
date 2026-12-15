@@ -4,6 +4,8 @@ import 'package:flutter_app/features/conversion/convert_screen.dart';
 import 'package:flutter_app/features/conversion/ready_chapters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_converter_core_json.dart';
+
 String _line(String state, String chapter, int completed, String percent) =>
     '[Rust] unix_ms=1 elapsed_ms=2 since_event_ms=3 state=$state '
     'chapter=$chapter completed=$completed total=3 percent=$percent '
@@ -31,6 +33,8 @@ Future<LinearProgressIndicator> _pump(WidgetTester tester, String? log) async {
 }
 
 void main() {
+  setUp(FakeConverterCoreJson.install);
+
   testWidgets('ready chapters play without stopping the running conversion', (
     tester,
   ) async {
