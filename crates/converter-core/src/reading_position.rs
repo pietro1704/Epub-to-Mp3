@@ -99,6 +99,52 @@ pub fn restore_target_json(request_json: &str) -> Result<String, serde_json::Err
     serde_json::to_string(&restore_target(&request))
 }
 
+/// Characters a chapter needs to be where a never-read book opens: covers, title pages,
+/// contents pages and short prefaces stay below it.
+pub const SUBSTANTIVE_CHAPTER_CHARS: i64 = 1_000;
+
+/// What a client sends to choose the chapter a book opens at.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpeningRequest {
+    /// Where the reading stopped. A saved 0 counts.
+    #[serde(default)]
+    pub saved_chapter_index: Option<i64>,
+    /// The chapter the client already holds (a listening resume or a selection), 0 when none.
+    #[serde(default)]
+    pub current_chapter_index: i64,
+    /// Characters of each chapter, in reading order.
+    pub chapter_chars: Vec<i64>,
+}
+
+/// The chapter the reader opens, or `None` for a book with no chapters. The saved place wins
+/// (see [`restore_target`]), then the chapter already held, then the first substantive one.
+pub fn opening_target(request: &OpeningRequest) -> Option<RestoreTarget> {
+    let chapter_count = request.chapter_chars.len() as i64;
+    if let Some(saved_chapter_index) = request.saved_chapter_index {
+        return restore_target(&RestoreRequest {
+            saved_chapter_index,
+            chapter_count,
+        });
+    }
+    let mut chapter = request.current_chapter_index;
+    if chapter == 0 {
+        let substantive = |chars: &i64| *chars >= SUBSTANTIVE_CHAPTER_CHARS;
+        chapter = request.chapter_chars.iter().position(substantive).unwrap_or(0) as i64;
+    }
+    restore_target(&RestoreRequest {
+        saved_chapter_index: chapter,
+        chapter_count,
+    })
+}
+
+/// `{savedChapterIndex?, currentChapterIndex?, chapterChars}` in, `{chapterIndex, exact}` or
+/// `null` out.
+pub fn opening_target_json(request_json: &str) -> Result<String, serde_json::Error> {
+    let request: OpeningRequest = serde_json::from_str(request_json)?;
+    serde_json::to_string(&opening_target(&request))
+}
+
 #[cfg(test)]
 #[path = "reading_position_tests.rs"]
 mod tests;

@@ -84,3 +84,33 @@ fn json_round_trips_for_clients() {
     );
     assert!(decide_save_json(r#"{"candidate":{"chapterIndex":0}}"#).is_err());
 }
+
+fn opens(saved: Option<i64>, current: i64, chars: &[i64]) -> Option<i64> {
+    opening_target(&OpeningRequest {
+        saved_chapter_index: saved,
+        current_chapter_index: current,
+        chapter_chars: chars.to_vec(),
+    })
+    .map(|target| target.chapter_index)
+}
+
+#[test]
+fn a_never_read_book_skips_the_cover_and_a_short_preface() {
+    assert_eq!(opens(None, 0, &[5, 300, 4_000]), Some(2));
+    assert_eq!(opens(None, 0, &[5, 300]), Some(0));
+    assert_eq!(opens(None, 0, &[]), None);
+}
+
+#[test]
+fn a_saved_chapter_zero_reopens_there_and_a_held_chapter_is_kept() {
+    assert_eq!(opens(Some(0), 2, &[5, 300, 4_000]), Some(0));
+    assert_eq!(opens(Some(9), 0, &[5, 4_000]), Some(1));
+    assert_eq!(opens(None, 1, &[5, 300, 4_000]), Some(1));
+    assert_eq!(opens(None, 9, &[5, 300]), Some(1));
+}
+
+#[test]
+fn the_opening_request_reads_without_the_optional_fields() {
+    let response = opening_target_json(r#"{"chapterChars":[5,4000]}"#).unwrap();
+    assert_eq!(response, r#"{"chapterIndex":1,"exact":true}"#);
+}

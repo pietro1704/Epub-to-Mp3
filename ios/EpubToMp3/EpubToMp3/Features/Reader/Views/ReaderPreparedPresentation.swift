@@ -228,13 +228,8 @@ final class ReaderPreparedPresentation {
     }
 
     func preparedChapterIndex(in payload: EbookFulltext) -> Int? {
-        var index = document.selectedChapter
-        if !document.hasRestoredInitialPosition, let entry = ReaderProgressStore.read(bookId: document.book.id) {
-            index = entry.chapterIndex
-        } else if !document.hasRestoredInitialPosition, index == 0 {
-            index = ReaderInitialChapter.firstSubstantiveIndex(in: payload.chapters)
-        }
-        return ReaderInitialChapter.index(selectedChapter: index, chapterCount: payload.chapters.count)
+        ReaderInitialChapter.openingIndex(in: payload.chapters, bookID: document.book.id,
+            selectedChapter: document.selectedChapter, restored: document.hasRestoredInitialPosition)
     }
 
     func restorePreparedChapter(in payload: EbookFulltext) async -> NSAttributedString? {
@@ -256,17 +251,7 @@ final class ReaderPreparedPresentation {
         document.fulltext = payload
         LocalFulltextCache.recordWarmOpen(bookId: document.book.id)
         send(.publishTitles(document.fulltext ?? payload))
-        if !document.hasRestoredInitialPosition, let entry = ReaderProgressStore.read(bookId: document.book.id) {
-            document.selectedChapter = entry.chapterIndex
-        } else if !document.hasRestoredInitialPosition, document.selectedChapter == 0 {
-            // Many EPUBs put a cover, title page, and contents page before
-            // the first readable passage. Saved progress still wins.
-            document.selectedChapter = ReaderInitialChapter.firstSubstantiveIndex(in: payload.chapters)
-        }
-        guard let selectedChapter = ReaderInitialChapter.index(
-            selectedChapter: document.selectedChapter,
-            chapterCount: payload.chapters.count
-        ) else {
+        guard let selectedChapter = preparedChapterIndex(in: payload) else {
             send(.error(L10n.string("reader.noReadableContent")))
             return
         }

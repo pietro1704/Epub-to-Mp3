@@ -133,10 +133,8 @@ final class MacReaderBookLoad {
             fulltext = warmPayload
             LocalFulltextCache.recordWarmOpen(bookId: book.id)
             send(.warmHeader(book, warmPayload.chapters.count))
-            if !hasRestoredInitialPosition, let entry = ReaderProgressStore.read(bookId: book.id) {
-                selectedChapter = entry.chapterIndex
-            }
-            selectedChapter = min(max(selectedChapter, 0), max(0, warmPayload.chapters.count - 1))
+            selectedChapter = ReaderInitialChapter.openingIndex(in: warmPayload.chapters, bookID: book.id,
+                selectedChapter: selectedChapter, restored: hasRestoredInitialPosition) ?? 0
             if let row = tocRows.firstIndex(where: { $0.chapterIndex == selectedChapter }) {
                 send(.selectRow(row))
             }
@@ -257,15 +255,8 @@ final class MacReaderBookLoad {
             }
             return
         }
-        if !hasRestoredInitialPosition, let entry = ReaderProgressStore.read(bookId: bookID) {
-            selectedChapter = entry.chapterIndex
-        } else {
-            let firstReadableChapter = payload.chapters.firstIndex {
-                $0.text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 80
-            } ?? 0
-            selectedChapter = min(max(selectedChapter, firstReadableChapter), max(0, payload.chapters.count - 1))
-        }
-        selectedChapter = min(max(selectedChapter, 0), max(0, payload.chapters.count - 1))
+        selectedChapter = ReaderInitialChapter.openingIndex(in: payload.chapters, bookID: bookID,
+            selectedChapter: selectedChapter, restored: hasRestoredInitialPosition) ?? 0
         if let row = tocRows.firstIndex(where: { $0.chapterIndex == selectedChapter }) {
             send(.selectRow(row))
         }

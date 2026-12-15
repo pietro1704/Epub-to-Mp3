@@ -133,9 +133,9 @@ final class ReaderPositionPersistenceTests: XCTestCase {
         XCTAssertEqual(savedEntry()?.chapterIndex, 7)
     }
 
-    func testWithoutTheCoreLibraryTheWriteGoesAheadAsBefore() {
+    func testWithoutTheCoreLibraryNothingIsWritten() {
         let unavailable = ReadingPositionPolicy { _ in throw EmbeddedConverterError.artifactUnavailable }
-        XCTAssertTrue(unavailable.shouldWrite(restoreResolved: false, chapterIndex: 0, chapterCount: nil))
+        XCTAssertFalse(unavailable.shouldWrite(restoreResolved: false, chapterIndex: 0, chapterCount: nil))
     }
 }
 #endif

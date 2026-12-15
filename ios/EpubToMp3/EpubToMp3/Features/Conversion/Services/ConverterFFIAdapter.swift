@@ -46,6 +46,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var playingBook: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var readingPositionDecideSave: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var readingPositionOpeningTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playbackSpeedRead: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var playbackSpeedWrite: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -174,6 +175,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
         playingBook = symbol("converter_playing_book_json_v1",
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         readingPositionDecideSave = symbol("converter_reading_position_decide_save_json_v1",
+                                           as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
+        readingPositionOpeningTarget = symbol("converter_reading_position_opening_target_json_v1",
                                            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         playbackSpeedRead = symbol("converter_playback_speed_read_json_v1",
                                    as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)

@@ -56,7 +56,8 @@ final class ReaderProgressStoreTests: XCTestCase {
             EbookFulltext.Chapter(index: 3, name: "Chapter One", sourcePath: nil, text: String(repeating: "Readable text. ", count: 100), speechText: nil, html: nil, css: nil, charCount: 1_500, segments: nil, resources: nil, footnotes: nil),
         ]
 
-        XCTAssertEqual(ReaderInitialChapter.firstSubstantiveIndex(in: chapters), 2)
+        XCTAssertEqual(ReaderInitialChapter.openingIndex(in: chapters, bookID: "never-read-\(UUID().uuidString)",
+                                                        selectedChapter: 0, restored: false), 2)
     }
 
     /// The reader's selected-array position is not the EPUB chapter axis.

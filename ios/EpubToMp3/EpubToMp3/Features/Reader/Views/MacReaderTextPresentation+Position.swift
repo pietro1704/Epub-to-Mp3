@@ -33,7 +33,9 @@ extension MacReaderTextPresentation {
     /// the exact chapter + scroll fraction the user left off at. Runs on the
     /// next runloop tick so the scroll view has already been laid out.
     func restoreReadingProgressIfNeeded(bookId: String, completion: @escaping () -> Void) {
-        let entry = hasRestoredInitialPosition ? nil : ReaderProgressStore.read(bookId: bookId)
+        let saved = hasRestoredInitialPosition ? nil : ReaderProgressStore.read(bookId: bookId)
+        // A saved offset belongs to the saved chapter only.
+        let entry = saved?.chapterIndex == selectedChapter ? saved : nil
         let generation = loadGeneration
         let presentation = presentationGeneration
         let chapterIndex = selectedChapter

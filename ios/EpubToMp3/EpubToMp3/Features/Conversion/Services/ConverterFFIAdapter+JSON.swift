@@ -104,6 +104,7 @@ extension ConverterFFIAdapter {
 
     /// Whether a reading position may be written, as the JSON of `converter_reading_position_decide_save_json_v1`.
     func readingPositionDecideSaveJSON(request: Data) throws -> Data { try callJSON(readingPositionDecideSave, request: request) }
+    func readingPositionOpeningTargetJSON(request: Data) throws -> Data { try callJSON(readingPositionOpeningTarget, request: request) }
 
     /// Which speed a book plays at, as the JSON of `converter_playback_speed_read_json_v1`.
     func playbackSpeedReadJSON(request: Data) throws -> Data { try callJSON(playbackSpeedRead, request: request) }
