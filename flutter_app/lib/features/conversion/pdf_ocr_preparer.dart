@@ -19,6 +19,21 @@ final ValueNotifier<({int page, int total})?> pdfOcrProgress = ValueNotifier(
   null,
 );
 
+/// The one OCR preparation both transports run before a per-file parse, publishing the page being
+/// read on [pdfOcrProgress]. A folded (structure-only) parse never prepares OCR.
+Future<void> preparePdfForParse(PdfOcrPreparer? ocr, String inputPath) async {
+  if (ocr == null) return;
+  try {
+    await ocr.prepare(
+      inputPath,
+      onProgress: (page, total) =>
+          pdfOcrProgress.value = (page: page, total: total),
+    );
+  } finally {
+    pdfOcrProgress.value = null;
+  }
+}
+
 /// Reads the image-only pages of a PDF with the platform OCR and hands the text to the Rust
 /// core (a sidecar it reads on open). Pages already stored are not read again; a page that
 /// fails or reads blank is skipped so the rest of the book still opens.

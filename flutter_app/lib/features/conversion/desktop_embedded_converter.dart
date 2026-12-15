@@ -263,15 +263,7 @@ final class DesktopEmbeddedConverter extends UnavailableEmbeddedConverter
   }) async {
     _runner.requireWorkerLibrary();
     final libraryPath = _libraryPath;
-    try {
-      await _pdfOcr?.prepare(
-        inputPath,
-        onProgress: (page, total) =>
-            pdfOcrProgress.value = (page: page, total: total),
-      );
-    } finally {
-      pdfOcrProgress.value = null;
-    }
+    await preparePdfForParse(_pdfOcr, inputPath);
     final cacheDir = jobId.isEmpty
         ? null
         : await LocalFulltextCache.defaultDirectoryOrNull();

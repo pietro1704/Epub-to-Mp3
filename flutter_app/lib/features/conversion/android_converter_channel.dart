@@ -354,15 +354,9 @@ class AndroidEmbeddedConverter
   }) async {
     try {
       await ensureRuntimeLoaded();
-      try {
-        await _pdfOcr.prepare(
-          inputPath,
-          onProgress: (page, total) =>
-              pdfOcrProgress.value = (page: page, total: total),
-        );
+      if (perFile) {
+        await preparePdfForParse(_pdfOcr, inputPath);
         unawaited(repairPdfWordBoxes(inputPath));
-      } finally {
-        pdfOcrProgress.value = null;
       }
       final raw = await _channel.invokeMethod<String>('parse', {
         'inputPath': inputPath,
