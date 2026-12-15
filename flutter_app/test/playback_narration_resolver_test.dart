@@ -171,6 +171,29 @@ BookLanguageAnalysis _analysis({
 );
 
 void main() {
+  test('the active narration voice is logged with engine, voice and fallback', () {
+    expect(
+      narrationVoiceLogLine(
+        language: 'pt',
+        status: LanguageModelStatus.systemFallback,
+        source: 'automatic',
+        engine: 'system',
+        voice: 'Luciana',
+      ),
+      '[voice] language=pt status=system_fallback source=automatic engine=system voice=Luciana',
+    );
+    expect(
+      narrationVoiceLogLine(
+        language: 'pt',
+        status: LanguageModelStatus.selected,
+        source: 'primary',
+        engine: 'piper',
+        voice: null,
+      ),
+      '[voice] language=pt status=selected source=primary engine=piper voice=-',
+    );
+  });
+
   group('the narration comes from the plan when the converter has it', () {
     test('the request carries the correction, the choices, the installed models and the book voice', () async {
       final (cache, path) = await _fixture();

@@ -71,6 +71,7 @@ final class AudioPlayer: ObservableObject {
 
     typealias PlayerError = PlaybackFailure
 
+    private var activeVoiceLog = ActiveVoiceLog()
     private var pendingSeek: PendingPlaybackSeek { services.seeking.pending }
     private var queueObservation: AnyCancellable?
     private var player: AVQueuePlayer? { services.queue.player }
@@ -276,6 +277,7 @@ final class AudioPlayer: ObservableObject {
             stop()
         }
         self.snapshot = snapshot
+        activeVoiceLog.record(snapshot: snapshot, speechFallback: isUsingSpeechFallback)
         updateNowPlayingInfo()
     }
 

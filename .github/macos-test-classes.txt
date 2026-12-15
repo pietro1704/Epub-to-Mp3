@@ -121,3 +121,4 @@ ToolbarSettingsParityTests
 WidgetSmallLayoutTests
 ReaderBookAdapterEquivalenceTests
 PlaybackChapterExecutionTests
+ActiveVoiceLogTests
