@@ -185,44 +185,37 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
     func downloadWholeBook(_ book: BookEntity) async {
         let requestID = UUID()
         downloadRequestID = requestID
-        var persisted: JobSnapshot?
-        if let jobID = book.lastJobId {
-            persisted = await Task.detached(priority: .utility) {
-                AudiobookDownloadStorage.restoredPlaybackSnapshot(
-                    jobId: jobID,
-                    conversionSnapshot: RustConversionCoordinator.persistedSnapshot(jobID: jobID))
-            }.value
-            guard downloadRequestID == requestID else { return }
-        }
-        if case let .download(chapters) = LibraryWholeBookDownload.plan(for: persisted) {
+        var action = BookDownloadAction(library: library, presentUnavailable: { [weak self] in
+            await self?.showInConversion(bookID: book.id, requestID: requestID)
+        })
+        action.isCurrent = { [weak self] in self?.downloadRequestID == requestID }
+        action.keep = { [weak self] book, snapshot, chapters in
+            guard let self else { return }
             let downloads = ReaderChapterDownloads.shared(
-                book: book, library: library, settings: settings, snapshot: persisted)
+                book: book, library: library, settings: settings, snapshot: snapshot)
             downloads.observe(owner: self, onChange: {}, onError: { [weak self] title, message in
                 self?.presentMessage(title: title, message: message)
             })
             downloads.start(chapters)
-            return
         }
-        let resumed = await CancelledConversionResume(
-            run: { [library] in try await CancelledConversionResume.convert(bookID: $0, options: $1, library: library) },
-            onError: { [weak self] error in
-                self?.presentMessage(title: L10n.string("convert.title"),
-                                     message: AppErrorReporter.message(error, context: "Library download"))
-            }
-        ).resume(bookID: book.id)
-        if resumed {
-            // Keep the finished book; a run cancelled again recorded no job.
-            if let updated = library.books.first(where: { $0.id == book.id }), updated.lastJobId != book.lastJobId {
-                await downloadWholeBook(updated)
-            }
-            return
+        action.resume = { [library, weak self] bookID in
+            await CancelledConversionResume(
+                run: { try await CancelledConversionResume.convert(bookID: $0, options: $1, library: library) },
+                onError: { error in
+                    self?.presentMessage(title: L10n.string("convert.title"),
+                                         message: AppErrorReporter.message(error, context: "Library download"))
+                }
+            ).resume(bookID: bookID)
         }
-        guard downloadRequestID == requestID else { return }
+        await action.download(bookID: book.id)
+    }
+
+    /// The Conversion tab shows the book ready to convert; nothing starts.
+    private func showInConversion(bookID: String, requestID: UUID) async {
         do {
-            let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
+            let file = try await library.openBookFileAsync(id: bookID, markingRead: false)
             guard downloadRequestID == requestID else { return }
-            // The Conversion tab shows the book ready to convert; nothing starts.
-            onConvertBook?(file, book.id)
+            onConvertBook?(file, bookID)
         } catch {
             guard downloadRequestID == requestID else { return }
             presentMessage(title: L10n.string("convert.title"),
