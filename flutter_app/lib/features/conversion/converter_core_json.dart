@@ -28,6 +28,23 @@ typedef _FollowTargetNative = ffi.Int32 Function(
 typedef _FollowTargetDart = int Function(bool, int, int, bool);
 typedef _FreeNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeDart = void Function(ffi.Pointer<Utf8>);
+typedef _LogOpenNative = ffi.Int32 Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _LogOpenDart = int Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
+typedef _LogAppendNative = ffi.Int32 Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _LogAppendDart = int Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _LogFlushNative = ffi.Int32 Function();
+typedef _LogFlushDart = int Function();
 
 /// Where the converter library of this platform lives. Android loads it with the app;
 /// `EPUB2MP3_CONVERTER_FFI` overrides it (tests, development builds).
@@ -330,6 +347,21 @@ class ConverterCoreJson {
               'converter_playback_auto_start_json_v1',
             )
           : null,
+      _logOpen = library.providesSymbol('converter_device_log_open_v1')
+          ? library.lookupFunction<_LogOpenNative, _LogOpenDart>(
+              'converter_device_log_open_v1',
+            )
+          : null,
+      _logAppend = library.providesSymbol('converter_device_log_append_v1')
+          ? library.lookupFunction<_LogAppendNative, _LogAppendDart>(
+              'converter_device_log_append_v1',
+            )
+          : null,
+      _logFlush = library.providesSymbol('converter_device_log_flush_v1')
+          ? library.lookupFunction<_LogFlushNative, _LogFlushDart>(
+              'converter_device_log_flush_v1',
+            )
+          : null,
       _playingBook = library.providesSymbol('converter_playing_book_json_v1')
           ? library.lookupFunction<_JsonNative, _JsonNative>(
               'converter_playing_book_json_v1',
@@ -383,6 +415,9 @@ class ConverterCoreJson {
   final _JsonNative? _playbackRestoreTarget;
   final _JsonNative? _autoStart;
   final _JsonNative? _playingBook;
+  final _LogOpenDart? _logOpen;
+  final _LogAppendDart? _logAppend;
+  final _LogFlushDart? _logFlush;
   final _NoArgumentJsonNative? _autoStartOptions;
   final _JsonNative? _sentenceTiming;
   final _FollowTargetDart? _followTarget;
@@ -625,6 +660,43 @@ class ConverterCoreJson {
         ? null
         : _callJson(call, request, 'playing book request');
   }
+
+  /// Opens the bounded on-device log (DEVICE-LOGS-BOUNDED-20261214) in [directory]. False
+  /// with an older library or when the core cannot open it.
+  bool deviceLogOpen(String directory, String client) {
+    final call = _logOpen;
+    if (call == null) return false;
+    final dir = directory.toNativeUtf8();
+    final who = client.toNativeUtf8();
+    try {
+      return call(dir, who) == 0;
+    } finally {
+      malloc.free(dir);
+      malloc.free(who);
+    }
+  }
+
+  /// Appends one event to the on-device log; the core redacts text, secrets and paths.
+  bool deviceLogAppend(
+    String component,
+    String event,
+    Map<String, Object?> fields,
+  ) {
+    final call = _logAppend;
+    if (call == null) return false;
+    final c = component.toNativeUtf8();
+    final e = event.toNativeUtf8();
+    final f = jsonEncode(fields).toNativeUtf8();
+    try {
+      return call(c, e, f) == 0;
+    } finally {
+      malloc.free(c);
+      malloc.free(e);
+      malloc.free(f);
+    }
+  }
+
+  bool deviceLogFlush() => _logFlush?.call() == 0;
 
   /// `{defaultEnabled}` of "Resume playback when the app opens". Null with an older library.
   Map<String, dynamic>? playbackAutoStartOptions() {

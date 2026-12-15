@@ -9,6 +9,7 @@ import '../../services/latency_observation.dart';
 import 'file_narration_timelines.dart';
 import 'growing_chapter_audio_source.dart';
 import 'playback_sleep_timer.dart';
+import '../../services/device_log.dart';
 import 'produced_chapter_audio.dart';
 
 import 'audio_player_interface.dart';
@@ -91,6 +92,7 @@ class AudioPlayerService extends AudioPlayerInterface
       PlaybackPhase.failed => false,
     };
   }
+
   @override
   Stream<int?> get currentIndex => _player.currentIndexStream;
   @override
@@ -449,6 +451,7 @@ class AudioPlayerService extends AudioPlayerInterface
 
   @override
   Future<void> play() async {
+    DeviceLog.log('playback', 'play_requested');
     await _segmentUpdates;
     debugPrint(
       'AudioPlayer play requested sourceCount=${_chapterQueueURLs.length} segment=$_isSegmentMode',
@@ -500,6 +503,7 @@ class AudioPlayerService extends AudioPlayerInterface
 
   @override
   Future<void> pause() {
+    DeviceLog.log('playback', 'pause_requested');
     if (_preparingPlayback) {
       _preparingPlayback = false;
       _playbackState.notify();
@@ -611,6 +615,10 @@ class AudioPlayerService extends AudioPlayerInterface
   /// earliest truthful boundary available to this client for audible output.
   void _listenForPlayableAudio() {
     _playabilitySub ??= _player.playerStateStream.listen((state) {
+      DeviceLog.log('playback', 'state', {
+        'playing': state.playing,
+        'processing': state.processingState.name,
+      });
       if (!isPlayableProcessingState(state.processingState)) return;
       final id = _playbackJourneyId;
       if (id != null) {

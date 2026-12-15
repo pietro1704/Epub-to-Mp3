@@ -1,5 +1,6 @@
 import 'design_system/app_theme.dart';
 import 'features/playback/background_audio_config.dart';
+import 'services/device_log.dart';
 import 'services/ui_trace.dart';
 import 'services/legal/third_party_licenses.dart';
 import 'models/fallback_chapter_name.dart';
@@ -57,6 +58,7 @@ Future<void> main() async {
   // must not remain on the launch window while SharedPreferences is opening.
   registerBundledNativeLicenses();
   runApp(const _StartupShell());
+  unawaited(DeviceLog.instance.start());
   final prefs = await SharedPreferences.getInstance();
 
   // Match the native reader's default without changing the shared settings
