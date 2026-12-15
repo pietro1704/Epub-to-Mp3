@@ -1,3 +1,4 @@
+import 'converter_core_json.dart' show converterLibraryPath;
 import 'dart:ffi' as ffi;
 import 'dart:io';
 
@@ -239,17 +240,6 @@ final class DesktopTtsModelAdapter {
 
   static ffi.DynamicLibrary openLibrary() => _openLibrary();
 
-  static ffi.DynamicLibrary _openLibrary() {
-    final override = Platform.environment['EPUBTOMP3_CONVERTER_FFI'];
-    if (override != null && override.isNotEmpty) {
-      return ffi.DynamicLibrary.open(override);
-    }
-    if (Platform.isWindows) {
-      return ffi.DynamicLibrary.open('converter_ffi.dll');
-    }
-    if (Platform.isMacOS) {
-      return ffi.DynamicLibrary.open('libconverter_ffi.dylib');
-    }
-    return ffi.DynamicLibrary.open('libconverter_ffi.so');
-  }
+  static ffi.DynamicLibrary _openLibrary() =>
+      ffi.DynamicLibrary.open(converterLibraryPath());
 }

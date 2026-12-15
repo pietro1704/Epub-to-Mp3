@@ -46,16 +46,40 @@ typedef _LogAppendDart = int Function(
 typedef _LogFlushNative = ffi.Int32 Function();
 typedef _LogFlushDart = int Function();
 
-/// Where the converter library of this platform lives. Android loads it with the app;
-/// `EPUB2MP3_CONVERTER_FFI` overrides it (tests, development builds).
-String converterLibraryPath() {
-  final override = Platform.environment['EPUB2MP3_CONVERTER_FFI'];
-  if (override != null && override.isNotEmpty) return override;
-  if (Platform.isAndroid) return 'libconverter_ffi.so';
-  final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-  if (Platform.isWindows) return '$executableDirectory/converter_ffi.dll';
-  if (Platform.isMacOS) return 'libconverter_ffi.dylib';
-  return '$executableDirectory/lib/libconverter_ffi.so';
+/// Where the converter library of this platform lives. `EPUB2MP3_CONVERTER_FFI` (or its older
+/// alias `EPUBTOMP3_CONVERTER_FFI`) overrides it (tests, development builds). Every caller in the
+/// process resolves the same library through this one function.
+String converterLibraryPath() => resolveConverterLibraryPath(
+  environment: Platform.environment,
+  platform: Platform.isAndroid
+      ? 'android'
+      : Platform.isWindows
+      ? 'windows'
+      : Platform.isMacOS
+      ? 'macos'
+      : 'linux',
+  executableDirectory: () => File(Platform.resolvedExecutable).parent.path,
+);
+
+/// The precedence behind [converterLibraryPath], with the platform injected for tests.
+String resolveConverterLibraryPath({
+  required Map<String, String> environment,
+  required String platform,
+  required String Function() executableDirectory,
+}) {
+  for (final name in const [
+    'EPUB2MP3_CONVERTER_FFI',
+    'EPUBTOMP3_CONVERTER_FFI',
+  ]) {
+    final override = environment[name];
+    if (override != null && override.isNotEmpty) return override;
+  }
+  return switch (platform) {
+    'android' => 'libconverter_ffi.so',
+    'windows' => '${executableDirectory()}/converter_ffi.dll',
+    'macos' => 'libconverter_ffi.dylib',
+    _ => '${executableDirectory()}/lib/libconverter_ffi.so',
+  };
 }
 
 /// Where a later sentence of a streamed chunk starts: a chapter scalar offset and the seconds
