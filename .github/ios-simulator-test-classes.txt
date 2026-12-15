@@ -62,6 +62,7 @@ ConverterFFIAdapterSharedTests
 ConverterFFIStringOwnershipTests
 ConverterModelCatalogTests
 DeviceConversionBenchmarkTests
+DeviceLogTests
 DownloadManagerBackgroundTests
 DownloadManagerHelperTests
 EbookFulltextChapterAxisTests

@@ -17,7 +17,9 @@ class ReaderDocument {
     var activePreparedChapter: PreparedReaderChapterStore.Snapshot?
     var lastPreparedChapterOrdinal: Int?
     var registeredFontURLs: [URL] = []
-    var selectedChapter: Int = 0
+    var selectedChapter: Int = 0 {
+        didSet { if selectedChapter != oldValue { DeviceLog.log("reader", "chapter", ["ordinal": selectedChapter]) } }
+    }
     var hasRestoredInitialPosition: Bool = false
     let openJourney = ReaderOpenJourney()
 

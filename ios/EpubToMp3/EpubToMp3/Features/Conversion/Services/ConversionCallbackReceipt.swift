@@ -14,6 +14,7 @@ final class ConversionCallbackReceipt: @unchecked Sendable {
             let engine = fields?["engine"] as? String
             let modelID = (fields?["modelId"] as? String) ?? (fields?["model_id"] as? String)
             let voice = fields?["voice"] as? String
+            DeviceLog.log("conversion", "fallback", ["engine": engine ?? "", "voice": modelID ?? voice ?? ""])
             Task { @MainActor in PlatformFallbackNotice.show(engine: engine, modelID: modelID, voice: voice) }
         }
         progressHandler?(data)

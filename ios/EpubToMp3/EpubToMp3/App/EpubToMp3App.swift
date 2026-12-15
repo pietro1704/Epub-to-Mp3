@@ -101,6 +101,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     private var rootController: MacAppKitRootController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        DeviceLog.start()
         _ = SpeechModelLibraryClient.shared
         Task {
             await SpeechModelLibraryClient.shared.reconnectPendingTransfers()
@@ -180,6 +181,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        DeviceLog.start()
         ConversionLiveActivitySession.dismissOrphans()
         SystemConversionBackgroundPlatform.registerLaunchHandlers()
         backgroundPacing.start()
@@ -269,6 +271,8 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     }
 
     func deactivateRuntimeForScene() {
+        DeviceLog.log("app", "background")
+        DeviceLog.flush()
         player.services.system.deferInterruptedPlaybackUntilForeground()
         deactivateRuntime()
         guard libraryPersistenceWindow == .invalid else { return }
@@ -295,17 +299,23 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 #endif
 
 #if os(macOS)
+    func applicationDidResignActive(_ notification: Notification) {
+        DeviceLog.flush()
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         activateRuntime()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        DeviceLog.flush()
         player.persistResumePoint(force: true)
         do { try library.flushPersistenceSync() }
         catch { NSLog("Library termination persistence failed: %@", error.localizedDescription) }
     }
 #else
     func applicationWillTerminate(_ application: UIApplication) {
+        DeviceLog.flush()
         player.persistResumePoint(force: true)
         do { try library.flushPersistenceSync() }
         catch { NSLog("Library termination persistence failed: %@", error.localizedDescription) }

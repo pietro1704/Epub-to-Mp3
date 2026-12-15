@@ -274,6 +274,7 @@ final class ReaderTextPresentation {
             return
         }
         composition.textViewport.updateIndicator(testPage: isUITestFixture ? uiTestPageNumber : nil)
+        DeviceLog.readerPage(composition.pageIndicator.text)
     }
 
     func updatePaginatedTextHeight() -> Bool {
