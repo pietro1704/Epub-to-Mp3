@@ -177,24 +177,33 @@ void main() {
     expect(preferences.withPrimary(versioned).primary.session!.modelRevision, 'sha');
     expect(preferences.secondary, TtsSelection.faber);
   });
-  test('catalog filters unsupported runtime targets and old Android API', () {
+  test('catalog offers what converter-core marked compatible, not what Dart re-derives', () {
+    // converter-core evaluated Android API 28 (and the other rules) for this device: the second model needs 29.
     final catalog = TtsCatalog.decode(jsonEncode({'schema_version':3, 'android_api':28, 'providers':[
       {'provider':'piper','runtime':'piper','targets':['android'], 'capabilities':{'audio_bytes':true}},
     ],'entries':[
       _entry('compatible', 'piper', 'piper', 'sha', platforms: ['Android'], minimumAndroidApi: 28),
-      _entry('too-new', 'piper', 'piper', 'sha', platforms: ['Android'], minimumAndroidApi: 29),
+      _entry('too-new', 'piper', 'piper', 'sha', platforms: ['Android'], minimumAndroidApi: 29, compatible: false),
     ]}));
     expect(catalog.selections(target:'Android').map((s)=>s.modelId), ['compatible']);
-    expect(catalog.selections(target:'Android', androidApi:27), isEmpty);
+    // A provider that does not run on the target still hides the model.
     expect(catalog.selections(target:'Linux'), isEmpty);
+    // The platform and API fields are no longer re-checked: only converter-core's verdict counts.
+    final missingVerdict = TtsCatalog.decode(jsonEncode({'schema_version':3, 'providers':[
+      {'provider':'piper','runtime':'piper','targets':['android'], 'capabilities':{'audio_bytes':true}},
+    ],'entries':[
+      {..._entry('no-verdict', 'piper', 'piper', 'sha', platforms: ['Android']),
+       'compatibility': {'platforms': ['Android'], 'runtime_available': true}},
+    ]}));
+    expect(missingVerdict.selections(target:'Android'), isEmpty);
   });
 }
 
 Map<String, Object?> _entry(String id, String provider, String runtime, String revision,
     {List<String> platforms = const ['Android', 'Ios', 'Macos', 'Linux', 'Windows'],
-    int? minimumAndroidApi}) => {
+    int? minimumAndroidApi, bool compatible = true}) => {
   'identity': {'model_id': id, 'provider': provider, 'runtime': runtime, 'model_revision': revision},
   'language_evidence': {'routing_tags': ['pt'], 'exact_tags': []},
-  'compatibility': {'platforms': platforms, 'runtime_available': true, 'minimum_android_api': minimumAndroidApi},
+  'compatibility': {'platforms': platforms, 'runtime_available': true, 'minimum_android_api': minimumAndroidApi, 'compatible': compatible},
   'distribution': {'artifacts': [], 'download_bytes': 0},
 };

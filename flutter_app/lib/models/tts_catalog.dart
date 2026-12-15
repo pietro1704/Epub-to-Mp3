@@ -60,6 +60,8 @@ class TtsCatalog {
             'platforms': compatibility['platforms'],
             'minimum_android_api': compatibility['minimum_android_api'],
             'runtime_available': compatibility['runtime_available'],
+            // converter-core decided platform, Android API and phoneme data for this device.
+            'compatible': compatibility['compatible'],
             'artifacts': distribution['artifacts'],
             'download_bytes': distribution['download_bytes'],
             if (entry['presentation'] case {'model_name': final String name}
@@ -155,18 +157,17 @@ class TtsCatalog {
     );
   }
 
-  List<TtsSelection> selections({String? target, int? androidApi}) {
+  List<TtsSelection> selections({String? target}) {
     return _selections(
       target: target,
-      androidApi: androidApi,
       includeLow: false,
     );
   }
 
   /// Models offered only by the separately requested manual catalog.
-  List<TtsSessionSelection> manualModels({String? target, int? androidApi}) {
+  List<TtsSessionSelection> manualModels({String? target}) {
     if (!_manual) return const [];
-    return _selections(target: target, androidApi: androidApi, includeLow: true)
+    return _selections(target: target, includeLow: true)
         .map((selection) => selection.session!)
         .where(
           (identity) =>
@@ -200,9 +201,8 @@ class TtsCatalog {
   TtsSelection confirmedManualModel(
     TtsSessionSelection requested, {
     String? target,
-    int? androidApi,
   }) {
-    final ids = manualModels(target: target, androidApi: androidApi).where(
+    final ids = manualModels(target: target).where(
       (identity) =>
           identity.provider == requested.provider &&
           identity.runtime == requested.runtime &&
@@ -242,7 +242,6 @@ class TtsCatalog {
 
   List<TtsSelection> _selections({
     String? target,
-    int? androidApi,
     required bool includeLow,
   }) {
     final platform =
@@ -258,13 +257,9 @@ class TtsCatalog {
     return [
       for (final model in models)
         if (includeLow || model['low'] != true)
-          if (model['runtime'] is String && model['runtime_available'] == true)
-            if (model['platforms'] is! List ||
-                (model['platforms'] as List).contains(platform))
-              if (platform != 'Android' ||
-                  model['minimum_android_api'] == null ||
-                  (model['minimum_android_api'] as int) <=
-                      (androidApi ?? this.androidApi ?? 21))
+          if (model['runtime'] is String &&
+              model['runtime_available'] == true &&
+              model['compatible'] == true)
                 if (providers.any(
                   (provider) =>
                       provider['provider'] == model['engine'] &&
