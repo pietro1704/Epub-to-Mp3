@@ -214,8 +214,13 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             player.resumeChoiceCopy(readerChapterIndex: 0).listenTitle, L10n.string("common.cancel")
         ]))
         let cancel = try XCTUnwrap(sheetButtons.first { $0.title == L10n.string("common.cancel") })
+        // A repeated Play (keyboard, menu) while the choice is up must not queue a second one, as on iOS.
+        play.performClick(nil)
         cancel.performClick(nil)
-        try await pollUntil { window.attachedSheet == nil }
+        try await pollUntil { window.attachedSheet !== cancelSheet }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertNil(window.attachedSheet, "Only one start choice may be asked for.")
+        if let queued = window.attachedSheet { window.endSheet(queued, returnCode: .abort) }
         XCTAssertFalse(player.isPlaying)
         XCTAssertEqual(player.positionSeconds, cancelledAt, accuracy: 0.5)
         play.performClick(nil)

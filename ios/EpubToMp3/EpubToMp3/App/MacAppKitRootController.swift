@@ -448,7 +448,6 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         let belongsToReader = player.isPlaybackForReaderBook(bookID)
             || (player.snapshot != nil && library.books.first(where: { $0.id == bookID })?.lastJobId == player.snapshot?.jobId)
         if player.hasLoadedAudioQueue, belongsToReader {
-            let decision = player.playTapDecision(readerChapterIndex: chapterIndex, readerPageRatio: pageRatio)
             let playable = player.snapshot?.playableChapters ?? []
             let audibleChapter = player.activeStreamingChapterIndex
                 ?? (playable.indices.contains(player.currentChapterIndex)
@@ -462,28 +461,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                     self.playCurrentReaderPage()
                 }
             }
-            switch decision {
-            case .pause: player.pause()
-            case .resume: player.resume()
-            case .startFromReaderPage: playCurrentReaderPage()
-            case .offerStartChoice:
-                let copy = player.resumeChoiceCopy(readerChapterIndex: chapterIndex)
-                let alert = NSAlert()
-                alert.messageText = L10n.string("player.divergence.title")
-                alert.informativeText = copy.message
-                alert.addButton(withTitle: copy.returnTitle)
-                alert.addButton(withTitle: copy.listenTitle)
-                alert.addButton(withTitle: L10n.string("common.cancel"))
-                let resolve: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-                    guard let self else { return }
-                    if response == .alertSecondButtonReturn { listenHere() }
-                    else if response == .alertFirstButtonReturn {
-                        self.player.rememberReaderPlaybackAnchor()
-                        self.player.resume()
-                    }
-                }
-                if let window = view.window { alert.beginSheetModal(for: window, completionHandler: resolve) }
-            }
+            ReaderPlaybackTap.perform(player: player, chapterIndex: chapterIndex, pageRatio: pageRatio,
+                listenHere: listenHere, offer: { presentStartChoice($0) })
             return
         }
         if !belongsToReader, player.snapshot != nil {
@@ -493,6 +472,20 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             playCurrentReaderPage()
         } else {
             startPlaybackForCurrentBook()
+        }
+    }
+
+    private func presentStartChoice(_ choice: ReaderPlaybackTap.StartChoice) {
+        guard let window = view.window, window.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = L10n.string("player.divergence.title")
+        alert.informativeText = choice.message
+        alert.addButton(withTitle: choice.returnTitle)
+        alert.addButton(withTitle: choice.listenTitle)
+        alert.addButton(withTitle: L10n.string("common.cancel"))
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn { choice.resume() }
+            else if response == .alertSecondButtonReturn { choice.listen() }
         }
     }
 
