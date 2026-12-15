@@ -15,17 +15,7 @@ final class ReaderSettingsPresentation {
     private let refreshProbe: () -> Void
     private var settingsUpdateWorkItem: DispatchWorkItem?
     private var settingsCancellable: AnyCancellable?
-    private var appearanceAtOpen: Appearance?
-
-    private struct Appearance: Equatable {
-        let text: ReaderTextSettings
-        let margin: Double
-        let layout: ReaderLayout
-        let showsNumbers: Bool
-        let columns: Int
-        let theme: ReaderTheme
-        let pageTurn: PageTurnStyle
-    }
+    private var appearanceAtOpen: ReaderAppearanceSnapshot?
 
     init(document: ReaderBookDocument, composition: ReaderViewComposition, settings: AppSettings,
          textPresentation: ReaderTextPresentation, readingPosition: ReaderReadingPosition,
@@ -53,7 +43,7 @@ final class ReaderSettingsPresentation {
     /// modal sheet (mirrors `presentTOC()` / `showFootnotes()`).
     func presentReaderSettings() {
         settings.useBookScopeByDefault()
-        appearanceAtOpen = appearance()
+        appearanceAtOpen = ReaderAppearanceSnapshot(settings: settings)
         let controller = ReaderSettingsScreenController(settings: settings, isPDF: composition.contentSurface.kind == .pdf)
         controller.onChange = { [weak self] in
             self?.scheduleReaderSettingsUpdate()
@@ -72,7 +62,7 @@ final class ReaderSettingsPresentation {
     private func commitAppearance() {
         let content = composition.scrollView
         settings.isEditingAppearance = false
-        guard appearanceAtOpen != appearance() else {
+        guard appearanceAtOpen != ReaderAppearanceSnapshot(settings: settings) else {
             settings.objectWillChange.send()
             refreshProbe()
             return
@@ -91,13 +81,6 @@ final class ReaderSettingsPresentation {
             UIView.animate(withDuration: 0.2, animations: { content.alpha = 1 },
                            completion: { [weak self] _ in self?.refreshProbe() })
         })
-    }
-
-    private func appearance() -> Appearance {
-        Appearance(text: ReaderTextSettings(settings: settings), margin: settings.readerMargin,
-                   layout: settings.readerLayout, showsNumbers: settings.readerShowPageNumbers,
-                   columns: settings.readerColumns, theme: settings.readerTheme,
-                   pageTurn: settings.pageTurnStyle)
     }
 
     func scheduleReaderSettingsUpdate() {
