@@ -71,6 +71,18 @@ extension DeviceWorkflowTests {
         XCTAssertEqual(launches, 2)
     }
 
+    /// xcodebuild may also give up by itself, with an exit code instead of a timeout.
+    func testXcodebuildExitingWhileTheDeviceIsLockedRunsAgain() throws {
+        _ = try appFixture()
+        let locked = "NSLocalizedDescription=Unlock iPhone to Continue\n"
+            + "Early unexpected exit: Lost pending connection to the test runner before launch.\n"
+        let phases = NSMutableArray()
+        let work = try workflow(["test"], runner: runner(phases, failedLaunches: 1, output: locked),
+                                sleeper: { _ in }, notice: { _ in })
+        XCTAssertEqual(try work.execute()["status"] as? String, "passed")
+        XCTAssertEqual((phases as? [String] ?? []).filter { $0 == "testWall" }.count, 2)
+    }
+
     func testATimeoutOfATestThatStartedIsNotRetried() throws {
         _ = try appFixture()
         let base = fakeRunner(phases: NSMutableArray())
