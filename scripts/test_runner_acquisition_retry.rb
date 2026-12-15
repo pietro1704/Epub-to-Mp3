@@ -12,6 +12,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   MARKER = 'The job was not acquired by Runner of type hosted even after multiple attempts'
   HEAD = 'a' * 40
+  FABER_ARM = 'faber / Faber macOS preferences and installation (arm64)'
 
   def setup
     @workflow = YAML.load_file(File.join(ROOT, '.github/workflows/runner-acquisition-retry.yml'))
@@ -28,6 +29,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
         end
         exit 0
       end
+      exit 0 if ARGV.first(2) == %w[workflow run]
       endpoint = ARGV.find { |argument| argument.start_with?('repos/') }.sub(/\\?.*/, '')
       print JSON.parse(File.read(ENV.fetch('GH_FIXTURE'))).fetch(endpoint)
     RUBY
@@ -42,9 +44,10 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     @workflow.fetch('jobs').fetch('retry')
   end
 
-  def execute(jobs:, annotations: {}, attempt: 1, event: 'pull_request', current: HEAD, pr: '7', rerun_error: nil)
+  def execute(jobs:, annotations: {}, attempt: 1, event: 'pull_request', current: HEAD, pr: '7', rerun_error: nil,
+              path: '.github/workflows/ci.yml', branch: 'master', event_attempt: attempt)
     fixture = {
-      'repos/o/r/actions/runs/9' => JSON.generate('run_attempt' => attempt),
+      'repos/o/r/actions/runs/9' => JSON.generate('run_attempt' => attempt, 'status' => 'completed', 'path' => path, 'head_branch' => branch),
       'repos/o/r/pulls/7' => current,
       'repos/o/r/commits/master' => current,
       "repos/o/r/actions/runs/9/attempts/#{attempt}/jobs" => jobs.map { |id, name| "#{id}\t#{name}\n" }.join
@@ -54,7 +57,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     File.write(@log, '')
     environment = { 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'GH_LOG' => @log,
       'GH_FIXTURE' => File.join(@root, 'fixture.json'), 'REPO' => 'o/r', 'RUN_ID' => '9',
-      'HEAD_SHA' => HEAD, 'RUN_EVENT' => event, 'PR_NUMBER' => pr }
+      'HEAD_SHA' => HEAD, 'RUN_EVENT' => event, 'PR_NUMBER' => pr, 'RUN_ATTEMPT' => event_attempt.to_s }
     environment['RERUN_ERROR'] = rerun_error if rerun_error
     @out, @err, @status = Open3.capture3(environment, 'bash', '-c', job.fetch('steps').first.fetch('run'))
     assert @status.success?, @err unless rerun_error
@@ -65,12 +68,47 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     calls.include?('run rerun 9 --failed --repo o/r')
   end
 
+  def fallback?(calls)
+    calls.any? { |call| call.start_with?('workflow run faber-integration.yml ') }
+  end
+
+  def test_exhausted_faber_arm_runner_dispatches_intel_for_the_same_master_head
+    options = { jobs: { 1 => FABER_ARM, 2 => 'Validated merged source' }, annotations: { 1 => [MARKER] },
+      path: '.github/workflows/post-merge-validation.yml', event: 'workflow_dispatch' }
+    calls = execute(**options, attempt: 2)
+    assert rerun?(calls)
+    refute fallback?(calls)
+    calls = execute(**options, attempt: 3)
+    refute rerun?(calls)
+    assert_includes calls, "workflow run faber-integration.yml --repo o/r --ref master -f intel_only=true -f fallback_sha=#{HEAD}"
+    assert_includes @out, '::notice::'
+    assert_includes @out, 'arm64 was replaced by Intel'
+    refute fallback?(execute(**options, attempt: 3, event_attempt: 2))
+    refute fallback?(execute(**options, attempt: 3, current: 'b' * 40))
+    refute fallback?(execute(**options, attempt: 3, branch: 'feature'))
+    refute fallback?(execute(**options, attempt: 3, path: '.github/workflows/ci.yml'))
+    refute fallback?(execute(**options, attempt: 3, annotations: { 1 => ['Process completed with exit code 1.'] }))
+    refute fallback?(execute(**options, attempt: 3, jobs: { 1 => FABER_ARM.sub('arm64', 'x86_64') }))
+  end
+
+  def test_intel_fallback_rejects_a_dispatch_that_resolved_to_a_different_sha
+    faber = YAML.load_file(File.join(ROOT, '.github/workflows/faber-integration.yml'))
+    preflight = faber.fetch('jobs').fetch('macos-preferences').fetch('steps').first
+    assert_equal "inputs.fallback_sha != ''", preflight.fetch('if')
+    assert_equal "${{ inputs.fallback_sha }}", preflight.fetch('env').fetch('FALLBACK_SHA')
+    env = { 'GITHUB_REF' => 'refs/heads/master', 'GITHUB_SHA' => HEAD, 'FALLBACK_SHA' => HEAD, 'EXPECTED_ARCH' => 'x86_64' }
+    assert Open3.capture3(env, 'bash', '-e', '-c', preflight.fetch('run')).last.success?
+    out, _, status = Open3.capture3(env.merge('GITHUB_SHA' => 'b' * 40), 'bash', '-e', '-c', preflight.fetch('run'))
+    refute status.success?
+    assert_includes out, "::error::Intel fallback must validate post-merge master at #{HEAD}"
+  end
+
   def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
     assert_equal({ 'workflows' => ['CI', 'Post-merge validation'], 'types' => ['completed'] }, events.fetch('workflow_run'))
     assert_equal({}, @workflow.fetch('permissions'))
     assert_equal({ 'actions' => 'write', 'checks' => 'read', 'contents' => 'read', 'pull-requests' => 'read' }, job.fetch('permissions'))
-    assert_equal %q{contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 3}, job.fetch('if')
+    assert_includes job.fetch('if'), "github.event.workflow_run.run_attempt == 3 && github.event.workflow_run.name == 'Post-merge validation'"
     # Observed on PR #1188: an unacquired macOS job ends as cancelled, not failed.
     assert_includes job.fetch('steps').first.fetch('run'), 'select(.conclusion == "failure" or .conclusion == "cancelled")'
     assert_equal 5, job.fetch('timeout-minutes')

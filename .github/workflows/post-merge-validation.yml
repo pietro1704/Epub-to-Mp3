@@ -90,7 +90,7 @@ jobs:
       browser_runtime: false
       # Also the former native and isolation jobs: one ARM64 runner runs all three.
       native_host_tests: true
-      # Skip macOS preferences when scope confirmed they are untouched or validated on the merged PR head.
+      # Skip macOS preferences when the scope confirms their inputs are unchanged.
       macos_preferences: ${{ fromJSON(needs.scope.outputs.macos)['faber-native'] }}
 
   # Real-model browser conversion of the Rails Space, required for publication.

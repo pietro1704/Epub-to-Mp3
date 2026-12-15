@@ -107,7 +107,7 @@ test('a dispatch is scoped only when the batch asks for it', () => {
 const macosAll = { apple: true, 'ios-simulator': true, 'faber-native': true };
 const macosNone = { apple: false, 'ios-simulator': false, 'faber-native': false };
 
-test('post-merge skips macOS jobs when changes stay off Apple or match a PR head whose PR gate passed', () => {
+test('post-merge keeps macOS jobs for Apple or shared changes even after the Intel PR gate passes', () => {
   const base = 'a'.repeat(40), prHead = 'b'.repeat(40), tree = 'e'.repeat(40), otherTree = 'f'.repeat(40);
   const prRun = (patch = {}) => ({ id: 77, head_sha: prHead, status: 'completed', conclusion: 'success', event: 'pull_request',
     repository: { full_name: repo }, head_repository: { full_name: repo }, ...patch });
@@ -134,14 +134,14 @@ test('post-merge skips macOS jobs when changes stay off Apple or match a PR head
   assert.deepEqual(flutterOnly.jobs, { ...none, faber: true, flutter: true, linux: true });
   assert.deepEqual(flutterOnly.macos, macosNone);
 
-  // Single merged Apple PR whose exact tree matches PR head and PR gate passed: zero macOS jobs.
+  // The exact tree passed PR CI on Intel and still needs post-merge arm64 coverage.
   const appleValidated = decide({ sha, repo, event: 'push', api: makeApi(), run: makeGit('M\0ios/EpubToMp3/a.swift\0') });
-  assert.deepEqual(appleValidated.macos, macosNone);
-  assert.deepEqual(appleValidated.jobs, none);
+  assert.deepEqual(appleValidated.macos, macosAll);
+  assert.deepEqual(appleValidated.jobs, { ...none, faber: true });
 
-  // Shared Rust change whose exact tree passed PR gate: keeps Linux/Windows faber (Android/JNI), skips macOS jobs.
+  // Shared Rust changes also keep both architectures on master.
   const sharedValidated = decide({ sha, repo, event: 'push', api: makeApi(), run: makeGit('M\0crates/converter-core/src/lib.rs\0') });
-  assert.deepEqual(sharedValidated.macos, macosNone);
+  assert.deepEqual(sharedValidated.macos, macosAll);
   assert.deepEqual(sharedValidated.jobs, all);
 
   // Tree mismatch, failed/missing PR gate, fork PR, or full dispatch all fail closed and run macOS jobs.
@@ -157,7 +157,7 @@ test('post-merge skips macOS jobs when changes stay off Apple or match a PR head
   }
   assert.deepEqual(decide({ sha, repo, event: 'workflow_dispatch', api: () => { throw new Error('unused'); } }).macos, macosAll);
 
-  // Multi-commit batch: only skip macOS if the head PR's CI run actually ran and passed both macOS jobs.
+  // A later PR in the same batch cannot replace the master macOS validation.
   const mid = 'd'.repeat(40);
   const batchDocsHead = decide({
     sha, repo, event: 'push',
@@ -174,5 +174,5 @@ test('post-merge skips macOS jobs when changes stay off Apple or match a PR head
     ] }),
     run: makeGit('M\0ios/EpubToMp3/a.swift\0M\0ios/EpubToMp3/b.swift\0', `${sha}\n${mid}\n${base}\n`),
   });
-  assert.deepEqual(batchAppleHead.macos, macosNone, 'batch head PR that passed both macOS jobs on the exact combined tree validates macOS');
+  assert.deepEqual(batchAppleHead.macos, macosAll, 'the legacy PR check name does not attest to the runner architecture');
 });

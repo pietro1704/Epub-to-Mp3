@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       ios_simulator:
-        description: Run iOS Simulator UIKit tests (post-merge passes false when untouched or already green on the merged PR head)
+        description: Run iOS Simulator UIKit tests (post-merge passes false when macOS inputs are unchanged)
         type: boolean
         default: true
   workflow_dispatch:
@@ -537,7 +537,10 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-flutter-${{ steps.tool-versions.outputs.flutter }}-java-${{ steps.tool-versions.outputs.java }}-${{ hashFiles('flutter_app/android/**/*.gradle.kts', 'flutter_app/android/gradle.properties', 'flutter_app/android/gradle/wrapper/gradle-wrapper.properties', 'flutter_app/pubspec.lock') }}
-          restore-keys: android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-
+          restore-keys: |
+            android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-flutter-${{ steps.tool-versions.outputs.flutter }}-java-${{ steps.tool-versions.outputs.java }}-
+            android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-
+            android-jvm-downloads-${{ runner.os }}-
       - name: Resolve Flutter plugins and hosted Android SDK
         run: |
           mise exec -- ruby -e 'File.write("flutter_app/android/local.properties", "sdk.dir=#{ENV.fetch("ANDROID_HOME")}\nflutter.sdk=#{ARGV.fetch(0)}\n")' "$(mise where flutter)"
@@ -552,7 +555,26 @@ jobs:
         working-directory: flutter_app/android
         # Unit tests do not load Flutter assets or JNI. APK builds retain the
         # complete embedded-input guard and audit in the Faber workflow.
-        run: mise exec -- ruby ../../scripts/native_build_command.rb -- mise exec -- ./gradlew :app:testDebugUnitTest -x :app:copyFlutterAssetsDebug --max-workers=1 --no-daemon --console=plain '-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=256m'
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/android-jvm-gradle.log"
+          for attempt in 1 2; do
+            if mise exec -- ruby ../../scripts/native_build_command.rb -- mise exec -- ./gradlew \
+              :app:testDebugUnitTest -x :app:copyFlutterAssetsDebug --max-workers=1 --no-daemon --console=plain \
+              '-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=256m' 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if [[ "$attempt" == 2 ]]; then exit "$status"; fi
+            if grep -Eiq 'status code[: ]+429|HTTP(/[0-9.]+)?[[:space:]]+429|Too Many Requests' "$log" ||
+              { grep -Fiq 'Could not resolve' "$log" && grep -Eiq 'Could not (resolve|GET|HEAD|download|get resource).*https?://' "$log"; }; then
+              echo "::warning::Gradle could not download a remote dependency. Retrying once in 30 seconds."
+              sleep 30
+            else
+              exit "$status"
+            fi
+          done
       - name: Require executed Android JVM cases
         run: |
           mise exec -- ruby - <<'RUBY'
@@ -593,8 +615,7 @@ jobs:
       actions: read
 
   # iOS-only UIKit code (#if os(iOS), alerts, menus) runs on a real iOS Simulator; macOS tests and an
-  # iOS compile do not execute it. Post-merge skips it only when scope confirms it is untouched or
-  # already validated on the merged PR's exact tree.
+  # iOS compile do not execute it. Post-merge skips it when the scope confirms it is untouched.
   ios-simulator:
     name: iOS Simulator UIKit tests
     needs: [changes]
@@ -658,7 +679,7 @@ jobs:
             selected = scopes.fetch(scope)
             abort "Missing scope evidence: #{scope}" unless %w[true false].include?(selected)
             # Full post-merge validation already runs these as its own Faber, browser and audit jobs,
-            # and skips ios-simulator when scope confirmed it was untouched or green on the merged PR head.
+            # and skips ios-simulator when scope confirms it is untouched.
             skip_integrated = %w[apple-app android-jvm jni-contracts rails-browser rust-audit].include?(job) ||
               (job == 'ios-simulator' && ios_simulator_enabled == 'false')
             required = selected == 'true' && !(skip_integrated && integrated == 'true')

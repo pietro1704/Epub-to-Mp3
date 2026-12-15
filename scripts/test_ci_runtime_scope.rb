@@ -16,11 +16,14 @@ class CiRuntimeScopeTest < Minitest::Test
 
   def selected_faber_matrix(faber, event_name:, workflow_inputs:)
     expression = faber.fetch('jobs').fetch('macos-preferences').fetch('strategy').fetch('matrix').fetch('include')
-    structure = /\A\$\{\{\s*fromJSON\(\s*inputs\.macos_only\s*==\s*true\s*&&\s*'(?<arm>\[[^']+\])'\s*\|\|\s*github\.event_name\s*==\s*'workflow_dispatch'\s*&&\s*inputs\.intel_only\s*==\s*true\s*&&\s*'(?<intel>\[[^']+\])'\s*\|\|\s*'(?<full>\[[^']+\])'\s*\)\s*\}\}\z/
+    intel_gate = "inputs.macos_only == true && github.event_name == 'pull_request'"
+    intel_dispatch = "github.event_name == 'workflow_dispatch' && inputs.intel_only == true"
+    structure = /\A\$\{\{ fromJSON\(\(#{intel_gate} \|\| #{intel_dispatch}\) && '(?<intel>\[[^']+\])' \|\| inputs.macos_only == true && '(?<arm>\[[^']+\])' \|\| '(?<full>\[[^']+\])'\) \}\}\z/
     match = structure.match(expression)
     assert match, 'Matrix must select the explicit app gate or dispatch-only Intel mode before the full matrix'
-    focused = event_name == 'workflow_dispatch' && workflow_inputs.fetch('intel_only', false) == true
-    mode = workflow_inputs.fetch('macos_only', false) == true ? 'arm' : (focused ? 'intel' : 'full')
+    gate = workflow_inputs.fetch('macos_only', false)
+    intel = (gate && event_name == 'pull_request') || (workflow_inputs.fetch('intel_only', false) && event_name == 'workflow_dispatch')
+    mode = intel ? 'intel' : (gate ? 'arm' : 'full')
     JSON.parse(match[mode])
   end
 
@@ -347,7 +350,8 @@ def test_faber_intel_only_is_dispatch_only_and_leaves_reusable_calls_full
   call_inputs = events.fetch('workflow_call').fetch('inputs').to_h { |name, config| [name, config.fetch('default', false)] }
   assert_equal false, call_inputs.fetch('macos_only')
   refute dispatch_inputs.key?('macos_only')
-  assert_equal [expected_full.first], selected_faber_matrix(faber, event_name: 'pull_request', workflow_inputs: call_inputs.merge('macos_only' => true))
+  assert_equal expected_intel, selected_faber_matrix(faber, event_name: 'pull_request', workflow_inputs: call_inputs.merge('macos_only' => true))
+  assert_equal [expected_full.first], selected_faber_matrix(faber, event_name: 'workflow_dispatch', workflow_inputs: call_inputs.merge('macos_only' => true))
   assert_equal expected_full, selected_faber_matrix(faber, event_name: 'workflow_dispatch', workflow_inputs: call_inputs),
     'A reusable caller event may be workflow_dispatch, but undeclared workflow_call inputs keep the full matrix'
   assert_equal expected_full, selected_faber_matrix(faber, event_name: 'pull_request', workflow_inputs: defaults.merge('intel_only' => true))
@@ -383,14 +387,15 @@ end
     assert_includes mac.fetch('env').fetch('MISE_ENABLE_TOOLS'), "'rust,ruby'"
     foundation = mac.fetch('steps').find { |step| step['name'] == 'Test the Foundation-only Apple production seam' }
     refute_nil foundation
-    assert_equal "matrix.arch == 'arm64'", foundation.fetch('if')
+    assert_equal "env.PRIMARY_MAC_TESTS == 'true'", foundation.fetch('if')
     assert_includes foundation.fetch('run'), 'mise run apple:foundation:test'
     assert_includes foundation.fetch('run'), 'set -o pipefail'
     history = mac.fetch('steps').find { |step| step['name'] == 'Require the conversion history regression suite' }
     refute_nil history
-    assert_equal "matrix.arch == 'arm64'", history.fetch('if')
+    assert_equal foundation.fetch('if'), history.fetch('if')
     assert_operator mac.fetch('steps').index(foundation), :<, mac.fetch('steps').index(history)
-    assert_equal [{ 'os' => 'macos-15', 'arch' => 'arm64' }], selected_faber_matrix(faber, event_name: 'pull_request', workflow_inputs: { 'macos_only' => true })
+    assert_equal "Faber macOS preferences and installation (${{ inputs.macos_only == true && 'arm64' || matrix.arch }})", mac.fetch('name')
+    assert_equal "${{ matrix.arch == 'arm64' || inputs.macos_only == true || inputs.fallback_sha != '' }}", mac.fetch('env').fetch('PRIMARY_MAC_TESTS')
     evidence = File.join(@root, '.reports/tts-preferences')
     FileUtils.mkdir_p(evidence)
     execute = lambda do |log|
@@ -413,6 +418,55 @@ end
     package = File.read(File.expand_path('../ios/EpubToMp3/Package.swift', __dir__))
     assert_includes package, '"Features/Conversion/Services/SpeechModelLibraryClient.swift"'
     assert_includes package, '"Shared/Configuration/LocalSpeechModelReadiness.swift"'
+  end
+
+  def test_android_jvm_retries_only_remote_dependency_failures
+    step = @workflow.fetch('jobs').fetch('android-jvm').fetch('steps').find do |entry|
+      entry['name'] == 'Run Android JVM tests without packaging Flutter assets'
+    end
+    log = File.join(@root, 'gradle-invocations')
+    File.write(File.join(@root, 'mise'), <<~SH, perm: 0o700)
+      #!/bin/bash
+      echo run >> "$INVOCATIONS"
+      if [[ $(wc -l < "$INVOCATIONS") == 2 && "$RECOVER" == true ]]; then exit 0; fi
+      echo "$GRADLE_ERROR" >&2
+      exit 42
+    SH
+    File.write(File.join(@root, 'sleep'), "#!/bin/bash\n[[ $1 == 30 ]]\n", perm: 0o700)
+    execute = lambda do |error, recover|
+      File.write(log, '')
+      output, stderr, status = Open3.capture3({ 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'RUNNER_TEMP' => @root,
+        'INVOCATIONS' => log, 'GRADLE_ERROR' => error, 'RECOVER' => recover.to_s }, 'bash', '-e', '-c', step.fetch('run'))
+      [status.exitstatus, File.readlines(log).size, output + stderr]
+    end
+    rate_limit = "Could not GET 'https://repo.maven.apache.org/maven2/example'. Received status code 429 from server: Too Many Requests"
+    assert_equal [0, 2], execute.call(rate_limit, true).first(2)
+    assert_equal [42, 2], execute.call(rate_limit, false).first(2)
+    remote = "Could not resolve group:artifact:version.\n> Could not HEAD 'https://plugins.gradle.org/m2/example'. Read timed out"
+    assert_equal [0, 2], execute.call(remote, true).first(2)
+    assert_equal [42, 1], execute.call('Could not resolve project :local_module', true).first(2)
+    assert_equal [42, 1], execute.call('429 tests completed, 1 failed', true).first(2)
+  end
+
+  def test_simulator_uses_the_pr_intel_target_and_retains_its_check_name
+    workflow = YAML.load_file(File.expand_path('../.github/workflows/ios-simulator-tests.yml', __dir__))
+    job = workflow.fetch('jobs').fetch('ios-simulator')
+    assert_equal 'iOS Simulator UIKit tests', workflow.fetch('name')
+    assert_equal workflow.fetch('name'), job.fetch('name')
+    assert_equal "${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}", job.fetch('runs-on')
+    assert_equal "${{ github.event_name == 'pull_request' && 'x86_64' || 'arm64' }}", job.fetch('env').fetch('SIMULATOR_ARCH')
+    steps = job.fetch('steps')
+    target = steps.find { |step| step['name'] == 'Install the host Simulator Rust target' }.fetch('run')
+    build = steps.find { |step| step['name'] == 'Build the Simulator tests once' }.fetch('run')
+    assert_includes build, %q{ARCHS="$SIMULATOR_ARCH" -destination 'generic/platform=iOS Simulator'}
+    File.write(File.join(@root, 'uname'), "#!/bin/bash\necho \"$HOST_ARCH\"\n", perm: 0o700)
+    File.write(File.join(@root, 'mise'), "#!/bin/bash\necho \"$*\"\n", perm: 0o700)
+    { 'x86_64' => 'x86_64-apple-ios', 'arm64' => 'aarch64-apple-ios-sim' }.each do |arch, triple|
+      out, err, status = Open3.capture3({ 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'HOST_ARCH' => arch,
+        'SIMULATOR_ARCH' => arch }, 'bash', '-e', '-c', target)
+      assert status.success?, err
+      assert_equal "exec -- rustup target add #{triple}\n", out
+    end
   end
 
   def test_physical_android_fixture_requires_explicit_input_instead_of_inherited_dispatch
