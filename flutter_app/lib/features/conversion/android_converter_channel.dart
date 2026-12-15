@@ -427,30 +427,7 @@ class AndroidEmbeddedConverter
           message: 'converter-ffi returned no result',
         );
       }
-      final decoded = jsonDecode(result);
-      if (decoded is Map<String, dynamic> && decoded['manifest'] is Map) {
-        final manifest = Map<String, dynamic>.from(decoded['manifest'] as Map);
-        final chapters = manifest['chapters'];
-        if (chapters is! List || chapters.isEmpty) {
-          throw EmbeddedConversionFailure(
-            'EMPTY_MANIFEST',
-            'Rust converter returned no chapters',
-          );
-        }
-        return jsonEncode(manifest);
-      }
-      if (decoded is Map<String, dynamic> && decoded['audioPath'] is String) {
-        final audioPath = decoded['audioPath'] as String;
-        final manifestPath = decoded['manifestPath'];
-        if (manifestPath is String && manifestPath.isNotEmpty) {
-          return manifestPath;
-        }
-        return audioPath;
-      }
-      if (decoded is Map<String, dynamic> && decoded['chapters'] is List) {
-        return result;
-      }
-      return result;
+      return decodeConversionResult(result, requireChapters: true);
     } on MissingPluginException {
       throw EmbeddedConverterUnavailable();
     } on PlatformException catch (error) {
