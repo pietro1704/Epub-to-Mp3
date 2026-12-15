@@ -386,6 +386,13 @@ mod tests {
     use super::piper_synthesize;
     use std::ffi::CString;
 
+    /// The session (`RUNTIME`, `INITIALIZED`) is process-global: tests that touch it run one at a time.
+    static SESSION_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn session_test_lock() -> std::sync::MutexGuard<'static, ()> {
+        SESSION_TESTS.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn a_panic_message_reaches_the_error_text() {
         let text =
@@ -403,6 +410,7 @@ mod tests {
     #[cfg(feature = "piper-inference")]
     #[test]
     fn a_poisoned_session_is_reset_so_the_next_request_can_reload_it() {
+        let _serial = session_test_lock();
         use std::sync::atomic::Ordering;
         super::INITIALIZED.store(true, Ordering::Release);
         let runtime = super::RUNTIME.get_or_init(|| std::sync::Mutex::new(None));
@@ -431,6 +439,7 @@ mod tests {
 
     #[test]
     fn failed_synthesis_does_not_create_partial_output() {
+        let _serial = session_test_lock();
         let output = std::env::temp_dir().join(format!(
             "piper-runtime-no-partial-output-{}-{}.wav",
             std::process::id(),
@@ -454,6 +463,7 @@ mod tests {
     #[cfg(feature = "heavy-runtime-tests")]
     #[test]
     fn piper_inference_generates_valid_wav_from_vendored_model() {
+        let _serial = session_test_lock();
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let models = std::env::var_os("EPUB2MP3_PIPER_TEST_MODEL_ROOT")
             .map(PathBuf::from)
