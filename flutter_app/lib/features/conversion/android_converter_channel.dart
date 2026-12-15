@@ -262,7 +262,7 @@ class AndroidEmbeddedConverter
         raw,
         expectedChapterIndex: chapterIndex,
       );
-      source.complete();
+      source.complete(completedPath: result.path);
       await delivery.join();
       checkActive();
       return result;
