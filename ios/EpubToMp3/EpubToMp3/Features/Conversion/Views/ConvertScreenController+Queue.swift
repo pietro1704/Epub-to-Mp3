@@ -36,15 +36,8 @@ extension ConvertScreenController {
 
     func finishQueueEntry(_ id: String, attempt: Int) {
         let session = viewModel.session
-        switch session.phase {
-        case .completed:
-            if let jobID = viewModel.submittedJobId { queue.complete(id, jobID: jobID, attempt: attempt) }
-            else { queue.fail(id, error: viewModel.error ?? "", attempt: attempt) }
-        case .cancelled:
-            queue.cancel(id, attempt: attempt)
-        default:
-            queue.fail(id, error: viewModel.error ?? session.errorMessage ?? "", attempt: attempt)
-        }
+        queue.finish(id, attempt: attempt, phase: session.phase, jobID: viewModel.submittedJobId,
+                     error: viewModel.error ?? session.errorMessage ?? "")
     }
 
     /// Starts the first waiting conversion when none runs; the form shows what converts.
