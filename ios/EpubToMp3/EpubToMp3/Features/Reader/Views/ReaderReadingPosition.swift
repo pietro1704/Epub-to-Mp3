@@ -154,18 +154,12 @@ final class ReaderReadingPosition {
         let anchor = captureReadingAnchor()
         rememberViewportOffset(for: anchor)
         playback.publish(anchor, facts: facts(), isViewportTransitioning: isViewportTransitioning)
-        // Until the saved position is applied the reader only holds defaults (chapter 0, offset 0); writing them
-        // back would replace where the user stopped. converter-core owns the rule.
-        let restoreResolved = document.hasRestoredInitialPosition && scheduledInitialRestore == nil
-        guard positionPolicy.shouldWrite(restoreResolved: restoreResolved, chapterIndex: document.selectedChapter,
-                                         chapterCount: document.fulltext?.chapters.count) else { return }
-        ReaderProgressStore.save(
-            bookId: document.book.id,
-            chapterIndex: document.selectedChapter,
-            offsetFraction: Double(anchor.offsetFraction),
-            characterOffset: anchor.characterOffset,
-            defaults: progressDefaults
-        )
+        guard ReaderPositionTransaction.save(
+            bookID: document.book.id, chapterIndex: document.selectedChapter,
+            chapterCount: document.fulltext?.chapters.count,
+            restoreResolved: document.hasRestoredInitialPosition && scheduledInitialRestore == nil,
+            offsetFraction: Double(anchor.offsetFraction), characterOffset: anchor.characterOffset,
+            policy: positionPolicy, defaults: progressDefaults) else { return }
         if document.fulltext != nil { send(.prepareProjection(document.selectedChapter)) }
     }
 
