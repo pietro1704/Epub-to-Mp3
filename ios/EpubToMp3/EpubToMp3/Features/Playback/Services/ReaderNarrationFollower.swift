@@ -1,6 +1,10 @@
 import Combine
 import Foundation
 
+/// Whole-book scroll: whether the spoken character of a mounted neighbour chapter (reader position, rendered
+/// character offset) is already on screen. nil when the neighbour is not mounted or scroll is per chapter.
+typealias NarrationNeighbourVisibility = (_ readerChapter: Int, _ characterOffset: (String) -> Int) -> Bool?
+
 /// Connects the pure `ReaderFollowNarration` rules to a reader: it listens to the player's explicit jumps, is told
 /// about manual page turns, and on every pairing refresh asks the reader to move to the spoken passage when it must.
 /// Platform-neutral: the reader supplies how to read the narration state and how to move itself.
@@ -11,7 +15,7 @@ final class ReaderNarrationFollower {
     }
     /// Called when following pauses or resumes, so the reader can offer to resume it.
     var onSuspensionChange: (() -> Void)?
-    private var subscription: AnyCancellable?
+    private var subscriptions: Set<AnyCancellable> = []
     private let jumps: AnyPublisher<Void, Never>
     private let isNarrating: () -> Bool
     private let follow: () -> Void
@@ -31,13 +35,30 @@ final class ReaderNarrationFollower {
     var isSuspended: Bool { rules.isSuspended }
 
     func start(onJump: @escaping () -> Void) {
-        subscription = jumps.sink { [weak self] in
+        jumps.sink { [weak self] in
             self?.rules.apply(.explicitNarrationJump)
             onJump()
         }
+        .store(in: &subscriptions)
     }
 
-    func stop() { subscription = nil }
+    /// Everything a reader watches on the player: jumps, the audible position and state changes. It also
+    /// registers the reader's page numbers.
+    func observe(_ player: AudioPlayer, pages: ReaderPageSource, onJump: @escaping () -> Void,
+                 refresh: @escaping () -> Void) {
+        player.readerPages = pages
+        start(onJump: onJump)
+        player.playbackClock.audioOutput.$position
+            .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
+            .sink { _ in refresh() }
+            .store(in: &subscriptions)
+        player.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { refresh() }
+            .store(in: &subscriptions)
+    }
+
+    func stop() { subscriptions.removeAll() }
 
     func userTurnedThePage() {
         guard !isRevealing else { return }

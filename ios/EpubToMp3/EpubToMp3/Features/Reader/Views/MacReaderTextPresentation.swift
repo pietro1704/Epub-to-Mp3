@@ -118,6 +118,10 @@ final class MacReaderTextPresentation {
     }
     var mountedContinuousChapters: [Int] { continuous.mountedChapters }
 
+    func neighbourSpokenLineIsVisible(chapter: Int, characterOffset: (String) -> Int) -> Bool? {
+        isContinuousMode ? continuous.neighbourSpokenLineIsVisible(chapter: chapter, characterOffset: characterOffset) : nil
+    }
+
     /// Call after the main text view was fitted again (resize, font or margin change).
     func continuousDidFit() {
         if isContinuousMode {

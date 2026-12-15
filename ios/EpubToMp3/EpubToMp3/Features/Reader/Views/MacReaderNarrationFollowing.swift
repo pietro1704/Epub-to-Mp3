@@ -15,6 +15,7 @@ final class MacReaderNarrationFollowing {
     private let settings: AppSettings
     private let showChapterIndex: (Int) -> Void
     private let isUserInput: () -> Bool
+    private let neighbourVisibility: NarrationNeighbourVisibility?
     private var observations: Set<AnyCancellable> = []
     private var isObserving = false
     private var goToNarrationTask: Task<Void, Never>?
@@ -54,9 +55,11 @@ final class MacReaderNarrationFollowing {
 
     init(document: MacReaderDocument, composition: MacReaderViewComposition, player: AudioPlayer,
          settings: AppSettings, showChapterIndex: @escaping (Int) -> Void,
-         isUserInput: @escaping () -> Bool = MacReaderNarrationFollowing.currentEventIsUserInput) {
+         isUserInput: @escaping () -> Bool = MacReaderNarrationFollowing.currentEventIsUserInput,
+         neighbourVisibility: NarrationNeighbourVisibility? = nil) {
         self.document = document
         self.isUserInput = isUserInput
+        self.neighbourVisibility = neighbourVisibility
         self.composition = composition
         self.player = player
         self.settings = settings
@@ -89,23 +92,16 @@ final class MacReaderNarrationFollowing {
     func observe() {
         guard !isObserving else { return }
         isObserving = true
-        player.readerPages = pageSource
-        follower.start { [weak self] in
-            self?.pdfPlace.forget()
-            self?.refresh()
-        }
+        follower.observe(player, pages: pageSource,
+                         onJump: { [weak self] in
+                             self?.pdfPlace.forget()
+                             self?.refresh()
+                         },
+                         refresh: { [weak self] in self?.refresh() })
         follower.onSuspensionChange = { [weak self] in self?.updateResumeFollowingOffer() }
         composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
         pdfHighlight.observe()
-        player.playbackClock.audioOutput.$position
-            .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
-            .sink { [weak self] _ in self?.refresh() }
-            .store(in: &observations)
-        player.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.refresh() }
-            .store(in: &observations)
         let clip = scrollView.contentView
         clip.postsBoundsChangedNotifications = true
         NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)
@@ -230,11 +226,11 @@ final class MacReaderNarrationFollowing {
                 && place.flatMap { PDFNarratedLine($0, in: pdf) }?.isOnScreen != false
         }
         guard let location = ReaderPlaybackLocation(player: player),
-              let text = scrollView.documentView as? NSTextView, let chapter = document.chapter(at: document.selectedChapter),
-              chapter.zeroBasedEpubIndex == location.chapterIndex else { return false }
-        let offset = location.characterOffset(chapterText: chapter.text, renderedText: text.string)
-        return ReaderNarrationPairing.isPaired(spokenChapter: location.chapterIndex, spokenOffset: offset,
-                                               readerChapter: chapter.zeroBasedEpubIndex, visible: readableCharacterRange(in: text))
+              let text = scrollView.documentView as? NSTextView,
+              let chapter = document.chapter(at: document.selectedChapter) else { return false }
+        return ReaderNarrationPairing.isPaired(
+            location, shown: chapter, chapters: document.fulltext?.chapters, renderedText: text.string,
+            visible: { readableCharacterRange(in: text) }, neighbour: neighbourVisibility)
     }
 
     /// The visible characters without the lines a one-column page hides for the next page.
