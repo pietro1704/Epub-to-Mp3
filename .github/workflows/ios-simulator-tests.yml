@@ -78,8 +78,21 @@ jobs:
       - uses: ./.github/actions/rust-build-cache
         with:
           namespace: ffi-ios-sim-nopiper
+      # `brew install xcodegen` took 8-11 minutes on macos-15-intel (runs 49503573698, 49505484853); the pinned
+      # universal release binary installs in seconds.
       - name: Install the project generator
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          version=2.49.1
+          sha256=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip"
+          echo "$sha256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          sudo mkdir -p /usr/local/bin /usr/local/share
+          sudo cp -R "$RUNNER_TEMP/xcodegen/share/xcodegen" /usr/local/share/
+          sudo cp "$RUNNER_TEMP/xcodegen/bin/xcodegen" /usr/local/bin/xcodegen
+          xcodegen --version
       - name: Build converter-ffi for the Simulator (no Piper)
         run: mise run converter-ffi:ios-simulator
       # The Mac build guard refuses to compile Rust while a Simulator is booted, so boot after it.
