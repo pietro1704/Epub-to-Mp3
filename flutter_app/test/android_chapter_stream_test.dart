@@ -49,6 +49,39 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     },
   );
+  test('a second stream for the same output is refused like on desktop and leaves the first untouched', () async {
+    const channel = MethodChannel(AndroidEmbeddedConverter.channelName);
+    final events = StreamController<dynamic>.broadcast();
+    final handshake = Completer<bool>();
+    final waiting = Completer<void>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'status') return {'engineReady': true};
+      if (call.method == 'cancelConversion') return null;
+      if (call.method == 'streamReady') {
+        if (!waiting.isCompleted) waiting.complete();
+        return handshake.future;
+      }
+      return null;
+    });
+    final converter = AndroidEmbeddedConverter(channel: channel, chunkEvents: events.stream);
+    final first = converter.streamChapter(
+      inputPath: '/book.epub', outputPath: '/same-output', chapterIndex: 1, onFirstAudio: (_) async {},
+    );
+    final firstFailure = expectLater(first, throwsStateError);
+    await waiting.future;
+    await expectLater(
+      converter.streamChapter(
+        inputPath: '/book.epub', outputPath: '/same-output', chapterIndex: 2, onFirstAudio: (_) async {},
+      ),
+      throwsA(isA<EmbeddedConversionFailure>().having((e) => e.code, 'code', 'CONVERSION_BUSY')),
+    );
+    // The refused call must not have dropped the first stream's registration: cancelling still reaches it.
+    await converter.cancelStreamingChapter('/same-output');
+    handshake.complete(true);
+    await firstFailure;
+    await events.close();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+  });
   test('a mid-chapter start reaches the native bridge as a source text offset', () async {
     const channel = MethodChannel(AndroidEmbeddedConverter.channelName);
     final events = StreamController<dynamic>.broadcast();
