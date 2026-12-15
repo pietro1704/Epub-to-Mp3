@@ -74,9 +74,7 @@ enum ReaderPaginatedTextLayout {
         var requiresScrollingFallback: Bool { oversizedFragment != nil }
 
         func pageIndex(at contentOffset: CGFloat) -> Int {
-            guard canonicalPageOffsets.count > 1 else { return 0 }
-            let epsilon: CGFloat = 0.5
-            return canonicalPageOffsets.lastIndex(where: { $0 <= contentOffset + epsilon }) ?? 0
+            ReaderPaginatedTextLayout.pageIndex(of: contentOffset, in: canonicalPageOffsets)
         }
 
         func pageOffset(for pageIndex: Int) -> CGFloat {
@@ -106,18 +104,9 @@ enum ReaderPaginatedTextLayout {
         /// way it belongs to the next page. This is never a substitute for a
         /// clean `clippingReport` on a canonical page.
         func bottomOverflowMaskRange(at contentOffset: CGFloat) -> ClosedRange<CGFloat>? {
-            let viewport = readingViewport(at: contentOffset)
-            guard let following = protectedFragments.first(where: { $0.contentRect.maxY > viewport.maxY + 0.5 }),
-                  following.contentRect.minY < viewport.minY + pageHeight - 0.5 else {
-                return nil
-            }
-            guard let lastCompleteBottom = protectedFragments
-                .filter({ $0.contentRect.minY >= viewport.minY - 0.5 && $0.contentRect.maxY <= viewport.maxY + 0.5 })
-                .map(\.contentRect.maxY)
-                .max() else {
-                return nil
-            }
-            return min(lastCompleteBottom, viewport.maxY)...viewport.maxY
+            ReaderPaginatedTextLayout.bottomOverflowMaskRange(
+                lines: protectedFragments.map(\.contentRect), at: contentOffset,
+                pageHeight: pageHeight, bottomInset: bottomInset)
         }
 
         /// A raw chrome-transition offset can begin in the middle of a line.
@@ -244,6 +233,23 @@ enum ReaderPaginatedTextLayout {
             lines.append((glyphs, rect))
         }
         return lines
+    }
+
+    /// The page that holds `offset`; `tolerance` absorbs a scroll position that lands just short of a page start.
+    nonisolated static func pageIndex(of offset: CGFloat, in starts: [CGFloat], tolerance: CGFloat = 0.5) -> Int {
+        starts.lastIndex { $0 <= offset + tolerance } ?? 0
+    }
+
+    /// The slice at the bottom of a page to cover: from the last whole line to the viewport edge, when part of
+    /// the following line is on screen. `lines` are in scroll-content coordinates.
+    nonisolated static func bottomOverflowMaskRange(lines: [CGRect], at offset: CGFloat, pageHeight: CGFloat,
+                                        bottomInset: CGFloat) -> ClosedRange<CGFloat>? {
+        let limit = offset + max(0, pageHeight - bottomInset)
+        guard let following = lines.first(where: { $0.maxY > limit + 0.5 }),
+              following.minY < offset + pageHeight - 0.5,
+              let lastBottom = lines.filter({ $0.minY >= offset - 0.5 && $0.maxY <= limit + 0.5 })
+                  .map(\.maxY).max() else { return nil }
+        return min(lastBottom, limit)...limit
     }
 
     /// Where each page begins: at the top of the first line that did not fit on the previous one, so a line is

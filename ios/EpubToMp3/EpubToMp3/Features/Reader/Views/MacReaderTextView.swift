@@ -41,7 +41,7 @@ final class MacReaderTextView: NSTextView, NSTextViewDelegate {
     /// Linked views drawing the other columns; they live inside this view.
     var columnViews: [MacReaderTextView] = []
     /// One-column page starts for one viewport height; every layout fit discards them.
-    var cachedPageStarts: (viewportHeight: CGFloat, starts: [CGFloat])?
+    var cachedPageStarts: (viewportHeight: CGFloat, starts: [CGFloat], lines: [CGRect])?
     private weak var columnHost: MacReaderTextView?
 
     func makeColumn(frame: NSRect, container: NSTextContainer) -> MacReaderTextView {

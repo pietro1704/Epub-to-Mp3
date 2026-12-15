@@ -189,12 +189,15 @@ extension MacReaderTextPresentation {
         if let offset { bounds.origin.y = offset }
         guard let starts = pageStarts() else { pageMask.isHidden = true; return }
         let index = MacReaderTextLayout.pageIndex(of: bounds.origin.y, in: starts)
-        guard abs(starts[index] - bounds.origin.y) <= 1, index + 1 < starts.count,
-              starts[index + 1] < bounds.maxY else { pageMask.isHidden = true; return }
+        guard abs(starts[index] - bounds.origin.y) <= 1,
+              let lines = textView.cachedPageStarts?.lines,
+              let range = ReaderPaginatedTextLayout.bottomOverflowMaskRange(
+                  lines: lines, at: starts[index], pageHeight: bounds.height,
+                  bottomInset: textView.textContainerInset.height) else { pageMask.isHidden = true; return }
         if pageMask.superview !== textView { textView.addSubview(pageMask) }
         pageMask.color = settings.readerColors.background
-        pageMask.frame = NSRect(x: 0, y: starts[index + 1], width: textView.frame.width,
-                                height: bounds.maxY - starts[index + 1])
+        pageMask.frame = NSRect(x: 0, y: range.lowerBound, width: textView.frame.width,
+                                height: bounds.maxY - range.lowerBound)
         pageMask.isHidden = false
     }
 

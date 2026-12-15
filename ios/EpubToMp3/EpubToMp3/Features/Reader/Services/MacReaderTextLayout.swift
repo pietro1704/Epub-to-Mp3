@@ -75,13 +75,13 @@ enum MacReaderTextLayout {
             .map { $0.rect.offsetBy(dx: 0, dy: originY) }
         let starts = ReaderPaginatedTextLayout.pageStarts(
             lines: lines, usableHeight: viewportHeight - textView.textContainerInset.height)
-        host?.cachedPageStarts = (viewportHeight, starts)
+        host?.cachedPageStarts = (viewportHeight, starts, lines)
         return starts
     }
 
     /// The page that holds the document position `y`.
     static func pageIndex(of y: CGFloat, in starts: [CGFloat]) -> Int {
-        starts.lastIndex { $0 <= y + 1 } ?? 0
+        ReaderPaginatedTextLayout.pageIndex(of: y, in: starts, tolerance: 1)
     }
 
     static func showsColumns(_ textView: NSTextView) -> Bool {
