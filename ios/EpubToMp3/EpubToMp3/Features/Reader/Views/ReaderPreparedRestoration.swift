@@ -135,9 +135,8 @@ final class ReaderPreparedRestoration {
                     chapterOrdinal: progress.chapterIndex,
                     fulltextURL: fulltextURL
                   ),
-                  snapshot.catalogChapters?.count == snapshot.chapterCount,
                   snapshot.chapter.hasReadableContent,
-                  PreparedReaderChapterStore.sourceMatches(snapshot, fulltextURL: fulltextURL),
+                  ReaderPreparedCache.isCurrent(snapshot, bookID: bookID),
                   !Task.isCancelled else { return nil }
             let validatedAt = DispatchTime.now().uptimeNanoseconds
             stageObserver?("projection_snapshot_validated", validatedAt)

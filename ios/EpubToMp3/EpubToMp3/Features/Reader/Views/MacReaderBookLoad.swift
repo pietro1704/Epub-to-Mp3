@@ -196,7 +196,8 @@ final class MacReaderBookLoad {
             let cachedPayload: EbookFulltext?
             if case .catalog(let payload) = first { cachedPayload = payload }
             else { cachedPayload = try await attempt.read { await catalogTask.value } }
-            let arrival = try await opening.resolve(attempt, cached: cachedPayload,
+            let cache = ReaderPreparedCache.usable(cachedPayload, bookID: book.id)
+            let arrival = try await opening.resolve(attempt, cached: cache.payload,
                 openSource: { try await self.library.openBookFileAsync(id: $0) }) { url, attempt in
                     let fonts = try await attempt.read {
                         await Task.detached(priority: .utility) {
@@ -218,6 +219,7 @@ final class MacReaderBookLoad {
                 observation.recordControlsUsable()
             case .text(let payload, let fromDisk):
                 try await publish(payload, fromDisk: fromDisk, attempt: attempt)
+                if !fromDisk, cache.repairsTitles { ReaderPreparedCache.markTitlesRepaired(bookID: book.id) }
             }
         } failure: { [weak self] error in self?.send(.failure(error)) }
     }
@@ -295,14 +297,12 @@ final class MacReaderBookLoad {
 
     private func recordPreparedControlsUsable(bookID: String, generation: UUID,
                                               onResolved: (() -> Void)?) {
-        guard let snapshot = activePreparedChapter,
-              snapshot.catalogChapters?.count == snapshot.chapterCount,
-              let source = LocalFulltextCache.storageURL(bookId: bookID) else {
+        guard let snapshot = activePreparedChapter else {
             onResolved?()
             return
         }
         observeOpenStage("prepared_controls_source_check_started")
-        let matches = PreparedReaderChapterStore.sourceMatches(snapshot, fulltextURL: source)
+        let matches = ReaderPreparedCache.isCurrent(snapshot, bookID: bookID)
         guard isActiveLoad(generation, bookID: bookID) else { onResolved?(); return }
         observeOpenStage("prepared_controls_source_check_completed")
         if matches { observation.recordControlsUsable() }
