@@ -59,7 +59,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     private let queue: ConversionQueueStore
     /// The waiting entry whose turn it is, so `submit` marks it running instead of adding another.
     private var pendingQueueEntryID: String?
-    private var activeQueueAttempt: (id: String, number: Int)?
+    private lazy var runner = ConversionQueueRunner(queue: queue, viewModel: viewModel)
     private var deliveryMessage: String?
     private var isDelivering = false
     private(set) var selectedBookID: String?
@@ -274,7 +274,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     func submit() async {
-        guard activeQueueAttempt == nil, !isPreparingSource, !viewModel.isSubmitting, let file = viewModel.selectedFile,
+        guard runner.active == nil, !isPreparingSource, !viewModel.isSubmitting, let file = viewModel.selectedFile,
               let bookID = selectedBookID else { return }
         view.window?.makeFirstResponder(nil)
         readOptions()
@@ -310,14 +310,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             refresh()
             return
         }
-        let attempt = entry.attempt ?? 0
-        activeQueueAttempt = (entry.id, attempt)
-        await viewModel.submit(recoveryJobID: entry.resumeJobID) {
-            self.queue.summary.current == entry.id && (self.queue.entry(entry.id)?.attempt ?? 0) == attempt
-        }
-        let wasActive = queue.summary.current == entry.id && (queue.entry(entry.id)?.attempt ?? 0) == attempt
-        activeQueueAttempt = nil
-        finishQueueEntry(entry.id, attempt: attempt)
+        let attempt = ConversionQueueRunner.Attempt(id: entry.id, number: entry.attempt ?? 0)
+        await viewModel.submit(recoveryJobID: entry.resumeJobID) { self.runner.isCurrent(attempt) }
+        let wasActive = runner.finish(attempt)
         let audioRemoved = audioRemovedDuringConversion
         convertingBookID = nil
         audioRemovedDuringConversion = false
@@ -350,33 +345,24 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
             queue.add(id: id, title: queueTitle(bookID: bookID, file: file), source: bookID,
                       payload: queuePayload(for: file))
         }
-        queue.start(id)
-        guard queue.summary.current == id else { return nil }
-        return queue.entry(id)
+        return runner.start(id)
     }
 
     private func queueTitle(bookID: String, file: URL) -> String {
         library.books.first { $0.id == bookID }?.title ?? file.deletingPathExtension().lastPathComponent
     }
 
-    private func finishQueueEntry(_ id: String, attempt: Int) {
-        let session = viewModel.session
-        queue.finish(id, attempt: attempt, phase: session.phase, jobID: viewModel.submittedJobId,
-                     error: viewModel.error ?? session.errorMessage ?? "")
-    }
-
     /// Starts the first waiting conversion when none runs.
     func advanceQueue() async {
-        guard activeQueueAttempt == nil, !viewModel.isSubmitting, !isPreparingSource, let id = queue.summary.next,
-              let entry = queue.entry(id) else { return }
+        guard !isPreparingSource, let entry = runner.next else { return }
+        let id = entry.id
         if let path = entry.payload?["file"] {
             await selectQueuedFile(URL(fileURLWithPath: path), bookID: entry.source)
         } else {
             await selectLibraryBook(entry.source, startImmediately: false)
         }
         guard selectedBookID == entry.source else {
-            queue.start(id)
-            queue.fail(id, error: sourceError ?? "", attempt: entry.attempt ?? 0)
+            runner.reject(entry, reason: sourceError ?? "")
             refresh()
             await advanceQueue()
             return
@@ -385,8 +371,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
         let text = try? await viewModel.queuedChapterText(entry.payload)
         guard selectionID == selection, queue.summary.next == id else { return }
         guard let text else {
-            queue.start(id)
-            queue.fail(id, error: L10n.string("convert.error.invalidChapterRange"), attempt: entry.attempt ?? 0)
+            runner.reject(entry, reason: L10n.string("convert.error.invalidChapterRange"))
             refresh()
             await advanceQueue()
             return
@@ -417,10 +402,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     private func refreshQueue() {
-        if let attempt = activeQueueAttempt, viewModel.session.phase == .converting,
-           let percent = viewModel.session.progress?.percent, percent.isFinite {
-            queue.progress(attempt.id, ratio: min(max(percent, 0), 100) / 100, attempt: attempt.number)
-        }
+        runner.reportProgress()
         form.queueTitle.isHidden = queue.rows.isEmpty
         form.queueList.isHidden = queue.rows.isEmpty
         form.queueList.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -463,18 +445,9 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     @objc private func toggleQueuePause(_ sender: NSButton) {
-        guard let id = sender.identifier?.rawValue, let entry = queue.entry(id) else { return }
-        switch entry.state {
-        case .paused:
-            queue.resume(id)
-            Task { [weak self] in await self?.advanceQueue() }
-        case .queued, .running:
-            let isActive = activeQueueAttempt?.id == id
-            queue.pause(id, jobID: isActive ? viewModel.session.activeJobID : nil)
-            if isActive, queue.entry(id)?.state == .paused { viewModel.cancel() }
-        default:
-            return
-        }
+        guard let id = sender.identifier?.rawValue,
+              runner.togglePause(id, cancel: { viewModel.cancel() }) else { return }
+        if queue.entry(id)?.state == .queued { Task { [weak self] in await self?.advanceQueue() } }
         refresh()
     }
 
@@ -487,7 +460,6 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
     }
 
     private func recoverIfNeeded(file: URL, bookID: String, selection: UUID) async {
-        guard let failure = viewModel.session.failure else { return }
         let request = viewModel.session.requestID
         let isCurrent = { [weak self] in
             guard let self else { return false }
@@ -495,16 +467,7 @@ final class MacConvertScreenController: NSViewController, NSTextFieldDelegate {
                 && self.viewModel.session.requestID == request && !self.viewModel.isSubmitting
                 && self.isViewLoaded && self.view.window != nil
         }
-        if BookLanguageUncertain.decode(failure) != nil {
-            if await BookLanguagePicker.recover(failure, bookID: bookID, isCurrent: isCurrent), isCurrent() {
-                await submit()
-            }
-        } else if TtsLanguageMismatch.decode(failure) != nil,
-                  let choice = await TtsRecoveryAlert.choose(for: failure, isCurrent: isCurrent), isCurrent() {
-            viewModel.recoverySelection = choice.candidate
-            viewModel.recoveryLanguage = choice.language
-            await submit()
-        }
+        if await runner.recover(bookID: { bookID }, isCurrent: isCurrent) { await submit() }
     }
 
     private func updatePreferences() {

@@ -26,8 +26,8 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
     var currentBookID: String?
     let queue: ConversionQueueStore
     /// The queue entry whose conversion is running now.
-    var queueEntryID: String?
-    var queueAttempt = 0
+    lazy var runner = ConversionQueueRunner(queue: queue, viewModel: viewModel)
+    var queueEntryID: String? { runner.active?.id }
     var queueRunTask: Task<Void, Never>?
     let viewModel: ConvertViewModel
     var submissionObserver: AnyCancellable?
@@ -107,7 +107,7 @@ final class ConvertScreenController: UITableViewController, UIDocumentPickerDele
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.syncQueueProgress()
+                self.runner.reportProgress()
                 self.viewModel.session.offerReadyChapters(to: self.player)
                 if !self.tableView.hasActiveDrag, !self.tableView.hasActiveDrop { self.reloadData() }
             }
