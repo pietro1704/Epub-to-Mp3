@@ -1,3 +1,5 @@
+import '../../services/device_log.dart';
+
 import 'dart:async';
 
 import '../../models/ebook_fulltext.dart';
@@ -22,7 +24,10 @@ class EmbeddedConverterUnavailable extends Error {
 }
 
 class EmbeddedConversionFailure extends Error {
-  EmbeddedConversionFailure(this.code, this.message);
+  EmbeddedConversionFailure(this.code, this.message) {
+    // Every conversion failure lands in the bounded on-device log (the core redacts text).
+    DeviceLog.log('conversion', 'failure', {'code': code, 'message': message});
+  }
 
   final String code;
   final String message;
@@ -167,8 +172,11 @@ abstract interface class StreamingChapterConverter {
 /// Native source slicing stays in Rust; offsets count Unicode scalars.
 abstract interface class PositionedChapterConverter {
   Future<ConvertedChapterAudio> convertPositionedChapter({
-    required String inputPath, required String outputPath, required int chapterIndex,
-    required int textOffset, String? optionsJson,
+    required String inputPath,
+    required String outputPath,
+    required int chapterIndex,
+    required int textOffset,
+    String? optionsJson,
     Future<void> Function(GrowingChapterAudioSource)? onFirstAudio,
   });
 }
@@ -176,19 +184,22 @@ abstract interface class PositionedChapterConverter {
 /// Fallback for runtimes that only have the blocking installer: it reports a
 /// start and an end, with no byte progress.
 Stream<ModelInstallEvent> installWithoutProgress(
-  Future<String> Function({required String modelId, required String root}) install, {
+  Future<String> Function({required String modelId, required String root})
+  install, {
   required String modelId,
   required String root,
 }) async* {
-  ModelInstallEvent event(ModelInstallStage stage, {ModelInstallFailure? failure}) =>
-      ModelInstallEvent(
-        sequence: 0,
-        modelId: modelId,
-        stage: stage,
-        bytesCompleted: 0,
-        bytesTotal: 0,
-        failure: failure,
-      );
+  ModelInstallEvent event(
+    ModelInstallStage stage, {
+    ModelInstallFailure? failure,
+  }) => ModelInstallEvent(
+    sequence: 0,
+    modelId: modelId,
+    stage: stage,
+    bytesCompleted: 0,
+    bytesTotal: 0,
+    failure: failure,
+  );
   yield event(ModelInstallStage.downloading);
   try {
     await install(modelId: modelId, root: root);
@@ -196,7 +207,10 @@ Stream<ModelInstallEvent> installWithoutProgress(
   } on Object catch (error) {
     yield event(
       ModelInstallStage.failed,
-      failure: ModelInstallFailure(kind: 'install_failed', message: error.toString()),
+      failure: ModelInstallFailure(
+        kind: 'install_failed',
+        message: error.toString(),
+      ),
     );
   }
 }

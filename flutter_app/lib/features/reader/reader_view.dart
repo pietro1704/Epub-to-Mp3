@@ -1,4 +1,5 @@
 import '../../services/ui_trace.dart';
+import '../../services/device_log.dart';
 import 'narration_pairing.dart';
 import 'scalar_utf16_index.dart';
 import 'rich_reader_surface.dart';
@@ -197,7 +198,10 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
   }
 
   /// Turns to [page] without it counting as a manual turn (narration following).
-  void _showPage(int page) => setState(() => _currentPage = page);
+  void _showPage(int page) {
+    DeviceLog.log('reader', 'page', {'page': page, 'pages': _pages.length});
+    setState(() => _currentPage = page);
+  }
 
   void advancePage() {
     _pairing.suspendAfterManualTurn();

@@ -8,6 +8,29 @@ import 'package:flutter_app/features/conversion/converter_core_json.dart';
 class FakeConverterCoreJson implements ConverterCoreJson {
   static void install() => ConverterCoreJson.shared = FakeConverterCoreJson();
 
+  /// Events the app sent to the on-device log: `(component, event, fields)`.
+  final List<(String, String, Map<String, Object?>)> deviceLogEvents = [];
+  String? deviceLogDirectory;
+
+  @override
+  bool deviceLogOpen(String directory, String client) {
+    deviceLogDirectory = directory;
+    return true;
+  }
+
+  @override
+  bool deviceLogAppend(
+    String component,
+    String event,
+    Map<String, Object?> fields,
+  ) {
+    deviceLogEvents.add((component, event, fields));
+    return true;
+  }
+
+  @override
+  bool deviceLogFlush() => true;
+
   @override
   Map<String, dynamic> libraryBookBackupExclusion(
     Map<String, dynamic> request,
