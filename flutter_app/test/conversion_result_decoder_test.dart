@@ -17,12 +17,13 @@ void main() {
     expect(jsonDecode(decodeConversionResult(raw))['chapters'], hasLength(1));
   });
 
-  test('an envelope without chapters fails on every transport', () {
+  test('an envelope without chapters fails when chapters are required', () {
     expect(
       () => decodeConversionResult(
         jsonEncode({
           'manifest': {'chapters': []},
         }),
+        requireChapters: true,
       ),
       throwsA(
         isA<EmbeddedConversionFailure>().having(
@@ -31,6 +32,13 @@ void main() {
           'EMPTY_MANIFEST',
         ),
       ),
+    );
+  });
+
+  test('without the requirement an empty manifest passes through', () {
+    expect(
+      decodeConversionResult('{"manifest":{"chapters":[]}}'),
+      '{"chapters":[]}',
     );
   });
 

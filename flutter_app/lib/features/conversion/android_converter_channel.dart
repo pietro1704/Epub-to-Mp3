@@ -433,7 +433,7 @@ class AndroidEmbeddedConverter
           message: 'converter-ffi returned no result',
         );
       }
-      return decodeConversionResult(result);
+      return decodeConversionResult(result, requireChapters: true);
     } on MissingPluginException {
       throw EmbeddedConverterUnavailable();
     } on PlatformException catch (error) {
