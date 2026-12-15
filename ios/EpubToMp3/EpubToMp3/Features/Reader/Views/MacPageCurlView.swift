@@ -1,44 +1,5 @@
 #if os(macOS)
 import AppKit
-import CoreImage
-
-/// The Books page curl for AppKit, which has no curling page controller. A forward turn peels the
-/// outgoing sheet off its right edge toward the spine; a backward turn lays the previous sheet back.
-struct MacPageCurlFrames {
-    let outgoing: CGImage
-    let incoming: CGImage
-    let forward: Bool
-
-    private static let context = CIContext()
-
-    /// `progress` runs from 0 (the outgoing page) to 1 (the incoming page), so a pointer can drive it.
-    func image(at progress: CGFloat) -> CGImage? {
-        let progress = min(max(progress, 0), 1)
-        let sheet = CIImage(cgImage: forward ? outgoing : incoming)
-        let under = CIImage(cgImage: forward ? incoming : outgoing)
-        if progress <= 0 || progress >= 1 {
-            return progress <= 0 ? outgoing : incoming
-        }
-        let extent = sheet.extent
-        let paper = sheet.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: 0.15, y: 0, z: 0, w: 0),
-            "inputGVector": CIVector(x: 0, y: 0.15, z: 0, w: 0),
-            "inputBVector": CIVector(x: 0, y: 0, z: 0.15, w: 0),
-            "inputBiasVector": CIVector(x: 0.8, y: 0.8, z: 0.8, w: 0),
-        ])
-        let curl = CIFilter(name: "CIPageCurlWithShadowTransition", parameters: [
-            kCIInputImageKey: sheet,
-            kCIInputTargetImageKey: under,
-            "inputBacksideImage": paper,
-            "inputExtent": CIVector(cgRect: extent),
-            kCIInputTimeKey: forward ? progress : 1 - progress,
-            kCIInputAngleKey: CGFloat.pi,
-            kCIInputRadiusKey: extent.width / 8,
-        ])
-        guard let output = curl?.outputImage else { return nil }
-        return Self.context.createCGImage(output, from: extent)
-    }
-}
 
 /// Hands trackpad scroll gestures to the reader before they scroll; returning true consumes the event.
 final class MacReaderScrollView: NSScrollView {
@@ -61,11 +22,11 @@ struct MacPageSwipe {
 
 /// Draws one curl over the committed destination; clicks reach the reader underneath.
 final class MacPageCurlView: NSView {
-    private let frames: MacPageCurlFrames
+    private let frames: PageCurlFrames
     private var timer: Timer?
     private(set) var progress: CGFloat = 0
 
-    init(frame: NSRect, frames: MacPageCurlFrames) {
+    init(frame: NSRect, frames: PageCurlFrames) {
         self.frames = frames
         super.init(frame: frame)
         wantsLayer = true

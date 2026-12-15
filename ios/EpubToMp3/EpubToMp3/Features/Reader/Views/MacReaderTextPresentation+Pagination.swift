@@ -158,7 +158,7 @@ extension MacReaderTextPresentation {
         persistReadingProgress()
     }
 
-    private func curlOverlay(_ frames: MacPageCurlFrames, in host: NSView) -> MacPageCurlView {
+    private func curlOverlay(_ frames: PageCurlFrames, in host: NSView) -> MacPageCurlView {
         let curl = MacPageCurlView(frame: contentScrollView.frame, frames: frames)
         curl.setAccessibilityElement(true)
         curl.setAccessibilityIdentifier("reader.pageCurl")
