@@ -51,38 +51,6 @@ mixin BookContentSession on ConsumerState<BookOpenScreen> {
     }
 
     // 2) Parse through the selected local runtime; no native EPUB is uploaded.
-    if (Platform.isAndroid) {
-      try {
-        final library = ref.read(libraryStoreProvider);
-        final book = library.books
-            .where((b) => b.id == loadingForBookId)
-            .firstOrNull;
-        if (book == null) throw StateError('Book is no longer in the library');
-        final path = await library.ensureSupportedBookPath(book);
-        final fulltext = await ref
-            .read(embeddedConverterProvider)
-            .parse(inputPath: path, jobId: loadingForBookId);
-        if (!mounted || !_loadGuard.isCurrent(gen)) return;
-        await _switchLayout(loadingForBookId, path, fulltext);
-        await cache.save(fulltext, loadingForBookId);
-        if (!mounted || !_loadGuard.isCurrent(gen)) return;
-        setState(() {
-          _fulltext = cache.inMemoryPayload(loadingForBookId) ?? fulltext;
-          _phase = _Phase.ready;
-        });
-        _markBookOpened();
-        _completeReaderJourney();
-      } catch (error) {
-        if (!mounted || !_loadGuard.isCurrent(gen)) return;
-        setState(() {
-          _errorMessage = error.toString();
-          _phase = _Phase.error;
-        });
-        _cancelReaderJourney();
-      }
-      return;
-    }
-
     try {
       final library = ref.read(libraryStoreProvider);
       // Null-safe lookup: the user can remove the book from the library
