@@ -1,7 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { browserArtifacts, browserDownloadSelections, browserSelections, installedManualBrowserSelections } from "../app/javascript/runtime/tts_catalog.js"
-import { TTS_PREFERENCES_KEY, availableTtsPreferences, edge, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system } from "../app/javascript/runtime/tts_preferences.js"
+import { loadTestWasm, withoutWasm } from "./converter_wasm_for_tests.mjs"
+import { overrideDecisionRule, TTS_PREFERENCES_KEY, availableTtsPreferences, edge, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system } from "../app/javascript/runtime/tts_preferences.js"
 import { installModel, pendingModelInstallation } from "../app/javascript/runtime/model_installation.js"
 import { FABER_ARTIFACTS, ModelIntegrity } from "../app/javascript/runtime/model_integrity.js"
 import { TtsPreparationError, createConversionRuntime, createPiperPreparation, createSynthesis } from "../app/javascript/runtime/conversion_runtime.js"
@@ -104,18 +105,20 @@ test("preferences default offline, keep explicit old choices and survive a broke
   assert.equal(loadTtsPreferences(undefined).primary.engine, "piper")
 })
 
-test("per-job overrides are strict unless the secondary is requested, and never mutate the saved policy", () => {
+const decide = withoutWasm ? null : overrideDecisionRule(await loadTestWasm())
+
+test("per-job overrides are strict unless the secondary is requested, and never mutate the saved policy", { skip: withoutWasm }, () => {
   const adopted = { policy_version: 2, primary: faber, secondary: system, allow_online_fallback: false }
-  assert.deepEqual(effectiveTtsPreferences(adopted, faber, true), adopted)
-  assert.deepEqual(effectiveTtsPreferences(adopted, faber), { primary: faber, secondary: null, allow_online_fallback: false })
-  assert.equal(effectiveTtsPreferences({ primary: faber, secondary: system, allow_online_fallback: false }, faber, true).policy_version, undefined)
+  assert.deepEqual(effectiveTtsPreferences(adopted, faber, true, decide), adopted)
+  assert.deepEqual(effectiveTtsPreferences(adopted, faber, false, decide), { primary: faber, secondary: null, allow_online_fallback: false })
+  assert.equal(effectiveTtsPreferences({ primary: faber, secondary: system, allow_online_fallback: false }, faber, true, decide).policy_version, undefined)
   const saved = { primary: faber, secondary: edge, allow_online_fallback: true }
   // An Edge primary override carries the saved online consent, never more than that.
-  assert.deepEqual(effectiveTtsPreferences(saved, { engine: "edge" }, true), { primary: { engine: "edge" }, secondary: null, allow_online_fallback: true })
-  assert.deepEqual(effectiveTtsPreferences({ ...saved, allow_online_fallback: false }, { engine: "edge" }), { primary: { engine: "edge" }, secondary: null, allow_online_fallback: false })
-  assert.deepEqual(effectiveTtsPreferences(saved, faber), { primary: faber, secondary: null, allow_online_fallback: false })
-  assert.deepEqual(effectiveTtsPreferences(saved, { ...edge, voice: "pt-BR-AntonioNeural" }, true).secondary, edge)
-  const inherited = effectiveTtsPreferences(saved, null)
+  assert.deepEqual(effectiveTtsPreferences(saved, { engine: "edge" }, true, decide), { primary: { engine: "edge" }, secondary: null, allow_online_fallback: true })
+  assert.deepEqual(effectiveTtsPreferences({ ...saved, allow_online_fallback: false }, { engine: "edge" }, false, decide), { primary: { engine: "edge" }, secondary: null, allow_online_fallback: false })
+  assert.deepEqual(effectiveTtsPreferences(saved, faber, false, decide), { primary: faber, secondary: null, allow_online_fallback: false })
+  assert.deepEqual(effectiveTtsPreferences(saved, { ...edge, voice: "pt-BR-AntonioNeural" }, true, decide).secondary, edge)
+  const inherited = effectiveTtsPreferences(saved, null, false, decide)
   inherited.primary.engine = "edge"
   assert.equal(saved.primary.engine, "piper")
 })
