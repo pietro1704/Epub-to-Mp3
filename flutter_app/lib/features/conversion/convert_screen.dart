@@ -267,13 +267,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         const channel = MethodChannel('epub_to_mp3/incoming_documents');
         final path = await channel.invokeMethod<String>('pickDocument');
         if (!mounted || path == null || path.isEmpty) return;
-        setState(() {
-          _filePath = path;
-          _error = null;
-          _jobId = null;
-        });
-        _refreshSkippedPages();
-        _refreshChapterLabels();
+        _applyPickedFile(path);
       } on PlatformException catch (error) {
         if (mounted) setState(() => _error = error.message ?? error.code);
       }
@@ -292,6 +286,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
       );
       return;
     }
+    _applyPickedFile(path);
+  }
+
+  /// One result of either picker: the new file replaces the old one and everything derived from it.
+  void _applyPickedFile(String path) {
     setState(() {
       _filePath = path;
       _error = null;
