@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Combine
+import OSLog
 import XCTest
 @testable import EpubToMp3
 
@@ -35,6 +36,35 @@ final class MacPlayerBarAccessibilityTests: XCTestCase {
         let sizes = cover.constraints.filter { $0.constant == 44 && type(of: $0) == NSLayoutConstraint.self }
         XCTAssertEqual(sizes.count, 2, sizes.map { "\($0.firstAttribute.rawValue)@\($0.priority.rawValue) \($0)" }.joined(separator: " | "))
         for size in sizes { XCTAssertLessThan(size.priority, .required, "a required 44pt cover conflicts with the 0pt collapsed bar") }
+    }
+
+    func testCollapsedBarHeightDoesNotBreakAnyConstraint() throws {
+        let suite = "MacPlayerBarCollapsed.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
+        let bar = MacPlayerBarViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            onStartPlayback: {}, onShowFullPlayer: {})
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = try XCTUnwrap(window.contentView)
+        bar.view.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(bar.view)
+        NSLayoutConstraint.activate([
+            bar.view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            bar.view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            bar.view.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            bar.view.heightAnchor.constraint(equalToConstant: 0),
+        ])
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let mark = store.position(date: Date())
+        bar.setCollapsed(false)
+        host.layoutSubtreeIfNeeded()
+        let broken = try store.getEntries(at: mark).filter { $0.composedMessage.contains("Unable to simultaneously satisfy constraints") }
+        XCTAssertTrue(broken.isEmpty, broken.map(\.composedMessage).joined(separator: "\n"))
     }
 
     func testReaderErrorReplacesContentWithoutLosingPersistentPlayer() async throws {

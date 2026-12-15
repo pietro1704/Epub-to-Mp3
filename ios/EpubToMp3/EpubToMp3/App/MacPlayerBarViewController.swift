@@ -118,6 +118,9 @@ final class MacPlayerBarViewController: NSViewController {
             stack.topAnchor.constraint(equalTo: background.topAnchor),
             stack.bottomAnchor.constraint(equalTo: background.bottomAnchor),
         ]
+        // The bar is 0pt tall while nothing is playing; the content's own minimum height must yield to that
+        // height instead of making AppKit log "Unable to simultaneously satisfy constraints".
+        for edge in contentEdgeConstraints.suffix(2) { edge.priority = Self.coverSizePriority }
         NSLayoutConstraint.activate([
             info.widthAnchor.constraint(greaterThanOrEqualToConstant: 220),
         ])
