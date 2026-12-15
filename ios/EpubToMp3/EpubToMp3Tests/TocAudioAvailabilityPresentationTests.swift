@@ -30,5 +30,19 @@ final class TocAudioAvailabilityPresentationTests: XCTestCase {
         XCTAssertTrue(removals.isEmpty)
         XCTAssertEqual(downloads, [7])
     }
+
+    @MainActor
+    func testDownloadedChapterStaysUsableDespiteAnOlderConversionState() throws {
+        for stale in [LocalAudioArtifactStore.ArtifactState.generating, .waitingForWiFi, .failed] {
+            let button = try XCTUnwrap(TocAudioAvailabilityPresentation.makeAccessoryView(
+                for: .init(title: "Original chapter", zeroBasedIndex: 7, charCount: 20, isCurrent: false,
+                           audioReady: true, downloaded: true, artifactState: stale),
+                onDownload: { _ in }, onRemoveDownload: { _, _ in }
+            ) as? UIButton)
+            XCTAssertTrue(button.isEnabled, "\(stale)")
+            XCTAssertNotNil(button.menu, "\(stale)")
+            XCTAssertEqual(button.accessibilityValue, L10n.string("toc.downloaded"))
+        }
+    }
 }
 #endif

@@ -60,6 +60,43 @@ impl ChapterAudioState {
     }
 }
 
+/// What a Contents row shows for one chapter's kept audio on a native client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DownloadState {
+    NotDownloaded,
+    Preparing,
+    WaitingForWifi,
+    Failed,
+    Downloaded,
+}
+
+/// Audio on the device wins: an older artifact state (a late conversion event, a failed retry)
+/// never hides or blocks a downloaded chapter.
+pub fn download_state(downloaded: bool, artifact: Option<&str>) -> DownloadState {
+    match artifact {
+        _ if downloaded => DownloadState::Downloaded,
+        Some("generating") => DownloadState::Preparing,
+        Some("waitingForWiFi") => DownloadState::WaitingForWifi,
+        Some("failed") => DownloadState::Failed,
+        _ => DownloadState::NotDownloaded,
+    }
+}
+
+#[derive(Deserialize)]
+struct DownloadRequest {
+    downloaded: bool,
+    #[serde(default)]
+    artifact: Option<String>,
+}
+
+/// `{"downloaded":bool,"artifact":string?}` to `{"state":DownloadState}`.
+pub fn chapter_download_state_json(request: &str) -> Result<String, serde_json::Error> {
+    let request: DownloadRequest = serde_json::from_str(request)?;
+    let state = download_state(request.downloaded, request.artifact.as_deref());
+    Ok(serde_json::json!({ "state": state }).to_string())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Chapter {
@@ -169,6 +206,23 @@ mod tests {
         assert_eq!(
             state("running")["idleRow"],
             serde_json::json!({"action": "download", "subtitle": null})
+        );
+    }
+
+    #[test]
+    fn kept_audio_wins_over_an_older_artifact_state() {
+        for artifact in [
+            None,
+            Some("generating"),
+            Some("waitingForWiFi"),
+            Some("failed"),
+        ] {
+            assert_eq!(download_state(true, artifact), DownloadState::Downloaded);
+        }
+        assert_eq!(
+            chapter_download_state_json(r#"{"downloaded":false,"artifact":"waitingForWiFi"}"#)
+                .unwrap(),
+            r#"{"state":"waitingForWifi"}"#
         );
     }
 
