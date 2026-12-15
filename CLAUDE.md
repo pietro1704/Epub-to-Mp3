@@ -21,6 +21,12 @@ Shared state that more than one view or client shows (chapter download/conversio
 state, reading position, follow mode, playback time) also lives in `converter-core`
 first; Swift, Flutter and web only render it. A client that needs such state before
 Rust has it opens the Rust change first instead of keeping its own copy.
+Every platform uses the most shared code possible (Pietro, 2026-12-14): logic,
+state and decisions go in Rust; Apple clients (iPhone, iPad, Mac) share one Swift
+code path and keep only the UIKit/AppKit view layer apart (`#if os` at the edge,
+never a parallel copy of a feature); Flutter shares one Dart path for Android,
+tablet, Linux and Windows. A fix found in one platform's copy moves into the shared
+code instead of being repeated.
 Speech synthesis (Piper and every other engine, streaming or manual conversion)
 always runs at full performance on every client, Mac, iOS, Flutter, web and CLI:
 Rust's one `converter-core` synthesis performance profile picks the threads and
