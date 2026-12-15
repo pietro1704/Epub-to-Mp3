@@ -11,7 +11,20 @@ typealias PlatformView = UIView
 /// One finger (or two on a trackpad) pulling a sheet sideways; releasing past a third of the page turns it.
 enum PageCurlSwipe {
     static func progress(travel: CGFloat, width: CGFloat) -> CGFloat { min(1, max(0, travel) / max(1, width)) }
-    static func turns(at progress: CGFloat) -> Bool { progress > 0.3 }
+    static func turns(at progress: CGFloat, cancelled: Bool) -> Bool { !cancelled && progress > 0.3 }
+}
+
+/// Where one page turn goes: to the neighbouring chapter from an edge of this one, else within it.
+enum PageTurn: Equatable {
+    case withinChapter
+    case chapter(Int)
+
+    static func target(forward: Bool, atChapterStart: Bool, atChapterEnd: Bool,
+                       chapter: Int, chapterCount: Int) -> PageTurn {
+        if forward, atChapterEnd, chapter + 1 < chapterCount { return .chapter(chapter + 1) }
+        if !forward, atChapterStart, chapter > 0 { return .chapter(chapter - 1) }
+        return .withinChapter
+    }
 }
 
 /// The frames of the Books page curl, shared by every Apple reader. A forward turn peels the
