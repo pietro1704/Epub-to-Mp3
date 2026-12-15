@@ -82,6 +82,47 @@ final class MacReaderOpeningReadinessTests: XCTestCase {
         }
     }
 
+    /// SHARED-A4: iOS reads the source again once when the cache holds only generated titles; the Mac kept it.
+    func testACacheWithOnlyGeneratedTitlesIsReadAgainFromTheSource() async throws {
+        let suite = "stale-title-cache-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let body = String(repeating: "A readable source chapter. ", count: 200) + suite
+        let source = try EpubFixture.createWithChapter(body: body)
+        let library = LibraryStore(defaults: defaults, importDirectory: root)
+        let book = try library.importBook(from: source)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)), location: .standard)
+        let key = ReaderSessionState.currentlyReadingBookIDKey
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer {
+            player.stop()
+            UserDefaults.standard.set(previous, forKey: key)
+            UserDefaults.standard.removeObject(forKey: "reader.titleRepairAttempted.\(book.id)")
+            ReaderProgressStore.evict(bookId: book.id)
+            LocalFulltextCache.evict(bookId: book.id)
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: root)
+        }
+        UserDefaults.standard.set(book.id, forKey: key)
+        let stale = EbookFulltext(jobId: book.id, bookTitle: "Stale", bookAuthor: nil,
+            chapters: [NativeReaderTestHarness.chapter("Stale cached text.", index: 1, name: "Chapter 1")])
+        let reread = expectation(description: "The source was read again")
+        let controller = MacReaderViewController(library: library,
+            settings: AppSettings(defaults: defaults), player: player,
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"), onClose: {},
+            preparedFulltextReader: { _ in stale }, preparedFulltextWriter: { payload, _ in
+                if payload.chapters.contains(where: { $0.text.contains(body) }) { reread.fulfill() }
+            })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        defer { window.orderOut(nil); window.contentViewController = nil; window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        await fulfillment(of: [reread], timeout: 5)
+    }
+
     func testReadinessRequiresSavedPositionToBeApplied() async throws {
         try await verifyReadiness(closeBeforeRestore: false)
     }
