@@ -69,6 +69,7 @@ pub mod keep_screen_on;
 pub mod piper;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod platform_tts;
+pub mod play_tap;
 pub mod playback_auto_start;
 pub mod playback_clock;
 pub mod playback_resume;
