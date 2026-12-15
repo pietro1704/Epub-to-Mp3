@@ -26,10 +26,9 @@ final class ReaderPDFPresentation {
     /// The pages on screen after the last move that was accounted for.
     private var settledPages: [Int] = []
     private let narratedPlace = PDFNarratedPlace()
-    private(set) var audioMap: PDFReadingAudioMap?
-    private(set) var isMappingNarration = false
-    /// Listen pressed while the narration map was pending; runs when the map arrives.
-    private var pendingListen: (() -> Void)?
+    private let session = ReaderPDFSession()
+    var audioMap: PDFReadingAudioMap? { session.audioMap }
+    var isMappingNarration: Bool { session.isMappingNarration }
     var onToggleChrome: (() -> Void)?
     var onPlayFrom: ((PDFReadingAudioMap.Anchor) -> Void)?
     var onPositionChanged: ((PDFReadingAudioMap.Anchor?, Int, Int) -> Void)?
@@ -111,18 +110,15 @@ final class ReaderPDFPresentation {
     /// `finishMappingNarration` call.
     func show(document: PDFDocument?, mapsNarration: Bool) {
         hasLoaded = false
-        audioMap = nil
-        isMappingNarration = mapsNarration
-        pendingListen = nil
+        session.begin(mapsNarration: mapsNarration)
         highlight?.forget()
         narratedPlace.forget()
-        toldSkippedPages = false
         view.document = document
-        if let document, let saved = ReaderProgressStore.savedPDFPosition(bookId: bookID, defaults: defaults),
-           let page = document.page(at: saved.page) {
+        if let document,
+           let saved = ReaderPDFSession.savedPosition(in: document, bookID: bookID, defaults: defaults) {
             view.layoutIfNeeded()
-            if view.isUsingPageViewController { view.go(to: page) }
-            else { view.go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y))) }
+            if view.isUsingPageViewController { view.go(to: saved.page) }
+            else { view.go(to: PDFDestination(page: saved.page, at: saved.point)) }
         }
         hasLoaded = true
         watchScrolling()
@@ -131,19 +127,16 @@ final class ReaderPDFPresentation {
     }
 
     func finishMappingNarration(_ map: PDFReadingAudioMap?) {
-        isMappingNarration = false
-        audioMap = map
+        session.finishMapping(map) {
 #if DEBUG
-        publishNarrationMapProbe(map)
+            publishNarrationMapProbe(map)
 #endif
-        let names = ChapterNameStore.shared.names(bookID: bookID)
-        for (index, chapter) in (map?.chapters ?? []).enumerated() {
-            player?.updateReaderChapterTitle(chapter.title(names), for: index)
+            let names = ChapterNameStore.shared.names(bookID: bookID)
+            for (index, chapter) in (map?.chapters ?? []).enumerated() {
+                player?.updateReaderChapterTitle(chapter.title(names), for: index)
+            }
+            publishPosition()
         }
-        publishPosition()
-        let listen = pendingListen
-        pendingListen = nil
-        listen?()
     }
 
     private var documentScrollView: UIScrollView? {
@@ -226,14 +219,9 @@ final class ReaderPDFPresentation {
 
     var currentAnchor: PDFReadingAudioMap.Anchor? {
         guard let page = view.currentPage, let index = currentPage else { return nil }
-        let visible = view.convert(view.bounds, to: page).intersection(page.bounds(for: view.displayBox))
+        let visible = ReaderPDFSession.visibleArea(of: page, in: view, rect: view.bounds)
         guard !visible.isEmpty, let audioMap else { return nil }
-        var character = 0
-        if let selection = page.selection(for: visible), selection.numberOfTextRanges(on: page) > 0 {
-            let location = selection.range(at: 0, on: page).location
-            if location != NSNotFound { character = location }
-        }
-        return audioMap.anchor(page: index, character: character)
+        return audioMap.anchor(page: index, character: ReaderPDFSession.firstCharacter(on: page, in: visible))
     }
 
     func anchor(at point: CGPoint, reach: [CGFloat] = [0, 6, 12]) -> PDFReadingAudioMap.Anchor? {
@@ -243,17 +231,10 @@ final class ReaderPDFPresentation {
     }
 
     func persistPosition() {
-        guard hasLoaded, !isViewportTransitioning, let sourcePage = view.currentPage,
-              let document = view.document else { return }
-        let page = document.index(for: sourcePage)
-        let visible = view.convert(view.bounds, to: sourcePage)
-        let bounds = sourcePage.bounds(for: view.displayBox)
-        let x = min(max(visible.minX, bounds.minX), bounds.maxX)
-        let y = min(max(visible.maxY, bounds.minY), bounds.maxY)
-        guard page != NSNotFound, x.isFinite, y.isFinite else { return }
+        guard hasLoaded, !isViewportTransitioning, let page = view.currentPage else { return }
         // currentDestination can describe a neighboring page in continuous
         // mode. Persist the page reported to the reader and a point in it.
-        ReaderProgressStore.savePDFPosition(.init(page: page, x: Double(x), y: Double(y)), bookId: bookID, defaults: defaults)
+        ReaderPDFSession.savePosition(of: page, in: view, rect: view.bounds, bookID: bookID, defaults: defaults)
     }
 
     func refreshPosition() { publishPosition() }
@@ -365,10 +346,7 @@ final class ReaderPDFPresentation {
         persistPosition()
         view.accessibilityValue = L10n.string("reader.pageOf", index + 1, document.pageCount)
         let anchor = currentAnchor
-        if let anchor, location.readingBookID == bookID {
-            location.readerChapter = anchor.chapterIndex
-            location.pageRatio = anchor.ratio
-        }
+        ReaderPDFSession.publish(anchor, bookID: bookID, to: location)
         onPositionChanged?(anchor, index + 1, document.pageCount)
     }
 
@@ -397,7 +375,7 @@ final class ReaderPDFPresentation {
 
     func playFromCurrentPosition() {
         if isMappingNarration {
-            pendingListen = { [weak self] in self?.playFromCurrentPosition() }
+            session.listen { [weak self] in self?.playFromCurrentPosition() }
             return
         }
         // A textless current page has no anchor of its own; narration starts at the next page with text.
@@ -407,14 +385,11 @@ final class ReaderPDFPresentation {
         play(from: anchor)
     }
 
-    private var toldSkippedPages = false
-
     /// Starts playback, then says once per opened book what the narration leaves out.
     private func play(from anchor: PDFReadingAudioMap.Anchor) {
         onPlayFrom?(anchor)
-        guard !toldSkippedPages, let notice = audioMap?.skippedPagesNotice,
-              let controller = presenter(), controller.presentedViewController == nil else { return }
-        toldSkippedPages = true
+        guard let controller = presenter(), controller.presentedViewController == nil,
+              let notice = session.takeSkippedPagesNotice() else { return }
         let alert = UIAlertController(title: nil, message: notice, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.string("common.ok"), style: .default))
         controller.present(alert, animated: true)
