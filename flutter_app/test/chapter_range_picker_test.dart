@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app/l10n/app_localizations.dart';
 import 'package:flutter_app/models/ebook_fulltext.dart';
@@ -65,6 +66,20 @@ Future<void> _choose(WidgetTester tester, String key, String label) async {
 }
 
 void main() {
+  test('the chapter list comes from Rust on every native platform, Android included', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final labels = await chapterLabelsLoader(
+      structure: (_) async => {
+        'chapters': [
+          {'index': '1', 'name': 'One'},
+          {'index': '2.1', 'name': 'Nested'},
+        ],
+      },
+    )('book.epub');
+    expect(labels, ['1 One', '2.1 Nested']);
+  });
+
   test('labels carry the Rust chapter index, nested levels included', () {
     expect(
       chapterRangeLabels([
