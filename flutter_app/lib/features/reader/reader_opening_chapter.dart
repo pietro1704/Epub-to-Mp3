@@ -4,7 +4,7 @@ import '../conversion/converter_core_json.dart';
 
 /// The chapter the reader opens (card READING-POSITION-LOST-ON-RETURN).
 ///
-/// [savedChapter] is where the reading stopped (0 when nothing was saved) and
+/// [savedChapter] is where the reading stopped (null when nothing was saved; a saved 0 counts) and
 /// [initialChapterIndex] the chapter of the listening resume, which a caller
 /// passes whenever the book has audio. Where the reading stopped is the place
 /// the user returns to; the listening position only decides a book that was
@@ -16,7 +16,7 @@ int readerOpeningChapter({
   required int chapterCount,
 }) {
   final last = chapterCount > 0 ? chapterCount - 1 : 0;
-  if (savedChapter != null && savedChapter > 0) {
+  if (savedChapter != null) {
     // A reparse with fewer chapters opens the last one, never the first: converter-core's
     // `reading_position::restore_target`, as on the iPhone.
     try {

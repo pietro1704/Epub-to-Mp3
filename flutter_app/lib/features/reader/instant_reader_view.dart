@@ -139,7 +139,9 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
       );
     }
     _currentChapterIndex = readerOpeningChapter(
-      savedChapter: bookId == null ? null : settings.savedChapterIndex(bookId),
+      savedChapter: bookId == null
+          ? null
+          : settings.savedReadingPosition(bookId)?.chapter,
       initialChapterIndex: widget.initialChapterIndex,
       firstReadable: _firstReadableIndex,
       chapterCount: widget.fulltext.chapters.length,

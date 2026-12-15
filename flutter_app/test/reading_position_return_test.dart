@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/features/conversion/converter_core_json.dart';
+
 import 'support/fake_converter_core_json.dart';
 
 // READING-POSITION-LOST-ON-RETURN (Pietro 2026-12-07): coming back to a book sometimes opened its
@@ -84,7 +85,7 @@ void main() {
     test('a book never read opens where the listening is, else its first readable chapter', () {
       expect(
         readerOpeningChapter(
-          savedChapter: 0,
+          savedChapter: null,
           initialChapterIndex: 3,
           firstReadable: 1,
           chapterCount: 4,
@@ -93,7 +94,7 @@ void main() {
       );
       expect(
         readerOpeningChapter(
-          savedChapter: 0,
+          savedChapter: null,
           initialChapterIndex: 0,
           firstReadable: 1,
           chapterCount: 4,
@@ -102,7 +103,20 @@ void main() {
       );
     });
 
-    test('a reparse with fewer chapters opens the last chapter, never the first', () {
+    test('a saved chapter zero still wins over the listening resume', () {
+      expect(
+        readerOpeningChapter(
+          savedChapter: 0,
+          initialChapterIndex: 3,
+          firstReadable: 1,
+          chapterCount: 4,
+        ),
+        0,
+      );
+    });
+
+    test('a core without the rule still opens inside the book', () {
+      ConverterCoreJson.shared = null;
       expect(
         readerOpeningChapter(
           savedChapter: 30,
@@ -112,26 +126,44 @@ void main() {
         ),
         19,
       );
-      expect(
-        readerOpeningChapter(
-          savedChapter: 30,
-          initialChapterIndex: 1,
-          firstReadable: 0,
-          chapterCount: 20,
-        ),
-        19,
-      );
     });
+
+    test(
+      'a reparse with fewer chapters opens the last chapter, never the first',
+      () {
+        expect(
+          readerOpeningChapter(
+            savedChapter: 30,
+            initialChapterIndex: 0,
+            firstReadable: 0,
+            chapterCount: 20,
+          ),
+          19,
+        );
+        expect(
+          readerOpeningChapter(
+            savedChapter: 30,
+            initialChapterIndex: 1,
+            firstReadable: 0,
+            chapterCount: 20,
+          ),
+          19,
+        );
+      },
+    );
   });
 
   group('returning to a book', () {
-    testWidgets('opens the chapter where the reading stopped, not the listened one', (t) async {
-      final prefs = await _prefs({'readPos_ch_b1': 2});
-      await t.pumpWidget(_reader(prefs, initialChapterIndex: 1));
-      await _settle(t);
-      expect(find.textContaining('capitulo numero 3'), findsOneWidget);
-      expect(find.textContaining('capitulo numero 2'), findsNothing);
-    });
+    testWidgets(
+      'opens the chapter where the reading stopped, not the listened one',
+      (t) async {
+        final prefs = await _prefs({'readPos_ch_b1': 2});
+        await t.pumpWidget(_reader(prefs, initialChapterIndex: 1));
+        await _settle(t);
+        expect(find.textContaining('capitulo numero 3'), findsOneWidget);
+        expect(find.textContaining('capitulo numero 2'), findsNothing);
+      },
+    );
 
     testWidgets('a book never read opens where the listening is', (t) async {
       final prefs = await _prefs({});
@@ -140,7 +172,9 @@ void main() {
       expect(find.textContaining('capitulo numero 2'), findsOneWidget);
     });
 
-    testWidgets('back to the Library and in again keeps the position', (t) async {
+    testWidgets('back to the Library and in again keeps the position', (
+      t,
+    ) async {
       final prefs = await _prefs({'readPos_ch_b1': 2});
       await t.pumpWidget(_reader(prefs, initialChapterIndex: 1));
       await _settle(t);
@@ -153,22 +187,29 @@ void main() {
       expect(find.textContaining('capitulo numero 3'), findsOneWidget);
     });
 
-    testWidgets('a relaunch (new preferences instance) opens the saved chapter', (t) async {
-      final first = await _prefs({'readPos_ch_b1': 3});
-      await t.pumpWidget(_reader(first));
-      await _settle(t);
-      await t.pumpWidget(const SizedBox.shrink());
-      // A kill and relaunch read the same stored values through a new instance.
-      SharedPreferences.setMockInitialValues({'readPos_ch_b1': 3});
-      final relaunched = await SharedPreferences.getInstance();
-      await t.pumpWidget(_reader(relaunched, initialChapterIndex: 1));
-      await _settle(t);
-      expect(find.textContaining('capitulo numero 4'), findsOneWidget);
-    });
+    testWidgets(
+      'a relaunch (new preferences instance) opens the saved chapter',
+      (t) async {
+        final first = await _prefs({'readPos_ch_b1': 3});
+        await t.pumpWidget(_reader(first));
+        await _settle(t);
+        await t.pumpWidget(const SizedBox.shrink());
+        // A kill and relaunch read the same stored values through a new instance.
+        SharedPreferences.setMockInitialValues({'readPos_ch_b1': 3});
+        final relaunched = await SharedPreferences.getInstance();
+        await t.pumpWidget(_reader(relaunched, initialChapterIndex: 1));
+        await _settle(t);
+        expect(find.textContaining('capitulo numero 4'), findsOneWidget);
+      },
+    );
 
-    testWidgets('a reparse with fewer chapters reopens the last chapter', (t) async {
+    testWidgets('a reparse with fewer chapters reopens the last chapter', (
+      t,
+    ) async {
       final prefs = await _prefs({'readPos_ch_b1': 30});
-      await t.pumpWidget(_reader(prefs, initialChapterIndex: 1, fulltext: _book(3)));
+      await t.pumpWidget(
+        _reader(prefs, initialChapterIndex: 1, fulltext: _book(3)),
+      );
       await _settle(t);
       expect(find.textContaining('capitulo numero 3'), findsOneWidget);
     });
