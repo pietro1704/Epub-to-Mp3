@@ -163,10 +163,31 @@ enum UITestPlaybackFixture {
             logUrl: nil, error: nil, lastActivityAt: nil, chapterIndexBase: nil
         )
         PlaybackBindingStore.setCurrentlyPlaying(bookID: fixtureBookID, chapterIndex: 0)
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTestNowPlayingLeafFixture") {
+            // Chapter 1 is a part whose text splits into two subchapters, each half of its 70 s.
+            player.nowPlayingLeaves.cached = { _ in nestedContentsBook }
+        }
+#endif
         // Starts playing like the short fixture: on the 16e a paused fixture
         // queue did not start from the full player's Play control.
         player.play(snapshot: snapshot, restoreAutoplay: true)
     }
+
+#if DEBUG
+    /// One chapter file holding a part and its two subchapters ("First" from the start, "Second" from the middle).
+    private static let nestedContentsBook: EbookFulltext = {
+        func entry(_ title: String, _ position: Double?, _ children: [EbookFulltext.TocEntry] = []) -> EbookFulltext.TocEntry {
+            .init(title: title, level: 1, chapterIndex: 1, children: children,
+                  heading: position.map { .init(title: title, position: $0) })
+        }
+        return EbookFulltext(jobId: "ui-test-bg-lock-playback", bookTitle: "UI Test Book", bookAuthor: nil,
+                             chapters: [.init(index: 1, name: "Part", sourcePath: nil,
+                                              text: String(repeating: "a", count: 1_000), html: nil, css: nil,
+                                              charCount: 1_000, segments: nil)],
+                             toc: [entry("Part", nil, [entry("First", 0), entry("Second", 0.5)])])
+    }()
+#endif
 
     private static func makeWAV(seconds: Double, frequency: Double) -> Data {
         let sampleRate: UInt32 = 8_000

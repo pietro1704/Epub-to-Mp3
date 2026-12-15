@@ -23,9 +23,20 @@ final class ReaderPageCurl {
     /// True while a curl is on screen, so no other input may turn the page.
     var isTurning: Bool { pageController.viewIfLoaded?.superview != nil }
 
+#if DEBUG
+    /// Turns that went through the system curl and its `UIPageViewController.TransitionStyle` (0 = `.pageCurl`),
+    /// read by the UI tests' state probe.
+    private(set) static var debugTurns = 0
+    private(set) static var debugStyle = -1
+#endif
+
     /// The animated turn for swipes, taps, keys and buttons.
     func turn(from outgoing: UIView, to incoming: UIView, frame: CGRect, forward: Bool,
               completion: @escaping () -> Void) {
+#if DEBUG
+        Self.debugTurns += 1
+        Self.debugStyle = pageController.transitionStyle.rawValue
+#endif
         present(outgoing, frame: frame)
         turnCompletion = completion
         pageController.setViewControllers([Self.sheet(incoming)], direction: forward ? .forward : .reverse,
