@@ -48,6 +48,7 @@ final class MacPlayerBarAccessibilityTests: XCTestCase {
             library: LibraryStore(defaults: defaults, defaultsKey: "library"),
             onStartPlayback: {}, onShowFullPlayer: {})
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
         defer { window.close() }
         let host = try XCTUnwrap(window.contentView)
         bar.view.translatesAutoresizingMaskIntoConstraints = false
