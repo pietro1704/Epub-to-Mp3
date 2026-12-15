@@ -110,6 +110,7 @@ ReaderDocumentTests
 ReaderProgressiveListeningTests
 ReaderSearchScopeTests
 ReaderSelectionWiringTests
+ReaderThemeContrastTests
 ReaderVoiceChangeTests
 ReaderVoiceMenuSnapshotTests
 RemoteButtonModeTests

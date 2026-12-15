@@ -40,16 +40,27 @@ enum ReaderTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The themes whose colours do not follow the system, one palette for every client.
+    private var fixedColors: (background: PlatformColor, foreground: PlatformColor)? {
+        let rgb: (background: (CGFloat, CGFloat, CGFloat), foreground: (CGFloat, CGFloat, CGFloat))
+        switch self {
+        case .sepia: rgb = ((0.96, 0.91, 0.80), (0.22, 0.16, 0.10))
+        case .parchment: rgb = ((0.90, 0.85, 0.72), (0.18, 0.14, 0.08))
+        case .paper: rgb = ((0.98, 0.98, 0.95), (0.12, 0.12, 0.12))
+        case .black: rgb = ((0, 0, 0), (1, 1, 1))
+        default: return nil
+        }
+        return (PlatformColor(red: rgb.background.0, green: rgb.background.1, blue: rgb.background.2, alpha: 1),
+                PlatformColor(red: rgb.foreground.0, green: rgb.foreground.1, blue: rgb.foreground.2, alpha: 1))
+    }
+
     #if canImport(UIKit)
     var previewColors: (background: UIColor, foreground: UIColor) {
         switch self {
         case .auto: return (.systemBackground, .label)
         case .light: return Self.systemColors(style: .light)
-        case .sepia: return (UIColor(red: 0.96, green: 0.91, blue: 0.80, alpha: 1), UIColor(red: 0.22, green: 0.16, blue: 0.10, alpha: 1))
-        case .parchment: return (UIColor(red: 0.90, green: 0.85, blue: 0.72, alpha: 1), UIColor(red: 0.18, green: 0.14, blue: 0.08, alpha: 1))
-        case .paper: return (UIColor(red: 0.98, green: 0.98, blue: 0.95, alpha: 1), UIColor(red: 0.12, green: 0.12, blue: 0.12, alpha: 1))
+        case .sepia, .parchment, .paper, .black: return fixedColors!
         case .dark: return Self.systemColors(style: .dark)
-        case .black: return (.black, .white)
         case .custom: return (.systemBackground, .label)
         }
     }
@@ -65,11 +76,8 @@ enum ReaderTheme: String, CaseIterable, Identifiable {
         switch self {
         case .auto: return (.textBackgroundColor, .textColor)
         case .light: return Self.systemColors(appearance: .aqua)
-        case .sepia: return (NSColor(red: 0.96, green: 0.91, blue: 0.80, alpha: 1), NSColor(red: 0.22, green: 0.16, blue: 0.10, alpha: 1))
-        case .parchment: return (NSColor(red: 0.90, green: 0.85, blue: 0.72, alpha: 1), NSColor(red: 0.18, green: 0.14, blue: 0.08, alpha: 1))
-        case .paper: return (NSColor(red: 0.98, green: 0.98, blue: 0.95, alpha: 1), NSColor(red: 0.12, green: 0.12, blue: 0.12, alpha: 1))
+        case .sepia, .parchment, .paper, .black: return fixedColors!
         case .dark: return Self.systemColors(appearance: .darkAqua)
-        case .black: return (.black, .white)
         case .custom: return (.windowBackgroundColor, .labelColor)
         }
     }
