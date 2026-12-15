@@ -1,27 +1,30 @@
 #if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
-/// Whole-book scrolling. The main reader text view always holds the *active*
+/// Whole-book scrolling, shared by every Apple client. The main reader text view always holds the *active*
 /// chapter at content origin, so every existing offset, anchor, highlight and
 /// follow path keeps working unchanged. Neighbouring chapters live in plain
-/// sibling text views above (negative content y, backed by `contentInset.top`)
-/// and below (`contentInset.bottom`). Which chapters stay mounted, and which
+/// sibling text views above (negative content y, backed by a top inset)
+/// and below (a bottom inset). Which chapters stay mounted, and which
 /// chapter the viewport top belongs to, is decided by the shared Rust model
-/// through `ReaderScrollPlanner`; this type only measures and positions views.
+/// through `ReaderScrollPlanner`; this type mounts and swaps them, and the per-platform
+/// `ReaderScrollSurface` measures and positions the views.
 ///
 /// The active chapter changes only at a safe moment: while the finger is
 /// down, or when a deceleration ends. Changing it never moves the text on
 /// screen because the swap and the offset correction are one transaction.
 @MainActor
 final class ReaderContinuousScroll {
-    private let scrollView: UIScrollView
+    private let surface: ReaderScrollSurface
     private var topOverlap: () -> CGFloat = { 0 }
 
     func clearing(_ overlap: @escaping () -> CGFloat) -> Self {
         topOverlap = overlap
         return self
     }
-    private let textView: UITextView
     private let planner: ReaderScrollPlanner
     private let chapterCount: () -> Int
     private let render: (Int) -> NSAttributedString?
@@ -31,9 +34,11 @@ final class ReaderContinuousScroll {
     private(set) var activeChapter: Int?
     private(set) var window: ReaderScrollPlanner.Window?
     private var heights: [Int: Double] = [:]
-    private var siblings: [Int: UITextView] = [:]
+    private var siblings: [Int: ReaderScrollSurface.TextView] = [:]
     private var siblingWidth: [Int: CGFloat] = [:]
     private var isSettling = false
+    /// Set while a platform scroll gesture owns the offset and ends with its own `settle()`.
+    var isLiveScrolling = false
     private var mountScheduled = false
     private var lastKey: Key?
     private var appliedGeometry = false
@@ -44,11 +49,10 @@ final class ReaderContinuousScroll {
         let width: Int
     }
 
-    init(scrollView: UIScrollView, textView: UITextView, planner: ReaderScrollPlanner = .live,
+    init(surface: ReaderScrollSurface, planner: ReaderScrollPlanner = .live,
          chapterCount: @escaping () -> Int, render: @escaping (Int) -> NSAttributedString?,
          activated: @escaping (Int) -> Void) {
-        self.scrollView = scrollView
-        self.textView = textView
+        self.surface = surface
         self.planner = planner
         self.chapterCount = chapterCount
         self.render = render
@@ -103,14 +107,14 @@ final class ReaderContinuousScroll {
 
     /// Cheap check for every scroll tick: only crosses into Rust when the viewport top left the active chapter.
     func didScroll() {
-        guard activeChapter != nil, !isSettling, !scrollView.isDecelerating,
-              let active = activeChapter, let height = heights[active] else { return }
+        guard let active = activeChapter, !isSettling, !isLiveScrolling, !surface.isMomentumScrolling,
+              let height = heights[active] else { return }
         let top = firstVisibleOffset
         if top < 0 || top >= height { settle() }
     }
 
     /// The offset of the first line not covered by the top bar.
-    private var firstVisibleOffset: Double { Double(scrollView.contentOffset.y + topOverlap()) }
+    private var firstVisibleOffset: Double { Double(surface.offsetY + topOverlap()) }
 
     /// Makes the chapter under the viewport top the active one, without moving any text.
     func settle() {
@@ -140,7 +144,7 @@ final class ReaderContinuousScroll {
         guard let active = activeChapter, chapter != active, !isSettling, siblings[chapter] != nil,
               let window, let from = origin(of: active, in: window), let to = origin(of: chapter, in: window)
         else { return false }
-        swapActive(to: chapter, offset: CGFloat(from - to) + scrollView.contentOffset.y)
+        swapActive(to: chapter, offset: CGFloat(from - to) + surface.offsetY)
         return true
     }
 
@@ -150,17 +154,14 @@ final class ReaderContinuousScroll {
     func neighbourSpokenLineIsVisible(chapter: Int, characterOffset offsetIn: (String) -> Int,
                                       userScrolledRecently: Bool = false) -> Bool? {
         guard let active = activeChapter, chapter != active, let view = siblings[chapter], let window,
-              window.contains(chapter), let origin = origin(of: active, in: window),
-              view.textStorage.length > 0 else { return nil }
-        let characterOffset = min(max(offsetIn(view.text), 0), view.textStorage.length - 1)
-        let manager = view.layoutManager
-        let line: CGFloat
-        let glyph = manager.glyphIndexForCharacter(at: characterOffset)
-        line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + view.textContainerInset.top
+              window.contains(chapter), let origin = origin(of: active, in: window) else { return nil }
+        let text = surface.text(of: view)
+        guard text.length > 0 else { return nil }
+        let line = surface.lineTop(of: view, characterAt: min(max(offsetIn(text.string), 0), text.length - 1))
         let action = try? planner.follow(
             chapterCount: chapterCount(), window: window, heights: heightsArray(), estimate: estimate,
-            viewport: Double(scrollView.bounds.height),
-            windowOffset: origin + Double(scrollView.contentOffset.y),
+            viewport: Double(surface.viewportHeight),
+            windowOffset: origin + Double(surface.offsetY),
             playing: .init(chapter: chapter, offset: Double(line)), userScrolledRecently: userScrolledRecently)
         guard let action else { return nil }
         return action == .hold
@@ -168,7 +169,7 @@ final class ReaderContinuousScroll {
 
     // MARK: Window
 
-    private var estimate: Double { max(Double(scrollView.bounds.height) * 3, 1500) }
+    private var estimate: Double { max(Double(surface.viewportHeight) * 3, 1500) }
 
     private func heightsArray() -> [Double?] {
         (0..<chapterCount()).map { heights[$0] }
@@ -192,10 +193,10 @@ final class ReaderContinuousScroll {
         let count = chapterCount()
         guard count > 1, let activeHeight = heights[active] else { return }
         let position = ReaderScrollPlanner.Position(
-            chapter: active, offset: min(max(Double(scrollView.contentOffset.y), 0), activeHeight))
+            chapter: active, offset: min(max(Double(surface.offsetY), 0), activeHeight))
         guard let planned = try? planner.planWindow(
             chapterCount: count, position: position, heights: heightsArray(), estimate: estimate,
-            viewport: Double(scrollView.bounds.height)) else { return }
+            viewport: Double(surface.viewportHeight)) else { return }
         window = planned
         for chapter in Array(siblings.keys) where !planned.contains(chapter) || chapter == active {
             siblings[chapter]?.removeFromSuperview()
@@ -207,43 +208,24 @@ final class ReaderContinuousScroll {
     }
 
     private func mountSibling(_ chapter: Int) {
-        let view: UITextView
+        let view: ReaderScrollSurface.TextView
         if let existing = siblings[chapter] {
             view = existing
         } else {
             guard let text = render(chapter), text.length > 0 else { return }
-            // An explicit TextKit 1 stack, like the main view, so measuring never downgrades a TextKit 2 view.
-            let storage = NSTextStorage()
-            let layoutManager = NSLayoutManager()
-            storage.addLayoutManager(layoutManager)
-            let container = NSTextContainer(size: CGSize(width: max(textView.bounds.width, 1), height: .greatestFiniteMagnitude))
-            layoutManager.addTextContainer(container)
-            view = UITextView(frame: .zero, textContainer: container)
-            view.isEditable = false
-            view.isSelectable = false
-            view.isScrollEnabled = false
-            view.isUserInteractionEnabled = false
-            view.backgroundColor = .clear
-            view.textContainerInset = textView.textContainerInset
-            view.textContainer.lineFragmentPadding = textView.textContainer.lineFragmentPadding
-            view.attributedText = text
-            scrollView.addSubview(view)
+            view = surface.addNeighbour(text)
             siblings[chapter] = view
         }
-        let width = textView.bounds.width
-        guard width > 1, siblingWidth[chapter] != width else { return }
-        let horizontal = view.textContainerInset.left + view.textContainerInset.right
-        let vertical = view.textContainerInset.top + view.textContainerInset.bottom
-        view.textContainer.size = CGSize(width: width - horizontal, height: .greatestFiniteMagnitude)
-        view.layoutManager.ensureLayout(for: view.textContainer)
-        heights[chapter] = Double(ceil(view.layoutManager.usedRect(for: view.textContainer).height) + vertical)
+        let width = surface.textFrame.width
+        guard width > 1, siblingWidth[chapter] != width, let height = surface.measure(view, width: width) else { return }
+        heights[chapter] = height
         siblingWidth[chapter] = width
     }
 
     private func applyGeometry() {
         guard let active = activeChapter, let activeHeight = heights[active] else { return }
-        let x = textView.frame.minX
-        let width = textView.bounds.width
+        let x = surface.textFrame.minX
+        let width = surface.textFrame.width
         if let window {
             var cursor: CGFloat = 0
             for chapter in stride(from: active - 1, through: window.first, by: -1) {
@@ -272,9 +254,11 @@ final class ReaderContinuousScroll {
         appliedGeometry = top != 0 || bottom != 0
         // The first chapter has nothing above it, yet its start still has to clear the top bar.
         let top = max(top, topOverlap())
-        guard scrollView.contentInset.top != top || scrollView.contentInset.bottom != bottom else { return }
-        scrollView.contentInset.top = top
-        scrollView.contentInset.bottom = bottom
+        // Reserving scroll range reports a scroll of its own, which must not swap the active chapter back and forth.
+        let wasSettling = isSettling
+        isSettling = true
+        defer { isSettling = wasSettling }
+        surface.setInsets(top: top, bottom: bottom)
     }
 
     private func dropSiblings() {
@@ -289,19 +273,96 @@ final class ReaderContinuousScroll {
         guard let old = activeChapter, let incoming = siblings[chapter] else { return }
         isSettling = true
         defer { isSettling = false }
-        UIView.performWithoutAnimation {
-            let incomingText = incoming.attributedText
-            incoming.attributedText = textView.attributedText
+        surface.withoutAnimation {
+            let incomingText = surface.text(of: incoming)
+            surface.setText(surface.mainText, of: incoming)
             siblings[old] = incoming
             siblings[chapter] = nil
-            textView.attributedText = incomingText
+            surface.mainText = incomingText
             activeChapter = chapter
             lastKey = nil
             activated(chapter)
-            scrollView.layoutIfNeeded()
-            scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: offset)
+            surface.scroll(toY: offset)
         }
         scheduleMount()
     }
+}
+#if os(iOS)
+extension ReaderContinuousScroll {
+    convenience init(scrollView: UIScrollView, textView: UITextView, planner: ReaderScrollPlanner = .live,
+                     chapterCount: @escaping () -> Int, render: @escaping (Int) -> NSAttributedString?,
+                     activated: @escaping (Int) -> Void) {
+        self.init(surface: ReaderScrollSurface(scrollView: scrollView, textView: textView), planner: planner,
+                  chapterCount: chapterCount, render: render, activated: activated)
+    }
+}
+
+/// The UIKit views behind `ReaderContinuousScroll`.
+@MainActor
+struct ReaderScrollSurface {
+    typealias TextView = UITextView
+
+    let scrollView: UIScrollView
+    let textView: UITextView
+
+    var offsetY: CGFloat { scrollView.contentOffset.y }
+    var viewportHeight: CGFloat { scrollView.bounds.height }
+    var textFrame: CGRect { CGRect(origin: textView.frame.origin, size: textView.bounds.size) }
+    var isMomentumScrolling: Bool { scrollView.isDecelerating }
+    var mainText: NSAttributedString {
+        get { textView.attributedText }
+        nonmutating set { textView.attributedText = newValue }
+    }
+
+    func text(of view: UITextView) -> NSAttributedString { view.attributedText }
+    func setText(_ text: NSAttributedString, of view: UITextView) { view.attributedText = text }
+
+    func addNeighbour(_ text: NSAttributedString) -> UITextView {
+        // An explicit TextKit 1 stack, like the main view, so measuring never downgrades a TextKit 2 view.
+        let storage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        storage.addLayoutManager(layoutManager)
+        let container = NSTextContainer(size: CGSize(width: max(textView.bounds.width, 1),
+                                                     height: .greatestFiniteMagnitude))
+        layoutManager.addTextContainer(container)
+        let view = UITextView(frame: .zero, textContainer: container)
+        view.isEditable = false
+        view.isSelectable = false
+        view.isScrollEnabled = false
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = textView.textContainerInset
+        view.textContainer.lineFragmentPadding = textView.textContainer.lineFragmentPadding
+        view.attributedText = text
+        scrollView.addSubview(view)
+        return view
+    }
+
+    func measure(_ view: UITextView, width: CGFloat) -> Double? {
+        let horizontal = view.textContainerInset.left + view.textContainerInset.right
+        let vertical = view.textContainerInset.top + view.textContainerInset.bottom
+        view.textContainer.size = CGSize(width: width - horizontal, height: .greatestFiniteMagnitude)
+        view.layoutManager.ensureLayout(for: view.textContainer)
+        return Double(ceil(view.layoutManager.usedRect(for: view.textContainer).height) + vertical)
+    }
+
+    func lineTop(of view: UITextView, characterAt index: Int) -> CGFloat {
+        let glyph = view.layoutManager.glyphIndexForCharacter(at: index)
+        return view.layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+            + view.textContainerInset.top
+    }
+
+    func setInsets(top: CGFloat, bottom: CGFloat) {
+        guard scrollView.contentInset.top != top || scrollView.contentInset.bottom != bottom else { return }
+        scrollView.contentInset.top = top
+        scrollView.contentInset.bottom = bottom
+    }
+
+    func scroll(toY y: CGFloat) {
+        scrollView.layoutIfNeeded()
+        scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: y)
+    }
+
+    func withoutAnimation(_ body: () -> Void) { UIView.performWithoutAnimation(body) }
 }
 #endif
