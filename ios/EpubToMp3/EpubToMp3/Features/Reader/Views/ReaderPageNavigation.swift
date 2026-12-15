@@ -26,12 +26,6 @@ final class ReaderPageNavigation {
         self.beforeSnapshot = beforeSnapshot
     }
 
-    /// Curl on, and motion allowed: the finger may drag the sheet.
-    var curlsUnderTheFinger: Bool {
-        settings.pageTurnStyle == .flip && !UIAccessibility.isReduceMotionEnabled
-            && !ProcessInfo.processInfo.arguments.contains("-uiTestReduceMotion")
-    }
-
     func begin() -> Bool {
         guard !isPageTransitioning else { return false }
         isPageTransitioning = true

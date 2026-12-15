@@ -232,8 +232,6 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         )
     }
 
-    private var isPicturingNeighbor = false
-
     private var measuredPageCount: Int {
         max(1, textPresentation.paginatedLayoutResult?.canonicalPageOffsets.count ?? textPresentation.paginatedPageOffsets.count)
     }
@@ -248,8 +246,6 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        // A page pictured for the curl is not a page the reader moved to.
-        guard !isPicturingNeighbor else { return }
         defer { onViewportChange?() }
         textPresentation.continuousScrollDidScroll()
         readingPosition.playback.publish(facts: .init(chromeHidden: textPresentation.chromeHidden,
@@ -301,42 +297,6 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
         composition.view.layoutIfNeeded()
         composition.scrollToChapterStart()
         readingPosition.persistReadingProgress()
-    }
-
-    /// Feeds the interactive curl with pictures of the current page and of its neighbour in this chapter.
-    func installPageCurl() {
-        pageNavigation.curl.currentPage = { [weak self] in
-            guard let self, self.canNavigateReader, self.textPresentation.isPaginatedMode,
-                  self.pageNavigation.curlsUnderTheFinger,
-                  let page = self.pageNavigation.snapshotReaderPage(afterScreenUpdates: false) else { return nil }
-            return (page, self.scrollView.convert(self.scrollView.bounds, to: self.composition.view))
-        }
-        pageNavigation.curl.neighbor = { [weak self] in self?.pageCurlNeighbor(forward: $0) }
-    }
-
-    private func pageCurlNeighbor(forward: Bool) -> ReaderPageCurl.Neighbor? {
-        let current = composition.textViewport.pageNumber(at: scrollView.contentOffset.y)
-        let next = current + (forward ? 1 : -1)
-        guard next >= 1, next <= measuredPageCount else { return nil }
-        let original = scrollView.contentOffset
-        isPicturingNeighbor = true
-        defer {
-            scrollView.setContentOffset(original, animated: false)
-            textPresentation.updatePageOverflowGuard()
-            isPicturingNeighbor = false
-        }
-        scrollView.setContentOffset(CGPoint(x: 0, y: pageOffset(for: next)), animated: false)
-        textPresentation.updatePageOverflowGuard()
-        scrollView.layoutIfNeeded()
-        guard let page = pageNavigation.snapshotReaderPage(afterScreenUpdates: true) else { return nil }
-        let offset = CGPoint(x: 0, y: pageOffset(for: next))
-        return .init(page: page) { [weak self] in
-            guard let self else { return }
-            self.onUserNavigation?()
-            self.scrollView.setContentOffset(offset, animated: false)
-            self.textPresentation.updatePageIndicator()
-            self.readingPosition.persistReadingProgress()
-        }
     }
 
     func navigatePage(forward: Bool) {

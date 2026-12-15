@@ -31,6 +31,22 @@ extension ReaderModesUITests {
         XCTAssertFalse(app.otherElements["reader.pageCurl"].firstMatch.exists)
     }
 
+    /// IOS-PAGED-SWIPE-BROKEN: a finger swipe, not a tap, turns the page under the system curl.
+    func testFingerSwipeTurnsThePageWithTheCurl() throws {
+        let app = launch(
+            layout: "paginated",
+            showsPageTurnOverlay: true,
+            additionalArguments: ["-uiTestPageTurnStyle", "flip"]
+        )
+        try openBook(app)
+        let before = try XCTUnwrap(indicator(app)?.page)
+
+        app.swipeLeft()
+        XCTAssertTrue(waitUntil(timeout: 5) { indicator(app)?.page == before + 1 }, "swipe left must turn forward")
+        app.swipeRight()
+        XCTAssertTrue(waitUntil(timeout: 5) { indicator(app)?.page == before }, "swipe right must turn back")
+    }
+
     func testReduceMotionSkipsThePageCurl() throws {
         let app = XCUIApplication()
         app.launchArguments += [

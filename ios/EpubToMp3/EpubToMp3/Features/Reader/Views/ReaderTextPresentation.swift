@@ -342,6 +342,7 @@ final class ReaderTextPresentation {
         onFootnotesAvailabilityChanged(chapter.footnotes?.isEmpty == false)
         _ = updateScrollingTextHeight()
         fitInlineImagesToTextViewport()
+        diagnostics.updateFlickerProbe()
     }
 
     /// A neighbour is rendered exactly like the active chapter, at the same width.

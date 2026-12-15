@@ -1,0 +1,3 @@
+# In-process reader controller tests; no device UI.
+testSidewaysSwipeMovesToTheNeighbourChapterStartWithoutReloading
+testTheReaderSwipeIsTheOnlyPanOnTheReaderView
