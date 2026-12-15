@@ -111,6 +111,28 @@ final class ReaderWholeBookSwipeTests: XCTestCase {
                        "a mounted neighbour takes over in place, without rendering the chapter again")
     }
 
+    /// IOS-PAGED-SWIPE-BROKEN: a second pan on the reader view claims the finger before the reader's swipe.
+    func testTheReaderSwipeIsTheOnlyPanOnTheReaderView() throws {
+        for layout in [ReaderLayout.paginated, .scrolling] {
+            let id = "ios-swipe-pan-\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+            defer { defaults.removePersistentDomain(forName: id) }
+            let settings = AppSettings(defaults: defaults)
+            settings.readerLayout = layout
+            let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+            let controller = BookOpenScreenController(
+                book: BookEntity(id: id, title: "Swipe", bookmark: Data(), displayFilename: "swipe.epub", addedAt: Date()),
+                library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+                settings: settings,
+                bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"),
+                player: player)
+            controller.loadViewIfNeeded()
+
+            let pans = (controller.view.gestureRecognizers ?? []).filter { $0 is UIPanGestureRecognizer }
+            XCTAssertEqual(pans.count, 1, "\(layout): \(pans)")
+        }
+    }
+
     private func descendants(_ view: UIView) -> [UIView] {
         [view] + view.subviews.flatMap { descendants($0) }
     }
