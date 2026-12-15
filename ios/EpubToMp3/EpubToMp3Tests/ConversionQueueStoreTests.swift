@@ -28,6 +28,22 @@ final class ConversionQueueStoreTests: XCTestCase {
         XCTAssertEqual(store.entry("a")?.jobId, "job-a")
     }
 
+    func testSessionEndIsToldToTheQueueForTheRunningAttemptOnly() throws {
+        let (store, _) = try makeStore()
+        for id in ["a", "b", "c"] { store.add(id: id, title: id, source: "/\(id).epub") }
+        store.start("a")
+        store.finish("a", attempt: 7, phase: .completed, jobID: "stale", error: "")
+        XCTAssertEqual(store.summary.current, "a", "An obsolete attempt does not end the running one")
+        store.finish("a", attempt: 0, phase: .completed, jobID: nil, error: "no job")
+        XCTAssertEqual(store.entry("a")?.state, .failed)
+        store.start("b")
+        store.finish("b", attempt: 0, phase: .cancelled, jobID: nil, error: "")
+        XCTAssertEqual(store.entry("b")?.state, .cancelled)
+        store.start("c")
+        store.finish("c", attempt: 0, phase: .completed, jobID: "job-c", error: "")
+        XCTAssertEqual(store.entry("c")?.jobId, "job-c")
+    }
+
     func testStateSurvivesARestartAndARunningConversionIsCancelled() throws {
         let (store, defaults) = try makeStore()
         store.add(id: "a", title: "Book A", source: "/a.epub", payload: ["chapters": "2-4"])
