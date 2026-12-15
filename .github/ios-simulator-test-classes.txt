@@ -195,6 +195,7 @@ PlaybackStallDiagnosticTests
 PlaybackStarvationWindowTests
 PlaybackStreamAdmissionTests
 PlaybackTransportStateTests
+PlayerCoverArtPublisherTests
 PlayerOverlayTransitionTests
 PlayerPlaybackClockTests
 PlayerViewConfigurationTests

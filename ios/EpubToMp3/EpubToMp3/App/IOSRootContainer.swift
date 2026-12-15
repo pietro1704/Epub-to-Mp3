@@ -306,7 +306,7 @@ final class IOSRootContainerController: UIViewController {
             isConverting: player.isConverting,
             hasLoadedAudioQueue: player.hasLoadedAudioQueue
         ) else { return }
-        IOSReaderPlaybackPreparation.syncPlayerCoverArtNow(player: player, library: library)
+        PlayerCoverArtPublisher.publish(player: player, library: library)
     }
 
     private func applyReaderChromeLayout(
