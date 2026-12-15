@@ -9,7 +9,8 @@ final class MacReaderAnnotationsPresentation: NSObject {
     private let bookmarkStore: BookmarkStore
     private let persistReadingProgress: () -> Void
     private let showChapter: (Int) -> Void
-    private(set) var searchTask: Task<Void, Never>?
+    private let searchSession = ReaderSearchSession()
+    var searchTask: Task<Void, Never>? { searchSession.task }
     /// The narration highlight keeps a PDF search result painted; set by the reader that owns it.
     var showPDFSearchResult: ((PDFSelection) -> Void)?
     var showPDFRecognizedResult: ((NSRange, PDFPage) -> Void)?
@@ -290,7 +291,7 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
 
     func promptSearch() {
         let pdf = pdfView
-        guard pdf != nil || fulltext != nil else { return }
+        guard pdf != nil || fulltext != nil || document.activePreparedChapter != nil else { return }
         let alert = NSAlert()
         alert.messageText = L10n.string("reader.search.placeholder")
         alert.addButton(withTitle: L10n.string("common.ok"))
@@ -304,9 +305,9 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
 
     /// As on the iPhone, a PDF shows the first match of the document.
     private func searchPDF(_ pdf: MacReaderPDFView, query: String) {
-        searchTask?.cancel()
+        searchSession.cancel()
         guard pdfView === pdf, let document = pdf.document else { return }
-        searchTask = Task { [weak self, weak pdf] in
+        searchSession.task = Task { [weak self, weak pdf] in
             let hit = await ReaderPDFSearch.firstHit(query: query, in: document)
             guard let self, let pdf, !Task.isCancelled, pdfView === pdf, pdf.document === document else { return }
             guard let hit else { return showNoSearchResults() }
@@ -323,42 +324,7 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
     }
 
     func performSearch(query: String) {
-        searchTask?.cancel()
-        guard let book = fulltext, !book.chapters.isEmpty else { return }
-        let origin = selectedChapter
-        // The current chapter is matched against what the view shows; the
-        // parser text of the others only picks candidates.
-        let sources = book.chapters.enumerated().map {
-            ReaderBookSearch.Chapter(position: $0.offset,
-                                     text: $0.offset == origin ? textView.string : $0.element.text)
-        }
-        searchTask = Task { [weak self] in
-            let worker = Task.detached(priority: .userInitiated) {
-                ReaderBookSearch.candidates(query: query, chapters: sources, startingAt: origin,
-                    isCancelled: { Task.isCancelled })
-            }
-            let candidates = await withTaskCancellationHandler {
-                await worker.value
-            } onCancel: { worker.cancel() }
-            guard let self, !Task.isCancelled, fulltext?.jobId == book.jobId, selectedChapter == origin else { return }
-            if !candidates.isEmpty { persistReadingProgress() }
-            for chapter in candidates {
-                if chapter != selectedChapter {
-                    selectedChapter = chapter
-                    showChapter(chapter)
-                }
-                // The selection range must come from the rendered text, whose
-                // offsets differ from the parser text for HTML chapters.
-                guard let range = ReaderBookSearch.firstRange(query: query, in: textView.string) else { continue }
-                select(range)
-                return
-            }
-            if selectedChapter != origin {
-                selectedChapter = origin
-                showChapter(origin)
-            }
-            showNoSearchResults()
-        }
+        searchSession.search(query, document: document, viewport: self)
     }
 
     private func select(_ range: NSRange) {
@@ -388,6 +354,29 @@ private func selectionLanguageMenuItem(range: NSRange) -> NSMenuItem? {
         }
     }
 
+}
+
+extension MacReaderAnnotationsPresentation: ReaderSearchViewport {
+    var searchLoadIdentity: AnyHashable? { document.loadGeneration }
+    var isSearchedBookCurrent: Bool { true }
+    var renderedSearchText: String { textView.string }
+    func showSearchChapter(_ position: Int) { showChapter(position) }
+    func layoutSearchViewport() { view.layoutSubtreeIfNeeded() }
+    func captureSearchViewport() -> () -> Void {
+        let clipView = composition.contentScrollView.contentView
+        let offset = clipView.bounds.origin
+        return { [composition] in
+            clipView.scroll(to: offset)
+            composition.contentScrollView.reflectScrolledClipView(clipView)
+        }
+    }
+    func revealSearchResult(_ range: NSRange) -> Bool {
+        select(range)
+        return true
+    }
+    func willLeaveSearchOrigin() { persistReadingProgress() }
+    func didFindSearchResult() {}
+    func didFindNoSearchResult() { showNoSearchResults() }
 }
 
 private extension Array {
