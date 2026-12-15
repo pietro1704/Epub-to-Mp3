@@ -70,7 +70,8 @@ test("a link with no destination keeps the reading position and says so", async 
     await session.followLink(index, fragment)
     assert.equal(session.state.chapterIndex, "1", `${index}#${fragment}`)
     assert.equal(session.state.pageIndex, 1)
-    assert.equal(session.state.followPaused, false)
+    // The manual turn above paused following; the failed link leaves that untouched.
+    assert.equal(session.state.followPaused, true)
     assert.equal(session.state.linkUnavailable, true)
     session.setPage(0)
     assert.equal(session.state.linkUnavailable, false)
