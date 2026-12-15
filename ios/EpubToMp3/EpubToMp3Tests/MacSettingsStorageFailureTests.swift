@@ -143,6 +143,24 @@ final class MacSettingsStorageFailureTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: fixture.audioURL), fixture.bytes)
     }
 
+    func testOnlyACompletedRemovalOfTheCurrentJobClearsTheOfflineMark() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let book = BookEntity(id: "book-a", title: "Fixture", bookmark: Data([1]), displayFilename: "fixture.epub",
+                              addedAt: .now, lastJobId: "new-job", cachedOffline: true)
+        try defaults.set(JSONEncoder().encode([book]), forKey: "library.books.v1")
+        let library = LibraryStore(defaults: defaults)
+        let removal = BookAudioRemoval()
+
+        try await removal.removeDownload(of: "book-a", jobID: "old-job", in: library) { _ in }
+        XCTAssertEqual(library.books.first?.cachedOffline, true)
+        try await removal.removeDownload(of: "book-a", jobID: "new-job", in: library) { _ in throw CancellationError() }
+        XCTAssertEqual(library.books.first?.cachedOffline, true)
+        try await removal.removeDownload(of: "book-a", jobID: "new-job", in: library) { _ in }
+        XCTAssertEqual(library.books.first?.cachedOffline, false)
+    }
+
     private final class Attempts {
         var count = 0
         var finished = false
