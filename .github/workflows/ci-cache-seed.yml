@@ -2,7 +2,8 @@ name: CI cache seed
 
 # Pull request runs can only restore caches written by master (or their own ref). The
 # post-merge validation is batched, so master rarely refreshed the macOS caches and every
-# pull request rebuilt the Simulator Rust library cold. This
+# pull request rebuilt the Simulator Rust library cold. Pull requests run the Simulator job on
+# macos-15-intel, whose cache key (X64) master never wrote, so the Intel seed is built too. This
 # workflow rebuilds them on master when their cache key changed; a hit costs seconds.
 on:
   schedule:
@@ -22,5 +23,14 @@ jobs:
     uses: ./.github/workflows/ios-simulator-tests.yml
     with:
       seed_only: true
+    permissions:
+      contents: read
+
+  ios-simulator-intel:
+    name: Seed iOS Simulator caches (Intel, as pull requests run)
+    uses: ./.github/workflows/ios-simulator-tests.yml
+    with:
+      seed_only: true
+      intel: true
     permissions:
       contents: read

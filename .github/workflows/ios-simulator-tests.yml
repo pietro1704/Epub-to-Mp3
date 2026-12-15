@@ -14,6 +14,10 @@ on:
         description: Build the Rust library to save its cache only; boot nothing, build no app, run no tests
         type: boolean
         default: false
+      intel:
+        description: Use the Intel runner and x86_64 Simulator that pull requests use (to seed their cache on master)
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tests:
@@ -24,12 +28,16 @@ on:
         description: Build the Rust library to save its cache only; boot nothing, build no app, run no tests
         type: boolean
         default: false
+      intel:
+        description: Use the Intel runner and x86_64 Simulator that pull requests use (to seed their cache on master)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-simulator-tests-${{ github.ref }}-${{ inputs.seed_only == true && 'seed' || 'tests' }}
+  group: ios-simulator-tests-${{ github.ref }}-${{ inputs.seed_only == true && 'seed' || 'tests' }}-${{ inputs.intel == true && 'intel' || 'default' }}
   # github.event_name is the caller's event: only superseded pull request runs are cancelled,
   # never master, scheduled seeding or manual branch-evidence runs.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -37,13 +45,13 @@ concurrency:
 jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
-    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
+    runs-on: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'macos-15-intel' || 'macos-15' }}
     # PR runs use the slower Intel runners: a full unit run plus build passes 45 minutes there.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 75 || 45 }}
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 75 || 45 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      MISE_ENABLE_TOOLS: ${{ github.event_name == 'pull_request' && 'rust' || 'rust,ruby' }}
-      SIMULATOR_ARCH: ${{ github.event_name == 'pull_request' && 'x86_64' || 'arm64' }}
+      MISE_ENABLE_TOOLS: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'rust' || 'rust,ruby' }}
+      SIMULATOR_ARCH: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'x86_64' || 'arm64' }}
       # Only the `mise install` step installs. Inside `mise run`, a nested `mise exec` sees the
       # exported CARGO_HOME/RUSTUP_HOME, misreads Rust as missing and would redownload it.
       MISE_EXEC_AUTO_INSTALL: 'false'

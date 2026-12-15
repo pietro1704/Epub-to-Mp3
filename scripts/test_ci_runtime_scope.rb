@@ -453,8 +453,13 @@ end
     job = workflow.fetch('jobs').fetch('ios-simulator')
     assert_equal 'iOS Simulator UIKit tests', workflow.fetch('name')
     assert_equal workflow.fetch('name'), job.fetch('name')
-    assert_equal "${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}", job.fetch('runs-on')
-    assert_equal "${{ github.event_name == 'pull_request' && 'x86_64' || 'arm64' }}", job.fetch('env').fetch('SIMULATOR_ARCH')
+    assert_equal "${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'macos-15-intel' || 'macos-15' }}", job.fetch('runs-on')
+    assert_equal "${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'x86_64' || 'arm64' }}", job.fetch('env').fetch('SIMULATOR_ARCH')
+    # The Intel seed on master writes the X64 cache that pull requests restore.
+    seed = YAML.load_file(File.expand_path('../.github/workflows/ci-cache-seed.yml', __dir__)).fetch('jobs')
+    assert_equal [true, true], %w[ios-simulator ios-simulator-intel].map { |name| seed.fetch(name).fetch('with').fetch('seed_only') }
+    assert_equal true, seed.fetch('ios-simulator-intel').fetch('with').fetch('intel')
+    refute seed.fetch('ios-simulator').fetch('with').key?('intel')
     steps = job.fetch('steps')
     target = steps.find { |step| step['name'] == 'Install the host Simulator Rust target' }.fetch('run')
     build = steps.find { |step| step['name'] == 'Build the Simulator tests once' }.fetch('run')
