@@ -91,40 +91,19 @@ extension MainReaderScreenController {
         languageResolutionTask?.cancel()
         languageResolutionTask = Task { [weak self] in
             guard let self else { return }
-            let outcome = await LanguageModelPlayback.outcome(
-                for: book, settings: settings, hasExplicitSelection: false, dependencies: .live(library: library))
             let isCurrent = { [weak self] in self?.currentBook?.id == book.id && !Task.isCancelled }
-            guard isCurrent() else { return }
-            if case .missing = outcome {} else {
-                // BOOK-LANGUAGE-PROFILE: warn about the profile's languages without a voice, before playing, never blocking.
-                let dependencies = LanguageModelPlayback.Dependencies.live(library: library)
-                Task { @MainActor [settings] in
-                    PlatformFallbackNotice.showMissingProfileLanguages(
-                        await LanguageModelPlayback.missingProfileLanguages(for: book, settings: settings, dependencies: dependencies))
-                }
-            }
-            @MainActor func begin(options: ConversionOptions? = nil, recovery: TtsRecoveryAlert.Choice? = nil) {
-                startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: requestedChapter,
-                               requestedRatio: requestedRatio, recovery: recovery, optionsOverride: options,
-                               voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor,
-                               languageResolved: true)
-            }
-            switch outcome {
-            case .useSettings: begin()
-            case let .use(preferences): begin(options: NarrationConversionOptions.current(for: preferences))
-            case let .missing(language):
-                // Never downloads on its own: the recovery alert asks (download, system voice, Models).
-                let error = LanguageModelPlayback.missingModelError(language: language)
-                if let choice = await TtsRecoveryAlert.choose(for: error, isCurrent: isCurrent), isCurrent() {
-                    begin(recovery: choice)
-                }
-            }
+            guard let options = await ReaderListeningStart.options(for: book, settings: settings, library: library,
+                                                                   isCurrent: isCurrent) else { return }
+            // Explicit options: the resolver is skipped on this second pass.
+            startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: requestedChapter,
+                           requestedRatio: requestedRatio, optionsOverride: options,
+                           voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
         }
     }
 
     func startListening(presentsFullPlayer: Bool, requestedChapter: Int? = nil, requestedRatio: Double? = nil, recovery: TtsRecoveryAlert.Choice? = nil,
                                 optionsOverride: ConversionOptions? = nil, voiceChange: ReaderVoiceChange? = nil,
-                                pdfAnchor: PDFReadingAudioMap.Anchor? = nil, textAnchor: String? = nil, languageResolved: Bool = false) {
+                                pdfAnchor: PDFReadingAudioMap.Anchor? = nil, textAnchor: String? = nil) {
         guard let book = currentBook, book.fileType.supportsAudioConversion else { return }
         guard !isLoadingBookContent else { return }
         guard readerController == nil || readerBookID == book.id else { return }
@@ -136,15 +115,12 @@ extension MainReaderScreenController {
         // The book's language is resolved first (analysis off the main thread, cached per book), unless
         // the listener made an explicit per-job selection or this is the retry after a recovery. The Play
         // intent (chapter and page) is captured now, not after the asynchronous resolution.
-        if optionsOverride == nil, recovery == nil, !languageResolved {
+        if optionsOverride == nil, recovery == nil {
             resolveLanguageModelThenStart(book: book, presentsFullPlayer: presentsFullPlayer, requestedChapter: priority,
                 requestedRatio: pageRatio, voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
             return
         }
-        let catalog = readerController?.playbackChapterCatalog
-            ?? LocalFulltextCache.inMemoryPayload(bookId: book.id)?.chapters.map {
-                (index: $0.zeroBasedEpubIndex, title: $0.displayTitle)
-            } ?? []
+        let catalog = readerController?.playbackChapterCatalog ?? ReaderListeningStart.catalog(bookID: book.id)
         listeningRecovery.begin { [weak self] choice in
             guard let self, currentBook?.id == book.id else { return }
             startListening(presentsFullPlayer: presentsFullPlayer, requestedChapter: priority, requestedRatio: pageRatio,
@@ -157,8 +133,7 @@ extension MainReaderScreenController {
                                catalog: catalog, conversionOptions: options,
                                presentsFullPlayer: presentsFullPlayer,
                                chapterEstimates: readerController?.playbackChapterEstimates
-                                   ?? ChapterPlaybackTimeline.estimates(for:
-                                       LocalFulltextCache.inMemoryPayload(bookId: book.id)?.chapters ?? []),
+                                   ?? ReaderListeningStart.chapterEstimates(bookID: book.id),
                                voiceChange: voiceChange, pdfAnchor: pdfAnchor, textAnchor: textAnchor)
     }
 }

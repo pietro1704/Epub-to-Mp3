@@ -428,8 +428,6 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     }
 
     func startPlaybackForCurrentBook() {
-        MiniPlayerDismissal().allowPlayback(bookID:
-            player.location.readingBookID)
         playbackSession.start(owner: self)
     }
 
