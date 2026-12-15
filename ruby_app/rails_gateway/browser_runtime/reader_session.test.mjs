@@ -399,3 +399,17 @@ test("without a highlight store the request has no highlights", async () => {
   await session.open(book())
   assert.deepEqual(requests.at(-1).highlights, [])
 })
+
+test("a manual page turn in the narrated chapter pauses following until an explicit action", async () => {
+  const session = make()
+  await session.open(book())
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "first" })
+  assert.equal(session.state.pageIndex, 1)
+  session.setPage(0)
+  assert.equal(session.state.followPaused, true)
+  await session.followAudio({ bookId: "book", chapterIndex: "1", segmentText: "next" })
+  assert.equal(session.state.pageIndex, 0)
+  assert.equal(session.canResumeFollowing(), true)
+  session.followAgain()
+  assert.equal(session.canResumeFollowing(), false)
+})
