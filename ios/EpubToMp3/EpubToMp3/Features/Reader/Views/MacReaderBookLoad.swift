@@ -194,8 +194,7 @@ final class MacReaderBookLoad {
             let cachedPayload: EbookFulltext?
             if case .catalog(let payload) = first { cachedPayload = payload }
             else { cachedPayload = try await attempt.read { await catalogTask.value } }
-            let cache = ReaderPreparedCache.usable(cachedPayload, bookID: book.id)
-            let arrival = try await opening.resolve(attempt, cached: cache.payload,
+            let opened = try await opening.open(attempt, cached: cachedPayload,
                 openSource: { try await self.library.openBookFileAsync(id: $0) }) { url, attempt in
                     let fonts = try await attempt.read {
                         await Task.detached(priority: .utility) {
@@ -205,7 +204,7 @@ final class MacReaderBookLoad {
                     self.document.registeredFontURLs = fonts
                     return try await MacEpubParser.parse(at: url, bookId: book.id)
                 }
-            switch arrival {
+            switch opened.arrival {
             case .pdf(let url):
                 guard try await attempt.read({
                     await self.textPresentation.showPDF(url) { wasNormalized in
@@ -217,7 +216,7 @@ final class MacReaderBookLoad {
                 observation.recordControlsUsable()
             case .text(let payload, let fromDisk):
                 try await publish(payload, fromDisk: fromDisk, attempt: attempt)
-                if !fromDisk, cache.repairsTitles { ReaderPreparedCache.markTitlesRepaired(bookID: book.id) }
+                opened.markTitlesRepairedIfRead(bookID: book.id)
             }
         } failure: { [weak self] error in self?.send(.failure(error)) }
     }
