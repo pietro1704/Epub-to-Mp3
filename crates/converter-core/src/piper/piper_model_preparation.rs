@@ -127,7 +127,7 @@ impl PreparedPiperModel {
         };
         let _transaction = MODEL_TRANSACTION
             .lock()
-            .map_err(|_| PiperError::Synthesis("Piper runtime lock poisoned".into()))?;
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         prepared.initialize()?;
         Ok(prepared)
     }
@@ -198,8 +198,13 @@ impl PreparedPiperModel {
             .tempdir_in(parent)
             .map_err(|error| PiperError::Io(error.to_string()))?;
         let wav = staging.path().join("speech.wav");
-        self.runtime
-            .synthesize(text, &wav, &|| cancel.is_cancelled())?;
+        let synthesized = self
+            .runtime
+            .synthesize(text, &wav, &|| cancel.is_cancelled());
+        if let Err(error) = &synthesized {
+            record_segment_failure(error, text, &self.model);
+        }
+        synthesized?;
         if cancel.is_cancelled() {
             return Err(PiperError::Cancelled);
         }
@@ -302,4 +307,21 @@ pub(crate) fn synthesize_selected_model(
         return Err(PiperError::Cancelled);
     }
     publish_piper_audio_cancellable(&wav, output, &|| cancel.is_cancelled())
+}
+
+/// Writes why a Piper segment failed to the on-device log (the error text, never the book text),
+/// so a report from a phone says what stopped the voice. Cancellation is not a failure.
+pub(crate) fn record_segment_failure(error: &PiperError, text: &str, model: &Path) {
+    if matches!(error, PiperError::Cancelled) {
+        return;
+    }
+    crate::device_log::record(
+        "piper",
+        "segment_failed",
+        &serde_json::json!({
+            "error": error.to_string(),
+            "chars": text.chars().count(),
+            "model": model.file_name().map(|name| name.to_string_lossy().into_owned()),
+        }),
+    );
 }

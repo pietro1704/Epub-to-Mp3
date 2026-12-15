@@ -123,7 +123,7 @@ pub extern "C" fn piper_runtime_init(
             .join("|");
         let mut selected = SESSION_IDENTITY
             .lock()
-            .map_err(|_| "Piper session lock poisoned".to_owned())?;
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if INITIALIZED.load(Ordering::Acquire) && selected.as_deref() == Some(identity.as_str()) {
             return Ok(());
         }
@@ -213,7 +213,43 @@ pub fn synthesize_cancellable(
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         synthesize_cancellable_inner(text, output, cancelled)
     }))
-    .unwrap_or_else(|_| Err("Piper synthesis panicked".into()))
+    .unwrap_or_else(|payload| {
+        // A panic inside inference leaves the session in an unknown state and poisons its lock:
+        // drop it so the next request reloads the model instead of failing for the whole run.
+        reset_session();
+        Err(format!(
+            "Piper synthesis panicked: {}; the session was reset",
+            panic_text(payload.as_ref())
+        ))
+    })
+}
+
+/// The text a panic carried, so the device log says why synthesis stopped.
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "unknown panic".to_owned())
+}
+
+/// Forgets the loaded session and clears lock poisoning, so the next `piper_runtime_init`
+/// loads the model again. Unlike shutdown it also recovers from a poisoned lock.
+fn reset_session() {
+    INITIALIZED.store(false, Ordering::Release);
+    SESSION_IDENTITY
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .take();
+    SESSION_IDENTITY.clear_poison();
+    #[cfg(feature = "piper-inference")]
+    if let Some(runtime) = RUNTIME.get() {
+        runtime
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        runtime.clear_poison();
+    }
 }
 
 fn synthesize_cancellable_inner(
@@ -241,8 +277,13 @@ fn synthesize_cancellable_inner(
             }
             match runtime.try_lock() {
                 Ok(guard) => break guard,
-                Err(std::sync::TryLockError::Poisoned(_)) => {
-                    return Err("Piper runtime lock poisoned".into())
+                Err(std::sync::TryLockError::Poisoned(held)) => {
+                    // The error still owns the lock guard: release it before resetting.
+                    drop(held);
+                    reset_session();
+                    return Err(
+                        "Piper session was reset after an earlier internal failure; retry".into(),
+                    );
                 }
                 Err(std::sync::TryLockError::WouldBlock) => {
                     std::thread::sleep(std::time::Duration::from_millis(10))
@@ -344,6 +385,48 @@ fn append_sentence_marks(bytes: &mut Vec<u8>, marks: &[(usize, f64)]) {
 mod tests {
     use super::piper_synthesize;
     use std::ffi::CString;
+
+    #[test]
+    fn a_panic_message_reaches_the_error_text() {
+        let text =
+            std::panic::catch_unwind(|| panic!("byte index 7 is not a char boundary")).unwrap_err();
+        assert_eq!(
+            super::panic_text(text.as_ref()),
+            "byte index 7 is not a char boundary"
+        );
+        let owned = std::panic::catch_unwind(|| panic!("{}", String::from("owned"))).unwrap_err();
+        assert_eq!(super::panic_text(owned.as_ref()), "owned");
+    }
+
+    /// A panic while holding the session lock used to leave every later segment failing with
+    /// "lock poisoned" until the app restarted (a Piper failure in the middle of a job).
+    #[cfg(feature = "piper-inference")]
+    #[test]
+    fn a_poisoned_session_is_reset_so_the_next_request_can_reload_it() {
+        use std::sync::atomic::Ordering;
+        super::INITIALIZED.store(true, Ordering::Release);
+        let runtime = super::RUNTIME.get_or_init(|| std::sync::Mutex::new(None));
+        let _ = std::thread::spawn(|| {
+            let _guard = super::RUNTIME.get().unwrap().lock().unwrap();
+            panic!("inference panicked while holding the session");
+        })
+        .join();
+        assert!(runtime.is_poisoned());
+
+        let output = std::env::temp_dir().join(format!("piper-poison-{}.wav", std::process::id()));
+        let error = super::synthesize_cancellable("Hello there.", &output, &|| false).unwrap_err();
+        assert!(error.contains("reset"), "{error}");
+        assert!(
+            !runtime.is_poisoned(),
+            "the lock stays poisoned for the whole run"
+        );
+        assert!(
+            !super::INITIALIZED.load(Ordering::Acquire),
+            "the next init must reload the model"
+        );
+        let again = super::synthesize_cancellable("Hello there.", &output, &|| false).unwrap_err();
+        assert!(again.contains("not initialized"), "{again}");
+    }
     use std::path::PathBuf;
 
     #[test]

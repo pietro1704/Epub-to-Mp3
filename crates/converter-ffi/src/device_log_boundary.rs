@@ -7,19 +7,13 @@
 //! `converter_core::device_log`; the functions return 0 on success and -1 on failure (the
 //! reason is stored for `converter_last_error`), and never panic across the boundary.
 use super::*;
-use converter_core::device_log::DeviceLog;
-use std::sync::Mutex;
-
-static LOG: Mutex<Option<DeviceLog>> = Mutex::new(None);
+use converter_core::device_log::{self, DeviceLog};
 
 fn with_log(action: impl FnOnce(&mut DeviceLog) -> std::io::Result<()>) -> i32 {
-    let mut guard = LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    match guard.as_mut() {
+    match device_log::with_installed(action) {
         None => fail::<i32>("device log is not open".to_string()) - 1,
-        Some(log) => match action(log) {
-            Ok(()) => 0,
-            Err(error) => fail::<i32>(error.to_string()) - 1,
-        },
+        Some(Ok(())) => 0,
+        Some(Err(error)) => fail::<i32>(error.to_string()) - 1,
     }
 }
 
@@ -41,7 +35,7 @@ pub unsafe extern "C" fn converter_device_log_open_v1(
             });
         match opened {
             Ok(log) => {
-                *LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(log);
+                device_log::install(log);
                 0
             }
             Err(error) => fail::<i32>(error) - 1,
@@ -94,11 +88,10 @@ pub extern "C" fn converter_device_log_flush_v1() -> i32 {
 #[no_mangle]
 pub extern "C" fn converter_device_log_path_v1() -> *mut c_char {
     ffi_guard("converter_device_log_path_v1", std::ptr::null_mut(), || {
-        let guard = LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        match guard
-            .as_ref()
-            .and_then(|log| CString::new(log.path().to_string_lossy().to_string()).ok())
-        {
+        let path = device_log::with_installed(|log| Ok(log.path()))
+            .and_then(Result::ok)
+            .and_then(|path| CString::new(path.to_string_lossy().to_string()).ok());
+        match path {
             Some(path) => path.into_raw(),
             None => std::ptr::null_mut(),
         }
