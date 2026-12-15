@@ -7,6 +7,7 @@ import '../../models/app_settings.dart' show RemoteButtonMode;
 import 'audio_player_service.dart';
 import '../conversion/converter_core_json.dart';
 import 'chapter_duration_estimate.dart';
+import 'now_playing_leaf.dart';
 import 'position_jump_detector.dart';
 import 'widget_playback_snapshot.dart';
 
@@ -75,12 +76,16 @@ class BackgroundAudioHandler extends BaseAudioHandler {
     this.player, {
     this._snapshotStore,
     this._core,
+    this.leafResolver,
   }) {
     _changes = player.stateChanges.listen((_) => _onPlayerChange());
     _publishState();
   }
 
   final ConverterCoreJson? _core;
+
+  /// Resolves the contents entry being narrated; without it the chapter itself is shown.
+  final NowPlayingLeafResolver? leafResolver;
   final _jumps = PositionJumpDetector();
   Object? _publishedKey;
 
@@ -112,8 +117,14 @@ class BackgroundAudioHandler extends BaseAudioHandler {
 
   Future<void> setMetadata(BackgroundAudioMetadata metadata) async {
     _metadata = metadata;
-    final item = BackgroundAudioMetadataMapper.toMediaItem(metadata)
-        .copyWith(duration: _chapterDuration(metadata));
+    await leafResolver?.prepare(metadata.bookId);
+    final leaf = _leaf(metadata);
+    final item = BackgroundAudioMetadataMapper.toMediaItem(metadata).copyWith(
+      title:
+          leaf?.title ??
+          BackgroundAudioMetadataMapper.toMediaItem(metadata).title,
+      duration: leaf?.duration ?? _chapterDuration(metadata),
+    );
     // MediaItem equality only checks the ID. A chapter can finish or acquire
     // its real title while the system player still has the same track selected.
     final previous = mediaItem.value;
@@ -164,7 +175,10 @@ class BackgroundAudioHandler extends BaseAudioHandler {
   @override
   Future<void> seek(Duration position) async {
     onRemoteJump?.call();
-    await player.seek(position);
+    // The system scrubber spans the narrated entry, not the whole chapter audio.
+    final metadata = _metadata;
+    final leaf = metadata == null ? null : _leaf(metadata);
+    await player.seek(leaf == null ? position : leaf.start + position);
     _publishState();
   }
 
@@ -224,6 +238,38 @@ class BackgroundAudioHandler extends BaseAudioHandler {
     );
   }
 
+  /// The contents entry narrated now (never its parent), from converter-core; null when the
+  /// book has none or the player is on another chapter than [metadata].
+  NarratedLeaf? _leaf(BackgroundAudioMetadata metadata) {
+    final resolver = leafResolver;
+    if (resolver == null || player.currentBookId != metadata.bookId) {
+      return null;
+    }
+    final playerIndex = player.currentIndexValue;
+    final index = playerIndex == null
+        ? -1
+        : player.chapterIndexForPlayerIndex(playerIndex);
+    final chapters = player.chapters;
+    if (index < 0 || index >= chapters.length) return null;
+    final chapter = chapters[index];
+    if (metadata.chapterIndex != null &&
+        chapter.index != metadata.chapterIndex) {
+      return null;
+    }
+    final seconds = effectiveChapterDurationSeconds(
+      player,
+      chapter,
+      core: _core,
+    );
+    if (seconds <= 0) return null;
+    return resolver.resolve(
+      bookId: metadata.bookId,
+      chapter: chapter,
+      positionSeconds: player.positionSeconds,
+      durationSeconds: seconds,
+    );
+  }
+
   Duration? _chapterDuration(BackgroundAudioMetadata metadata) {
     if (player.currentBookId != null &&
         player.currentBookId != metadata.bookId) {
@@ -254,9 +300,10 @@ class BackgroundAudioHandler extends BaseAudioHandler {
   void _publishState({bool onlyIfChanged = false}) {
     if (_disposed) return;
     final metadata = _metadata;
-    final currentDuration = metadata == null
-        ? null
-        : _chapterDuration(metadata);
+    final leaf = metadata == null ? null : _leaf(metadata);
+    final currentDuration =
+        leaf?.duration ??
+        (metadata == null ? null : _chapterDuration(metadata));
     final active = player.wantsToPlay;
     final key = (
       player.phase,
@@ -266,6 +313,7 @@ class BackgroundAudioHandler extends BaseAudioHandler {
       player.currentIndexValue,
       _remoteButtonMode,
       currentDuration,
+      leaf?.title,
     );
     if (onlyIfChanged && key == _publishedKey) return;
     _publishedKey = key;
@@ -278,7 +326,9 @@ class BackgroundAudioHandler extends BaseAudioHandler {
       // Keep the foreground service alive across chapter boundaries while
       // streaming synthesizes the next chapter, and during transient reloads.
       PlaybackPhase.completed =>
-        active ? AudioProcessingState.buffering : AudioProcessingState.completed,
+        active
+            ? AudioProcessingState.buffering
+            : AudioProcessingState.completed,
       PlaybackPhase.failed => AudioProcessingState.error,
       PlaybackPhase.playing ||
       PlaybackPhase.paused => AudioProcessingState.ready,
@@ -306,17 +356,25 @@ class BackgroundAudioHandler extends BaseAudioHandler {
       androidCompactActionIndices: const [0, 1, 3],
       processingState: processingState,
       playing: active,
-      updatePosition: Duration(
-        milliseconds: (player.positionSeconds * 1000).round(),
-      ),
+      updatePosition:
+          leaf?.elapsed ??
+          Duration(milliseconds: (player.positionSeconds * 1000).round()),
       bufferedPosition: Duration.zero,
       speed: player.speed,
       queueIndex: player.currentIndexValue,
     );
     playbackState.add(state);
     final currentItem = mediaItem.value;
-    if (currentItem != null && currentItem.duration != currentDuration) {
-      mediaItem.add(currentItem.copyWith(duration: currentDuration));
+    final leafTitle = leaf?.title;
+    if (currentItem != null &&
+        (currentItem.duration != currentDuration ||
+            (leafTitle != null && currentItem.title != leafTitle))) {
+      mediaItem.add(
+        currentItem.copyWith(
+          duration: currentDuration,
+          title: leafTitle ?? currentItem.title,
+        ),
+      );
     }
     final store = _snapshotStore;
     if (metadata != null && store != null) {

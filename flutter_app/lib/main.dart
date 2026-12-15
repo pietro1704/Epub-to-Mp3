@@ -1,5 +1,8 @@
 import 'design_system/app_theme.dart';
+import 'features/conversion/converter_core_json.dart';
+import 'features/library/storage/local_fulltext_cache.dart';
 import 'features/playback/background_audio_config.dart';
+import 'features/playback/now_playing_leaf.dart';
 import 'services/device_log.dart';
 import 'services/ui_trace.dart';
 import 'services/legal/third_party_licenses.dart';
@@ -108,6 +111,12 @@ Future<void> _initializeAndroidAudio(
       builder: () => BackgroundAudioHandler(
         player,
         snapshotStore: WidgetPlaybackSnapshotStore(prefs),
+        leafResolver: ConverterCoreJson.available
+            ? NowPlayingLeafResolver(
+                core: ConverterCoreJson.shared,
+                loadFulltext: LocalFulltextCache().read,
+              )
+            : null,
       ),
       config: backgroundAudioConfig(),
     );

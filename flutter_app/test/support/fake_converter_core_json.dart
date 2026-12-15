@@ -67,6 +67,14 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackResumeRewindOptions() => null;
 
+  /// The leaf rule is converter-core's, tested in Rust; tests script the reply here.
+  Map<String, dynamic>? Function(Map<String, dynamic> request)?
+  nowPlayingLeafReply;
+
+  @override
+  Map<String, dynamic>? nowPlayingLeaf(Map<String, dynamic> request) =>
+      nowPlayingLeafReply?.call(request);
+
   /// No auto start: the rule is converter-core's, tested in Rust and with the real library.
   @override
   Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) => null;

@@ -54,6 +54,7 @@ pub mod model_catalog;
 pub mod model_store;
 pub mod narration_pairing;
 pub mod narration_plan;
+pub mod now_playing_leaf;
 pub mod ocr_pages;
 mod parallel_columns;
 #[cfg(not(target_arch = "wasm32"))]
