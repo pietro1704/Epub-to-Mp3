@@ -283,4 +283,25 @@ final class ReaderPaginatedTextLayoutTests: XCTestCase {
             assertNoVisiblePartialFragments(in: result, at: offset)
         }
     }
+
+    /// The bottom inset is not reading space: a line taller than the page continues where the
+    /// visible part ended, or the strip behind the inset is never shown.
+    @MainActor
+    func testATallLineContinuesWithoutSkippingTheBottomInset() {
+        let storage = NSTextStorage(string: "Tall 🏔️ gypsy", attributes: [.font: ReaderTestFont.systemFont(ofSize: 160)])
+        let layoutManager = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: 180, height: 120))
+        storage.addLayoutManager(layoutManager)
+        layoutManager.addTextContainer(container)
+
+        let offsets = ReaderPaginatedTextLayout.layout(.init(
+            layoutManager: layoutManager, textContainer: container,
+            topInset: 16, bottomInset: 24, pageHeight: 120
+        )).canonicalPageOffsets
+
+        XCTAssertGreaterThan(offsets.count, 2)
+        for (page, next) in zip(offsets, offsets.dropFirst()) {
+            XCTAssertLessThanOrEqual(next - page, 120 - 24 + 0.5, "\(offsets)")
+        }
+    }
 }

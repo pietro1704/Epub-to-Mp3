@@ -172,22 +172,9 @@ enum ReaderPaginatedTextLayout {
             )
         }
 
-        var fragments: [ProtectedFragment] = []
-        input.layoutManager.enumerateLineFragments(forGlyphRange: glyphRange) { lineRect, _, _, lineGlyphRange, _ in
-            let glyphRect = input.layoutManager.boundingRect(forGlyphRange: lineGlyphRange, in: textContainer)
-            let containerRect = lineRect.union(glyphRect)
-            guard containerRect.height > 0 else { return }
-            fragments.append(ProtectedFragment(
-                glyphRange: lineGlyphRange,
-                containerRect: containerRect,
-                contentRect: containerRect.offsetBy(dx: 0, dy: input.topInset)
-            ))
-        }
-        // Blank lines after the last visible character draw nothing, so they never earn a page of their own.
-        let inkEnd = inkEnd(of: input.layoutManager)
-        while fragments.count > 1, let last = fragments.last,
-              input.layoutManager.characterRange(forGlyphRange: last.glyphRange, actualGlyphRange: nil).location >= inkEnd {
-            fragments.removeLast()
+        let fragments = lineFragments(of: input.layoutManager, in: textContainer).map {
+            ProtectedFragment(glyphRange: $0.glyphRange, containerRect: $0.rect,
+                              contentRect: $0.rect.offsetBy(dx: 0, dy: input.topInset))
         }
         guard let lastFragment = fragments.last else {
             return Result(
@@ -216,33 +203,8 @@ enum ReaderPaginatedTextLayout {
             )
         }
 
-        var offsets: [CGFloat] = [0]
-        var pageStart: CGFloat = 0
-        var firstFragment = 0
-        let epsilon: CGFloat = 0.5
-        while firstFragment < fragments.count {
-            while firstFragment < fragments.count,
-                  fragments[firstFragment].contentRect.maxY <= pageStart + epsilon {
-                firstFragment += 1
-            }
-            guard firstFragment < fragments.count else { break }
-
-            let pageLimit = pageStart + input.pageHeight - input.bottomInset
-            var nextFragment = firstFragment
-            while nextFragment < fragments.count,
-                  fragments[nextFragment].contentRect.maxY <= pageLimit {
-                nextFragment += 1
-            }
-            guard nextFragment < fragments.count else { break }
-
-            let nextOffset = fragments[nextFragment].contentRect.minY
-            let safeOffset = nextOffset > pageStart + epsilon
-                ? nextOffset
-                : pageStart + input.pageHeight
-            offsets.append(safeOffset)
-            pageStart = safeOffset
-            firstFragment = nextFragment
-        }
+        var offsets = pageStarts(lines: fragments.map(\.contentRect),
+                                 usableHeight: input.pageHeight - input.bottomInset)
         // Fill the final page without starting inside a protected fragment.
         // The nearest line boundary after the natural scroll extent keeps
         // trailing space small; reserve enough height to make it reachable.
@@ -262,6 +224,51 @@ enum ReaderPaginatedTextLayout {
             pageHeight: input.pageHeight,
             bottomInset: input.bottomInset
         )
+    }
+
+    /// The measured lines of `container` that pages are cut between, in container coordinates.
+    /// Both the UIKit and the AppKit reader paginate over these.
+    static func lineFragments(of manager: NSLayoutManager, in container: NSTextContainer)
+        -> [(glyphRange: NSRange, rect: CGRect)] {
+        var lines: [(glyphRange: NSRange, rect: CGRect)] = []
+        // Trailing blank lines draw nothing, so they never earn a page.
+        let inkEnd = inkEnd(of: manager)
+        manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { lineRect, _, _, glyphs, _ in
+            guard manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil).location < inkEnd else { return }
+            var rect = lineRect.union(manager.boundingRect(forGlyphRange: glyphs, in: container))
+            // A picture is fitted to the page height, so the spacing under it must not push it off the page.
+            if let bottom = pictureBottom(inLine: glyphs, of: manager) {
+                rect.size.height = max(0, lineRect.minY + bottom - rect.minY)
+            }
+            guard rect.height > 0 else { return }
+            lines.append((glyphs, rect))
+        }
+        return lines
+    }
+
+    /// Where each page begins: at the top of the first line that did not fit on the previous one, so a line is
+    /// never split between two pages. A line taller than the usable height continues where it stopped showing.
+    static func pageStarts(lines: [CGRect], usableHeight: CGFloat) -> [CGFloat] {
+        let usable = max(1, usableHeight)
+        var starts: [CGFloat] = [0]
+        for line in lines {
+            while line.maxY > starts[starts.count - 1] + usable + 0.5 {
+                let current = starts[starts.count - 1]
+                starts.append(line.minY > current + 0.5 ? line.minY : current + usable)
+            }
+        }
+        return starts
+    }
+
+    /// For a line that draws nothing but a picture, the picture's bottom edge below the line's top.
+    private static func pictureBottom(inLine glyphs: NSRange, of manager: NSLayoutManager) -> CGFloat? {
+        guard let text = manager.textStorage?.string as NSString? else { return nil }
+        let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        let drawn = text.substring(with: characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard drawn == "\u{FFFC}" else { return nil }
+        let picture = text.range(of: "\u{FFFC}", range: characters)
+        // An attachment sits on the baseline.
+        return manager.location(forGlyphAt: manager.glyphIndexForCharacter(at: picture.location)).y
     }
 
     /// The UTF-16 offset just past the last character that draws something (pictures count).
