@@ -23,6 +23,14 @@ fn sentence_timing_json_returns_spans_and_timing_or_a_stored_error() {
 }
 
 #[test]
+fn playback_clock_divides_by_speed_and_falls_back_to_normal_speed() {
+    assert_eq!(converter_playback_clock_seconds_v1(90.0, 1.5), 60.0);
+    for unusable in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        assert_eq!(converter_playback_clock_seconds_v1(90.0, unusable), 90.0, "{unusable}");
+    }
+}
+
+#[test]
 fn follow_target_page_turns_only_while_following_and_not_suspended() {
     assert_eq!(converter_follow_target_page_v1(false, 0, 2, true), 2);
     assert_eq!(converter_follow_target_page_v1(true, 0, 2, true), -1);

@@ -510,6 +510,12 @@ class FakeConverterCoreJson implements ConverterCoreJson {
     };
   }
 
+  /// Mirrors `converter_core::playback_clock::clock_seconds`, tested in Rust and by the shared
+  /// `playbackClock` contract with the real library.
+  @override
+  double playbackClockSeconds(double audioSeconds, double speed) =>
+      audioSeconds / (speed.isFinite && speed > 0 ? speed : 1);
+
   /// Mirrors `converter_core::narration_pairing::follow_target`, tested in Rust and by the
   /// shared `followPairing` contract with the real library.
   @override
