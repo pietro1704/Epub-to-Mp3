@@ -14,6 +14,7 @@ final class MacReadingPreferencesViewController: NSViewController {
     private let alignmentPopup = NSPopUpButton()
     private let pageTurnPopup = NSPopUpButton()
     private let pageNumbersToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let keepScreenOnToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     /// Rows that only make sense with pages.
     private var paginatedRows: [NSView] = []
 
@@ -60,6 +61,10 @@ final class MacReadingPreferencesViewController: NSViewController {
         pageTurnPopup.action = #selector(pageTurnChanged(_:))
         pageNumbersToggle.target = self
         pageNumbersToggle.action = #selector(pageNumbersChanged(_:))
+        keepScreenOnToggle.target = self
+        keepScreenOnToggle.action = #selector(keepScreenOnChanged(_:))
+        keepScreenOnToggle.setAccessibilityLabel(L10n.string("settings.keepScreenOn"))
+        keepScreenOnToggle.identifier = NSUserInterfaceItemIdentifier("settings.reader.keepScreenOn")
         let original = NSButton(title: L10n.string("settings.originalTypography.restore"), target: self,
                                 action: #selector(useOriginalTypography))
         for (control, id, key) in [
@@ -105,6 +110,8 @@ final class MacReadingPreferencesViewController: NSViewController {
                                     accessory: alignmentPopup),
             pageTurnRow,
             pageNumbersRow,
+            MacSettingsSections.row(title: L10n.string("settings.keepScreenOn"), symbol: "sun.max",
+                                    accessory: keepScreenOnToggle),
             MacSettingsSections.row(title: L10n.string("settings.originalTypography"),
                                     symbol: "arrow.counterclockwise", accessory: original),
         ]
@@ -128,6 +135,7 @@ final class MacReadingPreferencesViewController: NSViewController {
         select(ReaderTextAlignment.allCases.firstIndex(of: settings.readerTextAlignment), in: alignmentPopup)
         select(PageTurnStyle.allCases.firstIndex(of: settings.pageTurnStyle), in: pageTurnPopup)
         pageNumbersToggle.state = settings.readerShowPageNumbers ? .on : .off
+        keepScreenOnToggle.state = settings.keepScreenOn ? .on : .off
         showPaginatedRows()
     }
 
@@ -174,6 +182,10 @@ final class MacReadingPreferencesViewController: NSViewController {
 
     @objc private func pageTurnChanged(_ sender: NSPopUpButton) {
         settings.pageTurnStyle = PageTurnStyle.allCases[sender.indexOfSelectedItem]
+    }
+
+    @objc private func keepScreenOnChanged(_ sender: NSButton) {
+        settings.keepScreenOn = sender.state == .on
     }
 
     @objc private func pageNumbersChanged(_ sender: NSButton) {

@@ -107,6 +107,8 @@ final class ReaderPlaybackSettingsChoices {
         case 4, 5: break
         case 6:
             settings.readerAutoScroll.toggle()
+        case 8:
+            settings.keepScreenOn.toggle()
         default:
             settings.readerAudioTrackingEnabled.toggle()
         }

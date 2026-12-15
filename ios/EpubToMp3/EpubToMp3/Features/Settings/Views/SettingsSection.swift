@@ -18,7 +18,7 @@ enum SettingsSection: Int, CaseIterable {
         case .playbackResume:
             return PlaybackSettingsRows.resumeRowCount
         case .reader:
-            return 8
+            return 9
         case .storage:
             return 8
         case .advanced:

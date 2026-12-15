@@ -54,6 +54,21 @@ struct ReaderSettingsRows {
             content.text = L10n.string("settings.autoScroll")
             content.secondaryText = nil
             content.image = UIImage(systemName: "arrow.down.to.line")
+        case 8:
+            content.text = L10n.string("settings.keepScreenOn")
+            content.image = UIImage(systemName: "sun.max")
+            content.textProperties.numberOfLines = 0
+            cell.accessoryType = .none
+            cell.accessibilityIdentifier = "settings.reader.keepScreenOn.row"
+            let toggle = UISwitch()
+            toggle.isOn = settings.keepScreenOn
+            toggle.accessibilityIdentifier = "settings.reader.keepScreenOn"
+            toggle.accessibilityLabel = content.text
+            toggle.addAction(UIAction { [weak settings = self.settings, weak toggle] _ in
+                guard let toggle else { return }
+                settings?.keepScreenOn = toggle.isOn
+            }, for: .valueChanged)
+            cell.accessoryView = toggle
         default:
             content.text = L10n.string("readerSettings.audioTracking")
             content.secondaryText = L10n.string("readerSettings.audioTrackingDescription")

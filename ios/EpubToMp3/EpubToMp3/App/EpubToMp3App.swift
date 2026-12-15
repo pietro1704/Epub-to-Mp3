@@ -29,6 +29,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     private var libraryImportTask: Task<Void, Never>?
     private var conversionResumeTask: Task<Void, Never>?
     private var playbackRecency: AnyCancellable?
+    private var keepScreenOnSetting: AnyCancellable?
 #if os(iOS)
     private var libraryPersistenceWindow: UIBackgroundTaskIdentifier = .invalid
     private var libraryPersistenceGeneration: UUID?
@@ -67,6 +68,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     }
 
     private func observePlaybackRecency() {
+        keepScreenOnSetting = settings.$keepScreenOn.sink { KeepScreenOn.shared.enabled = $0 }
         let audioBooks = player.playbackClock.audioOutput.$position.map { $0?.bookID }.removeDuplicates()
         let speechBooks = player.speechOutput.$spokenWord.map { $0?.bookID }.removeDuplicates()
         playbackRecency = Publishers.Merge(audioBooks, speechBooks)
@@ -300,6 +302,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 
 #if os(macOS)
     func applicationDidResignActive(_ notification: Notification) {
+        KeepScreenOn.shared.foreground = false
         DeviceLog.flush()
     }
 
@@ -329,7 +332,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
             drainPendingIntent()
             ApplicationWidgetIntents.drainPending(player: player)
             AppStartupTiming.shared.measure(.widgetReloadRequest) { WidgetDataSync.reloadAll() }
-            setIdleTimerDisabled(true)
+            KeepScreenOn.shared.foreground = true
             ConversionBackgroundContinuation.shared.appBecameActive()
             guard !Self.isRunningUnderXCTest() else { return }
             resumeInterruptedConversions()
@@ -350,14 +353,8 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
     }
 
     private func deactivateRuntime() {
-        setIdleTimerDisabled(false)
+        KeepScreenOn.shared.foreground = false
         player.persistResumePoint(force: true)
-    }
-
-    private func setIdleTimerDisabled(_ disabled: Bool) {
-#if os(iOS)
-        UIApplication.shared.isIdleTimerDisabled = disabled
-#endif
     }
 
     private func importPendingLibraryBooks() {

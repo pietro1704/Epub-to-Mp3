@@ -99,6 +99,7 @@ IOSRootPlaybackRestorationTests
 InlineImageQuotingTests
 IntegrationTests
 JobSnapshotTests
+KeepScreenOnTests
 LanguageModelPlaybackTests
 LatencyObservationPersistenceTests
 LatencyObservationStoreTests

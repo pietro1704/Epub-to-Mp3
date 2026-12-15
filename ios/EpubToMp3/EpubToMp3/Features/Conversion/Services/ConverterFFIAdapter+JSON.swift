@@ -99,6 +99,9 @@ extension ConverterFFIAdapter {
         return Data(String(cString: result).utf8)
     }
 
+    /// Whether the screen must be held awake, as the JSON of `converter_keep_screen_on_json_v1`.
+    func keepScreenOnJSON(request: Data) throws -> Data { try callJSON(keepScreenOn, request: request) }
+
     /// Whether a book is the one playing, as the JSON of `converter_playing_book_json_v1`.
     func playingBookJSON(request: Data) throws -> Data { try callJSON(playingBook, request: request) }
 
