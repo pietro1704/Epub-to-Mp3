@@ -10,6 +10,7 @@ import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_converter_core_json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // A synthetic converter-ffi ABI, not Rust synthesis or a system TTS backend.
@@ -87,6 +88,7 @@ void main() {
   });
 
   setUp(() async {
+    FakeConverterCoreJson.install();
     directory = await Directory.systemTemp.createTemp('manual-options-');
     await Directory('${directory.path}/audiobooks').create();
     SharedPreferences.setMockInitialValues({});
