@@ -19,7 +19,6 @@ import 'conversion_failure_message.dart';
 import 'manual_conversion_output.dart';
 import '../playback/platform_voice_notice.dart';
 import 'embedded_converter.dart';
-import 'desktop_embedded_converter.dart';
 import '../library/library_screen.dart' show libraryStoreProvider;
 import '../../screens/active_voice_line.dart';
 
@@ -85,8 +84,8 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   String? _historyError;
   final _voiceSession = PlatformVoiceNoticeSession();
   StreamSubscription<dynamic>? _voiceSubscription;
-  AndroidEmbeddedConverter? _activeAndroidConverter;
-  DesktopEmbeddedConverter? _activeDesktopConverter;
+  CancellableEmbeddedConverter? _activeConverter;
+  bool _activeConverterIsAndroid = false;
   String? _activeNativeOutputPath;
   Timer? _voicePoll;
   String? _runningLog;
@@ -303,12 +302,9 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
 
   Future<void> _stopActiveConversion() async {
     final output = _activeNativeOutputPath;
-    final android = _activeAndroidConverter;
-    final desktop = _activeDesktopConverter;
-    if (output != null && android != null) {
-      await android.cancelConversion(outputPath: output);
-    } else if (output != null && desktop != null) {
-      await desktop.cancelConversion(outputPath: output);
+    final active = _activeConverter;
+    if (output != null && active != null) {
+      await active.cancelConversion(outputPath: output);
     } else {
       await widget.cancelConversion?.call();
     }
@@ -430,11 +426,10 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
                   bookmarks: ref.read(bookmarkStoreProvider),
                 );
               }
-              if (converter is AndroidEmbeddedConverter) {
-                _activeAndroidConverter = converter;
-              }
-              if (converter is DesktopEmbeddedConverter) {
-                _activeDesktopConverter = converter;
+              if (converter is CancellableEmbeddedConverter) {
+                _activeConverter = converter as CancellableEmbeddedConverter;
+                _activeConverterIsAndroid =
+                    converter is AndroidEmbeddedConverter;
               }
               final support = await getApplicationSupportDirectory();
               return converter.convert(
@@ -503,7 +498,7 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
             outputDirectory: manualConversionOutputDirectory(
               requestOutputDirectory: _activeNativeOutputPath,
               jobId: jobId,
-              android: _activeAndroidConverter != null,
+              android: _activeConverterIsAndroid,
             ),
             conversionOptionsJson: request.ttsPreferences.optionsJson(
               language: request.language,
