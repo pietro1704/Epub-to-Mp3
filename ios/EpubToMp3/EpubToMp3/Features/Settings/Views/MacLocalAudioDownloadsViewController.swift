@@ -81,16 +81,9 @@ final class MacLocalAudioDownloadsViewController: NSViewController {
 
     func removeDownloadedAudio(_ entry: BookDownloadStorage.Entry) async {
         do {
-            if try await removal.remove(bookID: entry.book.bookID, using: { [storage] _ in
+            try await removal.removeDownload(of: entry.book.bookID, jobID: entry.jobID, in: library) { [storage] _ in
                 try await storage.remove(entry)
-            }),
-               var book = library.books.first(where: { $0.id == entry.book.bookID }),
-               entry.jobID == nil || book.lastJobId == entry.jobID {
-                book.cachedOffline = false
-                library.update(book)
             }
-        } catch is CancellationError {
-            // Cancellation leaves the retained-download state unchanged.
         } catch {
             presentFailure(error, title: L10n.string("settings.storageRemovalFailedTitle"))
         }

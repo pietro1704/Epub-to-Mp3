@@ -112,18 +112,10 @@ final class LocalAudioDownloadsScreenController: UITableViewController {
 
     func removeDownloadedAudio(for book: LocalAudioArtifactStore.DownloadedBook, jobID: String? = nil) async {
         do {
-            if try await removal.remove(bookID: book.bookID, using: { id in
+            try await removal.removeDownload(of: book.bookID, jobID: jobID, in: library) { id in
                 if let removeAudio { try await removeAudio(id) }
                 else { try await storage.remove(.init(book: book, jobID: jobID)) }
-            }),
-               var libraryBook = library.books.first(where: { $0.id == book.bookID }) {
-                if jobID == nil || libraryBook.lastJobId == jobID {
-                    libraryBook.cachedOffline = false
-                    library.update(libraryBook)
-                }
             }
-        } catch is CancellationError {
-            // Cancellation leaves the library's retained-download state unchanged.
         } catch {
             presentFailure(error, title: L10n.string("settings.storageRemovalFailedTitle"))
         }
