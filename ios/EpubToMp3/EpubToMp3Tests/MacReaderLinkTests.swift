@@ -167,6 +167,27 @@ final class MacReaderLinkTests: XCTestCase {
         }
     }
 
+    /// Before the whole book is read, the reader holds only the chapter on screen.
+    @MainActor
+    func testLinksWorkWhileOnlyThePreparedChapterIsLoaded() throws {
+        let harness = try linkHarness()
+        let window = hostingWindow(harness)
+        harness.showChapter(0)
+        let chapter = try XCTUnwrap(harness.document.fulltext?.chapters.first)
+        harness.document.activePreparedChapter = .init(bookID: "links", title: nil, author: nil,
+            chapterOrdinal: 0, chapterCount: 2, chapter: chapter, toc: nil, catalogChapters: nil)
+        harness.document.fulltext = nil
+
+        let web = try XCTUnwrap(URL(string: "https://example.com/page"))
+        XCTAssertFalse(harness.annotations.handleReaderLink(web, linkText: "site"), "the system opens web links")
+
+        let url = try XCTUnwrap(EpubHtmlRenderer.readerLinkURL(for: "b.xhtml#target"))
+        XCTAssertTrue(harness.annotations.handleReaderLink(url, linkText: "see"))
+        let sheet = try XCTUnwrap(window.attachedSheet, "a link must not be swallowed silently")
+        XCTAssertTrue(texts(in: sheet.contentView).contains(L10n.string("reader.link.unavailable")))
+        window.endSheet(sheet)
+    }
+
     @MainActor
     func testNoteAccessoryFitsShortTextAndCapsLongTextAtSixtyPercent() {
         let short = MacReaderNoteAccessory.makeScrollView(text: "One line.", containerHeight: 800)

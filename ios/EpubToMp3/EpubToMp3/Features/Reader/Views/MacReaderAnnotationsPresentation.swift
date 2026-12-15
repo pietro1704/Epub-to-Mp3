@@ -42,80 +42,59 @@ final class MacReaderAnnotationsPresentation: NSObject {
     private func chapter(at index: Int) -> EbookFulltext.Chapter? { document.chapter(at: index) }
 
     func handleReaderLink(_ url: URL, linkText: String) -> Bool {
-        guard let fulltext, let chapter = fulltext.chapters[safe: selectedChapter] else {
-            return true
+        switch ReaderLinkNavigation.resolve(url, linkText: linkText, document: document) {
+        case .external: return false
+        case .preview(let preview): showPreview(preview, from: url)
+        case .footnote(let footnote): showFootnote(footnote)
+        case .unavailable: showUnavailableLink()
         }
-        switch ReaderLinkResolver.destination(
-            for: url,
-            linkText: linkText,
-            currentChapter: chapter,
-            chapters: fulltext.chapters
-        ) {
-        case .footnote(let footnote):
-            showFootnote(footnote)
-            return true
-        case .external:
-            return false
-        case .chapter, .unresolved:
-            // As on the iPhone, only an exact target navigates; a title guess does not.
-            if let target = ReaderLinkResolver.internalTarget(for: url, currentChapter: chapter,
-                                                              chapters: fulltext.chapters) {
-                showPreview(of: target, from: url, in: chapter, chapters: fulltext.chapters)
-            } else {
-                showUnavailableLink()
-            }
-            return true
-        }
+        return true
     }
 
     /// As on the iPhone, the destination is shown first; only "Go to position" navigates.
-    private func showPreview(of target: ReaderLinkResolver.InternalTarget, from url: URL, in origin: EbookFulltext.Chapter,
-                             chapters: [EbookFulltext.Chapter]) {
-        let chapter = chapters[target.chapterPosition]
-        let body = preview(of: target, in: chapter) ?? (target.fragment == nil ? chapter.text : "")
+    private func showPreview(_ link: ReaderLinkNavigation.Preview, from url: URL) {
+        let body = preview(of: link.target, in: link.chapter) ?? (link.target.fragment == nil ? link.chapter.text : "")
         guard let window = view.window, !body.isEmpty else { return showUnavailableLink() }
         let alert = NSAlert()
-        alert.messageText = chapter.displayTitle
+        alert.messageText = link.chapter.displayTitle
         alert.accessoryView = MacReaderNoteAccessory.makeScrollView(text: body, containerHeight: window.frame.height)
-        // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
-        let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: selectedChapter, targetChapter: target.chapterPosition,
-            targetIsNote: ReaderNoteTarget.isNote(url: url, in: origin))
-        if offersJump { alert.addButton(withTitle: L10n.string("reader.link.goToPosition")) }
+        if link.offersJump { alert.addButton(withTitle: L10n.string("reader.link.goToPosition")) }
         alert.addButton(withTitle: L10n.string("common.close"))
         let origin = selectedChapter
         let bookID = currentBookId
+        let generation = document.loadGeneration
         alert.beginSheetModal(for: window) { [weak self] response in
-            guard let self, offersJump, response == .alertFirstButtonReturn,
-                  currentBookId == bookID, selectedChapter == origin else { return }
+            guard let self, link.offersJump, response == .alertFirstButtonReturn, currentBookId == bookID,
+                  document.loadGeneration == generation, selectedChapter == origin else { return }
             // The preview sheet is still closing; a failed anchor needs the window free for its notice.
             alert.window.orderOut(nil)
-            follow(target, in: chapters)
+            follow(link)
         }
     }
 
-    private func follow(_ target: ReaderLinkResolver.InternalTarget, in chapters: [EbookFulltext.Chapter]) {
-        let origin = selectedChapter
+    private func follow(_ link: ReaderLinkNavigation.Preview) {
         let clipView = composition.contentScrollView.contentView
-        let offset = clipView.bounds.origin
         persistReadingProgress()
-        selectedChapter = target.chapterPosition
-        showChapter(target.chapterPosition)
-        guard target.fragment != nil else { return }
-        view.layoutSubtreeIfNeeded()
-        if let preview = preview(of: target, in: chapters[target.chapterPosition]),
-           let range = ReaderAnchorRange.anchoredRange(preview: preview,
-               marked: markedText(of: target, in: chapters[target.chapterPosition]),
-               marker: EpubAnchorFragment.marker, in: textView.string) {
-            composition.showCharacter(at: range.location)
-            persistReadingProgress()
-        } else {
-            selectedChapter = origin
-            showChapter(origin)
-            view.layoutSubtreeIfNeeded()
-            clipView.scroll(to: offset)
-            composition.contentScrollView.reflectScrolledClipView(clipView)
-            showUnavailableLink()
-        }
+        let found = ReaderLinkNavigation.follow(to: link.position, document: document, show: showChapter,
+            layout: { view.layoutSubtreeIfNeeded() },
+            captureViewport: {
+                let offset = clipView.bounds.origin
+                return { [composition] in
+                    clipView.scroll(to: offset)
+                    composition.contentScrollView.reflectScrolledClipView(clipView)
+                }
+            },
+            reveal: {
+                guard link.target.fragment != nil else { return true }
+                guard let preview = preview(of: link.target, in: link.chapter),
+                      let range = ReaderAnchorRange.anchoredRange(preview: preview,
+                          marked: markedText(of: link.target, in: link.chapter),
+                          marker: EpubAnchorFragment.marker, in: textView.string) else { return false }
+                composition.showCharacter(at: range.location)
+                persistReadingProgress()
+                return true
+            })
+        if !found { showUnavailableLink() }
     }
 
     /// The anchored element as the reader renders it, so inline markup matches the chapter text.
