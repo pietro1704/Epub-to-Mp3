@@ -284,6 +284,13 @@ class ConverterCoreJson {
               'converter_running_progress_json_v1',
             )
           : null,
+      _epubDownloadCheck = library.providesSymbol(
+            'converter_epub_download_check_json_v1',
+          )
+          ? library.lookupFunction<_JsonNative, _JsonNative>(
+              'converter_epub_download_check_json_v1',
+            )
+          : null,
       _speedRead = library.lookupFunction<_JsonNative, _JsonNative>(
         'converter_playback_speed_read_json_v1',
       ),
@@ -458,6 +465,7 @@ class ConverterCoreJson {
   final _JsonNative _queue;
   final _JsonNative _chapterProgress;
   final _JsonNative? _runningProgress;
+  final _JsonNative? _epubDownloadCheck;
   final _JsonNative _speedRead;
   final _JsonNative _speedWrite;
   final _JsonNative _recentOrder;
@@ -586,6 +594,17 @@ class ConverterCoreJson {
     } finally {
       malloc.free(text);
     }
+  }
+
+  /// converter-core's strict acceptance policy for a downloaded EPUB: null when [path] is
+  /// acceptable, else the reason; throws when the library predates the check.
+  String? epubDownloadRejection(String path) {
+    final call = _epubDownloadCheck;
+    if (call == null) {
+      throw StateError('The converter library cannot check downloaded EPUBs');
+    }
+    final answer = _callJson(call, {'path': path}, 'EPUB download check');
+    return answer['ok'] == true ? null : answer['reason'] as String?;
   }
 
   /// `{speed, source}` of `converter_playback_speed_read_json_v1` for `{position, defaultSpeed}`.
