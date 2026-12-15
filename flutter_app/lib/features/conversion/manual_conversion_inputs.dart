@@ -38,11 +38,6 @@ String formatBookChapterRange(int from, int to, {List<String>? chapterLabels}) {
     if (reply != null && reply['error'] == null && reply['text'] is String) {
       return reply['text'] as String;
     }
-    if (from >= 0 && to >= from && to < entries.length) {
-      final startNumber = entries[from]['index'] as String;
-      final endNumber = entries[to]['index'] as String;
-      return from == to ? startNumber : '$startNumber-$endNumber';
-    }
   }
   return from == to ? '${from + 1}' : '${from + 1}-${to + 1}';
 }
@@ -73,141 +68,11 @@ String formatBookChapterRange(int from, int to, {List<String>? chapterLabels}) {
       error: null,
     );
   }
-  return _parseBookRangeFallback(trimmed, entries);
-}
-
-({int? start, int? end, String? error}) _parseBookRangeFallback(
-  String trimmed,
-  List<Map<String, Object?>> entries,
-) {
-  final (startToken, endToken, splitError) = _splitRangeTokens(trimmed);
-  if (splitError != null) return (start: null, end: null, error: splitError);
-  if (_isZeroBasedToken(startToken) ||
-      (endToken != null && _isZeroBasedToken(endToken))) {
-    return (
-      start: null,
-      end: null,
-      error: 'Chapter numbers follow the book starting at 1; 0-based positions are not accepted.',
-    );
-  }
-  if (entries.isEmpty) {
-    final startNum = _parsePositiveBookInt(startToken);
-    final endNum = endToken == null
-        ? startNum
-        : _parsePositiveBookInt(endToken);
-    if (startNum == null || endNum == null) {
-      return (
-        start: null,
-        end: null,
-        error: 'Chapter numbers must be positive integers starting at 1 up to 2147483647.',
-      );
-    }
-    if (endNum < startNum) {
-      return (
-        start: null,
-        end: null,
-        error: 'To must be greater than or equal to From.',
-      );
-    }
-    return (start: startNum - 1, end: endNum - 1, error: null);
-  }
-
-  final numbers = [for (final e in entries) '${e['index']}'];
-  final hasNumeric = numbers.any((n) => RegExp(r'^[0-9]').hasMatch(n));
-  final first = _resolveBookBound(numbers, startToken, 0, true, hasNumeric);
-  if (first == null) {
-    return (
-      start: null,
-      end: null,
-      error: "Chapter '$startToken' matches no chapter in this book.",
-    );
-  }
-  final endSelector = endToken ?? startToken;
-  final last = _resolveBookBound(
-    numbers,
-    endSelector,
-    first,
-    false,
-    hasNumeric,
+  return (
+    start: null,
+    end: null,
+    error: 'Chapter ranges need the converter runtime.',
   );
-  if (last == null) {
-    return (
-      start: null,
-      end: null,
-      error:
-          "Chapter '$endSelector' matches no chapter at or after '$startToken'.",
-    );
-  }
-  return (start: first, end: last, error: null);
-}
-
-(String, String?, String?) _splitRangeTokens(String trimmed) {
-  if (trimmed.contains('..')) {
-    final parts = trimmed.split('..');
-    if (parts.length != 2 ||
-        parts[0].trim().isEmpty ||
-        parts[1].trim().isEmpty) {
-      return ('', null, "Chapter range '$trimmed' is invalid.");
-    }
-    return (parts[0].trim(), parts[1].trim(), null);
-  }
-  final parts = trimmed.split(RegExp(r'[-–—]'));
-  if (parts.length > 2) {
-    return ('', null, "Chapter range '$trimmed' is invalid.");
-  }
-  final first = parts[0].trim();
-  if (parts.length == 1) return (first, null, null);
-  final second = parts[1].trim();
-  if (first.isEmpty && second.isNotEmpty) {
-    return ('', null, 'Enter From when specifying To.');
-  }
-  if (first.isEmpty || second.isEmpty) {
-    return ('', null, "Chapter range '$trimmed' is invalid.");
-  }
-  return (first, second, null);
-}
-
-bool _isZeroBasedToken(String token) {
-  if (token.toLowerCase().startsWith('position:')) return true;
-  return RegExp(r'^[0-9]+$').hasMatch(token) && int.tryParse(token) == 0;
-}
-
-int? _parsePositiveBookInt(String token) {
-  if (!RegExp(r'^[0-9]+$').hasMatch(token)) return null;
-  final value = int.tryParse(token);
-  if (value == null || value < 1 || value > 2147483647) return null;
-  return value;
-}
-
-int? _resolveBookBound(
-  List<String> numbers,
-  String selector,
-  int from,
-  bool isStart,
-  bool hasNumeric,
-) {
-  final exact = numbers.indexOf(selector);
-  if (exact >= 0) return exact >= from ? exact : null;
-  final prefix = '$selector.';
-  int? parent;
-  for (var i = 0; i < numbers.length; i++) {
-    if (numbers[i].startsWith(prefix)) {
-      if (isStart) {
-        parent = i;
-        break;
-      }
-      parent = i;
-    }
-  }
-  if (parent != null) return parent >= from ? parent : null;
-  if (!hasNumeric) {
-    final ordinal = _parsePositiveBookInt(selector);
-    if (ordinal != null && ordinal <= numbers.length) {
-      final position = ordinal - 1;
-      return position >= from ? position : null;
-    }
-  }
-  return null;
 }
 
 /// The TTS preferences of a manual conversion: the saved ones, or the engine picked in the

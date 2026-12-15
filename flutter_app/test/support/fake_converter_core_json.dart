@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_app/features/conversion/converter_core_json.dart';
 
+import 'fake_chapter_range_contract.dart';
+
 /// Stands in for the converter library in widget tests that only need a page placed on the
 /// narration: pages are found literally, in order, comparing letters and digits only. The real
 /// matching is converter-core's, covered by its own tests and the library-backed Dart tests.
@@ -79,9 +81,10 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackAutoStart(Map<String, dynamic> request) => null;
 
-  /// No native chapter range: manual_conversion_inputs uses its mirror when null.
+  /// The chapter range contract of converter-core, as a test double.
   @override
-  Map<String, dynamic>? chapterRange(Map<String, dynamic> request) => null;
+  Map<String, dynamic>? chapterRange(Map<String, dynamic> request) =>
+      fakeChapterRangeContract(request);
 
   @override
   Map<String, dynamic>? playbackAutoStartOptions() => null;
