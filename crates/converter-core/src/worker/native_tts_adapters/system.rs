@@ -1,5 +1,31 @@
 use super::*;
 
+const SPEECH_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// An adapter can only report that it was told to stop, so a hung voice looks cancelled.
+fn speech_error(message: String, elapsed: std::time::Duration) -> WorkerError {
+    WorkerError::PlatformTts(if elapsed >= SPEECH_DEADLINE {
+        "System speech deadline exceeded".into()
+    } else {
+        message
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hung_system_voice_is_reported_as_a_deadline_not_a_cancellation() {
+        let hung = speech_error("System speech cancelled.".into(), SPEECH_DEADLINE);
+        assert!(hung
+            .to_string()
+            .ends_with("System speech deadline exceeded"));
+        let early = speech_error("System speech cancelled.".into(), Default::default());
+        assert!(early.to_string().ends_with("System speech cancelled."));
+    }
+}
+
 pub(super) struct SystemProvider(pub(super) ProviderConfiguration);
 impl TtsProvider for SystemProvider {
     fn descriptor(&self) -> ProviderDescriptor {
@@ -68,17 +94,15 @@ impl SystemSession {
             }
         };
         let started = std::time::Instant::now();
-        let deadline = std::time::Duration::from_secs(30);
+        let deadline = SPEECH_DEADLINE;
         let cancelled = || {
             shared.cancel.is_cancelled() || (context.replaced)() || started.elapsed() >= deadline
         };
         adapter
             .synthesize_wav(segment, context.language, &wav, &cancelled)
-            .map_err(WorkerError::PlatformTts)?;
+            .map_err(|message| speech_error(message, started.elapsed()))?;
         if started.elapsed() >= deadline {
-            return Err(WorkerError::PlatformTts(
-                "System speech deadline exceeded".into(),
-            ));
+            return Err(speech_error(String::new(), started.elapsed()));
         }
         read_native_audio(&wav)
     }
