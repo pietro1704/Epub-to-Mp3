@@ -18,7 +18,9 @@ mod tests {
     #[test]
     fn a_hung_system_voice_is_reported_as_a_deadline_not_a_cancellation() {
         let hung = speech_error("System speech cancelled.".into(), SPEECH_DEADLINE);
-        assert!(hung.to_string().ends_with("System speech deadline exceeded"));
+        assert!(hung
+            .to_string()
+            .ends_with("System speech deadline exceeded"));
         let early = speech_error("System speech cancelled.".into(), Default::default());
         assert!(early.to_string().ends_with("System speech cancelled."));
     }

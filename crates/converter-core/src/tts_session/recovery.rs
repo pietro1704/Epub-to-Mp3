@@ -2,7 +2,6 @@
 use super::{FailureKind, TtsFailure};
 use crate::tts_preferences::{SegmentPolicy, TtsPreferences, TtsSelection};
 
-const AUTOMATIC_SYSTEM: u8 = 2;
 const PRIMARY_RETRY: u8 = 3;
 
 #[derive(Clone)]
@@ -91,12 +90,16 @@ impl RecoveryAttempt {
                 model_id: None,
                 voice: None,
             };
-            self.stage = AUTOMATIC_SYSTEM;
+            self.stage = 2;
             return Ok(());
         }
-        // The automatic system voice is the last resort, not a reason to lose the job: a
-        // one-off primary failure gets one more try before the conversion stops.
-        if self.stage == AUTOMATIC_SYSTEM && failure.is_some() {
+        // A system voice standing in for the primary, configured or automatic, is the last
+        // resort, not a reason to lose the job: the primary gets one more try.
+        if self.stage != 0
+            && self.selection.engine == "system"
+            && self.preferences.primary.engine != "system"
+            && failure.is_some()
+        {
             self.selection = self.preferences.primary.clone();
             self.stage = PRIMARY_RETRY;
             return Ok(());
