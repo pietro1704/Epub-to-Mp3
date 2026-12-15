@@ -216,6 +216,11 @@ final class PlaybackObservation {
         return nowPlayingPublication.makeInfo(state)
     }
 
+    func audioSeconds(forTimeline seconds: TimeInterval) -> TimeInterval {
+        guard let state = actions.transportSample() else { return seconds }
+        return nowPlayingPublication.audioSeconds(forTimeline: seconds, state)
+    }
+
     func updateNowPlayingInfo() {
         guard let state = actions.transportSample() else { return }
         nowPlayingPublication.publish(state)

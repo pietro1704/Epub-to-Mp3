@@ -91,6 +91,9 @@ extension ConverterFFIAdapter {
         try callJSON(resumeRestoreTarget, request: request)
     }
 
+    /// The narrated contents entry, as the JSON of `converter_now_playing_leaf_json_v1`.
+    func nowPlayingLeafJSON(request: Data) throws -> Data { try callJSON(nowPlayingLeaf, request: request) }
+
     /// Whether a reopened book starts by itself, as the JSON of `converter_playback_auto_start_json_v1`.
     func playbackAutoStartJSON(request: Data) throws -> Data { try callJSON(autoStart, request: request) }
 

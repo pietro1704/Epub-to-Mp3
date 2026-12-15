@@ -43,6 +43,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var resumeRewind: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var resumeRewindOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var resumeRestoreTarget: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
+    var nowPlayingLeaf: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStart: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var autoStartOptions: (@convention(c) () -> UnsafeMutablePointer<CChar>?)?
     var keepScreenOn: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -173,6 +174,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         autoStartOptions = symbol("converter_playback_auto_start_options_json_v1",
                                   as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
+        nowPlayingLeaf = symbol("converter_now_playing_leaf_json_v1",
+            as: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?).self)
         resumeRewindOptions = symbol("converter_playback_resume_rewind_options_json_v1",
                                      as: (@convention(c) () -> UnsafeMutablePointer<CChar>?).self)
         keepScreenOn = symbol("converter_keep_screen_on_json_v1",

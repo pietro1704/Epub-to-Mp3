@@ -93,6 +93,8 @@ final class AudioPlayer: ObservableObject {
     var firstSegmentReady: Bool { services.readiness.firstSegmentReady }
     var effectiveChapterTitle: String { services.observation.effectiveChapterTitle }
 
+    var nowPlayingLeaves: NowPlayingLeafResolver { services.publication.leaves }
+
     @Published private(set) var isSeeking = false
 
     typealias PendingNavigation = PendingPlaybackSeek.PendingNavigation
@@ -406,6 +408,11 @@ final class AudioPlayer: ObservableObject {
         narrationJumps.send()
         services.seeking.seek(to: seconds,
             allowsApproximation: approximateSeekJobID != nil && approximateSeekJobID == snapshot?.jobId)
+    }
+
+    /// A scrub on the lock screen or Control Center.
+    func seekFromSystemTimeline(_ seconds: TimeInterval) {
+        seek(to: services.observation.audioSeconds(forTimeline: seconds))
     }
 
     func pendingListeningSeek(for navigation: PendingNavigation) -> PendingPlaybackSeek.ChapterRequest? {
