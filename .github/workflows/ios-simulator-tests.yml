@@ -38,7 +38,8 @@ jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
     runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
-    timeout-minutes: 45
+    # PR runs use the slower Intel runners: a full unit run plus build passes 45 minutes there.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 75 || 45 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       MISE_ENABLE_TOOLS: ${{ github.event_name == 'pull_request' && 'rust' || 'rust,ruby' }}
