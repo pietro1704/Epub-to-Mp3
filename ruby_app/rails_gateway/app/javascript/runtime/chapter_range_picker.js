@@ -11,54 +11,23 @@ function chapterEntries(chapters) {
   })
 }
 
-function splitTokens(trimmed) {
-  if (trimmed.includes("..")) {
-    const parts = trimmed.split("..")
-    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) return { error: "malformed" }
-    return { start: parts[0].trim(), end: parts[1].trim() }
-  }
-  const parts = trimmed.split(/[-–—]/)
-  if (parts.length > 2) return { error: "malformed" }
-  const first = parts[0].trim()
-  if (parts.length === 1) return { start: first, end: null }
-  const second = parts[1].trim()
-  if (!first || !second) return { error: "malformed" }
-  return { start: first, end: second }
-}
-
-function isZeroBased(token) {
-  return token.toLowerCase().startsWith("position:") || (/^\d+$/.test(token) && Number(token) === 0)
-}
-
-function resolveBound(entries, selector, from, isStart, hasNumeric) {
-  const exact = entries.findIndex((entry) => entry.index === selector)
-  if (exact >= 0) return exact >= from ? exact : null
-  const prefix = `${selector}.`
-  let parent = null
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].index.startsWith(prefix)) {
-      parent = i
-      if (isStart) break
-    }
-  }
-  if (parent !== null) return parent >= from ? parent : null
-  if (!hasNumeric && /^\d+$/.test(selector)) {
-    const ordinal = Number(selector)
-    if (ordinal >= 1 && ordinal <= entries.length) {
-      const pos = ordinal - 1
-      return pos >= from ? pos : null
-    }
-  }
-  return null
-}
+const UNAVAILABLE = "Chapter ranges need the converter runtime."
 
 /**
- * "index title" for each chapter, with the index Rust's parser gave it ("2.1" for a nested
- * chapter); a chapter without one uses its 1-based position.
+ * "index title" for each chapter, as Rust's `chapter_range_options` labels it ("2.1 Nested"). Without the
+ * runtime rule a chapter shows only its own index or 1-based position.
  * @param {{index?: string | number, name?: string}[]} chapters
+ * @param {{rule?: (request: object) => any}} [options]
  */
-export function chapterRangeLabels(chapters) {
-  return chapterEntries(chapters).map(({ index, name }) => `${index} ${name}`.trim())
+export function chapterRangeLabels(chapters, { rule } = {}) {
+  const entries = chapterEntries(chapters)
+  if (typeof rule === "function") {
+    try {
+      const reply = rule({ chapters: entries, all: true })
+      if (Array.isArray(reply?.options) && reply.options.length === entries.length) return reply.options.map((option) => String(option.label))
+    } catch { /* runtime unavailable: positions only */ }
+  }
+  return entries.map((_, position) => String(position + 1))
 }
 
 /**
@@ -87,30 +56,7 @@ export function parseBookChapterRange(chapters, text, { rule } = {}) {
       }
     } catch { /* fall through to pure mirror */ }
   }
-  const split = splitTokens(trimmed)
-  if (split.error) return { all: false, start: null, end: null, text: trimmed, error: "Invalid chapter range." }
-  if (isZeroBased(split.start) || (split.end !== null && isZeroBased(split.end))) {
-    return { all: false, start: null, end: null, text: trimmed, error: "Chapter numbers start at 1." }
-  }
-  if (!entries.length) {
-    if (!/^\d+$/.test(split.start) || (split.end !== null && !/^\d+$/.test(split.end))) {
-      return { all: false, start: null, end: null, text: trimmed, error: "Invalid chapter range." }
-    }
-    const startNum = Number(split.start)
-    const endNum = split.end === null ? startNum : Number(split.end)
-    if (startNum < 1 || endNum < startNum) {
-      return { all: false, start: null, end: null, text: trimmed, error: "Invalid chapter range." }
-    }
-    return { all: false, start: startNum - 1, end: endNum - 1, text: startNum === endNum ? `${startNum}` : `${startNum}-${endNum}`, error: null }
-  }
-  const hasNumeric = entries.some((entry) => /^\d/.test(entry.index))
-  const first = resolveBound(entries, split.start, 0, true, hasNumeric)
-  if (first === null) return { all: false, start: null, end: null, text: trimmed, error: "Invalid chapter range." }
-  const last = resolveBound(entries, split.end ?? split.start, first, false, hasNumeric)
-  if (last === null) return { all: false, start: null, end: null, text: trimmed, error: "Invalid chapter range." }
-  const startLabel = entries[first].index
-  const endLabel = entries[last].index
-  return { all: false, start: first, end: last, text: first === last ? startLabel : `${startLabel}-${endLabel}`, error: null }
+  return { all: false, start: null, end: null, text: trimmed, error: UNAVAILABLE }
 }
 
 /**
@@ -150,11 +96,6 @@ export function chapterRangeText(from, to, chapters, { rule } = {}) {
         if (reply && !reply.error && typeof reply.text === "string") return reply.text
       } catch { /* fall through to pure mirror */ }
     }
-    if (from >= 0 && to >= from && to < entries.length) {
-      const startLabel = entries[from].index
-      const endLabel = entries[to].index
-      return from === to ? startLabel : `${startLabel}-${endLabel}`
-    }
   }
   return from === to ? `${from + 1}` : `${from + 1}-${to + 1}`
 }
@@ -185,7 +126,7 @@ export function chapterRangeChange(text, chaptersOrCount, change, options = {}) 
  */
 export function chapterRangeView(text, books, options = {}) {
   const chapters = books.length === 1 && books[0].status === "ready" ? books[0].document?.chapters ?? [] : []
-  const labels = chapterRangeLabels(chapters)
+  const labels = chapterRangeLabels(chapters, options)
   const enabled = labels.length > 0
   const range = chapterRangeFromText(text, chapters, options)
   return {

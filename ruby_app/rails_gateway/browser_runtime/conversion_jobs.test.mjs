@@ -6,6 +6,7 @@ import { JobRepository } from "../app/javascript/runtime/job_repository.js"
 import { JobExecution } from "../app/javascript/runtime/job_execution.js"
 import { CHAPTER_RANGE_ERROR, CHAPTER_RANGE_FORMAT_ERROR, ConversionClient, EDGE_UNAVAILABLE_ERROR } from "../app/javascript/runtime/conversion_client.js"
 import { ConversionWorkspace, PENDING_BATCH_KEY } from "../app/javascript/runtime/conversion_workspace.js"
+import { loadTestWasm, withoutWasm } from "./converter_wasm_for_tests.mjs"
 import { TtsPreparationError } from "../app/javascript/runtime/conversion_runtime.js"
 import { edge, faber, system } from "../app/javascript/runtime/tts_preferences.js"
 
@@ -47,6 +48,13 @@ function sessionFor(chapters, calls) {
   }
 }
 
+// The range rule is Rust's: the client has no local parser to fall back on.
+async function chapterRangeRule() {
+  if (withoutWasm) return null
+  const wasm = await loadTestWasm()
+  return (request) => JSON.parse(wasm.chapter_range_json_v1(JSON.stringify(request)))
+}
+
 function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = async () => true, languageVoice, passageVoices } = {}) {
   const calls = { next: 0, accepted: 0, providerFailed: 0, cancelled: 0, freed: 0, created: [], synthesized: [], positions: [] }
   const runtime = {
@@ -63,12 +71,12 @@ function fixture({ store = new MemoryJobStore(), synthesize, create, audioUse = 
   const execution = new JobExecution({ runtime, repository, seal: async () => undefined })
   let saved = strict()
   let ids = 0
-  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, languageVoice, passageVoices, randomId: () => `job-${++ids}` })
+  const client = new ConversionClient({ runtime, repository, execution, loadPreferences: () => saved, languageVoice, passageVoices, chapterRangeRule, randomId: () => `job-${++ids}` })
   return { client, runtime, calls, store, setSaved: (value) => { saved = value } }
 }
 const poll = (client, jobId) => client.poll(jobId, { intervalMs: 1 })
 
-test("a range converts exactly the selected chapters with the immutable captured policy", async () => {
+test("a range converts exactly the selected chapters with the immutable captured policy", { skip: withoutWasm }, async () => {
   const { client, calls } = fixture()
   const preferences = strict()
   const { jobId } = await client.submit({ document: book(3), chapters: "2-3", preferences })
