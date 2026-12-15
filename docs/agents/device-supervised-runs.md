@@ -105,3 +105,25 @@ workflow's 30 min build limit on this Mac (the next one is incremental).
 - The Today View case proves the widgets are present; it does not check their layout.
 - Not verified: whether Mirroring affects `lockState` (`passcodeRequired`) or the wait for an unlock. The waits seen on
   2026-11-24 happened before Mirroring was known to be active.
+
+## On-device logs (bounded)
+
+Every client writes one rotating JSON-lines log, owned by `converter_core::device_log`: at
+most 5 files of 2 MiB (`device.log`, `device.log.1` .. `.4`), in a `device-logs` directory
+inside the app-private data folder. Lines are `{t, client, component, event, fields}`; book
+text, secrets and absolute paths are redacted by the core. Pull it when Pietro reports a bug:
+
+- Script: `ruby scripts/pull_device_logs.rb android <serial> [out]`, `ios <device-id> [out]`
+  or `local [out]`.
+- iPhone: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer
+  --domain-identifier <bundle-id> --source "Library/Application Support/device-logs"
+  --destination <dir>`.
+- Android: `adb -s <serial> exec-out run-as <package> cat files/device-logs/device.log`
+  (needs a debuggable build; a release build exposes the file only through the in-app
+  export).
+- Mac/Linux: the same `device-logs` folder under the app data directory
+  (`~/.local/share/com.epubtomp3.flutter_app/device-logs` on Linux).
+
+FFI for Swift wiring: `converter_device_log_open_v1(dir, client)` once per launch, then
+`converter_device_log_append_v1(component, event, fields_json)`, `converter_device_log_flush_v1()`
+when backgrounding and `converter_device_log_path_v1()` (free with `converter_string_free`).
