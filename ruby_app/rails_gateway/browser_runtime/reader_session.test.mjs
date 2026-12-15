@@ -414,7 +414,6 @@ test("a manual page turn in the narrated chapter pauses following until an expli
   session.followAgain()
   assert.equal(session.canResumeFollowing(), false)
 })
-||||||| parent of eae2d0ce1 (feat(web): the reader restores and saves its place through the Rust position rules (SHARED-B4))
 
 
 const clampRules = {
