@@ -216,6 +216,7 @@ ReaderChromeOverlayTests
 ReaderContentSurfaceTests
 ReaderContentsSheetTests
 ReaderContinuousScrollTests
+ReaderOpenSessionTests
 ReaderWholeBookSwipeTests
 ReaderFollowNarrationReaderTests
 ReaderFollowNarrationTests

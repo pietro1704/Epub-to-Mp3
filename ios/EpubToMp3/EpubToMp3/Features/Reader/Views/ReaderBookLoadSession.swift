@@ -138,8 +138,7 @@ final class ReaderBookLoadSession {
                 self.observeOpenStage("prepared_fulltext_read_completed")
                 return payload
             }
-            let cache = ReaderPreparedCache.usable(cached, bookID: loadingBookID)
-            let arrival = try await opening.resolve(attempt, cached: cache.payload, openSource: openBook) { url, attempt in
+            let opened = try await opening.open(attempt, cached: cached, openSource: openBook) { url, attempt in
                 let payload = try await attempt.read {
                     await EpubFallbackParser.parseAsync(url: url, bookId: loadingBookID)
                 }
@@ -153,20 +152,20 @@ final class ReaderBookLoadSession {
                 }
                 return payload
             }
-            switch arrival {
+            switch opened.arrival {
             case .pdf(let url):
                 send(.showPDF(url))
                 try attempt.check()
                 send(.hideLoading)
             case .text(let payload, _):
-                try await publish(payload, attempt: attempt, repairsTitle: cache.repairsTitles)
+                opened.markTitlesRepairedIfRead(bookID: loadingBookID)
+                try await publish(payload, attempt: attempt)
             }
         } failure: { [weak self] error in self?.send(.failure(error.localizedDescription)) }
         observeOpenStage("reader_load_task_scheduled")
     }
 
-    private func publish(_ payload: EbookFulltext, attempt: ReaderOpenSession.Attempt,
-                         repairsTitle: Bool) async throws {
+    private func publish(_ payload: EbookFulltext, attempt: ReaderOpenSession.Attempt) async throws {
         let loadingID = attempt.generation
         let bookID = attempt.book.id
         if preparedPresentation.attachHydratedCatalog(payload, loadingID: loadingID) { return }
@@ -179,7 +178,6 @@ final class ReaderBookLoadSession {
         Task.detached(priority: .utility) {
             await writeFulltext(payload, bookID, preparedIndex, preparedStore)
         }
-        if repairsTitle { ReaderPreparedCache.markTitlesRepaired(bookID: bookID) }
         let preparedRendering = try await attempt.read {
             await preparedPresentation.restorePreparedChapter(in: payload)
         }
