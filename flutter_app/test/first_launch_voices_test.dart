@@ -57,6 +57,7 @@ class _Converter extends UnavailableEmbeddedConverter
 }
 
 void main() {
+  androidFirstLaunchTests();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test(
@@ -144,5 +145,23 @@ void main() {
     });
     expect(voice.attribution, 'credit');
     expect(voice.licenceId, 'CC0-1.0');
+  });
+}
+
+void androidFirstLaunchTests() {
+  test('the Android converter plans first-launch voices with the Rust plan', () async {
+    final converter = AndroidEmbeddedConverter(
+      firstLaunchPlan: (request) {
+        expect(request, contains('"platform":"Android"'));
+        return '{"models":[{"language":"pt","model_id":"pt_BR-faber-medium","download_bytes":1,"licence_id":"CC0-1.0"}]}';
+      },
+    );
+    expect(converter.supportsFirstLaunchVoices, isTrue);
+    final plan = await converter.firstLaunchVoices(
+      deviceLanguages: ['pt-BR'],
+      installedModelIds: const [],
+      platform: 'Android',
+    );
+    expect(plan.single.modelId, 'pt_BR-faber-medium');
   });
 }

@@ -169,11 +169,12 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
     });
   }
 
-  /// First launch on Linux/Windows: fetch the ideal Piper voice of each device language (Rust
-  /// picks it and enforces the licence rules). Android and Apple clients have their own paths.
+  /// First launch on Android, Linux and Windows: fetch the ideal Piper voice of each device language (Rust
+  /// picks it and enforces the licence rules). Apple clients have their own path.
   Future<void> _installDeviceLanguageVoices() async {
     if (defaultTargetPlatform != TargetPlatform.linux &&
-        defaultTargetPlatform != TargetPlatform.windows) {
+        defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     try {
@@ -186,9 +187,11 @@ class _EpubToMp3AppState extends ConsumerState<EpubToMp3App> {
         installedModelIds: (await ref.read(
           installedNarrationModelIdsProvider.future,
         )).toList()..sort(),
-        platform: defaultTargetPlatform == TargetPlatform.windows
-            ? 'Windows'
-            : 'Linux',
+        platform: switch (defaultTargetPlatform) {
+          TargetPlatform.windows => 'Windows',
+          TargetPlatform.android => 'Android',
+          _ => 'Linux',
+        },
       );
       ref.invalidate(installedNarrationModelIdsProvider);
     } on Object catch (error) {
