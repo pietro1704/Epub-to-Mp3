@@ -7,7 +7,7 @@ import AppKit
 /// on the book's language.
 @MainActor
 enum MacTtsMissingVoiceAlert {
-    enum Action: Equatable { case recommended, models, system, cancel }
+    typealias Action = TtsMissingVoiceRecovery.Action
 
     /// Buttons in order; the disabled ones are not offered.
     static func actions(hasRecommended: Bool, systemAvailable: Bool) -> [Action] {
@@ -40,27 +40,22 @@ enum MacTtsMissingVoiceAlert {
 
     static func choose(for mismatch: TtsLanguageMismatch, client: SpeechModelLibraryClient = .shared,
                        isCurrent: @escaping () -> Bool) async -> TtsRecoveryAlert.Choice? {
-        let snapshot = try? await client.recoverySnapshot(language: mismatch.language)
-        guard !Task.isCancelled, isCurrent() else { return nil }
-        let recommended = snapshot.flatMap { TtsMissingVoicePolicy.recommended(in: $0) }
-        let voices = TtsMissingVoicePreflight.installedSystemVoices()
-        let systemVoice = InstalledSpeechVoicePolicy.select(language: mismatch.language, voices: voices)
-        let alert = makeAlert(language: mismatch.language, recommended: recommended, systemAvailable: systemVoice != nil)
-        let offered = actions(hasRecommended: recommended != nil, systemAvailable: systemVoice != nil)
-        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-        guard !Task.isCancelled, isCurrent(), offered.indices.contains(index) else { return nil }
-        switch offered[index] {
-        case .cancel: return nil
-        case .system:
-            guard let voice = voices.first(where: { $0.identifier == systemVoice }) else { return nil }
-            return .init(candidate: TtsRecoveryCandidate(name: voice.name, selection: .systemDefault), language: mismatch.language)
-        case .models:
-            openModels(language: mismatch.language)
-            return nil
-        case .recommended:
+        await TtsMissingVoiceRecovery.choose(
+            language: mismatch.language,
+            snapshot: { try? await client.recoverySnapshot(language: mismatch.language) },
+            isCurrent: isCurrent,
+            ask: { offer in
+                let systemAvailable = offer.systemVoice != nil
+                let alert = makeAlert(language: mismatch.language, recommended: offer.recommended,
+                                      systemAvailable: systemAvailable)
+                let offered = actions(hasRecommended: offer.recommended != nil, systemAvailable: systemAvailable)
+                let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+                return offered.indices.contains(index) ? offered[index] : nil
+            },
+            system: { TtsRecoveryAlert.Choice(candidate: $0, language: mismatch.language) },
+            openModels: { _ in openModels(language: mismatch.language) },
             // The existing flow confirms the download, installs it and returns the candidate.
-            return await TtsLanguageDownload.offer(for: mismatch, isCurrent: isCurrent)
-        }
+            download: { _ in await TtsLanguageDownload.offer(for: mismatch, isCurrent: isCurrent) })
     }
 
     /// The alert shown when a book without an installed voice is opened; true opens the voice models.
