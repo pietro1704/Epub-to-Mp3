@@ -27,61 +27,55 @@ final class ReaderLinkPresentation {
 
     /// Return true only for an external URL the system may open.
     func handle(_ url: URL, linkText: String) -> Bool {
-        if ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") { return true }
+        // A web link opens even from a reader that is no longer current.
+        let outcome = ReaderLinkNavigation.resolve(url, linkText: linkText, document: document)
+        if case .external = outcome { return true }
         guard isCurrentBook() else { return false }
-        let origin = document.selectedChapter
-        let chapters: [EbookFulltext.Chapter]
-        let positions: [Int]
-        if let fulltext = document.fulltext {
-            chapters = fulltext.chapters
-            positions = Array(chapters.indices)
-        } else if let prepared = document.activePreparedChapter, prepared.chapterOrdinal == origin {
-            chapters = [prepared.chapter]
-            positions = [origin]
-        } else { unavailable(); return false }
-        guard let currentPosition = positions.firstIndex(of: origin) else { unavailable(); return false }
-        let current = chapters[currentPosition]
-        if let target = ReaderLinkResolver.internalTarget(for: url, currentChapter: current, chapters: chapters) {
-            let chapter = chapters[target.chapterPosition]
-            guard let body = render(target.html, chapter: chapter), body.length > 0 else { unavailable(); return false }
+        switch outcome {
+        case .external: break
+        case .preview(let link):
+            guard let body = render(link.target.html, chapter: link.chapter), body.length > 0 else {
+                unavailable()
+                break
+            }
+            let origin = document.selectedChapter
             let generation = document.loadGenerationID
-            // A same-chapter note needs no jump; a note elsewhere or a plain cross-reference keeps it.
-            let offersJump = ReaderNoteSheetSizing.showsJump(originChapter: origin, targetChapter: positions[target.chapterPosition],
-                targetIsNote: ReaderNoteTarget.isNote(url: url, in: current))
             let go: () -> Void = { [weak self] in
                 guard let self, isCurrentBook(), document.loadGenerationID == generation,
                       document.selectedChapter == origin else { return }
-                let offset = composition.scrollView.contentOffset
-                document.selectedChapter = positions[target.chapterPosition]
-                showChapter(positions[target.chapterPosition])
-                composition.view.layoutIfNeeded()
-                if target.fragment == nil {
-                    composition.scrollView.setContentOffset(.zero, animated: false)
-                } else if let range = ReaderAnchorRange.anchoredRange(preview: body.string,
-                    marked: markedText(of: target, in: chapter), marker: EpubAnchorFragment.marker,
-                    in: composition.textView.attributedText?.string ?? ""), composition.textViewport.reveal(range) {
-                    // The viewport owns canonical paginated navigation.
-                } else {
-                    document.selectedChapter = origin
-                    showChapter(origin)
-                    composition.view.layoutIfNeeded()
-                    composition.scrollView.setContentOffset(offset, animated: false)
-                    unavailable()
-                    return
-                }
-                persist()
+                follow(link, body: body.string)
             }
-            presentNote(ReaderLinkPreviewController(title: chapter.displayTitle, body: body, navigate: offersJump ? go : nil))
-            return false
-        }
-        if case .footnote(let note) = ReaderLinkResolver.destination(for: url, linkText: linkText,
-            currentChapter: current, chapters: chapters) {
+            presentNote(ReaderLinkPreviewController(title: link.chapter.displayTitle, body: body,
+                                                    navigate: link.offersJump ? go : nil))
+        case .footnote(let note):
             let body = NSAttributedString(string: note.text, attributes: [
                 .font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label])
             let title = L10n.string("reader.footnotes.title") + (note.number.map { " · " + $0 } ?? "")
             presentNote(ReaderLinkPreviewController(title: title, body: body, navigate: nil))
-        } else { unavailable() }
+        case .unavailable: unavailable()
+        }
         return false
+    }
+
+    private func follow(_ link: ReaderLinkNavigation.Preview, body: String) {
+        let found = ReaderLinkNavigation.follow(to: link.position, document: document, show: showChapter,
+            layout: { composition.view.layoutIfNeeded() },
+            captureViewport: {
+                let offset = composition.scrollView.contentOffset
+                return { [composition] in composition.scrollView.setContentOffset(offset, animated: false) }
+            },
+            reveal: {
+                guard link.target.fragment != nil else {
+                    composition.scrollView.setContentOffset(.zero, animated: false)
+                    return true
+                }
+                guard let range = ReaderAnchorRange.anchoredRange(preview: body,
+                    marked: markedText(of: link.target, in: link.chapter), marker: EpubAnchorFragment.marker,
+                    in: composition.textView.attributedText?.string ?? "") else { return false }
+                // The viewport owns canonical paginated navigation.
+                return composition.textViewport.reveal(range)
+            })
+        if found { persist() } else { unavailable() }
     }
 
     private func presentNote(_ sheet: ReaderLinkPreviewController) {
