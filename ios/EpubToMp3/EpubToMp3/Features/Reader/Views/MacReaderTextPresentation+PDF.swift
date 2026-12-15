@@ -9,10 +9,9 @@ extension MacReaderTextPresentation {
 
     func playFromVisiblePDFPosition(presentUnavailable: @escaping () -> Void) -> Bool {
         guard let pdf = contentScrollView.documentView as? MacReaderPDFView else { return false }
-        let listen = { [weak pdf] in
+        pdf.session.listen { [weak pdf] in
             if pdf?.playFromVisiblePosition() == false { presentUnavailable() }
         }
-        if pdf.isMappingNarration { pdf.pendingListen = listen } else { listen() }
         return true
     }
 
@@ -40,7 +39,7 @@ extension MacReaderTextPresentation {
         let prepared = await Task.detached(priority: .userInitiated) { MacReaderPDFView.prepare(url) }.value
         guard contentScrollView.documentView === view, loadGeneration == generation,
               currentBookId == bookID, !Task.isCancelled else { return nil }
-        view.isMappingNarration = prepared.hasText
+        view.session.begin(mapsNarration: prepared.hasText)
         view.document = prepared.document
         composition.protectPDFOpeningPosition(view)
         if let bookID { view.keepPosition(bookID: bookID, location: location) }

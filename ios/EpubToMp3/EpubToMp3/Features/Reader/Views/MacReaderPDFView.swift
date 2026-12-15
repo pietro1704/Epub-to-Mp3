@@ -17,7 +17,9 @@ final class MacReaderPDFView: PDFView {
         if let page { go(to: page) }
     }
 
-    var audioMap: PDFReadingAudioMap?
+    let session = ReaderPDFSession()
+    var audioMap: PDFReadingAudioMap? { session.audioMap }
+    var isMappingNarration: Bool { session.isMappingNarration }
     var onPlayFrom: ((PDFReadingAudioMap.Anchor) -> Void)?
 
     override init(frame: NSRect) {
@@ -44,17 +46,8 @@ final class MacReaderPDFView: PDFView {
 
     nonisolated static func narrationMap(of url: URL) -> PDFReadingAudioMap? { PDFReadingAudioMap.read(url) }
 
-    var isMappingNarration = false
-    /// A Listen asked for while the map was being built.
-    var pendingListen: (() -> Void)?
-
     func finishMappingNarration(_ map: PDFReadingAudioMap?) {
-        audioMap = map
-        isMappingNarration = false
-        publishVisiblePosition()
-        let listen = pendingListen
-        pendingListen = nil
-        listen?()
+        session.finishMapping(map) { publishVisiblePosition() }
     }
 
     private var positionObservers: Set<AnyCancellable> = []
@@ -67,9 +60,9 @@ final class MacReaderPDFView: PDFView {
         positionObservers.removeAll()
         publication = (bookID, location)
         let defaults = location.defaults
-        if let saved = ReaderProgressStore.savedPDFPosition(bookId: bookID, defaults: defaults),
-           let page = document?.page(at: saved.page) {
-            go(to: PDFDestination(page: page, at: CGPoint(x: saved.x, y: saved.y)))
+        if let document,
+           let saved = ReaderPDFSession.savedPosition(in: document, bookID: bookID, defaults: defaults) {
+            go(to: PDFDestination(page: saved.page, at: saved.point))
         }
         var names = [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged]
             .map { NotificationCenter.default.publisher(for: $0, object: self) }
@@ -87,43 +80,35 @@ final class MacReaderPDFView: PDFView {
         publishVisiblePosition()
     }
 
-    /// Without a published reader chapter, a new listening has no reader to highlight or follow.
     private func publishVisiblePosition() {
         guard let document, let page = currentPage else { return }
-        let viewport = convert(visibleRect, to: page).intersection(page.bounds(for: displayBox))
-        let character = viewport.isEmpty ? 0 : firstCharacter(in: page.selection(for: viewport), on: page) ?? 0
-        publish(audioMap?.playbackAnchor(page: document.index(for: page), character: character))
+        publish(audioMap?.playbackAnchor(page: document.index(for: page), character: visibleCharacter(on: page)))
+    }
+
+    private func visibleCharacter(on page: PDFPage) -> Int {
+        ReaderPDFSession.firstCharacter(on: page, in: ReaderPDFSession.visibleArea(of: page, in: self, rect: visibleRect))
     }
 
     private func publish(_ anchor: PDFReadingAudioMap.Anchor?) {
-        guard let anchor, let publication, publication.location.readingBookID == publication.bookID else { return }
-        publication.location.readerChapter = anchor.chapterIndex
-        publication.location.pageRatio = anchor.ratio
+        guard let publication else { return }
+        ReaderPDFSession.publish(anchor, bookID: publication.bookID, to: publication.location)
     }
 
     private func savePosition(bookID: String, defaults: UserDefaults) {
-        guard window != nil, let document, let page = currentPage else { return }
-        let index = document.index(for: page)
+        guard window != nil, let page = currentPage else { return }
         // The reader chrome covers the top inset; a destination lands below it.
         var readable = bounds
         let covered = documentView?.enclosingScrollView?.contentInsets.top ?? 0
         readable.size.height = max(1, readable.height - covered)
         if isFlipped { readable.origin.y += covered }
-        let visible = convert(readable, to: page)
-        let box = page.bounds(for: displayBox)
-        let x = min(max(visible.minX, box.minX), box.maxX)
-        let y = min(max(visible.maxY, box.minY), box.maxY)
-        guard index != NSNotFound, x.isFinite, y.isFinite else { return }
-        ReaderProgressStore.savePDFPosition(.init(page: index, x: Double(x), y: Double(y)),
-                                            bookId: bookID, defaults: defaults)
+        ReaderPDFSession.savePosition(of: page, in: self, rect: readable, bookID: bookID, defaults: defaults)
     }
 
     @discardableResult
     func playFromVisiblePosition() -> Bool {
         guard let document, let page = currentPage, let audioMap, let onPlayFrom else { return false }
-        let viewport = convert(visibleRect, to: page).intersection(page.bounds(for: displayBox))
-        guard !viewport.isEmpty else { return false }
-        let character = firstCharacter(in: page.selection(for: viewport), on: page) ?? 0
+        guard !ReaderPDFSession.visibleArea(of: page, in: self, rect: visibleRect).isEmpty else { return false }
+        let character = visibleCharacter(on: page)
         guard let anchor = audioMap.playbackAnchor(page: document.index(for: page), character: character) else { return false }
         play(from: anchor, using: onPlayFrom)
         return true
@@ -132,8 +117,7 @@ final class MacReaderPDFView: PDFView {
     /// The narration chapter of the first text visible on the current page.
     var currentChapter: Int? {
         guard let document, let page = currentPage, let audioMap else { return nil }
-        let viewport = convert(visibleRect, to: page).intersection(page.bounds(for: displayBox))
-        let character = viewport.isEmpty ? 0 : firstCharacter(in: page.selection(for: viewport), on: page) ?? 0
+        let character = visibleCharacter(on: page)
         let index = document.index(for: page)
         // A page whose text does not match the narration still belongs to the last chapter begun by then.
         return audioMap.anchor(page: index, character: character)?.chapterIndex
@@ -144,13 +128,6 @@ final class MacReaderPDFView: PDFView {
         guard let chapters = audioMap?.chapters, chapters.indices.contains(chapter),
               let index = chapters[chapter].startPage, let page = document?.page(at: index) else { return }
         go(to: page)
-    }
-
-    private func firstCharacter(in selection: PDFSelection?, on page: PDFPage) -> Int? {
-        guard let selection,
-              selection.numberOfTextRanges(on: page) > 0 else { return nil }
-        let location = selection.range(at: 0, on: page).location
-        return location == NSNotFound ? nil : location
     }
 
     func playbackMenu(at point: NSPoint) -> NSMenu? {
@@ -180,14 +157,11 @@ final class MacReaderPDFView: PDFView {
         if let onPlayFrom { play(from: anchor, using: onPlayFrom) }
     }
 
-    private var toldSkippedPages = false
-
     /// Starts playback, then says once per opened book what the narration leaves out.
     private func play(from anchor: PDFReadingAudioMap.Anchor, using start: (PDFReadingAudioMap.Anchor) -> Void) {
         publish(anchor)
         start(anchor)
-        guard !toldSkippedPages, let notice = audioMap?.skippedPagesNotice, let window else { return }
-        toldSkippedPages = true
+        guard let window, let notice = session.takeSkippedPagesNotice() else { return }
         let alert = NSAlert()
         alert.messageText = notice
         alert.addButton(withTitle: L10n.string("common.ok"))
