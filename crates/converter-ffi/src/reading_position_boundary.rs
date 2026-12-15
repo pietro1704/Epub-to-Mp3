@@ -51,6 +51,23 @@ pub unsafe extern "C" fn converter_reading_position_restore_target_json_v1(
     )
 }
 
+/// Takes `{savedChapterIndex?, currentChapterIndex?, chapterChars}` and returns
+/// `{chapterIndex, exact}` or `null` from `converter_core::reading_position::opening_target_json`,
+/// or null pointer with a stored error. Free the result with `converter_string_free`.
+///
+/// # Safety
+/// A non-null `request_json` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn converter_reading_position_opening_target_json_v1(
+    request_json: *const c_char,
+) -> *mut c_char {
+    json_call(
+        "converter_reading_position_opening_target_json_v1",
+        request_json,
+        converter_core::reading_position::opening_target_json,
+    )
+}
+
 /// Takes `{position: {..}|null, defaultSpeed}` and returns `{speed, source}` from
 /// `converter_core::reading_position_speed::read_json`, or null with a stored error.
 /// Free the result with `converter_string_free`.

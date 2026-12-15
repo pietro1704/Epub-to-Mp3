@@ -12,6 +12,7 @@ final class ReaderBookLoadSessionTests: XCTestCase {
     private final class Fixture {
         let document: ReaderBookDocument
         let session: ReaderBookLoadSession
+        let preparedPresentation: ReaderPreparedPresentation
         let defaults: UserDefaults
         let suite: String
         let directory: URL
@@ -35,6 +36,7 @@ final class ReaderBookLoadSessionTests: XCTestCase {
                 stageObserver: nil, viewportIsCommitted: { false }, textIsLaidOut: { false },
                 send: { _ in XCTFail("PDF loading must not mount an EPUB projection") }
             )
+            preparedPresentation = prepared
             // The weak recorder is wired after initialization without making
             // a session -> recorder -> session ownership cycle.
             let recorder = Recorder()
@@ -71,6 +73,24 @@ final class ReaderBookLoadSessionTests: XCTestCase {
                 fixture?.events.append("failure")
                 XCTAssertEqual(message, "The source is unavailable")
             }
+        }
+    }
+
+    func testOpeningChapterSkipsAShortPrefaceAndReopensTheSavedChapter() throws {
+        let fixture = try Fixture(openBook: { _ in throw OpenFailure() })
+        let id = fixture.document.book.id
+        defer {
+            ReaderProgressStore.evict(bookId: id)
+            fixture.cleanup()
+        }
+        let texts = ["Cover", String(repeating: "short ", count: 50), String(repeating: "Readable text. ", count: 100)]
+        let payload = EbookFulltext(jobId: id, bookTitle: "Opening", bookAuthor: nil,
+            chapters: texts.enumerated().map { .init(index: $0.offset + 1, name: nil, text: $0.element,
+                html: nil, css: nil, charCount: nil, segments: nil) })
+        XCTAssertEqual(fixture.preparedPresentation.preparedChapterIndex(in: payload), 2)
+        for saved in [0, 1] {
+            ReaderProgressStore.save(bookId: id, chapterIndex: saved, offsetFraction: 0)
+            XCTAssertEqual(fixture.preparedPresentation.preparedChapterIndex(in: payload), saved)
         }
     }
 

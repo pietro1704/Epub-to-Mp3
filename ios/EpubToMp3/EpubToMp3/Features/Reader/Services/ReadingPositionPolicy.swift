@@ -3,7 +3,7 @@ import Foundation
 /// converter-core's rule for writing the saved reading position (card READING-POSITION-LOST-ON-RETURN), through
 /// `converter_reading_position_decide_save_json_v1`. A reader that has not applied the saved position yet only
 /// holds defaults (chapter 0, offset 0); writing them back replaces where the user stopped.
-/// Swift keeps no copy of the rule: when the converter library cannot answer, the write goes ahead as before.
+/// Swift keeps no copy of the rule: when the converter library cannot answer, nothing is written, as on Flutter.
 struct ReadingPositionPolicy {
     typealias Call = (Data) throws -> Data
 
@@ -32,7 +32,7 @@ struct ReadingPositionPolicy {
             return try JSONDecoder().decode(Response.self, from: call(JSONEncoder().encode(request))).write
         } catch {
             NSLog("Reading position rule unavailable: %@", error.localizedDescription)
-            return true
+            return false
         }
     }
 }

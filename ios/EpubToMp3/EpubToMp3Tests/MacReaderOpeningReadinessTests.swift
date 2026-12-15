@@ -225,6 +225,76 @@ final class MacReaderOpeningReadinessTests: XCTestCase {
         }
     }
 
+    func testNeverReadBookOpensPastAShortPreface() async throws {
+        let opened = try await openedText(saved: nil)
+        XCTAssertTrue(opened.hasPrefix("Body"), "A short preface is not where a new book opens: \(opened.prefix(20))")
+    }
+
+    func testSavedChapterZeroReopensTheCover() async throws {
+        let opened = try await openedText(saved: 0)
+        XCTAssertTrue(opened.hasPrefix("Cover"), "opened \(opened.prefix(20))")
+    }
+
+    func testReopeningReturnsToTheSavedShortPreface() async throws {
+        let opened = try await openedText(saved: 1)
+        XCTAssertTrue(opened.hasPrefix("Preface"), "opened \(opened.prefix(20))")
+    }
+
+    func testOffsetOfARemovedChapterIsNotAppliedToTheLastOne() async throws {
+        var origin: CGFloat = -1
+        let opened = try await openedText(saved: 9, offsetFraction: 0.6) { origin = $0 }
+        XCTAssertTrue(opened.hasPrefix("Body"), "opened \(opened.prefix(20))")
+        XCTAssertEqual(origin, 0, accuracy: 1)
+    }
+
+    /// Opens a cover, a 300-character preface and a long chapter, and returns the text on screen.
+    private func openedText(saved: Int?, offsetFraction: Double = 0,
+                            scrolledTo: (CGFloat) -> Void = { _ in }) async throws -> String {
+        let id = "reader-opening-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+        let keys = [ReaderSessionState.currentlyReadingBookIDKey, AudioPlayer.readerCurrentChapterIndexDefaultsKey,
+                    AudioPlayer.readerCurrentPageRatioDefaultsKey, AudioPlayer.readerCurrentSentenceIdDefaultsKey]
+        let previous = keys.map { UserDefaults.standard.object(forKey: $0) }
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)), location: .standard)
+        defer {
+            player.stop()
+            for (key, value) in zip(keys, previous) { UserDefaults.standard.set(value, forKey: key) }
+            ReaderProgressStore.evict(bookId: id)
+            LocalFulltextCache.evict(bookId: id)
+            defaults.removePersistentDomain(forName: id)
+        }
+        let book = BookEntity(id: id, title: "Opening", bookmark: Data([1]),
+                              displayFilename: "opening.epub", addedAt: Date())
+        defaults.set(try JSONEncoder().encode([book]), forKey: "library")
+        let texts = ["Cover", "Preface " + String(repeating: "short. ", count: 40),
+                     "Body " + String(repeating: "A complete readable line.\n", count: 400)]
+        LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Opening", bookAuthor: nil,
+            chapters: texts.enumerated().map { .init(index: $0.offset + 1, name: "Chapter \($0.offset)",
+                text: $0.element, html: nil, css: nil, charCount: nil, segments: nil) }), bookId: id)
+        if let saved { ReaderProgressStore.save(bookId: id, chapterIndex: saved, offsetFraction: offsetFraction) }
+        UserDefaults.standard.set(id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        let known = Set(LatencyObservationStore.shared.snapshot().map(\.id))
+        let controller = MacReaderViewController(
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            settings: AppSettings(defaults: defaults), player: player,
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"), onClose: {})
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        defer { window.orderOut(nil); window.contentViewController = nil; window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        for _ in 0..<200 {
+            if LatencyObservationStore.shared.snapshot().contains(where: {
+                !known.contains($0.id) && $0.records.contains { $0.transition == .controlsUsable }
+            }) { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let text = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? MacReaderTextView }.first)
+        scrolledTo(try XCTUnwrap(text.enclosingScrollView).contentView.bounds.origin.y)
+        return text.string
+    }
+
     private func descendants(_ view: NSView) -> [NSView] {
         [view] + view.subviews.flatMap(descendants)
     }

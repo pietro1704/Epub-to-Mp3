@@ -367,6 +367,8 @@ final class ReaderReadingPosition {
             guard let self, self.scheduledInitialRestore == restore,
                   self.document.loadGenerationID == generation else { return }
             self.scheduledInitialRestore = nil
+            // A saved offset belongs to the saved chapter only.
+            guard entry.chapterIndex == self.document.selectedChapter else { return }
             self.restoreReadingAnchor(
                 ReadingAnchor(offsetFraction: CGFloat(entry.offsetFraction), characterOffset: entry.characterOffset)
             )
