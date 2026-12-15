@@ -1,9 +1,100 @@
 # Changelog
 
+## [0.36.0] — 2026-12-15
+
+### Bug Fixes
+
+- One OCR preparation for parse; folded parse skips it on Android too (SHARED-F5) (#2695) ([64f15ed](https://github.com/pietro1704/Epub-to-Mp3/commit/64f15ed5c3ad0e9423cfc83a9f3c8819319fb242))
+- One converter library resolver with both env aliases (SHARED-F7) (#2688) ([aef6f95](https://github.com/pietro1704/Epub-to-Mp3/commit/aef6f95ca9389de0fad4bdd7a97b7bc1da0b7876))
+- The live chapter stream learns its finished file like on desktop (SHARED-F1, step 2) (#2687) ([31eace9](https://github.com/pietro1704/Epub-to-Mp3/commit/31eace98bd842a157ace4281f9b228e55418d432))
+- A search without a result keeps the scroll position (SHARED-A18) (#2680) ([2786a27](https://github.com/pietro1704/Epub-to-Mp3/commit/2786a2756ed7eabd7f031e43b3c50628a1ff529d))
+- Narration in a visible neighbour chapter does not move the reader (SHARED-A7) (#2665) ([2d91c15](https://github.com/pietro1704/Epub-to-Mp3/commit/2d91c15c85ab4633ba45f29bd5febec2e8c0b446))
+- The reader opens on converter-core's opening chapter rule (SHARED-A1-FLUTTER) (#2685) ([4e49cba](https://github.com/pietro1704/Epub-to-Mp3/commit/4e49cba96c5a519cf6b717eccc369810d347e766))
+- Links work while only the prepared chapter is loaded (SHARED-A17) (#2676) ([b4b42a3](https://github.com/pietro1704/Epub-to-Mp3/commit/b4b42a39ef59c27254d07edc0a6b707d9cc84dc4))
+- One opening-chapter decision for iPhone, iPad and Mac (SHARED-A1, SHARED-B3) (#2657) ([02bdb74](https://github.com/pietro1704/Epub-to-Mp3/commit/02bdb745256100fc1375c0159e985c0e9d43df96))
+- One page-start computation for the UIKit and AppKit readers (SHARED-A3) (#2675) ([f2e1546](https://github.com/pietro1704/Epub-to-Mp3/commit/f2e15467704bbe9c1ebfefd8267a7b108271cdb5))
+- Downloaded audio wins over an older conversion state (SHARED-A15) (#2673) ([0bf634c](https://github.com/pietro1704/Epub-to-Mp3/commit/0bf634cb0cd4435a217ec17c08990c0ac1ea2d56))
+- The chapter range comes only from the Rust rule (SHARED-B10) (#2656) ([13acaa8](https://github.com/pietro1704/Epub-to-Mp3/commit/13acaa88442844de69032bd89b3d80bc5a17a492))
+- Reopen a book on the same passage after the font changes (SHARED-A2) (#2668) ([6b9ecfc](https://github.com/pietro1704/Epub-to-Mp3/commit/6b9ecfcf1dcab5c0cd96a522c3f307e8f551a239))
+- The page curl follows the finger (#2643) ([9c41c00](https://github.com/pietro1704/Epub-to-Mp3/commit/9c41c000a621829adba93b87680a64506757a4ac))
+- Stop the Xcode build when the macOS FFI rebuild fails (#2659) ([291dfb3](https://github.com/pietro1704/Epub-to-Mp3/commit/291dfb39e883c479fd283708015c20d513e011d8))
+- A second stream for the same output is refused like on desktop (SHARED-F1, step 1) (#2660) ([889e329](https://github.com/pietro1704/Epub-to-Mp3/commit/889e329618688b806f3b2528090a9af705e22639))
+- The saved narration policy follows the Rust Edge-consent migration (SHARED-B11) (#2654) ([ff9f297](https://github.com/pietro1704/Epub-to-Mp3/commit/ff9f2973a380c49f4ccee8ab5b9a2e2a9a634a6f))
+- The chapter range picker uses only the Rust rule (SHARED-B9) (#2655) ([40d0076](https://github.com/pietro1704/Epub-to-Mp3/commit/40d007644f31d06b4a915bdd79b129c7717cb268))
+- A stream bookmark whose segment changed restarts the chapter instead of playing other audio (SHARED-B6) (#2653) ([e51c1bf](https://github.com/pietro1704/Epub-to-Mp3/commit/e51c1bf52a22e305e2485eca0c96382bf3ea3a6d))
+- A chapter is completed only after its audio is accepted (SHARED-B5) (#2651) ([1f12fc3](https://github.com/pietro1704/Epub-to-Mp3/commit/1f12fc3e691557cea07eb4edff3dd4278e361828))
+- The Android chapter picker lists the Rust chapters (SHARED-F9) (#2649) ([ed5a41d](https://github.com/pietro1704/Epub-to-Mp3/commit/ed5a41d11f1ceb38a34ab853dcfbc444262753ff))
+- A manual page turn suspends following until an explicit action (SHARED-B2) (#2647) ([cd177d5](https://github.com/pietro1704/Epub-to-Mp3/commit/cd177d5454c4ddb2b9ff4a042c30953e4c9f1865))
+- A panicked Piper segment no longer poisons the session for the run, and its error is logged (#2641) ([806f686](https://github.com/pietro1704/Epub-to-Mp3/commit/806f6861f1dd45e82f22ae21c13663e394d0c316))
+- A saved chapter zero wins over the listening resume (SHARED-B3) (#2644) ([7f160a3](https://github.com/pietro1704/Epub-to-Mp3/commit/7f160a36905e261220bbf49b9c3c956548430440))
+- Keep the back of a curling page in the reader theme (#2640) ([a3a92b8](https://github.com/pietro1704/Epub-to-Mp3/commit/a3a92b8a22c85ca9ab60946df8e880eed4a56aa0))
+- Keep the conversion alive when the system voice fallback hangs (#2634) ([aeb657c](https://github.com/pietro1704/Epub-to-Mp3/commit/aeb657c3af236dc2df4c8056ef6070061cedd793))
+- Turn pages again on a finger swipe (IOS-PAGED-SWIPE-BROKEN) (#2630) ([775798d](https://github.com/pietro1704/Epub-to-Mp3/commit/775798d4755faade2740d3859d45cf122ca3d282))
+- Relaunch when xcodebuild gives up on a locked phone (#2632) ([8c964b8](https://github.com/pietro1704/Epub-to-Mp3/commit/8c964b8c4a74ad954e7e8092d9e6e74bbe72c25f))
+
+### CI
+
+- Give the PR iOS Simulator job 75 minutes on Intel runners (#2703) ([b99f1ef](https://github.com/pietro1704/Epub-to-Mp3/commit/b99f1efd458a31f77ab5b3dfd7ab06940955a323))
+- PR Mac jobs on Intel, Gradle 429 retry, Intel fallback for arm64 (#2642) ([a97028a](https://github.com/pietro1704/Epub-to-Mp3/commit/a97028ae199e54dc83c8f62d612d57c80b22e376))
+
+### Chores
+
+- Bump version to 0.36.0 ([27a3f3e](https://github.com/pietro1704/Epub-to-Mp3/commit/27a3f3eda13e115d2d66d34ad8f629098f0327bc))
+
+### Documentation
+
+- Every platform uses the most shared code possible (#2636) ([db72a79](https://github.com/pietro1704/Epub-to-Mp3/commit/db72a7940dac8ef2da57624dca39b6b2e6c9e4ee))
+- A CI regression test for every reported bug, in each affected client (#2631) ([edc9a53](https://github.com/pietro1704/Epub-to-Mp3/commit/edc9a53b122e1f221d2e1ced7f9544b57256d3a1))
+
+### Features
+
+- Rust reads the running conversion progress from the log (SHARED-B13) (#2692) ([4c73c48](https://github.com/pietro1704/Epub-to-Mp3/commit/4c73c487f731efffb6b314d5996a91f23200cb85))
+- Now Playing shows the narrated leaf contents entry and its own times (#2664) ([62182fa](https://github.com/pietro1704/Epub-to-Mp3/commit/62182fa28ce55238ac5807ef2f145207ec20d7a0))
+- The reader restores and saves its place through the Rust position rules (SHARED-B4) (#2652) ([3fdb624](https://github.com/pietro1704/Epub-to-Mp3/commit/3fdb6244a57ab05cedf4d29c52cda53e39c448b1))
+- "Keep screen on" reader setting, off by default (#2648) ([b828b28](https://github.com/pietro1704/Epub-to-Mp3/commit/b828b28ddeed61d956d6bba99c234eadd255f449))
+- Now Playing shows the narrated leaf contents entry (#2638) ([5abccf3](https://github.com/pietro1704/Epub-to-Mp3/commit/5abccf3b243d74704cd9dad5b51e167038c694f7))
+- Android installs the device-language voices on first launch (SHARED-F10) (#2650) ([0eb2732](https://github.com/pietro1704/Epub-to-Mp3/commit/0eb2732a513c138c47b7f0d35cb5abcb45c58c5a))
+- Android plans playback conversion with the Rust scheduler (SHARED-F2) (#2646) ([6969ce5](https://github.com/pietro1704/Epub-to-Mp3/commit/6969ce527c8f979bc3ed3da6483c7e38617d6d89))
+- Write reader, playback and failure events to the on-device log (#2639) ([fd22f1f](https://github.com/pietro1704/Epub-to-Mp3/commit/fd22f1f9c72908cff2a6d7fb0d311303686abe57))
+- Keep screen on setting rule, off by default (#2635) ([fee7e1e](https://github.com/pietro1704/Epub-to-Mp3/commit/fee7e1ed6b273c0087612fa025e99dd6bcc94dbf))
+- Keep screen on setting, Flutter and web (KEEP-SCREEN-ON-SETTING) (#2637) ([979b597](https://github.com/pietro1704/Epub-to-Mp3/commit/979b597d09e780dcd67bb4df9fc8eb3b16554279))
+- Route lifecycle, playback, reader and conversion events into the on-device log (#2629) ([43a9682](https://github.com/pietro1704/Epub-to-Mp3/commit/43a9682f7d15b3e58d346c83be15d3ee29cca6dd))
+- Bounded rotating on-device log with FFI and pull script (#2628) ([40801d3](https://github.com/pietro1704/Epub-to-Mp3/commit/40801d3e7d3706858e4de5e2c00fae12758bc320))
+
+### Refactoring
+
+- One cold-open route for both readers (SHARED-A5) (#2693) ([d3b09ba](https://github.com/pietro1704/Epub-to-Mp3/commit/d3b09ba4160d2ac4499a62a23ced1677de68b340))
+- Conversion cancel uses the common capability (SHARED-F8b) (#2691) ([093be09](https://github.com/pietro1704/Epub-to-Mp3/commit/093be09814dec719af8fd0db0d0abbf1dbeaccb5))
+- One place applies a picked file on Android and desktop (SHARED-F8a) (#2690) ([8afe156](https://github.com/pietro1704/Epub-to-Mp3/commit/8afe156b3c25436b2a6b6f4a40203a7882198751))
+- One fixed theme palette for iOS and macOS (SHARED-A21) (#2686) ([ff7fe21](https://github.com/pietro1704/Epub-to-Mp3/commit/ff7fe21ed021851658b161da567195f1b7138732))
+- One bottom page mask and page index for both readers (SHARED-A11) (#2677) ([534366f](https://github.com/pietro1704/Epub-to-Mp3/commit/534366f7118925f7d9b14b031c361fa57e3d762f))
+- One missing-voice recovery coordinator for iOS and macOS (SHARED-A20) (#2684) ([b968057](https://github.com/pietro1704/Epub-to-Mp3/commit/b9680577a6f6193d66259866307744cbaa240b67))
+- One set of voice row actions for Mac and iOS (SHARED-A19) (#2682) ([0582952](https://github.com/pietro1704/Epub-to-Mp3/commit/058295216a2b2f6fde09c4941d18f85605f05986))
+- One removal transaction for local audio on Mac and iOS (SHARED-A23) (#2683) ([0615b4a](https://github.com/pietro1704/Epub-to-Mp3/commit/0615b4a00e21f06064507f323a10dd26052641a6))
+- One whole-book download action for Mac and iOS (SHARED-A16) (#2674) ([7033e04](https://github.com/pietro1704/Epub-to-Mp3/commit/7033e04ee749fd0e02e11040622e9f27be933f9d))
+- One conversion queue runner for Mac and iOS (SHARED-A14) (#2679) ([6867d8b](https://github.com/pietro1704/Epub-to-Mp3/commit/6867d8b3ce3cf0994de482ed52b74a804859f0ae))
+- One reader Play entry for Mac and iOS (SHARED-A6) (#2670) ([348d748](https://github.com/pietro1704/Epub-to-Mp3/commit/348d748da33dd8802742344ce42b10a0ed8e91e3))
+- One prepared cache and snapshot validation for both readers (SHARED-A4) (#2669) ([43fb547](https://github.com/pietro1704/Epub-to-Mp3/commit/43fb5472e1901ba429a414a5d879518753d57837))
+- One Play tap executor for Mac and iOS (SHARED-A8) (#2671) ([685a48c](https://github.com/pietro1704/Epub-to-Mp3/commit/685a48cf55f68bfbb19302eab6be6e9c7bf6a0f2))
+- One continuous scroll coordinator for Mac and iOS (SHARED-A10) (#2662) ([45f1e62](https://github.com/pietro1704/Epub-to-Mp3/commit/45f1e623f2cbc56beb1444d52a28dee132da1cad))
+- One session-end translation for the conversion queue (SHARED-A13) (#2672) ([39fe778](https://github.com/pietro1704/Epub-to-Mp3/commit/39fe77895c656f9df99f2853bb7379a17cd31203))
+- One PDF position and readiness session for Mac and iOS (SHARED-A9) (#2667) ([5ce99ff](https://github.com/pietro1704/Epub-to-Mp3/commit/5ce99ffa46cfe3015db598d0be277e8d5446022e))
+- One new-job narration snapshot flow for every transport (SHARED-F3) (#2661) ([a349ddc](https://github.com/pietro1704/Epub-to-Mp3/commit/a349ddc55a9e2be91cf77bbef048a0fb9d77adbb))
+- One book load path for every platform (SHARED-F4) (#2645) ([3aa062b](https://github.com/pietro1704/Epub-to-Mp3/commit/3aa062b50be1e0d18ed42a10940c019894db802f))
+
+### Tests
+
+- Wait for resumed playback in the page-choice test (#2663) ([869b542](https://github.com/pietro1704/Epub-to-Mp3/commit/869b542527090a6db607657abe58b482e08a66ce))
+- Serialise tests that touch the global session (#2658) ([fba7273](https://github.com/pietro1704/Epub-to-Mp3/commit/fba7273f454187d1bf53b9d0b607054934ef4a6e))
+- The page curl back is the themed mirrored page, dark in dark mode (#2633) ([b191716](https://github.com/pietro1704/Epub-to-Mp3/commit/b191716f37c0c824ae86e79e08f53336219933d8))
+
 ## [0.35.0] — 2026-12-14
 
 ### Bug Fixes
 
+- Remove a page curl picture UIKit never finished (IOS-READER-FROZEN-TOP-REGION) (#2627) ([f3c8727](https://github.com/pietro1704/Epub-to-Mp3/commit/f3c872762bb7cba7fd40a1354d3ae470e8876eec))
+- Continue a cancelled conversion from the library download (#2623) ([4fcd751](https://github.com/pietro1704/Epub-to-Mp3/commit/4fcd751cd0aa572835437edbc401e53312560a41))
+- Show the chapter start below the top bar in scrolling layouts (#2621) ([0613f17](https://github.com/pietro1704/Epub-to-Mp3/commit/0613f179b377127b4cdb2b9485dfd5693544623b))
 - Let xcodebuild wait for the unlock (DEVICE-WAIT-VIA-XCODEBUILD) (#2619) ([493e349](https://github.com/pietro1704/Epub-to-Mp3/commit/493e34946a95649dc49b427595ae8e525047e36b))
 - Keep resumed audio with its own book, not the open one (#2615) ([3c8db8d](https://github.com/pietro1704/Epub-to-Mp3/commit/3c8db8d4c884358da72a41279223defa9f4bdeaa))
 - Paint the reader header with the theme colour (#2614) ([33047aa](https://github.com/pietro1704/Epub-to-Mp3/commit/33047aa709427927914d9ef14472c4b114dba878))
@@ -43,6 +134,8 @@
 
 ### CI
 
+- Stop three master infra failures (microsoft apt source, rerun race, metadata retry) (#2625) ([914c836](https://github.com/pietro1704/Epub-to-Mp3/commit/914c8361fc00b21a36cb5b1a40ee48435beaf46e))
+- Bump the actions group with 3 updates (#2622) ([698ec70](https://github.com/pietro1704/Epub-to-Mp3/commit/698ec706b2ae255eeb98ceae0375b27c695a4538))
 - Let a running master publish finish instead of cancelling it on every merge (#2601) ([dbe74d6](https://github.com/pietro1704/Epub-to-Mp3/commit/dbe74d6a6349a1e5428a6694d02896bc470c777f))
 - Class lists gate duplicates, not order (union merge can interleave inserts) (#2572) ([7c4c45e](https://github.com/pietro1704/Epub-to-Mp3/commit/7c4c45e11111d23beacd0f0325db5416f86cb2f8))
 - MacOS-only changes skip the iOS Simulator suite and iOS-only changes skip the macOS app gate (#2574) ([8941389](https://github.com/pietro1704/Epub-to-Mp3/commit/8941389f21758058dac3491cfbd140b88bef1aca))
@@ -56,7 +149,7 @@
 
 ### Chores
 
-- Bump version to 0.35.0 ([071fb6d](https://github.com/pietro1704/Epub-to-Mp3/commit/071fb6d8f8fb8729552137ee9961e0ca3c87642f))
+- V0.35.0 (#2620) ([b9791f5](https://github.com/pietro1704/Epub-to-Mp3/commit/b9791f5e95e9e61289bbf3bc82b8a86da2dd36a8))
 
 ### Features
 
@@ -99,6 +192,8 @@
 
 ### Tests
 
+- Poll instead of fixed sleeps in slow-runner app-host tests (#2626) ([6731aa7](https://github.com/pietro1704/Epub-to-Mp3/commit/6731aa72c9114e94506309eb2c566e4aa727badc))
+- Wait for page-turn overlays instead of fixed sleeps (#2624) ([94b1cba](https://github.com/pietro1704/Epub-to-Mp3/commit/94b1cba8b231dfc294c3c96e666d8e2ad5bfbca4))
 - The restore path expectation uses the platform separator (Windows CI) (#2606) ([3cbd170](https://github.com/pietro1704/Epub-to-Mp3/commit/3cbd170198d7cce7d3bf28017f2dac28c86e99bb))
 - Whole-book sideways swipe moves to the neighbour chapter; log the gesture (#2603) ([ade8487](https://github.com/pietro1704/Epub-to-Mp3/commit/ade84873b9821257ae95b1036515033070e2b578))
 - A job narrates dashes and colons when the book turns them on (#2590) ([4ebc9f1](https://github.com/pietro1704/Epub-to-Mp3/commit/4ebc9f101aaa5ba7274a25e1a512d720269f3478))
