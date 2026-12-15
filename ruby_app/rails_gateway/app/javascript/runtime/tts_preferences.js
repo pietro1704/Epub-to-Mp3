@@ -69,30 +69,35 @@ export function saveTtsPreferences(storage, value) {
 }
 
 /**
- * Per-job overrides never mutate defaults or silently retain a saved secondary.
- * The saved online consent follows an override only where Edge is actually used:
- * as the requested secondary, or as the override primary itself (Edge as primary
- * needs that consent, and without it the converter refuses the job).
+ * Per-job overrides never mutate defaults or silently retain a saved secondary. What an override
+ * keeps of the saved policy (the secondary, the policy version, the online consent) is decided by
+ * converter-core (`decide`, WASM `tts_override_decision_json_v1`); without it the override stays
+ * strict: no secondary and no online consent.
  * @param {TtsPreferences} saved
  * @param {TtsSelection | null} override
  * @param {boolean} [useSecondary]
+ * @param {((request: object) => {keepSecondary: boolean, carryPolicyVersion: boolean, allowOnlineFallback: boolean}) | null} [decide]
  * @returns {TtsPreferences}
  */
-export function effectiveTtsPreferences(saved, override, useSecondary = false) {
+export function effectiveTtsPreferences(saved, override, useSecondary = false, decide = null) {
   saved = withoutLowFallback(saved)
-  const secondary = useSecondary && saved.secondary && override && !(
-    override.engine === saved.secondary.engine &&
-    (override.model_id ?? null) === (saved.secondary.model_id ?? null) &&
-    (override.voice ?? null) === (saved.secondary.voice ?? null)
-  ) ? saved.secondary : null
-  return structuredClone(override ? {
-    ...(secondary && saved.policy_version !== undefined ? { policy_version: saved.policy_version } : {}),
+  if (!override) return structuredClone(saved)
+  const decision = decide ? decide({ saved, override, useSecondary }) : { keepSecondary: false, carryPolicyVersion: false, allowOnlineFallback: false }
+  return structuredClone({
+    ...(decision.carryPolicyVersion ? { policy_version: saved.policy_version } : {}),
     ...(footnoteNarration(saved) === "skip" ? { footnote_narration: "skip" } : {}),
     ...(saved.punctuation_narration ? { punctuation_narration: saved.punctuation_narration } : {}),
     primary: override,
-    secondary,
-    allow_online_fallback: (secondary !== null || override.engine === "edge") && saved.allow_online_fallback,
-  } : saved)
+    secondary: decision.keepSecondary ? saved.secondary : null,
+    allow_online_fallback: decision.allowOnlineFallback,
+  })
+}
+
+/** The Rust per-job override decision from WASM, or null on a stub fixture. */
+export function overrideDecisionRule(bindings) {
+  return typeof bindings?.tts_override_decision_json_v1 === "function"
+    ? request => JSON.parse(bindings.tts_override_decision_json_v1(JSON.stringify(request)))
+    : null
 }
 
 export const languageKey = tag => String(tag).split(/[-_]/)[0].toLowerCase()

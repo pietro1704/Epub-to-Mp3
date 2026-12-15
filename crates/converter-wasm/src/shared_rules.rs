@@ -158,3 +158,9 @@ pub fn keep_screen_on_json_v1(request_json: &str) -> Result<String, JsValue> {
 pub fn keep_screen_on_options_json_v1() -> String {
     converter_core::keep_screen_on::options_json()
 }
+
+/// `{saved, override, useSecondary?}` in, `{keepSecondary, carryPolicyVersion, allowOnlineFallback}` out.
+#[wasm_bindgen]
+pub fn tts_override_decision_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::tts_preferences::override_decision_json(request_json).map_err(js_error)
+}

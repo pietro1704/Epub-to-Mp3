@@ -4,7 +4,7 @@ import { installedModel } from "runtime/model_installation"
 import { loadConverterRuntime } from "runtime/converter_runtime"
 import { installedModelIds, preferencesForBook } from "runtime/language_voice"
 import { installedManualBrowserSelections, listedBrowserSelections, languageOptions } from "runtime/tts_catalog"
-import { availableTtsPreferences, effectiveTtsPreferences, faber, loadTtsPreferences, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration, onlineFallbackAllowed, withOnlineFallback, automaticSystemFallback, withAutomaticSystemFallback } from "runtime/tts_preferences"
+import { availableTtsPreferences, effectiveTtsPreferences, overrideDecisionRule, faber, loadTtsPreferences, saveTtsPreferences, system, footnoteNarration, withFootnoteNarration, onlineFallbackAllowed, withOnlineFallback, automaticSystemFallback, withAutomaticSystemFallback } from "runtime/tts_preferences"
 import { narratesPunctuation, withPunctuationNarration } from "runtime/tts_preferences"
 
 const key = selection => selection?.model_id ?? selection?.engine ?? "none"
@@ -72,7 +72,7 @@ export default class extends Controller {
     const [ bindings, catalog ] = await Promise.all([ loadConverterRuntime(), loadTtsCatalog() ])
     const installedIds = await installedModelIds(catalog, installedModel)
     const book = await preferencesForBook(saved, language, { resolve: bindings.tts_resolve_language_model_json_v1, installedIds })
-    return effectiveTtsPreferences(availableTtsPreferences(book, this.installedManual), this.inheritTarget.checked ? null : this.manual, this.reserveTarget.checked)
+    return effectiveTtsPreferences(availableTtsPreferences(book, this.installedManual), this.inheritTarget.checked ? null : this.manual, this.reserveTarget.checked, overrideDecisionRule(bindings))
   }
 
   onLanguageDefault() {

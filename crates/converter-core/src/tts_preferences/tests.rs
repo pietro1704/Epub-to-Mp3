@@ -276,3 +276,83 @@ fn manual_override_is_immutable_and_cache_is_content_sensitive() {
         p.cache_fingerprint(Some("pt"), &["hash-b".into()])
     );
 }
+
+mod override_decision_tests {
+    use super::*;
+
+    fn pick(engine: &str, model: Option<&str>) -> TtsSelection {
+        TtsSelection {
+            engine: engine.into(),
+            session: None,
+            model_id: model.map(Into::into),
+            voice: None,
+        }
+    }
+
+    fn saved(online: bool, version: Option<u8>) -> TtsPreferences {
+        TtsPreferences {
+            policy_version: version,
+            primary: pick("piper", Some(FABER_MODEL_ID)),
+            secondary: Some(pick("system", None)),
+            allow_online_fallback: online,
+            ..TtsPreferences::default()
+        }
+    }
+
+    #[test]
+    fn the_secondary_follows_only_when_requested() {
+        let faber = pick("piper", Some(FABER_MODEL_ID));
+        let strict = saved(false, Some(2)).override_decision(&faber, false);
+        assert!(!strict.keep_secondary && !strict.carry_policy_version);
+        let kept = saved(false, Some(2)).override_decision(&faber, true);
+        assert!(kept.keep_secondary && kept.carry_policy_version);
+        assert!(
+            !saved(false, None)
+                .override_decision(&faber, true)
+                .carry_policy_version
+        );
+    }
+
+    #[test]
+    fn a_secondary_repeating_the_override_is_dropped() {
+        let system = pick("system", None);
+        assert!(
+            !saved(true, Some(2))
+                .override_decision(&system, true)
+                .keep_secondary
+        );
+    }
+
+    #[test]
+    fn the_online_consent_follows_only_where_an_online_voice_is_used() {
+        let faber = pick("piper", Some(FABER_MODEL_ID));
+        let edge = pick("edge", None);
+        assert!(
+            !saved(true, None)
+                .override_decision(&faber, false)
+                .allow_online_fallback
+        );
+        assert!(
+            saved(true, None)
+                .override_decision(&edge, false)
+                .allow_online_fallback
+        );
+        assert!(
+            !saved(false, None)
+                .override_decision(&edge, true)
+                .allow_online_fallback
+        );
+        assert!(
+            saved(true, None)
+                .override_decision(&faber, true)
+                .allow_online_fallback
+        );
+    }
+
+    #[test]
+    fn json_round_trip() {
+        let json = r#"{"saved":{"primary":{"engine":"piper"},"allow_online_fallback":true},"override":{"engine":"edge"}}"#;
+        let answer = override_decision_json(json).unwrap();
+        assert!(answer.contains(r#""allowOnlineFallback":true"#), "{answer}");
+    }
+}
