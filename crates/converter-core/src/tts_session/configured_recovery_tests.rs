@@ -131,3 +131,22 @@ fn cancellation_or_replacement_never_selects_another_voice_or_commits_counters()
         assert_eq!(serde_json::to_string(&policy).unwrap(), original);
     }
 }
+
+// Device logs (2026-12-14): Piper failed one segment, the automatic system voice hung past
+// its deadline and the whole job died, leaving the player waiting with an empty queue.
+#[test]
+fn failed_automatic_system_voice_retries_the_primary_once_and_reports_both_causes() {
+    let preferences = TtsPreferences::app_default(true);
+    let mut attempt = RecoveryAttempt::new(&SegmentPolicy::default(), &preferences, true).unwrap();
+    attempt
+        .failed(&TtsFailure::new(FailureKind::Synthesis, "piper broke"))
+        .unwrap();
+    assert_eq!(attempt.selection().engine, "system");
+    let system = TtsFailure::new(FailureKind::Synthesis, "system speech timed out");
+    attempt.failed(&system).unwrap();
+    assert_eq!(attempt.selection(), &preferences.primary);
+    assert!(!attempt.fallback_used());
+    let terminal = attempt.failed(&system).unwrap_err();
+    assert!(terminal.to_string().contains("system speech timed out"));
+    assert!(terminal.to_string().contains("piper broke"));
+}
