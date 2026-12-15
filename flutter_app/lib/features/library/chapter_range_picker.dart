@@ -12,24 +12,28 @@ import '../conversion/manual_conversion_inputs.dart';
 /// Loads the "number title" label of each chapter of the book at a path, in source order.
 typedef ChapterLabelsLoader = Future<List<String>> Function(String path);
 
-/// Linux/Windows read Rust's `converter_session_structure_json`, whose `index` is the
-/// chapter's own index (`2.1` for a nested chapter), the one Rust's range selectors use.
-/// Android has no chapter-list binding without the whole book text yet (Android is paused),
-/// so its picker stays disabled there; the range field still works.
-final chapterLabelsLoaderProvider = Provider<ChapterLabelsLoader>((ref) {
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.windows)) {
-    return (path) async {
-      final structure = await desktopBookStructure(path);
-      final chapters = (structure['chapters'] as List? ?? const [])
-          .whereType<Map>()
-          .toList();
-      return chapterRangeLabels(chapters);
-    };
-  }
-  return (_) async => const [];
-});
+/// Every native platform reads Rust's `converter_session_structure_json`, whose `index` is the
+/// chapter's own index (`2.1` for a nested chapter), the one Rust's range selectors use
+/// (SHARED-F9: Android used to get an empty list and a disabled picker).
+final chapterLabelsLoaderProvider = Provider<ChapterLabelsLoader>(
+  (ref) => chapterLabelsLoader(),
+);
+
+/// [structure] reads the chapter list at a path; it is injectable for tests.
+ChapterLabelsLoader chapterLabelsLoader({
+  Future<Map<String, dynamic>> Function(String path)? structure,
+  bool? native,
+}) {
+  if (!(native ?? !kIsWeb)) return (_) async => const [];
+  final read = structure ?? desktopBookStructure;
+  return (path) async {
+    final book = await read(path);
+    final chapters = (book['chapters'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    return chapterRangeLabels(chapters);
+  };
+}
 
 /// "index title" for each Rust chapter entry; an entry without an index uses its 1-based
 /// position.
