@@ -2,3 +2,5 @@
 @ui-test
 testFingerSwipeTurnsThePageWithTheCurl
 testAnimatedForwardAndBackwardTurnsRestoreThePage
+testScrollModeFingerSwipeChangesChapter
+testScrollModeHorizontalSwipeChangesChapter

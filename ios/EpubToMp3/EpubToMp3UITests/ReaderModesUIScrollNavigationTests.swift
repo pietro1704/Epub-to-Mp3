@@ -53,6 +53,21 @@ extension ReaderModesUITests {
                        "right swipe in scroll mode must return to the previous chapter")
     }
 
+    /// IOS-SCROLL-CHAPTER-ADVANCE: a sideways finger swipe changes chapter in scroll mode.
+    func testScrollModeFingerSwipeChangesChapter() throws {
+        let app = launch(layout: "scrolling")
+        try openBook(app)
+        guard let before = chapter(app), before.index + 1 < before.total else {
+            throw XCTSkip("Need a following chapter.")
+        }
+
+        app.swipeLeft()
+        XCTAssertTrue(waitUntil(timeout: 5) { chapter(app)?.index == before.index + 1 },
+            "swipe left must advance from \(before.index), now \(String(describing: chapter(app)?.index))")
+        app.swipeRight()
+        XCTAssertTrue(waitUntil(timeout: 5) { chapter(app)?.index == before.index }, "swipe right must return")
+    }
+
     func testNativeLOTRScrollChapterControlsAdvanceAndRetreat() throws {
         try requireSimulator()
         let app = ReaderModesHarness().launch(.init(
