@@ -3,7 +3,7 @@ import UIKit
 
 @MainActor
 enum TtsMissingVoiceAlert {
-    enum Action { case recommended, settings, system, cancel }
+    typealias Action = TtsMissingVoiceRecovery.Action
 
     static func makeAlert(language: String, recommended: SpeechModelSnapshot.Entry?, systemAvailable: Bool,
                           perform: @escaping (Action) -> Void) -> UIAlertController {
@@ -15,7 +15,7 @@ enum TtsMissingVoiceAlert {
         download.isEnabled = recommended != nil
         alert.addAction(download)
         if download.isEnabled { alert.preferredAction = download }
-        alert.addAction(UIAlertAction(title: L10n.string("tts.missingVoice.openSettings"), style: .default) { _ in perform(.settings) })
+        alert.addAction(UIAlertAction(title: L10n.string("tts.missingVoice.openSettings"), style: .default) { _ in perform(.models) })
         let system = UIAlertAction(title: L10n.string("tts.missingVoice.system"), style: .default) { _ in perform(.system) }
         system.isEnabled = systemAvailable
         alert.addAction(system)
@@ -48,31 +48,31 @@ enum TtsMissingVoiceAlert {
     static func choose(language: String, on controller: UIViewController,
                        client: SpeechModelLibraryClient = .shared,
                        isCurrent: @escaping () -> Bool) async -> TtsRecoveryCandidate? {
-        let snapshot = try? await client.recoverySnapshot(language: language)
-        guard !Task.isCancelled, isCurrent(), controller.presentedViewController == nil else { return nil }
-        let recommended = snapshot.flatMap { TtsMissingVoicePolicy.recommended(in: $0) }
-        let voices = TtsMissingVoicePreflight.installedSystemVoices()
-        let systemVoice = InstalledSpeechVoicePolicy.select(language: language, voices: voices)
-        let action = await withCheckedContinuation { continuation in
-            controller.present(makeAlert(language: language, recommended: recommended, systemAvailable: systemVoice != nil) {
-                continuation.resume(returning: $0)
-            }, animated: true)
-        }
-        await dismissAlert(on: controller)
-        guard !Task.isCancelled, isCurrent() else { return nil }
-        switch action {
-        case .cancel: return nil
-        case .system:
-            guard let voice = voices.first(where: { $0.identifier == systemVoice }) else { return nil }
-            return TtsRecoveryCandidate(name: voice.name, selection: .systemDefault)
-        case .settings:
-            await openSettings(language: language, snapshot: snapshot, from: controller, client: client)
-            return nil
-        case .recommended:
-            guard let snapshot, let recommended else { return nil }
-            return await download(recommended, snapshot: snapshot, language: language,
-                                  on: controller, client: client, isCurrent: isCurrent)
-        }
+        // Nothing is asked over a screen that already presents something.
+        let free = { controller.presentedViewController == nil }
+        var asked = false
+        return await TtsMissingVoiceRecovery.choose(
+            language: language,
+            snapshot: { try? await client.recoverySnapshot(language: language) },
+            isCurrent: { isCurrent() && (asked || free()) },
+            ask: { offer in
+                asked = true
+                let action = await withCheckedContinuation { continuation in
+                    controller.present(makeAlert(language: language, recommended: offer.recommended,
+                                                 systemAvailable: offer.systemVoice != nil) {
+                        continuation.resume(returning: $0)
+                    }, animated: true)
+                }
+                await dismissAlert(on: controller)
+                return action
+            },
+            system: { $0 },
+            openModels: { await openSettings(language: language, snapshot: $0.snapshot, from: controller, client: client) },
+            download: { offer in
+                guard let snapshot = offer.snapshot, let recommended = offer.recommended else { return nil }
+                return await download(recommended, snapshot: snapshot, language: language,
+                                      on: controller, client: client, isCurrent: isCurrent)
+            })
     }
 
     private static func download(_ entry: SpeechModelSnapshot.Entry, snapshot: SpeechModelSnapshot, language: String,
