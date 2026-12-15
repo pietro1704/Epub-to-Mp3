@@ -114,6 +114,7 @@ let production = [
     "Features/Conversion/Services/TtsCatalog.swift",
     "Features/Conversion/Services/TtsLanguageRecovery.swift",
     "Shared/Diagnostics/AppErrorReporter.swift",
+    "Shared/Diagnostics/DeviceLog.swift",
     "Shared/Integrations/ConversionActivityAttributes.swift",
     "Shared/Integrations/ConversionLiveActivitySession.swift",
     "Features/Reader/Models/EbookFulltext.swift",

@@ -30,9 +30,16 @@ final class AudioPlayer: ObservableObject {
     var cachedBookChapterProgress: BookChapterProgress? { services.bookProgress.value }
     var currentChapterIndex: Int { services.queue.currentChapterIndex }
     var currentPlaybackChapter: JobSnapshot.Chapter? { services.observation.currentChapterValue }
-    @Published private(set) var activeStreamingChapterIndex: Int?
+    @Published private(set) var activeStreamingChapterIndex: Int? {
+        didSet {
+            guard activeStreamingChapterIndex != oldValue, let chapter = activeStreamingChapterIndex else { return }
+            DeviceLog.log("playback", "chapter", ["ordinal": chapter])
+        }
+    }
     var readerPages: ReaderPageSource?
-    @Published private(set) var isPlaying: Bool = false
+    @Published private(set) var isPlaying: Bool = false {
+        didSet { if isPlaying != oldValue { DeviceLog.log("playback", isPlaying ? "start" : "stop") } }
+    }
     private(set) var hasPausedPlaybackToResume = false
 
     func isPlaybackForReaderBook(_ bookID: String) -> Bool { services.navigation.isPlaybackForReaderBook(bookID) }
@@ -55,7 +62,10 @@ final class AudioPlayer: ObservableObject {
     /// Cleared by the consumer after presenting the playback failure.
     @Published var lastError: PlayerError? {
         didSet {
-            if let lastError { AppErrorReporter.message(lastError, context: "Playback") }
+            if let lastError {
+                DeviceLog.log("playback", "error", ["code": lastError.id])
+                AppErrorReporter.message(lastError, context: "Playback")
+            }
         }
     }
 

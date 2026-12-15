@@ -35,7 +35,8 @@ end
 def pull_local(out_dir)
   base = ENV['XDG_DATA_HOME'] || File.join(Dir.home, '.local/share')
   candidates = [File.join(base, 'com.epubtomp3.flutter_app', LOG_DIR),
-                File.join(Dir.home, 'Library/Application Support/com.pietrocode.epubtomp3', LOG_DIR)]
+                # The sandboxed macOS app writes inside its container.
+                File.join(Dir.home, 'Library/Containers/com.pietrocode.epubtomp3/Data/Library/Application Support', LOG_DIR)]
   source = candidates.find { |path| File.directory?(path) } or abort("no #{LOG_DIR} in #{candidates.join(', ')}")
   FileUtils.cp(Dir.glob(File.join(source, 'device.log*')), out_dir)
 end

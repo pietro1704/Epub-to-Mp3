@@ -8,6 +8,8 @@ enum AppErrorReporter {
                         destination: FileHandle = .standardError) -> String {
         let failure = error as NSError
         let message = error.localizedDescription
+        DeviceLog.log("app", "error", ["context": context, "domain": failure.domain,
+                                       "code": failure.code, "message": message])
         write((error as? EmbeddedConverterError)?.diagnosticDescription ?? message, context: "\(context) [\(failure.domain):\(failure.code)]", destination: destination)
         return message
     }
@@ -15,6 +17,7 @@ enum AppErrorReporter {
     @discardableResult
     static func message(_ message: String, context: String,
                         destination: FileHandle = .standardError) -> String {
+        DeviceLog.log("app", "error", ["context": context, "message": message])
         write(message, context: context, destination: destination)
         return message
     }

@@ -230,6 +230,7 @@ extension MacReaderTextPresentation {
     func showPage(_ page: Int, of total: Int) {
         let value = L10n.string("reader.pageOf", page, total)
         if pageIndicator.stringValue != value { pageIndicator.stringValue = value }
+        DeviceLog.readerPage(value)
     }
 
     /// In `.paginated` mode, after a trackpad/scroll-wheel gesture ends,
