@@ -365,8 +365,7 @@ final class ReaderReadingPosition {
     func restoreReadingProgressIfNeeded() {
         guard !document.hasRestoredInitialPosition else { return }
         document.hasRestoredInitialPosition = true
-        guard let entry = ReaderProgressStore.read(bookId: document.book.id, defaults: progressDefaults),
-              entry.chapterIndex == document.selectedChapter else { return }
+        guard let entry = ReaderProgressStore.read(bookId: document.book.id, defaults: progressDefaults) else { return }
         let generation = document.loadGenerationID
         let restore = UUID()
         scheduledInitialRestore = restore
@@ -374,6 +373,8 @@ final class ReaderReadingPosition {
             guard let self, self.scheduledInitialRestore == restore,
                   self.document.loadGenerationID == generation else { return }
             self.scheduledInitialRestore = nil
+            // A saved offset belongs to the saved chapter only.
+            guard entry.chapterIndex == self.document.selectedChapter else { return }
             self.restoreReadingAnchor(
                 ReadingAnchor(offsetFraction: CGFloat(entry.offsetFraction), characterOffset: entry.characterOffset)
             )
