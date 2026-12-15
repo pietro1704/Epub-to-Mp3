@@ -31,3 +31,13 @@ test("automatic system fallback is on by default (policy 2) and off means policy
 test("preferences saved without a policy version read as not automatic, matching strict jobs", () => {
   assert.equal(automaticSystemFallback({ primary: faberVoice, secondary: null, allow_online_fallback: false }), false)
 })
+
+test("withdrawing the Edge consent drops a secondary that would now repeat the Piper primary, as Rust does", () => {
+  const edgePrimary = { ...loadDefaults(undefined), primary: { engine: "edge", model_id: null, voice: null }, secondary: { ...faberVoice }, allow_online_fallback: true }
+  assert.equal(withOnlineFallback(edgePrimary, false).secondary, null)
+})
+
+test("a saved Edge primary without consent is kept on load, so the job is refused instead of silently using Piper", () => {
+  const stored = JSON.stringify({ policy_version: 2, primary: { engine: "edge", model_id: null, voice: null }, secondary: null, allow_online_fallback: false })
+  assert.equal(loadDefaults({ getItem: () => stored }).primary.engine, "edge")
+})

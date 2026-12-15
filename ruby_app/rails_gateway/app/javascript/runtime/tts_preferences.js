@@ -140,9 +140,17 @@ export function withPunctuationNarration(preferences, mark, enabled) {
 // Withdrawing it moves an Edge primary back to Piper, as the converter does for saved preferences.
 export const onlineFallbackAllowed = preferences => preferences?.allow_online_fallback === true
 export function withOnlineFallback(preferences, allowed) {
-  const next = { ...preferences, allow_online_fallback: allowed }
-  if (!allowed && next.primary?.engine === "edge") next.primary = { ...faber }
-  return next
+  return migrateUnconsentedEdgePrimary({ ...preferences, allow_online_fallback: allowed })
+}
+
+/** Mirror of converter-core `TtsPreferences::migrate_unconsented_edge_primary`: an Edge primary without consent
+ * becomes Faber, and a secondary that would then repeat the primary is dropped. */
+export function migrateUnconsentedEdgePrimary(preferences) {
+  if (preferences.primary?.engine !== "edge" || preferences.allow_online_fallback === true) return preferences
+  const primary = { ...faber }
+  const secondary = preferences.secondary
+  const repeats = secondary && secondary.engine === primary.engine && (secondary.model_id ?? null) === primary.model_id && (secondary.voice ?? null) === primary.voice
+  return { ...preferences, primary, secondary: repeats ? null : secondary }
 }
 
 // iPhone settings.automaticSystemFallback: policy 2 recovers through an installed system voice,
