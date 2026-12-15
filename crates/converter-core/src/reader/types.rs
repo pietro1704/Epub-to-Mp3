@@ -7,6 +7,23 @@ pub struct ReaderBook {
     pub book_author: String,
     pub language: Option<String>,
     pub chapters: Vec<SourceChapter>,
+    /// The declared contents, nested as the book declares them.
+    pub toc: Vec<ReaderTocEntry>,
+}
+
+/// One entry of the book's contents. It points at a chapter by the same hierarchical `index` the
+/// chapters carry, and at a place inside that chapter by `fragment` (see the chapter `anchors`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderTocEntry {
+    pub title: String,
+    pub level: u32,
+    /// `None` when the entry leads to no chapter of this book.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_index: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fragment: Option<String>,
+    pub children: Vec<ReaderTocEntry>,
 }
 
 #[derive(Debug, Clone, Serialize)]

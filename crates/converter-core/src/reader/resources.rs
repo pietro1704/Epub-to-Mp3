@@ -2,8 +2,8 @@
 //! second bounded budget. Each half is 32 MiB, so total decompression is 64 MiB.
 mod raster;
 use super::{
-    bounded, css, markup, ChapterAnchor, ReaderBook, ReaderError, ReaderFootnote, Result,
-    SourceChapter, MAX_CHAPTER_BYTES, MAX_CSS_BYTES, MAX_EPUB_BYTES, MAX_OUTPUT_BYTES,
+    bounded, css, markup, ChapterAnchor, ReaderBook, ReaderError, ReaderFootnote, ReaderTocEntry,
+    Result, SourceChapter, MAX_CHAPTER_BYTES, MAX_CSS_BYTES, MAX_EPUB_BYTES, MAX_OUTPUT_BYTES,
 };
 use crate::epub::{parse_epub_for_reader, EpubReadLimits};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -151,12 +151,51 @@ pub(super) fn inspect(bytes: &[u8]) -> Result<ReaderBook> {
                 .collect(),
         });
     }
+    let toc = toc_entries(&book.toc, &paths);
     Ok(ReaderBook {
         book_title: book.title,
         book_author: book.author,
         language: book.language,
         chapters,
+        toc,
     })
+}
+
+fn toc_entries(
+    items: &[crate::toc::TocItem],
+    paths: &BTreeMap<String, String>,
+) -> Vec<ReaderTocEntry> {
+    items
+        .iter()
+        .map(|item| {
+            let (file, fragment) = item
+                .href
+                .split_once('#')
+                .unwrap_or((item.href.as_str(), ""));
+            let file = percent_decode_str(file).decode_utf8_lossy();
+            let chapter_index = (!file.is_empty())
+                .then(|| {
+                    paths.get(file.as_ref()).or_else(|| {
+                        paths
+                            .iter()
+                            .find(|(path, _)| path.ends_with(&format!("/{file}")))
+                            .map(|(_, index)| index)
+                    })
+                })
+                .flatten()
+                .cloned();
+            let fragment = percent_decode_str(fragment)
+                .decode_utf8_lossy()
+                .into_owned();
+            ReaderTocEntry {
+                title: item.title.clone(),
+                level: item.level,
+                chapter_index,
+                fragment: (!fragment.is_empty()).then_some(fragment),
+                children: toc_entries(&item.children, paths),
+            }
+        })
+        .collect()
 }
 
 fn source_styles(source: &str, path: &str, resources: &mut Resources<'_>) -> Result<String> {

@@ -417,3 +417,39 @@ fn chapters_carry_the_footnotes_the_iphone_reader_lists() {
     );
     assert!(reader.chapters[1].footnotes.is_empty());
 }
+
+#[test]
+fn the_reader_book_carries_the_nested_contents_pointing_at_chapter_identities() {
+    let navigation = r#"<html><body><nav epub:type="toc"><ol>
+        <li><a href="one.xhtml">One</a><ol><li><a href="two.xhtml#part">Two</a></li></ol></li>
+        <li><a href="missing.xhtml">Gone</a></li></ol></nav></body></html>"#;
+    let bytes = book(
+        &[
+            ("one.xhtml", "<html><body><p>One text</p></body></html>"),
+            (
+                "two.xhtml",
+                "<html><body><p id=\"part\">Two text</p></body></html>",
+            ),
+        ],
+        Some(navigation),
+        &[],
+    );
+    let reader = resources::inspect(&bytes).unwrap();
+    let encoded: Value = serde_json::from_str(&inspect_epub_json(&bytes).unwrap()).unwrap();
+    assert_eq!(reader.toc.len(), 2);
+    assert_eq!(reader.toc[0].title, "One");
+    assert_eq!(
+        reader.toc[0].chapter_index.as_deref(),
+        Some(reader.chapters[0].index.as_str())
+    );
+    let child = &reader.toc[0].children[0];
+    assert_eq!(child.level, reader.toc[0].level + 1);
+    assert_eq!(
+        child.chapter_index.as_deref(),
+        Some(reader.chapters[1].index.as_str())
+    );
+    assert_eq!(child.fragment.as_deref(), Some("part"));
+    assert_eq!(reader.toc[1].chapter_index, None);
+    assert_eq!(encoded["toc"][0]["children"][0]["fragment"], "part");
+    assert!(encoded["toc"][1].get("chapterIndex").is_none());
+}
