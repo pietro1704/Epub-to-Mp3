@@ -322,8 +322,8 @@ final class MacReaderPageNumbersTests: XCTestCase {
             let scroll = try XCTUnwrap(textView.enclosingScrollView as? MacReaderScrollView)
             let swipe = try XCTUnwrap(scroll.onSwipe)
             let width = scroll.bounds.width
-            @MainActor func curl() -> MacPageCurlView? {
-                self.descendant(of: root, identifier: "reader.pageCurl") as? MacPageCurlView
+            @MainActor func curl() -> PageCurlView? {
+                self.descendant(of: root, identifier: "reader.pageCurl") as? PageCurlView
             }
             let first = try XCTUnwrap(indicator()).stringValue
 
