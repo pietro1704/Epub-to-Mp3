@@ -134,8 +134,9 @@ Future<void> pickPlaybackSpeed(
   speed: speed,
   bookId: player.currentBookId,
   applyToPlayer: player.setSpeed,
-  writeBookSpeed: (id, value) =>
-      ref.read(bookReadingOverridesProvider(id).notifier).setPlaybackSpeed(value),
+  writeBookSpeed: (id, value) => ref
+      .read(bookReadingOverridesProvider(id).notifier)
+      .setPlaybackSpeed(value),
   writeGeneralSpeed: ref.read(settingsProvider.notifier).setAudioRate,
 );
 
@@ -206,7 +207,15 @@ final linuxMprisProvider = Provider<MprisService?>((ref) {
   if (defaultTargetPlatform != TargetPlatform.linux) return null;
   final startup = ref.read(audioStartupStateProvider);
   if (startup.handler != null) return null;
-  final handler = BackgroundAudioHandler(ref.watch(globalAudioPlayerProvider));
+  final handler = BackgroundAudioHandler(
+    ref.watch(globalAudioPlayerProvider),
+    leafResolver: ConverterCoreJson.available
+        ? NowPlayingLeafResolver(
+            core: ConverterCoreJson.shared,
+            loadFulltext: ref.read(localFulltextCacheProvider).read,
+          )
+        : null,
+  );
   // Attaching notifies listeners: never while this provider is still building.
   Future.microtask(() => startup.attach(handler));
   final service = MprisService(handler);

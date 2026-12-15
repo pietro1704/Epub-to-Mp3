@@ -25,6 +25,8 @@ import '../features/playback/playback_narration_resolver.dart';
 import '../features/playback/system_voice_languages.dart';
 import '../features/playback/audio_player_service.dart';
 import '../features/playback/background_audio_handler.dart';
+import '../features/playback/now_playing_leaf.dart';
+import '../features/conversion/converter_core_json.dart';
 import '../features/playback/mpris_service.dart';
 import '../features/library/storage/book_derived_data_remover.dart';
 import '../features/library/storage/bookmark_store.dart';

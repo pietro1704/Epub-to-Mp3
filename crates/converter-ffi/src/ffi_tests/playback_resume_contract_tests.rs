@@ -93,3 +93,32 @@ fn keep_screen_on_defaults_off_and_holds_only_in_an_open_foreground_reader() {
         assert!(converter_keep_screen_on_json_v1(ptr::null()).is_null());
     }
 }
+
+
+#[test]
+fn now_playing_leaf_json_names_the_nested_entry_and_its_own_times() {
+    let request = CString::new(
+        r##"{"toc":[{"title":"Part I","chapterIndex":1,"children":[
+              {"title":"A","chapterIndex":1,"fragment":"a"},
+              {"title":"B","chapterIndex":1,"fragment":"b"}]}],
+            "anchors":{"1":{"a":100,"b":600}},
+            "chapterIndex":1,"chapterTextLength":1000,"textOffset":700,
+            "positionSeconds":70.0,"durationSeconds":100.0}"##,
+    )
+    .unwrap();
+    unsafe {
+        let raw = converter_now_playing_leaf_json_v1(request.as_ptr());
+        assert!(!raw.is_null());
+        let reply: serde_json::Value =
+            serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+        converter_string_free(raw);
+        assert_eq!(
+            reply,
+            serde_json::json!({"title":"B","number":"1.2","startSeconds":60.0,
+                "endSeconds":100.0,"durationSeconds":40.0,"elapsedSeconds":10.0})
+        );
+        let bad = CString::new("{}").unwrap();
+        assert!(converter_now_playing_leaf_json_v1(bad.as_ptr()).is_null());
+        assert!(converter_now_playing_leaf_json_v1(ptr::null()).is_null());
+    }
+}
