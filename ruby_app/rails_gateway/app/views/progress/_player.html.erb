@@ -19,6 +19,7 @@
         <option value="skip"><%= t("player.remoteSkip") %></option>
       </select>
     </label>
+    <label><input type="checkbox" data-player-target="keepScreen" data-action="player#keepScreenChanged"> <%= t("player.keepScreenOn") %></label>
     <button type="button" data-player-target="next" data-action="player#next"><%= t("player.next") %></button>
     <label><%= t("player.jump") %> <select data-player-target="chapter" data-action="player#jump"></select></label>
     <button type="button" hidden data-player-target="restart" data-action="player#jump"><%= t("player.restart") %></button>

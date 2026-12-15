@@ -78,6 +78,18 @@ class FakeConverterCoreJson implements ConverterCoreJson {
   @override
   Map<String, dynamic>? playbackAutoStartOptions() => null;
 
+  /// Mirrors `converter_core::keep_screen_on`, tested in Rust.
+  @override
+  Map<String, dynamic>? keepScreenOn(Map<String, dynamic> request) => {
+    'hold':
+        request['enabled'] == true &&
+        request['readerOpen'] == true &&
+        request['foreground'] == true,
+  };
+
+  @override
+  Map<String, dynamic>? keepScreenOnOptions() => {'defaultEnabled': false};
+
   /// Mirrors `converter_core::playing_book::is_playing`, tested in Rust.
   @override
   Map<String, dynamic>? playingBook(Map<String, dynamic> request) {

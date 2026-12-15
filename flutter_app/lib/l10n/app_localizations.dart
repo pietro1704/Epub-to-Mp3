@@ -2781,6 +2781,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Project Gutenberg search is unavailable. Showing verified editions that match your search.'**
   String get discoveryGutenbergUnavailable;
+
+  /// No description provided for @keepScreenOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen on'**
+  String get keepScreenOnTitle;
+
+  /// No description provided for @keepScreenOnDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The screen stays on while a book is open in the reader.'**
+  String get keepScreenOnDescription;
 }
 
 class _AppLocalizationsDelegate

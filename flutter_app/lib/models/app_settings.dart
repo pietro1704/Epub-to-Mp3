@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'tts_preferences.dart';
+import '../features/reader/keep_screen_on.dart' show KeepScreenOnRule;
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/features/library/storage/offline_cache_eviction.dart';
@@ -363,8 +364,13 @@ class MirrorAppSettings with PlaybackSettings {
 
   /// Highlights the spoken sentence while audio plays, separate from
   /// [readerAutoScroll] like the 16e `readerAudioTrackingEnabled`.
-  bool get readerAudioTracking =>
-      _prefs.getBool('readerAudioTracking') ?? true;
+  /// "Keep screen on" in the reader (KEEP-SCREEN-ON-SETTING-20261214); converter-core owns the
+  /// default (off).
+  bool get keepScreenOn =>
+      _prefs.getBool('keepScreenOn') ?? KeepScreenOnRule.defaultEnabled();
+  Future<void> setKeepScreenOn(bool v) => _prefs.setBool('keepScreenOn', v);
+
+  bool get readerAudioTracking => _prefs.getBool('readerAudioTracking') ?? true;
   Future<void> setReaderAudioTracking(bool v) =>
       _prefs.setBool('readerAudioTracking', v);
 

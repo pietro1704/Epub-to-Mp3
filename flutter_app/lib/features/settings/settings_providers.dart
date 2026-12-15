@@ -111,6 +111,11 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     _emit();
   }
 
+  Future<void> setKeepScreenOn(bool v) async {
+    await state.setKeepScreenOn(v);
+    _emit();
+  }
+
   Future<void> setReaderAudioTracking(bool v) async {
     await state.setReaderAudioTracking(v);
     _emit();
@@ -165,7 +170,9 @@ class BookReadingOverridesNotifier extends StateNotifier<ReadingOverrides> {
   final String bookId;
   final BookReadingStore _store;
 
-  Future<void> update(ReadingOverrides Function(ReadingOverrides) change) async {
+  Future<void> update(
+    ReadingOverrides Function(ReadingOverrides) change,
+  ) async {
     state = change(state);
     await _store.write(bookId, state);
   }
@@ -182,12 +189,15 @@ class BookReadingOverridesNotifier extends StateNotifier<ReadingOverrides> {
 }
 
 /// The voice chosen for one book (null = the voice of its language).
-final bookVoiceProvider = StateNotifierProvider.family<BookVoiceNotifier, TtsSelection?, String>(
-  (ref, bookId) => BookVoiceNotifier(BookVoices(ref.watch(sharedPrefsProvider)), bookId),
-);
+final bookVoiceProvider =
+    StateNotifierProvider.family<BookVoiceNotifier, TtsSelection?, String>(
+      (ref, bookId) =>
+          BookVoiceNotifier(BookVoices(ref.watch(sharedPrefsProvider)), bookId),
+    );
 
 class BookVoiceNotifier extends StateNotifier<TtsSelection?> {
-  BookVoiceNotifier(this._store, this._bookId) : super(_store.voiceFor(_bookId));
+  BookVoiceNotifier(this._store, this._bookId)
+    : super(_store.voiceFor(_bookId));
   final BookVoices _store;
   final String _bookId;
 
@@ -203,12 +213,21 @@ class BookVoiceNotifier extends StateNotifier<TtsSelection?> {
 }
 
 /// The punctuation narration chosen for one book (null = the defaults).
-final bookPunctuationProvider = StateNotifierProvider.family<BookPunctuationNotifier, PunctuationNarration?, String>(
-  (ref, bookId) => BookPunctuationNotifier(BookPunctuation(ref.watch(sharedPrefsProvider)), bookId),
-);
+final bookPunctuationProvider =
+    StateNotifierProvider.family<
+      BookPunctuationNotifier,
+      PunctuationNarration?,
+      String
+    >(
+      (ref, bookId) => BookPunctuationNotifier(
+        BookPunctuation(ref.watch(sharedPrefsProvider)),
+        bookId,
+      ),
+    );
 
 class BookPunctuationNotifier extends StateNotifier<PunctuationNarration?> {
-  BookPunctuationNotifier(this._store, this._bookId) : super(_store.forBook(_bookId));
+  BookPunctuationNotifier(this._store, this._bookId)
+    : super(_store.forBook(_bookId));
   final BookPunctuation _store;
   final String _bookId;
 
@@ -223,17 +242,27 @@ class BookPunctuationNotifier extends StateNotifier<PunctuationNarration?> {
 }
 
 final bookReadingOverridesProvider =
-    StateNotifierProvider.family<BookReadingOverridesNotifier, ReadingOverrides, String>(
-      (ref, bookId) => BookReadingOverridesNotifier(ref.watch(sharedPrefsProvider), bookId),
+    StateNotifierProvider.family<
+      BookReadingOverridesNotifier,
+      ReadingOverrides,
+      String
+    >(
+      (ref, bookId) =>
+          BookReadingOverridesNotifier(ref.watch(sharedPrefsProvider), bookId),
     );
 
 /// The settings the reader of [bookId] uses: the default for all books with the
 /// book's own overrides on top (null = the default itself).
-final readerSettingsProvider = Provider.family<AppSettings, String?>((ref, bookId) {
+final readerSettingsProvider = Provider.family<AppSettings, String?>((
+  ref,
+  bookId,
+) {
   final base = ref.watch(settingsProvider);
   if (bookId == null) return base;
   final overrides = ref.watch(bookReadingOverridesProvider(bookId));
-  return overrides.isEmpty ? base : BookScopedAppSettings(ref.watch(sharedPrefsProvider), overrides);
+  return overrides.isEmpty
+      ? base
+      : BookScopedAppSettings(ref.watch(sharedPrefsProvider), overrides);
 });
 
 /// The settings the open page was laid out with while the Aa menu is up; null when it is closed.

@@ -152,6 +152,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   value: settings.readerAudioTracking,
                   onChanged: (v) => notifier.setReaderAudioTracking(v),
                 ),
+                const Divider(height: 1, indent: 56),
+                SwitchListTile(
+                  key: const ValueKey('settings-keep-screen-on'),
+                  secondary: Icon(
+                    Icons.light_mode_outlined,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  title: Text(t.keepScreenOnTitle),
+                  subtitle: Text(
+                    t.keepScreenOnDescription,
+                    style: tt.bodySmall,
+                  ),
+                  value: settings.keepScreenOn,
+                  onChanged: (v) => notifier.setKeepScreenOn(v),
+                ),
               ],
             ),
           ),

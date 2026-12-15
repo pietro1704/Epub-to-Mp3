@@ -529,5 +529,7 @@
   "discoverySearching": "Searching book catalogs…",
   "discoverySearchFailed": "Search unavailable. Try again.",
   "discoverySearchTimedOut": "The catalog is slow to answer. Try again in a moment.",
-  "discoveryGutenbergUnavailable": "Project Gutenberg search is unavailable. Showing verified editions that match your search."
+  "discoveryGutenbergUnavailable": "Project Gutenberg search is unavailable. Showing verified editions that match your search.",
+  "keepScreenOnTitle": "Keep screen on",
+  "keepScreenOnDescription": "The screen stays on while a book is open in the reader."
 }

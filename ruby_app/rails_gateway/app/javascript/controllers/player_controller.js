@@ -5,12 +5,13 @@ import { ListenStarter } from "runtime/listen_start"
 import { StreamPlayer } from "runtime/stream_player"
 import { SleepTimer } from "runtime/sleep_timer"
 import { saveSkipInterval, skipInterval } from "runtime/skip_interval"
+import { keepScreenOnEnabled, saveKeepScreenOn, ScreenWakeHold } from "runtime/keep_screen_on"
 import { remoteButtonsMode, remoteHandlers, saveRemoteButtonsMode } from "runtime/remote_buttons"
 import { latencyObservations } from "runtime/latency_observation"
 import { bookQueue, conversionWorkspace, readerSession } from "runtime/workspace_store"
 
 export default class extends Controller {
-  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "sleep", "rewindButton", "forwardButton", "skipBack", "skipForward", "remote", "audio", "status", "text", "chips" ]
+  static targets = [ "start", "controls", "prev", "next", "chapter", "restart", "rate", "sleep", "rewindButton", "forwardButton", "skipBack", "skipForward", "remote", "keepScreen", "audio", "status", "text", "chips" ]
   static values = { strings: Object }
 
   async connect() {
@@ -22,6 +23,12 @@ export default class extends Controller {
         ? request => JSON.parse(wasm.playback_resume_rewind_json_v1(JSON.stringify(request)))
         : null
       if (this.player) this.player.resumeRule = this.resumeRule
+      this.keepScreenDefault = typeof wasm.keep_screen_on_options_json_v1 === "function" ? JSON.parse(wasm.keep_screen_on_options_json_v1()) : null
+      this.wake = new ScreenWakeHold({
+        rule: typeof wasm.keep_screen_on_json_v1 === "function" ? request => JSON.parse(wasm.keep_screen_on_json_v1(JSON.stringify(request))) : null,
+      })
+      this.visibility = () => this.syncWake()
+      document.addEventListener("visibilitychange", this.visibility)
       this.render()
     }).catch(() => undefined)
     const workspace = await conversionWorkspace()
@@ -68,6 +75,9 @@ export default class extends Controller {
     this.lifecycle = null
     document.removeEventListener("reader:listen", this.listenRequest)
     this.unsubscribe?.()
+    document.removeEventListener("visibilitychange", this.visibility)
+    this.wake?.update({ open: false })
+    this.wake = null
     this.player?.stop()
     this.player = null
     this.sleepTimer?.cancel()
@@ -103,6 +113,14 @@ export default class extends Controller {
     saveRemoteButtonsMode(this.storage, this.remoteTarget.value)
     this.metadataKey = null
     this.render()
+  }
+  keepScreenChanged() {
+    saveKeepScreenOn(this.storage, this.keepScreenTarget.checked)
+    this.syncWake()
+  }
+  syncWake() {
+    if (!this.wake || !this.hasControlsTarget) return
+    this.wake.update({ enabled: keepScreenOnEnabled(this.storage, this.keepScreenDefault), open: !this.controlsTarget.hidden })
   }
   skipChanged() {
     this.metadataKey = null
@@ -166,6 +184,8 @@ export default class extends Controller {
     this.skipBackTarget.value = String(back)
     this.skipForwardTarget.value = String(ahead)
     this.remoteTarget.value = remoteButtonsMode(this.storage)
+    this.keepScreenTarget.checked = keepScreenOnEnabled(this.storage, this.keepScreenDefault)
+    this.syncWake()
     this.rewindButtonTarget.textContent = this.stringsValue.rewind.replace("{seconds}", back)
     this.forwardButtonTarget.textContent = this.stringsValue.forward.replace("{seconds}", ahead)
     this.restartTarget.hidden = !player.message

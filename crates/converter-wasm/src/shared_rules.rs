@@ -133,3 +133,16 @@ mod tests {
         assert_eq!(reply["options"][0]["label"], "1 Intro");
     }
 }
+
+/// `{enabled, readerOpen, foreground}` in, `{hold}` out: whether the screen must stay awake
+/// (KEEP-SCREEN-ON-SETTING-20261214).
+#[wasm_bindgen]
+pub fn keep_screen_on_json_v1(request_json: &str) -> Result<String, JsValue> {
+    converter_core::keep_screen_on::should_hold_json(request_json).map_err(js_error)
+}
+
+/// `{defaultEnabled}`: the "Keep screen on" setting before the user chose (off).
+#[wasm_bindgen]
+pub fn keep_screen_on_options_json_v1() -> String {
+    converter_core::keep_screen_on::options_json()
+}
