@@ -406,9 +406,15 @@ a place in the device plan.
 Attach the visual evidence for a visible change before opening its PR ready,
 because ready PRs merge automatically.
 
-Every bug Pietro reports gets a regression test written first. Run it and show
-it failing while the bug is present; then fix the code and show the same,
-unchanged test passing. Record both runs in the PR.
+Every bug Pietro reports gets a regression test written first, with no
+exception, in every client that has the bug (iOS, macOS, Flutter, web). Run it
+and show it failing while the bug is present; then fix the code and show the
+same, unchanged test passing. Record both runs in the PR. The test stays in a
+suite CI runs (Rust, Flutter widget, web, or a class in
+`.github/ios-simulator-test-classes.txt`), so the same bug cannot come back
+unnoticed; a device-only test is extra proof, not the regression test. If a bug
+can only be reproduced on a device, say so in the PR and add the closest CI test
+(Pietro, 2026-12-14, after the iOS swipe broke again with no CI test failing).
 
 Before each push, run the checks CI will run:
 - Rust: `cargo fmt --all -- --check`, `cargo test --workspace --locked`, and
