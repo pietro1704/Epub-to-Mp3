@@ -173,6 +173,13 @@ class AndroidEmbeddedConverter
     int? textOffset,
     required Future<void> Function(GrowingChapterAudioSource) onFirstAudio,
   }) async {
+    if (_liveStreams.containsKey(outputPath)) {
+      // Same rule as the desktop transport: the first stream keeps the output directory.
+      throw EmbeddedConversionFailure(
+        'CONVERSION_BUSY',
+        'An active stream already owns this output directory',
+      );
+    }
     final source = GrowingChapterAudioSource(outputPath);
     _liveStreams[outputPath] = source;
     void checkActive() {
