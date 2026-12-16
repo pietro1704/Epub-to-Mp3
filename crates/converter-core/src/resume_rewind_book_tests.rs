@@ -81,21 +81,22 @@ fn a_book_value_wins_over_the_global_one_and_falls_back_when_missing_or_invalid(
 }
 
 #[test]
-fn a_place_chosen_after_a_micro_pause_plays_from_there() {
-    let mut moved = paused_for(MINUTE_MS, 120.0);
-    moved.moved_after_pause = Some(true);
-    assert_eq!(
-        resume_rewind(&moved).rewind_seconds,
-        0.0,
-        "the user picked that spot just now"
-    );
-    let mut later = paused_for(DAY_MS, 120.0);
-    later.moved_after_pause = Some(true);
-    assert_eq!(
-        resume_rewind(&later).rewind_seconds,
-        30.0,
-        "after a long pause it still helps"
-    );
+fn a_place_chosen_after_any_pause_plays_exactly_from_there() {
+    for (idle_ms, label) in [
+        (MINUTE_MS, "micro"),
+        (10.0 * MINUTE_MS, "short"),
+        (DAY_MS, "one day"),
+        (3.0 * DAY_MS, "long"),
+    ] {
+        let mut moved = paused_for(idle_ms, 120.0);
+        moved.moved_after_pause = Some(true);
+        let reply = resume_rewind(&moved);
+        assert_eq!(
+            reply.rewind_seconds, 0.0,
+            "{label} pause: the listener picked that spot"
+        );
+        assert_eq!(reply.position_seconds, 120.0, "{label} pause");
+    }
 }
 
 #[test]

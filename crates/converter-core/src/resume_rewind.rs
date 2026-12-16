@@ -17,7 +17,7 @@
 //! same chapter. A client that already stepped back when it saved the position (for
 //! example a position saved while playing) passes that as `alreadyRewoundSeconds`, and
 //! only the difference is applied. A client whose listener picked a new place while the
-//! book was paused passes `movedAfterPause`: a micro pause then plays from that place.
+//! book was paused passes `movedAfterPause`: the book then plays from that place, whatever the pause length.
 use serde::{Deserialize, Serialize};
 
 /// Idle time, in seconds, from which a pause is short: 5 minutes.
@@ -128,8 +128,9 @@ pub fn resume_rewind(request: &ResumeRewindRequest) -> ResumeRewind {
         .map_or(f64::NAN, |paused_at| (request.now_ms - paused_at) / 1000.0);
     let pause = pause_length(idle_seconds);
     let setting = match pause {
+        // A place the listener picked during the pause plays exactly from there, however long it was.
+        _ if request.moved_after_pause == Some(true) => 0,
         PauseLength::None => 0,
-        PauseLength::Micro if request.moved_after_pause == Some(true) => 0,
         PauseLength::Micro => chosen(
             request.book_micro_rewind_seconds,
             request.micro_rewind_seconds,

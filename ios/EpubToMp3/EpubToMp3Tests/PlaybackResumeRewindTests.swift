@@ -90,7 +90,7 @@ final class PlaybackResumeRewindTests: XCTestCase {
     }
 
     // RESUME-REWIND-PER-BOOK: a brief pause (under 5 minutes) steps back 2 s, unless the listener moved while paused.
-    func testABriefPauseDoesNotRewindAfterTheListenerMoved() {
+    func testNoPauseRewindsAfterTheListenerMoved() {
         let now = Date()
         let markers = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
         markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-60))
@@ -103,8 +103,8 @@ final class PlaybackResumeRewindTests: XCTestCase {
 
         markers.save(jobId: "book", chapterIndex: 0, position: 100, heard: true, now: now.addingTimeInterval(-600))
         markers.save(jobId: "book", chapterIndex: 0, position: 70, now: now.addingTimeInterval(-30))
-        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 70, now: now), 10,
-                       "A short pause still steps back after a move")
+        XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 70, now: now), 0,
+                       "A chosen place plays exactly from there, whatever the pause length")
     }
 
     // RESUME-REWIND-PER-BOOK (Pietro 2026-12-07): each book may use its own rewinds; without them it follows Settings.
