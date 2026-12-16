@@ -41,6 +41,10 @@ class AndroidInferenceRunnerTest < Minitest::Test
       #!#{RbConfig.ruby}
       require 'json'
       File.write(ENV.fetch('TEST_ANDROID_CALLS'), JSON.generate({cwd: Dir.pwd, argv: ARGV}))
+      counter = ENV.fetch('TEST_ANDROID_CALLS') + '.count'
+      File.open(counter, 'a') { |file| file.puts('drive') }
+      attempt = File.readlines(counter).length
+      sleep 8 if attempt <= Integer(ENV.fetch('TEST_ANDROID_HANGS', '0'))
       puts ENV.fetch('TEST_ANDROID_MARKER', "ANDROID_JNI_JOB_IDENTITY: defaults=2 distinct=true state=failed audio=none\\nANDROID_FABER_ABI_TRANSLATION: model=pt_BR-faber-medium")
       exit Integer(ENV.fetch('TEST_ANDROID_EXIT', '0'))
     RUBY
@@ -93,6 +97,31 @@ class AndroidInferenceRunnerTest < Minitest::Test
     assert_equal 23, status.exitstatus
     assert_includes output, 'ANDROID_DIAGNOSTICS: adbState=offline'
     refute File.readlines(@adb_calls).any? { |line| line.include?('logcat') }
+  end
+
+  def drive_attempts
+    File.readlines("#{@calls}.count").length
+  end
+
+  # Post-merge run 49681720053 waited 75 minutes for a VM Service that never answered.
+  def test_hung_drive_is_stopped_diagnosed_and_retried_once
+    output, error, status = invoke('TEST_ANDROID_HANGS' => '1', 'ANDROID_DRIVE_TIMEOUT_SECONDS' => '3')
+    assert status.success?, error
+    assert_equal 2, drive_attempts
+    assert_includes output, 'ANDROID_DIAGNOSTICS: adbState=device'
+    assert_includes File.read(diagnostics), 'FAKE_LOGCAT_LINE'
+  end
+
+  def test_second_hang_fails_without_a_third_attempt
+    _output, _error, status = invoke('TEST_ANDROID_HANGS' => '2', 'ANDROID_DRIVE_TIMEOUT_SECONDS' => '3')
+    assert_equal 124, status.exitstatus
+    assert_equal 2, drive_attempts
+  end
+
+  def test_real_test_failure_is_never_retried
+    _output, _error, status = invoke('TEST_ANDROID_EXIT' => '23')
+    assert_equal 23, status.exitstatus
+    assert_equal 1, drive_attempts
   end
 
   def test_success_records_no_diagnostics
