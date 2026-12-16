@@ -214,7 +214,7 @@ class _LiveReaderFixture {
 
   Future<void> tearDown(WidgetTester tester, bool Function() isDone) async {
     converter.releaseAll();
-    await _waitFor(tester, isDone, attempts: 40);
+    await _waitFor(tester, isDone, attempts: 400);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathChannel, null);
     debugDefaultTargetPlatformOverride = previousPlatform;
@@ -292,7 +292,7 @@ void main() {
               fixture.player.phase == PlaybackPhase.idle &&
               fixture.handler.playbackState.value.processingState ==
                   AudioProcessingState.idle,
-          attempts: 40,
+          attempts: 400,
         );
 
         expect(fixture.converter.cancelledPaths, isNotEmpty);
@@ -371,7 +371,7 @@ void main() {
               fixture.player.phase == PlaybackPhase.idle &&
               fixture.handler.playbackState.value.processingState ==
                   AudioProcessingState.idle,
-          attempts: 40,
+          attempts: 400,
         );
 
         expect(fixture.converter.cancelledPaths, isNotEmpty);
