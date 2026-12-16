@@ -257,23 +257,39 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
     _openReaderAtPlayback();
   }
 
-  /// Opens the reader on the chapter that is playing. Only when the player is
-  /// really playing this sheet's book, so a stale sheet never moves the reader.
+  /// Lowers the player and shows the reader of the book that is playing, on the chapter being
+  /// narrated (the reader then turns to the sentence). It always does something: with no
+  /// playing chapter the reader opens at the saved position, and the reason is logged.
   void _openReaderAtPlayback() {
-    final bookId = widget.bookId;
     final player = widget.player;
-    final index = player.currentIndexValue;
-    if (bookId == null || player.currentBookId != bookId || index == null) {
-      return;
+    // A stale sheet never moves the reader to a book that is not playing: the playing book wins.
+    final bookId = player.currentBookId ?? widget.bookId;
+    if (bookId != null) {
+      int? chapter;
+      final index = player.currentIndexValue;
+      final queueIndex = index == null
+          ? -1
+          : player.chapterIndexForPlayerIndex(index);
+      if (player.currentBookId == null) {
+        debugPrint(
+          'Go to reading: no playing book, opening $bookId at the saved position',
+        );
+      } else if (queueIndex < 0 || queueIndex >= player.chapters.length) {
+        debugPrint(
+          'Go to reading: no playing chapter, opening $bookId at the saved position',
+        );
+      } else {
+        chapter = player.chapters[queueIndex].index;
+      }
+      ref.read(readerPlaybackJumpProvider.notifier).state = (
+        bookId: bookId,
+        chapterIndex: chapter,
+      );
+      ref.read(currentlyReadingBookIdProvider.notifier).set(bookId);
+      ref.read(appDestinationProvider.notifier).state = AppDestination.reader;
+    } else {
+      debugPrint('Go to reading: no book to open, only lowering the player');
     }
-    final queueIndex = player.chapterIndexForPlayerIndex(index);
-    if (queueIndex < 0 || queueIndex >= player.chapters.length) return;
-    ref.read(readerPlaybackJumpProvider.notifier).state = (
-      bookId: bookId,
-      chapterIndex: player.chapters[queueIndex].index,
-    );
-    ref.read(currentlyReadingBookIdProvider.notifier).set(bookId);
-    ref.read(appDestinationProvider.notifier).state = AppDestination.reader;
     Navigator.of(context).maybePop();
   }
 

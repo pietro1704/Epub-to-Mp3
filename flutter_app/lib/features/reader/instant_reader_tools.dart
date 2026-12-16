@@ -144,16 +144,43 @@ extension _InstantReaderTools on _InstantReaderViewState {
 
   /// Moves to the playing chapter named by a pending player request for this
   /// book. The request carries the chapter's place in the book, the axis of
-  /// the audio queue, which is also the reader's own chapter axis.
-  void _applyPlaybackJump(({String bookId, int chapterIndex})? request) {
+  /// the audio queue, which is also the reader's own chapter axis. A request
+  /// without a chapter leaves the saved position as it is.
+  void _applyPlaybackJump(({String bookId, int? chapterIndex})? request) {
     if (request == null || request.bookId != widget.bookId) return;
     ref.read(readerPlaybackJumpProvider.notifier).state = null;
+    final chapter = request.chapterIndex;
+    if (chapter == null) return;
     // The sentence itself, not the chapter top: the highlight may be released (paused) or
     // off (follow disabled), so it cannot be what turns the page.
-    _jumpToChapter(
-      request.chapterIndex,
-      contentsOffset: _narratedOffset(request.chapterIndex),
-    );
+    _jumpToChapter(chapter, contentsOffset: _narratedOffset(chapter));
+  }
+
+  /// A request that was waiting before this reader existed (the book was still loading when
+  /// the player went down): the very first page is already the narrated one, never the saved
+  /// page followed by a jump. The request itself is cleared after the frame.
+  void _openOnPendingPlaybackJump() {
+    final request = ref.read(readerPlaybackJumpProvider);
+    if (request == null || request.bookId != widget.bookId) return;
+    final chapter = request.chapterIndex;
+    if (chapter != null &&
+        chapter >= 0 &&
+        chapter < widget.fulltext.chapters.length) {
+      final offset = _narratedOffset(chapter);
+      _currentChapterIndex = chapter;
+      _visibleTextOffset = 0;
+      if (offset != null) {
+        _requestedSourceOffset = offset;
+        _contentsJumpCount++;
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(readerPlaybackJumpProvider) == request) {
+        ref.read(readerPlaybackJumpProvider.notifier).state = null;
+      }
+      _savePosition();
+    });
   }
 
   /// Where the audio is inside [chapter]; null when it is not playing that chapter.
