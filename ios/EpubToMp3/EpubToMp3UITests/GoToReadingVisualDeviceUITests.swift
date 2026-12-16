@@ -1,11 +1,12 @@
 import XCTest
 
-/// PLAYER-GO-TO-READING-PAGE on a physical iPhone, with the real library: while narrating, turn the reader away from
+/// PLAYER-GO-TO-READING-PAGE on a physical iPhone, with the seed book: while narrating, turn the reader away from
 /// the spoken passage; the expanded player then shows the filled "Go to reading" button; tapping it opens the reader
 /// at the narration, where the button is gone again. Screenshots of both states are attached as visual evidence.
 @MainActor
 final class GoToReadingVisualDeviceUITests: XCTestCase {
-    private let bookTile = "library.bookTile.ff676d7fa5b703fb8d4c6708fad2d52b"
+    // The retained development seed (LOTR), also used by the lock-screen case: no other book's position moves.
+    private let bookTile = "library.bookTile.3e1c676b270dfa3fe555eba4d0cb9934"
 
     func testGoToReadingButtonShowsWhenDivergedAndLeadsBackToTheNarration() throws {
         #if targetEnvironment(simulator)
@@ -24,9 +25,20 @@ final class GoToReadingVisualDeviceUITests: XCTestCase {
         let tile = app.descendants(matching: .any)[bookTile].firstMatch
         let grid = app.collectionViews.firstMatch
         for _ in 0..<10 where !tile.waitForExistence(timeout: 2) && grid.exists { grid.swipeUp() }
-        XCTAssertTrue(tile.waitForExistence(timeout: 20), "The retained Jardim das Aflições EPUB must be in the device library.")
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "The development seed EPUB must be in the device library.")
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.buttons["reader.more"].firstMatch.waitForExistence(timeout: 90), "The reader must open.")
+
+        // The book may open on its contents page, which has no narration: listening there plays the next chapter,
+        // so the reader would already be away from the spoken passage. Start on a narrated chapter.
+        ReaderModesHarness(app: app).activateReaderTool(identifier: "reader.toc.toggle", title: "Contents")
+        let contents = app.tables["reader.toc"]
+        XCTAssertTrue(contents.waitForExistence(timeout: 10))
+        let chapter = contents.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Note on the Text")).firstMatch
+        for _ in 0..<40 where !chapter.isHittable { contents.swipeDown() }
+        XCTAssertTrue(chapter.isHittable, "The contents must list Note on the Text.")
+        chapter.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        XCTAssertTrue(contents.waitForNonExistence(timeout: 10))
 
         let toolbarListen = app.navigationBars.buttons["reader.listen"].firstMatch
         XCTAssertTrue(toolbarListen.waitForExistence(timeout: 10))
