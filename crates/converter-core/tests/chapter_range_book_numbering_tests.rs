@@ -259,3 +259,49 @@ fn json_entrypoint_parses_formats_and_lists_book_numbered_options() {
     assert!(rejected["error"].as_str().is_some_and(|e| !e.is_empty()));
     assert_eq!(rejected["options"].as_array().unwrap().len(), 3);
 }
+
+#[test]
+fn a_hyphen_inside_a_typed_chapter_title_is_part_of_the_title() {
+    let book = vec![
+        chapter("1", "Após a chegada", 0),
+        chapter("2", "Meio", 0),
+        chapter("3", "Pós-guerra", 0),
+    ];
+    assert_eq!(
+        parse_typed_chapter_range(&book, "Pós-guerra").unwrap(),
+        TypedChapterRange::Range {
+            start: 2,
+            end: 2,
+            text: "3".into(),
+        }
+    );
+}
+
+#[test]
+fn real_ranges_with_a_hyphen_still_split() {
+    let book = sample_book();
+    assert_eq!(
+        parse_typed_chapter_range(&book, "1-3").unwrap(),
+        TypedChapterRange::Range {
+            start: 0,
+            end: 4,
+            text: "1-3".into(),
+        }
+    );
+    assert_eq!(
+        parse_typed_chapter_range(&book, "2.1-2.2").unwrap(),
+        TypedChapterRange::Range {
+            start: 2,
+            end: 3,
+            text: "2.1-2.2".into(),
+        }
+    );
+    assert_eq!(
+        parse_typed_chapter_range(&book, "Intro - Biblioteca").unwrap(),
+        TypedChapterRange::Range {
+            start: 0,
+            end: 4,
+            text: "1-3".into(),
+        }
+    );
+}

@@ -131,6 +131,28 @@ pub fn parse_typed_chapter_range(
     if trimmed.is_empty() {
         return Ok(TypedChapterRange::All);
     }
+    // A hyphen can belong to a title ("Pós-guerra"): the whole text is tried as one chapter before
+    // it is split into a range. "1-3", "2.1-2.4" and "Título A - Título B" match no single chapter.
+    if !chapters.is_empty() && !trimmed.contains("..") {
+        let options = chapter_range_options(chapters);
+        let numeric = options.iter().any(|option| {
+            option
+                .number
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_digit())
+        });
+        if let Some(position) = resolve_bound(&options, trimmed, 0, Bound::Start, numeric) {
+            if trimmed.contains(['-', '\u{2013}', '\u{2014}']) {
+                let text = format_chapter_range(chapters, position, position)?;
+                return Ok(TypedChapterRange::Range {
+                    start: position,
+                    end: position,
+                    text,
+                });
+            }
+        }
+    }
     let (start_token, end_token) = split_typed_range(trimmed)?;
     reject_zero_based(start_token)?;
     if let Some(end_token) = end_token {
