@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.37.2] — 2026-12-16
+
+### Bug Fixes
+
+- Ask Google's Maven Central mirror before repo.maven.apache.org (#2722) ([7f2dba2](https://github.com/pietro1704/Epub-to-Mp3/commit/7f2dba245e897ad635ab6daf39c3dcdcc062b8e5))
+- Retry the Android inference drive once when the emulator drops offline (#2723) ([37f8420](https://github.com/pietro1704/Epub-to-Mp3/commit/37f8420b6ed33793c0b3dd141ac4b8c273791994))
+- Unfinished full-file seek publishes the real time, not the target (#2721) ([97c936e](https://github.com/pietro1704/Epub-to-Mp3/commit/97c936e4784bddbf296f97b143d35f277677dc57))
+
+### Chores
+
+- Bump version to 0.37.2 ([6d0efef](https://github.com/pietro1704/Epub-to-Mp3/commit/6d0efef2dc1af653f966d43e6f9a7e17e12fba1c))
+
+### Tests
+
+- Give the scanned-page upgrade test time on a loaded runner (#2720) ([0d865e0](https://github.com/pietro1704/Epub-to-Mp3/commit/0d865e00d86245cea9f13ae1246e4615b11a1d11))
+
 ## [0.37.1] — 2026-12-16
 
 ### Bug Fixes
@@ -8,7 +24,7 @@
 
 ### Chores
 
-- Bump version to 0.37.1 ([f84cfc1](https://github.com/pietro1704/Epub-to-Mp3/commit/f84cfc1ad1dfe4652301a80904c06621b3d8b5fb))
+- V0.37.1 (#2719) ([183403a](https://github.com/pietro1704/Epub-to-Mp3/commit/183403a0ce9151198545c217bb4ed85787409495))
 
 ## [0.37.0] — 2026-12-16
 
