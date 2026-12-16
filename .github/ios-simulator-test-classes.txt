@@ -318,3 +318,4 @@ VoiceModelSettingsNavigationTests
 WCAGContrastTests
 WidgetDataSyncTests
 WidgetSnapshotTests
+ReaderGoToReadingTargetTests
