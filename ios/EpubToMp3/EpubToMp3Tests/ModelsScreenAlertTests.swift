@@ -45,5 +45,66 @@ final class ModelsScreenAlertTests: XCTestCase {
         XCTAssertEqual(cancelCount(alert), 1)
         XCTAssertEqual(alert.actions.count, 2)
     }
+
+    func testTheOnlineVoiceRowPlaysItsSampleOnceOnlineVoicesAreAllowed() async throws {
+        var rendered: [(String, String)] = []
+        let audition = VoiceAuditionController(renderer: { selection, language in
+            rendered.append((selection.engine, language))
+            throw CocoaError(.fileReadUnknown)
+        })
+        try await withOnlineVoiceRow(consent: true, audition: audition) { _ in
+            for _ in 0..<60 where rendered.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
+            XCTAssertEqual(rendered.map(\.0), ["edge"])
+            XCTAssertEqual(rendered.map(\.1), ["pt"])
+            XCTAssertTrue(audition.requestedOnlineFallback, "the consent reaches the renderer")
+        }
+    }
+
+    func testTheOnlineVoiceSampleWithoutConsentExplainsWhyAndRendersNothing() async throws {
+        var renders = 0
+        let audition = VoiceAuditionController(renderer: { _, _ in
+            renders += 1
+            throw CocoaError(.fileReadUnknown)
+        })
+        try await withOnlineVoiceRow(consent: false, audition: audition) { controller in
+            for _ in 0..<60 where controller.presentedViewController == nil {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            let alert = try XCTUnwrap(controller.presentedViewController as? UIAlertController, "a notice is shown")
+            XCTAssertEqual(alert.message, L10n.string("models.consent.message"))
+            XCTAssertEqual(renders, 0)
+        }
+    }
+
+    /// Opens the Portuguese voice page and runs the sample action of its Edge row.
+    private func withOnlineVoiceRow(consent: Bool, audition: VoiceAuditionController,
+                                    _ body: (ModelsScreenController) async throws -> Void) async throws {
+        let name = "models-edge-sample-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults)
+        settings.allowOnlineAudioFallback = consent
+        let model = ModelsByLanguageModel(source: ModelsByLanguageModelTests.FakeSource(), settings: settings,
+            terms: SpeechModelTermsAcceptanceStore(defaults: defaults), systemVoiceLanguages: { [] })
+        await model.load()
+        let controller = ModelsScreenController(sharing: model, settings: settings, onlyLanguage: "pt")
+        controller.audition = VoiceAuditionPresentation(audition: audition)
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = UINavigationController(rootViewController: controller)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        let table: UITableView = controller.tableView
+        let cells = (1..<controller.numberOfSections(in: table)).flatMap { section in
+            (0..<controller.tableView(table, numberOfRowsInSection: section)).map {
+                controller.tableView(table, cellForRowAt: IndexPath(row: $0, section: section))
+            }
+        }
+        let cell = try XCTUnwrap(cells.first { $0.accessibilityIdentifier == "models.row.pt.edge:pt" })
+        XCTAssertEqual(cell.accessoryType, .detailButton, "the row menu is reachable")
+        XCTAssertTrue(controller.runRowAction(titled: model.libraryState(for: "pt").actionTitle(for: .preview),
+                                              rowID: "edge:pt", language: "pt"))
+        try await body(controller)
+    }
 }
 #endif
