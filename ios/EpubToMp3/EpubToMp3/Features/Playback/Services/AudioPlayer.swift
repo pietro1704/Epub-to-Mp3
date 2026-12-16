@@ -400,7 +400,6 @@ final class AudioPlayer: ObservableObject {
         sentenceOffsetRatio: Double? = nil, sentenceWordOffsetRatio: Double? = nil
     ) {
         let ratio = sentenceOffsetRatio ?? 0
-        if playPreparedChapter(readerChapterIndex, ratio: ratio) { return }
         if ratio.isFinite, (0...1).contains(ratio),
            restartReaderListening?(readerChapterIndex, ratio) == true { return }
         services.seeking.startFromReaderPage(readerChapterIndex, sentenceId: sentenceId,
@@ -408,10 +407,14 @@ final class AudioPlayer: ObservableObject {
     }
 
     /// Plays the finished chapter file that already covers the requested place, without synthesizing
-    /// the chapter again. `lastJobID` also accepts the reading book's restored job.
-    func playPreparedChapter(_ readerChapterIndex: Int, ratio: Double, lastJobID: String? = nil) -> Bool {
-        guard let snapshot, let bookID = location.readingBookID,
+    /// the chapter again. `lastJobID` also accepts the reading book's restored job. Only a finished job
+    /// qualifies, with every later chapter ready and narrated by a voice `preferences` still accepts:
+    /// otherwise a new listening session has to take over.
+    func playPreparedChapter(_ readerChapterIndex: Int, ratio: Double, lastJobID: String? = nil,
+                             preferences: TtsPreferences?) -> Bool {
+        guard let snapshot, let preferences, let bookID = location.readingBookID,
               isPlaybackForReaderBook(bookID) || snapshot.jobId == lastJobID,
+              snapshot.state == "finished", snapshot.isNarrated(accordingTo: preferences),
               let seconds = ReaderPlaybackSeek.preparedSeconds(
                   chapter: readerChapterIndex, ratio: ratio, snapshot: snapshot, bookID: bookID)
         else { return false }
