@@ -73,6 +73,65 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
         }
     }
 
+    /// CONVERTER-AXIS-NARRATED-CHAPTER: the converter's chapter 2 is the reader's chapter 4.
+    private func mapConverterChapters() throws {
+        let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
+            from: Data(#"{"coreToReader":{"2":4},"coreTextChars":{}}"#.utf8))
+        player.playbackClock.audioOutput.rustOutputs = outputs
+        player.playbackClock.audioOutput.converterChapterMap = { _ in map }
+    }
+
+    private func hear(chapter: Int) {
+        let output = player.playbackClock.audioOutput
+        output.didMountQueue(for: player.snapshot?.jobId)
+        let item = NSObject()
+        for seconds in [1.0, 1.1] {
+            output.sample(item: ObjectIdentifier(item), seconds: seconds, isOutputting: true,
+                position: .init(chapterIndex: chapter, seconds: seconds, duration: 10, sentenceID: nil,
+                                itemSeconds: seconds, itemDuration: 10))
+        }
+    }
+
+    func testConverterAxisAudioGoesToTheReadersChapter() async throws {
+        try await convert("manual", book: "playing", source: "/books/a.epub")
+        try mapConverterChapters()
+        try play(job: "manual")
+
+        var narrated: Int?
+        for _ in 0..<60 where narrated == nil {
+            switch target() {
+            case .narration(let location): narrated = location.chapterIndex
+            case .chapterStart(let index): narrated = index
+            default: try await Task.sleep(nanoseconds: 50_000_000)
+            }
+        }
+        XCTAssertEqual(narrated, 4, "Go to reading must open the narrated chapter, not the converter's number")
+    }
+
+    func testConfirmedConverterAxisOutputIsPublishedOnTheReadersAxis() async throws {
+        try await convert("manual", book: "playing", source: "/books/a.epub")
+        try mapConverterChapters()
+        try play(job: "manual")
+
+        var published: Int?
+        for _ in 0..<60 where published != 4 {
+            hear(chapter: 2)
+            published = player.playbackClock.audioOutput.position?.chapterIndex
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(published, 4, "Highlight and follow read this position")
+    }
+
+    func testConverterAxisOutputWithoutAMapNamesNoChapter() async throws {
+        try await convert("manual", book: "playing", source: "/books/a.epub")
+        player.playbackClock.audioOutput.rustOutputs = outputs
+        try play(job: "manual")
+        hear(chapter: 2)
+
+        XCTAssertNil(player.playbackClock.audioOutput.position, "The reader must not follow a guessed chapter")
+        XCTAssertNil(ReaderPlaybackLocation.chapterIndex(player: player))
+    }
+
     func testARecordOfAnotherBookDoesNotMoveTheReader() async throws {
         try await convert("foreign", book: "another", source: "/books/b.pdf")
         try play(job: "foreign")

@@ -8,7 +8,8 @@ import XCTest
 /// backward, a manual scroll or page change stops it, and an explicit narration action (seek) resumes it.
 @MainActor
 final class MacReaderNarrationFollowingTests: XCTestCase {
-    private let defaultsKeys = [ReaderSessionState.currentlyReadingBookIDKey, AudioPlayer.readerCurrentChapterIndexDefaultsKey]
+    private let defaultsKeys = [ReaderSessionState.currentlyReadingBookIDKey, AudioPlayer.readerCurrentChapterIndexDefaultsKey,
+                                AudioPlayer.currentBookIDDefaultsKey]
     private var savedDefaults: [Any?] = []
 
     override func setUp() {
@@ -327,6 +328,70 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         let resumed = await eventually { rig.offset < 1 && button.isHidden }
         XCTAssertTrue(resumed, "The button resumes following and goes away")
         XCTAssertFalse(rig.following.isSuspended)
+    }
+
+    /// A finished manual conversion of the rig's book, narrating the converter's chapter 0.
+    private func narrateConversion(_ rig: TextRig, map: ReaderConversionChapterMap?) async throws {
+        let player = rig.harness.player, id = rig.harness.id
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("axis-\(UUID().uuidString)", isDirectory: true).resolvingSymlinksInPath()
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let outputs = RustConversionOutputStore(root: root)
+        let job = "manual-\(UUID().uuidString)"
+        let lease = try await outputs.begin(bookID: id, jobID: job, cancel: {})
+        let records = root.appendingPathComponent(".jobs", isDirectory: true)
+        try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["job_id": job, "metadata": ["input": "/books/a.epub"]])
+            .write(to: records.appendingPathComponent("\(job).json"))
+        await outputs.finish(lease)
+        player.playbackClock.audioOutput.rustOutputs = outputs
+        player.playbackClock.audioOutput.converterChapterMap = { _ in map }
+
+        UserDefaults.standard.set(id, forKey: ReaderSessionState.currentlyReadingBookIDKey)
+        UserDefaults.standard.set(id, forKey: AudioPlayer.currentBookIDDefaultsKey)
+        UserDefaults.standard.set(0, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        player.services.navigation.rememberReaderPlaybackAnchor()
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"\(job)","state":"finished","chapterIndexBase":0,"chapterProgress":[
+                {"index":0,"status":"completed","downloadUrl":"file:///tmp/follow.mp3","textOffset":0}]}
+            """.utf8)))
+        player.services.observation.publishCurrentChapter()
+        player.playbackPlayingChanged(true)
+    }
+
+    private func resumeButton(in view: NSView) -> NSButton? {
+        if let button = view as? NSButton, button.accessibilityIdentifier() == "reader.resumeFollowing" { return button }
+        return view.subviews.lazy.compactMap { self.resumeButton(in: $0) }.first
+    }
+
+    /// CONVERTER-AXIS-NARRATED-CHAPTER: resuming goes to the reader's chapter, not the converter's number.
+    func testResumeFollowingGoesToTheTranslatedChapterOfAManualConversion() async throws {
+        let rig = try makeTextRig()
+        let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
+            from: Data(#"{"coreToReader":{"0":2},"coreTextChars":{}}"#.utf8))
+        try await narrateConversion(rig, map: map)
+        let button = try XCTUnwrap(resumeButton(in: rig.harness.controller.view))
+
+        rig.manualScroll(to: 1_000)
+        let offered = await eventually { !button.isHidden }
+        XCTAssertTrue(offered)
+
+        button.performClick(nil)
+        let resumed = await eventually { rig.harness.document.selectedChapter == 2 && button.isHidden }
+        XCTAssertTrue(resumed, "The button must reach the narrated chapter and resume following")
+        XCTAssertFalse(rig.following.isSuspended)
+    }
+
+    func testResumeFollowingIsNotOfferedWithoutAChapterMap() async throws {
+        let rig = try makeTextRig()
+        try await narrateConversion(rig, map: nil)
+        let button = try XCTUnwrap(resumeButton(in: rig.harness.controller.view))
+
+        rig.manualScroll(to: 1_000)
+        let suspended = await eventually { rig.following.isSuspended }
+        XCTAssertTrue(suspended)
+        XCTAssertTrue(button.isHidden, "A button that cannot move the reader must not be offered")
+        XCTAssertEqual(rig.harness.document.selectedChapter, 0)
     }
 
     /// REMOTE-JUMP-LOSES-FOLLOW: a chapter change from the media keys, headset or Now Playing after the user

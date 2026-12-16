@@ -25,6 +25,11 @@ final class PlaybackAudioOutput: ObservableObject {
     private var readerJob: (jobID: String, bookID: String)?
     private var mountedJobID: String?
 
+    /// Ownership records of manual conversions, whose audio may count chapters as the converter does.
+    var rustOutputs = RustConversionOutputStore.shared
+    /// The map from the converter's chapters to the reader's for a book, nil when none can be trusted.
+    var converterChapterMap: (_ bookID: String) async -> ReaderConversionChapterMap? = { _ in nil }
+
     func bindReaderJob(_ jobID: String, to bookID: String) {
         readerJob = (jobID, bookID)
     }
