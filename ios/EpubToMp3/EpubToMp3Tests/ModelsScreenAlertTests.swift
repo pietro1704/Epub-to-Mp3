@@ -121,9 +121,7 @@ final class ModelsScreenAlertTests: XCTestCase {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         let controller = ModelsScreenController(sharing: model, settings: settings, onlyLanguage: "pt")
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UINavigationController(rootViewController: controller)
-        window.makeKeyAndVisible()
+        let window = try await show(controller)
         defer { window.isHidden = true }
 
         let table: UITableView = controller.tableView
@@ -139,6 +137,19 @@ final class ModelsScreenAlertTests: XCTestCase {
         try body(controller, model)
     }
 
+    /// Returns once the screen is in the window: the app drops a sample or an alert asked for before that.
+    private func show(_ controller: UIViewController) async throws -> UIWindow {
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = UINavigationController(rootViewController: controller)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        for _ in 0..<60 where controller.viewIfLoaded?.window == nil {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertNotNil(controller.viewIfLoaded?.window, "the screen is shown")
+        return window
+    }
+
     /// Opens the Portuguese voice page and runs the sample action of its Edge row.
     private func withOnlineVoiceRow(consent: Bool, audition: VoiceAuditionController,
                                     _ body: (ModelsScreenController) async throws -> Void) async throws {
@@ -152,9 +163,7 @@ final class ModelsScreenAlertTests: XCTestCase {
         await model.load()
         let controller = ModelsScreenController(sharing: model, settings: settings, onlyLanguage: "pt")
         controller.audition = VoiceAuditionPresentation(audition: audition)
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UINavigationController(rootViewController: controller)
-        window.makeKeyAndVisible()
+        let window = try await show(controller)
         defer { window.isHidden = true }
 
         let table: UITableView = controller.tableView
