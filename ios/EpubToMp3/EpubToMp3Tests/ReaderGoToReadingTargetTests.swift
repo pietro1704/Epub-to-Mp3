@@ -76,7 +76,7 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
     /// CONVERTER-AXIS-NARRATED-CHAPTER: the converter's chapter 2 is the reader's chapter 4.
     private func mapConverterChapters() throws {
         let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
-            from: Data(#"{"coreToReader":{"2":4},"coreTextChars":{}}"#.utf8))
+            from: Data(#"{"coreToReader":{"0":0,"1":2,"2":4},"coreTextChars":{}}"#.utf8))
         player.playbackClock.audioOutput.rustOutputs = outputs
         player.playbackClock.audioOutput.converterChapterMap = { _ in map }
     }
@@ -136,7 +136,7 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
     func testAMapArrivingWhilePausedRefreshesTheReaderSoItCanOfferToResume() async throws {
         try await convert("manual", book: "playing", source: "/books/a.epub")
         let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
-            from: Data(#"{"coreToReader":{"2":4},"coreTextChars":{}}"#.utf8))
+            from: Data(#"{"coreToReader":{"0":0,"1":2,"2":4},"coreTextChars":{}}"#.utf8))
         let (maps, deliver) = AsyncStream<ReaderConversionChapterMap>.makeStream()
         player.playbackClock.audioOutput.rustOutputs = outputs
         player.playbackClock.audioOutput.converterChapterMap = { _ in

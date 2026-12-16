@@ -151,7 +151,7 @@ final class ReaderVoiceChangeTests: XCTestCase {
         let player = AudioPlayer()
         defer { player.stop() }
         let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
-            from: Data(#"{"coreToReader":{"2":4},"coreTextChars":{}}"#.utf8))
+            from: Data(#"{"coreToReader":{"0":0,"1":2,"2":4},"coreTextChars":{}}"#.utf8))
         let job = try await playConversion(player, book: converted, map: map)
         for _ in 0..<60 where player.playbackClock.audioOutput.position?.chapterIndex != 4 {
             hear(player, job: job)
