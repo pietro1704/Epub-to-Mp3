@@ -471,4 +471,42 @@ void main() {
     final untouched = await coordinator.adoptConverted(otherVoice, [earlier]);
     expect(untouched.chapters[0].status, 'pending', reason: 'a different voice reconverts');
   });
+
+  test('a download adopts the complete chapter, not a newer one made from the middle', () async {
+    final dir = Directory.systemTemp.createTempSync('adopt-partial');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final whole = File('${dir.path}/whole.mp3')..writeAsStringSync('x');
+    final partial = File('${dir.path}/partial.mp3')..writeAsStringSync('x');
+    const specs = [LocalConversionChapterSpec(0, 'One')];
+    var older = await coordinator.createJob(
+      bookId: 'b', jobId: 'convert-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+    older = await coordinator.completeChapter(older, 0, whole.path);
+    var newer = await coordinator.createJob(
+      bookId: 'b', jobId: 'play-from-here-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+    newer = await coordinator.completeChapter(newer, 0, partial.path, textOffset: 480);
+    final fresh = await coordinator.createJob(
+      bookId: 'b', jobId: 'download-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+
+    // History lists the newest job first.
+    final adopted = await coordinator.adoptConverted(fresh, [newer, older]);
+
+    expect(adopted.chapters.single.outputPath, whole.path);
+    expect(adopted.chapters.single.textOffset, 0);
+  });
+
+  test('a chapter only converted from the middle is not adopted by a download', () async {
+    final dir = Directory.systemTemp.createTempSync('adopt-only-partial');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final partial = File('${dir.path}/partial.mp3')..writeAsStringSync('x');
+    const specs = [LocalConversionChapterSpec(0, 'One')];
+    var newer = await coordinator.createJob(
+      bookId: 'b', jobId: 'play-from-here-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+    newer = await coordinator.completeChapter(newer, 0, partial.path, textOffset: 480);
+    final fresh = await coordinator.createJob(
+      bookId: 'b', jobId: 'download-b', chapters: specs, conversionOptionsJson: '{"v":1}');
+
+    final adopted = await coordinator.adoptConverted(fresh, [newer]);
+
+    expect(adopted.chapters.single.status, 'pending');
+  });
 }
