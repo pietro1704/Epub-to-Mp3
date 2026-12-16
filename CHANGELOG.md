@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.37.0] — 2026-12-15
+
+### Bug Fixes
+
+- Collapsed player bar no longer breaks any constraint (+ regression test) (#2715) ([953c9b0](https://github.com/pietro1704/Epub-to-Mp3/commit/953c9b04adb8d3a2872c93ca4fe74e15071c968f))
+- Collapsed player bar no longer breaks the 44pt cover constraints; 'no playable chapters' is Info until terminal (#2713) ([efdfeeb](https://github.com/pietro1704/Epub-to-Mp3/commit/efdfeebed4d92272b0b85deb0fafd04f6e03af77))
+
+### Chores
+
+- Bump version to 0.37.0 ([37fa0c1](https://github.com/pietro1704/Epub-to-Mp3/commit/37fa0c19c2aa50058927e3d4aa2a67a2176c1078))
+
+### Features
+
+- Log the active narration voice (engine, voice, fallback) on iOS/Mac and Flutter (#2714) ([ee1e299](https://github.com/pietro1704/Epub-to-Mp3/commit/ee1e299a266e59530b78a927257670d355247846))
+
+### Tests
+
+- Device proofs for keep-screen-on and Now Playing TOC leaf (#2712) ([0d3759b](https://github.com/pietro1704/Epub-to-Mp3/commit/0d3759bed630e9385c42fa284da44999adf92ae9))
+
 ## [0.36.0] — 2026-12-15
 
 ### Bug Fixes
@@ -34,12 +53,15 @@
 
 ### CI
 
+- Seed the Intel Simulator FFI cache on master (#2706) ([ec77b9f](https://github.com/pietro1704/Epub-to-Mp3/commit/ec77b9fe67693b149abefff1d716ca504d72fee8))
+- Install xcodegen from the pinned release binary instead of brew (8-11 min on Intel) (#2704) ([64214cf](https://github.com/pietro1704/Epub-to-Mp3/commit/64214cfbf78c7577e749245f77897f151806e50b))
 - Give the PR iOS Simulator job 75 minutes on Intel runners (#2703) ([b99f1ef](https://github.com/pietro1704/Epub-to-Mp3/commit/b99f1efd458a31f77ab5b3dfd7ab06940955a323))
 - PR Mac jobs on Intel, Gradle 429 retry, Intel fallback for arm64 (#2642) ([a97028a](https://github.com/pietro1704/Epub-to-Mp3/commit/a97028ae199e54dc83c8f62d612d57c80b22e376))
 
 ### Chores
 
-- Bump version to 0.36.0 ([27a3f3e](https://github.com/pietro1704/Epub-to-Mp3/commit/27a3f3eda13e115d2d66d34ad8f629098f0327bc))
+- Land the 2026-12-15 PR batch in one CI run (#2708) ([2c312ce](https://github.com/pietro1704/Epub-to-Mp3/commit/2c312ce47fa692b33884cbc8f25fe75788ea0df2))
+- V0.36.0 (#2707) ([56087fb](https://github.com/pietro1704/Epub-to-Mp3/commit/56087fb6bdb029dd9c004df82d7a0501733d25ce))
 
 ### Documentation
 
@@ -63,6 +85,8 @@
 
 ### Refactoring
 
+- EPUB reader resources come from the Rust reader book (SHARED-B7) (#2711) ([d313541](https://github.com/pietro1704/Epub-to-Mp3/commit/d31354150e2a68a1c06a58267c530800bfd968d1))
+- The TTS catalog offers what converter-core marked compatible (SHARED-B12b) (#2710) ([ce828a7](https://github.com/pietro1704/Epub-to-Mp3/commit/ce828a7d781e20be5a6acbc92fb9af2accde69ea))
 - One cold-open route for both readers (SHARED-A5) (#2693) ([d3b09ba](https://github.com/pietro1704/Epub-to-Mp3/commit/d3b09ba4160d2ac4499a62a23ced1677de68b340))
 - Conversion cancel uses the common capability (SHARED-F8b) (#2691) ([093be09](https://github.com/pietro1704/Epub-to-Mp3/commit/093be09814dec719af8fd0db0d0abbf1dbeaccb5))
 - One place applies a picked file on Android and desktop (SHARED-F8a) (#2690) ([8afe156](https://github.com/pietro1704/Epub-to-Mp3/commit/8afe156b3c25436b2a6b6f4a40203a7882198751))
