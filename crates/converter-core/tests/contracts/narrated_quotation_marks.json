@@ -15,7 +15,12 @@
       {"text": "He said (\"yes\").", "language": "en-US", "punctuationNarration": {"quotes": false}},
       {"text": "Dijo («sí»).", "language": "es", "punctuationNarration": {"parentheses": false}},
       {"text": "He said (\"yes\").", "language": "en-US", "punctuationNarration": {"quotes": false, "parentheses": false}},
-      {"text": "(outer (inner))", "language": "und"}
+      {"text": "(outer (inner))", "language": "und"},
+      {"text": "»Hallo«, sagte er. »Tschüss«", "language": "de-DE"},
+      {"text": "Ele disse «francês» ao vivo.", "language": "pt-BR"},
+      {"text": "Han sa »sueco» nu.", "language": "und"},
+      {"text": "“‘Tis true,” she said.", "language": "en"},
+      {"text": "“‘Tis true,” she said of the boys’ toys.", "language": "en"}
     ]
   },
   "expected": {
@@ -33,7 +38,12 @@
       "He said open paren \"yes\" close paren.",
       "Dijo (abre comillas sí cierra comillas).",
       "He said (\"yes\").",
-      "open paren outer open paren inner close paren close paren"
+      "open paren outer open paren inner close paren close paren",
+      "Anführungszeichen auf Hallo Anführungszeichen zu, sagte er. Anführungszeichen auf Tschüss Anführungszeichen zu",
+      "Ele disse abre aspas francês fecha aspas ao vivo.",
+      "Han sa quote sueco end quote nu.",
+      "quote ‘Tis true, end quote she said.",
+      "quote ‘Tis true, end quote she said of the boys’ toys."
     ]
   }
 }
