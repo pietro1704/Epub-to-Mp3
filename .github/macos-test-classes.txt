@@ -98,6 +98,7 @@ NarrationSettingsFollowerTests
 PdfEmbeddedConversionTests
 PdfMetadataReaderTests
 PlatformSpeechSynthesizerTests
+PlaybackChosenPlaceTests
 PlaybackFailedItemRecoveryTests
 PlaybackRelaunchRestorationTests
 PlaybackResumeAfterRelaunchTests

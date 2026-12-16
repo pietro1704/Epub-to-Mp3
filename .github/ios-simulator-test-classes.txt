@@ -178,6 +178,7 @@ PlaybackAnchorWithoutReaderTests
 PlaybackArtifactLocationTests
 PlaybackBindingStoreTests
 PlaybackChapterExecutionTests
+PlaybackChosenPlaceTests
 PlaybackClockTests
 PlaybackCompositionTests
 PlaybackFailedItemRecoveryTests

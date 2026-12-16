@@ -145,4 +145,83 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(autoplays, [false, true], "Repeat takes shouldResume from the failed jump")
     }
 }
+
+/// MAC-SEEK-WHILE-PLAYING-LATE: a chosen place must not be lost to the rewind after a pause.
+@MainActor
+final class PlaybackChosenPlaceTests: XCTestCase {
+    private var player: AudioPlayer!
+    private var store: ResumeStore!
+    private var defaults: UserDefaults!
+    private var suite = ""
+    private var audio: URL!
+
+    /// A paused full-file book of 60 s whose chapter is at 36 s and was last heard a minute ago.
+    private func pausedBook() async throws {
+        suite = "chosen-place-\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        store = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
+        audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480_000))
+        buffer.frameLength = buffer.frameCapacity
+        try XCTUnwrap(buffer.floatChannelData?[0]).initialize(repeating: 0, count: Int(buffer.frameLength))
+        do {
+            let file = try AVAudioFile(forWriting: audio, settings: format.settings)
+            try file.write(from: buffer)
+        }
+        let chapter = JobSnapshot.Chapter(index: 0, name: "Chosen place", status: "completed",
+            downloadUrl: audio.absoluteString, chars: 1300, charsProcessed: 1300,
+            progressRatio: 1, durationSeconds: 60, startedAt: nil, completedAt: nil)
+        let snapshot = JobSnapshot(jobId: suite, state: "finished", bookTitle: "Chosen place",
+            bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "fixture", voice: nil, language: nil,
+            progressPercent: 100, chaptersTotal: 1, chaptersCompleted: 1, chapterProgress: [chapter],
+            outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil)
+        player = AudioPlayer(resumeStore: store, location: .standard)
+        player.play(snapshot: snapshot, restoreAutoplay: false)
+        let item = try XCTUnwrap(player.services.queue.player?.currentItem)
+        let deadline = Date().addingTimeInterval(30)
+        while item.status != .readyToPlay, Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(item.status, .readyToPlay)
+    }
+
+    private func markHeardAt36() {
+        player.playbackClock.update(positionSeconds: 36, durationSeconds: 60)
+        store.save(jobId: suite, chapterIndex: 0, position: 36, heard: true,
+                   now: Date(timeIntervalSinceNow: -60))
+    }
+
+    override func tearDown() async throws {
+        player?.stop()
+        defaults?.removePersistentDomain(forName: suite)
+        if let audio { try? FileManager.default.removeItem(at: audio) }
+    }
+
+    func testChosenPlaceIsSoughtExactlyWhenTheSeekResumesPlayback() async throws {
+        try await pausedBook()
+        markHeardAt36()
+        var targets: [TimeInterval] = []
+        player.services.seeking.seekPerformer = { target, _, completed in
+            targets.append(target)
+            if targets.count == 1 { completed(true, true) }
+        }
+        player.services.seeking.seek(to: 0.6 * 60)
+        XCTAssertEqual(targets, [36])
+        XCTAssertNil(player.services.seeking.pending.chapter, "The seek's own resume must not step back.")
+        XCTAssertEqual(player.positionSeconds, 36, accuracy: 0.001)
+    }
+
+    func testRewindAfterPauseStartsFromTheSamePositionItWasComputedFrom() async throws {
+        try await pausedBook()
+        // The item still sits at 0 s while the published position is already 36 s.
+        markHeardAt36()
+        var targets: [TimeInterval] = []
+        player.services.seeking.seekPerformer = { target, _, completed in
+            targets.append(target)
+            completed(true, false)
+        }
+        player.resume()
+        XCTAssertEqual(targets, [34])
+        XCTAssertEqual(player.positionSeconds, 34, accuracy: 0.001)
+    }
+}
 #endif
