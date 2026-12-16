@@ -40,6 +40,25 @@ class GradleCiMirrorTest < Minitest::Test
     assert_match(/allprojects\s*\{\s*buildscript\.repositories\.mirrorFirst\(\)\s*if \(projectsDeclareRepositories\) repositories\.mirrorFirst\(\)/m, INIT)
   end
 
+  # io.flutter lives only in the Flutter repository. A 404 from the mirror sends Gradle on to
+  # Maven Central, and a 429 there ends the resolution before the Flutter repository is asked.
+  def test_io_flutter_is_never_asked_of_the_mirror_or_maven_central
+    code = INIT.lines.reject { |l| l.start_with?('//') }.join
+    assert_includes code, 'excludeGroup("io.flutter")'
+    helper = code[/fun RepositoryHandler\.mirrorFirst\(\) \{.*?\n\}/m]
+    refute_nil helper
+    # Registered where the mirror is added, so every handler the script reaches (plugins,
+    # settings, buildscripts, projects) covers repositories declared later too.
+    assert_includes helper, 'keepIoFlutterOffMavenCentral()'
+    guard = code[/fun RepositoryHandler\.keepIoFlutterOffMavenCentral\(\) \{.*?\n\}/m]
+    refute_nil guard
+    assert_includes guard, 'configureEach'
+    assert_includes guard, 'mirrorName'
+    assert_includes guard, 'repo.maven.apache.org'
+    assert_includes guard, 'repo1.maven.org'
+    assert_operator helper.index('keepIoFlutterOffMavenCentral()'), :<, helper.index('addFirst(mirror)')
+  end
+
   def test_action_installs_the_script_where_every_gradle_run_reads_it
     action = YAML.load_file(File.join(ACTION_DIR, 'action.yml'))
     assert_equal 'composite', action.dig('runs', 'using')
