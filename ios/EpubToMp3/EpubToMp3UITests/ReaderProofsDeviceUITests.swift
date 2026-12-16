@@ -71,5 +71,31 @@ final class ReaderProofsDeviceUITests: XCTestCase {
         XCTAssertLessThan(state["nowPlayingElapsed"] as? Double ?? 99, 35)
         app.terminate()
     }
+
+    /// Paged reading: a finger swipe lifts the page and curls it under the finger (the custom interactive curl),
+    /// and a tap turn runs the system `UIPageViewController` `.pageCurl`; both advance the page.
+    func testFingerSwipeCurlsThePageAndATapUsesTheSystemPageCurl() throws {
+        let (app, harness) = try launchReader(keepScreenOn: "off")
+        try harness.openBook()
+        let indicator = app.staticTexts["reader.pageIndicator"].firstMatch
+        XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+        func page() -> String { indicator.value as? String ?? indicator.label }
+        let first = page()
+
+        app.swipeLeft()
+        XCTAssertTrue(waitUntil { (probe(app)["curlDrags"] as? Int ?? 0) > 0 },
+                      "The swipe must pick the page up and curl it under the finger: \(probe(app))")
+        XCTAssertTrue(waitUntil { page() != first }, "The swipe must advance the page: \(first) -> \(page()), \(probe(app))")
+
+        let second = page()
+        let right = app.buttons["reader.pageTurn.right"].firstMatch
+        XCTAssertTrue(right.waitForExistence(timeout: 5))
+        right.tap()
+        XCTAssertTrue(waitUntil { (probe(app)["curlTurns"] as? Int ?? 0) > 0 },
+                      "A tap turn must run the system page curl: \(probe(app))")
+        XCTAssertEqual(probe(app)["curlStyle"] as? Int, 0, "UIPageViewController.TransitionStyle.pageCurl is 0.")
+        XCTAssertTrue(waitUntil { page() != second }, "The tap must advance the page.")
+        app.terminate()
+    }
 }
 #endif
