@@ -46,6 +46,7 @@ import '../playback/chapter_duration_estimate.dart';
 import '../playback/chapter_preparation.dart';
 
 import '../conversion/local_conversion_job.dart';
+import '../conversion/reused_chapter_audio.dart';
 import '../conversion/embedded_converter.dart';
 import '../conversion/conversion_failure_message.dart';
 import '../conversion/rust_playback_conversion.dart';

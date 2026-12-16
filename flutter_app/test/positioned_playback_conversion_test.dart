@@ -7,6 +7,7 @@ import 'package:flutter_app/features/conversion/embedded_converter.dart';
 import 'package:flutter_app/features/playback/growing_chapter_audio_source.dart';
 import 'package:flutter_app/features/conversion/local_conversion_job.dart';
 import 'package:flutter_app/features/conversion/rust_playback_conversion.dart';
+import 'package:flutter_app/features/conversion/reused_chapter_audio.dart';
 
 class PositionedProbe extends UnavailableEmbeddedConverter implements PositionedChapterConverter {
   int? requestedOffset;
@@ -69,5 +70,95 @@ void main() {
       expect(converted, [1]);
       expect(converter.requestedOffset, 0);
     } finally { await changes.close(); await root.delete(recursive: true); }
+  });
+
+  for (final reusable in [false, true]) {
+    test(
+      'a finished chapter file ${reusable ? "that covers" : "that does not cover"} the chosen place '
+      '${reusable ? "is not synthesized again" : "is synthesized again"}',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final root = await Directory.systemTemp.createTemp('positioned-reuse-');
+        final changes = StreamController<int>.broadcast();
+        final converter = PositionedProbe();
+        final coordinator = ConversionJobCoordinator(
+          LocalConversionJobStore(prefs),
+        );
+        final audio = File('${root.path}/done.mp3')
+          ..writeAsBytesSync([1, 2, 3]);
+        var job = await coordinator.createJob(
+          bookId: 'book',
+          jobId: 'listen',
+          chapters: [
+            const LocalConversionChapterSpec(0, 'Chapter 0'),
+          ],
+        );
+        job = await coordinator.completeChapter(job, 0, audio.path);
+        final service = RustPlaybackConversionService(
+          converter: converter,
+          coordinator: coordinator,
+        );
+        try {
+          await service.convert(
+            bookId: 'book',
+            jobId: 'listen',
+            inputPath: '/book.epub',
+            outputDirectory: root.path,
+            chapters: [
+              FulltextChapter(
+                index: 0,
+                text: 'Um dois. Três quatro. Cinco seis.',
+              ),
+            ],
+            initialChapterIndex: 0,
+            initialTextOffset: 10,
+            reusableChapters: reusable ? {0} : const {},
+            playbackChapterChanges: changes.stream,
+            isActive: () => true,
+          );
+          expect(converter.requestedOffset, reusable ? isNull : 10);
+        } finally {
+          await changes.close();
+          await root.delete(recursive: true);
+        }
+      },
+    );
+  }
+
+  test('the seek of a reused file is the core\'s, and an unreadable file keeps today\'s behavior', () async {
+    final root = await Directory.systemTemp.createTemp('reused-seek-');
+    try {
+      final broken = File('${root.path}/broken.mp3')
+        ..writeAsBytesSync([1, 2, 3]);
+      Map<String, dynamic>? core(Map<String, dynamic> request) => {
+        'seekMs': 1500,
+      };
+      Duration? seek(int stored, int requested, String path) =>
+          reusedChapterSeek(
+            sentenceTiming: core,
+            chapterIndex: 0,
+            text: 'a. b.',
+            storedOffset: stored,
+            requestedOffset: requested,
+            audioPath: path,
+          );
+      expect(seek(0, 0, broken.path), Duration.zero);
+      expect(seek(0, 3, broken.path), isNull);
+      expect(seek(0, 3, '${root.path}/missing.mp3'), isNull);
+      expect(
+        reusedChapterSeek(
+          sentenceTiming: null,
+          chapterIndex: 0,
+          text: 'a.',
+          storedOffset: 0,
+          requestedOffset: 1,
+          audioPath: broken.path,
+        ),
+        isNull,
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
   });
 }

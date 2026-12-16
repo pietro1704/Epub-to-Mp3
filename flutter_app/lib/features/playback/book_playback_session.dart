@@ -16,6 +16,8 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   ReaderListeningPosition? _readerListeningPosition;
   // Start of the conversion now running; the reader clears its own position while listening.
   ReaderListeningPosition? _activeListeningStart;
+  /// Where a finished chapter file is played from when it already covers the chosen place.
+  Duration? _reusedChapterSeek;
   int? _readerStartGeneration;
   final PlaybackFirstResourcePolicy _resourcePolicy =
       PlaybackFirstResourcePolicy();
@@ -287,7 +289,10 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
                 return;
               }
               if (!_resumeGuard.hasRestored) {
-                await player.seek(Duration.zero, index: queueIndex);
+                await player.seek(
+                  _reusedChapterSeek ?? Duration.zero,
+                  index: queueIndex,
+                );
               }
               if (!_isCurrentConversion(generation) ||
                   !_playbackStartup.accepts(generation)) {
