@@ -108,7 +108,8 @@ struct ReaderPlaybackLocation {
         if let spoken {
             reported = spoken.chapterIndex
         } else if let streaming = state.streamingChapterIndex {
-            reported = translated(streaming - reportedBase)
+            // Segment playback already counts chapters as the reader does.
+            reported = state.usesSegmentQueue ? streaming - reportedBase : translated(streaming - reportedBase)
         } else if let audio {
             // Confirmed output is already on the reader's axis.
             reported = audio.chapterIndex - reportedBase

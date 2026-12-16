@@ -52,6 +52,12 @@ final class ReaderNarrationFollower {
             .throttle(for: .milliseconds(400), scheduler: DispatchQueue.main, latest: true)
             .sink { _ in refresh() }
             .store(in: &subscriptions)
+        // Paused, nothing else ticks when the map of a converter-numbered job arrives.
+        player.playbackClock.audioOutput.$chapterMapRevision
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { _ in refresh() }
+            .store(in: &subscriptions)
         player.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { refresh() }

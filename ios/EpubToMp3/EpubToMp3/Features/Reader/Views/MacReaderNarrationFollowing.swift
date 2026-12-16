@@ -123,10 +123,6 @@ final class MacReaderNarrationFollowing {
         composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
         pdfHighlight.observe()
-        player.playbackClock.audioOutput.$chapterMapRevision.dropFirst()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refresh() }
-            .store(in: &observations)
         let clip = scrollView.contentView
         clip.postsBoundsChangedNotifications = true
         NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)

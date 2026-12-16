@@ -79,7 +79,11 @@ struct ReaderVoiceChange {
                     sourceScalarOffset: pdfOffset(at: navigation.chapterIndex))
             }
         }
-        guard let chapter = player.activeStreamingChapterIndex ?? player.currentPlaybackChapter?.index else { return nil }
+        guard let reported = player.activeStreamingChapterIndex ?? player.currentPlaybackChapter?.index else { return nil }
+        // Segment playback already counts chapters as the reader does. Without a map nothing restarts: the new
+        // voice must not begin in a guessed chapter.
+        guard let chapter = player.usesSegmentQueue ? reported
+            : player.playbackClock.audioOutput.readerChapter(reported, jobID: snapshot.jobId) else { return nil }
         if book.fileType != .pdf,
            let source = LocalFulltextCache.inMemoryPayload(bookId: book.id)?
             .chapters.first(where: { $0.zeroBasedEpubIndex == chapter }),
