@@ -7,8 +7,9 @@
 // Coverage, in every build including the Flutter plugin loader's included build:
 // - beforeSettings runs before the settings script, so the mirror is already in place
 //   for its pluginManagement and plugins {} resolution and for the settings classpath.
-//   An empty pluginManagement list means "implicit Plugin Portal", so the portal is
-//   added explicitly after the mirror to keep it.
+//   The list is still empty here, and an empty list means "implicit Plugin
+//   Portal", so the order is set explicitly: mirror, google(), gradlePluginPortal().
+//   Google comes before the portal, which redirects Android plugin requests to Maven Central.
 // - dependencyResolutionManagement (FAIL_ON_PROJECT_REPOS in flutter_tools/gradle)
 //   gets the mirror in settings; project repositories are only touched when the build
 //   lets projects declare their own (PREFER_PROJECT).
@@ -31,7 +32,10 @@ var projectsDeclareRepositories = true
 gradle.beforeSettings {
     buildscript.repositories.mirrorFirst()
     pluginManagement.repositories.apply {
-        if (isEmpty()) gradlePluginPortal()
+        if (isEmpty()) {
+            google()
+            gradlePluginPortal()
+        }
         mirrorFirst()
     }
 }

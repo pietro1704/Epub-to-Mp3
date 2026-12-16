@@ -25,10 +25,9 @@ Dir.mktmpdir('mirror-proof-home') do |home|
   puts out.lines.grep(%r{kotlin-gradle-plugins-bom|repo\.maven\.apache\.org|BUILD}).first(20)
   abort 'Gradle could not configure the real build' unless status.success?
   abort "BOM did not come from the mirror (expected Downloading #{EXPECTED})" unless out.include?("Downloading #{EXPECTED} ")
-  # Google-hosted artifacts (com.android.tools, androidx) 404 on Central by design; nothing
-  # may be downloaded from it, and no Kotlin plugin request may reach it.
+  # Android plugins and AndroidX live on Google Maven, which is asked before Maven Central,
+  # so nothing in this build may reach repo.maven.apache.org at all.
   central = out.lines.grep(/repo\.maven\.apache\.org/)
-  abort "Downloaded from repo.maven.apache.org: #{central.first}" if central.any? { |l| !l.include?('Resource missing') }
-  abort "Kotlin request reached repo.maven.apache.org: #{central.first}" if central.any? { |l| l.include?('org/jetbrains/kotlin') }
+  abort "Requests reached repo.maven.apache.org:\n#{central.first(20).join}" unless central.empty?
   puts "MIRROR_PROOF_OK #{EXPECTED}"
 end

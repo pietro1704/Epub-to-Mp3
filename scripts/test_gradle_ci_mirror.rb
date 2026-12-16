@@ -25,7 +25,13 @@ class GradleCiMirrorTest < Minitest::Test
 
   def test_init_script_covers_the_plugin_classpath_before_the_settings_script_runs
     assert_match(/beforeSettings\s*\{[^}]*buildscript\.repositories\.mirrorFirst\(\)/m, INIT)
-    assert_match(/pluginManagement\.repositories\.apply\s*\{\s*if \(isEmpty\(\)\) gradlePluginPortal\(\)\s*mirrorFirst\(\)/m, INIT)
+    assert_match(/pluginManagement\.repositories\.apply\s*\{\s*if \(isEmpty\(\)\) \{\s*google\(\)\s*gradlePluginPortal\(\)\s*\}\s*mirrorFirst\(\)/m, INIT)
+  end
+
+  def test_plugin_repository_order_is_mirror_then_google_then_plugin_portal
+    block = INIT[/pluginManagement\.repositories\.apply.*?mirrorFirst\(\)/m]
+    assert block.index('google()') < block.index('gradlePluginPortal()'), 'google() must precede the Plugin Portal'
+    assert_operator block.index('gradlePluginPortal()'), :<, block.index('mirrorFirst()')
   end
 
   def test_init_script_handles_centralized_repositories_and_project_buildscripts
