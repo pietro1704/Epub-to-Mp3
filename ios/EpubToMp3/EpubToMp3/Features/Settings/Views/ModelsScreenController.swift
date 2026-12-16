@@ -16,7 +16,7 @@ final class ModelsScreenController: UITableViewController {
 
     private let model: ModelsByLanguageModel
     private let settings: AppSettings
-    private let audition = VoiceAuditionPresentation()
+    var audition = VoiceAuditionPresentation()
     private let focusLanguage: String?
     /// Set on the screen pushed from the language list: it shows that language's models only.
     private let onlyLanguage: String?
@@ -318,13 +318,24 @@ final class ModelsScreenController: UITableViewController {
         }
     }
 
+    /// Runs a row menu entry by its title; false when the row does not offer it.
+    func runRowAction(titled title: String, rowID: String, language: String) -> Bool {
+        guard let row = groups.flatMap(\.rows).first(where: { $0.id == rowID }),
+              let action = model.actions(for: row, in: language)
+                .first(where: { model.title(of: $0, in: language) == title }) else { return false }
+        run(action, row: row, in: language)
+        return true
+    }
+
     private func preview(_ row: ModelsByLanguageViewState.Row, in language: String) {
+        if model.previewNeedsConsent(row) { return explainOnlineConsent() }
         Task { [weak self] in
             guard let self else { return }
             do {
                 let choice = try await model.auditionChoice(for: row, in: language)
                 guard viewIfLoaded?.window != nil else { return }
-                audition.present(selection: choice.selection, language: choice.language, on: self)
+                audition.present(selection: choice.selection, language: choice.language,
+                                 allowOnlineFallback: model.allowOnlineFallback, on: self)
             } catch {
                 guard viewIfLoaded?.window != nil else { return }
                 SettingsAlertPresentation.info(on: self, title: L10n.string("voiceAudition.title"),
