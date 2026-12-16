@@ -27,6 +27,60 @@ final class PlaybackSeekExecutionTests: XCTestCase {
                 resolveURL: { _, _, _ in nil }, chapterURLs: { nil }))
     }
 
+    /// #2756: a finished file that starts mid-chapter already holds the requested place.
+    @MainActor
+    func testListeningFromAPlaceAFinishedFileCoversPlaysItWithoutSynthesizingAgain() async throws {
+        let id = "reuse-chapter-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(id).wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8_000 * 60))
+        buffer.frameLength = buffer.frameCapacity
+        try AVAudioFile(forWriting: audio, settings: format.settings).write(from: buffer)
+        // Ten sentences of equal length; the file holds the fourth one onwards.
+        let sentences = (0..<10).map { "Sentence number \($0) stays here. " }
+        let text = sentences.joined()
+        let length = sentences[0].unicodeScalars.count
+        LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Book", bookAuthor: nil,
+            chapters: [NativeReaderTestHarness.chapter(text, index: 1)]), bookId: id)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: ReaderLocation(defaults: defaults))
+        defer {
+            player.stop()
+            defaults.removePersistentDomain(forName: id)
+            try? FileManager.default.removeItem(at: audio)
+        }
+        defaults.set(id, forKey: ReaderLocation.Key.readingBook)
+        defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
+        let snapshot = JobSnapshot(jobId: id, state: "finished", bookTitle: "Book", bookAuthor: nil,
+            coverUrl: nil, coverMimeType: nil, engine: nil, voice: nil, language: nil, progressPercent: 100,
+            chaptersTotal: 1, chaptersCompleted: 1, chapterProgress: [.init(index: 0, name: "Chapter",
+                status: "completed", downloadUrl: audio.path, chars: text.count, charsProcessed: text.count,
+                progressRatio: 1, durationSeconds: nil, startedAt: nil, completedAt: nil, textOffset: length * 3)],
+            outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil, chapterIndexBase: 0,
+            sourceChaptersTotal: 1)
+        player.play(snapshot: snapshot, restoreAutoplay: false)
+        player.rememberReaderPlaybackAnchor()
+        var syntheses: [Double] = []
+        player.restartReaderListening = { _, ratio in
+            syntheses.append(ratio)
+            return true
+        }
+
+        player.startFromReaderPage(0, sentenceOffsetRatio: 0.6)
+
+        XCTAssertEqual(syntheses, [], "The finished file covers the place: nothing is synthesized again")
+        // Seven sentences over 60 s; the seventh of the chapter is the fourth of the file.
+        let expected = 3.0 * 60 / 7
+        for _ in 0..<100 where abs(player.positionSeconds - expected) > 1.5 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(player.positionSeconds, expected, accuracy: 1.5)
+
+        player.startFromReaderPage(0, sentenceOffsetRatio: 0.1)
+        XCTAssertEqual(syntheses, [0.1], "The file starts after this place, so it still has to be synthesized")
+    }
+
     @MainActor
     func testReaderWaitingRequestRetainsIdentityAndCancelsWithoutAutoplay() throws {
         let fixture = Fixture()
