@@ -122,3 +122,4 @@ WidgetSmallLayoutTests
 ReaderBookAdapterEquivalenceTests
 PlaybackChapterExecutionTests
 ActiveVoiceLogTests
+PlaybackSeekExecutionTests

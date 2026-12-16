@@ -1,4 +1,5 @@
 #if canImport(AVFoundation) && canImport(MediaPlayer)
+import AVFoundation
 import Foundation
 import XCTest
 @testable import EpubToMp3
@@ -74,6 +75,74 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(fixture.events, ["seeking:false", "publish"])
         XCTAssertNil(fixture.execution.pending.activeID)
         XCTAssertFalse(fixture.events.contains("resume"))
+    }
+
+    @MainActor
+    private func seekFixture(results: [Bool], ready: Bool) throws -> (Fixture, calls: () -> Int) {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var remaining = results
+        var count = 0
+        fixture.execution.itemReadiness = { ready }
+        fixture.execution.seekPerformer = { _, _, completed in
+            count += 1
+            completed(remaining.isEmpty ? true : remaining.removeFirst(), false)
+        }
+        return (fixture, { count })
+    }
+
+    /// A full-file seek that does not land leaves the item where it was: the clock goes back to the position
+    /// before the jump, never to a target nobody reached (the next relative skip or rewind starts from it).
+    @MainActor
+    func testUnfinishedFullFileSeekReturnsToThePositionBeforeTheJump() throws {
+        let (fixture, calls) = try seekFixture(results: [false], ready: false)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 1, "A seek on an item that is not ready is not repeated")
+        XCTAssertEqual(fixture.clock.positionSeconds, 5)
+        XCTAssertNil(fixture.execution.pending.chapter)
+    }
+
+    @MainActor
+    func testFinishedFullFileSeekKeepsTheTarget() throws {
+        let (fixture, calls) = try seekFixture(results: [true], ready: true)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 1)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+    }
+
+    /// "Listen from this page" must not be lost to a seek that failed once on a ready item.
+    @MainActor
+    func testFailedSeekOnAReadyItemIsRepeatedOnce() throws {
+        let (fixture, calls) = try seekFixture(results: [false, true], ready: true)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 2)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+        let (again, againCalls) = try seekFixture(results: [false, false, true], ready: true)
+        again.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(againCalls(), 2, "Only one repeat")
+        XCTAssertEqual(again.clock.positionSeconds, 5)
+    }
+
+    /// The repeat honours the live intent reported by the failed jump (a pause during the jump clears it), not the
+    /// autoplay of the original request. The fixture is paused, so the original request is false.
+    @MainActor
+    func testRepeatUsesTheIntentReportedByTheFailedJump() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var autoplays: [Bool] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.seekPerformer = { _, autoplay, completed in
+            autoplays.append(autoplay)
+            completed(autoplays.count > 1, autoplay || autoplays.count == 1)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(autoplays, [false, true], "Repeat takes shouldResume from the failed jump")
     }
 }
 #endif
