@@ -62,18 +62,18 @@ impl PunctuationNarration {
     /// when at least one group is enabled.
     pub(crate) fn profile(&self) -> Option<&'static str> {
         match (self.quotes, self.parentheses, self.dashes, self.colons) {
-            (true, true, false, false) => Some("spoken-quotes-and-parentheses-v1"),
-            (true, false, false, false) => Some("spoken-quotes-v1"),
+            (true, true, false, false) => Some("spoken-quotes-and-parentheses-v2"),
+            (true, false, false, false) => Some("spoken-quotes-v2"),
             (false, true, false, false) => Some("spoken-parentheses-v1"),
             (false, false, false, false) => None,
             (quotes, parentheses, dashes, colons) => {
                 Some(match (quotes, parentheses, dashes, colons) {
-                    (true, true, true, true) => "spoken-quotes-parentheses-dashes-colons-v1",
-                    (true, true, true, false) => "spoken-quotes-parentheses-dashes-v1",
-                    (true, true, false, true) => "spoken-quotes-parentheses-colons-v1",
-                    (true, false, true, true) => "spoken-quotes-dashes-colons-v1",
-                    (true, false, true, false) => "spoken-quotes-dashes-v1",
-                    (true, false, false, true) => "spoken-quotes-colons-v1",
+                    (true, true, true, true) => "spoken-quotes-parentheses-dashes-colons-v2",
+                    (true, true, true, false) => "spoken-quotes-parentheses-dashes-v2",
+                    (true, true, false, true) => "spoken-quotes-parentheses-colons-v2",
+                    (true, false, true, true) => "spoken-quotes-dashes-colons-v2",
+                    (true, false, true, false) => "spoken-quotes-dashes-v2",
+                    (true, false, false, true) => "spoken-quotes-colons-v2",
                     (false, true, true, true) => "spoken-parentheses-dashes-colons-v1",
                     (false, true, true, false) => "spoken-parentheses-dashes-v1",
                     (false, true, false, true) => "spoken-parentheses-colons-v1",
@@ -185,7 +185,8 @@ impl PunctuationPlan {
         }
         let words = words(language);
         let mut plan = Self::default();
-        let mut quotes = Vec::<(usize, char)>::new();
+        // (offset, expected closer, opened by an inverted `»`).
+        let mut quotes = Vec::<(usize, char, bool)>::new();
         let mut chars = text.chars().enumerate().peekable();
         let mut previous: Option<char> = None;
         while let Some((offset, c)) = chars.next() {
@@ -216,27 +217,41 @@ impl PunctuationPlan {
                 let word_before = previous.is_some_and(char::is_alphanumeric);
                 let word_after = next.is_some_and(char::is_alphanumeric);
                 let ambiguous = matches!(c, '\'' | '’' | '"');
-                let close = quotes
-                    .last()
-                    .is_some_and(|&(_, expected)| expected == c && (!ambiguous || !word_after));
-                if close {
-                    let (start, _) = quotes.pop().expect("matching quote");
+                // `”`, `«` and a `»` that closes cannot be elision marks, so a stray opener left above
+                // their own opener is dropped instead of hiding the whole quotation.
+                let closes_by_search = matches!(c, '”' | '«' | '»') && !(c == '»' && word_after);
+                let matches_top = |&(_, expected, inverted): &(usize, char, bool)| {
+                    expected == c && (!ambiguous || !word_after)
+                        || (inverted && c == '»' && !word_after && word_before)
+                };
+                let close_at = if quotes.last().is_some_and(matches_top) {
+                    Some(quotes.len() - 1)
+                } else if closes_by_search {
+                    quotes.iter().rposition(matches_top)
+                } else {
+                    None
+                };
+                if let Some(index) = close_at {
+                    quotes.truncate(index + 1);
+                    let (start, _, _) = quotes.pop().expect("matching quote");
                     plan.push(start, words.quotes, true);
                     plan.push(offset, words.quotes, false);
-                } else if let Some(expected) = match c {
-                    '“' => Some('”'),
-                    '„' => Some('“'),
-                    '«' => Some('»'),
-                    '‘' => Some('’'),
+                } else if let Some((expected, inverted)) = match c {
+                    '“' => Some(('”', false)),
+                    '„' => Some(('“', false)),
+                    '«' => Some(('»', false)),
+                    // German and Danish `»Hallo«`; Swedish `»tack»` closes with `»` itself.
+                    '»' if !word_before && word_after => Some(('«', true)),
+                    '‘' => Some(('’', false)),
                     '"' if !word_before
                         && next.is_some_and(|next| !next.is_whitespace() && next != '"') =>
                     {
-                        Some(c)
+                        Some((c, false))
                     }
-                    '\'' if !word_before && word_after => Some(c),
+                    '\'' if !word_before && word_after => Some((c, false)),
                     _ => None,
                 } {
-                    quotes.push((offset, expected));
+                    quotes.push((offset, expected, inverted));
                 }
             }
             previous = Some(c);
