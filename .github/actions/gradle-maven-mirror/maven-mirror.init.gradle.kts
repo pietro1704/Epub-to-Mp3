@@ -19,21 +19,27 @@
 // asks Maven Central, and a 429 there ends the resolution before the Flutter repository is
 // reached. So the group is excluded from the mirror and from every Maven Central repository in
 // each handler the mirror is added to, including ones declared after it.
+// androidx lives on Google Maven only. A dynamic version such as androidx.test:runner:1.2+
+// asks every repository for maven-metadata.xml, so the repository order cannot protect it:
+// Maven Central must never be asked for the group, which is what its 429 hit.
 val mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
 val mirrorName = "CiMavenCentralMirror"
 
-fun RepositoryHandler.keepIoFlutterOffMavenCentral() {
+fun RepositoryHandler.keepNonCentralGroupsOffMavenCentral() {
     withType<MavenArtifactRepository>().configureEach {
         val host = url.host
         if (name == mirrorName || host == "repo.maven.apache.org" || host == "repo1.maven.org") {
-            content { excludeGroup("io.flutter") }
+            content {
+                excludeGroup("io.flutter")
+                excludeGroupByRegex("androidx(\\..*)?")
+            }
         }
     }
 }
 
 fun RepositoryHandler.mirrorFirst() {
     if (any { it.name == mirrorName }) return
-    keepIoFlutterOffMavenCentral()
+    keepNonCentralGroupsOffMavenCentral()
     val mirror = maven {
         name = mirrorName
         setUrl(mirrorUrl)
