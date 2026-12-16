@@ -191,4 +191,108 @@ void main() {
     await persistence.dispose();
     await player.dispose();
   });
+
+  group('a rebuilt queue that was not restored yet', () {
+    const chapters = [
+      ChapterProgress(index: 1, name: 'One', status: 'completed'),
+      ChapterProgress(index: 2, name: 'Two', status: 'completed'),
+      ChapterProgress(index: 3, name: 'Three', status: 'completed'),
+      ChapterProgress(index: 4, name: 'Four', status: 'completed'),
+    ];
+
+    Future<
+      ({
+        SharedPreferences preferences,
+        FakeAudioPlayerService player,
+        PlaybackResumePersistence persistence,
+      })
+    >
+    mounted() async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      await ResumeStore(preferences).saveBookPosition('book-a', 4, 300.0);
+      final player = FakeAudioPlayerService();
+      await player.setQueue(chapters);
+      final persistence = PlaybackResumePersistence(
+        player: player,
+        preferences: preferences,
+        bookId: () => 'book-a',
+      );
+      addTearDown(player.dispose);
+      return (
+        preferences: preferences,
+        player: player,
+        persistence: persistence,
+      );
+    }
+
+    test('backgrounding keeps the saved listening place', () async {
+      final m = await mounted();
+      addTearDown(m.persistence.dispose);
+
+      m.persistence.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ResumeStore(m.preferences).loadBookPosition('book-a'), (
+        chapter: 4,
+        seconds: 300.0,
+      ));
+    });
+
+    test('closing the persistence keeps the saved listening place', () async {
+      final m = await mounted();
+
+      await m.persistence.dispose();
+
+      expect(ResumeStore(m.preferences).loadBookPosition('book-a'), (
+        chapter: 4,
+        seconds: 300.0,
+      ));
+    });
+
+    test('a pause that was never played keeps it too', () async {
+      final m = await mounted();
+      addTearDown(m.persistence.dispose);
+
+      await m.player.pause();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ResumeStore(m.preferences).loadBookPosition('book-a'), (
+        chapter: 4,
+        seconds: 300.0,
+      ));
+    });
+
+    test('once the saved place is restored a forced save writes', () async {
+      final m = await mounted();
+      addTearDown(m.persistence.dispose);
+
+      await m.player.seek(const Duration(seconds: 300), index: 3);
+      await m.player.seek(const Duration(seconds: 12), index: 0);
+      m.persistence.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ResumeStore(m.preferences).loadBookPosition('book-a'), (
+        chapter: 1,
+        seconds: 12.0,
+      ));
+    });
+
+    test('after real playback a forced save at the start writes', () async {
+      final m = await mounted();
+      addTearDown(m.persistence.dispose);
+
+      await m.player.play();
+      m.player.tick(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      await m.player.seek(Duration.zero, index: 0);
+      m.persistence.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ResumeStore(m.preferences).loadBookPosition('book-a'), (
+        chapter: 1,
+        seconds: 0.0,
+      ));
+    });
+  });
 }
