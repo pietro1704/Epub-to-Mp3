@@ -630,6 +630,9 @@ jobs:
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild build-for-testing "${test_arguments[@]}" \
             | tee ../../.reports/tts-preferences/macos-prefs-build.log
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild test-without-building "${test_arguments[@]}" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 600 \
             -resultBundlePath ../../.reports/tts-preferences/macos-prefs.xcresult \
             | tee ../../.reports/tts-preferences/macos-prefs.log
           grep -F 'FABER_NATIVE firstChunkSeconds=' ../../.reports/tts-preferences/macos-prefs.log

@@ -68,4 +68,14 @@ class CiMacosJobBudgetTest < Minitest::Test
     names = steps.map { |step| step['name'] }
     assert_operator names.index(run['name']), :>, names.index('Run real macOS preference and installation XCTest')
   end
+
+  # A hung test must fail by name in minutes (with a spindump), not eat the job's hour.
+  def test_macos_xctest_run_has_a_per_test_time_allowance
+    steps = workflow('faber-integration.yml').fetch('jobs').fetch('macos-preferences').fetch('steps')
+    run = steps.find { |step| step['name'] == 'Run real macOS preference and installation XCTest' }.fetch('run')
+    command = run[/xcodebuild test-without-building.*?\| tee/m]
+    assert_includes command, '-test-timeouts-enabled YES'
+    assert_includes command, '-default-test-execution-time-allowance 180'
+    assert_includes command, '-maximum-test-execution-time-allowance 600'
+  end
 end
