@@ -145,6 +145,11 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         }
     }
 
+    /// The source scalar a page ratio points at.
+    static func textOffset(ratio: Double, chars: Int) -> Int {
+        min(max(chars - 1, 0), Int((Double(chars) * ratio).rounded(.down)))
+    }
+
     private func sendListeningPosition(_ position: Int) {
         guard listeningEnabled, let listeningPosition else { return }
         requestedCorePositions.insert(position)
@@ -154,7 +159,7 @@ final class ConverterPlaybackControl: @unchecked Sendable {
         case .ratio(let ratio, let anchor):
             if let anchor { request["anchor"] = anchor }
             let chars = readerChapterMap?.coreTextChars[position] ?? 0
-            offset = min(max(chars - 1, 0), Int((Double(chars) * ratio).rounded(.down)))
+            offset = Self.textOffset(ratio: ratio, chars: chars)
         case .sourceScalarOffset(let sourceScalarOffset):
             offset = sourceScalarOffset
         }

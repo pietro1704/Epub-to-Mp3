@@ -207,6 +207,7 @@ final class MainReaderScreenController: UIViewController {
                     || self.player.snapshot?.jobId == book.lastJobId,
                   self.listeningSession.isListening(to: book.id)
                     || self.player.snapshot?.chapterProgress?.contains(where: { ($0.textOffset ?? 0) > 0 }) == true else { return false }
+            if self.player.playPreparedChapter(chapter, ratio: ratio, lastJobID: book.lastJobId) { return true }
             self.startListening(presentsFullPlayer: false, requestedChapter: chapter, requestedRatio: ratio)
             return true
         }
@@ -331,6 +332,7 @@ final class MainReaderScreenController: UIViewController {
         }
         reader.onSelectionPlaybackRequested = { [weak self] chapter, ratio, anchor in
             guard let self, self.currentBook?.id == book.id else { return }
+            if self.player.playPreparedChapter(chapter, ratio: ratio, lastJobID: self.currentBook?.lastJobId) { return }
             self.startListening(presentsFullPlayer: false, requestedChapter: chapter, requestedRatio: ratio,
                                 textAnchor: anchor)
         }

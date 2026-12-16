@@ -125,6 +125,7 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
                   self.playbackSession.localPlaybackBookID == bookID
                     || self.player.snapshot?.chapterProgress?.contains(where: { ($0.textOffset ?? 0) > 0 }) == true
             else { return false }
+            if self.player.playPreparedChapter(chapter, ratio: ratio, lastJobID: book.lastJobId) { return true }
             self.playbackSession.start(owner: self, chapterOverride: chapter, pageRatioOverride: .some(ratio))
             return true
         }
@@ -368,6 +369,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
             },
             onPlaySelection: { [weak self] chapter, ratio, anchor in
                 guard let self else { return }
+                if self.player.playPreparedChapter(chapter, ratio: ratio,
+                    lastJobID: self.library.books.first(where: { $0.id == bookID })?.lastJobId) { return }
                 self.playbackSession.start(owner: self, chapterOverride: chapter, pageRatioOverride: ratio,
                     textAnchor: anchor)
             },
@@ -510,6 +513,10 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
     private func startNewListeningFromReader() {
         // A PDF's range starts at the text visible on its page.
         if (detailController as? MacReaderViewController)?.playFromVisiblePDFPage() == true { return }
+        if let bookID = player.location.readingBookID, player.playPreparedChapter(
+            ReaderPlaybackPriorityChapter.index(bookID: bookID, location: player.location),
+            ratio: readerPageRatio(bookID: bookID) ?? 0,
+            lastJobID: library.books.first(where: { $0.id == bookID })?.lastJobId) { return }
         playbackSession.start(owner: self)
     }
 
