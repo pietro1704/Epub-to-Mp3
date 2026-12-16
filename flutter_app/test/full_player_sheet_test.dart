@@ -154,6 +154,45 @@ void main() {
       },
     );
 
+    testWidgets(
+      'the narrated-page button shows when the reader was taken to another chapter',
+      (t) async {
+        final prefs = await _mockPrefs();
+        final player = FakeAudioPlayerService()..currentBookId = 'book-1';
+        await player.setQueue([
+          ChapterProgress(
+            index: 3,
+            name: 'Three',
+            status: 'completed',
+            downloadUrl: 'file:///a.mp3',
+          ),
+        ]);
+        await t.pumpWidget(
+          _wrap(prefs, player, bookTitle: 'Test Book', bookId: 'book-1'),
+        );
+        final container = ProviderScope.containerOf(
+          t.element(find.byType(FullPlayerSheet)),
+        );
+        // The reader last reported the spoken page, then left its chapter.
+        container.read(readerNarrationPairedProvider.notifier).state = true;
+        container.read(readerLeftPlayingChapterProvider.notifier).state = true;
+        await t.pump();
+        final button = find.byKey(const ValueKey('fullPlayer.narratedPage'));
+        expect(button, findsOneWidget);
+
+        await t.tap(button);
+        await t.pump();
+        expect(container.read(readerPlaybackJumpProvider), (
+          bookId: 'book-1',
+          chapterIndex: 3,
+        ));
+
+        container.read(readerLeftPlayingChapterProvider.notifier).state = false;
+        await t.pump();
+        expect(button, findsNothing, reason: 'back on the spoken page');
+      },
+    );
+
     testWidgets('cover tap on a stale sheet opens the book that is playing', (
       t,
     ) async {
