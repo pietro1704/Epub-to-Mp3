@@ -541,6 +541,8 @@ jobs:
             android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-flutter-${{ steps.tool-versions.outputs.flutter }}-java-${{ steps.tool-versions.outputs.java }}-
             android-jvm-downloads-${{ runner.os }}-${{ runner.arch }}-
             android-jvm-downloads-${{ runner.os }}-
+      - name: Ask the Maven Central mirror first
+        uses: ./.github/actions/gradle-maven-mirror
       - name: Resolve Flutter plugins and hosted Android SDK
         run: |
           mise exec -- ruby -e 'File.write("flutter_app/android/local.properties", "sdk.dir=#{ENV.fetch("ANDROID_HOME")}\nflutter.sdk=#{ARGV.fetch(0)}\n")' "$(mise where flutter)"
@@ -551,6 +553,9 @@ jobs:
           wrapper="$(mise where flutter)/bin/cache/artifacts/gradle_wrapper"
           install -m 755 "$wrapper/gradlew" flutter_app/android/gradlew
           install -m 644 "$wrapper/gradle/wrapper/gradle-wrapper.jar" flutter_app/android/gradle/wrapper/gradle-wrapper.jar
+      - name: Prove the Maven Central mirror serves the plugin classpath
+        working-directory: flutter_app/android
+        run: mise exec -- ruby ../../scripts/ci_gradle_mirror_proof.rb
       - name: Run Android JVM tests without packaging Flutter assets
         working-directory: flutter_app/android
         # Unit tests do not load Flutter assets or JNI. APK builds retain the

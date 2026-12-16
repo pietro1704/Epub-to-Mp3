@@ -179,6 +179,8 @@ jobs:
           name: native-third-party-notices
           path: flutter_app/android/app/src/main/assets/ThirdPartyNotices
 
+      - name: Ask the Maven Central mirror first
+        uses: ./.github/actions/gradle-maven-mirror
       - name: Build APK (release)
         env:
           MISE_EXPERIMENTAL: "1"

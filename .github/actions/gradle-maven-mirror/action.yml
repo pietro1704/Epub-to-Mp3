@@ -1,0 +1,13 @@
+name: Gradle Maven Central mirror
+description: >-
+  Install a CI-only Gradle init script that asks Google's Maven Central mirror before
+  the repositories each build declares. Local builds never run this action.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        install -D -m 644 "$GITHUB_ACTION_PATH/maven-mirror.init.gradle.kts" "$init_dir/maven-mirror.init.gradle.kts"
+        echo "Installed $init_dir/maven-mirror.init.gradle.kts"
