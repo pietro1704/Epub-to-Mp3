@@ -1,4 +1,5 @@
 #if canImport(AVFoundation) && canImport(MediaPlayer)
+import AVFoundation
 import Foundation
 import XCTest
 @testable import EpubToMp3
@@ -74,6 +75,24 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(fixture.events, ["seeking:false", "publish"])
         XCTAssertNil(fixture.execution.pending.activeID)
         XCTAssertFalse(fixture.events.contains("resume"))
+    }
+
+    /// A full-file seek that does not land (here: an item that never loads) must not leave the clock at the
+    /// target it never reached, or the next relative skip starts from a place that was never played.
+    @MainActor
+    func testUnfinishedFullFileSeekPublishesTheRealTimeNotTheTarget() async throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString).mp3")
+        fixture.queue.mount(AVQueuePlayer(playerItem: AVPlayerItem(url: missing)))
+        fixture.clock.update(positionSeconds: 0, durationSeconds: 120)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36, "The target shows while the seek is in flight")
+        let deadline = Date().addingTimeInterval(20)
+        while fixture.execution.pending.activeID != nil, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertNil(fixture.execution.pending.activeID, "The seek finished its callback")
+        XCTAssertEqual(fixture.clock.positionSeconds, 0, "An unfinished seek leaves the clock at the real time")
     }
 }
 #endif

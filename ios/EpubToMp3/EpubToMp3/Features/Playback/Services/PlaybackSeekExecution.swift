@@ -238,8 +238,14 @@ final class PlaybackSeekExecution {
         pending.performSeek(to: target, player: player, autoplay: autoplay) { [weak self] finished, shouldResume in
             guard let self else { return }
             self.actions.seeking(false)
-            // Preserve the selected target until the first confirmed clock tick.
-            self.positionSeconds = target
+            // Preserve the selected target until the first confirmed clock tick, but only when the seek landed: an
+            // unfinished one leaves the item where it was, and a target nobody reached would be the origin of the
+            // next relative skip or rewind (the chapter restarted from 0 while the clock read the target).
+            if finished {
+                self.positionSeconds = target
+            } else if let time = self.player?.currentItem?.currentTime().seconds, time.isFinite, time >= 0 {
+                self.positionSeconds = time
+            }
             self.broadcast.publishPosition(self.positionSeconds)
             self.actions.publish()
             if finished {
