@@ -153,9 +153,7 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
     // sentence-level highlight that the retired player-reader screen had.
     _wireSentenceSync();
     // A cover tap that opened this reader leaves its request pending.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _applyPlaybackJump(ref.read(readerPlaybackJumpProvider));
-    });
+    _openOnPendingPlaybackJump();
   }
 
   @override

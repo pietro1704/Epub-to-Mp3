@@ -154,7 +154,7 @@ void main() {
       },
     );
 
-    testWidgets('cover tap ignores a sheet whose book is not the one playing', (
+    testWidgets('cover tap on a stale sheet opens the book that is playing', (
       t,
     ) async {
       final prefs = await _mockPrefs();
@@ -177,8 +177,11 @@ void main() {
       await t.tap(find.byKey(const ValueKey('fullPlayer.cover')));
       await t.pump();
 
-      expect(container.read(readerPlaybackJumpProvider), isNull);
-      expect(container.read(currentlyReadingBookIdProvider), isNull);
+      expect(container.read(readerPlaybackJumpProvider), (
+        bookId: 'other-book',
+        chapterIndex: 1,
+      ));
+      expect(container.read(currentlyReadingBookIdProvider), 'other-book');
     });
 
     testWidgets('renders with placeholder when no cover art', (t) async {
@@ -203,25 +206,30 @@ void main() {
       player.dispose();
     });
 
-    testWidgets('the idle sleep timer pill is localized, not a fixed English word', (t) async {
-      final prefs = await _mockPrefs();
-      final player = FakeAudioPlayerService();
-      await t.pumpWidget(
-        ProviderScope(
-          overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-          child: MaterialApp(
-            locale: const Locale('pt'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: FullPlayerSheet(player: player, bookTitle: 'Livro')),
+    testWidgets(
+      'the idle sleep timer pill is localized, not a fixed English word',
+      (t) async {
+        final prefs = await _mockPrefs();
+        final player = FakeAudioPlayerService();
+        await t.pumpWidget(
+          ProviderScope(
+            overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+            child: MaterialApp(
+              locale: const Locale('pt'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: FullPlayerSheet(player: player, bookTitle: 'Livro'),
+              ),
+            ),
           ),
-        ),
-      );
-      await t.pumpAndSettle();
-      expect(find.text('Sleep'), findsNothing);
-      expect(find.text('Timer de sono'), findsWidgets);
-      player.dispose();
-    });
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Sleep'), findsNothing);
+        expect(find.text('Timer de sono'), findsWidgets);
+        player.dispose();
+      },
+    );
 
     testWidgets('keeps book identity and close control visible', (t) async {
       final prefs = await _mockPrefs();

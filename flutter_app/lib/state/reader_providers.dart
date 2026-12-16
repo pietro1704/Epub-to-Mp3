@@ -34,9 +34,10 @@ final bookDerivedDataRemoverProvider = Provider<BookDerivedDataRemover>((ref) {
 });
 
 /// A request to open the reader on the chapter that is playing, raised by the
-/// expanded player's cover and consumed by the reader showing that book.
+/// expanded player's cover and consumed by the reader showing that book. A null
+/// chapter means the player knows no playing chapter: the reader keeps its saved place.
 final readerPlaybackJumpProvider =
-    StateProvider<({String bookId, int chapterIndex})?>((ref) => null);
+    StateProvider<({String bookId, int? chapterIndex})?>((ref) => null);
 
 /// Whether the open reader shows the sentence being spoken (null: nothing is
 /// being narrated for it). Published by the reader, read by the expanded player.
@@ -110,4 +111,6 @@ class _ReaderSessionNotifier extends StateNotifier<String?> {
 }
 
 /// Chapter name overrides; null on platforms without the Rust binding.
-final chapterNameStoreProvider = Provider<ChapterNameStore?>((ref) => defaultChapterNameStore());
+final chapterNameStoreProvider = Provider<ChapterNameStore?>(
+  (ref) => defaultChapterNameStore(),
+);
