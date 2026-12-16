@@ -43,16 +43,29 @@ collect_diagnostics() {
       echo '--- logcat'
       adb -s emulator-5554 logcat -d -b crash,main -t 400 || true
     fi
-  } 2>&1 | tee "$report"
+  } 2>&1 | tee -a "$report"
+}
+
+# A normal drive takes about 4 minutes. When the app never publishes its VM Service, flutter
+# drive retries the connection forever, so stop it well before the job limit.
+drive_timeout="${ANDROID_DRIVE_TIMEOUT_SECONDS:-720}"
+run_drive() {
+  timeout --kill-after=30 "$drive_timeout" mise exec -- flutter drive --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/integration_test.dart --target=integration_test/android_piper_inference_test.dart -d emulator-5554 2>&1 | tee ../.reports/tts-preferences/android-inference.log
 }
 
 cd flutter_app
-drive_status=0
-mise exec -- flutter drive --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/integration_test.dart --target=integration_test/android_piper_inference_test.dart -d emulator-5554 2>&1 | tee ../.reports/tts-preferences/android-inference.log || drive_status=$?
-if [[ "$drive_status" -ne 0 ]]; then
+for attempt in 1 2; do
+  drive_status=0
+  run_drive || drive_status=$?
+  if [[ "$drive_status" -eq 0 ]]; then break; fi
   collect_diagnostics || true
+  # 124: stopped at the limit; 137: needed SIGKILL. Only a hang is retried, never a test failure.
+  if [[ "$attempt" -eq 1 && ( "$drive_status" -eq 124 || "$drive_status" -eq 137 ) ]]; then
+    echo "::warning::flutter drive hung for ${drive_timeout}s; retrying once."
+    continue
+  fi
   exit "$drive_status"
-fi
+done
 grep -F 'ANDROID_JNI_JOB_IDENTITY: defaults=2 distinct=true state=failed audio=none' ../.reports/tts-preferences/android-inference.log
 if [[ "$mode" == full ]]; then
   grep -F 'ANDROID_FABER_ABI_TRANSLATION: model=pt_BR-faber-medium' ../.reports/tts-preferences/android-inference.log
