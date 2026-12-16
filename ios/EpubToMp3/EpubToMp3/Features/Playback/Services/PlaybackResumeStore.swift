@@ -23,15 +23,15 @@ final class PlaybackResumeStore {
 
     /// Seconds a resume steps back inside this chapter after a pause (RESUME-REWIND-AFTER-PAUSE): converter-core
     /// decides from when the book was last heard, the book's own choices (`bookID`) and the app-wide settings.
-    /// What the saved position already stepped back counts toward the rewind; a position other than the saved one
-    /// is the listener moving while paused.
+    /// What the saved position already stepped back counts toward the rewind; converter-core also decides whether a
+    /// position away from the saved one is the listener moving while paused.
     func rewindOnResume(jobId: String, chapterIndex: Int, positionSeconds: TimeInterval, bookID: String? = nil,
                         now: Date = Date()) -> TimeInterval {
         guard let marker = resumeStore.marker(jobId: jobId, chapterIndex: chapterIndex) else { return 0 }
-        let moved = marker.movedAfterPause || abs(positionSeconds - marker.positionSeconds) > 1
         return PlaybackResumeRewind.seconds(
             pausedAt: marker.heardAt, now: now, positionSeconds: positionSeconds,
-            alreadyRewoundSeconds: moved ? 0 : marker.rewoundSeconds, movedAfterPause: moved, bookID: bookID,
+            savedPositionSeconds: marker.positionSeconds, alreadyRewoundSeconds: marker.rewoundSeconds,
+            movedAfterPause: marker.movedAfterPause, bookID: bookID,
             defaults: resumeStore.backingDefaults ?? .standard, call: rewind)
     }
 
