@@ -81,6 +81,10 @@ struct SentenceTimingRequest {
     wpm: Option<u32>,
     #[serde(default)]
     segments: Vec<TimedSegment>,
+    /// A listener asks to start at this scalar offset of audio that begins at `text_offset`.
+    seek_text_offset: Option<usize>,
+    /// Text the audio covers up to (exclusive) while it still grows; absent for a complete file.
+    covered_until_offset: Option<usize>,
 }
 
 /// The sentences of a chapter and their timing.
@@ -93,6 +97,10 @@ pub struct SentenceTiming {
     /// The conversion worker's normalized EPUB text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_text: Option<String>,
+    /// Where `seekTextOffset` falls in the audio, in milliseconds. Absent when the audio does not
+    /// cover it (it starts later, it has not been synthesized yet) or no sentence time is valid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seek_ms: Option<i64>,
 }
 
 fn is_break(c: char) -> bool {
@@ -349,6 +357,7 @@ fn time_spans(
         spans,
         timing,
         source_text: None,
+        seek_ms: None,
     }
 }
 
@@ -374,12 +383,79 @@ pub fn sentence_timing_json(request_json: &str) -> Result<String, serde_json::Er
         &request.segments,
     );
     timing.source_text = projection.map(|(text, _, _)| text);
+    if let Some(seek) = request.seek_text_offset {
+        let covered = seek >= request.text_offset
+            && request
+                .covered_until_offset
+                .is_none_or(|until| seek < until);
+        if covered {
+            timing.seek_ms = timing
+                .spans
+                .iter()
+                .find(|span| span.end_char > seek)
+                .and_then(|span| {
+                    timing
+                        .timing
+                        .iter()
+                        .find(|entry| entry.sentence_id == span.id)
+                })
+                .map(|entry| entry.start_ms);
+        }
+    }
     serde_json::to_string(&timing)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn seek(extra: serde_json::Value) -> Option<i64> {
+        let mut request = serde_json::json!({
+            "chapterIndex": 0, "text": "Um. Dois. Três. Quatro.", "durationSeconds": 8.0
+        });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let out: serde_json::Value =
+            serde_json::from_str(&sentence_timing_json(&request.to_string()).unwrap()).unwrap();
+        out["seekMs"].as_i64()
+    }
+
+    #[test]
+    fn a_file_from_the_start_covers_any_later_place() {
+        assert_eq!(seek(serde_json::json!({})), None);
+        assert_eq!(seek(serde_json::json!({"seekTextOffset": 0})), Some(0));
+        assert!(seek(serde_json::json!({"seekTextOffset": 10})).unwrap() > 0);
+    }
+
+    #[test]
+    fn a_file_that_starts_later_does_not_cover_an_earlier_place() {
+        assert_eq!(
+            seek(serde_json::json!({"textOffset": 10, "seekTextOffset": 4})),
+            None
+        );
+        assert_eq!(
+            seek(serde_json::json!({"textOffset": 10, "seekTextOffset": 10})),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn a_growing_file_covers_only_the_text_already_synthesized() {
+        let growing = |at| seek(serde_json::json!({"seekTextOffset": at, "coveredUntilOffset": 9}));
+        assert!(growing(4).is_some());
+        assert_eq!(growing(9), None);
+        assert_eq!(growing(15), None);
+    }
+
+    #[test]
+    fn without_a_valid_sentence_time_there_is_no_seek() {
+        assert_eq!(
+            seek(serde_json::json!({"text": "", "seekTextOffset": 0})),
+            None
+        );
+    }
 
     fn ranges(text: &str) -> Vec<(String, usize, usize)> {
         sentence_spans(3, text)

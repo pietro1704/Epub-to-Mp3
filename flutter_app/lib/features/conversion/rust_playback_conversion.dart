@@ -49,6 +49,8 @@ class RustPlaybackConversionService {
     required List<FulltextChapter> chapters,
     required int initialChapterIndex,
     int initialTextOffset = 0,
+    // Completed chapters whose file already covers the requested place (reusedChapterSeek).
+    Set<int> reusableChapters = const {},
     required Stream<int> playbackChapterChanges,
     required bool Function() isActive,
     Future<void> Function(LocalConversionJob job)? onUpdate,
@@ -225,7 +227,10 @@ class RustPlaybackConversionService {
       ]) {
         final path = chapter.outputPath;
         final expectedOffset = chapter.index == startChapter ? startOffset : 0;
-        if (path == null || !await File(path).exists() || chapter.textOffset != expectedOffset) {
+        if (path == null ||
+            !await File(path).exists() ||
+            (chapter.textOffset != expectedOffset &&
+                !reusableChapters.contains(chapter.index))) {
           job = await coordinator.retryChapter(job, chapter.index);
         }
       }

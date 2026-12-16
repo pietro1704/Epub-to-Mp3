@@ -164,6 +164,8 @@ mixin BookLocalPlaybackExecution
       // Rebuild the queue from files already recorded as completed. A process
       // death therefore resumes at the first pending chapter, not chapter 0.
       final restoredAudioPaths = <String>{};
+      final reusableChapters = <int>{};
+      _reusedChapterSeek = null;
       for (final saved in job.chapters.where((c) => c.status == 'completed')) {
         final path = saved.outputPath;
         if (path == null || path.isEmpty || !await File(path).exists()) {
@@ -176,6 +178,24 @@ mixin BookLocalPlaybackExecution
         final source = conversionChapters
             .where((chapter) => chapter.index == saved.index)
             .firstOrNull;
+        final requested = readerPosition;
+        if (requested != null &&
+            saved.index == requested.chapterIndex &&
+            saved.textOffset != requested.textOffset &&
+            source != null) {
+          final seek = reusedChapterSeek(
+            sentenceTiming: sharedSentenceTiming(),
+            chapterIndex: saved.index,
+            text: source.text,
+            storedOffset: saved.textOffset,
+            requestedOffset: requested.textOffset,
+            audioPath: path,
+          );
+          if (seek != null) {
+            reusableChapters.add(saved.index);
+            _reusedChapterSeek = seek;
+          }
+        }
         _playableChapters.add(
           ChapterProgress(
             index: saved.index,
@@ -226,6 +246,7 @@ mixin BookLocalPlaybackExecution
         outputDirectory: outDir.path,
         initialChapterIndex: playbackChapterIndex,
         initialTextOffset: readerPosition?.textOffset ?? 0,
+        reusableChapters: reusableChapters,
         playbackChapterChanges: _playbackWindowChangesSince(
           playbackChapterIndex,
         ),
