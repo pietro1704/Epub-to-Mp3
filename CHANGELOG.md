@@ -1,15 +1,26 @@
 # Changelog
 
-## [0.37.0] — 2026-12-15
+## [0.37.1] — 2026-12-16
 
 ### Bug Fixes
 
+- Stop and retry a hung Android inference drive (#2718) ([23b83e7](https://github.com/pietro1704/Epub-to-Mp3/commit/23b83e713569f84f5d1b00e9496c59705694a7a0))
+
+### Chores
+
+- Bump version to 0.37.1 ([f84cfc1](https://github.com/pietro1704/Epub-to-Mp3/commit/f84cfc1ad1dfe4652301a80904c06621b3d8b5fb))
+
+## [0.37.0] — 2026-12-16
+
+### Bug Fixes
+
+- A finger page turn moves the UI-test fixture's page counter (#2717) ([182e0b6](https://github.com/pietro1704/Epub-to-Mp3/commit/182e0b61f37716bbc7446a6883f2bd92bc4bb124))
 - Collapsed player bar no longer breaks any constraint (+ regression test) (#2715) ([953c9b0](https://github.com/pietro1704/Epub-to-Mp3/commit/953c9b04adb8d3a2872c93ca4fe74e15071c968f))
 - Collapsed player bar no longer breaks the 44pt cover constraints; 'no playable chapters' is Info until terminal (#2713) ([efdfeeb](https://github.com/pietro1704/Epub-to-Mp3/commit/efdfeebed4d92272b0b85deb0fafd04f6e03af77))
 
 ### Chores
 
-- Bump version to 0.37.0 ([37fa0c1](https://github.com/pietro1704/Epub-to-Mp3/commit/37fa0c19c2aa50058927e3d4aa2a67a2176c1078))
+- V0.37.0 (#2716) ([fcb2f83](https://github.com/pietro1704/Epub-to-Mp3/commit/fcb2f8349179925dd16004498b11aa8b0eb2e7c2))
 
 ### Features
 
