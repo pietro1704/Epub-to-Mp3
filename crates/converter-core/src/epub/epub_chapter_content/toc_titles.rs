@@ -126,3 +126,35 @@ pub(in crate::epub) fn toc_levels(toc: &[TocItem]) -> HashMap<String, u32> {
     }
     m
 }
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    fn item(title: &str, href: &str) -> TocItem {
+        TocItem {
+            title: title.to_owned(),
+            href: href.to_owned(),
+            level: 0,
+            children: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_word_made_of_roman_letters_is_a_title_not_a_label() {
+        for word in ["Civil", "Mil", "Mim", "Mix", "Di", "Dill", "Lixo"] {
+            assert!(!is_label_title(word), "{word} is a title");
+        }
+        let toc = [item("Civil", "c1.xhtml#a"), item("Capítulo Um", "c1.xhtml#b")];
+        assert_eq!(toc_title_for(&toc, "c1.xhtml").as_deref(), Some("Civil"));
+    }
+
+    #[test]
+    fn well_formed_roman_numerals_and_numbers_stay_labels() {
+        for label in ["I", "IV", "XIV", "MCMXCIV", "xii", "7", "2.1", "A"] {
+            assert!(is_label_title(label), "{label} is a label");
+        }
+        let toc = [item("XII", "c1.xhtml#a"), item("Capítulo Um", "c1.xhtml#b")];
+        assert_eq!(toc_title_for(&toc, "c1.xhtml").as_deref(), Some("Capítulo Um"));
+    }
+}
