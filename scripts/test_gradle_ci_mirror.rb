@@ -49,14 +49,42 @@ class GradleCiMirrorTest < Minitest::Test
     refute_nil helper
     # Registered where the mirror is added, so every handler the script reaches (plugins,
     # settings, buildscripts, projects) covers repositories declared later too.
-    assert_includes helper, 'keepIoFlutterOffMavenCentral()'
-    guard = code[/fun RepositoryHandler\.keepIoFlutterOffMavenCentral\(\) \{.*?\n\}/m]
+    assert_includes helper, 'keepNonCentralGroupsOffMavenCentral()'
+    guard = code[/fun RepositoryHandler\.keepNonCentralGroupsOffMavenCentral\(\) \{.*?\n\}/m]
     refute_nil guard
     assert_includes guard, 'configureEach'
     assert_includes guard, 'mirrorName'
     assert_includes guard, 'repo.maven.apache.org'
     assert_includes guard, 'repo1.maven.org'
-    assert_operator helper.index('keepIoFlutterOffMavenCentral()'), :<, helper.index('addFirst(mirror)')
+    assert_operator helper.index('keepNonCentralGroupsOffMavenCentral()'), :<, helper.index('addFirst(mirror)')
+  end
+
+  # Dynamic versions (androidx.test:runner:1.2+) ask every repository for maven-metadata.xml, so
+  # the repository order protects nothing: Maven Central must not be asked for androidx at all.
+  def test_androidx_is_never_asked_of_the_mirror_or_maven_central
+    code = INIT.lines.reject { |l| l.start_with?('//') }.join
+    guard = code[/fun RepositoryHandler\.keepNonCentralGroupsOffMavenCentral\(\) \{.*?\n\}/m]
+    refute_nil guard
+    assert_includes guard, 'excludeGroupByRegex("androidx(\\\\..*)?")'
+    assert_includes guard, 'excludeGroup("io.flutter")'
+  end
+
+  # Excluding groups one at a time left every other artifact the mirror lacks one 429 away from
+  # failing the build. Every Maven Central repository must point at the mirror instead.
+  def test_every_maven_central_repository_is_redirected_to_the_mirror
+    code = INIT.lines.reject { |l| l.start_with?('//') }.join
+    guard = code[/fun RepositoryHandler\.keepNonCentralGroupsOffMavenCentral\(\) \{.*?\n\}/m]
+    refute_nil guard
+    assert_includes guard, 'val central = url.host in setOf("repo.maven.apache.org", "repo1.maven.org")'
+    assert_match(/configureEach \{.*if \(central\) setUrl\(mirrorUrl\)/m, guard)
+  end
+
+  # The 429s hit the app's runtime classpath, which `help` never resolves.
+  def test_ci_proof_resolves_the_app_runtime_classpath
+    proof = File.read(File.join(ROOT, 'scripts/ci_gradle_mirror_proof.rb'))
+    assert_includes proof, "':app:dependencies', '--configuration', 'debugRuntimeClasspath'"
+    assert_includes proof, 'unresolved.empty?'
+    assert_includes proof, 'repo1\.maven\.org'
   end
 
   def test_action_installs_the_script_where_every_gradle_run_reads_it
