@@ -251,11 +251,28 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         return try XCTUnwrap(window.attachedSheet, "Paused Play after reader movement must offer a choice.")
     }
 
+    /// Waits like `pollUntil` (same 30 s) and records every poll: printed only on failure, so a seek that never
+    /// landed, landed late or was replaced shows in the timeline (item time vs published clock, active seek id,
+    /// pending chapter/proportional requests, duration).
     private func waitForPlayback(_ player: AudioPlayer, minimum: Double) async throws {
-        try await pollUntil { player.isPlaying && !player.isSeeking && player.positionSeconds >= minimum }
-        XCTAssertTrue(player.isPlaying)
-        XCTAssertFalse(player.isSeeking)
-        XCTAssertGreaterThanOrEqual(player.positionSeconds, minimum)
+        var timeline: [String] = []
+        let started = Date()
+        let deadline = started.addingTimeInterval(30)
+        func sample() -> Bool {
+            let pending = player.services.seeking.pending
+            let itemTime = player.services.queue.player?.currentItem?.currentTime().seconds ?? -1
+            timeline.append(String(format: "t=%.2f item=%.3f clock=%.3f dur=%.1f playing=%d seeking=%d activeSeek=%d chapterReq=%d proportional=%d",
+                Date().timeIntervalSince(started), itemTime, player.positionSeconds, player.durationSeconds,
+                player.isPlaying ? 1 : 0, player.isSeeking ? 1 : 0, pending.activeID != nil ? 1 : 0,
+                pending.chapter != nil ? 1 : 0, pending.proportional != nil ? 1 : 0))
+            return player.isPlaying && !player.isSeeking && player.positionSeconds >= minimum
+        }
+        while !sample(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        let trace = "timeline (first 12, last 12 of \(timeline.count)):\n"
+            + (timeline.prefix(12) + timeline.suffix(12)).joined(separator: "\n")
+        XCTAssertTrue(player.isPlaying, trace)
+        XCTAssertFalse(player.isSeeking, trace)
+        XCTAssertGreaterThanOrEqual(player.positionSeconds, minimum, trace)
     }
 }
 #endif
