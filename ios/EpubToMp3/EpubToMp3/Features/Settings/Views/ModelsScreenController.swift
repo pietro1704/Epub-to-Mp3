@@ -278,6 +278,10 @@ final class ModelsScreenController: UITableViewController {
         if onlyLanguage == nil { return showLanguage(languageItems[indexPath.row].language) }
         let group = groups[indexPath.section - 1]
         let row = group.rows[indexPath.row]
+        // A chosen row has a checkmark where the info button would be: its tap opens those actions.
+        if row.isChosen, row.availability == .ready, model.progress[row.id] == nil, hasActions(row, in: group.language) {
+            return presentActions(for: row, in: group.language, source: indexPath)
+        }
         if model.activate(row, in: group.language) { explainOnlineConsent() }
     }
 
