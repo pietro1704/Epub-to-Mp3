@@ -77,22 +77,53 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertFalse(fixture.events.contains("resume"))
     }
 
-    /// A full-file seek that does not land (here: an item that never loads) must not leave the clock at the
-    /// target it never reached, or the next relative skip starts from a place that was never played.
     @MainActor
-    func testUnfinishedFullFileSeekPublishesTheRealTimeNotTheTarget() async throws {
+    private func seekFixture(results: [Bool], ready: Bool) throws -> (Fixture, calls: () -> Int) {
         let fixture = Fixture()
         fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
             from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
-        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString).mp3")
-        fixture.queue.mount(AVQueuePlayer(playerItem: AVPlayerItem(url: missing)))
-        fixture.clock.update(positionSeconds: 0, durationSeconds: 120)
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var remaining = results
+        var count = 0
+        fixture.execution.itemReadiness = { ready }
+        fixture.execution.seekPerformer = { _, _, completed in
+            count += 1
+            completed(remaining.isEmpty ? true : remaining.removeFirst(), false)
+        }
+        return (fixture, { count })
+    }
+
+    /// A full-file seek that does not land leaves the item where it was: the clock goes back to the position
+    /// before the jump, never to a target nobody reached (the next relative skip or rewind starts from it).
+    @MainActor
+    func testUnfinishedFullFileSeekReturnsToThePositionBeforeTheJump() throws {
+        let (fixture, calls) = try seekFixture(results: [false], ready: false)
         fixture.execution.seek(to: 36, advanceAtEnd: false)
-        XCTAssertEqual(fixture.clock.positionSeconds, 36, "The target shows while the seek is in flight")
-        let deadline = Date().addingTimeInterval(20)
-        while fixture.execution.pending.activeID != nil, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
-        XCTAssertNil(fixture.execution.pending.activeID, "The seek finished its callback")
-        XCTAssertEqual(fixture.clock.positionSeconds, 0, "An unfinished seek leaves the clock at the real time")
+        XCTAssertEqual(calls(), 1, "A seek on an item that is not ready is not repeated")
+        XCTAssertEqual(fixture.clock.positionSeconds, 5)
+        XCTAssertNil(fixture.execution.pending.chapter)
+    }
+
+    @MainActor
+    func testFinishedFullFileSeekKeepsTheTarget() throws {
+        let (fixture, calls) = try seekFixture(results: [true], ready: true)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 1)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+    }
+
+    /// "Listen from this page" must not be lost to a seek that failed once on a ready item.
+    @MainActor
+    func testFailedSeekOnAReadyItemIsRepeatedOnce() throws {
+        let (fixture, calls) = try seekFixture(results: [false, true], ready: true)
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 2)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+        let (again, againCalls) = try seekFixture(results: [false, false, true], ready: true)
+        again.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(againCalls(), 2, "Only one repeat")
+        XCTAssertEqual(again.clock.positionSeconds, 5)
     }
 }
 #endif

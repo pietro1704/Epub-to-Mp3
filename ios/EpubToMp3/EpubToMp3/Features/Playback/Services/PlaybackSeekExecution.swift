@@ -229,29 +229,37 @@ final class PlaybackSeekExecution {
             actions.publish()
             return
         }
+        let previousPosition = positionSeconds
         positionSeconds = target
         broadcast.publishPosition(positionSeconds)
         actions.publish()
-        guard let player else { return }
+        guard player != nil else { return }
 
         actions.seeking(true)
-        pending.performSeek(to: target, player: player, autoplay: autoplay) { [weak self] finished, shouldResume in
+        performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, mayRetry: true)
+    }
+
+    /// Test seams: the result of the AVPlayer seek and whether the current item is ready.
+    var seekPerformer: ((TimeInterval, Bool, @escaping (Bool, Bool) -> Void) -> Void)?
+    var itemReadiness: (() -> Bool)?
+    private func isItemReady() -> Bool { itemReadiness?() ?? (player?.currentItem?.status == .readyToPlay) }
+
+    private func performFullFileSeek(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, mayRetry: Bool) {
+        guard let player else { return }
+        let completed: (Bool, Bool) -> Void = { [weak self] finished, shouldResume in
             guard let self else { return }
             self.actions.seeking(false)
-            // Preserve the selected target until the first confirmed clock tick, but only when the seek landed: an
-            // unfinished one leaves the item where it was, and a target nobody reached would be the origin of the
-            // next relative skip or rewind (the chapter restarted from 0 while the clock read the target).
-            if finished {
-                self.positionSeconds = target
-            } else if let time = self.player?.currentItem?.currentTime().seconds, time.isFinite, time >= 0 {
-                self.positionSeconds = time
-            }
+            // Preserve the selected target until the first confirmed clock tick.
+            self.positionSeconds = target
             self.broadcast.publishPosition(self.positionSeconds)
             self.actions.publish()
             if finished {
                 self.complete()
                 if shouldResume && !self.isPlaying { self.actions.resume() }
             } else { self.cancel() }
+        }
+        if let seekPerformer { seekPerformer(target, autoplay, completed) } else {
+            pending.performSeek(to: target, player: player, autoplay: autoplay, completed: completed)
         }
     }
 
