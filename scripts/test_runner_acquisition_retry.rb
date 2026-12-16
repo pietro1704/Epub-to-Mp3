@@ -105,7 +105,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
 
   def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
-    assert_equal({ 'workflows' => ['CI', 'Post-merge validation'], 'types' => ['completed'] }, events.fetch('workflow_run'))
+    assert_equal({ 'workflows' => ['CI', 'Post-merge validation', 'CodeQL', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
     assert_equal({}, @workflow.fetch('permissions'))
     assert_equal({ 'actions' => 'write', 'checks' => 'read', 'contents' => 'read', 'pull-requests' => 'read' }, job.fetch('permissions'))
     assert_includes job.fetch('if'), "github.event.workflow_run.run_attempt == 3 && github.event.workflow_run.name == 'Post-merge validation'"
@@ -148,6 +148,29 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     refute rerun?(execute(jobs: jobs, annotations: annotations, pr: ''))
     assert rerun?(execute(jobs: jobs, annotations: annotations, event: 'workflow_dispatch'))
     refute rerun?(execute(jobs: jobs, annotations: annotations, event: 'push', current: 'b' * 40))
+  end
+
+  # CodeQL never cancels a run for a newer head (cancel-in-progress: false), so a master that
+  # moved on while it ran is no reason to leave an unacquired runner alone.
+  def test_codeql_on_master_is_retried_even_when_its_head_was_superseded
+    codeql = { path: '.github/workflows/codeql.yml', branch: 'master', event: 'schedule', current: 'b' * 40 }
+    swift = { 1 => 'Analyze (swift) / macos-15', 2 => 'Analyze (swift) / ios' }
+    assert rerun?(execute(jobs: swift, annotations: { 1 => [MARKER], 2 => [MARKER] }, **codeql))
+    refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER], 2 => ['Process completed with exit code 1.'] }, **codeql)),
+           'A real CodeQL failure must not be retried'
+    refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER] }, attempt: 3, **codeql))
+    refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER] }, **codeql, branch: 'feature')),
+           'Only the master CodeQL run skips the head guard'
+    refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER] }, **codeql, event: 'pull_request')),
+           'A pull request run keeps the guard'
+    refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER] }, **codeql, path: '.github/workflows/codeql-other.yml'))
+  end
+
+  def test_prebuilt_ffi_publication_is_retried_on_its_current_head_only
+    ffi = { path: '.github/workflows/ffi-prebuilt.yml', branch: 'master', event: 'push' }
+    jobs = { 1 => 'Build prebuilt FFI' }
+    assert rerun?(execute(jobs: jobs, annotations: { 1 => [MARKER] }, **ffi))
+    refute rerun?(execute(jobs: jobs, annotations: { 1 => [MARKER] }, **ffi, current: 'b' * 40))
   end
 
   def test_a_rerun_that_raced_another_one_is_a_logged_no_op_but_other_errors_stay_fatal

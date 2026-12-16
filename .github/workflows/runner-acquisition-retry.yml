@@ -3,11 +3,12 @@ name: Retry unacquired hosted runners
 # GitHub occasionally ends a job before any runner starts it; the job is then
 # reported as cancelled with the acquisition annotation. Re-run up to twice on
 # the same head, then dispatch Intel Faber validation if post-merge arm64 still
-# cannot acquire a runner. The fallback has its own result and leaves the
+# cannot acquire a runner. CodeQL on master is retried even after master moved
+# on: its concurrency never cancels a run for a newer head. The fallback has its own result and leaves the
 # original post-merge run's conclusion intact.
 on:
   workflow_run:
-    workflows: ["CI", "Post-merge validation"]
+    workflows: ["CI", "Post-merge validation", "CodeQL", "Publish prebuilt converter FFI"]
     types: [completed]
 
 permissions: {}
@@ -60,7 +61,14 @@ jobs:
           fi
           # A re-run of a superseded head would join, and could cancel, the
           # current head's concurrency group.
-          if [[ "$RUN_EVENT" == pull_request ]]; then
+          # CodeQL on master keeps running when master moves (cancel-in-progress: false), so
+          # a re-run cannot cancel the current head's run; every other workflow keeps the guard.
+          if [[ "$RUN_EVENT" != pull_request ]] && jq -e '
+            .path == ".github/workflows/codeql.yml" and .head_branch == "master"
+          ' <<< "$run" > /dev/null; then
+            echo 'CodeQL on master: a superseded head is still re-run.'
+            current="$HEAD_SHA"
+          elif [[ "$RUN_EVENT" == pull_request ]]; then
             if [[ -z "$PR_NUMBER" ]]; then
               echo 'No same-repository pull request is attached; leaving the run unchanged.'
               exit 0
