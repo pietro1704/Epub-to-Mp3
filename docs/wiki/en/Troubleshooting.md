@@ -11,7 +11,7 @@ Read [execution policy](../../agents/execution-policy.md) for platform and safet
   use `mac:validate` inspection/packaging before a justified rebuild. Follow native
   app logs and the exact build receipt.
 - Flutter: inspect registered Android/desktop adapter and packaged native-library
-  identity. Keep Android paused and use authorized Arch work for its platform.
+  identity. Use authorized Arch work for its platform.
 - Optional server: inspect the Rust server/container revision, configured port,
   paths and logs.
 

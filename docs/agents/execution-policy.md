@@ -19,7 +19,7 @@ Android/Samsung) builds, tests and generates artifacts on Arch or in GitHub CI,
 never on this Mac: do not install or run the Flutter/Dart SDK, Gradle/Android
 tooling or a Windows toolchain here. A Flutter edit made on this Mac is validated
 by Arch or CI, and reading a CI log is not running that platform locally.
-Android work remains paused until the user resumes it. Separately authorized Mac
+Separately authorized Mac
 and Arch work may run concurrently; shared Rust has one named editing owner. Focused CLI/Web
 checks may run on Mac; start Web tests with at most two workers. Host scripts are
 Ruby; their fixture-only host tests may run on Mac.
@@ -183,7 +183,8 @@ Three layers keep a host from recompiling `converter-ffi` on every install.
   hashes and the Mach-O CPU, installs atomically and writes a `.prebuilt.json`
   stamp. A miss, offline run or failed check exits 1 and the task compiles
   locally as before. `EPUB2MP3_FFI_PREBUILT=0` skips it. Assets hold no secrets;
-  only master publishes. Linux and Android are not published yet.
+  only master publishes. The published targets, Linux and Android included, are
+  `TARGETS` in `scripts/ffi_prebuilt.rb`.
 - **sccache.** Opt in by presence: install it per host with
   `mise use -g sccache@latest` (not a project tool; `brew install sccache`
   compiles Rust on the Mac). `mise.toml` sets `RUSTC_WRAPPER` and
@@ -323,14 +324,11 @@ Operational pitfalls observed in the November 2026 campaign:
   supervised SE1 run consumed about 3 GiB.
 - When storage is low, the agent may prune only reproducible caches under the
   lease and must verify retained artifact hashes before and after.
-- A locked 16e never aborts a device run. The workflow polls `lockState` every
-  5 s (at preflight and again before the test step) for up to
-  `DEVICE_UNLOCK_WAIT_SECONDS` (default 1800), prints one
-  `WAITING_FOR_UNLOCK device=<id> since=<UTC>` line to stderr, reports
-  `waiting_for_unlock`, and continues by itself once the device unlocks; only
-  the timeout marks the run `blocked`. When that line appears, alert Pietro once;
-  do not relaunch. Run the command in the background, not under `nohup` or `&`.
-  The device unified log requires root (exit 77); record it as unobservable.
+- A locked 16e never aborts a device run; how the workflow waits is in
+  [supervised device runs](device-supervised-runs.md#waiting-for-the-phone). When
+  `WAITING_FOR_UNLOCK` appears, alert Pietro once; do not relaunch. Run the command
+  in the background, not under `nohup` or `&`. The device unified log requires
+  root (exit 77); record it as unobservable.
 
 ### Host incident of 2026-11-19 21:35 BRT (2026-11-20 00:35 UTC): x86 CPU CATERR
 

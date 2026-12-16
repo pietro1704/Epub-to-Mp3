@@ -46,7 +46,7 @@ class DevelopmentRunTasksTest < Minitest::Test
     assert_includes tasks, '"mise run ios:device:build"'
     assert_includes tasks, '"mise run ios:device:run"'
     assert_includes tasks, '"mise run ios:build"'
-    # Simulator execution is quarantined; Android work remains paused.
+    # Simulator execution is quarantined.
     refute_includes tasks, '"IOS_TARGET=simulator mise run ios:run"'
     refute_includes tasks, '"mise run flutter:run"'
   end

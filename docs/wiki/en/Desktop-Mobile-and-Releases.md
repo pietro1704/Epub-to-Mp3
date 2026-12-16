@@ -9,7 +9,7 @@ Apple application dependency.
 Flutter owns Linux/Windows/Android with registered native Rust adapters. Follow
 [the Flutter guide](../../../flutter_app/README.md); do not infer a
 remote-server requirement from retained compatibility files. Linux Flutter and
-Android/Samsung work belongs on Arch; Android remains paused until resumed.
+Android/Samsung work belongs on Arch.
 Windows packaging requires the matching toolchain.
 
 All Mac compilation uses guarded tasks. Simulator execution has no host guard

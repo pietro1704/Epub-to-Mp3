@@ -29,7 +29,7 @@ establish acceptance for that checkpoint or the later audit phases.
 Guides describe their own scope and may retain dated examples. Read the canonical
 contract and actual task definition before executing an example. Simulator
 execution has no host guard since 2026-11-22; the supervised SE1/iOS 15.2 route
-in the execution policy is the bounded, report-producing path; Android work remains paused. The map
+in the execution policy is the bounded, report-producing path. The map
 does not authorize dependency compilation, installs, cleanup or publication.
 
 ## Tracked product families
