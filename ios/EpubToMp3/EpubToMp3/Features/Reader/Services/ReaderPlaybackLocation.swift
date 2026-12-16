@@ -29,6 +29,8 @@ enum ReaderGoToReadingTarget {
                  .converterAxis(let owner) where owner != bookID:
                 self = .otherBook
                 return
+            case .converterAxis where player.playbackClock.audioOutput.translatesChapters(ofConverterJob: jobID):
+                proven = true
             case .converterAxis:
                 Self.log.notice("go to reading: saved position (audio on the converter's chapter axis)")
                 self = .savedPositionNotFollowing
@@ -76,7 +78,8 @@ struct ReaderPlaybackLocation {
         // Guessing from the chapter clock here can name another page, at every chunk boundary.
         guard audio != nil || spoken != nil || !player.playbackClock.audioOutput.isBetweenItems else { return nil }
         let queueChapter = state.chapter
-        guard let index = Self.chapterIndex(state: state, audio: audio, spoken: spoken) else { return nil }
+        guard let index = Self.chapterIndex(state: state, audio: audio, spoken: spoken,
+                                            output: player.playbackClock.audioOutput) else { return nil }
         chapterIndex = index
         seconds = audio?.seconds ?? transport.clock.positionSeconds
         duration = audio?.duration ?? transport.clock.durationSeconds
@@ -91,17 +94,28 @@ struct ReaderPlaybackLocation {
         let state = player.captureTransportSample().content
         return chapterIndex(state: state,
                             audio: player.playbackClock.audioOutput.position ?? player.restingAudioOutput,
-                            spoken: state.source == .speech ? player.speechOutput.spokenWord : nil)
+                            spoken: state.source == .speech ? player.speechOutput.spokenWord : nil,
+                            output: player.playbackClock.audioOutput)
     }
 
     private static func chapterIndex(state: PlaybackTransportState.Content, audio: PlaybackAudioOutput.Position?,
-                                     spoken: SpeechFallbackPlayer.SpokenWord?) -> Int? {
+                                     spoken: SpeechFallbackPlayer.SpokenWord?,
+                                     output: PlaybackAudioOutput) -> Int? {
         let base = state.job?.chapterIndexBase == 1 ? 1 : 0
-        let reportedIndex = state.streamingChapterIndex ?? audio?.chapterIndex
         let reportedBase = reportedIndexBase(job: state.job, usesSegmentQueue: state.usesSegmentQueue)
-        guard let index = spoken?.chapterIndex ?? reportedIndex.map({ $0 - reportedBase })
-                ?? state.chapter.map({ $0.index - base }),
-              index >= 0 else { return nil }
+        func translated(_ chapter: Int) -> Int? { output.readerChapter(chapter, jobID: state.job?.jobId) }
+        let reported: Int?
+        if let spoken {
+            reported = spoken.chapterIndex
+        } else if let streaming = state.streamingChapterIndex {
+            reported = translated(streaming - reportedBase)
+        } else if let audio {
+            // Confirmed output is already on the reader's axis.
+            reported = audio.chapterIndex - reportedBase
+        } else {
+            reported = state.chapter.flatMap { translated($0.index - base) }
+        }
+        guard let index = reported, index >= 0 else { return nil }
         return index
     }
 

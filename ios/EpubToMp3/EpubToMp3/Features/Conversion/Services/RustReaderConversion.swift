@@ -97,3 +97,13 @@ extension RustConversionCoordinator {
         return try ReaderConversionChapterMap(reader: reader, metadata: session.structureJSON())
     }
 }
+
+extension LibraryStore {
+    /// `converterChapterMap` for a library book; nil when its file cannot be opened or trusted.
+    func converterChapterMap(bookID: String) async -> ReaderConversionChapterMap? {
+        guard let file = try? await openBookFileAsync(id: bookID, markingRead: false) else { return nil }
+        let scoped = file.startAccessingSecurityScopedResource()
+        defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+        return await Task.detached { RustConversionCoordinator.converterChapterMap(bookURL: file) }.value
+    }
+}

@@ -123,6 +123,10 @@ final class MacReaderNarrationFollowing {
         composition.onResumeFollowing = { [weak self] in self?.goToNarration() }
         highlight.observe()
         pdfHighlight.observe()
+        player.playbackClock.audioOutput.$chapterMapRevision.dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &observations)
         let clip = scrollView.contentView
         clip.postsBoundsChangedNotifications = true
         NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)
@@ -183,7 +187,8 @@ final class MacReaderNarrationFollowing {
 
     private func updateResumeFollowingOffer() {
         let narratesThisBook = document.currentBookId.map { player.isPlaybackForReaderBook($0) } ?? false
-        composition.setResumeFollowingOffered(follower.isSuspended && narratesThisBook)
+        composition.setResumeFollowingOffered(follower.isSuspended && narratesThisBook
+            && player.narrationHasReaderChapters)
     }
 
     nonisolated static func currentEventIsUserInput() -> Bool {
