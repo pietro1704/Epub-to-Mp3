@@ -5,6 +5,7 @@ import XCTest
 import UIKit
 #endif
 
+#if os(iOS)
 final class IOSMiniPlayerPolicyTests: XCTestCase {
     @MainActor
     func testMiniPlayerShowsWhenPlayableBookExistsOutsideReader() {
@@ -53,6 +54,7 @@ final class IOSMiniPlayerPolicyTests: XCTestCase {
         XCTAssertFalse(visible)
     }
 }
+#endif
 
 #if os(iOS)
 final class IOSAppShellTests: XCTestCase {

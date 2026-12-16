@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 
 enum IOSReaderCoverArtSyncPolicy {
@@ -9,3 +10,4 @@ enum IOSReaderCoverArtSyncPolicy {
         hasSnapshot || isConverting || hasLoadedAudioQueue
     }
 }
+#endif

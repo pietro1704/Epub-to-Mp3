@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 
 @MainActor
@@ -19,3 +20,4 @@ enum IOSReaderPlaybackPreparation {
     }
 
 }
+#endif

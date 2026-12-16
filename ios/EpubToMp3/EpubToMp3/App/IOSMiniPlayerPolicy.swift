@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 
 enum IOSMiniPlayerPolicy {
@@ -19,3 +20,4 @@ enum IOSMiniPlayerPolicy {
         return isValid(currentlyReadingBookID) || isValid(currentBookID)
     }
 }
+#endif
