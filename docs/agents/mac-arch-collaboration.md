@@ -114,14 +114,12 @@ model switch or usage-limit stop re-wrote the whole context.
   `/model` in the empty session (or relaunch with `ai-memory run --yolo`).
 - Long waits: before waiting more than an hour (Pietro away, overnight CI),
   checkpoint and `/clear` instead of idling with a large context.
-- No polling coordinator: workers own their CI, reruns and auto-merge, continue
-  to the next board item on their own and message `epub-coord` only for a lease,
-  a blocker or a decision. No routine status lines to the coordinator (they were
-  a third of its turns). The coordinator runs no restart-on-alert watchdog;
-  it wakes on Pietro or a worker message.
-- Waits: block on the event (`gh run watch ID --exit-status`,
-  `herdr agent wait`, `herdr pane wait-output`) instead of sleep loops; never a
-  `pgrep -f` watcher, which can match its own shell and never exit.
+- No routine status lines: message `epub-coord` only for a lease, a blocker or a
+  decision (they were a third of its turns). Who watches open PRs and CI is in
+  the [execution policy](execution-policy.md).
+- Waits: block on the event (`herdr agent wait`, `herdr pane wait-output`)
+  instead of sleep loops; never a `pgrep -f` watcher, which can match its own
+  shell and never exit. PR checks are not waited for (execution policy).
 - Replies: short. The closing reply of each turn was the largest single cost
   item of the coordinator.
 - Start load: run the coordinator from a checkout that tracks `master`, so it
@@ -294,8 +292,7 @@ no automatic polling service or CI monitoring is installed.
 
 The setup permissions, versions, branch states, message IDs and evidence below
 are preserved as the October 15 record. The protocol above remains the current
-reference; any new task uses [execution policy](execution-policy.md) for platform/safety authorization,
-including the Android pause.
+reference; any new task uses [execution policy](execution-policy.md) for platform/safety authorization.
 
 | ID | Owner | Acceptance | Status |
 | --- | --- | --- | --- |

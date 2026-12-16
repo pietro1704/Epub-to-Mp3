@@ -13,7 +13,7 @@ those manifests, not a duplicated installation list.
   source; it is never committed.
 - CLI: [CLI and Web](CLI-and-Web.md) describes the Rust `convert` task.
 - Flutter: follow [flutter_app/README.md](../../../flutter_app/README.md) and
-  target-platform prerequisites; Android work is currently paused.
+  target-platform prerequisites.
 
 Model installation is explicit. Select/install Piper `pt_BR-faber-medium` through
 the supported client action when desired; preserve other models. A missing model

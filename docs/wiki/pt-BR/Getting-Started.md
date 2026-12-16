@@ -13,7 +13,7 @@ pertencem aos manifestos; a instalação não parte de uma lista duplicada.
   atual; ela nunca é commitada.
 - CLI: [CLI e Web](CLI-and-Web.md) descreve a tarefa Rust `convert`.
 - Flutter: siga [flutter_app/README.md](../../../flutter_app/README.md) e os
-  pré-requisitos da plataforma; trabalho Android está pausado.
+  pré-requisitos da plataforma.
 
 Instalar modelos exige ação explícita. Selecione/instale Piper
 `pt_BR-faber-medium` pela ação disponível no cliente quando desejado; preserve os

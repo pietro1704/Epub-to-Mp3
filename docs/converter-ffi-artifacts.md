@@ -13,7 +13,7 @@ subset recipe. Dedicated Apple tasks include `converter-ffi:ios-device`,
 `converter-ffi:ios-simulator`, `converter-ffi:ios-device:verify` and
 `converter-ffi:ios-packaging:test`. Android tasks include
 `converter-ffi:android-install` and `android:runtime-audit`; inspect their
-prerequisites and platform ownership before use. Android work remains paused.
+prerequisites and platform ownership before use.
 
 The retained `scripts/build_converter_ffi.rb` maps logical targets below.
 `converter-ffi:targets` lists that map; `converter-ffi:validate` checks the host

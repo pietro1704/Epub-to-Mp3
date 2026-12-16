@@ -9,7 +9,7 @@ do aplicativo Apple.
 Flutter atende Linux/Windows/Android com adaptadores Rust nativos registrados.
 Siga o [guia Flutter](../../../flutter_app/README.md); arquivos de compatibilidade
 não comprovam requisito de servidor remoto. Flutter Linux e
-Android/Samsung pertencem ao Arch; Android permanece pausado até retomada.
+Android/Samsung pertencem ao Arch.
 Empacotar Windows exige toolchain correspondente.
 
 Compilação no Mac usa tarefas protegidas. Execução do Simulator está em quarentena;

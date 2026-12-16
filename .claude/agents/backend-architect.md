@@ -24,8 +24,7 @@ For Flutter or parity work only, read [Mac/Arch collaboration](../../docs/agents
 Flutter owns Linux/Windows/Android presentation and Rust bindings; UIKit/AppKit
 owns Apple presentation. Port only the requested behavior using actual binding
 schemas and native platform conventions. Check nullability, defaults, errors,
-progress/cancellation and localized labels at each affected adapter. Android is
-paused until the user resumes it; Flutter Linux/Android execution belongs on
+progress/cancellation and localized labels at each affected adapter. Flutter Linux/Android execution belongs on
 Arch. Assign one shared-Rust editing owner when delegation is authorized.
 
 For a reported job failure, use the local diagnosing-bugs skill. Reconstruct

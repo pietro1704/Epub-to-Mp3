@@ -54,8 +54,8 @@ Map each new device failure to a row here so later runs apply the fix instead of
 | Runner fails to initialize with `com.apple.sharing.authentication` error 12 | iPhone Mirroring is open on the Mac, so the phone refuses the automation session | Close iPhone Mirroring and rerun; report it at once instead of waiting |
 
 ## Waiting for the phone
-`scripts/device-workflow.sh` never needs a human to say the phone is ready, and it does not poll for the unlock itself:
-the phone locked again between the poll and the launch. Both waits are bounded by `DEVICE_UNLOCK_WAIT_SECONDS`
+`scripts/device-workflow.sh` never needs a human to say the phone is ready, and it does not poll for the unlock itself
+(when it did, the phone locked again between the poll and the launch). Both waits are bounded by `DEVICE_UNLOCK_WAIT_SECONDS`
 (default 30 min each):
 
 - **Locked** (`WAITING_FOR_UNLOCK`, printed once): the build runs anyway, then `xcodebuild test-without-building` is

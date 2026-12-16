@@ -47,7 +47,6 @@ After extracting the Linux bundle into its final location, run its
 `${XDG_DATA_HOME:-$HOME/.local/share}/applications`, using absolute, escaped
 paths. Run it again if moving the bundle. It does not start the application.
 
-Android compilation remains paused; source preparation does not resume it.
 Linux builds/runtime acceptance belong on Arch and Windows acceptance needs a
 Windows host. Preserve those boundaries when reporting validation. Native reader
 acceptance remains a separate campaign.

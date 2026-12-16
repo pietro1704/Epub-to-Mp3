@@ -11,7 +11,7 @@ erro/log original e use a menor verificação na interface afetada. Consulte a
   use inspeção/empacotamento de `mac:validate` antes de rebuild justificado. Siga
   logs nativos e receipt exato.
 - Flutter: confira adaptador Android/desktop registrado e identidade da biblioteca
-  nativa empacotada. Mantenha Android pausado e trabalho autorizado dessa plataforma no Arch.
+  nativa empacotada. Mantenha o trabalho autorizado dessa plataforma no Arch.
 - Servidor opcional: inspecione revisão Rust/container, porta, paths e logs.
 
 Informe fallback/voz ativos e preferências explícitas do job quando Piper falhar.

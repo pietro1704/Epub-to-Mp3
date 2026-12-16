@@ -22,7 +22,7 @@ remote commands must identify the current chapter/session, update consistently,
 and release obsolete observers/handlers. Preserve streaming readiness and
 bounded queue memory; measure a gap before prescribing a queue replacement.
 Flutter playback uses the actual binding/player packages; its execution follows
-the Mac/Arch policy and paused Android boundary.
+the Mac/Arch policy.
 
 For synchronization, prefer measured segment timestamps from the final audio.
 Load an immutable alignment snapshot per chapter/run and map time to explicit
