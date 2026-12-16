@@ -1,4 +1,59 @@
 import Foundation
+import os
+
+/// Where "Go to reading" lands, decided once for every Apple client: the narrated passage, else the start of
+/// the playing chapter, else the saved reading position. Audio proven to be another book's moves nothing.
+@MainActor
+enum ReaderGoToReadingTarget {
+    case narration(ReaderPlaybackLocation)
+    case chapterStart(Int)
+    case savedPosition
+    /// The audio counts chapters as the converter does: following it would leave the saved position again.
+    case savedPositionNotFollowing
+    case otherBook
+
+    private static let log = Logger(subsystem: "epub2mp3", category: "ReaderGoToReading")
+
+    init(player: AudioPlayer, bookID: String, outputs: RustConversionOutputStore = .shared) {
+        guard player.location.playingBookID == bookID else {
+            self = Self.saved(reason: "the book is not the one playing")
+            return
+        }
+        var proven = false
+        if !player.isUsingSpeechFallback, let jobID = player.snapshot?.jobId {
+            // An embedded job, or one this reader's own listening started.
+            let bound = player.playbackClock.audioOutput.bookID(for: jobID)
+            switch bound.map({ ReaderAudioOwnership.readerAxis(bookID: $0) })
+                ?? ReaderAudioOwnership(jobID: jobID, rustOutputs: outputs) {
+            case .readerAxis(let owner) where owner != bookID,
+                 .converterAxis(let owner) where owner != bookID:
+                self = .otherBook
+                return
+            case .converterAxis:
+                Self.log.notice("go to reading: saved position (audio on the converter's chapter axis)")
+                self = .savedPositionNotFollowing
+                return
+            case .readerAxis: proven = true
+            case .unrecorded: break
+            }
+        }
+        if !proven, !player.isPlaybackForReaderBook(bookID) {
+            self = Self.saved(reason: "the audio is not known to be this book's")
+        } else if let location = ReaderPlaybackLocation(player: player) {
+            self = .narration(location)
+        } else if let index = ReaderPlaybackLocation.chapterIndex(player: player) {
+            Self.log.notice("go to reading: chapter start (narrated passage unknown)")
+            self = .chapterStart(index)
+        } else {
+            self = Self.saved(reason: "playing chapter unknown")
+        }
+    }
+
+    private static func saved(reason: String) -> ReaderGoToReadingTarget {
+        log.notice("go to reading: saved position (\(reason, privacy: .public))")
+        return .savedPosition
+    }
+}
 
 /// Captures the position before dismissing the player or loading a reader.
 @MainActor
@@ -21,12 +76,7 @@ struct ReaderPlaybackLocation {
         // Guessing from the chapter clock here can name another page, at every chunk boundary.
         guard audio != nil || spoken != nil || !player.playbackClock.audioOutput.isBetweenItems else { return nil }
         let queueChapter = state.chapter
-        let base = state.job?.chapterIndexBase == 1 ? 1 : 0
-        let reportedIndex = state.streamingChapterIndex ?? audio?.chapterIndex
-        let reportedBase = Self.reportedIndexBase(job: state.job, usesSegmentQueue: state.usesSegmentQueue)
-        guard let index = spoken?.chapterIndex ?? reportedIndex.map({ $0 - reportedBase })
-                ?? queueChapter.map({ $0.index - base }),
-              index >= 0 else { return nil }
+        guard let index = Self.chapterIndex(state: state, audio: audio, spoken: spoken) else { return nil }
         chapterIndex = index
         seconds = audio?.seconds ?? transport.clock.positionSeconds
         duration = audio?.duration ?? transport.clock.durationSeconds
@@ -34,6 +84,25 @@ struct ReaderPlaybackLocation {
         self.audio = audio
         self.spoken = spoken
         playsWholeChapterFile = !state.usesSegmentQueue && queueChapter?.downloadUrl != nil
+    }
+
+    /// The playing chapter alone, known even while the narrated passage is not.
+    static func chapterIndex(player: AudioPlayer) -> Int? {
+        let state = player.captureTransportSample().content
+        return chapterIndex(state: state,
+                            audio: player.playbackClock.audioOutput.position ?? player.restingAudioOutput,
+                            spoken: state.source == .speech ? player.speechOutput.spokenWord : nil)
+    }
+
+    private static func chapterIndex(state: PlaybackTransportState.Content, audio: PlaybackAudioOutput.Position?,
+                                     spoken: SpeechFallbackPlayer.SpokenWord?) -> Int? {
+        let base = state.job?.chapterIndexBase == 1 ? 1 : 0
+        let reportedIndex = state.streamingChapterIndex ?? audio?.chapterIndex
+        let reportedBase = reportedIndexBase(job: state.job, usesSegmentQueue: state.usesSegmentQueue)
+        guard let index = spoken?.chapterIndex ?? reportedIndex.map({ $0 - reportedBase })
+                ?? state.chapter.map({ $0.index - base }),
+              index >= 0 else { return nil }
+        return index
     }
 
     /// Segment playback reports a reader index; a whole-file queue reports a snapshot index.

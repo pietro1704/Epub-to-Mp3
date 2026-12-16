@@ -124,3 +124,4 @@ ReaderBookAdapterEquivalenceTests
 PlaybackChapterExecutionTests
 ActiveVoiceLogTests
 PlaybackSeekExecutionTests
+ReaderGoToReadingTargetTests

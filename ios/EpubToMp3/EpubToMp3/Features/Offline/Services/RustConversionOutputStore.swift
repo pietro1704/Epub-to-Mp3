@@ -110,6 +110,11 @@ actor RustConversionOutputStore {
     /// reader chapter list that can differ from the converter's. Nil for a job
     /// without an ownership file; nothing is derived from titles or paths.
     func recordedOwner(ofJob jobID: String) -> (bookID: String, usesReaderAxis: Bool)? {
+        recordedOwnerNow(ofJob: jobID)
+    }
+
+    /// `recordedOwner` for a tap that must position the reader before the next frame: two small files.
+    nonisolated func recordedOwnerNow(ofJob jobID: String) -> (bookID: String, usesReaderAxis: Bool)? {
         guard let directory = try? jobDirectory(jobID), let identity = ownership(at: directory) else { return nil }
         if regularMetadata(at: directory.appendingPathComponent("reader-chapter-map.json")) {
             return (identity.bookID, true)
@@ -201,7 +206,7 @@ actor RustConversionOutputStore {
         }
     }
 
-    private func jobDirectory(_ jobID: String) throws -> URL {
+    nonisolated private func jobDirectory(_ jobID: String) throws -> URL {
         try validateRoot()
         guard !jobID.isEmpty, !jobID.hasPrefix("."),
               !jobID.contains("/"), !jobID.contains("\\"), !jobID.contains("\0") else {
@@ -224,7 +229,7 @@ actor RustConversionOutputStore {
             }
     }
 
-    private func ownership(at directory: URL) -> Ownership? {
+    nonisolated private func ownership(at directory: URL) -> Ownership? {
         let file = directory.appendingPathComponent(Self.ownerFilename)
         guard regularMetadata(at: file), let data = try? Data(contentsOf: file),
               let identity = try? JSONDecoder().decode(Ownership.self, from: data),
@@ -242,7 +247,7 @@ actor RustConversionOutputStore {
         return true
     }
 
-    private func validateRoot() throws {
+    nonisolated private func validateRoot() throws {
         guard Self.hasCanonicalRoot(root) else { throw CocoaError(.fileReadInvalidFileName) }
     }
 
@@ -264,7 +269,7 @@ actor RustConversionOutputStore {
         return true
     }
 
-    private func regularMetadata(at file: URL) -> Bool {
+    nonisolated private func regularMetadata(at file: URL) -> Bool {
         guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
               values.isRegularFile == true, values.isSymbolicLink != true else { return false }
         // A regular file under a symlinked .jobs directory is not an owned receipt.

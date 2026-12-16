@@ -142,6 +142,17 @@ final class BookOpenScreenController: UIViewController {
         readingPosition.revealPlaybackLocation(location)
     }
 
+    func goToReading(_ target: ReaderGoToReadingTarget) {
+        switch target {
+        case .narration(let location): revealPlaybackLocation(location)
+        case .chapterStart(let index):
+            narrationPairing.userAskedToGoToReading()
+            readingPosition.revealChapterStart(index)
+        case .savedPosition: narrationPairing.userAskedToGoToReading()
+        case .savedPositionNotFollowing, .otherBook: break
+        }
+    }
+
     /// Source metadata lets streamed playback navigate before audio is ready.
     var playbackChapterEstimates: [Int: TimeInterval] {
         if let pdf = composition.contentSurface.pdfPresentation?.audioMap { return pdf.chapterEstimates }

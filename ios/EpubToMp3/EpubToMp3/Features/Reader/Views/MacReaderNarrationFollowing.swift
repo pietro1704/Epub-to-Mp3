@@ -19,6 +19,7 @@ final class MacReaderNarrationFollowing {
     private var observations: Set<AnyCancellable> = []
     private var isObserving = false
     private var goToNarrationTask: Task<Void, Never>?
+    private var isGoToNarrationPending = false
     private let pdfPlace = PDFNarratedPlace()
     private lazy var follower = ReaderNarrationFollower(
         jumps: player.narrationJumps.eraseToAnyPublisher(),
@@ -74,19 +75,39 @@ final class MacReaderNarrationFollowing {
     /// "Go to reading": shows the spoken passage even while paused. A reader that was just opened waits for its
     /// saved position to be restored first, so the restore does not move it away again.
     func goToNarration() {
-        follower.userAskedToGoToReading()
         goToNarrationTask?.cancel()
+        isGoToNarrationPending = false
+        if let bookID = document.currentBookId ?? player.location.readingBookID {
+            switch ReaderGoToReadingTarget(player: player, bookID: bookID) {
+            case .savedPositionNotFollowing, .otherBook: return
+            default: break
+            }
+        }
+        follower.userAskedToGoToReading()
+        isGoToNarrationPending = true
+        if applyPendingGoToNarration() { return }
         goToNarrationTask = Task { [weak self] in
             for _ in 0..<100 {
                 guard let self, !Task.isCancelled else { return }
-                if self.document.hasRestoredInitialPosition, !self.document.isRestoringInitialPosition {
-                    self.followNarration()
-                    self.refresh()
-                    return
-                }
+                if self.applyPendingGoToNarration() { return }
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
+    }
+
+    /// Positions a pending "Go to reading" once the reader has restored. The book load calls it before its
+    /// loading cover hides, so the previous page is never shown.
+    @discardableResult
+    func applyPendingGoToNarration() -> Bool {
+        guard isGoToNarrationPending else { return true }
+        guard document.hasRestoredInitialPosition, !document.isRestoringInitialPosition else { return false }
+        // Stays pending while the narrated chapter still waits for the catalog.
+        let positioned = followNarration()
+        guard positioned || document.fulltext != nil || scrollView.documentView is MacReaderPDFView else { return false }
+        isGoToNarrationPending = false
+        showPlayingChapterIfPassageUnknown()
+        refresh()
+        return true
     }
 
     func observe() {
@@ -130,6 +151,7 @@ final class MacReaderNarrationFollowing {
 
     func stop() {
         goToNarrationTask?.cancel()
+        isGoToNarrationPending = false
         observations.removeAll()
         follower.stop()
         highlight.stop()
@@ -278,34 +300,50 @@ final class MacReaderNarrationFollowing {
 
     // MARK: Following
 
-    private func followNarration() {
+    @discardableResult
+    private func followNarration() -> Bool {
         if let pdf = scrollView.documentView as? MacReaderPDFView {
             // Following waits while a streamed listening has not reported where it is; "Go to reading" still
             // falls back to the chapter clock's estimate.
             let place = narratedPlace(in: pdf)
             if let line = place.flatMap({ PDFNarratedLine($0, in: pdf) }) {
                 pdf.go(to: line.destination)
-                return
+                return true
             }
             let page = place?.page ?? (follower.isRevealing ? nil
                 : ReaderPlaybackLocation(player: player).flatMap { spokenPage($0, in: pdf) })
-            guard let page, let target = pdf.document?.page(at: page) else { return }
+            guard let page, let target = pdf.document?.page(at: page) else { return false }
             pdf.go(to: target)
+            return true
         } else if let location = ReaderPlaybackLocation(player: player) {
-            revealText(location)
+            return revealText(location)
         }
+        return false
     }
 
-    private func revealText(_ location: ReaderPlaybackLocation) {
-        guard let chapters = document.fulltext?.chapters,
-              let index = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex }) else { return }
+    /// "Go to reading" only: automatic following stays put until the narrated passage is known.
+    private func showPlayingChapterIfPassageUnknown() {
+        guard let bookID = document.currentBookId,
+              case .chapterStart(let sourceIndex) = ReaderGoToReadingTarget(player: player, bookID: bookID),
+              let index = document.fulltext?.chapters.firstIndex(where: { $0.zeroBasedEpubIndex == sourceIndex }),
+              document.selectedChapter != index else { return }
+        showChapterIndex(index)
+    }
+
+    private func revealText(_ location: ReaderPlaybackLocation) -> Bool {
+        // While the catalog loads, only the prepared chapter on screen can be positioned.
+        let prepared = document.activePreparedChapter?.chapter
+        guard let chapters = document.fulltext?.chapters ?? prepared.map({ [$0] }),
+              let found = chapters.firstIndex(where: { $0.zeroBasedEpubIndex == location.chapterIndex })
+        else { return false }
+        let index = document.fulltext == nil ? document.selectedChapter : found
         if document.selectedChapter != index { showChapterIndex(index) }
         guard let text = scrollView.documentView as? NSTextView, let manager = text.layoutManager,
-              text.string.utf16.count > 0 else { return }
-        let offset = min(location.characterOffset(chapterText: chapters[index].text, renderedText: text.string),
+              text.string.utf16.count > 0 else { return false }
+        let offset = min(location.characterOffset(chapterText: chapters[found].text, renderedText: text.string),
                          text.string.utf16.count - 1)
         manager.textContainers.forEach { manager.ensureLayout(for: $0) }
-        guard let line = MacReaderTextLayout.lineRect(forCharacterAt: offset, in: text) else { return }
+        guard let line = MacReaderTextLayout.lineRect(forCharacterAt: offset, in: text) else { return false }
         let clip = scrollView.contentView
         let lineY = line.minY
         let target = pageStarts(in: text).map { $0[MacReaderTextLayout.pageIndex(of: lineY, in: $0)] }
@@ -314,6 +352,7 @@ final class MacReaderNarrationFollowing {
                                  paginated: settings.readerLayout == .paginated)
         clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: target))
         scrollView.reflectScrolledClipView(clip)
+        return true
     }
 
     /// The scroll offset that shows the line at `lineY`: the start of the page that holds it.

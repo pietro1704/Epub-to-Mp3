@@ -330,6 +330,34 @@ final class MacFullPlayerParityTests: XCTestCase {
         XCTAssertEqual(jumps, 2)
     }
 
+    /// APPLE-GO-TO-READING-REVEALS-PLACE: the reader is positioned while the player still covers it.
+    func testMacGoToReadingPositionsTheReaderBeforeClosingThePlayer() throws {
+        let suite = "MacFullPlayerGoToReading.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("playing-book", forKey: AudioPlayer.currentBookIDDefaultsKey)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
+        let presentation = PlayerPresentation(defaults: defaults)
+        presentation.showFullPlayer()
+        var coveredWhenPositioned: [Bool] = []
+        let controller = MacFullPlayerViewController(player: player,
+            library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            presentation: presentation, onStartPlayback: {},
+            onGoToReading: { _ in coveredWhenPositioned.append(presentation.showingFullPlayer) })
+        func button(in view: NSView) -> NSButton? {
+            if let button = view as? NSButton,
+               button.accessibilityIdentifier() == "fullPlayer.goToReading" { return button }
+            return view.subviews.lazy.compactMap(button(in:)).first
+        }
+        let goTo = try XCTUnwrap(button(in: controller.view))
+
+        NSApp.sendAction(try XCTUnwrap(goTo.action), to: goTo.target, from: goTo)
+
+        XCTAssertEqual(coveredWhenPositioned, [true])
+        XCTAssertFalse(presentation.showingFullPlayer)
+    }
+
     func testMacFullPlayerOffersTheiPhoneControls() throws {
         let suite = "MacFullPlayerParity.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
