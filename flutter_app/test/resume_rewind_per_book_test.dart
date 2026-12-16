@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // RESUME-REWIND-PER-BOOK: each book can choose its own brief (under 5 min),
 // short and long pause rewinds in its reader settings, "Use default" following
-// Settings; a brief pause does not rewind after the listener moved while paused.
+// Settings; a place the listener chose while paused plays exactly from there.
 
 /// The rule itself is converter-core's (EPUB2MP3_CONVERTER_FFI points at a built converter-ffi).
 final _withoutCore = ConverterCoreJson.available
@@ -120,7 +120,7 @@ void main() {
       expect(rewind('book-b', 120, long), 30);
     });
 
-    test('a brief pause does not rewind after the listener moved', () async {
+    test('a chosen place plays exactly from there, whatever the pause', () async {
       await ResumeStore(prefs).saveBookPosition('book', 0, 120, heardAt: t0);
       const brief = Duration(minutes: 4);
       expect(rewind('book', 120, brief), 2);
@@ -133,8 +133,13 @@ void main() {
       expect(rewind('book', 300, brief), 0, reason: 'the move was saved');
       expect(
         rewind('book', 300, const Duration(minutes: 6)),
-        10,
-        reason: 'a short pause still rewinds',
+        0,
+        reason: 'a short pause after the move plays from the chosen place',
+      );
+      expect(
+        rewind('book', 300, const Duration(days: 3)),
+        0,
+        reason: 'so does a long one',
       );
     });
 
