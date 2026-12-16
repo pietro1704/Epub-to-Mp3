@@ -53,15 +53,32 @@ run_drive() {
   timeout --kill-after=30 "$drive_timeout" mise exec -- flutter drive --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk --driver=test_driver/integration_test.dart --target=integration_test/android_piper_inference_test.dart -d emulator-5554 2>&1 | tee ../.reports/tts-preferences/android-inference.log
 }
 
+# True when the emulator dropped off adb before any test reported a result, and came back in time.
+emulator_lost_and_back() {
+  local deadline
+  if [[ "$(adb -s emulator-5554 get-state 2>/dev/null | tr -d '\r')" == device ]]; then return 1; fi
+  if grep -qF 'Some tests failed' ../.reports/tts-preferences/android-inference.log; then return 1; fi
+  adb reconnect offline || true
+  deadline=$((SECONDS + ${ANDROID_RECONNECT_TIMEOUT_SECONDS:-120}))
+  while [[ "$(adb -s emulator-5554 get-state 2>/dev/null | tr -d '\r')" != device ]]; do
+    if (( SECONDS >= deadline )); then return 1; fi
+    sleep 1
+  done
+}
+
 cd flutter_app
 for attempt in 1 2; do
   drive_status=0
   run_drive || drive_status=$?
   if [[ "$drive_status" -eq 0 ]]; then break; fi
   collect_diagnostics || true
-  # 124: stopped at the limit; 137: needed SIGKILL. Only a hang is retried, never a test failure.
+  # 124: stopped at the limit; 137: needed SIGKILL. Only a hang or a lost emulator is retried, never a test failure.
   if [[ "$attempt" -eq 1 && ( "$drive_status" -eq 124 || "$drive_status" -eq 137 ) ]]; then
     echo "::warning::flutter drive hung for ${drive_timeout}s; retrying once."
+    continue
+  fi
+  if [[ "$attempt" -eq 1 ]] && emulator_lost_and_back; then
+    echo '::warning::The emulator went offline before any test result; it is back, retrying once.'
     continue
   fi
   exit "$drive_status"

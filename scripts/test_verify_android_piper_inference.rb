@@ -32,7 +32,10 @@ class AndroidInferenceRunnerTest < Minitest::Test
       }
       case ARGV.join(' ')
       when 'devices -l' then puts 'List of devices attached'
-      when '-s emulator-5554 get-state' then puts ENV.fetch('TEST_ANDROID_STATE', 'device')
+      when '-s emulator-5554 get-state'
+        reconnected = File.read(ENV.fetch('TEST_ANDROID_ADB_CALLS')).include?('"reconnect"')
+        puts reconnected && ENV['TEST_ANDROID_RECOVERS'] ? 'device' : ENV.fetch('TEST_ANDROID_STATE', 'device')
+      when 'reconnect offline' then puts 'reconnecting emulator-5554'
       when /logcat/ then puts 'FAKE_LOGCAT_LINE'
       else puts properties.fetch(ARGV.last)
       end
@@ -46,6 +49,7 @@ class AndroidInferenceRunnerTest < Minitest::Test
       attempt = File.readlines(counter).length
       sleep 8 if attempt <= Integer(ENV.fetch('TEST_ANDROID_HANGS', '0'))
       puts ENV.fetch('TEST_ANDROID_MARKER', "ANDROID_JNI_JOB_IDENTITY: defaults=2 distinct=true state=failed audio=none\\nANDROID_FABER_ABI_TRANSLATION: model=pt_BR-faber-medium")
+      exit 0 if attempt > Integer(ENV.fetch('TEST_ANDROID_FAILURES', '99'))
       exit Integer(ENV.fetch('TEST_ANDROID_EXIT', '0'))
     RUBY
     FileUtils.chmod(0o755, Dir.glob(File.join(@bin, '*')))
@@ -60,7 +64,8 @@ class AndroidInferenceRunnerTest < Minitest::Test
     command = ['bash', @script]
     command << mode unless mode.nil?
     Open3.capture3({ 'PATH' => "#{@bin}:#{ENV.fetch('PATH')}", 'TEST_ANDROID_CALLS' => @calls,
-                    'TEST_ANDROID_ADB_CALLS' => @adb_calls }.merge(environment),
+                    'TEST_ANDROID_ADB_CALLS' => @adb_calls,
+                    'ANDROID_RECONNECT_TIMEOUT_SECONDS' => '1' }.merge(environment),
                    '/bin/sh', '-c', command.shelljoin, chdir: @directory)
   end
 
@@ -121,6 +126,36 @@ class AndroidInferenceRunnerTest < Minitest::Test
   def test_real_test_failure_is_never_retried
     _output, _error, status = invoke('TEST_ANDROID_EXIT' => '23')
     assert_equal 23, status.exitstatus
+    assert_equal 1, drive_attempts
+  end
+
+  # Post-merge run 49767829787: the emulator went offline right after the APK install and no test ran.
+  def test_drive_lost_to_an_offline_emulator_is_retried_once_after_it_returns
+    output, error, status = invoke('TEST_ANDROID_EXIT' => '1', 'TEST_ANDROID_FAILURES' => '1',
+                                   'TEST_ANDROID_STATE' => 'offline', 'TEST_ANDROID_RECOVERS' => '1')
+    assert status.success?, error
+    assert_equal 2, drive_attempts
+    assert_includes output, 'ANDROID_DIAGNOSTICS: adbState=offline'
+    assert_includes output, '::warning::The emulator went offline'
+  end
+
+  def test_second_loss_of_the_emulator_fails_without_a_third_attempt
+    _output, _error, status = invoke('TEST_ANDROID_EXIT' => '1', 'TEST_ANDROID_STATE' => 'offline',
+                                     'TEST_ANDROID_RECOVERS' => '1')
+    assert_equal 1, status.exitstatus
+    assert_equal 2, drive_attempts
+  end
+
+  def test_emulator_that_never_returns_is_not_retried
+    _output, _error, status = invoke('TEST_ANDROID_EXIT' => '1', 'TEST_ANDROID_STATE' => 'offline')
+    assert_equal 1, status.exitstatus
+    assert_equal 1, drive_attempts
+  end
+
+  def test_reported_test_failure_is_not_retried_even_when_the_emulator_is_offline
+    _output, _error, status = invoke('TEST_ANDROID_EXIT' => '1', 'TEST_ANDROID_STATE' => 'offline',
+                                     'TEST_ANDROID_RECOVERS' => '1', 'TEST_ANDROID_MARKER' => 'Some tests failed.')
+    assert_equal 1, status.exitstatus
     assert_equal 1, drive_attempts
   end
 
