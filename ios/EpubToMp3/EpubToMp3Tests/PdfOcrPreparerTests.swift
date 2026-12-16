@@ -143,7 +143,8 @@ final class PdfOcrPreparerTests: XCTestCase {
 
         highlight.observe()
         defer { highlight.stop() }
-        for _ in 0..<150 where PdfOcrPreparer.storedWords(url)[1] == nil {
+        // Vision took over 15 s on an overloaded hosted runner; the wait ends as soon as it stores.
+        for _ in 0..<600 where PdfOcrPreparer.storedWords(url)[1] == nil {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
 
