@@ -143,6 +143,10 @@ final class ReaderInteraction: NSObject, UIScrollViewDelegate, UIGestureRecogniz
             if let turned = pageNavigation.release(cancelled: gesture.state == .cancelled) {
                 if turned {
                     onUserNavigation?()
+                    // The fixture's page counter follows tap turns; a finger turn moves the offset, so read it from there.
+                    if ProcessInfo.processInfo.arguments.contains("-uiTestFixture") {
+                        textPresentation.uiTestPageNumber = composition.textViewport.pageNumber(at: scrollView.contentOffset.y)
+                    }
                     textPresentation.updatePageIndicator(); readingPosition.persistReadingProgress()
                 }
                 return
