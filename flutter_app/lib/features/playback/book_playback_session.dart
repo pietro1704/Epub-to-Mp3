@@ -42,7 +42,9 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _startConversion() async {
+  /// [fromSavedPlace]: the automatic start on a cold open, which resumes the saved
+  /// listening chapter rather than the chapter the reader last displayed.
+  Future<void> _startConversion({bool fromSavedPlace = false}) async {
     debugPrint(
       'BookOpenScreen: start conversion requested for ${widget.bookId}',
     );
@@ -97,12 +99,14 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
                 // A converter that cannot start inside a chapter (Android) still starts at the
                 // chapter the reader shows (its last published position, else the chapter it
                 // last displayed); the saved listening only applies without a reader.
-                ? shown?.chapterIndex ??
-                      ref
-                          .read(sharedPrefsProvider)
-                          .getInt('readPos_ch_${widget.bookId}') ??
-                      savedChapter ??
-                      0
+                ? playbackStartChapter(
+                    shown: shown?.chapterIndex,
+                    lastDisplayed: ref
+                        .read(sharedPrefsProvider)
+                        .getInt('readPos_ch_${widget.bookId}'),
+                    saved: savedChapter,
+                    fromSavedPlace: fromSavedPlace,
+                  )
                 : _sourceChapterIndexForPlayerIndex(
                     player,
                     player.currentIndexValue!,

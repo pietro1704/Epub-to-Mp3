@@ -21,7 +21,7 @@ extension _BookPlaybackResume on BookPlaybackSession {
       firstChapterIndex: playable.first,
       lastChapterIndex: playable.last,
     );
-    if (start) await _startConversion();
+    if (start) await _startConversion(fromSavedPlace: true);
   }
 
   void _startResumeListener(AudioPlayerInterface player) {
