@@ -253,7 +253,8 @@ final class PlaybackSeekExecution {
             guard let self else { return }
             if !finished, mayRetry, generation == self.seekGeneration, self.isItemReady() {
                 // One repeat for the same request while the item is ready: "listen from this page" is not lost.
-                self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, mayRetry: false)
+                // shouldResume is the live intent (a pause during the jump clears it), not the original request.
+                self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: shouldResume, mayRetry: false)
                 return
             }
             self.actions.seeking(false)

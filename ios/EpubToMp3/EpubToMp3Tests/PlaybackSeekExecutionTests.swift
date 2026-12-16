@@ -125,5 +125,24 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(againCalls(), 2, "Only one repeat")
         XCTAssertEqual(again.clock.positionSeconds, 5)
     }
+
+    /// The repeat honours the live intent reported by the failed jump (a pause during the jump clears it), not the
+    /// autoplay of the original request. The fixture is paused, so the original request is false.
+    @MainActor
+    func testRepeatUsesTheIntentReportedByTheFailedJump() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var autoplays: [Bool] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.seekPerformer = { _, autoplay, completed in
+            autoplays.append(autoplay)
+            completed(autoplays.count > 1, autoplay || autoplays.count == 1)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(autoplays, [false, true], "Repeat takes shouldResume from the failed jump")
+    }
 }
 #endif
