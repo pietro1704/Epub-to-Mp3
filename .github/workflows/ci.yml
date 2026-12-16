@@ -553,7 +553,7 @@ jobs:
           wrapper="$(mise where flutter)/bin/cache/artifacts/gradle_wrapper"
           install -m 755 "$wrapper/gradlew" flutter_app/android/gradlew
           install -m 644 "$wrapper/gradle/wrapper/gradle-wrapper.jar" flutter_app/android/gradle/wrapper/gradle-wrapper.jar
-      - name: Prove the Maven Central mirror serves kotlin-gradle-plugins-bom
+      - name: Prove the Maven Central mirror serves the plugin classpath
         working-directory: flutter_app/android
         run: mise exec -- ruby ../../scripts/ci_gradle_mirror_proof.rb
       - name: Run Android JVM tests without packaging Flutter assets
