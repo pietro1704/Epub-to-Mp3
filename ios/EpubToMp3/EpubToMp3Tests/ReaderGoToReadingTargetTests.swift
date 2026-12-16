@@ -50,6 +50,9 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
 
     func testAnUnrecordedOwnerGoesToTheNarrationOfTheBookBeingPlayed() throws {
         try play(job: "no-record")
+        // The narration was started from this book, as the automatic follow requires.
+        defaults.set(2, forKey: AudioPlayer.readerCurrentChapterIndexDefaultsKey)
+        player.rememberReaderPlaybackAnchor()
         XCTAssertTrue(player.isPlaybackForReaderBook("playing"))
 
         switch target() {
