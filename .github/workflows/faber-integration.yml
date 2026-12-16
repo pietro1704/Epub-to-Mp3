@@ -154,6 +154,8 @@ jobs:
         run: |
           mise run android:embedded-deps
           mise exec -- rustup target add aarch64-linux-android
+      - name: Ask the Maven Central mirror first
+        uses: ./.github/actions/gradle-maven-mirror
       - name: Build fresh Piper JNI and audited ARM64 APK
         id: main-ui-apk
         env:
