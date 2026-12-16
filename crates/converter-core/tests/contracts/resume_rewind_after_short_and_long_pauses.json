@@ -15,7 +15,12 @@
       { "pausedAtMs": 1000000, "nowMs": 1239000, "positionSeconds": 120, "alreadyRewoundSeconds": 15 },
       { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 15, "bookShortRewindSeconds": 60 },
       { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "shortRewindSeconds": 15, "bookShortRewindSeconds": 7 },
-      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "longRewindSeconds": 60, "bookLongRewindSeconds": 0 }
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "longRewindSeconds": 60, "bookLongRewindSeconds": 0 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "savedPositionSeconds": 40 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "savedPositionSeconds": 40 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "savedPositionSeconds": 120.8 },
+      { "pausedAtMs": 1000000, "nowMs": 87400000, "positionSeconds": 120, "savedPositionSeconds": 119.5 },
+      { "pausedAtMs": 1000000, "nowMs": 1300000, "positionSeconds": 120, "savedPositionSeconds": 121.5 }
     ]
   },
   "expected": {
@@ -33,7 +38,12 @@
       { "pause": "micro", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
       { "pause": "short", "rewindSeconds": 60.0, "positionSeconds": 60.0 },
       { "pause": "short", "rewindSeconds": 15.0, "positionSeconds": 105.0 },
-      { "pause": "long", "rewindSeconds": 0.0, "positionSeconds": 120.0 }
+      { "pause": "long", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "short", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "long", "rewindSeconds": 0.0, "positionSeconds": 120.0 },
+      { "pause": "short", "rewindSeconds": 10.0, "positionSeconds": 110.0 },
+      { "pause": "long", "rewindSeconds": 30.0, "positionSeconds": 90.0 },
+      { "pause": "short", "rewindSeconds": 0.0, "positionSeconds": 120.0 }
     ]
   }
 }

@@ -32,9 +32,6 @@ class ResumeRewind {
   final ConverterCoreJson? _core;
   final DateTime Function() _now;
 
-  /// A player more than this far from the saved place was moved while paused.
-  static const _moveToleranceSeconds = 1.0;
-
   /// Seconds to step back from [positionSeconds] (in the current chapter) of
   /// [bookId]; null app-wide settings use converter-core's defaults.
   double seconds(
@@ -46,10 +43,7 @@ class ResumeRewind {
   }) {
     final heardAt = _store.loadBookHeardAt(bookId);
     final saved = _store.loadBookPosition(bookId);
-    final moved =
-        _store.loadBookMovedAfterPause(bookId) ||
-        (saved != null &&
-            (saved.seconds - positionSeconds).abs() > _moveToleranceSeconds);
+    final moved = _store.loadBookMovedAfterPause(bookId);
     try {
       final result = (_core ?? _platformCore())?.playbackResumeRewind({
         'pausedAtMs': ?heardAt?.millisecondsSinceEpoch,
@@ -62,6 +56,8 @@ class ResumeRewind {
         'bookShortRewindSeconds': ?_books.seconds(bookId, RewindLength.short),
         'bookLongRewindSeconds': ?_books.seconds(bookId, RewindLength.long),
         if (moved) 'movedAfterPause': true,
+        // converter-core decides whether the player sits away from the saved place.
+        'savedPositionSeconds': ?saved?.seconds,
       });
       final seconds = result?['rewindSeconds'];
       return seconds is num ? seconds.toDouble() : 0;
