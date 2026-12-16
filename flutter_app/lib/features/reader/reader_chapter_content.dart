@@ -75,7 +75,6 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     final textAlign = flutterTextAlign(settings.readerTextAlignment);
     final bodyStyleHtml = Style(
       fontSize: settings.readerOverrideFontSize ? FontSize(bodyFontSize) : null,
-      color: fg,
       fontFamily: settings.readerOverrideFontFamily
           ? bodyStyle.fontFamily
           : null,
@@ -87,7 +86,6 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     );
     final headingStyleHtml = Style(
       fontSize: settings.readerOverrideFontSize ? FontSize(headingCap) : null,
-      color: fg,
       fontFamily: settings.readerOverrideFontFamily
           ? headingStyle.fontFamily
           : null,
@@ -106,6 +104,15 @@ class ReaderHtmlChapterContent extends StatelessWidget {
     final sourceStyles = bookCss == null
         ? <String, Style>{}
         : rulesInUse(Style.fromCss(bookCss, null), pageHtml);
+    // iPhone reference: the publisher's colours are kept only in the Light theme; any other
+    // theme paints its own foreground (EpubFontPresentation.applyThemeAndOverrides).
+    final keepsBookColours = settings.readerTheme == ReaderTheme.light;
+    Style themed(String selector, Style base) {
+      final source = sourceStyles[selector] ?? Style();
+      final bookColour = keepsBookColours ? source.color : null;
+      return source.merge(base).copyWith(color: bookColour ?? fg);
+    }
+
     return Html(
       // The rules go once, in `style`: a `<style>` block would apply them all again.
       data: svgPicturesAsImages(tablesAsBlocks(pageHtml)),
@@ -138,16 +145,16 @@ class ReaderHtmlChapterContent extends StatelessWidget {
       ],
       style: bySpecificity({
         ...sourceStyles,
-        'body': (sourceStyles['body'] ?? Style()).merge(bodyStyleHtml),
-        'p': (sourceStyles['p'] ?? Style()).merge(bodyStyleHtml),
-        'div': (sourceStyles['div'] ?? Style()).merge(bodyStyleHtml),
-        'span': (sourceStyles['span'] ?? Style()).merge(bodyStyleHtml),
-        'h1': (sourceStyles['h1'] ?? Style()).merge(headingStyleHtml),
-        'h2': (sourceStyles['h2'] ?? Style()).merge(headingStyleHtml),
-        'h3': (sourceStyles['h3'] ?? Style()).merge(headingStyleHtml),
-        'h4': (sourceStyles['h4'] ?? Style()).merge(headingStyleHtml),
-        'h5': (sourceStyles['h5'] ?? Style()).merge(headingStyleHtml),
-        'h6': (sourceStyles['h6'] ?? Style()).merge(headingStyleHtml),
+        'body': themed('body', bodyStyleHtml),
+        'p': themed('p', bodyStyleHtml),
+        'div': themed('div', bodyStyleHtml),
+        'span': themed('span', bodyStyleHtml),
+        'h1': themed('h1', headingStyleHtml),
+        'h2': themed('h2', headingStyleHtml),
+        'h3': themed('h3', headingStyleHtml),
+        'h4': themed('h4', headingStyleHtml),
+        'h5': themed('h5', headingStyleHtml),
+        'h6': themed('h6', headingStyleHtml),
         'a': (sourceStyles['a'] ?? Style()).merge(
           Style(color: readerLinkColor(bg)),
         ),
