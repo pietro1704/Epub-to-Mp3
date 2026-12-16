@@ -357,6 +357,18 @@ final class ModelsByLanguageModelTests: XCTestCase {
         XCTAssertEqual(model.actions(for: try row("pt_BR-cadu-medium"), in: "pt"), [.cancelDownload, .revokeTerms])
     }
 
+    /// One rule for iPhone, iPad and Mac: an online voice row offers its sample before and after the consent.
+    func testTheOnlineVoiceRowOffersASampleWithAndWithoutConsent() async throws {
+        for consent in [false, true] {
+            let (model, settings, defaults, name) = try make(FakeSource())
+            defer { defaults.removePersistentDomain(forName: name) }
+            settings.allowOnlineAudioFallback = consent
+            await model.load()
+            let row = try XCTUnwrap(model.state.sections[0].rows.first { $0.id == "edge:pt" })
+            XCTAssertEqual(model.actions(for: row, in: "pt"), [.preview], "consent: \(consent)")
+        }
+    }
+
     func testNarrationSettingsLiveOnTheModelsScreen() async throws {
         let (model, settings, defaults, name) = try make(FakeSource())
         defer { defaults.removePersistentDomain(forName: name) }

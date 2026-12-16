@@ -20,6 +20,8 @@ private struct VoiceAuditionInvocation: @unchecked Sendable {
 @MainActor
 final class VoiceAuditionController: NSObject, AVAudioPlayerDelegate {
     enum State: Equatable { case idle, generating, playing, failed(String) }
+    /// The consent the last sample was started with.
+    private(set) var requestedOnlineFallback = false
     private(set) var state: State = .idle { didSet { onChange?(state) } }
     var onChange: ((State) -> Void)?
     private var generation = UUID()
@@ -74,6 +76,7 @@ final class VoiceAuditionController: NSObject, AVAudioPlayerDelegate {
     @discardableResult
     func start(selection: TtsSelection, language: String, allowOnlineFallback: Bool = false) -> Task<Void, Never> {
         stop()
+        requestedOnlineFallback = allowOnlineFallback
         let attempt = UUID()
         generation = attempt
         state = .generating

@@ -33,7 +33,8 @@ final class VoiceAuditionPresentation: NSObject {
         audition.start(selection: selection, language: language, allowOnlineFallback: allowOnlineFallback)
     }
     #else
-    func present(selection: TtsSelection, language: String, on controller: UIViewController) {
+    func present(selection: TtsSelection, language: String, allowOnlineFallback: Bool = false,
+                 on controller: UIViewController) {
         let alert = UIAlertController(title: L10n.string("voiceAudition.title"),
             message: L10n.string("voiceAudition.preparing"), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.string("voiceAudition.stop"), style: .cancel) { [weak self] _ in self?.audition.stop() })
@@ -45,7 +46,9 @@ final class VoiceAuditionPresentation: NSObject {
             case .generating: break
             }
         }
-        controller.present(alert, animated: true) { [weak self] in self?.audition.start(selection: selection, language: language) }
+        controller.present(alert, animated: true) { [weak self] in
+            self?.audition.start(selection: selection, language: language, allowOnlineFallback: allowOnlineFallback)
+        }
     }
     #endif
 }
