@@ -23,9 +23,15 @@ class GradleCiMirrorTest < Minitest::Test
     refute_match(/allowInsecureProtocol|isAllowInsecureProtocol|verification|checksum/i, INIT.lines.reject { |l| l.start_with?('//') }.join)
   end
 
-  def test_init_script_covers_plugin_management_buildscript_and_dependencies
-    assert_match(/settingsEvaluated\s*\{\s*pluginManagement\.repositories\.mirrorFirst\(\)/m, INIT)
-    assert_match(/allprojects\s*\{[^}]*buildscript\.repositories\.mirrorFirst\(\)[^}]*\brepositories\.mirrorFirst\(\)/m, INIT)
+  def test_init_script_covers_the_plugin_classpath_before_the_settings_script_runs
+    assert_match(/beforeSettings\s*\{[^}]*buildscript\.repositories\.mirrorFirst\(\)/m, INIT)
+    assert_match(/pluginManagement\.repositories\.apply\s*\{\s*if \(isEmpty\(\)\) gradlePluginPortal\(\)\s*mirrorFirst\(\)/m, INIT)
+  end
+
+  def test_init_script_handles_centralized_repositories_and_project_buildscripts
+    assert_match(/settingsEvaluated\s*\{\s*dependencyResolutionManagement\.repositories\.mirrorFirst\(\)/m, INIT)
+    assert_includes INIT, 'RepositoriesMode.PREFER_PROJECT'
+    assert_match(/allprojects\s*\{\s*buildscript\.repositories\.mirrorFirst\(\)\s*if \(projectsDeclareRepositories\) repositories\.mirrorFirst\(\)/m, INIT)
   end
 
   def test_action_installs_the_script_where_every_gradle_run_reads_it
@@ -71,5 +77,7 @@ class GradleCiMirrorTest < Minitest::Test
     proof = File.read(File.join(ROOT, 'scripts/ci_gradle_mirror_proof.rb'))
     assert_includes proof, 'kotlin-gradle-plugins-bom/2.2.20'
     assert_includes proof, 'maven-central.storage-download.googleapis.com'
+    assert_includes proof, 'GRADLE_USER_HOME'
+    assert_includes proof, "'help'"
   end
 end

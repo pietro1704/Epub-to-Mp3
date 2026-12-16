@@ -3,25 +3,46 @@
 // Gradle Plugin Portal). repo.maven.apache.org answers 429 on hosted runners, and
 // Gradle does not move to the next repository after a 429, so the throttled host must
 // not be the first one asked. HTTPS only; checksum and verification settings untouched.
-// Covers settings pluginManagement, project buildscript classpaths and dependencies,
-// in every build including the Flutter plugin loader's included build.
+//
+// Coverage, in every build including the Flutter plugin loader's included build:
+// - beforeSettings runs before the settings script, so the mirror is already in place
+//   for its pluginManagement and plugins {} resolution and for the settings classpath.
+//   An empty pluginManagement list means "implicit Plugin Portal", so the portal is
+//   added explicitly after the mirror to keep it.
+// - dependencyResolutionManagement (FAIL_ON_PROJECT_REPOS in flutter_tools/gradle)
+//   gets the mirror in settings; project repositories are only touched when the build
+//   lets projects declare their own (PREFER_PROJECT).
+// - project buildscript classpaths.
 val mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+val mirrorName = "CiMavenCentralMirror"
 
 fun RepositoryHandler.mirrorFirst() {
-    if (any { it is MavenArtifactRepository && it.name == "CiMavenCentralMirror" }) return
+    if (any { it.name == mirrorName }) return
     val mirror = maven {
-        name = "CiMavenCentralMirror"
+        name = mirrorName
         setUrl(mirrorUrl)
     }
     remove(mirror)
     addFirst(mirror)
 }
 
+var projectsDeclareRepositories = true
+
+gradle.beforeSettings {
+    buildscript.repositories.mirrorFirst()
+    pluginManagement.repositories.apply {
+        if (isEmpty()) gradlePluginPortal()
+        mirrorFirst()
+    }
+}
+
 gradle.settingsEvaluated {
-    pluginManagement.repositories.mirrorFirst()
+    dependencyResolutionManagement.repositories.mirrorFirst()
+    projectsDeclareRepositories =
+        dependencyResolutionManagement.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT
 }
 
 gradle.allprojects {
     buildscript.repositories.mirrorFirst()
-    repositories.mirrorFirst()
+    if (projectsDeclareRepositories) repositories.mirrorFirst()
 }
