@@ -387,7 +387,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
 
         // Back to the narrated page: only while the open reader (or none) is not on the spoken
         // page. It asks the reader to follow the narration again and opens it at the playing chapter.
-        if (ref.watch(readerNarrationPairedProvider) != true)
+        if (ref.watch(readerShowsNarrationProvider) != true)
           FilledButton.tonalIcon(
             key: const ValueKey('fullPlayer.narratedPage'),
             onPressed: _goToNarratedPage,

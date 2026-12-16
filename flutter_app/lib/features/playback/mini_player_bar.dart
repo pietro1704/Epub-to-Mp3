@@ -269,8 +269,7 @@ class MiniPlayerBar extends ConsumerWidget {
                       : null,
                 ),
 
-                if (ref.watch(readerNarrationPairedProvider) == false ||
-                    ref.watch(readerLeftPlayingChapterProvider))
+                if (ref.watch(readerShowsNarrationProvider) == false)
                   IconButton(
                     key: const ValueKey('miniPlayer.resumeFollow'),
                     tooltip: t?.backToFollowing ?? 'Back to following',
