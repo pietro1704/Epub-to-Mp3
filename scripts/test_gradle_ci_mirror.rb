@@ -69,6 +69,24 @@ class GradleCiMirrorTest < Minitest::Test
     assert_includes guard, 'excludeGroup("io.flutter")'
   end
 
+  # Excluding groups one at a time left every other artifact the mirror lacks one 429 away from
+  # failing the build. Every Maven Central repository must point at the mirror instead.
+  def test_every_maven_central_repository_is_redirected_to_the_mirror
+    code = INIT.lines.reject { |l| l.start_with?('//') }.join
+    guard = code[/fun RepositoryHandler\.keepNonCentralGroupsOffMavenCentral\(\) \{.*?\n\}/m]
+    refute_nil guard
+    assert_includes guard, 'val central = url.host in setOf("repo.maven.apache.org", "repo1.maven.org")'
+    assert_match(/configureEach \{.*if \(central\) setUrl\(mirrorUrl\)/m, guard)
+  end
+
+  # The 429s hit the app's runtime classpath, which `help` never resolves.
+  def test_ci_proof_resolves_the_app_runtime_classpath
+    proof = File.read(File.join(ROOT, 'scripts/ci_gradle_mirror_proof.rb'))
+    assert_includes proof, "':app:dependencies', '--configuration', 'debugRuntimeClasspath'"
+    assert_includes proof, 'unresolved.empty?'
+    assert_includes proof, 'repo1\.maven\.org'
+  end
+
   def test_action_installs_the_script_where_every_gradle_run_reads_it
     action = YAML.load_file(File.join(ACTION_DIR, 'action.yml'))
     assert_equal 'composite', action.dig('runs', 'using')
