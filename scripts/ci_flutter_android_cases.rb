@@ -76,7 +76,8 @@ class CiRuntimeScopeTest
   def test_android_jvm_selection_covers_platform_and_dependency_changes_without_dart_only_builds
     %w[flutter_app/android/app/src/main/kotlin/Removed.kt flutter_app/android/gradle.properties
        flutter_app/pubspec.yaml flutter_app/pubspec.lock scripts/android_jni_exports.rb
-       scripts/fetch_onnxruntime_android.rb].each do |path|
+       scripts/fetch_onnxruntime_android.rb .github/actions/gradle-maven-mirror/action.yml
+       .github/actions/gradle-maven-mirror/maven-mirror.init.gradle.kts scripts/ci_gradle_mirror_proof.rb].each do |path|
       selected, status, err = scope([path])
       assert status.success?, err
       assert_equal 'true', selected.fetch('android'), path

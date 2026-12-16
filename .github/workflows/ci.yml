@@ -105,7 +105,7 @@ jobs:
               native_abi = path.start_with?('native/', 'crates/converter-ffi/') || path == '.github/workflows/converter-ffi.yml'
               scopes['rust'] ||= orchestration || shared_build || native_abi || path.start_with?('crates/') || path.end_with?('.rs')
               scopes['flutter'] ||= orchestration || shared_build || shared_core || native_abi || path.start_with?('flutter_app/') || path.match?(/\Ascripts\/(?:build_flutter|build_converter_ffi_android|package_converter_ffi_android|check_direct_runtime)/)
-              scopes['android'] ||= orchestration || shared_build || native_abi || path.start_with?('flutter_app/android/') || %w[flutter_app/pubspec.yaml flutter_app/pubspec.lock].include?(path) || path.match?(/\Ascripts\/(?:build_flutter_android|build_converter_ffi_android|package_converter_ffi_android|fetch_onnxruntime_android|android_jni_exports)/)
+              scopes['android'] ||= orchestration || shared_build || native_abi || path.start_with?('flutter_app/android/', '.github/actions/gradle-maven-mirror/') || path == 'scripts/ci_gradle_mirror_proof.rb' || %w[flutter_app/pubspec.yaml flutter_app/pubspec.lock].include?(path) || path.match?(/\Ascripts\/(?:build_flutter_android|build_converter_ffi_android|package_converter_ffi_android|fetch_onnxruntime_android|android_jni_exports)/)
               scopes['rails'] ||= orchestration || shared_build || shared_core || path.start_with?('ruby_app/', 'crates/converter-wasm/') || %w[Dockerfile .dockerignore .hf-runtime].include?(path)
               # Mac host tests and the scripts the Apple gate runs: the gate executes them.
               native_host = orchestration || path == '.github/workflows/faber-integration.yml' || path == '.github/workflows/native-hook-safety.yml' ||
@@ -478,8 +478,8 @@ jobs:
 
   android-jvm:
     # The integrated Faber APK job already executes the same JVM suite.
-    # Post-merge validation arrives as push or workflow_dispatch (GITHUB_TOKEN
-    # merges); in a called workflow github.workflow_ref names the caller.
+    # Post-merge validation is started by workflow_dispatch only; in a called
+    # workflow github.workflow_ref names the caller.
     if: needs.changes.outputs.android == 'true' && !(inputs.full_validation == true && github.ref == 'refs/heads/master' && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@'))
     name: Android JVM tests
     needs: [changes]
