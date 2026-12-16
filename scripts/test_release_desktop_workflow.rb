@@ -446,6 +446,8 @@ class ReleaseDesktopWorkflowTest < Minitest::Test
     assert_includes steps[install].fetch("run"), "mise exec -- sdkmanager --licenses"
     embedded = File.read(File.expand_path("../mise.toml", __dir__))
     assert_includes embedded, "build-tools;35.0.0", "same build-tools version as android:embedded-deps"
+    # Run 49626800413: Gradle had to download build-tools 36 (android_file_picker) inside the APK build.
+    assert_includes embedded, "build-tools;36.0.0"
   end
 
   # Failure 3: "failed to run custom build command for ort-sys" - only the CI
