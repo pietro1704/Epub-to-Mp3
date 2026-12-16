@@ -89,6 +89,22 @@ final class PlaybackResumeRewindTests: XCTestCase {
         XCTAssertEqual(resumeStore().rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 85, now: now), 15)
     }
 
+    /// converter-core decides whether the player sits away from the saved place; this side only reports both.
+    func testTheRuleReceivesTheSavedPlaceInsteadOfASwiftComparison() throws {
+        let resume = ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults))
+        resume.save(jobId: "book", chapterIndex: 0, position: 40, heard: true)
+        var request = Data()
+        let store = PlaybackResumeStore(store: resume, location: ReaderLocation(defaults: defaults), rewind: {
+            request = $0
+            return Data(#"{"rewindSeconds":0}"#.utf8)
+        })
+        _ = store.rewindOnResume(jobId: "book", chapterIndex: 0, positionSeconds: 120)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: request) as? [String: Any])
+        XCTAssertEqual(sent["savedPositionSeconds"] as? Double, 40)
+        XCTAssertEqual(sent["positionSeconds"] as? Double, 120)
+        XCTAssertEqual(sent["movedAfterPause"] as? Bool, false, "Only a move recorded by a save is flagged here")
+    }
+
     // RESUME-REWIND-PER-BOOK: a brief pause (under 5 minutes) steps back 2 s, unless the listener moved while paused.
     func testNoPauseRewindsAfterTheListenerMoved() {
         let now = Date()

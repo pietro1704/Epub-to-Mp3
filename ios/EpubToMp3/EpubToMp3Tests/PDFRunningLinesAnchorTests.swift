@@ -69,7 +69,8 @@ final class PDFRunningLinesAnchorTests: XCTestCase {
         let elapsed = Date().timeIntervalSince(start)
         XCTAssertEqual(map.pages.count, 300)
         XCTAssertEqual(map.anchor(page: 20)?.chapterIndex, 1)
-        XCTAssertLessThan(elapsed, 8, "mapping took \(elapsed) s")
+        // The regression took most of a minute; a slow shared CI runner needed 10.8 s for the fast path.
+        XCTAssertLessThan(elapsed, 25, "mapping took \(elapsed) s")
     }
 
 }

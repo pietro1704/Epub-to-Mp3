@@ -179,7 +179,7 @@ export class StreamPlayer {
     try {
       result = this.resumeRule({
         pausedAtMs: paused.ms, nowMs: this.now(), positionSeconds: position,
-        movedAfterPause: Math.abs(position - paused.position) > 0.5,
+        savedPositionSeconds: paused.position,
       })
     } catch { return }
     const seconds = position - (Number.isFinite(result?.positionSeconds) ? result.positionSeconds : position)

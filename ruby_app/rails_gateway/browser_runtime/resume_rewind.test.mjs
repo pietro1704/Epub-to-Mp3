@@ -37,7 +37,7 @@ test("resuming after a pause asks the Rust rule and steps back by its answer", a
   audio.paused = false
   player.resumed()
   await settled()
-  assert.deepEqual(requests, [ { pausedAtMs: 1_000, nowMs: 1_000 + 360_000, positionSeconds: 30, movedAfterPause: false } ])
+  assert.deepEqual(requests, [ { pausedAtMs: 1_000, nowMs: 1_000 + 360_000, positionSeconds: 30, savedPositionSeconds: 30 } ])
   assert.equal(audio.currentTime, 20)
 })
 
@@ -69,7 +69,8 @@ test("a position chosen while paused is reported to the rule and resumes where i
   clock.now += 20_000
   player.resumed()
   await settled()
-  assert.equal(requests[0].movedAfterPause, true)
+  assert.equal(requests[0].savedPositionSeconds, 30)
+  assert.equal(requests[0].positionSeconds, 50)
   assert.equal(audio.currentTime, 50)
 })
 

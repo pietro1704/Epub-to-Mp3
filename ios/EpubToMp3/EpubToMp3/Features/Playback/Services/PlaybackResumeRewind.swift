@@ -97,11 +97,12 @@ struct PlaybackResumeRewind {
     }
 
     /// Seconds to step back, inside the current chapter, when the book paused at `pausedAt` resumes at
-    /// `positionSeconds`. `alreadyRewoundSeconds` is what the saved position already stepped back;
-    /// `movedAfterPause` is true when the listener picked another place while the book was paused.
+    /// `positionSeconds`. `savedPositionSeconds` is the place saved at the pause;
+    /// `alreadyRewoundSeconds` is what the saved position already stepped back;
+    /// `movedAfterPause` is true when a save recorded the listener picking another place while paused.
     /// `bookID` selects the book's own choices, when it has them.
     static func seconds(
-        pausedAt: Date?, now: Date = Date(), positionSeconds: TimeInterval,
+        pausedAt: Date?, now: Date = Date(), positionSeconds: TimeInterval, savedPositionSeconds: TimeInterval? = nil,
         alreadyRewoundSeconds: TimeInterval = 0, movedAfterPause: Bool = false, bookID: String? = nil,
         defaults: UserDefaults = .standard, call: Rewind = embeddedRewind
     ) -> TimeInterval {
@@ -109,6 +110,7 @@ struct PlaybackResumeRewind {
             let pausedAtMs: Double?
             let nowMs: Double
             let positionSeconds: Double
+            let savedPositionSeconds: Double?
             let microRewindSeconds: Double?
             let shortRewindSeconds: Double?
             let longRewindSeconds: Double?
@@ -126,6 +128,7 @@ struct PlaybackResumeRewind {
         func own(_ length: Length) -> Double? { bookID.flatMap { book.seconds(length, bookID: $0) }.map(Double.init) }
         let request = Request(
             pausedAtMs: millis(pausedAt), nowMs: millis(now), positionSeconds: positionSeconds,
+            savedPositionSeconds: savedPositionSeconds,
             microRewindSeconds: global(.micro), shortRewindSeconds: global(.short), longRewindSeconds: global(.long),
             bookMicroRewindSeconds: own(.micro), bookShortRewindSeconds: own(.short), bookLongRewindSeconds: own(.long),
             alreadyRewoundSeconds: alreadyRewoundSeconds, movedAfterPause: movedAfterPause)

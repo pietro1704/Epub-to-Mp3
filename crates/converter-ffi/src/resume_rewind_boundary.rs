@@ -3,7 +3,8 @@ use super::*;
 
 /// Takes `{pausedAtMs?, nowMs, positionSeconds, microRewindSeconds?, shortRewindSeconds?,
 /// longRewindSeconds?, bookMicroRewindSeconds?, bookShortRewindSeconds?, bookLongRewindSeconds?,
-/// alreadyRewoundSeconds?, movedAfterPause?}` and returns `{pause, rewindSeconds, positionSeconds}` from
+/// alreadyRewoundSeconds?, movedAfterPause?, savedPositionSeconds?}` and returns
+/// `{pause, rewindSeconds, positionSeconds}` from
 /// `converter_core::resume_rewind::resume_rewind_json`, or null with a stored error. Free the
 /// result with `converter_string_free`.
 ///

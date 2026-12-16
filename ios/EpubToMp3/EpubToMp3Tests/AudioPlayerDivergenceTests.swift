@@ -118,7 +118,7 @@ final class AudioPlayerDivergenceTests: XCTestCase {
 
     @MainActor
     func waitForReaderState(_ description: String, _ predicate: @escaping () -> Bool) async throws {
-        for _ in 0..<200 {
+        for _ in 0..<600 {  // up to 30 s: a slow shared CI runner passed 10 s
             if predicate() { return }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
