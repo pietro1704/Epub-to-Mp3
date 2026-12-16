@@ -156,6 +156,10 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "fixture", voice: nil, language: nil,
             progressPercent: 100, chaptersTotal: 1, chaptersCompleted: 1, chapterProgress: [chapter],
             outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil)
+        // State after each transport step, printed with a failed playback wait: the failing runs on CI played
+        // from 0 s after "listen from page", with a relative skip still pending, and no step shows where it began.
+        var steps: [String] = []
+        func note(_ label: String) { steps.append("\(label): \(playbackState(player))") }
         player.play(snapshot: snapshot, restoreAutoplay: false)
         let controller = MacAppKitRootController(settings: AppSettings(defaults: defaults), library: library,
             player: player, bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"),
@@ -168,10 +172,13 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         XCTAssertEqual(item.status, .readyToPlay)
         // Let startup reader restoration finish before driving transport.
         try await Task.sleep(nanoseconds: 500_000_000)
+        note("loaded")
         standard.set(0.0, forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
         player.resume()
+        note("resume")
         player.pause()
         standard.set(0.6, forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
+        note("paused on page 0.6")
         // Transport notifications and the AVPlayer observer update AppKit on
         // subsequent run-loop turns; wait for the actual paused control.
         try await pollUntil {
@@ -185,8 +192,9 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).listenTitle
         })
         page.performClick(nil)
+        note("listen chosen")
         try await pollUntil { window.attachedSheet == nil }
-        try await waitForPlayback(player, minimum: 35)
+        try await waitForPlayback(player, minimum: 35, steps: steps)
         player.pause()
         let pausedAt = player.positionSeconds
         standard.set(0.0, forKey: AudioPlayer.readerCurrentPageRatioDefaultsKey)
@@ -196,8 +204,9 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).returnTitle
         })
         continuation.performClick(nil)
+        note("return chosen")
         try await pollUntil { window.attachedSheet == nil }
-        try await waitForPlayback(player, minimum: pausedAt - 1)
+        try await waitForPlayback(player, minimum: pausedAt - 1, steps: steps)
         XCTAssertLessThan(player.positionSeconds, pausedAt + 3)
         XCTAssertFalse(buttons(in: controller.view).contains {
             $0.accessibilityIdentifier() == "reader.playCurrentPage"
@@ -217,6 +226,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         // A repeated Play (keyboard, menu) while the choice is up must not queue a second one, as on iOS.
         play.performClick(nil)
         cancel.performClick(nil)
+        note("cancel chosen")
         try await pollUntil { window.attachedSheet !== cancelSheet }
         try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertNil(window.attachedSheet, "Only one start choice may be asked for.")
@@ -229,7 +239,7 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
             $0.title == player.resumeChoiceCopy(readerChapterIndex: 0).listenTitle
         }).performClick(nil)
         try await pollUntil { window.attachedSheet == nil }
-        try await waitForPlayback(player, minimum: 17)
+        try await waitForPlayback(player, minimum: 17, steps: steps)
         player.pause()
         play.performClick(nil)
         XCTAssertNil(window.attachedSheet, "Unchanged reader page must resume without another choice.")
@@ -251,24 +261,32 @@ final class MacReaderPagePlaybackChoiceTests: XCTestCase {
         return try XCTUnwrap(window.attachedSheet, "Paused Play after reader movement must offer a choice.")
     }
 
+    private func playbackState(_ player: AudioPlayer) -> String {
+        let pending = player.services.seeking.pending
+        let item = player.services.queue.player?.currentItem
+        let request = pending.chapter.map {
+            String(format: "%.3f relative=%d", $0.position, $0.relativeSkip ? 1 : 0)
+        } ?? "none"
+        return String(format: "item=%.3f itemDur=%.1f clock=%.3f dur=%.1f playing=%d seeking=%d activeSeek=%d proportional=%d ratio=%.3f",
+            item?.currentTime().seconds ?? -1, item?.duration.seconds ?? -1, player.positionSeconds,
+            player.durationSeconds, player.isPlaying ? 1 : 0, player.isSeeking ? 1 : 0,
+            pending.activeID != nil ? 1 : 0, pending.proportional != nil ? 1 : 0,
+            player.location.pageRatio ?? -1) + " chapterReq=\(request)"
+    }
+
     /// Waits like `pollUntil` (same 30 s) and records every poll: printed only on failure, so a seek that never
     /// landed, landed late or was replaced shows in the timeline (item time vs published clock, active seek id,
     /// pending chapter/proportional requests, duration).
-    private func waitForPlayback(_ player: AudioPlayer, minimum: Double) async throws {
+    private func waitForPlayback(_ player: AudioPlayer, minimum: Double, steps: [String]) async throws {
         var timeline: [String] = []
         let started = Date()
         let deadline = started.addingTimeInterval(30)
         func sample() -> Bool {
-            let pending = player.services.seeking.pending
-            let itemTime = player.services.queue.player?.currentItem?.currentTime().seconds ?? -1
-            timeline.append(String(format: "t=%.2f item=%.3f clock=%.3f dur=%.1f playing=%d seeking=%d activeSeek=%d chapterReq=%d proportional=%d",
-                Date().timeIntervalSince(started), itemTime, player.positionSeconds, player.durationSeconds,
-                player.isPlaying ? 1 : 0, player.isSeeking ? 1 : 0, pending.activeID != nil ? 1 : 0,
-                pending.chapter != nil ? 1 : 0, pending.proportional != nil ? 1 : 0))
+            timeline.append(String(format: "t=%.2f ", Date().timeIntervalSince(started)) + playbackState(player))
             return player.isPlaying && !player.isSeeking && player.positionSeconds >= minimum
         }
         while !sample(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
-        let trace = "timeline (first 12, last 12 of \(timeline.count)):\n"
+        let trace = "steps:\n" + steps.joined(separator: "\n") + "\ntimeline (first 12, last 12 of \(timeline.count)):\n"
             + (timeline.prefix(12) + timeline.suffix(12)).joined(separator: "\n")
         XCTAssertTrue(player.isPlaying, trace)
         XCTAssertFalse(player.isSeeking, trace)
