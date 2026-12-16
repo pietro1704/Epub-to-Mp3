@@ -76,6 +76,69 @@ final class ModelsScreenAlertTests: XCTestCase {
         }
     }
 
+    /// The chosen row shows a checkmark instead of the info button, so its tap opens the same actions.
+    func testTappingTheChosenPiperVoiceOpensItsActions() async throws {
+        try await tapChosenRow("piper:pt_BR-faber-medium", consent: false) { controller, model in
+            try assertActionSheet(on: controller, offering: model)
+        }
+    }
+
+    func testTappingTheChosenOnlineVoiceOpensItsActions() async throws {
+        try await tapChosenRow("edge:pt", consent: true) { controller, model in
+            try assertActionSheet(on: controller, offering: model)
+        }
+    }
+
+    func testTappingTheChosenOnlineVoiceWithoutConsentStillExplainsIt() async throws {
+        try await tapChosenRow("edge:pt", consent: false) { controller, _ in
+            let alert = try XCTUnwrap(controller.presentedViewController as? UIAlertController)
+            XCTAssertEqual(alert.preferredStyle, .alert)
+            XCTAssertEqual(alert.message, L10n.string("models.consent.message"))
+        }
+    }
+
+    private func assertActionSheet(on controller: UIViewController, offering model: ModelsByLanguageModel) throws {
+        let sheet = try XCTUnwrap(controller.presentedViewController as? UIAlertController, "the actions are offered")
+        XCTAssertEqual(sheet.preferredStyle, .actionSheet)
+        XCTAssertTrue(sheet.actions.contains { $0.title == model.title(of: .useAutomatic, in: "pt") })
+        XCTAssertNotNil(model.state.section(for: "pt")?.chosen, "the tap alone keeps the choice")
+    }
+
+    /// Chooses `rowID` for Portuguese, then taps its row on the voice page.
+    private func tapChosenRow(_ rowID: String, consent: Bool,
+                              _ body: (ModelsScreenController, ModelsByLanguageModel) throws -> Void) async throws {
+        let name = "models-chosen-tap-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults)
+        settings.allowOnlineAudioFallback = consent
+        let model = ModelsByLanguageModel(source: ModelsByLanguageModelTests.FakeSource(), settings: settings,
+            terms: SpeechModelTermsAcceptanceStore(defaults: defaults), systemVoiceLanguages: { [] })
+        await model.load()
+        let unchosen = try XCTUnwrap(model.state.section(for: "pt")?.rows.first { $0.id == rowID })
+        settings.selectLanguageModel(unchosen.selection, for: "pt")
+        for _ in 0..<60 where model.state.section(for: "pt")?.rows.first(where: { $0.id == rowID })?.isChosen != true {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let controller = ModelsScreenController(sharing: model, settings: settings, onlyLanguage: "pt")
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = UINavigationController(rootViewController: controller)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        let table: UITableView = controller.tableView
+        let path = (1..<controller.numberOfSections(in: table)).lazy.flatMap { section in
+            (0..<controller.tableView(table, numberOfRowsInSection: section)).map { IndexPath(row: $0, section: section) }
+        }.first { controller.tableView(table, cellForRowAt: $0).accessibilityIdentifier == "models.row.pt.\(rowID)" }
+        let chosen = try XCTUnwrap(path)
+        XCTAssertEqual(controller.tableView(table, cellForRowAt: chosen).accessoryType, .checkmark)
+        controller.tableView(table, didSelectRowAt: chosen)
+        for _ in 0..<60 where controller.presentedViewController == nil {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        try body(controller, model)
+    }
+
     /// Opens the Portuguese voice page and runs the sample action of its Edge row.
     private func withOnlineVoiceRow(consent: Bool, audition: VoiceAuditionController,
                                     _ body: (ModelsScreenController) async throws -> Void) async throws {
