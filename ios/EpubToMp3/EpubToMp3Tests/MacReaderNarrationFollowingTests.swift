@@ -382,6 +382,31 @@ final class MacReaderNarrationFollowingTests: XCTestCase {
         XCTAssertFalse(rig.following.isSuspended)
     }
 
+    func testResumeFollowingAppearsWhenTheMapArrivesWhilePaused() async throws {
+        let rig = try makeTextRig()
+        let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
+            from: Data(#"{"coreToReader":{"0":2},"coreTextChars":{}}"#.utf8))
+        try await narrateConversion(rig, map: nil)
+        let (maps, deliver) = AsyncStream<ReaderConversionChapterMap>.makeStream()
+        rig.harness.player.playbackClock.audioOutput.converterChapterMap = { _ in
+            var iterator = maps.makeAsyncIterator()
+            return await iterator.next()
+        }
+        // The next queue asks for the map again.
+        rig.harness.player.playbackClock.audioOutput.didMountQueue(for: rig.harness.player.snapshot?.jobId)
+        let button = try XCTUnwrap(resumeButton(in: rig.harness.controller.view))
+        rig.manualScroll(to: 1_000)
+        let suspended = await eventually { rig.following.isSuspended }
+        XCTAssertTrue(suspended)
+        rig.harness.player.playbackPlayingChanged(false)
+        XCTAssertTrue(button.isHidden)
+
+        deliver.yield(map)
+
+        let offered = await eventually { !button.isHidden }
+        XCTAssertTrue(offered)
+    }
+
     func testResumeFollowingIsNotOfferedWithoutAChapterMap() async throws {
         let rig = try makeTextRig()
         try await narrateConversion(rig, map: nil)

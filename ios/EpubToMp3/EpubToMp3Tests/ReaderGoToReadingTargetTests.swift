@@ -132,6 +132,36 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
         XCTAssertNil(ReaderPlaybackLocation.chapterIndex(player: player))
     }
 
+    /// Paused, nothing else ticks: the arriving map must itself refresh the reader, on every Apple client.
+    func testAMapArrivingWhilePausedRefreshesTheReaderSoItCanOfferToResume() async throws {
+        try await convert("manual", book: "playing", source: "/books/a.epub")
+        let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
+            from: Data(#"{"coreToReader":{"2":4},"coreTextChars":{}}"#.utf8))
+        let (maps, deliver) = AsyncStream<ReaderConversionChapterMap>.makeStream()
+        player.playbackClock.audioOutput.rustOutputs = outputs
+        player.playbackClock.audioOutput.converterChapterMap = { _ in
+            var iterator = maps.makeAsyncIterator()
+            return await iterator.next()
+        }
+        try play(job: "manual")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertFalse(player.narrationHasReaderChapters)
+
+        var offers: [Bool] = []
+        let follower = ReaderNarrationFollower(jumps: player.narrationJumps.eraseToAnyPublisher(),
+                                               isNarrating: { false }, follow: {})
+        follower.observe(player, pages: ReaderPageSource(current: { nil }, narrated: { _ in nil }), onJump: {},
+                         refresh: { [player = player!] in offers.append(player.narrationHasReaderChapters) })
+        defer { follower.stop() }
+        try await Task.sleep(nanoseconds: 700_000_000)
+        offers.removeAll()
+
+        deliver.yield(map)
+        for _ in 0..<40 where !offers.contains(true) { try await Task.sleep(nanoseconds: 50_000_000) }
+
+        XCTAssertTrue(offers.contains(true), "The resume button would stay hidden")
+    }
+
     func testARecordOfAnotherBookDoesNotMoveTheReader() async throws {
         try await convert("foreign", book: "another", source: "/books/b.pdf")
         try play(job: "foreign")
