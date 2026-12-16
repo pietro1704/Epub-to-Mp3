@@ -10,4 +10,6 @@ int playbackStartChapter({
   required int? lastDisplayed,
   required int? saved,
   bool fromSavedPlace = false,
-}) => shown ?? lastDisplayed ?? saved ?? 0;
+}) => fromSavedPlace
+    ? saved ?? shown ?? lastDisplayed ?? 0
+    : shown ?? lastDisplayed ?? saved ?? 0;

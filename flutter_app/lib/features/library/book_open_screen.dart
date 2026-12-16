@@ -58,6 +58,7 @@ import '../playback/playback_first_resource_policy.dart';
 
 import '../playback/resume_position_router.dart';
 import '../playback/resume_restoration_guard.dart';
+import '../playback/playback_start_chapter.dart';
 import '../../state/providers.dart';
 import '../reader/instant_reader_view.dart';
 import 'library_screen.dart';
