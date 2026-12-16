@@ -14,11 +14,26 @@
 //   gets the mirror in settings; project repositories are only touched when the build
 //   lets projects declare their own (PREFER_PROJECT).
 // - project buildscript classpaths.
+//
+// io.flutter exists only in the Flutter repository. The mirror answers 404 for it, Gradle then
+// asks Maven Central, and a 429 there ends the resolution before the Flutter repository is
+// reached. So the group is excluded from the mirror and from every Maven Central repository in
+// each handler the mirror is added to, including ones declared after it.
 val mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
 val mirrorName = "CiMavenCentralMirror"
 
+fun RepositoryHandler.keepIoFlutterOffMavenCentral() {
+    withType<MavenArtifactRepository>().configureEach {
+        val host = url.host
+        if (name == mirrorName || host == "repo.maven.apache.org" || host == "repo1.maven.org") {
+            content { excludeGroup("io.flutter") }
+        }
+    }
+}
+
 fun RepositoryHandler.mirrorFirst() {
     if (any { it.name == mirrorName }) return
+    keepIoFlutterOffMavenCentral()
     val mirror = maven {
         name = mirrorName
         setUrl(mirrorUrl)
