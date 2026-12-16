@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 
 /// Temporary, opt-in stage capture for real-app relaunch profiling. It keeps
@@ -51,3 +52,4 @@ final class IOSReaderOpenStageProfiler: @unchecked Sendable {
 
 
 }
+#endif
