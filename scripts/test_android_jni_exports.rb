@@ -60,4 +60,13 @@ class AndroidJniExportsTest < Minitest::Test
     assert_match(/flutter build apk.*--target-platform android-arm64/, audit)
     assert_match(/package_converter_ffi_android\.rb --audit --apk.*app-debug\.apk/, audit)
   end
+
+  def test_first_faber_apk_build_retries_once_and_downloads_the_prebuilt_with_a_token
+    faber = YAML.load_file(File.expand_path('../.github/workflows/faber-integration.yml', __dir__))
+    steps = faber.fetch('jobs').fetch('android-package').fetch('steps')
+    build = steps.find { |step| step['id'] == 'main-ui-apk' }
+    assert_equal '${{ github.token }}', build.fetch('env')['GH_TOKEN']
+    assert_match(/for attempt in 1 2; do\s+if mise run flutter:build-apk-debug; then\s+break/, build.fetch('run'))
+    assert_match(/\[\[ "\$attempt" == 2 \]\]; then exit 1/, build.fetch('run'))
+  end
 end

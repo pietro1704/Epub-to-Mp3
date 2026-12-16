@@ -428,7 +428,7 @@ run = "mise exec -- ruby scripts/package_converter_ffi_android.rb"
 
 [tasks."android:embedded-deps"]
 description = "Install Android NDK dependencies through mise-managed sdkmanager"
-run = "SDKMANAGER=\"$HOME/.local/share/mise/installs/android-sdk/11.0/cmdline-tools/11.0/bin/sdkmanager\"; test -x \"$SDKMANAGER\"; \"$SDKMANAGER\" \"platform-tools\" \"platforms;android-35\" \"build-tools;35.0.0\" \"ndk;28.2.13676358\"; mise install ninja@latest"
+run = "SDKMANAGER=\"$HOME/.local/share/mise/installs/android-sdk/11.0/cmdline-tools/11.0/bin/sdkmanager\"; test -x \"$SDKMANAGER\"; \"$SDKMANAGER\" \"platform-tools\" \"platforms;android-35\" \"build-tools;35.0.0\" \"build-tools;36.0.0\" \"ndk;28.2.13676358\"; mise install ninja@latest"
 
 [tasks."android:runtime-audit"]
 description = "Verify packaged ARM64 ELF, actual Piper/JNI exports, dependent libraries and phonemizer assets"

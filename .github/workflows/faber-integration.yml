@@ -162,9 +162,18 @@ jobs:
           EPUB2MP3_ANDROID_VERIFICATION: "1"
           UI_PACKAGE: com.pietrocode.epubtomp3.flutter_app.verification
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The prebuilt FFI download is rate limited without a token.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mise run flutter:build-apk-debug
+          # Retry once: an SDK component or plugins.gradle.org download sometimes drops inside Gradle.
+          for attempt in 1 2; do
+            if mise run flutter:build-apk-debug; then
+              break
+            fi
+            if [[ "$attempt" == 2 ]]; then exit 1; fi
+            echo "::warning::APK build failed on attempt $attempt; retrying once."
+          done
           apk="$GITHUB_WORKSPACE/flutter_app/build/app/outputs/flutter-apk/app-debug.apk"
           application_id="$(mise exec -- apkanalyzer manifest application-id "$apk")"
           test "$application_id" = "$UI_PACKAGE"
