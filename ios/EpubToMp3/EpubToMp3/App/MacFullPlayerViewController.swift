@@ -283,8 +283,9 @@ final class MacFullPlayerViewController: NSViewController {
 
     @objc private func goToReading() {
         guard let bookID = player.location.playingBookID ?? player.location.readingBookID else { return }
-        presentation.dismissFullPlayer()
+        // The reader is positioned while the player still covers it.
         onGoToReading(bookID)
+        presentation.dismissFullPlayer()
     }
 }
 

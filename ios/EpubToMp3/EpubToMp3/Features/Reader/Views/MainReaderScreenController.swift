@@ -31,7 +31,7 @@ final class MainReaderScreenController: UIViewController {
     var appearanceCancellable: AnyCancellable?
     var readerController: BookOpenScreenController?
     var readerBookID: String?
-    var playbackLocationRequest: (bookID: String, location: ReaderPlaybackLocation, generation: UUID)?
+    var playbackLocationRequest: (bookID: String, target: ReaderGoToReadingTarget, jobID: String?)?
     var openingReaderBookID: String?
     var needsRenderAfterReaderOpen = false
     var readerTopToNavigation: NSLayoutConstraint!
@@ -53,43 +53,58 @@ final class MainReaderScreenController: UIViewController {
         return true
     }
 
+    /// Positions the reader of the playing book under the full player. False only when there is nothing to
+    /// show: the player is already down, or the book is not the one playing.
     func openAtPlayback(bookID: String) async -> Bool {
-        guard library.books.contains(where: { $0.id == bookID }),
-              location.playingBookID == bookID,
-              let destination = ReaderPlaybackLocation(player: player) else { return false }
-        let generation = player.remotePlaybackGeneration
-        let snapshot = player.snapshot
-        let isSpeech = player.isUsingSpeechFallback
-        let readingBookID = currentBook?.id
-        if isSpeech {
-            guard player.isPlaybackForReaderBook(bookID) else { return false }
-        } else {
-            guard let snapshot else { return false }
-            if !listeningSession.ownsPlaybackJob(snapshot.jobId, for: bookID) {
-                guard await RetainedAudioOwner.resolve(snapshot)?.bookID == bookID else { return false }
-            }
+        guard library.books.contains(where: { $0.id == bookID }), location.playingBookID == bookID else {
+            return false
         }
-        guard !Task.isCancelled, playerPresentation.showingFullPlayer,
-              generation == player.remotePlaybackGeneration, snapshot?.jobId == player.snapshot?.jobId,
-              isSpeech == player.isUsingSpeechFallback, currentBook?.id == readingBookID,
-              location.playingBookID == bookID,
+        let jobID = player.snapshot?.jobId
+        let isSpeech = player.isUsingSpeechFallback
+        var unknownReason: String?
+        if isSpeech {
+            if !player.isPlaybackForReaderBook(bookID) { unknownReason = "speech narrates no known page" }
+        } else if let snapshot = player.snapshot {
+            if !listeningSession.ownsPlaybackJob(snapshot.jobId, for: bookID) {
+                let owner = await RetainedAudioOwner.resolve(snapshot)?.bookID
+                // Audio proven to be another book's never moves this reader.
+                if let owner, owner != bookID { return false }
+                if owner == nil { unknownReason = "audio job owner unknown" }
+            }
+        } else {
+            unknownReason = "no playback job"
+        }
+        guard !Task.isCancelled, playerPresentation.showingFullPlayer, location.playingBookID == bookID,
               library.books.contains(where: { $0.id == bookID }) else { return false }
-        playbackLocationRequest = (bookID, destination, generation)
+        // The audio was replaced while its owner was being looked up: decide again about the new one.
+        guard jobID == player.snapshot?.jobId, isSpeech == player.isUsingSpeechFallback else {
+            return await openAtPlayback(bookID: bookID)
+        }
+        let target = unknownReason.map { ReaderGoToReadingTarget.saved(reason: $0) }
+            ?? ReaderGoToReadingTarget(player: player, bookID: bookID)
+        playbackLocationRequest = (bookID, target, player.snapshot?.jobId)
         location.setReadingBook(bookID)
         render()
         applyPlaybackLocationIfReady()
         return true
     }
 
+    /// Runs before the player comes down when the reader is loaded, else under its loading cover.
     func applyPlaybackLocationIfReady() {
         guard let request = playbackLocationRequest else { return }
-        guard currentBook?.id == request.bookID, request.generation == player.remotePlaybackGeneration else {
+        guard currentBook?.id == request.bookID, request.jobID == player.snapshot?.jobId else {
             playbackLocationRequest = nil
             return
         }
         guard readerBookID == request.bookID, let readerController, !readerController.isLoadingBookContent else { return }
         playbackLocationRequest = nil
-        readerController.revealPlaybackLocation(request.location)
+        var target = request.target
+        // The narration went on while the book loaded.
+        if case .narration = target, location.playingBookID == request.bookID,
+           let current = ReaderPlaybackLocation(player: player) {
+            target = .narration(current)
+        }
+        readerController.goToReading(target)
     }
 
     var currentBook: BookEntity? {

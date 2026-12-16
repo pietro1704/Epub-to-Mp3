@@ -271,7 +271,10 @@ final class MacReaderViewController: NSViewController {
             chapterTitleLabel.stringValue = ""
             statusLabel.stringValue = L10n.string("reader.loading")
         case let .showLoading(book): showLoading(for: book)
-        case .hideLoading: hideLoading()
+        case .hideLoading:
+            // A pending "Go to reading" lands under the loading cover, so the saved page is never shown.
+            narrationFollowing.applyPendingGoToNarration()
+            hideLoading()
         case .reloadContents: chaptersTable.reloadData()
         case .selectCurrentContents: selectCurrentTOCRow()
         case let .chapterCount(count): statusLabel.stringValue = chapterCountText(count)
