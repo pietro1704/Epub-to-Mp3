@@ -10,11 +10,53 @@ fn flatten_toc(item: &TocItem) -> Vec<&TocItem> {
     items
 }
 
+/// A well-formed roman numeral in one letter case: "XIV" and "xiv", not "Civil", "Mil" or "Mix".
+fn is_roman_numeral(title: &str) -> bool {
+    let upper = title.to_ascii_uppercase();
+    if upper.is_empty() || (title != upper && title != title.to_ascii_lowercase()) {
+        return false;
+    }
+    const VALUES: [(u32, &str); 13] = [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ];
+    let mut rest = upper.as_str();
+    let mut value = 0;
+    // Greedy parse, then the canonical spelling of that value must be the title itself.
+    while let Some((number, symbol)) = VALUES.iter().find(|(_, symbol)| rest.starts_with(symbol)) {
+        value += number;
+        rest = &rest[symbol.len()..];
+    }
+    if !rest.is_empty() || value == 0 || value > 3999 {
+        return false;
+    }
+    let mut canonical = String::new();
+    let mut left = value;
+    for (number, symbol) in VALUES {
+        while left >= number {
+            canonical.push_str(symbol);
+            left -= number;
+        }
+    }
+    canonical == upper
+}
+
 /// A bare number, roman numeral or single letter: a label, not a title.
 fn is_label_title(title: &str) -> bool {
     let title = title.trim();
     title.chars().all(|c| c.is_ascii_digit() || c == '.')
-        || title.chars().all(|c| "IVXLCDMivxlcdm".contains(c))
+        || is_roman_numeral(title)
         || title.chars().count() == 1
 }
 
@@ -145,7 +187,10 @@ mod label_tests {
         for word in ["Civil", "Mil", "Mim", "Mix", "Di", "Dill", "Lixo"] {
             assert!(!is_label_title(word), "{word} is a title");
         }
-        let toc = [item("Civil", "c1.xhtml#a"), item("Capítulo Um", "c1.xhtml#b")];
+        let toc = [
+            item("Civil", "c1.xhtml#a"),
+            item("Capítulo Um", "c1.xhtml#b"),
+        ];
         assert_eq!(toc_title_for(&toc, "c1.xhtml").as_deref(), Some("Civil"));
     }
 
@@ -155,6 +200,9 @@ mod label_tests {
             assert!(is_label_title(label), "{label} is a label");
         }
         let toc = [item("XII", "c1.xhtml#a"), item("Capítulo Um", "c1.xhtml#b")];
-        assert_eq!(toc_title_for(&toc, "c1.xhtml").as_deref(), Some("Capítulo Um"));
+        assert_eq!(
+            toc_title_for(&toc, "c1.xhtml").as_deref(),
+            Some("Capítulo Um")
+        );
     }
 }
