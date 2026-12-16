@@ -57,6 +57,13 @@ impl ConversionControl {
         Ok(())
     }
 
+    /// The job that owns this control has ended (done, failed or cancelled): nothing is left to serve,
+    /// so background work must not keep waiting for it.
+    pub fn release_foreground(&self) {
+        let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
+        queue.hold = None;
+    }
+
     /// A segment of `source_index` reached the listener: a seek to it has been served.
     pub fn note_segment_done(&self, source_index: usize) {
         let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
