@@ -327,7 +327,10 @@ final class AudioPlayer: ObservableObject {
     }
     #endif
 
-    func resume() {
+    func resume() { resume(rewindingAfterPause: true) }
+
+    /// A seek resumes with `rewindingAfterPause: false`: the place was just chosen.
+    func resume(rewindingAfterPause: Bool) {
         #if os(iOS)
         services.system.clearInterruptedPlayback()
         #endif
@@ -339,7 +342,7 @@ final class AudioPlayer: ObservableObject {
             lastError = .itemFailed
             return
         }
-        services.transport.resume()
+        services.transport.resume(rewindingAfterPause: rewindingAfterPause)
     }
 
     var hasLoadedAudioQueue: Bool { player != nil }

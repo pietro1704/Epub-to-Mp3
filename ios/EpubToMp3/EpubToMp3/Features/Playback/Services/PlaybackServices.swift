@@ -79,7 +79,7 @@ final class PlaybackServices {
             pauseTransport: { [weak authority] in authority?.pauseQueueForSeek() },
             cancelAutoplay: { [weak authority] in authority?.playbackAutoplayChanged(false) },
             play: { [weak authority] in authority?.play(snapshot: $0, startingAt: $1) },
-            resume: { [weak authority] in authority?.resume() },
+            resume: { [weak authority] in authority?.resume(rewindingAfterPause: false) },
             publish: { [weak self] in self?.observation.updateNowPlayingInfo() },
             chapterChanged: { [weak self] in self?.observation.publishCurrentChapter(auto: false) },
             resolveURL: { [weak self] in self?.resolveURL($0, job: $1, chapter: $2) },

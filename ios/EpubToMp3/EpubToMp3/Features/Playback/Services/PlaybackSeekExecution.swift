@@ -151,7 +151,7 @@ final class PlaybackSeekExecution {
         pending.proportional = nil
     }
 
-    func skip(by delta: TimeInterval) {
+    func skip(by delta: TimeInterval, from start: TimeInterval? = nil) {
         guard delta.isFinite, let snapshot, let player else { return }
         let previous = pending.chapter.flatMap { $0.jobID == snapshot.jobId ? $0 : nil }
         var origin = previous?.position ?? positionSeconds
@@ -160,6 +160,7 @@ final class PlaybackSeekExecution {
             let itemTime = item.currentTime().seconds
             if itemTime.isFinite, itemTime >= 0 { origin = itemTime }
         }
+        if let start { origin = start }
         let current = PlaybackChapterQueue.chapterValue(snapshot: snapshot,
             playbackChapters: chapterSession.chapters, currentChapterIndex: currentChapterIndex,
             isSegmentMode: isSegmentMode)

@@ -130,9 +130,9 @@ final class PlaybackTransportCommands {
         actions.publish()
     }
 
-    func resume() {
+    func resume(rewindingAfterPause: Bool = true) {
         if !navigation.hasAnchor { navigation.rememberReaderPlaybackAnchor(ofLoadedAudio: true) }
-        rewindAfterPause()
+        if rewindingAfterPause { rewindAfterPause() }
         if pendingSeek.autoplay != nil { pendingSeek.autoplay = true }
         if pendingSeek.chapter?.isWaitingForAudio == true {
             // The request targets audio that does not exist (yet): a voice change whose old position was a time on
@@ -183,7 +183,9 @@ final class PlaybackTransportCommands {
                                                       bookID: clock.audioOutput.bookID(for: snapshot.jobId))
         guard rewind > 0 else { return }
         log.info("[resume] rewinding \(rewind, privacy: .public)s after a pause")
-        seeking.skip(by: -rewind)
+        // The rewind was computed from this position, so it starts there and not from the item's clock,
+        // which still reads 0 while a new item is loading.
+        seeking.skip(by: -rewind, from: positionSeconds)
     }
 
     /// Engage the accessibility speech fallback for the given chapter
