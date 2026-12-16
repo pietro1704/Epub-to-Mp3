@@ -39,6 +39,38 @@ final class IOSMainReaderControllerTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: ReaderSessionState.currentlyReadingBookIDKey), "previous-reader")
     }
 
+    /// APPLE-GO-TO-READING-REVEALS-PLACE: a playing book whose audio job has no ownership record still
+    /// opens (the player then collapses); only a job proven to be another book's keeps the reader where it is.
+    func testGoToReadingOpensThePlayingBookWhenTheJobOwnerIsUnknown() async throws {
+        let suite = "main-reader-unknown-owner-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let book = BookEntity(id: "playing", title: "Playing", bookmark: Data(),
+                              displayFilename: "playing.epub", addedAt: Date())
+        defaults.set(try JSONEncoder().encode([book]), forKey: "library")
+        ReaderSessionState.setCurrentlyReading(bookID: "previous-reader", defaults: defaults)
+        defaults.set(book.id, forKey: AudioPlayer.currentBookIDDefaultsKey)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"job-without-record-\(UUID().uuidString)","state":"finished","chapterIndexBase":0,
+             "chapterProgress":[{"index":0,"status":"completed","downloadUrl":"file:///tmp/one.mp3"}]}
+            """.utf8)))
+        player.services.observation.publishCurrentChapter()
+        let presentation = PlayerPresentation(defaults: defaults)
+        presentation.showFullPlayer()
+        let reader = MainReaderScreenController(library: LibraryStore(defaults: defaults, defaultsKey: "library"),
+            settings: AppSettings(defaults: defaults), player: player, playerPresentation: presentation,
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"),
+            onBrowseLibrary: nil, sessionDefaults: defaults)
+        reader.loadViewIfNeeded()
+
+        let opened = await reader.openAtPlayback(bookID: book.id)
+
+        XCTAssertTrue(opened, "A tap is never without effect")
+        XCTAssertEqual(defaults.string(forKey: ReaderSessionState.currentlyReadingBookIDKey), book.id)
+    }
+
     func testClosingReaderOverridesARegisteredFallbackBookID() throws {
         let suiteName = "main-reader-close-fallback-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
