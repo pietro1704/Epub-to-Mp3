@@ -13,13 +13,26 @@ test('an unvalidated head with an idle CI starts one validation', () => {
   assert.equal(decideBatch({ head, runs: [], prCiActive: 3, now }).dispatch, true, 'no history: validate');
 });
 
-test('nothing starts while a validation runs, or when the head is validated or already failed', () => {
+test('nothing starts while a validation runs, or when the head is validated or just failed', () => {
   for (const status of ['queued', 'in_progress', 'pending', 'waiting']) {
     assert.equal(decideBatch({ head, runs: [run({ status, conclusion: null })], prCiActive: 0, now }).dispatch, false, status);
   }
   assert.equal(decideBatch({ head, runs: [run({ head_sha: head })], prCiActive: 0, now }).dispatch, false);
   assert.equal(decideBatch({ head, runs: [run({ head_sha: head, conclusion: 'failure' })], prCiActive: 0, now }).dispatch, false);
   assert.equal(decideBatch({ head, runs: [run({ head_sha: head, conclusion: 'cancelled' })], prCiActive: 0, now }).dispatch, true, 'a cancelled run does not validate');
+});
+
+test('a failed head gets one delayed automatic retry, and a second failure stops', () => {
+  const failed = (conclusion, minutesAgo) => run({ head_sha: head, conclusion,
+    created_at: new Date(now - (minutesAgo + 40) * 60000).toISOString(), updated_at: new Date(now - minutesAgo * 60000).toISOString() });
+  for (const conclusion of ['failure', 'timed_out', 'startup_failure']) {
+    assert.equal(decideBatch({ head, runs: [failed(conclusion, 29)], prCiActive: 0, now }).dispatch, false, `${conclusion}: waits`);
+    assert.equal(decideBatch({ head, runs: [failed(conclusion, 30)], prCiActive: 0, now }).dispatch, true, `${conclusion}: retries once`);
+    assert.equal(decideBatch({ head, runs: [failed(conclusion, 30), failed('failure', 120)], prCiActive: 0, now }).dispatch, false, `${conclusion}: stops`);
+  }
+  // A cancelled run proves nothing about the head: it neither consumes the retry nor adds to the failures.
+  assert.equal(decideBatch({ head, runs: [failed('cancelled', 1), failed('failure', 60)], prCiActive: 0, now }).dispatch, true);
+  assert.equal(decideBatch({ head, runs: [failed('cancelled', 1), failed('failure', 60), failed('failure', 120)], prCiActive: 0, now }).dispatch, false);
 });
 
 test('pull request checks go first, but a validation older than the forced interval starts anyway', () => {

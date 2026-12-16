@@ -6,6 +6,8 @@
 // on a schedule and starts ONE validation of the current master head when the head has
 // no validation yet, none is running, and no pull request check is waiting (a
 // validation older than FORCE_AFTER_MS starts anyway so publication cannot starve).
+// A head whose validation failed gets ONE more dispatch after RETRY_AFTER_MS, so an
+// infrastructure failure on the last merge cannot block validation; a second failure stops.
 // It dispatches the unchanged Post-merge validation workflow, so every gate, the
 // publishers and validated_merge.mjs behave exactly as before; only the cadence changes.
 import { spawnSync } from 'node:child_process';
@@ -15,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const SHA = /^[a-f0-9]{40}$/;
 export const FORCE_AFTER_MS = 3 * 60 * 60 * 1000;
+export const RETRY_AFTER_MS = 30 * 60 * 1000;
+// A cancelled run is deliberately absent: it neither validates a head nor counts against it.
+const FAILED = ['failure', 'timed_out', 'startup_failure'];
 const ACTIVE = ['queued', 'in_progress', 'pending', 'waiting', 'requested'];
 const ensure = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -26,7 +31,9 @@ export function decideBatch({ head, runs, prCiActive, now = Date.now(), forceAft
   if (runs.some(run => ACTIVE.includes(run.status))) return skip('a validation is already running or waiting');
   const same = runs.filter(run => run.head_sha === head);
   if (same.some(run => run.conclusion === 'success')) return skip('master head is already validated');
-  if (same.some(run => run.conclusion === 'failure')) return skip('master head already failed validation; a new merge or a manual dispatch is needed');
+  const failures = same.filter(run => FAILED.includes(run.conclusion));
+  if (failures.length > 1) return skip('master head failed validation twice; a new merge or a manual dispatch is needed');
+  if (failures.length && !(now - Date.parse(failures[0].updated_at ?? failures[0].created_at) >= RETRY_AFTER_MS)) return skip('master head just failed validation; the one automatic retry waits');
   const newest = runs.map(run => Date.parse(run.created_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   if (prCiActive > 0 && newest !== undefined && now - newest < forceAfterMs) return skip(`${prCiActive} pull request CI run(s) active; they go first`);
   return { dispatch: true, reason: prCiActive > 0 ? 'last validation is older than the forced interval' : 'no pull request CI is waiting' };
