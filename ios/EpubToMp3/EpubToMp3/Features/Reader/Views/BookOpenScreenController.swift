@@ -149,6 +149,7 @@ final class BookOpenScreenController: UIViewController {
             narrationPairing.userAskedToGoToReading()
             readingPosition.revealChapterStart(index)
         case .savedPosition: narrationPairing.userAskedToGoToReading()
+        case .savedPositionNotFollowing, .otherBook: break
         }
     }
 

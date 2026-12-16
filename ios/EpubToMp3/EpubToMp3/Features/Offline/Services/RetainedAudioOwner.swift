@@ -31,3 +31,18 @@ struct RetainedAudioOwner: Equatable, Sendable {
         return RetainedAudioOwner(bookID: owner.bookID, indexBase: base)
     }
 }
+
+/// What a job's output records about its audio, keeping "no record" apart from "another chapter axis".
+enum ReaderAudioOwnership: Equatable, Sendable {
+    case readerAxis(bookID: String)
+    case converterAxis(bookID: String)
+    case unrecorded
+
+    init(jobID: String, rustOutputs: RustConversionOutputStore = .shared) {
+        if let owner = rustOutputs.recordedOwnerNow(ofJob: jobID) {
+            self = owner.usesReaderAxis ? .readerAxis(bookID: owner.bookID) : .converterAxis(bookID: owner.bookID)
+        } else {
+            self = .unrecorded
+        }
+    }
+}

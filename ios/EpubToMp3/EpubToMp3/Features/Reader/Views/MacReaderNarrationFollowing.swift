@@ -75,8 +75,15 @@ final class MacReaderNarrationFollowing {
     /// "Go to reading": shows the spoken passage even while paused. A reader that was just opened waits for its
     /// saved position to be restored first, so the restore does not move it away again.
     func goToNarration() {
-        follower.userAskedToGoToReading()
         goToNarrationTask?.cancel()
+        isGoToNarrationPending = false
+        if let bookID = document.currentBookId ?? player.location.readingBookID {
+            switch ReaderGoToReadingTarget(player: player, bookID: bookID) {
+            case .savedPositionNotFollowing, .otherBook: return
+            default: break
+            }
+        }
+        follower.userAskedToGoToReading()
         isGoToNarrationPending = true
         if applyPendingGoToNarration() { return }
         goToNarrationTask = Task { [weak self] in

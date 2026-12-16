@@ -59,29 +59,10 @@ final class MainReaderScreenController: UIViewController {
         guard library.books.contains(where: { $0.id == bookID }), location.playingBookID == bookID else {
             return false
         }
-        let jobID = player.snapshot?.jobId
-        let isSpeech = player.isUsingSpeechFallback
-        var unknownReason: String?
-        if isSpeech {
-            if !player.isPlaybackForReaderBook(bookID) { unknownReason = "speech narrates no known page" }
-        } else if let snapshot = player.snapshot {
-            if !listeningSession.ownsPlaybackJob(snapshot.jobId, for: bookID) {
-                let owner = await RetainedAudioOwner.resolve(snapshot)?.bookID
-                // Audio proven to be another book's never moves this reader.
-                if let owner, owner != bookID { return false }
-                if owner == nil { unknownReason = "audio job owner unknown" }
-            }
-        } else {
-            unknownReason = "no playback job"
-        }
-        guard !Task.isCancelled, playerPresentation.showingFullPlayer, location.playingBookID == bookID,
-              library.books.contains(where: { $0.id == bookID }) else { return false }
-        // The audio was replaced while its owner was being looked up: decide again about the new one.
-        guard jobID == player.snapshot?.jobId, isSpeech == player.isUsingSpeechFallback else {
-            return await openAtPlayback(bookID: bookID)
-        }
-        let target = unknownReason.map { ReaderGoToReadingTarget.saved(reason: $0) }
-            ?? ReaderGoToReadingTarget(player: player, bookID: bookID)
+        guard !Task.isCancelled, playerPresentation.showingFullPlayer else { return false }
+        let target = ReaderGoToReadingTarget(player: player, bookID: bookID)
+        // Audio proven to be another book's never moves this reader.
+        if case .otherBook = target { return false }
         playbackLocationRequest = (bookID, target, player.snapshot?.jobId)
         location.setReadingBook(bookID)
         render()
