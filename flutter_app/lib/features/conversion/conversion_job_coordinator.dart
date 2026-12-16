@@ -41,11 +41,15 @@ class ConversionJobCoordinator {
 
   /// A new listening job starts from the audio the book already has: a chapter that an earlier
   /// job of the same book finished with the same voice options, and whose file still exists, is
-  /// marked completed instead of being synthesized again.
+  /// marked completed instead of being synthesized again. Only a file that starts at
+  /// [expectedTextOffset] is adopted (0: a whole chapter, as a download needs; a chapter made
+  /// from the middle by "Play from here" is not), so a newer partial file never hides an older
+  /// complete one.
   Future<LocalConversionJob> adoptConverted(
     LocalConversionJob job,
-    Iterable<LocalConversionJob> earlier,
-  ) async {
+    Iterable<LocalConversionJob> earlier, {
+    int expectedTextOffset = 0,
+  }) async {
     final reusable = <int, LocalConversionChapter>{};
     for (final previous in earlier) {
       if (previous.jobId == job.jobId ||
@@ -55,6 +59,7 @@ class ConversionJobCoordinator {
       for (final chapter in previous.chapters) {
         final path = chapter.outputPath;
         if (chapter.status == 'completed' &&
+            chapter.textOffset == expectedTextOffset &&
             path != null &&
             path.isNotEmpty &&
             File(path).existsSync()) {
