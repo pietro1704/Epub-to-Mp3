@@ -18,6 +18,8 @@ final class ReaderGoToReadingTargetTests: XCTestCase {
         outputs = RustConversionOutputStore(root: root)
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.set("playing", forKey: AudioPlayer.currentBookIDDefaultsKey)
+        // The anchor takes the book being read before the playing one.
+        ReaderSessionState.setCurrentlyReading(bookID: "playing", defaults: defaults)
         player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
     }
 

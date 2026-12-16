@@ -9,11 +9,12 @@ final class IOSMainReaderControllerTests: XCTestCase {
         let suite = "main-reader-cover-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let book = BookEntity(id: "existing", title: "Existing", bookmark: Data(),
+        let book = BookEntity(id: "existing", title: "Existing", bookmark: Data([1]),
                               displayFilename: "existing.epub", addedAt: Date())
         defaults.set(try JSONEncoder().encode([book]), forKey: "library")
         ReaderSessionState.setCurrentlyReading(bookID: "previous-reader", defaults: defaults)
-        let player = AudioPlayer()
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
         let snapshot = try JSONDecoder().decode(JobSnapshot.self, from: Data("""
             {"jobId":"embedded-another-book","state":"finished","chapterIndexBase":0,"chapterProgress":[
                 {"index":0,"status":"completed","downloadUrl":"file:///tmp/cover.mp3"}]}
@@ -45,7 +46,7 @@ final class IOSMainReaderControllerTests: XCTestCase {
         let suite = "main-reader-unknown-owner-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let book = BookEntity(id: "playing", title: "Playing", bookmark: Data(),
+        let book = BookEntity(id: "playing", title: "Playing", bookmark: Data([1]),
                               displayFilename: "playing.epub", addedAt: Date())
         defaults.set(try JSONEncoder().encode([book]), forKey: "library")
         ReaderSessionState.setCurrentlyReading(bookID: "previous-reader", defaults: defaults)
@@ -182,6 +183,9 @@ final class IOSMainReaderControllerTests: XCTestCase {
     func testClosingReaderOverridesARegisteredFallbackBookID() throws {
         let suiteName = "main-reader-close-fallback-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        // The registration domain is shared by the whole process: later tests must not read "stale-book".
+        let registration = defaults.volatileDomain(forName: UserDefaults.registrationDomain)
+        defer { defaults.setVolatileDomain(registration, forName: UserDefaults.registrationDomain) }
         defaults.register(defaults: [ReaderSessionState.currentlyReadingBookIDKey: "stale-book"])
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
