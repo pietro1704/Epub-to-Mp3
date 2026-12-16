@@ -229,6 +229,7 @@ final class PlaybackSeekExecution {
             actions.publish()
             return
         }
+        seekGeneration += 1
         let previousPosition = positionSeconds
         positionSeconds = target
         broadcast.publishPosition(positionSeconds)
@@ -241,16 +242,30 @@ final class PlaybackSeekExecution {
 
     /// Test seams: the result of the AVPlayer seek and whether the current item is ready.
     var seekPerformer: ((TimeInterval, Bool, @escaping (Bool, Bool) -> Void) -> Void)?
+    private var seekGeneration = 0
     var itemReadiness: (() -> Bool)?
     private func isItemReady() -> Bool { itemReadiness?() ?? (player?.currentItem?.status == .readyToPlay) }
 
     private func performFullFileSeek(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, mayRetry: Bool) {
         guard let player else { return }
+        let generation = seekGeneration
         let completed: (Bool, Bool) -> Void = { [weak self] finished, shouldResume in
             guard let self else { return }
+            if !finished, mayRetry, generation == self.seekGeneration, self.isItemReady() {
+                // One repeat for the same request while the item is ready: "listen from this page" is not lost.
+                self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, mayRetry: false)
+                return
+            }
             self.actions.seeking(false)
-            // Preserve the selected target until the first confirmed clock tick.
-            self.positionSeconds = target
+            if finished {
+                // Preserve the selected target until the first confirmed clock tick.
+                self.positionSeconds = target
+            } else if let time = self.player?.currentItem?.currentTime().seconds, time.isFinite, time >= 0, time != target {
+                // The seek did not land: show where the item really is, never a target nobody reached.
+                self.positionSeconds = time
+            } else {
+                self.positionSeconds = previousPosition
+            }
             self.broadcast.publishPosition(self.positionSeconds)
             self.actions.publish()
             if finished {
