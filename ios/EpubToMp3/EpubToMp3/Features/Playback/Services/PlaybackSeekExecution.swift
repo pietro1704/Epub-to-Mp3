@@ -99,11 +99,13 @@ final class PlaybackSeekExecution {
     /// when the duration finally lands — see `applyPendingProportionalSeek`.
     func startFromReaderPage(
         _ readerChapterIndex: Int, sentenceId: String? = nil,
-        sentenceOffsetRatio: Double? = nil, sentenceWordOffsetRatio: Double? = nil
+        sentenceOffsetRatio: Double? = nil, sentenceWordOffsetRatio: Double? = nil,
+        preparedSeconds: TimeInterval? = nil
     ) {
         navigation.rememberReaderPlaybackAnchor()
         let plan = readerSeek.plan(chapter: readerChapterIndex, sentenceID: sentenceId,
-            ratio: sentenceOffsetRatio, wordRatio: sentenceWordOffsetRatio, snapshot: snapshot,
+            ratio: sentenceOffsetRatio, wordRatio: sentenceWordOffsetRatio, seconds: preparedSeconds,
+            snapshot: snapshot,
             hasPlayer: player != nil, segmentMode: isSegmentMode, segments: segments, navigation: navigation)
         switch plan {
         case .resume: actions.resume()

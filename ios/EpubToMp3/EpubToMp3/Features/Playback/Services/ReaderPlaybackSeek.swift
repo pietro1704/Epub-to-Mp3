@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Owns bounded sentence timing and resolves a reader anchor into one playback
@@ -37,8 +38,39 @@ final class ReaderPlaybackSeek {
             sentenceTimingByChapter.removeValue(forKey: evict)
         }
     }
+    /// Seconds into the finished chapter file of `snapshot` where `ratio` of the chapter starts, when
+    /// that file covers the place. Coverage and the audio time are converter-core's `seekMs`; nil keeps
+    /// the caller's behavior (a new synthesis, or the proportional seek).
+    /// Nothing synthesizes while a finished file plays, so the queue must already hold what follows.
+    private static func laterChaptersAreReady(after index: Int, snapshot: JobSnapshot, bookID: String) -> Bool {
+        let ready = Set(snapshot.playableChapters
+            .filter { $0.isCompleted && ($0.textOffset ?? 0) == 0 }.map(\.index))
+        return LocalFulltextCache.read(bookId: bookID)?.chapters
+            .filter { $0.zeroBasedEpubIndex > index && $0.text.contains { !$0.isWhitespace } }
+            .allSatisfy { ready.contains($0.zeroBasedEpubIndex) } ?? false
+    }
+
+    static func preparedSeconds(chapter readerChapterIndex: Int, ratio: Double,
+                                snapshot: JobSnapshot, bookID: String) -> TimeInterval? {
+        guard ratio.isFinite, (0...1).contains(ratio), snapshot.chapterIndexBase != 1,
+              let chapter = snapshot.playableChapters.first(where: { $0.index == readerChapterIndex }),
+              chapter.isCompleted, let path = chapter.downloadUrl,
+              let file = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(string: path), file.isFileURL,
+              let source = LocalFulltextCache.read(bookId: bookID)?.chapters
+                  .first(where: { $0.zeroBasedEpubIndex == readerChapterIndex }),
+              let duration = chapter.durationSeconds ?? (try? AVAudioFile(forReading: file))
+                  .map({ Double($0.length) / $0.fileFormat.sampleRate }), duration > 0,
+              let seekMs = SyncEngine.timing(chapterIndex: source.index, text: source.text,
+                  durationSeconds: duration, textOffset: chapter.textOffset ?? 0,
+                  seekTextOffset: ConverterPlaybackControl.textOffset(
+                      ratio: ratio, chars: source.text.unicodeScalars.count))?.seekMs,
+              laterChaptersAreReady(after: readerChapterIndex, snapshot: snapshot, bookID: bookID)
+        else { return nil }
+        return Double(seekMs) / 1000
+    }
+
     func plan(chapter readerChapterIndex: Int, sentenceID: String?, ratio: Double?, wordRatio: Double?,
-              snapshot: JobSnapshot?, hasPlayer: Bool, segmentMode: Bool,
+              seconds: TimeInterval? = nil, snapshot: JobSnapshot?, hasPlayer: Bool, segmentMode: Bool,
               segments: PlaybackSegmentSession, navigation: ChapterNavigationDecision) -> Plan {
         guard let snapshot else { return .resume }
         if !hasPlayer, snapshot.playableChapters.isEmpty, !snapshot.isTerminal {
@@ -51,7 +83,7 @@ final class ReaderPlaybackSeek {
             let duration = segments.confirmedEnd(for: readerChapterIndex, snapshot: snapshot)
                 ?? segments.estimatedDurations[readerChapterIndex] ?? 0
             let ratio = max(0, min(1, ratio ?? 0))
-            let position = sentencePosition(sentenceID, chapter: readerChapterIndex, wordRatio: wordRatio)
+            let position = seconds ?? sentencePosition(sentenceID, chapter: readerChapterIndex, wordRatio: wordRatio)
             return .pending(.init(id: UUID(), jobID: snapshot.jobId, chapterIndex: readerChapterIndex,
                                   autoplay: true, position: position ?? ratio * duration,
                                   readerPageRatio: position == nil && ratio > 0 && duration <= 0 ? ratio : nil,
@@ -61,7 +93,7 @@ final class ReaderPlaybackSeek {
         // Reader space is EPUB-zero-based. A nonnarratable preface selects the
         // first playable chapter rather than silently producing no audio.
         let target = navigation.playableIndex(forEpubZeroBased: readerChapterIndex, in: snapshot) ?? 0
-        if let position = sentencePosition(sentenceID, chapter: target, wordRatio: wordRatio) {
+        if let position = seconds ?? sentencePosition(sentenceID, chapter: target, wordRatio: wordRatio) {
             return .chapter(target, .sentence(position))
         }
         if let ratio, ratio > 0 { return .chapter(target, .ratio(ratio)) }
@@ -81,5 +113,23 @@ final class ReaderPlaybackSeek {
         let ratio = min(1, max(0, offsetRatio.isFinite ? offsetRatio : 0))
         let endMs = max(startMs, nextStartMs ?? startMs)
         return Double(startMs) + Double(endMs - startMs) * ratio
+    }
+}
+
+extension JobSnapshot {
+    /// Whether every voice this job spoke with is still one `preferences` asks for. The secondary voice
+    /// counts, so audio the system fallback produced is kept. A job that names no engine is not trusted.
+    func isNarrated(accordingTo preferences: TtsPreferences) -> Bool {
+        func used(_ value: String?) -> [String] {
+            value?.components(separatedBy: " + ").filter { !$0.isEmpty } ?? []
+        }
+        let accepted = [preferences.primary] + [preferences.secondary].compactMap { $0 }
+            + Array((preferences.languageVoices ?? [:]).values)
+        let engines = used(engine)
+        let names = Set(accepted.compactMap { $0.modelID ?? $0.voice })
+        // A selection without a model or voice follows the engine's own default.
+        let openEngine = accepted.contains { $0.modelID == nil && $0.voice == nil && engines.contains($0.engine) }
+        return !engines.isEmpty && engines.allSatisfy { engine in accepted.contains { $0.engine == engine } }
+            && (openEngine || used(voice).allSatisfy(names.contains))
     }
 }

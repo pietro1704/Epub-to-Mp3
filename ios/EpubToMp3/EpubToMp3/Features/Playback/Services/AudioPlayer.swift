@@ -406,6 +406,23 @@ final class AudioPlayer: ObservableObject {
             sentenceOffsetRatio: sentenceOffsetRatio, sentenceWordOffsetRatio: sentenceWordOffsetRatio)
     }
 
+    /// Plays the finished chapter file that already covers the requested place, without synthesizing
+    /// the chapter again. `lastJobID` also accepts the reading book's restored job. Only a finished job
+    /// qualifies, with every later chapter ready and narrated by a voice `preferences` still accepts:
+    /// otherwise a new listening session has to take over.
+    func playPreparedChapter(_ readerChapterIndex: Int, ratio: Double, lastJobID: String? = nil,
+                             preferences: TtsPreferences?) -> Bool {
+        guard let snapshot, let preferences, let bookID = location.readingBookID,
+              isPlaybackForReaderBook(bookID) || snapshot.jobId == lastJobID,
+              snapshot.state == "finished", snapshot.isNarrated(accordingTo: preferences),
+              let seconds = ReaderPlaybackSeek.preparedSeconds(
+                  chapter: readerChapterIndex, ratio: ratio, snapshot: snapshot, bookID: bookID)
+        else { return false }
+        services.seeking.startFromReaderPage(readerChapterIndex, preparedSeconds: seconds)
+        narrationJumps.send()
+        return true
+    }
+
     func togglePlayPause() { isPlaying ? pause() : resume() }
 
     /// Only the active listening coordinator can fulfill a text-range restart.

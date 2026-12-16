@@ -229,6 +229,13 @@ final class ReaderListeningSession {
                voiceChange: ReaderVoiceChange? = nil, pdfAnchor: PDFReadingAudioMap.Anchor? = nil,
                textAnchor: String? = nil, owner: AnyObject? = nil) {
         cancel()
+        // A finished job that already covers this place is played, not synthesized again.
+        if voiceChange == nil, pendingSeek == nil, pdfAnchor == nil,
+           player.playPreparedChapter(priority, ratio: pageRatio ?? 0, lastJobID: book.lastJobId,
+                                      preferences: conversionOptions.ttsPreferences) {
+            if presentsFullPlayer { playerPresentation.showFullPlayer() }
+            return
+        }
         guard let chapterStart = Int32(exactly: priority), chapterStart >= 0 else { return }
         // The playback control schedules only the active chapter and one ahead.
         let chapterEnd: Int32 = -1

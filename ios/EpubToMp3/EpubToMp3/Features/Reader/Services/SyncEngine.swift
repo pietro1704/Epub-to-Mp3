@@ -104,13 +104,16 @@ final class SyncEngine: @unchecked Sendable {
         let spans: [SentenceSpan]
         let timing: [Entry]
         let sourceText: String?
+        /// Where the requested `seekTextOffset` starts; absent when the audio does not cover it.
+        let seekMs: Int?
     }
 
     /// converter-core's sentences and timing for one chapter; nil when the library cannot answer.
     static func timing(
         chapterIndex: Int, text: String, narrationHTML: String? = nil,
         durationSeconds: Double = 0, wpm: Int? = nil,
-        segments: [EbookFulltext.Segment] = [], using call: TimingJSON = embeddedTiming
+        segments: [EbookFulltext.Segment] = [], textOffset: Int? = nil, seekTextOffset: Int? = nil,
+        using call: TimingJSON = embeddedTiming
     ) -> Response? {
         struct Request: Encodable {
             let chapterIndex: Int
@@ -119,11 +122,14 @@ final class SyncEngine: @unchecked Sendable {
             let durationSeconds: Double
             let wpm: Int?
             let segments: [EbookFulltext.Segment]
+            let textOffset: Int?
+            let seekTextOffset: Int?
         }
         let request = Request(
             chapterIndex: chapterIndex, text: text, narrationHtml: narrationHTML,
             durationSeconds: durationSeconds.isFinite ? max(0, durationSeconds) : 0,
-            wpm: wpm.map { max(0, $0) }, segments: segments)
+            wpm: wpm.map { max(0, $0) }, segments: segments,
+            textOffset: textOffset, seekTextOffset: seekTextOffset)
         guard let body = try? JSONEncoder().encode(request),
               let output = try? call(body) else { return nil }
         return try? JSONDecoder().decode(Response.self, from: output)

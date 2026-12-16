@@ -27,6 +27,104 @@ final class PlaybackSeekExecutionTests: XCTestCase {
                 resolveURL: { _, _, _ in nil }, chapterURLs: { nil }))
     }
 
+    /// #2756: a finished file that starts mid-chapter already holds the requested place.
+    @MainActor
+    func testListeningFromAPlaceAFinishedFileCoversPlaysItWithoutSynthesizingAgain() async throws {
+        let fixture = try FinishedChapter()
+        defer { fixture.close() }
+
+        XCTAssertFalse(fixture.listen(ratio: 0.6), "The finished file covers the place: nothing is synthesized again")
+        // Seven sentences over 60 s; the seventh of the chapter is the fourth of the file.
+        let expected = 3.0 * 60 / 7
+        for _ in 0..<100 where abs(fixture.player.positionSeconds - expected) > 1.5 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(fixture.player.positionSeconds, expected, accuracy: 1.5)
+
+        XCTAssertTrue(fixture.listen(ratio: 0.1), "The file starts after this place, so it still has to be synthesized")
+    }
+
+    @MainActor
+    func testListeningSynthesizesWhenTheNextChapterIsNotReadyYet() throws {
+        let fixture = try FinishedChapter(laterChapters: 1)
+        defer { fixture.close() }
+
+        XCTAssertTrue(fixture.listen(ratio: 0.6), "A session has to take over to go on to the next chapter")
+    }
+
+    @MainActor
+    func testListeningSynthesizesWhenTheVoiceChangedSinceTheFileWasMade() throws {
+        let fixture = try FinishedChapter()
+        defer { fixture.close() }
+
+        XCTAssertTrue(fixture.listen(ratio: 0.6, modelID: "pt_BR-cadu-medium"))
+    }
+
+    /// A finished job whose only file holds the fourth of ten equal sentences onwards.
+    @MainActor
+    private struct FinishedChapter {
+        private struct Unused: Error {}
+        let id = "reuse-chapter-\(UUID().uuidString)"
+        let defaults: UserDefaults
+        let audio: URL
+        let player: AudioPlayer
+        let session: ReaderListeningSession
+
+        init(laterChapters: Int = 0) throws {
+            let id = self.id
+            defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+            audio = FileManager.default.temporaryDirectory.appendingPathComponent("\(id).wav")
+            let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8_000 * 60))
+            buffer.frameLength = buffer.frameCapacity
+            try AVAudioFile(forWriting: audio, settings: format.settings).write(from: buffer)
+            let sentences = (0..<10).map { "Sentence number \($0) stays here. " }
+            let text = sentences.joined()
+            LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Book", bookAuthor: nil,
+                chapters: (0...laterChapters).map { NativeReaderTestHarness.chapter(text, index: $0 + 1) }),
+                bookId: id)
+            player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: ReaderLocation(defaults: defaults))
+            session = ReaderListeningSession(
+                player: player, playerPresentation: PlayerPresentation(defaults: defaults),
+                conversionExecutor: { _, _, _, _, _, _, _, _, _ in throw Unused() },
+                currentBookID: { id }, openBook: { _ in throw Unused() },
+                recordConversion: { _, _ in }, reportFailure: { _ in })
+            defaults.set(id, forKey: ReaderLocation.Key.readingBook)
+            defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
+            let snapshot = JobSnapshot(jobId: id, state: "finished", bookTitle: "Book", bookAuthor: nil,
+                coverUrl: nil, coverMimeType: nil, engine: "piper", voice: "pt_BR-faber-medium", language: nil,
+                progressPercent: 100, chaptersTotal: 1, chaptersCompleted: 1,
+                chapterProgress: [.init(index: 0, name: "Chapter", status: "completed", downloadUrl: audio.path,
+                    chars: text.count, charsProcessed: text.count, progressRatio: 1, durationSeconds: nil,
+                    startedAt: nil, completedAt: nil, textOffset: sentences[0].unicodeScalars.count * 3)],
+                outputs: nil, logUrl: nil, error: nil, lastActivityAt: nil, chapterIndexBase: 0,
+                sourceChaptersTotal: 1)
+            player.play(snapshot: snapshot, restoreAutoplay: false)
+            player.rememberReaderPlaybackAnchor()
+        }
+
+        /// Whether listening from `ratio` started a synthesis session.
+        func listen(ratio: Double, modelID: String = "pt_BR-faber-medium") -> Bool {
+            var options = ConversionOptions()
+            options.ttsPreferences = TtsPreferences(primary: .init(engine: "piper", modelID: modelID, voice: nil),
+                secondary: nil, allowOnlineFallback: false)
+            session.start(book: BookEntity(id: id, title: "Book", bookmark: Data([1]),
+                displayFilename: "book.epub", addedAt: Date()), priority: 0, pageRatio: ratio,
+                catalog: [(index: 0, title: "Chapter")], conversionOptions: options, presentsFullPlayer: false)
+            let synthesizing = session.isListening(to: id)
+            session.cancel()
+            return synthesizing
+        }
+
+        func close() {
+            session.cancel()
+            player.stop()
+            defaults.removePersistentDomain(forName: id)
+            try? FileManager.default.removeItem(at: audio)
+        }
+    }
+
     @MainActor
     func testReaderWaitingRequestRetainsIdentityAndCancelsWithoutAutoplay() throws {
         let fixture = Fixture()
