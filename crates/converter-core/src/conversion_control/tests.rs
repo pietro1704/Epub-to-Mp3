@@ -244,3 +244,46 @@ fn a_deferred_chapter_is_generated_only_once_it_is_asked_for() {
         "unknown chapters stay refused"
     );
 }
+
+#[test]
+fn a_stuck_hold_costs_a_background_job_one_bounded_wait_not_one_per_segment() {
+    let _serial = SEEK_TEST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let control = ConversionControl::new();
+    control
+        .set_listening_position(crate::tts_session::ListeningPosition {
+            version: 2,
+            chapter_index: 0,
+            text_offset: 0,
+            anchor: None,
+        })
+        .unwrap();
+    let max = std::time::Duration::from_millis(300);
+    let started = std::time::Instant::now();
+    for _ in 0..10 {
+        wait_for_foreground(false, &|| false, max);
+    }
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(800),
+        "ten segments waited {:?}",
+        started.elapsed()
+    );
+    drop(control);
+}
+
+#[test]
+fn a_finished_listening_job_releases_the_hold_while_its_control_is_alive() {
+    let _serial = SEEK_TEST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let control = ConversionControl::new();
+    control
+        .set_listening_position(crate::tts_session::ListeningPosition {
+            version: 2,
+            chapter_index: 1,
+            text_offset: 0,
+            anchor: None,
+        })
+        .unwrap();
+    control.release_foreground();
+    let started = std::time::Instant::now();
+    wait_for_foreground(false, &|| false, std::time::Duration::from_secs(5));
+    assert!(started.elapsed() < std::time::Duration::from_millis(100));
+}

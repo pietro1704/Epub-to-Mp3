@@ -178,6 +178,13 @@ impl ConversionWorker {
         };
         let mut extra_text_chars = 0usize;
         if let Some(control) = &self.control {
+            struct ReleaseHold<'a>(&'a crate::conversion_control::ConversionControl);
+            impl Drop for ReleaseHold<'_> {
+                fn drop(&mut self) {
+                    self.0.release_foreground();
+                }
+            }
+            let _release = ReleaseHold(control);
             while let Some(source_index) = control.take().map_err(WorkerError::Control)? {
                 let Some((position, (_, chapter))) = chapters
                     .iter()
