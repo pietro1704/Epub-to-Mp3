@@ -161,10 +161,23 @@ extension MacAppKitRootControllerTests {
         }
         // Seek through the app, as the user does, so the player knows the position (no seek behind its back).
         player.seek(to: 7)
-        for _ in 0..<100 where item.currentTime().seconds < 6.5 {
+        // The clock publishes the target at the request, so only the end of the app's seek (no active seek id) and
+        // the item itself confirm it landed. Every poll is recorded so a failure shows the timeline (a lost, late
+        // or replaced seek) instead of only the last value.
+        var timeline: [String] = []
+        let started = Date()
+        for _ in 0..<100 {
+            let seekActive = player.services.seeking.pending.activeID != nil
+            let itemTime = item.currentTime().seconds
+            timeline.append(String(format: "t=%.2f item=%.3f clock=%.3f seekActive=%d playing=%d",
+                                   Date().timeIntervalSince(started), itemTime,
+                                   player.playbackClock.positionSeconds, seekActive ? 1 : 0, player.isPlaying ? 1 : 0))
+            if !seekActive, itemTime >= 6.5 { break }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        XCTAssertGreaterThanOrEqual(item.currentTime().seconds, 6.5, "the app seek must reach the item")
+        XCTAssertGreaterThanOrEqual(item.currentTime().seconds, 6.5,
+                                    "the app seek must reach the item; timeline:\n" + timeline.suffix(30).joined(separator: "\n"))
+        XCTAssertNil(player.services.seeking.pending.activeID, "the app seek must have finished")
         func playButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.action == NSSelectorFromString("togglePlayback") {
                 return button
