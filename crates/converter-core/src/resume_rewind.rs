@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
 pub const SHORT_PAUSE_SECONDS: f64 = 5.0 * 60.0;
 /// Idle time, in seconds, from which a pause is long: 1 day.
 pub const LONG_PAUSE_SECONDS: f64 = 24.0 * 60.0 * 60.0;
+/// How far, in seconds, the player may sit from the saved place before the listener counts as
+/// having moved while paused.
+pub const MOVED_TOLERANCE_SECONDS: f64 = 1.0;
 /// The short and long rewind choices, in seconds; 0 is Off.
 pub const REWIND_OPTIONS: [u32; 6] = [0, 5, 10, 15, 30, 60];
 /// The micro rewind choices, in seconds; 0 is Off.
@@ -105,6 +108,22 @@ pub struct ResumeRewindRequest {
     pub already_rewound_seconds: Option<f64>,
     #[serde(default)]
     pub moved_after_pause: Option<bool>,
+    /// The place saved when the book was paused; a current position further than
+    /// [`MOVED_TOLERANCE_SECONDS`] from it means the listener moved while paused.
+    #[serde(default)]
+    pub saved_position_seconds: Option<f64>,
+}
+
+impl ResumeRewindRequest {
+    fn moved(&self) -> bool {
+        self.moved_after_pause == Some(true)
+            || self
+                .saved_position_seconds
+                .filter(|saved| saved.is_finite())
+                .is_some_and(|saved| {
+                    (saved - self.position_seconds).abs() > MOVED_TOLERANCE_SECONDS
+                })
+    }
 }
 
 /// How far to step back and where that lands in the chapter.
@@ -129,7 +148,7 @@ pub fn resume_rewind(request: &ResumeRewindRequest) -> ResumeRewind {
     let pause = pause_length(idle_seconds);
     let setting = match pause {
         // A place the listener picked during the pause plays exactly from there, however long it was.
-        _ if request.moved_after_pause == Some(true) => 0,
+        _ if request.moved() => 0,
         PauseLength::None => 0,
         PauseLength::Micro => chosen(
             request.book_micro_rewind_seconds,
@@ -165,7 +184,7 @@ pub fn resume_rewind(request: &ResumeRewindRequest) -> ResumeRewind {
 
 /// `{pausedAtMs?, nowMs, positionSeconds, microRewindSeconds?, shortRewindSeconds?,
 /// longRewindSeconds?, bookMicroRewindSeconds?, bookShortRewindSeconds?,
-/// bookLongRewindSeconds?, alreadyRewoundSeconds?, movedAfterPause?}` in,
+/// bookLongRewindSeconds?, alreadyRewoundSeconds?, movedAfterPause?, savedPositionSeconds?}` in,
 /// `{pause, rewindSeconds, positionSeconds}` out.
 pub fn resume_rewind_json(request_json: &str) -> Result<String, serde_json::Error> {
     let request: ResumeRewindRequest = serde_json::from_str(request_json)?;
