@@ -6,8 +6,13 @@ set -euo pipefail
 [[ "${PLATFORM_NAME:-}" == macosx ]] || exit 0
 # The local Debug loop embeds target/local-dev, which keeps its own content stamp.
 [[ -z "${EPUB2MP3_LOCAL_FFI_DYLIB:-}" ]] || exit 0
-# Content keys are published for Intel only.
-[[ "${FFI_HOST_ARCH:-$(uname -m)}" == x86_64 ]] || exit 0
+# Content keys are published for Intel only. A translated process on Apple silicon (the
+# CodeQL tracer) sees x86_64 in uname, so ask the hardware.
+host_arch="${FFI_HOST_ARCH:-$(uname -m)}"
+if [[ -z "${FFI_HOST_ARCH:-}" && "$(PATH="$PATH:/usr/sbin" sysctl -n hw.optional.arm64 2>/dev/null || true)" == 1 ]]; then
+  host_arch=arm64
+fi
+[[ "$host_arch" == x86_64 ]] || exit 0
 root="$(cd "$(dirname "$0")/.." && pwd)"
 artifact="$root/target/release/libconverter_ffi.dylib"
 # Xcode build phases get a minimal PATH.
