@@ -329,6 +329,7 @@ func installNavigationBarButtonItems(in item: UINavigationItem?) { toolBar.insta
         guard isViewLoaded else { return }
         let paused = composition.contentSurface.pdfPresentation?.isFollowPaused ?? narrationPairing.isFollowPaused
         let hidden = !paused || textPresentation.chromeHidden || !player.isPlaybackForReaderBook(document.book.id)
+            || !player.narrationHasReaderChapters
         resumeFollowingButton.isHidden = hidden
         if !hidden { view.bringSubviewToFront(resumeFollowingButton) }
     }

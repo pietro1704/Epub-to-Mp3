@@ -199,12 +199,7 @@ final class ReaderChapterDownloads {
             var position = index
             if !owner.usesReaderAxis {
                 // The job numbers chapters as the converter does: translate, or leave it alone.
-                if converterMap == nil {
-                    let file = try await library.openBookFileAsync(id: book.id, markingRead: false)
-                    let scoped = file.startAccessingSecurityScopedResource()
-                    defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-                    converterMap = await Task.detached { RustConversionCoordinator.converterChapterMap(bookURL: file) }.value
-                }
+                if converterMap == nil { converterMap = await library.converterChapterMap(bookID: book.id) }
                 guard let map = converterMap ?? nil, let core = try? map.corePosition(for: index) else { continue }
                 position = core
             }

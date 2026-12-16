@@ -6,7 +6,7 @@ import Foundation
 @MainActor
 final class PlaybackAudioOutput: ObservableObject {
     struct Position: Equatable {
-        let chapterIndex: Int
+        var chapterIndex: Int
         let seconds: TimeInterval
         let duration: TimeInterval
         let sentenceID: String?
@@ -25,6 +25,51 @@ final class PlaybackAudioOutput: ObservableObject {
     private var readerJob: (jobID: String, bookID: String)?
     private var mountedJobID: String?
 
+    /// Ownership records of manual conversions, whose audio may count chapters as the converter does.
+    var rustOutputs = RustConversionOutputStore.shared
+    /// The map from the converter's chapters to the reader's for a book, nil when none can be trusted.
+    var converterChapterMap: (_ bookID: String) async -> ReaderConversionChapterMap? = { _ in nil }
+    /// Advances when a chapter map arrives, so a reader that waited for it can follow.
+    @Published private(set) var chapterMapRevision = 0
+    private var axis: (jobID: String, isConverter: Bool, map: ReaderConversionChapterMap?)?
+    private var mapLoad: Task<Void, Never>?
+
+    /// The one translation from the chapter the audio counts (zero-based) to the reader's chapter, for
+    /// "Go to reading", following and highlighting. Nil while a converter-numbered job has no map.
+    func readerChapter(_ chapter: Int, jobID: String?) -> Int? {
+        guard let jobID, let axis = chapterAxis(of: jobID), axis.isConverter else { return chapter }
+        return axis.map.flatMap { try? $0.readerPosition(for: chapter) }
+    }
+
+    /// False only for converter-numbered audio whose map is missing: the reader cannot be moved to it.
+    func hasReaderChapters(jobID: String?) -> Bool {
+        guard let jobID, let axis = chapterAxis(of: jobID), axis.isConverter else { return true }
+        return axis.map != nil
+    }
+
+    /// True when converter-numbered audio can be translated.
+    func translatesChapters(ofConverterJob jobID: String) -> Bool { chapterAxis(of: jobID)?.map != nil }
+
+    /// Nil for audio bound to its reader, which already counts chapters as the reader does.
+    private func chapterAxis(of jobID: String)
+        -> (jobID: String, isConverter: Bool, map: ReaderConversionChapterMap?)? {
+        guard bookID(for: jobID) == nil else { return nil }
+        if let axis, axis.jobID == jobID { return axis }
+        mapLoad?.cancel()
+        guard case .converterAxis(let book) = ReaderAudioOwnership(jobID: jobID, rustOutputs: rustOutputs) else {
+            axis = (jobID, false, nil)
+            return axis
+        }
+        axis = (jobID, true, nil)
+        mapLoad = Task { [weak self, converterChapterMap] in
+            let map = await converterChapterMap(book)
+            guard !Task.isCancelled, let self, self.axis?.jobID == jobID, let map else { return }
+            self.axis?.map = map
+            self.chapterMapRevision += 1
+        }
+        return axis
+    }
+
     func bindReaderJob(_ jobID: String, to bookID: String) {
         readerJob = (jobID, bookID)
     }
@@ -33,6 +78,9 @@ final class PlaybackAudioOutput: ObservableObject {
         clear()
         confirmed = nil
         mountedJobID = jobID
+        // Records can appear and a load can fail: a new queue asks again, and before any tap needs it.
+        if axis?.map == nil { axis = nil }
+        if let jobID { _ = chapterAxis(of: jobID) }
     }
 
     func snapshotChanged(to jobID: String?) {
@@ -68,7 +116,9 @@ final class PlaybackAudioOutput: ObservableObject {
             return
         }
         isBetweenItems = false
+        guard let chapter = readerChapter(position.chapterIndex, jobID: mountedJobID) else { expire(); return }
         var sampled = position
+        sampled.chapterIndex = chapter
         sampled.bookID = bookID(for: mountedJobID)
         self.position = sampled
         confirmed = (item, sampled)

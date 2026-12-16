@@ -108,6 +108,72 @@ final class ReaderVoiceChangeTests: XCTestCase {
         XCTAssertNil(target.pageRatio)
         XCTAssertFalse(target.autoplay)
     }
+    /// A finished manual conversion narrating the converter's chapter 2, which is the reader's chapter 4.
+    private func playConversion(_ player: AudioPlayer, book: BookEntity, map: ReaderConversionChapterMap?) async throws
+        -> String {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("voice-axis-\(UUID().uuidString)", isDirectory: true).resolvingSymlinksInPath()
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let outputs = RustConversionOutputStore(root: root)
+        let job = "manual-\(UUID().uuidString)"
+        let lease = try await outputs.begin(bookID: book.id, jobID: job, cancel: {})
+        let records = root.appendingPathComponent(".jobs", isDirectory: true)
+        try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["job_id": job, "metadata": ["input": "/books/a.epub"]])
+            .write(to: records.appendingPathComponent("\(job).json"))
+        await outputs.finish(lease)
+        player.playbackClock.audioOutput.rustOutputs = outputs
+        player.playbackClock.audioOutput.converterChapterMap = { _ in map }
+        player.play(snapshot: try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"\(job)","state":"finished","chapterIndexBase":0,"chapterProgress":[
+                {"index":2,"status":"completed","downloadUrl":"file:///tmp/three.mp3"}]}
+            """.utf8)), restoreAutoplay: false)
+        player.isConverting = true
+        player.services.observation.publishCurrentChapter()
+        return job
+    }
+
+    private func hear(_ player: AudioPlayer, job: String) {
+        let output = player.playbackClock.audioOutput
+        output.didMountQueue(for: job)
+        let item = NSObject()
+        for seconds in [5.0, 5.1] {
+            output.sample(item: ObjectIdentifier(item), seconds: seconds, isOutputting: true,
+                position: .init(chapterIndex: 2, seconds: seconds, duration: 10, sentenceID: nil,
+                                itemSeconds: seconds, itemDuration: 10))
+        }
+    }
+
+    private let converted = BookEntity(id: "voice-axis", title: "Converted", bookmark: Data([1]),
+        displayFilename: "a.epub", addedAt: Date())
+
+    func testVoiceChangeOfAManualConversionContinuesInTheReadersChapter() async throws {
+        let player = AudioPlayer()
+        defer { player.stop() }
+        let map = try JSONDecoder().decode(ReaderConversionChapterMap.self,
+            from: Data(#"{"coreToReader":{"0":0,"1":2,"2":4},"coreTextChars":{}}"#.utf8))
+        let job = try await playConversion(player, book: converted, map: map)
+        for _ in 0..<60 where player.playbackClock.audioOutput.position?.chapterIndex != 4 {
+            hear(player, job: job)
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        hear(player, job: job)
+
+        let target = try XCTUnwrap(ReaderVoiceChange.capture(player: player, book: converted, starting: nil,
+            ownedJobID: job))
+
+        XCTAssertEqual(target.chapter, 4)
+        XCTAssertEqual(try XCTUnwrap(target.pageRatio), 0.51, accuracy: 0.001, "Same place in the chapter")
+    }
+
+    func testVoiceChangeWithoutAChapterMapStartsNowhere() async throws {
+        let player = AudioPlayer()
+        defer { player.stop() }
+        let job = try await playConversion(player, book: converted, map: nil)
+
+        XCTAssertNil(ReaderVoiceChange.capture(player: player, book: converted, starting: nil, ownedJobID: job),
+                     "The new voice must not start in a guessed chapter")
+    }
 #if os(macOS)
     private final class ListeningPositions { var requests: [[String: Int]] = [] }
 

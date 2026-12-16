@@ -75,6 +75,11 @@ final class AudioPlayer: ObservableObject {
     private var pendingSeek: PendingPlaybackSeek { services.seeking.pending }
     private var queueObservation: AnyCancellable?
     private var player: AVQueuePlayer? { services.queue.player }
+    /// False while the narration is in a chapter the reader cannot name, so no control should offer to go there.
+    var narrationHasReaderChapters: Bool {
+        isUsingSpeechFallback || playbackClock.audioOutput.hasReaderChapters(jobID: snapshot?.jobId)
+    }
+
     /// Where the loaded audio rests when nothing is audible.
     var restingAudioOutput: PlaybackAudioOutput.Position? {
         guard let player, let item = player.currentItem else { return nil }

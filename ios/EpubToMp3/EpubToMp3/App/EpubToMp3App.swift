@@ -58,6 +58,7 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
 #endif
 #endif
         observePlaybackRecency()
+        provideConverterChapterMaps()
         ApplicationWidgetIntents.registerObserver()
     }
 
@@ -68,6 +69,13 @@ final class EpubToMp3App: NSObject, PlatformApplicationDelegate {
         self.player = player ?? AudioPlayer(location: ReaderLocation(defaults: sessionDefaults))
         super.init()
         observePlaybackRecency()
+        provideConverterChapterMaps()
+    }
+
+    private func provideConverterChapterMaps() {
+        player.playbackClock.audioOutput.converterChapterMap = { [weak library] bookID in
+            await library?.converterChapterMap(bookID: bookID)
+        }
     }
 
     private func observePlaybackRecency() {

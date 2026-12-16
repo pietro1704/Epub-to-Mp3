@@ -183,7 +183,8 @@ final class MacReaderNarrationFollowing {
 
     private func updateResumeFollowingOffer() {
         let narratesThisBook = document.currentBookId.map { player.isPlaybackForReaderBook($0) } ?? false
-        composition.setResumeFollowingOffered(follower.isSuspended && narratesThisBook)
+        composition.setResumeFollowingOffered(follower.isSuspended && narratesThisBook
+            && player.narrationHasReaderChapters)
     }
 
     nonisolated static func currentEventIsUserInput() -> Bool {
