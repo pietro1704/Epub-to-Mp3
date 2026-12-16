@@ -71,6 +71,114 @@ final class IOSMainReaderControllerTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: ReaderSessionState.currentlyReadingBookIDKey), book.id)
     }
 
+    /// APPLE-GO-TO-READING-REVEALS-PLACE: a new audio item with nothing confirmed as heard yet names no
+    /// passage, so the target is the start of the playing chapter.
+    func testGoToReadingTargetIsTheChapterStartWhileThePassageIsUnknown() throws {
+        let suite = "main-reader-chapter-start-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("playing", forKey: AudioPlayer.currentBookIDDefaultsKey)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        defer { player.stop() }
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"embedded-playing","state":"finished","chapterIndexBase":0,"chapterProgress":[
+                {"index":2,"status":"completed","downloadUrl":"file:///tmp/three.mp3"}]}
+            """.utf8)))
+        player.services.observation.publishCurrentChapter()
+        let item = NSObject()
+        player.playbackClock.audioOutput.sample(item: ObjectIdentifier(item), seconds: 0, isOutputting: true,
+            position: .init(chapterIndex: 2, seconds: 0, duration: 30, sentenceID: nil,
+                            itemSeconds: 0, itemDuration: 30))
+
+        guard case .chapterStart(let index) = ReaderGoToReadingTarget(player: player, bookID: "playing") else {
+            return XCTFail("The playing chapter is known")
+        }
+        XCTAssertEqual(index, 2)
+    }
+
+    /// APPLE-GO-TO-READING-REVEALS-PLACE: while the book loads the request waits, and lands when loading ends.
+    func testGoToReadingWaitsForTheBookToLoadAndThenPositionsTheReader() async throws {
+        let id = "main-reader-pending-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+        let sharedKeys = [ReaderSessionState.currentlyReadingBookIDKey, AudioPlayer.currentBookIDDefaultsKey,
+            AudioPlayer.readerCurrentChapterIndexDefaultsKey, AudioPlayer.readerCurrentPageRatioDefaultsKey,
+            AudioPlayer.readerCurrentSentenceIdDefaultsKey, "readerProgress.v1", "readerWarmBookIDs.v1"]
+        let saved = sharedKeys.map { UserDefaults.standard.object(forKey: $0) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(id, isDirectory: true)
+        let renderer = PreparedChapterRenderer(store: PreparedChapterArchiveStore(
+            directory: root.appendingPathComponent("rendered")))
+        addTeardownBlock {
+            await renderer.flush()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let book = BookEntity(id: id, title: "Pending", bookmark: Data([1]),
+                              displayFilename: "pending.epub", addedAt: Date())
+        defaults.set(try JSONEncoder().encode([book]), forKey: "library")
+        defaults.set(id, forKey: AudioPlayer.currentBookIDDefaultsKey)
+        ReaderSessionState.setCurrentlyReading(bookID: id, defaults: defaults)
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library", importDirectory: root)
+        let settings = AppSettings(defaults: defaults)
+        settings.readerLayout = .scrolling
+        let bookmarks = BookmarkStore(defaults: defaults, storageKey: "bookmarks")
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)))
+        player.setSnapshot(try JSONDecoder().decode(JobSnapshot.self, from: Data("""
+            {"jobId":"embedded-\(id)","state":"finished","chapterIndexBase":0,"chapterProgress":[
+                {"index":0,"status":"completed","downloadUrl":"file:///tmp/one.mp3","textOffset":5000}]}
+            """.utf8)))
+        player.services.observation.publishCurrentChapter()
+        let payload = EbookFulltext(jobId: id, bookTitle: book.title, bookAuthor: nil, chapters: [
+            .init(index: 1, name: "Chapter", text: String(repeating: "A complete line of readable fixture text.\n\n",
+                  count: 250), html: nil, css: nil, charCount: nil, segments: nil),
+        ])
+        var sender: AsyncStream<EbookFulltext>.Continuation?
+        let gate = AsyncStream<EbookFulltext> { sender = $0 }
+        let delivery = try XCTUnwrap(sender)
+        let presentation = PlayerPresentation(defaults: defaults)
+        presentation.showFullPlayer()
+        let main = MainReaderScreenController(library: library, settings: settings, player: player,
+            playerPresentation: presentation, bookmarkStore: bookmarks, onBrowseLibrary: nil,
+            sessionDefaults: defaults, readerControllerFactory: { book, deferred in
+                BookOpenScreenController(book: book, library: library, settings: settings,
+                    bookmarkStore: bookmarks, player: player, preparedRenderer: renderer,
+                    preparedChapterStore: PreparedReaderChapterStore(
+                        directory: root.appendingPathComponent("chapters")),
+                    preparedFulltextReader: { _ in await gate.first { _ in true } },
+                    preparedFulltextWriter: { _, _, _, _ in },
+                    sessionDefaults: defaults, deferInitialReaderGestures: deferred)
+            })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))
+        window.rootViewController = main
+        window.makeKeyAndVisible()
+        defer {
+            delivery.finish()
+            window.isHidden = true
+            window.rootViewController = nil
+            player.stop()
+            defaults.removePersistentDomain(forName: id)
+            for (key, value) in zip(sharedKeys, saved) { UserDefaults.standard.set(value, forKey: key) }
+        }
+        XCTAssertTrue(main.isLoadingBookContent)
+
+        let opened = await main.openAtPlayback(bookID: id)
+
+        XCTAssertTrue(opened)
+        XCTAssertEqual(main.playbackLocationRequest?.bookID, id, "Loading: the position is still pending")
+
+        delivery.yield(payload)
+        func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(descendants) }
+        func offset() -> CGFloat {
+            descendants(main.view).compactMap { $0 as? UIScrollView }
+                .first { $0.accessibilityIdentifier == "reader.viewport" }?.contentOffset.y ?? 0
+        }
+        for _ in 0..<500 {
+            main.view.layoutIfNeeded()
+            if !main.isLoadingBookContent, offset() > 0 { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNil(main.playbackLocationRequest?.bookID)
+        XCTAssertGreaterThan(offset(), 0, "The reader lands on the narrated text, not on the saved first page")
+    }
+
     func testClosingReaderOverridesARegisteredFallbackBookID() throws {
         let suiteName = "main-reader-close-fallback-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
