@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
+import '../../models/language_model_resolution.dart';
+import '../playback/playback_narration_resolver.dart';
 import 'package:flutter/services.dart';
 
 import 'dart:async';
@@ -448,6 +450,15 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
               'No local Rust conversion adapter is registered for this platform.',
             );
           };
+      debugPrint(
+        narrationVoiceLogLine(
+          language: request.language ?? '-',
+          status: LanguageModelStatus.selected,
+          source: 'manual',
+          engine: request.engine,
+          voice: request.voice,
+        ),
+      );
       _voiceSession.begin(request.filePath);
       _runningLog = null;
       _voicePoll?.cancel();
