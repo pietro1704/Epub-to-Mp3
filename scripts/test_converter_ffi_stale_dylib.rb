@@ -90,6 +90,25 @@ class ConverterFfiStaleDylibTest < Minitest::Test
                                { 'PLATFORM_NAME' => 'macosx', 'FFI_HOST_ARCH' => 'x86_64' }, 'converter-ffi:build')
   end
 
+  # CodeQL's tracer runs the phase translated on an Apple silicon runner: uname says
+  # x86_64 there, but the library is an arm64 one, which no prebuilt stamp describes.
+  def test_macos_check_is_skipped_on_translated_apple_silicon
+    stale_dylib('target/release/libconverter_ffi.dylib', 'macos-x86_64')
+    executable('bin/uname', "#!/bin/sh\necho x86_64\n")
+    executable('bin/sysctl', "#!/bin/sh\necho 1\n")
+    out, error, status = run_script('check_converter_ffi_macos.sh',
+                                    { 'PLATFORM_NAME' => 'macosx', 'FFI_TEST_BUILD_FAILS_TO_STAMP' => '1' })
+    assert status.success?, "#{out}\n#{error}"
+    refute File.exist?(path('build/trace')), 'nothing to rebuild on Apple silicon'
+  end
+
+  def test_macos_check_still_runs_on_an_intel_mac
+    stale_dylib('target/release/libconverter_ffi.dylib', 'macos-x86_64')
+    executable('bin/uname', "#!/bin/sh\necho x86_64\n")
+    executable('bin/sysctl', "#!/bin/sh\nexit 1\n")
+    assert_rebuilt_and_refused('check_converter_ffi_macos.sh', { 'PLATFORM_NAME' => 'macosx' }, 'converter-ffi:build')
+  end
+
   # The phase runs under /bin/sh without `set -e`: a failed check followed by more commands
   # used to leave the build green with the old dylib.
   def test_xcode_phase_fails_when_the_macos_check_fails
