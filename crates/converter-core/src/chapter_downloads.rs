@@ -160,15 +160,49 @@ pub fn whole_book_chapters(total: Option<u32>, converted: &[u32]) -> Option<Vec<
     Some(chapters.into_iter().collect())
 }
 
+/// Whether audio made with the conversion options `a` is what the options `b` ask for.
+/// Where the models live, a cache clear, a forced reprocess and the contract version change
+/// how a run goes, not the audio it makes; voice, speed, language and punctuation do. Options
+/// that are not JSON objects are only equal when identical.
+pub fn same_audio_options(a: &str, b: &str) -> bool {
+    const RUN_ONLY: [&str; 4] = [
+        "models_root",
+        "clear_cache",
+        "force_reprocess",
+        "contract_version",
+    ];
+    let audio = |text: &str| match serde_json::from_str::<serde_json::Value>(text) {
+        Ok(serde_json::Value::Object(mut map)) => {
+            for key in RUN_ONLY {
+                map.remove(key);
+            }
+            Some(serde_json::Value::Object(map))
+        }
+        _ => None,
+    };
+    match (audio(a), audio(b)) {
+        (Some(a), Some(b)) => a == b,
+        _ => a == b,
+    }
+}
+
 /// JSON in, JSON out: `{events:[..]}` is applied in order and the answer is
 /// `{chapters, summary, wholeBook}`; `wholeBook: {total, converted}` asks for
-/// [`whole_book_chapters`].
+/// [`whole_book_chapters`]; `sameAudio: {a, b}` is answered with `sameAudio: bool`
+/// ([`same_audio_options`]).
 pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error> {
     #[derive(Deserialize)]
     struct Request {
         events: Vec<ChapterDownloadEvent>,
         #[serde(default, rename = "wholeBook")]
         whole_book: Option<WholeBook>,
+        #[serde(default, rename = "sameAudio")]
+        same_audio: Option<SameAudio>,
+    }
+    #[derive(Deserialize)]
+    struct SameAudio {
+        a: String,
+        b: String,
     }
     #[derive(Deserialize)]
     struct WholeBook {
@@ -179,6 +213,9 @@ pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error
     let whole_book = request
         .whole_book
         .and_then(|book| whole_book_chapters(book.total, &book.converted));
+    let same_audio = request
+        .same_audio
+        .map(|pair| same_audio_options(&pair.a, &pair.b));
     let mut board = ChapterDownloads::default();
     for event in request.events {
         board.apply(event);
@@ -187,6 +224,9 @@ pub fn chapter_downloads_json(request: &str) -> Result<String, serde_json::Error
     // Only a whole-book request is answered with the field; other replies keep their shape.
     if let Some(chapters) = whole_book {
         reply["wholeBook"] = chapters.into();
+    }
+    if let Some(same) = same_audio {
+        reply["sameAudio"] = same.into();
     }
     serde_json::to_string(&reply)
 }
@@ -277,5 +317,30 @@ mod tests {
         assert_eq!(whole_book_chapters(Some(3), &[]), None);
         let reply = chapter_downloads_json(r#"{"events":[]}"#).unwrap();
         assert!(!reply.contains("wholeBook"), "{reply}");
+    }
+
+    #[test]
+    fn options_that_only_change_how_a_run_goes_make_the_same_audio() {
+        let listen =
+            r#"{"tts_preferences":{"speed":1.0,"voice":"faber"},"models_root":"/data/tts-models"}"#;
+        let manual = r#"{"tts_preferences":{"speed":1.0,"voice":"faber"},"clear_cache":true,"force_reprocess":true}"#;
+        assert!(same_audio_options(listen, manual));
+        let other_voice =
+            r#"{"tts_preferences":{"speed":1.0,"voice":"edresson"},"models_root":"/x"}"#;
+        let other_speed = r#"{"tts_preferences":{"speed":1.5,"voice":"faber"}}"#;
+        let other_language = r#"{"tts_preferences":{"speed":1.0,"voice":"faber"},"language":"en"}"#;
+        assert!(!same_audio_options(listen, other_voice));
+        assert!(!same_audio_options(listen, other_speed));
+        assert!(!same_audio_options(listen, other_language));
+        assert!(same_audio_options("{\"v\":1}", "{\"v\":1}"));
+        assert!(!same_audio_options("{\"v\":1}", "{\"v\":2}"));
+        assert!(same_audio_options("not json", "not json"));
+        let reply = chapter_downloads_json(&format!(
+            r#"{{"events":[],"sameAudio":{{"a":{},"b":{}}}}}"#,
+            serde_json::to_string(listen).unwrap(),
+            serde_json::to_string(manual).unwrap()
+        ))
+        .unwrap();
+        assert!(reply.contains(r#""sameAudio":true"#), "{reply}");
     }
 }

@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../library/storage/chapter_layout_switch.dart';
+import '../library/storage/library_store.dart' show LibraryStore;
 import 'conversion_failure_message.dart';
 import 'manual_conversion_output.dart';
 import '../playback/platform_voice_notice.dart';
@@ -337,6 +338,17 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
   void _removeQueueEntry(String id) =>
       ref.read(conversionQueueProvider.notifier).remove(id);
 
+  Future<String?> _libraryIdOfContent(String path) async {
+    try {
+      if (!File(path).existsSync()) return null;
+      final id = await LibraryStore.contentHash(path);
+      final books = ref.read(libraryStoreProvider).books;
+      return books.any((book) => book.id == id) ? id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _submit({String? entryId}) async {
     final path = _filePath;
     if (path == null || path.isEmpty || _submitting) return;
@@ -368,7 +380,11 @@ class _ConvertScreenState extends ConsumerState<ConvertScreen> {
         .read(libraryStoreProvider)
         .books
         .where((book) => book.filePath == path);
-    final bookId = matchingBooks.isEmpty ? path : matchingBooks.first.id;
+    // The Convert tab may pick another copy of a book the library holds: the same bytes are
+    // the same book (the library's id is the content hash), so its audio is filed there.
+    final bookId = matchingBooks.isNotEmpty
+        ? matchingBooks.first.id
+        : await _libraryIdOfContent(path) ?? path;
     final queue = ref.read(conversionQueueProvider.notifier);
     final queued = entryId ?? 'manual-${DateTime.now().microsecondsSinceEpoch}';
     if (entryId == null) queue.add(queued, _titleOf(path), path);
