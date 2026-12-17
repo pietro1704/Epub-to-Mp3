@@ -148,12 +148,9 @@ class SimulatorSessionTest < Minitest::Test
 
   def test_critical_pressure_after_boot_is_noted_and_never_stops_the_session
     @backend.pending = true
-    calls = 0
-    sampler = lambda do
-      calls += 1
-      calls <= 3 ? @sample : @sample.merge("pressure" => 4)
-    end
-    _, report = run_session(sampler: sampler, boot_seconds: 0.3)
+    # Critical from the boot on, not from the Nth sample: a slow runner fits fewer samples in the deadline.
+    sampler = -> { @backend.calls.include?(:boot) ? @sample.merge("pressure" => 4) : @sample }
+    _, report = run_session(sampler: sampler, interval: 0, boot_seconds: 0.3)
     assert_match(/boot deadline exceeded/, report["error"], "only the stage deadline ended it")
     assert_includes report["advisories"], "Memory pressure is critical"
     assert_equal [:boot, :cleanup], @backend.calls
