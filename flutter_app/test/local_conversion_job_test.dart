@@ -509,4 +509,30 @@ void main() {
 
     expect(adopted.chapters.single.status, 'pending');
   });
+
+  test('a manual conversion with run-only option differences is adopted: converter-core decides', () async {
+    final dir = Directory.systemTemp.createTempSync('adopt-manual');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final kept = File('${dir.path}/c0.mp3')..writeAsStringSync('x');
+    const specs = [LocalConversionChapterSpec(0, 'One')];
+    var manual = await coordinator.createJob(
+      bookId: 'b', jobId: 'local-b', chapters: specs, conversionOptionsJson: '{"manual":1}');
+    manual = await coordinator.completeChapter(manual, 0, kept.path);
+    final listen = await coordinator.createJob(
+      bookId: 'b', jobId: 'listen-b-1', chapters: specs, conversionOptionsJson: '{"listen":1}');
+    final asked = <Map<String, dynamic>>[];
+    Map<String, dynamic> core(bool same) => {'sameAudio': same};
+
+    final adopted = await coordinator.adoptConverted(listen, [manual], core: (request) {
+      asked.add(request);
+      return core(true);
+    });
+    expect(adopted.chapters.single.status, 'completed');
+    expect(asked.single['sameAudio'], {'a': '{"manual":1}', 'b': '{"listen":1}'});
+
+    final kept2 = await coordinator.createJob(
+      bookId: 'b', jobId: 'listen-b-2', chapters: specs, conversionOptionsJson: '{"listen":1}');
+    final redone = await coordinator.adoptConverted(kept2, [manual], core: (_) => core(false));
+    expect(redone.chapters.single.status, 'pending');
+  });
 }
