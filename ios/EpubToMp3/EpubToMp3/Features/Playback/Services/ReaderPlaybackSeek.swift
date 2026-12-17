@@ -52,6 +52,13 @@ final class ReaderPlaybackSeek {
 
     static func preparedSeconds(chapter readerChapterIndex: Int, ratio: Double,
                                 snapshot: JobSnapshot, bookID: String) -> TimeInterval? {
+        guard laterChaptersAreReady(after: readerChapterIndex, snapshot: snapshot, bookID: bookID) else { return nil }
+        return seconds(chapter: readerChapterIndex, ratio: ratio, snapshot: snapshot, bookID: bookID)
+    }
+
+    /// `preparedSeconds` for a caller that synthesizes the following chapters itself.
+    static func seconds(chapter readerChapterIndex: Int, ratio: Double,
+                        snapshot: JobSnapshot, bookID: String) -> TimeInterval? {
         guard ratio.isFinite, (0...1).contains(ratio), snapshot.chapterIndexBase != 1,
               let chapter = snapshot.playableChapters.first(where: { $0.index == readerChapterIndex }),
               chapter.isCompleted, let path = chapter.downloadUrl,
@@ -63,8 +70,7 @@ final class ReaderPlaybackSeek {
               let seekMs = SyncEngine.timing(chapterIndex: source.index, text: source.text,
                   durationSeconds: duration, textOffset: chapter.textOffset ?? 0,
                   seekTextOffset: ConverterPlaybackControl.textOffset(
-                      ratio: ratio, chars: source.text.unicodeScalars.count))?.seekMs,
-              laterChaptersAreReady(after: readerChapterIndex, snapshot: snapshot, bookID: bookID)
+                      ratio: ratio, chars: source.text.unicodeScalars.count))?.seekMs
         else { return nil }
         return Double(seekMs) / 1000
     }

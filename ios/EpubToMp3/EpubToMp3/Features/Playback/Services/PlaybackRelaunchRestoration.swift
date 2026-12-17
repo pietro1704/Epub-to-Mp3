@@ -24,12 +24,17 @@ enum PlaybackRelaunchRestoration {
             : nil
         guard let bookID = currentBookID(location: player.location) else { return }
         let engine = settings.primaryEngine
+        let savedChapter = player.location.playingBookID == bookID ? player.location.playingChapter : nil
         restore(
             bookID: bookID, player: player, owner: owner,
             isListeningActive: isListeningActive,
             autoStart: gate,
             loadSnapshot: {
-                await persistedSnapshot(bookID: bookID, engine: engine, library: library)
+                await persistedSnapshot(
+                    bookID: bookID, engine: engine,
+                    conversionJobID: library.books.first(where: { $0.id == bookID })?.lastJobId,
+                    savedChapter: savedChapter,
+                    converterMap: player.playbackClock.audioOutput.converterChapterMap)
             },
             onRestored: onRestored)
     }
@@ -91,12 +96,13 @@ enum PlaybackRelaunchRestoration {
         }
     }
 
-    private static func persistedSnapshot(
-        bookID: String, engine: String, library: LibraryStore
+    /// The audio on disk a relaunch rebuilds the queue from.
+    static func persistedSnapshot(
+        bookID: String, engine: String, conversionJobID: String?, savedChapter: Int?,
+        converterMap: (String) async -> ReaderConversionChapterMap?
     ) async -> JobSnapshot? {
         let retained = try? await LocalAudioArtifactStore.shared.playableSnapshot(
             bookID: bookID, engine: engine, voice: "auto", language: nil)
-        let conversionJobID = library.books.first(where: { $0.id == bookID })?.lastJobId
         let converted: JobSnapshot?
         if let conversionJobID {
             converted = await Task.detached(priority: .utility) {
@@ -107,7 +113,18 @@ enum PlaybackRelaunchRestoration {
         } else {
             converted = nil
         }
-        return LocalAudioPlaybackRestoration.snapshot(
+        let restored = LocalAudioPlaybackRestoration.snapshot(
             bookID: bookID, conversionJobID: conversionJobID, retained: retained, converted: converted)
+        // The last job may start after the heard chapter, whose finished file an older job still keeps.
+        // Read only: the queue is that file and what follows it, made with the last job's options. It is
+        // named after the last job, which is how Play recognizes a restored queue as this book's.
+        guard let savedChapter, let conversionJobID,
+              restored?.playableChapters.contains(where: { $0.index == savedChapter }) != true,
+              let ready = await ReadyChapterAudio.find(
+                from: savedChapter, bookID: bookID, recordedBy: conversionJobID, converterMap: converterMap)
+        else { return restored }
+        var snapshot = ready.finishedSnapshot
+        snapshot.jobId = conversionJobID
+        return snapshot
     }
 }

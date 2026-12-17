@@ -26,6 +26,9 @@ final class ReaderListeningSession {
     private(set) var listeningBookID: String?
     private var listeningPlaybackControl: ConverterPlaybackControl?
     private var listeningChapters: [JobSnapshot.Chapter] = []
+    /// Chapters this session plays from finished files; its job starts at `synthesisStart`.
+    private var reusedChapters: Set<Int> = []
+    private var synthesisStart = 0
     private var hasDeliveredListeningChapter = false
     private var hasPublishedChapter = false
     private var requestedPDFPosition: (chapter: Int, offset: Int)?
@@ -134,7 +137,11 @@ final class ReaderListeningSession {
                 // A chapter request (next / previous, a contents pick) carries no listening seek; it still makes its
                 // chapter the top priority of the streaming job.
                 if navigation.jobID == self.listeningJobID, let control = self.listeningPlaybackControl {
-                    StreamingSeekPriority.apply(navigation, to: control)
+                    if self.reusedChapters.contains(navigation.chapterIndex) {
+                        control.updatePlaybackWindow(currentChapter: self.synthesisStart, chaptersAhead: 1)
+                    } else {
+                        StreamingSeekPriority.apply(navigation, to: control)
+                    }
                 }
                 guard let request = self.player.pendingListeningSeek(for: navigation) else { return }
                 if navigation.jobID == self.pendingRestartJobID {
@@ -152,6 +159,9 @@ final class ReaderListeningSession {
                     self.restartListening?(navigation.chapterIndex, 0, request)
                     return
                 }
+                // A finished file answers a time seek by itself.
+                if case .chapterTime = navigation.target,
+                   self.reusedChapters.contains(navigation.chapterIndex) { return }
                 guard let control = self.listeningPlaybackControl else { return }
                 switch navigation.target {
                 case .readerPage(let ratio):
@@ -193,6 +203,7 @@ final class ReaderListeningSession {
             .sink { [weak self] chapterIndex in
                 guard let self, self.listeningJobID != nil, self.player.pendingNavigation == nil,
                       let control = self.listeningPlaybackControl else { return }
+                let chapterIndex = self.reusedChapters.contains(chapterIndex) ? self.synthesisStart : chapterIndex
                 control.updatePlaybackWindow(currentChapter: chapterIndex, chaptersAhead: 1)
                 _ = control.prioritize(chapterIndex: chapterIndex)
             }
@@ -209,6 +220,7 @@ final class ReaderListeningSession {
         let retiring = listeningPlaybackControl
         listeningPlaybackControl = nil
         listeningChapters.removeAll()
+        reusedChapters.removeAll()
         hasDeliveredListeningChapter = false
         hasPublishedChapter = false
         voiceChangeInPreparation = nil
@@ -231,12 +243,13 @@ final class ReaderListeningSession {
         cancel()
         // A finished job that already covers this place is played, not synthesized again.
         if voiceChange == nil, pendingSeek == nil, pdfAnchor == nil,
+           !JobOptionsRecord.differs(jobID: player.snapshot?.jobId, from: conversionOptions, bookID: book.id),
            player.playPreparedChapter(priority, ratio: pageRatio ?? 0, lastJobID: book.lastJobId,
                                       preferences: conversionOptions.ttsPreferences) {
             if presentsFullPlayer { playerPresentation.showFullPlayer() }
             return
         }
-        guard let chapterStart = Int32(exactly: priority), chapterStart >= 0 else { return }
+        guard Int32(exactly: priority) != nil, priority >= 0 else { return }
         // The playback control schedules only the active chapter and one ahead.
         let chapterEnd: Int32 = -1
         let jobID = UUID().uuidString
@@ -309,9 +322,54 @@ final class ReaderListeningSession {
                     }
                     carriedSeek = restored
                 } else { carriedSeek = voiceChange?.seek }
+                var ready: ReadyChapterAudio?
+                var readySeek: PendingPlaybackSeek.ChapterRequest?
+                if chapterDelivery == .requestedChapter, voiceChange == nil, pdfAnchor == nil {
+                    let loaded = self.player.snapshot.flatMap {
+                        self.player.isPlaybackForReaderBook(book.id) || $0.jobId == book.lastJobId ? $0 : nil
+                    }
+                    ready = await ReadyChapterAudio.find(from: priority, bookID: book.id, loaded: loaded,
+                        options: conversionOptions, preferences: conversionOptions.ttsPreferences,
+                        converterMap: self.player.playbackClock.audioOutput.converterChapterMap)
+                    guard listeningJobID == jobID, !Task.isCancelled, currentBookID() == book.id,
+                          player.snapshot?.jobId == previousPlayerJob else { return }
+                    let ratio = pageRatio ?? 0
+                    if let seconds = ratio > 0 ? ready?.seconds(ratio: ratio)
+                        : ready.map({ _ in carriedSeek?.position ?? 0 }) {
+                        readySeek = .init(id: carriedSeek?.id ?? UUID(), jobID: jobID, chapterIndex: priority,
+                            autoplay: carriedSeek?.autoplay ?? true, position: seconds, readerPageRatio: nil,
+                            navigationTarget: .chapterTime(seconds))
+                    } else { ready = nil }
+                }
+                if let ready, let readySeek, ready.next == nil {
+                    // Nothing is left to synthesize: the finished files are the whole listening.
+                    listeningJobID = nil
+                    listeningBookID = nil
+                    pendingRestartJobID = nil
+                    retiringPlayerJobID = nil
+                    player.approximateSeekJobID = nil
+                    player.stop()
+                    // A relaunch restores from the book's last job: it has to be the one that holds this audio.
+                    if book.lastJobId != ready.source.jobId { recordConversion(ready.source.jobId, book.id) }
+                    bindPlayback(book.id, priority)
+                    player.playbackClock.audioOutput.bindReaderJob(ready.source.jobId, to: book.id)
+                    player.play(snapshot: ready.finishedSnapshot, startingAt: 0, restoreAutoplay: false)
+                    player.services.seeking.startFromReaderPage(priority, preparedSeconds: readySeek.position)
+                    if !readySeek.autoplay { player.pause() }
+                    player.narrationJumps.send()
+                    if presentsFullPlayer { playerPresentation.showFullPlayer() }
+                    return
+                }
+                let firstSynthesized = ready?.next ?? priority
+                reusedChapters = ready?.indices ?? []
+                synthesisStart = firstSynthesized
+                // A finished file is positioned by its own time, not by the page it starts at.
+                if ready != nil { requestedPage = (priority, 0) }
                 let playbackControl = try makePlaybackControl()
-                playbackControl.updatePlaybackWindow(currentChapter: priority, chaptersAhead: 1)
-                if let offset = voiceChange?.sourceScalarOffset ?? pdfAnchor?.sourceScalarOffset {
+                playbackControl.updatePlaybackWindow(currentChapter: firstSynthesized, chaptersAhead: 1)
+                if ready != nil {
+                    // The job starts at the beginning of the first chapter without audio.
+                } else if let offset = voiceChange?.sourceScalarOffset ?? pdfAnchor?.sourceScalarOffset {
                     playbackControl.startFromPage(sourceScalarOffset: offset)
                 } else if let pageRatio {
                     playbackControl.startFromPage(ratio: pageRatio, anchor: textAnchor)
@@ -337,51 +395,90 @@ final class ReaderListeningSession {
                 installedPending = true
                 retiringPlayerJobID = nil
                 player.isConverting = true
-                if let carriedSeek { player.restoreListeningSeek(carriedSeek, jobID: jobID) }
+                if let seek = readySeek ?? carriedSeek { player.restoreListeningSeek(seek, jobID: jobID) }
                 else if voiceChange?.autoplay != false { player.resume() }
                 // A listening the user starts places the narration (play-from-here, or a seek or skip that
                 // restarts it), so readers follow it again. A voice change continues the same narration and
                 // keeps a page the user turned to.
                 if voiceChange == nil { player.narrationJumps.send() }
+                // The finished files are queued before the job runs, so its chapters follow them.
+                for chapter in ready?.chapters ?? [] {
+                    guard let file = ReadyChapterAudio.fileURL(of: chapter) else {
+                        throw CocoaError(.fileReadNoSuchFile)
+                    }
+                    let data = try await Task.detached { try Data(contentsOf: file) }.value
+                    guard ownsInstalledJob(jobID) else { return }
+                    let accepted = await player.enqueueSegmentAsync(
+                        data: data, chapterIndex: chapter.index, segmentIndex: 0)
+                    guard ownsInstalledJob(jobID), var current = player.snapshot else { return }
+                    guard accepted else { throw CocoaError(.fileReadUnknown) }
+                    if let index = listeningChapters.firstIndex(where: { $0.index == chapter.index }) {
+                        listeningChapters[index] = chapter
+                    }
+                    current.chapterProgress = listeningChapters
+                    player.updateSnapshot(current)
+                    if presentsFullPlayer, !hasDeliveredListeningChapter { playerPresentation.showFullPlayer() }
+                    hasDeliveredListeningChapter = true
+                    hasPublishedChapter = true
+                }
+                guard var chapterStart = Int32(exactly: firstSynthesized) else { return }
                 let chunkDelivery = StreamingPlaybackChunkDelivery(player: player)
-                let result = try await conversionExecutor(
-                    url, jobID, chapterStart, chapterEnd, playbackControl,
-                    conversionOptions,
-                    { [weak self] event in
-                        guard let self, event.jobId == jobID,
-                              self.ownsInstalledJob(jobID), let current = self.player.snapshot else { return }
-                        if self.chapterDelivery == .playbackWindow, event.state != "running" { return }
-                        self.player.updateSnapshot(event.updating(current))
-                    },
-                    { [weak self] event in
-                        guard let self, event.jobId == jobID, self.ownsInstalledJob(jobID) else { return }
-                        self.publishChapter(event, bookID: book.id, priority: priority,
-                                            presentsFullPlayer: presentsFullPlayer)
-                    },
-                    { [weak self] chapterIndex, chunkIndex, data in
-                        guard let self else { return false }
-                        return chunkDelivery.enqueue(
-                            data,
-                            chapterIndex: chapterIndex,
-                            chunkIndex: chunkIndex,
-                            buffersAudio: true,
-                            isCurrent: { [weak self] in
-                                guard let self else { return false }
-                                return self.ownsInstalledJob(jobID)
-                                    && (self.hasDeliveredListeningChapter || self.currentBookID() == book.id)
-                                    && playbackControl.acceptsChunks(forChapter: chapterIndex)
+                let result: RustConversionCoordinator.Result
+                while true {
+                    do {
+                        result = try await conversionExecutor(
+                            url, jobID, chapterStart, chapterEnd, playbackControl,
+                            conversionOptions,
+                            { [weak self] event in
+                                guard let self, event.jobId == jobID,
+                                      self.ownsInstalledJob(jobID), let current = self.player.snapshot else { return }
+                                if self.chapterDelivery == .playbackWindow, event.state != "running" { return }
+                                self.player.updateSnapshot(event.updating(current))
                             },
-                            onAccepted: { [weak self] in
-                                guard let self, self.ownsInstalledJob(jobID) else { return }
-                                self.hasDeliveredListeningChapter = true
+                            { [weak self] event in
+                                guard let self, event.jobId == jobID, self.ownsInstalledJob(jobID) else { return }
+                                self.publishChapter(event, bookID: book.id, priority: priority,
+                                                    presentsFullPlayer: presentsFullPlayer)
+                            },
+                            { [weak self] chapterIndex, chunkIndex, data in
+                                guard let self else { return false }
+                                return chunkDelivery.enqueue(
+                                    data,
+                                    chapterIndex: chapterIndex,
+                                    chunkIndex: chunkIndex,
+                                    buffersAudio: true,
+                                    isCurrent: { [weak self] in
+                                        guard let self else { return false }
+                                        return self.ownsInstalledJob(jobID)
+                                            && (self.hasDeliveredListeningChapter || self.currentBookID() == book.id)
+                                            && playbackControl.acceptsChunks(forChapter: chapterIndex)
+                                    },
+                                    onAccepted: { [weak self] in
+                                        guard let self, self.ownsInstalledJob(jobID) else { return }
+                                        self.hasDeliveredListeningChapter = true
+                                    }
+                                )
                             }
                         )
+                        break
+                    } catch let redirect as ReaderListeningStartRedirect
+                                where ready != nil && redirect.chapterIndex > Int(chapterStart) {
+                        // Restarting the session would drop the finished files; only the job moves on.
+                        guard ownsInstalledJob(jobID),
+                              let next = Int32(exactly: redirect.chapterIndex) else { return }
+                        chapterStart = next
+                        synthesisStart = redirect.chapterIndex
+                        playbackControl.updatePlaybackWindow(currentChapter: redirect.chapterIndex, chaptersAhead: 1)
                     }
-                )
+                }
                 guard ownsInstalledJob(jobID) else { return }
-                let snapshot = try result.snapshot()
+                var snapshot = try result.snapshot()
                 guard result.jobID == jobID, snapshot.jobId == jobID else {
                     throw EmbeddedConverterError.conversionFailed("Conversion returned a different listening job.")
+                }
+                if let ready {
+                    let produced = (snapshot.chapterProgress ?? []).filter { !ready.indices.contains($0.index) }
+                    snapshot.chapterProgress = (ready.chapters + produced).sorted { $0.index < $1.index }
                 }
                 if chapterDelivery == .requestedChapter {
                     let indices = snapshot.playableChapters.map(\.index)

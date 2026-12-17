@@ -54,7 +54,7 @@ struct JobSnapshot: Codable, Equatable, Identifiable {
         var isMP3: Bool { name.lowercased().hasSuffix(".mp3") }
     }
 
-    let jobId: String
+    var jobId: String
     let state: String
     let bookTitle: String?
     let bookAuthor: String?
