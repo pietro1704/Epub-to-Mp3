@@ -325,8 +325,8 @@ final class ReaderListeningSession {
                 var ready: ReadyChapterAudio?
                 var readySeek: PendingPlaybackSeek.ChapterRequest?
                 if chapterDelivery == .requestedChapter, voiceChange == nil, pdfAnchor == nil {
-                    let loaded = player.snapshot.flatMap {
-                        player.isPlaybackForReaderBook(book.id) || $0.jobId == book.lastJobId ? $0 : nil
+                    let loaded = self.player.snapshot.flatMap {
+                        self.player.isPlaybackForReaderBook(book.id) || $0.jobId == book.lastJobId ? $0 : nil
                     }
                     ready = await ReadyChapterAudio.find(from: priority, bookID: book.id, loaded: loaded,
                         options: conversionOptions, preferences: conversionOptions.ttsPreferences)

@@ -149,9 +149,11 @@ final class ReadyChapterListeningTests: XCTestCase {
         private(set) var failures = 0
         lazy var session = ReaderListeningSession(
             player: player, playerPresentation: PlayerPresentation(defaults: defaults),
-            conversionExecutor: { [unowned self] _, job, start, _, _, _, _, completed, chunk in
+            conversionExecutor: { [weak self, gate] _, job, start, _, _, _, _, completed, chunk in
+                // A test can end while its job is still waiting; the fixture is gone by then.
+                guard let self else { throw Failure() }
                 self.job = job; self.start = start; self.completed = completed; self.chunk = chunk
-                for await _ in self.gate { }
+                for await _ in gate { }
                 if self.fails { throw Failure() }
                 let produced = (Int(start)..<self.chapters).map {
                     ["sourceIndex": $0, "filename": "made\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
@@ -162,7 +164,7 @@ final class ReadyChapterListeningTests: XCTestCase {
                 return .init(jobID: job, manifestJSON: manifest, outputDirectory: self.root)
             },
             currentBookID: { [id] in id }, openBook: { [root] _ in root },
-            recordConversion: { _, _ in }, reportFailure: { [unowned self] _ in self.failures += 1 })
+            recordConversion: { _, _ in }, reportFailure: { [weak self] _ in self?.failures += 1 })
 
         /// About 31 s of real constant-bitrate MP3.
         static let audio = (0..<100).reduce(into: Data()) { data, _ in data.append(LegacyAudioImportFixture.audio) }
