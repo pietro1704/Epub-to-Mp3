@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../models/tts_preferences.dart';
+import 'converter_core_json.dart';
 import 'local_conversion_record.dart';
 import '../library/storage/local_conversion_store.dart';
 
@@ -45,15 +46,34 @@ class ConversionJobCoordinator {
   /// [expectedTextOffset] is adopted (0: a whole chapter, as a download needs; a chapter made
   /// from the middle by "Play from here" is not), so a newer partial file never hides an older
   /// complete one.
+  ///
+  /// Whether two option sets make the same audio is converter-core's answer (`sameAudio`), so a
+  /// manual conversion, which differs from a listening job in run-only settings, is reused too.
   Future<LocalConversionJob> adoptConverted(
     LocalConversionJob job,
     Iterable<LocalConversionJob> earlier, {
     int expectedTextOffset = 0,
+    Map<String, dynamic> Function(Map<String, dynamic> request)? core,
   }) async {
+    bool sameAudio(String? a, String? b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      try {
+        final call = core ?? ConverterCoreJson.shared.chapterDownloads;
+        return call({
+              'events': const <Object>[],
+              'sameAudio': {'a': a, 'b': b},
+            })['sameAudio'] ==
+            true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     final reusable = <int, LocalConversionChapter>{};
     for (final previous in earlier) {
       if (previous.jobId == job.jobId ||
-          previous.conversionOptionsJson != job.conversionOptionsJson) {
+          !sameAudio(previous.conversionOptionsJson, job.conversionOptionsJson)) {
         continue;
       }
       for (final chapter in previous.chapters) {
