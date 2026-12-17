@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 const ensure = (condition, message) => { if (!condition) throw new Error(message); };
 const POLL_MS = 30_000;
 const DEADLINE_MS = 80 * 60_000;
-// "Retry unacquired hosted runners" may start another attempt of a failed run.
+// A download can break inside one analysis (the Android NDK archive, 2026-12-17). No
+// other workflow reruns CodeQL, so this one reruns its failed jobs up to the last attempt.
+const MAX_ATTEMPTS = 3;
+// The API may still show the failed attempt for a while after a rerun request.
 const RETRY_GRACE_MS = 5 * 60_000;
 
 export const runTitle = sha => `CodeQL ${sha}`;
@@ -29,6 +32,7 @@ export async function requireCodeql({ repo, sha, gh, sleep, now }) {
   const known = new Set(before.map(run => run.id));
   const deadline = now() + DEADLINE_MS;
   let failedAt = null;
+  let rerunOf = null;
   while (now() < deadline) {
     let runs = [];
     try { runs = list(); } catch (error) { console.error(`CodeQL status unavailable, asking again: ${error.message}`); }
@@ -36,7 +40,13 @@ export async function requireCodeql({ repo, sha, gh, sleep, now }) {
     const run = runs.find(candidate => candidate.id === id);
     if (run && passed(run)) return run.id;
     if (run?.status === 'completed') {
-      failedAt ??= now();
+      const attempt = run.run_attempt ?? 1;
+      ensure(attempt < MAX_ATTEMPTS, `CodeQL run ${run.id} ended as ${run.conclusion} after ${attempt} attempts`);
+      if (rerunOf !== `${run.id}/${attempt}`) {
+        gh(['run', 'rerun', String(run.id), '--failed', '--repo', repo]);
+        rerunOf = `${run.id}/${attempt}`;
+        failedAt = now();
+      }
       ensure(now() - failedAt < RETRY_GRACE_MS, `CodeQL run ${run.id} ended as ${run.conclusion}`);
     } else if (run) failedAt = null;
     await sleep(POLL_MS);

@@ -195,7 +195,8 @@ newest successful post-merge run of an ancestor is confined to other areas
 `scripts/post_merge_scope.mjs`). Any other path runs everything, as does a
 manual dispatch.
 CodeQL runs as its own workflow run, started for the same commit and awaited by
-`scripts/post_merge_codeql.mjs`; Swift analysis runs nightly in `codeql-swift.yml`.
+`scripts/post_merge_codeql.mjs`, which reruns its failed jobs up to the third attempt;
+Swift analysis runs nightly in `codeql-swift.yml`.
 The Hugging Face sync and rollback require only the post-merge job "Publication surfaces
 validated", not the whole run. That job needs the integrated source, its scope, the
 full integrated CI, CodeQL, the dependency audit, the Ruby gateway, the Rails image
