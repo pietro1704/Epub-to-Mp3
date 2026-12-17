@@ -254,18 +254,21 @@ final class PlaybackSeekExecution {
         guard let player else { return }
         let generation = seekGeneration
         let completed: (Bool, Bool) -> Void = { [weak self] finished, shouldResume in
-            guard let self else { return }
-            if !finished, mayRetry, generation == self.seekGeneration, self.isItemReady() {
+            // A newer seek wins over the late result of this one.
+            guard let self, generation == self.seekGeneration else { return }
+            // AVPlayer can report `finished` while the item stays near its old time.
+            let landed = finished && self.itemReached(target)
+            if !landed, mayRetry, self.isItemReady() {
                 // One repeat for the same request while the item is ready: "listen from this page" is not lost.
                 // shouldResume is the live intent (a pause during the jump clears it), not the original request.
                 self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: shouldResume, mayRetry: false)
                 return
             }
             self.actions.seeking(false)
-            if finished {
+            if landed {
                 // Preserve the selected target until the first confirmed clock tick.
                 self.positionSeconds = target
-            } else if let time = self.player?.currentItem?.currentTime().seconds, time.isFinite, time >= 0, time != target {
+            } else if let time = self.currentItemTime(), time != target {
                 // The seek did not land: show where the item really is, never a target nobody reached.
                 self.positionSeconds = time
             } else {
@@ -273,14 +276,27 @@ final class PlaybackSeekExecution {
             }
             self.broadcast.publishPosition(self.positionSeconds)
             self.actions.publish()
-            if finished {
-                self.complete()
-                if shouldResume && !self.isPlaying { self.actions.resume() }
-            } else { self.cancel() }
+            if landed { self.complete() } else { self.cancel() }
+            // A jump that AVPlayer finished elsewhere still resumes: a seek made to play must not stay silent.
+            if finished && shouldResume && !self.isPlaying { self.actions.resume() }
         }
         if let seekPerformer { seekPerformer(target, autoplay, completed) } else {
             pending.performSeek(to: target, player: player, autoplay: autoplay, completed: completed)
         }
+    }
+
+    private func currentItemTime() -> TimeInterval? {
+        let time = itemTime.map { $0() } ?? player?.currentItem?.currentTime().seconds
+        return time.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+    }
+
+    /// An exact seek leaves the item on the target, or slightly past it when it is already playing.
+    /// An item with no readable time cannot contradict AVPlayer.
+    private func itemReached(_ target: TimeInterval) -> Bool {
+        guard let time = currentItemTime() else { return true }
+        let duration = player?.currentItem?.duration.seconds ?? .nan
+        let goal = duration.isFinite ? min(target, duration) : target
+        return time >= goal - 0.5 && time <= goal + 5
     }
 
     /// Pending navigation uses segment indexes while streaming and manifest
