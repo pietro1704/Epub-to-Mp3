@@ -324,7 +324,7 @@ class ReleaseDesktopWorkflowTest < Minitest::Test
   # scripts/xcode_build_paths.rb, which needs the hosted Xcode 16.4 that macos-latest
   # no longer has. The release uses the same macOS image as the CodeQL Apple build.
   def test_apple_release_runs_on_the_validated_macos_image
-    codeql = workflow("codeql.yml").fetch("jobs").values.map { |job| job["runs-on"] }.grep(/\Amacos-/).uniq
+    codeql = workflow("codeql-swift.yml").fetch("jobs").values.map { |job| job["runs-on"] }.grep(/\Amacos-/).uniq
     assert_equal 1, codeql.size, "one CodeQL macOS image"
     images = @jobs.fetch("macos-native").dig("strategy", "matrix", "include").map { |entry| entry.fetch("os") }
     assert_includes images, codeql.first
