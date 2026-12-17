@@ -277,6 +277,37 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(fixture.clock.positionSeconds, 50)
     }
 
+    /// The item can end and the queue advance before the completion runs: the late result belongs to the old
+    /// item, so nothing is repeated on the new one and the old target is not published. A pause still wins.
+    @MainActor
+    func testSeekOvertakenByTheNextItemIsNotRepeatedThere() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":2,"chaptersCompleted":2}"#.utf8))
+        let items = (1...2).map {
+            AVPlayerItem(url: FileManager.default.temporaryDirectory.appendingPathComponent("overtaken-\($0).wav"))
+        }
+        let queue = AVQueuePlayer(items: items)
+        fixture.queue.mount(queue)
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var targets: [TimeInterval] = []
+        var completions: [(Bool, Bool) -> Void] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.itemTime = { 0 }
+        fixture.execution.seekPerformer = { target, _, completed in
+            targets.append(target)
+            completions.append(completed)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        queue.advanceToNextItem()
+        XCTAssertIdentical(queue.currentItem, items[1])
+        completions[0](true, false)
+        XCTAssertEqual(targets, [36], "No second seek, least of all on the next chapter")
+        XCTAssertEqual(fixture.clock.positionSeconds, 0, "The next item's clock rules, not the old target")
+        XCTAssertEqual(fixture.events.last(where: { $0.hasPrefix("seeking:") }), "seeking:false")
+        XCTAssertFalse(fixture.events.contains("resume"))
+    }
+
     /// The repeat honours the live intent reported by the failed jump (a pause during the jump clears it), not the
     /// autoplay of the original request. The fixture is paused, so the original request is false.
     @MainActor
