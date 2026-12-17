@@ -1,0 +1,4 @@
+* whole class
+testNextChapterMovesToTheFollowingReadyChapter
+testPauseAndResumeKeepThePlaceInAReadyChapter
+testSeekInsideAReadyChapterLandsOnTheChosenPlaceAndMarksIt
