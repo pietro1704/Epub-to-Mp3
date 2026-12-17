@@ -11,15 +11,46 @@ require "yaml"
 class CodeqlWorkflowTest < Minitest::Test
   WORKFLOW = File.expand_path("../.github/workflows/codeql.yml", __dir__)
 
-  def test_codeql_runs_are_not_cancelled_by_newer_pushes
-    workflow = File.read(WORKFLOW)
+  SWIFT_WORKFLOW = File.expand_path("../.github/workflows/codeql-swift.yml", __dir__)
 
-    assert_includes workflow, "group: codeql-${{ github.workflow }}-${{ github.ref }}"
-    assert_includes workflow, "cancel-in-progress: false"
+  def test_codeql_runs_are_not_cancelled_by_newer_pushes
+    [WORKFLOW, SWIFT_WORKFLOW].each do |file|
+      concurrency = YAML.load_file(file).fetch("concurrency")
+      assert_includes concurrency.fetch("group"), "codeql-${{ github.workflow }}-${{ github.ref }}"
+      assert_equal false, concurrency.fetch("cancel-in-progress")
+    end
+  end
+
+  def test_a_missing_macos_runner_cannot_fail_the_other_languages
+    jobs = YAML.load_file(WORKFLOW).fetch("jobs")
+    assert_equal %w[java-kotlin static-analysis], jobs.keys.sort
+    assert(jobs.values.all? { |job| job.fetch("runs-on") == "ubuntu-24.04" })
+    retried = YAML.load_file(File.expand_path("../.github/workflows/runner-acquisition-retry.yml", __dir__))
+    events = retried["on"] || retried[true]
+    assert_includes events.fetch("workflow_run").fetch("workflows"), YAML.load_file(SWIFT_WORKFLOW).fetch("name")
+  end
+
+  def test_every_language_checks_out_and_reports_the_requested_commit
+    workflow = YAML.load_file(WORKFLOW)
+    sha = "${{ inputs.source_sha || github.sha }}"
+    assert_equal "CodeQL #{sha}", workflow.fetch("run-name")
+    workflow.fetch("jobs").each_value do |job|
+      steps = job.fetch("steps")
+      checkout = steps.find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+      analyze = steps.find { |step| step["uses"].to_s.start_with?("github/codeql-action/analyze@") }
+      assert_equal sha, checkout.fetch("with").fetch("ref")
+      assert_equal [sha, "${{ github.ref }}"], analyze.fetch("with").values_at("sha", "ref")
+    end
+  end
+
+  def test_the_kotlin_build_downloads_the_prebuilt_library_with_a_token
+    steps = YAML.load_file(WORKFLOW).fetch("jobs").fetch("java-kotlin").fetch("steps")
+    build = steps.find { |step| step["name"] == "Build Android app" }
+    assert_equal "${{ github.token }}", build.fetch("env").fetch("GH_TOKEN")
   end
 
   def test_apple_cache_does_not_restore_across_sonic_source_changes
-    jobs = YAML.load_file(WORKFLOW).fetch("jobs")
+    jobs = YAML.load_file(SWIFT_WORKFLOW).fetch("jobs")
     cache = jobs.values.flat_map { |job| job.fetch("steps", []) }.find do |step|
       step["name"] == "Reuse compatible Rust dependencies across Apple jobs"
     end
@@ -34,7 +65,7 @@ end
 
 class CodeqlSwiftOrderTest < Minitest::Test
   def test_rust_and_project_generation_run_before_the_tracer_and_without_a_one_job_pin
-    steps = YAML.load_file(CodeqlWorkflowTest::WORKFLOW).fetch("jobs").fetch("swift").fetch("steps")
+    steps = YAML.load_file(CodeqlWorkflowTest::SWIFT_WORKFLOW).fetch("jobs").fetch("swift").fetch("steps")
     names = steps.map { |step| step["name"] }
     rust = steps.find { |step| step["name"] == "Build actual embedded Rust library" }
     build = steps.find { |step| step["name"] == "Build Swift target" }

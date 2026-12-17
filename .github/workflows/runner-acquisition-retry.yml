@@ -8,7 +8,7 @@ name: Retry unacquired hosted runners
 # original post-merge run's conclusion intact.
 on:
   workflow_run:
-    workflows: ["CI", "Post-merge validation", "CodeQL", "Publish prebuilt converter FFI"]
+    workflows: ["CI", "Post-merge validation", "CodeQL", "CodeQL Swift", "Publish prebuilt converter FFI"]
     types: [completed]
 
 permissions: {}
@@ -64,7 +64,7 @@ jobs:
           # CodeQL on master keeps running when master moves (cancel-in-progress: false), so
           # a re-run cannot cancel the current head's run; every other workflow keeps the guard.
           if [[ "$RUN_EVENT" != pull_request ]] && jq -e '
-            .path == ".github/workflows/codeql.yml" and .head_branch == "master"
+            (.path == ".github/workflows/codeql.yml" or .path == ".github/workflows/codeql-swift.yml") and .head_branch == "master"
           ' <<< "$run" > /dev/null; then
             echo 'CodeQL on master: a superseded head is still re-run.'
             current="$HEAD_SHA"

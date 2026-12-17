@@ -35,13 +35,12 @@ class CiMacosJobBudgetTest < Minitest::Test
     # ci.yml's Apple job is skipped in the integrated run, so it is not counted.
     ci_apple = macos_jobs('faber-integration.yml')
     assert_equal 2, ci_apple
-    # CodeQL Swift runs nightly on master; post-merge calls codeql with swift: false.
-    assert_equal false, post.fetch('codeql').fetch('with').fetch('swift')
-    codeql_swift = macos_jobs('codeql.yml')
-    assert_equal 2, codeql_swift
+    # CodeQL Swift runs nightly on master, in a workflow of its own.
+    assert_equal 0, macos_jobs('codeql.yml')
+    assert_equal 2, macos_jobs('codeql-swift.yml')
     ios_simulator = macos_jobs('ios-simulator-tests.yml')
     assert_equal 1, ios_simulator
-    active = total - ci_apple - codeql_swift
+    active = total - ci_apple
     assert_equal 4, active
     assert_operator active, :<=, 5
   end

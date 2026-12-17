@@ -75,7 +75,7 @@ class RustBuildCacheTest < Minitest::Test
   end
 
   def test_codeql_builds_remain_outside_the_uninstrumented_cache
-    source = File.read(File.join(ROOT, '.github/workflows/codeql.yml'))
+    source = %w[codeql.yml codeql-swift.yml].map { |file| File.read(File.join(ROOT, '.github/workflows', file)) }.join
     refute_includes source, './.github/actions/rust-build-cache'
   end
 

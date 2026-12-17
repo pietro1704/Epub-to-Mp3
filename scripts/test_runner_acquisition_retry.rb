@@ -105,7 +105,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
 
   def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
-    assert_equal({ 'workflows' => ['CI', 'Post-merge validation', 'CodeQL', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
+    assert_equal({ 'workflows' => ['CI', 'Post-merge validation', 'CodeQL', 'CodeQL Swift', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
     assert_equal({}, @workflow.fetch('permissions'))
     assert_equal({ 'actions' => 'write', 'checks' => 'read', 'contents' => 'read', 'pull-requests' => 'read' }, job.fetch('permissions'))
     assert_includes job.fetch('if'), "github.event.workflow_run.run_attempt == 3 && github.event.workflow_run.name == 'Post-merge validation'"
@@ -156,6 +156,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     codeql = { path: '.github/workflows/codeql.yml', branch: 'master', event: 'schedule', current: 'b' * 40 }
     swift = { 1 => 'Analyze (swift) / macos-15', 2 => 'Analyze (swift) / ios' }
     assert rerun?(execute(jobs: swift, annotations: { 1 => [MARKER], 2 => [MARKER] }, **codeql))
+    assert rerun?(execute(jobs: swift, annotations: { 1 => [MARKER], 2 => [MARKER] }, **codeql, path: '.github/workflows/codeql-swift.yml'))
     refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER], 2 => ['Process completed with exit code 1.'] }, **codeql)),
            'A real CodeQL failure must not be retried'
     refute rerun?(execute(jobs: swift, annotations: { 1 => [MARKER] }, attempt: 3, **codeql))
