@@ -1,15 +1,38 @@
 # Changelog
 
+## [0.38.2] — 2026-12-17
+
+### Bug Fixes
+
+- Keep seeking the chosen place when AVPlayer finishes twice without moving (#2775) ([0ba2c17](https://github.com/pietro1704/Epub-to-Mp3/commit/0ba2c17201c67dfa9e560a313858688413213d9c))
+
+### CI
+
+- Run CodeQL apart from the master validation (#2774) ([f15dc0e](https://github.com/pietro1704/Epub-to-Mp3/commit/f15dc0e354106a26ad92cdff694c6cd5c72cedca))
+- Save the app stack when a macOS test hangs (#2773) ([263b4d9](https://github.com/pietro1704/Epub-to-Mp3/commit/263b4d99a9a4260270038c0c56055017da864318))
+- Bump jdx/mise-action from 5.6.0 to 5.6.1 in the actions group (#2769) ([204e038](https://github.com/pietro1704/Epub-to-Mp3/commit/204e03884f08e777df40f071476faeb27b1d204b))
+
+### Chores
+
+- Bump version to 0.38.2 ([6262b2e](https://github.com/pietro1704/Epub-to-Mp3/commit/6262b2e72b86d8bda476996b34f2c1c99ad24bf5))
+
+### Tests
+
+- Tolerate the instant AVPlayer renders before a pause (#2772) ([cceed47](https://github.com/pietro1704/Epub-to-Mp3/commit/cceed479c14db17b935124f401300b263bb1e626))
+- Use the seed book in the reader insets device test (#2771) ([97b61eb](https://github.com/pietro1704/Epub-to-Mp3/commit/97b61eb6dea05671bd52e892eca02f7cabcb9bfe))
+- Allow the chapter reuse tests on a device (#2770) ([e7a6125](https://github.com/pietro1704/Epub-to-Mp3/commit/e7a612543d0a0395dd028c02bca3ea273c6475c5))
+
 ## [0.38.1] — 2026-12-17
 
 ### Bug Fixes
 
+- Listening plays chapters converted on their own and synthesizes only what follows (#2767) ([6e61d02](https://github.com/pietro1704/Epub-to-Mp3/commit/6e61d029a4e6f9b0af4c3626ba008dfb4c7dc7d9))
 - Repeat a seek that AVPlayer finished without moving the item (#2766) ([33b2e8f](https://github.com/pietro1704/Epub-to-Mp3/commit/33b2e8fb18ac2218db72de3f6acf37c783e49f87))
 - Play from here reuses a chapter converted by hand (#2764) ([d7107f9](https://github.com/pietro1704/Epub-to-Mp3/commit/d7107f98241bb6d3c439a7ca544d369d7880c591))
 
 ### Chores
 
-- Bump version to 0.38.1 ([974d68d](https://github.com/pietro1704/Epub-to-Mp3/commit/974d68d23c273c07695ce852be4d5afc56fbeaa7))
+- V0.38.1 (#2768) ([9e062bc](https://github.com/pietro1704/Epub-to-Mp3/commit/9e062bc7d1350c562f5f46d57add6c8cd26496a6))
 
 ### Tests
 
