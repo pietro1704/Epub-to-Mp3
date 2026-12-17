@@ -1,6 +1,21 @@
 # Changelog
 
-## [0.38.0] — 2026-12-16
+## [0.38.1] — 2026-12-17
+
+### Bug Fixes
+
+- Repeat a seek that AVPlayer finished without moving the item (#2766) ([33b2e8f](https://github.com/pietro1704/Epub-to-Mp3/commit/33b2e8fb18ac2218db72de3f6acf37c783e49f87))
+- Play from here reuses a chapter converted by hand (#2764) ([d7107f9](https://github.com/pietro1704/Epub-to-Mp3/commit/d7107f98241bb6d3c439a7ca544d369d7880c591))
+
+### Chores
+
+- Bump version to 0.38.1 ([974d68d](https://github.com/pietro1704/Epub-to-Mp3/commit/974d68d23c273c07695ce852be4d5afc56fbeaa7))
+
+### Tests
+
+- Critical pressure session test no longer depends on runner speed (#2765) ([91098c8](https://github.com/pietro1704/Epub-to-Mp3/commit/91098c871d085a234d2ad6d622af1215ead2bd49))
+
+## [0.38.0] — 2026-12-17
 
 ### Bug Fixes
 
@@ -37,7 +52,7 @@
 
 ### Chores
 
-- Bump version to 0.38.0 ([a2df470](https://github.com/pietro1704/Epub-to-Mp3/commit/a2df47080d19483ead6024b395ffd29ba86c8377))
+- V0.38.0 (#2763) ([e19f60a](https://github.com/pietro1704/Epub-to-Mp3/commit/e19f60a6fb580b2a1c621234b28a7140d4f41d80))
 
 ### Documentation
 
