@@ -139,8 +139,9 @@ final class ReadyChapterListeningTests: XCTestCase {
         let root: URL
         let ready: [URL]
         let player: AudioPlayer
-        private let release: AsyncStream<Void>.Continuation
-        private let gate: AsyncStream<Void>
+        /// One gate per job: cancelling a job's wait ends its own stream only.
+        private var release: AsyncStream<Void>.Continuation?
+        private(set) var starts: [Int32] = []
         private(set) var job: String?
         private(set) var start: Int32?
         private(set) var chunk: (@Sendable (Int, Int, Data) -> Bool)?
@@ -149,11 +150,15 @@ final class ReadyChapterListeningTests: XCTestCase {
         private(set) var failures = 0
         lazy var session = ReaderListeningSession(
             player: player, playerPresentation: PlayerPresentation(defaults: defaults),
-            conversionExecutor: { [weak self, gate] _, job, start, _, _, _, _, completed, chunk in
+            conversionExecutor: { [weak self] _, job, start, _, _, _, _, completed, chunk in
                 // A test can end while its job is still waiting; the fixture is gone by then.
                 guard let self else { throw Failure() }
+                let (gate, release) = AsyncStream<Void>.makeStream()
+                self.release = release
                 self.job = job; self.start = start; self.completed = completed; self.chunk = chunk
+                self.starts.append(start)
                 for await _ in gate { }
+                try Task.checkCancellation()
                 if self.fails { throw Failure() }
                 let produced = (Int(start)..<self.chapters).map {
                     ["sourceIndex": $0, "filename": "made\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
@@ -183,12 +188,20 @@ final class ReadyChapterListeningTests: XCTestCase {
             defaults = try XCTUnwrap(UserDefaults(suiteName: id))
             root = FileManager.default.temporaryDirectory.appendingPathComponent(id)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            ready = (0..<readyCount).map { [root] in root.appendingPathComponent("ready\($0).mp3") }
+            // The manual job as the coordinator leaves it on disk, so a later lookup finds it there too.
+            let manual = RustConversionOutputStore.defaultRoot.appendingPathComponent(manualJob)
+            try FileManager.default.createDirectory(at: manual, withIntermediateDirectories: true)
+            ready = (0..<readyCount).map { manual.appendingPathComponent("ready\($0).mp3") }
             for url in ready { try Self.audio.write(to: url) }
+            try JSONSerialization.data(withJSONObject: ["version": 1, "bookID": id, "jobID": manualJob])
+                .write(to: manual.appendingPathComponent(".apple-output-owner.json"))
+            try JSONSerialization.data(withJSONObject: ["jobId": manualJob, "title": "Book", "author": "Author",
+                "usedSelections": [["engine": "piper", "modelID": "pt_BR-faber-medium"]],
+                "chapters": (0..<readyCount).map {
+                    ["sourceIndex": $0, "filename": "ready\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
+                        as [String: Any]
+                }]).write(to: manual.appendingPathComponent("manifest.json"))
             for index in 0..<chapters { try Self.audio.write(to: root.appendingPathComponent("made\(index).mp3")) }
-            var continuation: AsyncStream<Void>.Continuation!
-            gate = AsyncStream { continuation = $0 }
-            release = continuation
             let text = (0..<10).map { "Sentence number \($0) stays here. " }.joined()
             LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Book", bookAuthor: nil,
                 chapters: (0..<chapters).map { NativeReaderTestHarness.chapter(text, index: $0 + 1) }), bookId: id)
@@ -229,24 +242,29 @@ final class ReadyChapterListeningTests: XCTestCase {
             }
         }
 
-        /// The job produces chapter `index`: one streamed chunk, then the finished file.
-        func produce(_ index: Int) async throws {
+        /// One streamed chunk of chapter `index`, which stays unfinished.
+        func stream(_ index: Int) async throws {
             let deliver = try XCTUnwrap(chunk)
             let data = Self.audio
             let accepted = await Task.detached { deliver(index, 0, data) }.value
             XCTAssertTrue(accepted)
+        }
+
+        /// The job produces chapter `index`: one streamed chunk, then the finished file.
+        func produce(_ index: Int) async throws {
+            try await stream(index)
             try XCTUnwrap(completed)(.init(jobId: try XCTUnwrap(job), bookTitle: "Book", bookAuthor: "Author",
                 chapterIndex: index, chaptersTotal: chapters, chaptersCompleted: 1,
                 chapterTitle: "Chapter \(index)", filename: "made\(index).mp3",
                 audioPath: root.appendingPathComponent("made\(index).mp3"), textChars: 330))
         }
 
-        func finish() { release.finish() }
+        func finish() { release?.finish() }
 
         var readyFilesAreUntouched: Bool { ready.allSatisfy { (try? Data(contentsOf: $0)) == Self.audio } }
 
         func close() {
-            release.finish()
+            finish()
             session.cancel()
             player.stop()
             try? FileManager.default.removeItem(
@@ -315,6 +333,67 @@ final class ReadyChapterListeningTests: XCTestCase {
         f.session.cancel()
         f.player.stop()
         XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
+    /// Listens from the ready chapter 0 and moves on to chapter 1, which releases chapter 0's queued copy.
+    private func moveOnFromTheReadyChapter(_ f: Fixture) async throws {
+        f.session.observePlayback()
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        try await f.wait("the ready audio") { f.player.services.segments.files.count == 1 && !f.player.isSeeking }
+        try await f.stream(1)
+        XCTAssertTrue(f.player.finishCurrentSegment())
+        XCTAssertEqual(f.player.currentChapterIndex, 1)
+        XCTAssertTrue(f.player.services.segments.isReleased(chapter: 0))
+    }
+
+    func testGoingBackPlaysTheReadyFileWithoutWaitingForTheNewJob() async throws {
+        let f = try Fixture(); defer { f.close() }
+        try await moveOnFromTheReadyChapter(f)
+
+        f.player.previousChapter()
+
+        // The new job stays blocked and delivers nothing.
+        try await f.wait("the ready chapter again") {
+            f.starts.count == 2 && f.player.currentChapterIndex == 0 && !f.player.isSeeking
+                && f.player.services.queue.player?.currentItem != nil
+        }
+        XCTAssertEqual(f.starts, [1, 1], "The ready chapter is never synthesized")
+        XCTAssertEqual(f.player.positionSeconds, 0, accuracy: 1)
+        XCTAssertTrue(f.player.isPlaying)
+        XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
+    func testGoingBackWhilePausedStaysPaused() async throws {
+        let f = try Fixture(); defer { f.close() }
+        try await moveOnFromTheReadyChapter(f)
+        f.player.pause()
+
+        f.player.previousChapter()
+
+        try await f.wait("the ready chapter again") {
+            f.starts.count == 2 && f.player.currentChapterIndex == 0 && !f.player.isSeeking
+                && f.player.services.queue.player?.currentItem != nil
+        }
+        XCTAssertFalse(f.player.isPlaying)
+    }
+
+    func testGoingBackToAChapterWithoutAFinishedFileRestartsTheJobThere() async throws {
+        let f = try Fixture(chapters: 3); defer { f.close() }
+        try await moveOnFromTheReadyChapter(f)
+        try await f.stream(2)
+        XCTAssertTrue(f.player.finishCurrentSegment())
+        XCTAssertEqual(f.player.currentChapterIndex, 2)
+
+        f.player.previousChapter()
+
+        try await f.wait("the job for chapter 1") { f.starts.count == 2 }
+        XCTAssertEqual(f.starts, [1, 1])
+        try await f.stream(1)
+        try await f.wait("chapter 1 again") {
+            f.player.currentChapterIndex == 1 && !f.player.isSeeking
+                && f.player.services.queue.player?.currentItem != nil
+        }
     }
 
     func testAnotherLanguageSynthesizesTheChapterAgain() async throws {
