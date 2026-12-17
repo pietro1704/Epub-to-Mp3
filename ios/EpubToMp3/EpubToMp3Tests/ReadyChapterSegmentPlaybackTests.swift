@@ -93,18 +93,14 @@ final class ReadyChapterSegmentPlaybackTests: XCTestCase {
         XCTAssertEqual(player.positionSeconds, 4, accuracy: 0.5, "Going back stays inside the same file")
     }
 
-    func testNextAndPreviousChapterMoveBetweenReadyChapters() async throws {
+    /// Going back needs the listening session, which restarts its job: see `ReadyChapterListeningTests`.
+    func testNextChapterMovesToTheFollowingReadyChapter() async throws {
         try await streamedReadyChapters()
         try await seek(to: 12)
 
         player.nextChapter()
         try await waitUntil("chapter 1") { !player.isSeeking && player.currentChapterIndex == 1 }
         XCTAssertEqual(player.positionSeconds, 0, accuracy: 0.5)
-
-        player.previousChapter()
-        try await waitUntil("chapter 0") { !player.isSeeking && player.currentChapterIndex == 0 }
-        XCTAssertEqual(player.positionSeconds, 0, accuracy: 0.5)
-        try await seek(to: 12)
     }
 
     func testPauseAndResumeKeepThePlaceInAReadyChapter() async throws {
