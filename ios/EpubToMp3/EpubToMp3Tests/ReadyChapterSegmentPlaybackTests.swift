@@ -280,7 +280,8 @@ final class ReadyChapterListeningTests: XCTestCase {
                 bookID: id, player: next, owner: self, isListeningActive: { false },
                 loadSnapshot: { [id] in
                     let snapshot = await PlaybackRelaunchRestoration.persistedSnapshot(
-                        bookID: id, engine: "piper", conversionJobID: lastJobID, savedChapter: savedChapter)
+                        bookID: id, engine: "piper", conversionJobID: lastJobID, savedChapter: savedChapter,
+                        converterMap: next.playbackClock.audioOutput.converterChapterMap)
                     read.fulfill()
                     return snapshot
                 },

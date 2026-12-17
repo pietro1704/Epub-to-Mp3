@@ -329,7 +329,8 @@ final class ReaderListeningSession {
                         self.player.isPlaybackForReaderBook(book.id) || $0.jobId == book.lastJobId ? $0 : nil
                     }
                     ready = await ReadyChapterAudio.find(from: priority, bookID: book.id, loaded: loaded,
-                        options: conversionOptions, preferences: conversionOptions.ttsPreferences)
+                        options: conversionOptions, preferences: conversionOptions.ttsPreferences,
+                        converterMap: self.player.playbackClock.audioOutput.converterChapterMap)
                     guard listeningJobID == jobID, !Task.isCancelled, currentBookID() == book.id,
                           player.snapshot?.jobId == previousPlayerJob else { return }
                     let ratio = pageRatio ?? 0
