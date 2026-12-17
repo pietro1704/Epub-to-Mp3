@@ -1,4 +1,7 @@
 #if canImport(AVFoundation) && canImport(MediaPlayer)
+#if os(macOS)
+import AppKit
+#endif
 import AVFoundation
 import XCTest
 @testable import EpubToMp3
@@ -128,7 +131,7 @@ final class ReadyChapterListeningTests: XCTestCase {
     /// A book of `chapters` chapters whose first `ready` ones were converted by a manual job.
     @MainActor
     private final class Fixture {
-        let id = "ready-listen-\(UUID().uuidString)"
+        let id: String
         let manualJob = UUID().uuidString
         let chapters: Int
         let defaults: UserDefaults
@@ -183,7 +186,8 @@ final class ReadyChapterListeningTests: XCTestCase {
         }
 
         init(chapters: Int = 2, ready readyCount: Int = 1, recordsOptions: Bool = true,
-             loadsManualJob: Bool = true) throws {
+             loadsManualJob: Bool = true, bookID: String? = nil) throws {
+            id = bookID ?? "ready-listen-\(UUID().uuidString)"
             self.chapters = chapters
             defaults = try XCTUnwrap(UserDefaults(suiteName: id))
             root = FileManager.default.temporaryDirectory.appendingPathComponent(id)
@@ -461,11 +465,70 @@ final class ReadyChapterListeningTests: XCTestCase {
 
         XCTAssertEqual(reopened.snapshot?.playableChapters.map(\.index), [0, 1, 2])
         XCTAssertEqual(reopened.currentChapterIndex, 0)
+        XCTAssertEqual(reopened.snapshot?.jobId, later,
+                       "Play recognizes the queue as this book's, as it does the last job's own")
         try await f.wait("the saved time") { abs(reopened.positionSeconds - 15) < 1 }
         XCTAssertEqual(queuedFiles(reopened).prefix(2), ["chapter0.mp3", "chapter1.mp3"],
                        "The older file is followed by the newer job's first chapter")
         XCTAssertTrue(f.readyFilesAreUntouched)
     }
+
+#if os(macOS)
+    /// The app's own restoration and Play button: no page was touched since the relaunch.
+    func testMacPlayAfterARelaunchContinuesTheChapterKeptByAnOlderJob() async throws {
+        let suite = "ReadyRelaunch.\(UUID().uuidString)"
+        let libraryDefaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let library = LibraryStore(defaults: libraryDefaults, defaultsKey: "library", importDirectory: directory)
+        let input = try EpubFixture.createWithChapter(body: "A relaunch fixture. \(suite)", includeCover: false)
+        defer {
+            libraryDefaults.removePersistentDomain(forName: suite)
+            for url in [directory, input] { try? FileManager.default.removeItem(at: url) }
+        }
+        let book = try library.importBook(from: input)
+        let f = try Fixture(chapters: 3, loadsManualJob: false, bookID: book.id); defer { f.close() }
+        let later = try f.laterJob(chapters: [1, 2])
+        library.recordConversion(jobId: later, for: book.id)
+        f.defaults.set(book.id, forKey: ReaderLocation.Key.playingBook)
+        f.defaults.set(0, forKey: ReaderLocation.Key.playingChapter)
+        f.defaults.set(0, forKey: PlaybackResumeRewind.microRewindKey)
+        ResumeStore(storage: UserDefaultsResumeStorage(defaults: f.defaults)).save(
+            jobId: ResumeStore.bookJobId(book.id), chapterIndex: 0, position: 15, heard: true)
+        let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: f.defaults)),
+                                 location: ReaderLocation(defaults: f.defaults))
+        var newJobs = 0
+        let root = MacAppKitRootController(settings: AppSettings(defaults: f.defaults), library: library,
+            player: player, bookmarkStore: BookmarkStore(defaults: f.defaults, storageKey: "bookmarks"),
+            playerPresentation: PlayerPresentation(defaults: f.defaults),
+            conversionExecutor: { _, _, _, _, _, _, _, _, _ in
+                newJobs += 1
+                throw CancellationError()
+            })
+        let window = NSWindow(contentViewController: root)
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 900, height: 650))
+        window.makeKeyAndOrderFront(nil)
+        defer {
+            player.stop()
+            window.orderOut(nil)
+            window.contentViewController = nil
+            window.close()
+        }
+        try await f.wait("the restored queue at the saved time") {
+            player.hasLoadedAudioQueue && abs(player.positionSeconds - 15) < 1
+        }
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        let play = try XCTUnwrap(descendants(root.view).compactMap { $0 as? NSButton }
+            .first { $0.action == NSSelectorFromString("togglePlayback") })
+
+        play.performClick(nil)
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+
+        XCTAssertEqual(newJobs, 0, "Play continues the restored audio instead of starting a new job")
+        XCTAssertEqual(player.snapshot?.jobId, later)
+        XCTAssertGreaterThan(player.positionSeconds, 14, "The saved time is kept")
+    }
+#endif
 
     func testRelaunchNeverTakesTheChapterFromAJobMadeWithOtherOptions() async throws {
         let f = try Fixture(chapters: 3); defer { f.close() }
