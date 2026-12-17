@@ -15,6 +15,22 @@ enum JobOptionsRecord {
         return options
     }
 
+    /// converter-core decides whether audio made with `made` is what `requested` asks for.
+    static func sameAudio(_ made: Data, _ requested: Data) -> Bool {
+        struct Reply: Decodable { let sameAudio: Bool? }
+        let pair = ["a": String(decoding: made, as: UTF8.self), "b": String(decoding: requested, as: UTF8.self)]
+        guard let request = try? JSONSerialization.data(withJSONObject: ["events": [Any](), "sameAudio": pair]),
+              let reply = try? ConverterFFIAdapter.shared.chapterDownloadsJSON(request: request) else { return false }
+        return (try? JSONDecoder().decode(Reply.self, from: reply))?.sameAudio == true
+    }
+
+    /// True when `jobID` recorded options whose audio is not what `requested` asks for.
+    static func differs(jobID: String?, from requested: ConversionOptions, bookID: String) -> Bool {
+        guard let jobID, let made = read(jobID: jobID) else { return false }
+        guard let wanted = try? JSONEncoder().encode(effective(requested, bookID: bookID)) else { return true }
+        return !sameAudio(made, wanted)
+    }
+
     static func write(_ options: ConversionOptions, jobID: String,
                       root: URL = RustConversionOutputStore.defaultRoot) {
         let directory = root.appendingPathComponent(jobID, isDirectory: true)

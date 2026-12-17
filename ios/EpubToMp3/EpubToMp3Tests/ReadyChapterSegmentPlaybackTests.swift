@@ -305,6 +305,16 @@ final class ReadyChapterListeningTests: XCTestCase {
         XCTAssertTrue(f.readyFilesAreUntouched)
     }
 
+    func testTheLastReadyChapterOpensNoJob() async throws {
+        let f = try Fixture(chapters: 1); defer { f.close() }
+        f.listen()
+        try await f.wait("the ready audio") { f.player.services.queue.player?.currentItem != nil }
+        XCTAssertNil(f.start)
+        f.session.cancel()
+        f.player.stop()
+        XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
     func testAnotherLanguageSynthesizesTheChapterAgain() async throws {
         let f = try Fixture(); defer { f.close() }
         f.listen(language: "en")
