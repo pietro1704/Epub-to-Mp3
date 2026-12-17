@@ -244,14 +244,58 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         var count = 0
         fixture.execution.itemReadiness = { true }
         fixture.execution.itemTime = { 0.096 }
+        fixture.execution.afterDelay = { _, work in work() }
         fixture.execution.seekPerformer = { _, _, completed in
             count += 1
             completed(true, true)
         }
         fixture.execution.seek(to: 36, advanceAtEnd: false)
-        XCTAssertEqual(count, 2, "Only one repeat")
+        XCTAssertEqual(count, 2 + PlaybackSeekExecution.lateRepeatDelays.count, "The repeats are bounded")
         XCTAssertEqual(fixture.clock.positionSeconds, 0.096, accuracy: 0.001)
         XCTAssertTrue(fixture.events.contains("resume"), "A seek made to play must not leave the book paused")
+    }
+
+    /// CI job 154604273558: "listen from this page" finished twice near 0 s on a busy Mac and the book then played
+    /// from the start of the chapter. The place is sought again once the item has had time to start.
+    @MainActor
+    func testSeekThatFinishesTwiceWithoutMovingTheItemStillReachesTheChosenPlace() async throws {
+        let (fixture, calls) = try seekFixture(results: [], ready: true)
+        fixture.execution.itemTime = { calls() < 3 ? 0.046 : 36 }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        let deadline = Date().addingTimeInterval(5)
+        while calls() < 3, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(calls(), 3)
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+        XCTAssertEqual(fixture.events.last(where: { $0.hasPrefix("seeking:") }), "seeking:false")
+    }
+
+    /// While a repeat waits, a pause clears its intent and a cancelled or newer seek drops it.
+    @MainActor
+    func testWaitingRepeatFollowsAPauseAndIsDroppedByACancelledSeek() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var waiting: [@MainActor () -> Void] = []
+        var autoplays: [Bool] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.itemTime = { 0.046 }
+        fixture.execution.afterDelay = { _, work in waiting.append(work) }
+        fixture.execution.seekPerformer = { _, autoplay, completed in
+            autoplays.append(autoplay)
+            completed(true, true)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(autoplays.count, 2)
+        XCTAssertEqual(waiting.count, 1)
+        fixture.execution.pending.autoplay = false
+        waiting[0]()
+        XCTAssertEqual(autoplays.last, false, "A pause during the wait wins")
+        XCTAssertEqual(waiting.count, 2)
+        fixture.execution.cancel()
+        waiting[1]()
+        XCTAssertEqual(autoplays.count, 3, "A cancelled seek is not repeated")
     }
 
     /// A newer seek wins: the late result of the older one neither repeats it nor moves the position.
