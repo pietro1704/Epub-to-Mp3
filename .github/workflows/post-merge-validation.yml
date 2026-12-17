@@ -65,16 +65,25 @@ jobs:
       full_validation: true
       ios_simulator: ${{ fromJSON(needs.scope.outputs.macos)['ios-simulator'] }}
 
+  # CodeQL runs as its own workflow run, so a failure elsewhere in this validation
+  # cannot mark it as failed in code scanning. Swift runs nightly (codeql-swift.yml).
   codeql:
+    name: CodeQL of the merged source
     needs: [merge, scope]
-    uses: ./.github/workflows/codeql.yml
-    with:
-      # CodeQL Swift runs nightly on master (codeql.yml schedule); post-merge keeps non-Swift CodeQL.
-      swift: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
     permissions:
       contents: read
-      actions: read
-      security-events: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require a successful CodeQL run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/post_merge_codeql.mjs
 
   ffi:
     needs: [merge, scope]

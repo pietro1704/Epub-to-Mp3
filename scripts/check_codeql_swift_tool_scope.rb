@@ -2,7 +2,7 @@ require 'json'
 require 'open3'
 require 'yaml'
 
-workflow = YAML.safe_load(File.read('.github/workflows/codeql.yml'), aliases: false)
+workflow = YAML.safe_load(File.read('.github/workflows/codeql-swift.yml'), aliases: false)
 swift = workflow.fetch('jobs').fetch('swift')
 environment = swift.fetch('env', {})
 abort 'Swift job env must be a mapping' unless environment.is_a?(Hash)

@@ -99,7 +99,7 @@ class CiRuntimeScopeTest
   end
 
   def test_codeql_builds_only_the_two_production_platform_graphs
-    codeql = YAML.load_file(File.expand_path('../.github/workflows/codeql.yml', __dir__))
+    codeql = YAML.load_file(File.expand_path('../.github/workflows/codeql-swift.yml', __dir__))
     swift = codeql.fetch('jobs').fetch('swift')
     normal = swift.fetch('strategy').fetch('matrix').fetch('include')
     assert_kind_of Array, normal
@@ -109,7 +109,7 @@ class CiRuntimeScopeTest
     assert_equal ['generic/platform=iOS', 'generic/platform=macOS'], normal.map { |entry| entry.fetch('destination') }.sort
     events = codeql.fetch('on', codeql[true])
     refute events.key?('pull_request')
-    assert events.key?('workflow_call')
+    assert events.key?('schedule')
     refute events.fetch('workflow_dispatch', {}).to_h.key?('inputs')
     steps = swift.fetch('steps')
     refute steps.any? { |step| step['uses'].to_s.include?('upload-sarif') }
@@ -172,7 +172,7 @@ class CiRuntimeScopeTest
     refute_includes commands, 'exit 0'
     assert_includes commands, 'native_job.rb build -- cargo build --locked'
     assert_includes commands, 'test -f "$artifact"'
-    codeql = YAML.load_file(File.expand_path('../.github/workflows/codeql.yml', __dir__))
+    codeql = YAML.load_file(File.expand_path('../.github/workflows/codeql-swift.yml', __dir__))
     matrices = codeql.fetch('jobs').fetch('swift').fetch('strategy').fetch('matrix').fetch('include')
     ios = matrices.find { |entry| entry['platform'] == 'iOS' }
     assert_equal 'generic/platform=iOS', ios.fetch('destination')

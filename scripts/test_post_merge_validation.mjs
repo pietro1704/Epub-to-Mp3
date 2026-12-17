@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { verifyMergeIdentity, assertValidationResults, inspectMergedSource, REQUIRED_VALIDATIONS, PUBLICATION_VALIDATIONS } from './post_merge_validation.mjs';
 import { SCOPED, ALWAYS } from './post_merge_scope.mjs';
+import { requireCodeql, runTitle } from './post_merge_codeql.mjs';
 
 const repo = 'pietro1704/Epub-to-Mp3';
 // Follow-up workflows every master validation run (push or dispatch) starts itself; the
@@ -146,11 +147,14 @@ test('postmerge finishes active CodeQL validation while keeping a single pending
   assert.equal(post.concurrency.queue ?? 'single', 'single');
   assert.equal(codeql.concurrency['cancel-in-progress'], false);
   assert.notEqual(post.concurrency.group, codeql.concurrency.group);
-  // CodeQL always runs; Swift analysis runs nightly on master (codeql.yml schedule),
-  // so post-merge keeps non-Swift CodeQL with swift: false.
+  // CodeQL always runs, as a run of its own: embedded here, any failing validation
+  // marked its configurations as failed. Swift runs nightly (codeql-swift.yml).
   assert.deepEqual(post.jobs.codeql.needs, ['merge', 'scope']);
   assert.equal(post.jobs.codeql.if, undefined);
-  assert.equal(post.jobs.codeql.with.swift, false);
+  assert.ok(Object.values(post.jobs).every(job => !(job.uses ?? '').includes('codeql')));
+  assert.equal(post.jobs.codeql.steps.at(-1).run, 'node scripts/post_merge_codeql.mjs');
+  assert.equal(post.jobs.codeql.steps.at(-1)['continue-on-error'], undefined);
+  assert.ok(PUBLICATION_VALIDATIONS.includes('codeql'));
   const codeqlEvents = codeql.on ?? codeql.true;
   assert.deepEqual(codeqlEvents.schedule, [{ cron: '27 3 * * *' }]);
   for (const name of ['merge', 'validated']) {
@@ -292,4 +296,48 @@ test('every master validation run starts its follow-up workflows, which wait for
   for (const file of ['auto-release.yml', 'release-pr.yml', 'sync-hf.yml']) {
     assert.equal((workflow(file).on ?? workflow(file).true).workflow_run, undefined, `${file} must not also start from workflow_run`);
   }
+});
+
+// A fake service: each listing returns the next state; a dispatch is recorded.
+function codeqlService(...listings) {
+  const dispatched = [];
+  let clock = 0;
+  const gh = args => {
+    if (args[0] === 'workflow') { dispatched.push(args.join(' ')); return ''; }
+    const runs = listings.length > 1 ? listings.shift() : listings[0];
+    if (runs instanceof Error) throw runs;
+    return JSON.stringify({ workflow_runs: runs });
+  };
+  return { dispatched, options: { repo, sha, gh, now: () => clock, sleep: async ms => { clock += ms; } } };
+}
+const codeqlRun = (id, status, conclusion = null, source = sha) =>
+  ({ id, status, conclusion, display_title: runTitle(source), head_branch: 'master' });
+
+test('the validation starts CodeQL for its exact commit and waits for success', async () => {
+  const other = codeqlRun(9, 'completed', 'success', 'b'.repeat(40));
+  const service = codeqlService([other], [other], [codeqlRun(10, 'in_progress'), other], new Error('HTTP 502'),
+    [codeqlRun(10, 'completed', 'success'), other]);
+  assert.equal(await requireCodeql(service.options), 10);
+  assert.deepEqual(service.dispatched, [`workflow run codeql.yml --repo ${repo} --ref master -f source_sha=${sha}`]);
+});
+
+test('a rerun validation reuses a passed or active CodeQL run and replaces a failed one', async () => {
+  const passed = codeqlService([codeqlRun(11, 'completed', 'failure'), codeqlRun(10, 'completed', 'success')]);
+  assert.equal(await requireCodeql(passed.options), 10);
+  const active = codeqlService([codeqlRun(10, 'queued')], [codeqlRun(10, 'completed', 'success')]);
+  assert.equal(await requireCodeql(active.options), 10);
+  assert.deepEqual([...passed.dispatched, ...active.dispatched], []);
+  const failed = codeqlRun(10, 'completed', 'failure');
+  const replaced = codeqlService([failed], [failed], [codeqlRun(11, 'completed', 'success'), failed]);
+  assert.equal(await requireCodeql(replaced.options), 11);
+  assert.equal(replaced.dispatched.length, 1);
+});
+
+test('a failed or missing CodeQL run fails the validation, after time for a retry', async () => {
+  const failed = codeqlRun(10, 'completed', 'failure');
+  await assert.rejects(requireCodeql(codeqlService([], [failed]).options), /ended as failure/);
+  const retried = codeqlService([], [failed], [codeqlRun(10, 'in_progress')], [codeqlRun(10, 'completed', 'success')]);
+  assert.equal(await requireCodeql(retried.options), 10);
+  await assert.rejects(requireCodeql(codeqlService([]).options), /did not finish in time/);
+  await assert.rejects(requireCodeql({ ...codeqlService([]).options, sha: 'master' }), /Invalid source identity/);
 });
