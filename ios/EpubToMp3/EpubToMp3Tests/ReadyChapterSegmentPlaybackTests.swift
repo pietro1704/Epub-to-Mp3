@@ -202,6 +202,7 @@ final class ReadyChapterListeningTests: XCTestCase {
                                  location: ReaderLocation(defaults: defaults))
             defaults.set(id, forKey: ReaderLocation.Key.readingBook)
             defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
+            try Self.sameNumbering(on: player)
             if recordsOptions { try recordOptions(manualJob) }
             let progress = ready.enumerated().map { index, url in
                 JobSnapshot.Chapter(index: index, name: "Chapter \(index)", status: "completed",
@@ -230,6 +231,18 @@ final class ReadyChapterListeningTests: XCTestCase {
                     ["sourceIndex": $0, "filename": "chapter\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
                         as [String: Any]
                 }]).write(to: directory.appendingPathComponent("manifest.json"))
+        }
+
+        /// Where the reader has each converter chapter of this book, as the app reads it from the file.
+        static func map(_ coreToReader: [Int: Int]) throws -> ReaderConversionChapterMap {
+            try JSONDecoder().decode(ReaderConversionChapterMap.self, from: JSONEncoder().encode(
+                ["coreToReader": coreToReader, "coreTextChars": [:]]))
+        }
+
+        /// Both lists number the chapters alike.
+        static func sameNumbering(on player: AudioPlayer) throws {
+            let same = try map(Dictionary(uniqueKeysWithValues: (0..<8).map { ($0, $0) }))
+            player.playbackClock.audioOutput.converterChapterMap = { _ in same }
         }
 
         func recordOptions(_ job: String, language: String? = nil) throws {
@@ -261,6 +274,7 @@ final class ReadyChapterListeningTests: XCTestCase {
         func reopen(lastJobID: String, savedChapter: Int = 0) async -> AudioPlayer {
             let next = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
                                    location: ReaderLocation(defaults: defaults))
+            try? Self.sameNumbering(on: next)
             let read = XCTestExpectation(description: "the audio on disk was read")
             PlaybackRelaunchRestoration.restore(
                 bookID: id, player: next, owner: self, isListeningActive: { false },
@@ -496,6 +510,7 @@ final class ReadyChapterListeningTests: XCTestCase {
             jobId: ResumeStore.bookJobId(book.id), chapterIndex: 0, position: 15, heard: true)
         let player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: f.defaults)),
                                  location: ReaderLocation(defaults: f.defaults))
+        try Fixture.sameNumbering(on: player)
         var newJobs = 0
         let root = MacAppKitRootController(settings: AppSettings(defaults: f.defaults), library: library,
             player: player, bookmarkStore: BookmarkStore(defaults: f.defaults, storageKey: "bookmarks"),
@@ -572,6 +587,24 @@ final class ReadyChapterListeningTests: XCTestCase {
         try await f.wait("the ready audio") { f.player.services.queue.player?.currentItem != nil }
         XCTAssertNil(f.start)
         XCTAssertEqual(f.recorded, [f.manualJob])
+    }
+
+    /// A manual job numbers chapters as the converter does, which need not be the reader's numbering.
+    func testAConvertedChapterNumberedUnlikeTheReaderIsSynthesizedAgain() async throws {
+        let f = try Fixture(); defer { f.close() }
+        let shifted = try Fixture.map([0: 1, 1: 2])
+        f.player.playbackClock.audioOutput.converterChapterMap = { _ in shifted }
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 0, "The converter's chapter 0 is not the reader's chapter 0")
+    }
+
+    func testAConvertedChapterWithoutAChapterMapIsSynthesizedAgain() async throws {
+        let f = try Fixture(); defer { f.close() }
+        f.player.playbackClock.audioOutput.converterChapterMap = { _ in nil }
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 0)
     }
 
     func testAnotherLanguageSynthesizesTheChapterAgain() async throws {
