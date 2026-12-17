@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.38.0] — 2026-12-16
+
+### Bug Fixes
+
+- Reuse a finished chapter file that covers the requested place (#2762) ([aa2fa39](https://github.com/pietro1704/Epub-to-Mp3/commit/aa2fa390c21c212bb13e1e4fb49f3ba8d2761a2b))
+- Apple and web let converter-core decide that the listener moved (WEEK-L) (#2761) ([7e6d7c1](https://github.com/pietro1704/Epub-to-Mp3/commit/7e6d7c14649a5da8750aa7cf91a6bbfc1a5637d2))
+- A hyphenated chapter title is not read as a range (WEEK-I: HEU-3) (#2748) ([c813e5f](https://github.com/pietro1704/Epub-to-Mp3/commit/c813e5f5ec7afc5c9f6850afae84546936b001f2))
+- A finished chapter file plays from the chosen place without a new synthesis (#2754) (#2757) ([ce3ced7](https://github.com/pietro1704/Epub-to-Mp3/commit/ce3ced77c24ce92878a05f492f419213aa64ddbf))
+- A stuck listening hold no longer stalls manual conversion (#2755) (#2759) ([2654035](https://github.com/pietro1704/Epub-to-Mp3/commit/2654035a3643a795bcf0cbd6ca822825b9871ec1))
+- One Rust rule for the listener moving while paused (WEEK-L: APP-3) (#2750) ([2e8a7b3](https://github.com/pietro1704/Epub-to-Mp3/commit/2e8a7b382b4f8576cd04c64314224da1fef90199))
+- A manual conversion logs the [voice] line like listening (#2755) (#2758) ([28c3286](https://github.com/pietro1704/Epub-to-Mp3/commit/28c3286d205b301ddab4eaf154627f51af307cfa))
+- The expanded player offers go to reading from another chapter (#2753) ([dc61a8e](https://github.com/pietro1704/Epub-to-Mp3/commit/dc61a8e05ddc0e246a7f20ec52164705066e1003))
+- Narrated quotation marks for »…« and a stray inner opener (WEEK-B: HEU-1, HEU-2) (#2746) ([25a466d](https://github.com/pietro1704/Epub-to-Mp3/commit/25a466dcf1ab0b4f916f4cf697df20d23ae256bf))
+- A title like "Civil" is not a roman numeral (WEEK-J: HEU-4) (#2749) ([e673a4c](https://github.com/pietro1704/Epub-to-Mp3/commit/e673a4c5adc1505e7ee12b2a46f80082e31b4b20))
+- Keep IOS-named app files out of the macOS build (#2741) ([ccf4395](https://github.com/pietro1704/Epub-to-Mp3/commit/ccf439540cb138f55bdf75692c47cf063bd4954c))
+- Whole-book download no longer rejects the complete chapter for a newer partial one (WEEK-F: APP-5) (#2747) ([39b7f98](https://github.com/pietro1704/Epub-to-Mp3/commit/39b7f981ddacc0ee675c9f4fad0e13883b3cb687))
+- Keep the saved listening place (WEEK-A: APP-1, APP-2) (#2742) ([853b1de](https://github.com/pietro1704/Epub-to-Mp3/commit/853b1de19b99a4daa9e19aebea285a70f33c2c09))
+- Retry a failed post-merge validation of the head once (#2739) ([47060a4](https://github.com/pietro1704/Epub-to-Mp3/commit/47060a4c081290f9c8da4ba93122239dcd44ca79))
+- Follow manual conversion audio on the reader's chapters (#2735) ([6ebdeaf](https://github.com/pietro1704/Epub-to-Mp3/commit/6ebdeaf6bd3a867045cdbe09cb4d22e838ba6e61))
+- Go to reading always collapses the player onto the narrated place (#2733) ([f0dcb2e](https://github.com/pietro1704/Epub-to-Mp3/commit/f0dcb2ec94bd037673363201da3ce56c6a1dc339))
+- A place chosen during a pause plays exactly from there (#2730) ([0ed9937](https://github.com/pietro1704/Epub-to-Mp3/commit/0ed99377edb189beb3620175566a5554a87439ba))
+- Keep the chosen place when playback resumes after a seek (#2732) ([c42fe75](https://github.com/pietro1704/Epub-to-Mp3/commit/c42fe7586392e94409c43e1e71e8e1a1ca09bd89))
+- Go to reading always lowers the player and shows the reader on the narrated place (#2734) ([e55c786](https://github.com/pietro1704/Epub-to-Mp3/commit/e55c7861e849f2fdae9cdf5b790b2406fafb5e47))
+- Keep the book's own colours in the Light reader theme, as the iPhone does (#2731) ([437c1ac](https://github.com/pietro1704/Epub-to-Mp3/commit/437c1acdde28b1577065e5ea7a82bd72ffaf71e7))
+- Skip the Intel FFI check on translated Apple silicon (nightly CodeQL) (#2728) ([bca4bd0](https://github.com/pietro1704/Epub-to-Mp3/commit/bca4bd0040d05f3bd888554360d9660fecab656d))
+
+### CI
+
+- Fail a hung XCTest by name within minutes (#2760) ([5cc3f6d](https://github.com/pietro1704/Epub-to-Mp3/commit/5cc3f6d3c7dca9f0dce2d3694ce1e2c1649af182))
+- Preinstall build-tools 36, retry the first APK build and pass GH_TOKEN (#2744) ([6dbfa9d](https://github.com/pietro1704/Epub-to-Mp3/commit/6dbfa9d5078f9db81da6d18905d4c8be5e57af44))
+- Run the Android JVM job when the Gradle mirror or its proof changes (#2740) ([675996f](https://github.com/pietro1704/Epub-to-Mp3/commit/675996fd8dee53f1f30c6513a9c1766f2b405416))
+- Never ask Maven Central from CI Gradle builds (#2738) ([391c0c5](https://github.com/pietro1704/Epub-to-Mp3/commit/391c0c532249b6d85732e1665ffac7d448c8754d))
+- Keep io.flutter off the Maven mirror and Maven Central (#2737) ([8dc8e5b](https://github.com/pietro1704/Epub-to-Mp3/commit/8dc8e5ba0e67235043bf5739130f26136a153cd8))
+- Retry unacquired runners for CodeQL and the FFI publication (#2736) ([a3a5038](https://github.com/pietro1704/Epub-to-Mp3/commit/a3a5038a0a52fbcddee8988513d6e014dacd3a52))
+
+### Chores
+
+- Bump version to 0.38.0 ([a2df470](https://github.com/pietro1704/Epub-to-Mp3/commit/a2df47080d19483ead6024b395ffd29ba86c8377))
+
+### Documentation
+
+- Drop the ended Android pause and fix contradicting agent rules (#2745) ([fad2b7a](https://github.com/pietro1704/Epub-to-Mp3/commit/fad2b7a9f7caebb997f472fe4470b0a8d94b78dd))
+
+### Features
+
+- Offer the Edge voice sample on iPhone and iPad (#2727) ([c9114a7](https://github.com/pietro1704/Epub-to-Mp3/commit/c9114a7955ff67cf8c1e0ea800c0db6532314a84))
+
+### Tests
+
+- Run the go-to-reading device case on a narrated chapter of the seed book (#2752) ([18a9e72](https://github.com/pietro1704/Epub-to-Mp3/commit/18a9e727eb446f7745d8bb39e54f032a513641a7))
+- Wait up to 2 s, not 200 ms, for live-cancel idle state under load (#2751) ([a7b8a8a](https://github.com/pietro1704/Epub-to-Mp3/commit/a7b8a8a7f3066dde30b837ef088903aca3d8beae))
+- Trace each transport step of the flaky page choice test (#2743) ([bd6ac51](https://github.com/pietro1704/Epub-to-Mp3/commit/bd6ac515a701d7dc65105df7e316a609731ad5b2))
+
 ## [0.37.2] — 2026-12-16
 
 ### Bug Fixes
@@ -10,10 +63,12 @@
 
 ### Chores
 
-- Bump version to 0.37.2 ([6d0efef](https://github.com/pietro1704/Epub-to-Mp3/commit/6d0efef2dc1af653f966d43e6f9a7e17e12fba1c))
+- V0.37.2 (#2725) ([070c3c5](https://github.com/pietro1704/Epub-to-Mp3/commit/070c3c506b3a5456875872d9ce5ab4a0e6410d6d))
 
 ### Tests
 
+- Page-choice playback wait prints a seek timeline on failure (#2726) ([7dca22d](https://github.com/pietro1704/Epub-to-Mp3/commit/7dca22d2858f164a3a3d43b5f2579374113188c0))
+- Wait for the real end of the app seek and record a timeline for the pause-exact-time test (#2724) ([0495529](https://github.com/pietro1704/Epub-to-Mp3/commit/0495529f79889561c5e10bf3139b0a2490c9670e))
 - Give the scanned-page upgrade test time on a loaded runner (#2720) ([0d865e0](https://github.com/pietro1704/Epub-to-Mp3/commit/0d865e00d86245cea9f13ae1246e4615b11a1d11))
 
 ## [0.37.1] — 2026-12-16
