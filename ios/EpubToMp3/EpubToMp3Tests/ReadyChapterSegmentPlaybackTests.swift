@@ -144,6 +144,8 @@ final class ReadyChapterListeningTests: XCTestCase {
         private(set) var completed: (@MainActor @Sendable (RustConversionCoordinator.ChapterCompletionEvent) -> Void)?
         var fails = false
         private(set) var failures = 0
+        private(set) var recorded: [String] = []
+        private var otherJobs: [String] = []
         lazy var session = ReaderListeningSession(
             player: player, playerPresentation: PlayerPresentation(defaults: defaults),
             conversionExecutor: { [weak self] _, job, start, _, _, _, _, completed, chunk in
@@ -165,7 +167,8 @@ final class ReadyChapterListeningTests: XCTestCase {
                 return .init(jobID: job, manifestJSON: manifest, outputDirectory: self.root)
             },
             currentBookID: { [id] in id }, openBook: { [root] _ in root },
-            recordConversion: { _, _ in }, reportFailure: { [weak self] _ in self?.failures += 1 })
+            recordConversion: { [weak self] job, _ in self?.recorded.append(job) },
+            reportFailure: { [weak self] _ in self?.failures += 1 })
 
         /// About 31 s of real constant-bitrate MP3.
         static let audio = (0..<100).reduce(into: Data()) { data, _ in data.append(LegacyAudioImportFixture.audio) }
@@ -179,25 +182,15 @@ final class ReadyChapterListeningTests: XCTestCase {
             return options
         }
 
-        init(chapters: Int = 2, ready readyCount: Int = 1, recordsOptions: Bool = true) throws {
+        init(chapters: Int = 2, ready readyCount: Int = 1, recordsOptions: Bool = true,
+             loadsManualJob: Bool = true) throws {
             self.chapters = chapters
             defaults = try XCTUnwrap(UserDefaults(suiteName: id))
             root = FileManager.default.temporaryDirectory.appendingPathComponent(id)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            // The manual job as the coordinator leaves it on disk, so a later lookup finds it there too.
             let manual = RustConversionOutputStore.defaultRoot.appendingPathComponent(manualJob)
-            try FileManager.default.createDirectory(at: manual, withIntermediateDirectories: true)
-            ready = (0..<readyCount).map { manual.appendingPathComponent("ready\($0).mp3") }
-            for url in ready { try Self.audio.write(to: url) }
-            try JSONSerialization.data(withJSONObject: ["version": 1, "bookID": id, "jobID": manualJob])
-                .write(to: manual.appendingPathComponent(".apple-output-owner.json"))
-            try JSONSerialization.data(withJSONObject: ["jobId": manualJob, "title": "Book", "author": "Author",
-                "usedSelections": [["engine": "piper", "modelID": "pt_BR-faber-medium"]],
-                "chapters": (0..<readyCount).map {
-                    ["sourceIndex": $0, "filename": "ready\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
-                        as [String: Any]
-                }]).write(to: manual.appendingPathComponent("manifest.json"))
-            for index in 0..<chapters { try Self.audio.write(to: root.appendingPathComponent("made\(index).mp3")) }
+            ready = (0..<readyCount).map { manual.appendingPathComponent("chapter\($0).mp3") }
+            try Self.writeJob(manualJob, book: id, chapters: Array(0..<readyCount))
             let text = (0..<10).map { "Sentence number \($0) stays here. " }.joined()
             LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Book", bookAuthor: nil,
                 chapters: (0..<chapters).map { NativeReaderTestHarness.chapter(text, index: $0 + 1) }), bookId: id)
@@ -205,14 +198,13 @@ final class ReadyChapterListeningTests: XCTestCase {
                                  location: ReaderLocation(defaults: defaults))
             defaults.set(id, forKey: ReaderLocation.Key.readingBook)
             defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
-            if recordsOptions {
-                JobOptionsRecord.write(try JobOptionsRecord.effective(Self.options(), bookID: id), jobID: manualJob)
-            }
+            if recordsOptions { try recordOptions(manualJob) }
             let progress = ready.enumerated().map { index, url in
                 JobSnapshot.Chapter(index: index, name: "Chapter \(index)", status: "completed",
                     downloadUrl: url.path, chars: text.count, charsProcessed: text.count, progressRatio: 1,
                     durationSeconds: nil, startedAt: nil, completedAt: nil)
             }
+            guard loadsManualJob else { return }
             player.play(snapshot: JobSnapshot(jobId: manualJob, state: "finished", bookTitle: "Book",
                 bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "piper",
                 voice: "pt_BR-faber-medium", language: nil, progressPercent: 100, chaptersTotal: readyCount,
@@ -221,10 +213,69 @@ final class ReadyChapterListeningTests: XCTestCase {
                 restoreAutoplay: false)
         }
 
-        func listen(ratio: Double = 0.6, language: String? = nil) {
+        /// A finished job as the coordinator leaves it on disk.
+        static func writeJob(_ job: String, book: String, chapters: [Int]) throws {
+            let directory = RustConversionOutputStore.defaultRoot.appendingPathComponent(job)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for index in chapters { try audio.write(to: directory.appendingPathComponent("chapter\(index).mp3")) }
+            try JSONSerialization.data(withJSONObject: ["version": 1, "bookID": book, "jobID": job])
+                .write(to: directory.appendingPathComponent(".apple-output-owner.json"))
+            try JSONSerialization.data(withJSONObject: ["jobId": job, "title": "Book", "author": "Author",
+                "usedSelections": [["engine": "piper", "modelID": "pt_BR-faber-medium"]],
+                "chapters": chapters.map {
+                    ["sourceIndex": $0, "filename": "chapter\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
+                        as [String: Any]
+                }]).write(to: directory.appendingPathComponent("manifest.json"))
+        }
+
+        func recordOptions(_ job: String, language: String? = nil) throws {
+            JobOptionsRecord.write(
+                try JobOptionsRecord.effective(Self.options(language: language), bookID: id), jobID: job)
+        }
+
+        /// The job a later listening left as the book's last one.
+        func laterJob(chapters: [Int], language: String? = nil) throws -> String {
+            let job = UUID().uuidString
+            otherJobs.append(job)
+            try Self.writeJob(job, book: id, chapters: chapters)
+            try recordOptions(job, language: language)
+            return job
+        }
+
+        /// An earlier run of the app heard the ready chapter 0 up to `seconds` and was closed.
+        func closeTheAppHearingTheReadyChapter(at seconds: TimeInterval) async throws {
+            defaults.set(id, forKey: ReaderLocation.Key.playingBook)
+            defaults.set(0, forKey: PlaybackResumeRewind.microRewindKey)
+            try await wait("the ready audio") { player.services.queue.player?.currentItem?.status == .readyToPlay }
+            player.seek(to: seconds)
+            try await wait("the seek") { !player.isSeeking && abs(player.positionSeconds - seconds) < 1 }
+            player.persistResumePoint(force: true)
+            player.stop()
+        }
+
+        /// The next run restores from disk; returns its player once it decided.
+        func reopen(lastJobID: String, savedChapter: Int = 0) async -> AudioPlayer {
+            let next = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                   location: ReaderLocation(defaults: defaults))
+            let read = XCTestExpectation(description: "the audio on disk was read")
+            PlaybackRelaunchRestoration.restore(
+                bookID: id, player: next, owner: self, isListeningActive: { false },
+                loadSnapshot: { [id] in
+                    let snapshot = await PlaybackRelaunchRestoration.persistedSnapshot(
+                        bookID: id, engine: "piper", conversionJobID: lastJobID, savedChapter: savedChapter)
+                    read.fulfill()
+                    return snapshot
+                },
+                onRestored: {})
+            _ = await XCTWaiter.fulfillment(of: [read], timeout: 10)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            return next
+        }
+
+        func listen(ratio: Double = 0.6, language: String? = nil, lastJobID: String? = nil) {
             var book = BookEntity(id: id, title: "Book", bookmark: Data([1]),
                 displayFilename: "book.epub", addedAt: Date())
-            book.lastJobId = manualJob
+            book.lastJobId = lastJobID ?? manualJob
             session.start(book: book, priority: 0, pageRatio: ratio,
                 catalog: (0..<chapters).map { (index: $0, title: "Chapter \($0)") },
                 conversionOptions: Self.options(language: language), presentsFullPlayer: false)
@@ -263,8 +314,10 @@ final class ReadyChapterListeningTests: XCTestCase {
             finish()
             session.cancel()
             player.stop()
-            try? FileManager.default.removeItem(
-                at: RustConversionOutputStore.defaultRoot.appendingPathComponent(manualJob))
+            for job in [manualJob] + otherJobs {
+                try? FileManager.default.removeItem(
+                    at: RustConversionOutputStore.defaultRoot.appendingPathComponent(job))
+            }
             defaults.removePersistentDomain(forName: id)
             try? FileManager.default.removeItem(at: root)
         }
@@ -390,6 +443,72 @@ final class ReadyChapterListeningTests: XCTestCase {
             f.player.currentChapterIndex == 1 && !f.player.isSeeking
                 && f.player.services.queue.player?.currentItem != nil
         }
+    }
+
+    private func queuedFiles(_ player: AudioPlayer) -> [String] {
+        (player.services.queue.player?.items() ?? []).compactMap {
+            ($0.asset as? AVURLAsset)?.url.lastPathComponent
+        }
+    }
+
+    func testRelaunchOpensAChapterKeptByAnOlderJobAtTheSavedPlace() async throws {
+        let f = try Fixture(chapters: 3); defer { f.close() }
+        try await f.closeTheAppHearingTheReadyChapter(at: 15)
+        let later = try f.laterJob(chapters: [1, 2])
+
+        let reopened = await f.reopen(lastJobID: later)
+        defer { reopened.stop() }
+
+        XCTAssertEqual(reopened.snapshot?.playableChapters.map(\.index), [0, 1, 2])
+        XCTAssertEqual(reopened.currentChapterIndex, 0)
+        try await f.wait("the saved time") { abs(reopened.positionSeconds - 15) < 1 }
+        XCTAssertEqual(queuedFiles(reopened).prefix(2), ["chapter0.mp3", "chapter1.mp3"],
+                       "The older file is followed by the newer job's first chapter")
+        XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
+    func testRelaunchNeverTakesTheChapterFromAJobMadeWithOtherOptions() async throws {
+        let f = try Fixture(chapters: 3); defer { f.close() }
+        try await f.closeTheAppHearingTheReadyChapter(at: 15)
+        let later = try f.laterJob(chapters: [1, 2], language: "en")
+
+        let reopened = await f.reopen(lastJobID: later)
+        defer { reopened.stop() }
+
+        XCTAssertFalse(reopened.hasLoadedAudioQueue)
+    }
+
+    func testRelaunchLoadsNothingWhenNoJobKeepsTheSavedChapter() async throws {
+        let f = try Fixture(chapters: 3); defer { f.close() }
+        try await f.closeTheAppHearingTheReadyChapter(at: 15)
+        let later = try f.laterJob(chapters: [1, 2])
+        try FileManager.default.removeItem(at: f.ready[0])
+
+        let reopened = await f.reopen(lastJobID: later)
+        defer { reopened.stop() }
+
+        XCTAssertFalse(reopened.hasLoadedAudioQueue)
+    }
+
+    func testRelaunchNeverJoinsChaptersAcrossAMissingOne() async throws {
+        let f = try Fixture(chapters: 4); defer { f.close() }
+        try await f.closeTheAppHearingTheReadyChapter(at: 15)
+        let later = try f.laterJob(chapters: [2, 3])
+
+        let reopened = await f.reopen(lastJobID: later)
+        defer { reopened.stop() }
+
+        XCTAssertEqual(reopened.snapshot?.playableChapters.map(\.index), [0],
+                       "Chapter 1 has no audio: playback must not run from 0 into 2")
+    }
+
+    func testListeningWithNothingLeftToSynthesizeRecordsTheJobThatHoldsTheAudio() async throws {
+        let f = try Fixture(chapters: 2, ready: 2, loadsManualJob: false); defer { f.close() }
+        let other = try f.laterJob(chapters: [1], language: "en")
+        f.listen(lastJobID: other)
+        try await f.wait("the ready audio") { f.player.services.queue.player?.currentItem != nil }
+        XCTAssertNil(f.start)
+        XCTAssertEqual(f.recorded, [f.manualJob])
     }
 
     func testAnotherLanguageSynthesizesTheChapterAgain() async throws {

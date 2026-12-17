@@ -24,12 +24,16 @@ enum PlaybackRelaunchRestoration {
             : nil
         guard let bookID = currentBookID(location: player.location) else { return }
         let engine = settings.primaryEngine
+        let savedChapter = player.location.playingBookID == bookID ? player.location.playingChapter : nil
         restore(
             bookID: bookID, player: player, owner: owner,
             isListeningActive: isListeningActive,
             autoStart: gate,
             loadSnapshot: {
-                await persistedSnapshot(bookID: bookID, engine: engine, library: library)
+                await persistedSnapshot(
+                    bookID: bookID, engine: engine,
+                    conversionJobID: library.books.first(where: { $0.id == bookID })?.lastJobId,
+                    savedChapter: savedChapter)
             },
             onRestored: onRestored)
     }
@@ -91,12 +95,12 @@ enum PlaybackRelaunchRestoration {
         }
     }
 
-    private static func persistedSnapshot(
-        bookID: String, engine: String, library: LibraryStore
+    /// The audio on disk a relaunch rebuilds the queue from.
+    static func persistedSnapshot(
+        bookID: String, engine: String, conversionJobID: String?, savedChapter: Int?
     ) async -> JobSnapshot? {
         let retained = try? await LocalAudioArtifactStore.shared.playableSnapshot(
             bookID: bookID, engine: engine, voice: "auto", language: nil)
-        let conversionJobID = library.books.first(where: { $0.id == bookID })?.lastJobId
         let converted: JobSnapshot?
         if let conversionJobID {
             converted = await Task.detached(priority: .utility) {
