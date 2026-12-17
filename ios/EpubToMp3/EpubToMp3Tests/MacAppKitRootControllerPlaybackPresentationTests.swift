@@ -6,6 +6,16 @@ import AppKit
 import AVFoundation
 import CryptoKit
 
+/// Timestamped seek evidence, printed only when the pause/resume test fails.
+@MainActor
+private final class SeekTrace {
+    private(set) var lines: [String] = []
+    private let started = Date()
+    func add(_ item: AVPlayerItem, _ what: String) {
+        lines.append(String(format: "t=%.3f item=%.3f ", Date().timeIntervalSince(started), item.currentTime().seconds) + what)
+    }
+}
+
 extension MacAppKitRootControllerTests {
     @MainActor
     func testExpandedMacPlayerDisplaysResolvedInstalledVoiceName() throws {
@@ -159,8 +169,29 @@ extension MacAppKitRootControllerTests {
         guard item.status == .readyToPlay else {
             return XCTFail("Local audio did not become ready: \(String(describing: item.error))")
         }
+        // Record what AVPlayer reports for the seek and every time jump of the item, on the same path the app uses.
+        let trace = SeekTrace()
+        let seeking = player.services.seeking
+        let queue = try XCTUnwrap(player.services.queue.player)
+        let jumps = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.timeJumpedNotification, object: item, queue: .main
+        ) { _ in MainActor.assumeIsolated { trace.add(item, "time jumped") } }
+        defer { NotificationCenter.default.removeObserver(jumps) }
+        var attempts = 0
+        seeking.seekPerformer = { [pending = seeking.pending, weak queue] target, autoplay, completed in
+            guard let queue else { return }
+            attempts += 1
+            let attempt = attempts
+            trace.add(item, "seek \(attempt) to \(target) autoplay=\(autoplay) status=\(item.status.rawValue)")
+            pending.performSeek(to: target, player: queue, autoplay: autoplay) { finished, shouldResume in
+                trace.add(item, "seek \(attempt) finished=\(finished) shouldResume=\(shouldResume) "
+                    + "status=\(item.status.rawValue) current=\(queue.currentItem === item)")
+                completed(finished, shouldResume)
+            }
+        }
         // Seek through the app, as the user does, so the player knows the position (no seek behind its back).
         player.seek(to: 7)
+        trace.add(item, "seek requested")
         // The clock publishes the target at the request, so only the end of the app's seek (no active seek id) and
         // the item itself confirm it landed. Every poll is recorded so a failure shows the timeline (a lost, late
         // or replaced seek) instead of only the last value.
@@ -176,7 +207,9 @@ extension MacAppKitRootControllerTests {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertGreaterThanOrEqual(item.currentTime().seconds, 6.5,
-                                    "the app seek must reach the item; timeline:\n" + timeline.suffix(30).joined(separator: "\n"))
+                                    "the app seek must reach the item; events:\n" + trace.lines.joined(separator: "\n")
+                                    + "\ntimeline start:\n" + timeline.prefix(30).joined(separator: "\n")
+                                    + "\ntimeline end:\n" + timeline.suffix(30).joined(separator: "\n"))
         XCTAssertNil(player.services.seeking.pending.activeID, "the app seek must have finished")
         func playButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.action == NSSelectorFromString("togglePlayback") {
