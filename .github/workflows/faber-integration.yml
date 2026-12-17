@@ -629,6 +629,10 @@ jobs:
           done < ../../.github/macos-test-classes.txt
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild build-for-testing "${test_arguments[@]}" \
             | tee ../../.reports/tts-preferences/macos-prefs-build.log
+          # Saves the app stack of a stuck test and ends a run that never moves on.
+          mise exec -- ruby ../../scripts/ci_mac_hang_watch.rb ../../.reports/tts-preferences/macos-prefs.log ../../.reports/tts-preferences/hangs &
+          hang_watch=$!
+          trap 'kill "$hang_watch" 2>/dev/null || true' EXIT
           mise exec -- ruby ../../scripts/native_job.rb build -- xcodebuild test-without-building "${test_arguments[@]}" \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
