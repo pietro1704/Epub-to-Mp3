@@ -4,7 +4,8 @@ import XCTest
 /// ABOVE the mini player, so no line is ever half hidden behind them, and showing/hiding the chrome never moves it.
 @MainActor
 final class ReaderInsetsDeviceUITests: XCTestCase {
-    private let bookTile = "library.bookTile.ff676d7fa5b703fb8d4c6708fad2d52b"
+    // The retained development seed (LOTR), so no other book's reading position moves.
+    private let bookTile = "library.bookTile.3e1c676b270dfa3fe555eba4d0cb9934"
 
     func testPaginatedTextAlwaysSitsBetweenTheBarsAndNeverMovesWithTheChrome() throws {
         #if targetEnvironment(simulator)
@@ -23,7 +24,7 @@ final class ReaderInsetsDeviceUITests: XCTestCase {
         let tile = app.descendants(matching: .any)[bookTile].firstMatch
         let grid = app.collectionViews.firstMatch
         for _ in 0..<10 where !tile.waitForExistence(timeout: 2) && grid.exists { grid.swipeUp() }
-        XCTAssertTrue(tile.waitForExistence(timeout: 20), "The retained Jardim das Aflições EPUB must be in the device library.")
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "The development seed EPUB must be in the device library.")
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         let viewport = app.scrollViews["reader.viewport"].firstMatch
         XCTAssertTrue(viewport.waitForExistence(timeout: 90), "The reader must open.")
