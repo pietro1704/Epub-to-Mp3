@@ -243,7 +243,8 @@ final class PlaybackSeekExecution {
         performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, mayRetry: true)
     }
 
-    /// Test seams: the result of the AVPlayer seek and whether the current item is ready.
+    /// Test seams: the result of the AVPlayer seek, whether the current item is ready and where it is.
+    var itemTime: (() -> TimeInterval?)?
     var seekPerformer: ((TimeInterval, Bool, @escaping (Bool, Bool) -> Void) -> Void)?
     private var seekGeneration = 0
     var itemReadiness: (() -> Bool)?
