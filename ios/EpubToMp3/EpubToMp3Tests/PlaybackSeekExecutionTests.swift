@@ -224,6 +224,90 @@ final class PlaybackSeekExecutionTests: XCTestCase {
         XCTAssertEqual(again.clock.positionSeconds, 5)
     }
 
+    /// AVPlayer can report a finished seek while the item stays near its old time (MAC-SEEK-WHILE-PLAYING-LATE).
+    @MainActor
+    func testFinishedSeekThatDidNotMoveTheItemIsRepeatedOnce() throws {
+        let (fixture, calls) = try seekFixture(results: [true, true], ready: true)
+        fixture.execution.itemTime = { calls() == 1 ? 0.096 : 36 }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(calls(), 2, "A finished seek the item never reached must be repeated")
+        XCTAssertEqual(fixture.clock.positionSeconds, 36)
+    }
+
+    @MainActor
+    func testSeekThatNeverMovesTheItemShowsTheRealPositionAndKeepsPlaying() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var count = 0
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.itemTime = { 0.096 }
+        fixture.execution.seekPerformer = { _, _, completed in
+            count += 1
+            completed(true, true)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        XCTAssertEqual(count, 2, "Only one repeat")
+        XCTAssertEqual(fixture.clock.positionSeconds, 0.096, accuracy: 0.001)
+        XCTAssertTrue(fixture.events.contains("resume"), "A seek made to play must not leave the book paused")
+    }
+
+    /// A newer seek wins: the late result of the older one neither repeats it nor moves the position.
+    @MainActor
+    func testLateResultOfAnOlderSeekIsIgnored() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":1,"chaptersCompleted":1}"#.utf8))
+        fixture.queue.mount(AVQueuePlayer())
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var targets: [TimeInterval] = []
+        var completions: [(Bool, Bool) -> Void] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.itemTime = { 0 }
+        fixture.execution.seekPerformer = { target, _, completed in
+            targets.append(target)
+            completions.append(completed)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        fixture.execution.seek(to: 50, advanceAtEnd: false)
+        completions[0](true, true)
+        XCTAssertEqual(targets, [36, 50])
+        XCTAssertEqual(fixture.clock.positionSeconds, 50)
+    }
+
+    /// The item can end and the queue advance before the completion runs: the late result belongs to the old
+    /// item, so nothing is repeated on the new one and the old target is not published. A pause still wins.
+    @MainActor
+    func testSeekOvertakenByTheNextItemIsNotRepeatedThere() throws {
+        let fixture = Fixture()
+        fixture.snapshot = try JSONDecoder().decode(JobSnapshot.self,
+            from: Data(#"{"jobId":"book","state":"completed","chaptersTotal":2,"chaptersCompleted":2}"#.utf8))
+        let items = (1...2).map {
+            AVPlayerItem(url: FileManager.default.temporaryDirectory.appendingPathComponent("overtaken-\($0).wav"))
+        }
+        let queue = AVQueuePlayer(items: items)
+        fixture.queue.mount(queue)
+        fixture.clock.update(positionSeconds: 5, durationSeconds: 120)
+        var targets: [TimeInterval] = []
+        var completions: [(Bool, Bool) -> Void] = []
+        fixture.execution.itemReadiness = { true }
+        fixture.execution.itemTime = { 0 }
+        fixture.execution.seekPerformer = { target, _, completed in
+            targets.append(target)
+            completions.append(completed)
+        }
+        fixture.execution.seek(to: 36, advanceAtEnd: false)
+        queue.advanceToNextItem()
+        XCTAssertIdentical(queue.currentItem, items[1])
+        completions[0](true, false)
+        XCTAssertEqual(targets, [36], "No second seek, least of all on the next chapter")
+        XCTAssertEqual(fixture.clock.positionSeconds, 0, "The next item's clock rules, not the old target")
+        XCTAssertEqual(fixture.events.last(where: { $0.hasPrefix("seeking:") }), "seeking:false")
+        XCTAssertFalse(fixture.events.contains("resume"))
+    }
+
     /// The repeat honours the live intent reported by the failed jump (a pause during the jump clears it), not the
     /// autoplay of the original request. The fixture is paused, so the original request is false.
     @MainActor
@@ -302,6 +386,7 @@ final class PlaybackChosenPlaceTests: XCTestCase {
             targets.append(target)
             if targets.count == 1 { completed(true, true) }
         }
+        player.services.seeking.itemTime = { 36 }
         player.services.seeking.seek(to: 0.6 * 60)
         XCTAssertEqual(targets, [36])
         XCTAssertNil(player.services.seeking.pending.chapter, "The seek's own resume must not step back.")
@@ -317,6 +402,7 @@ final class PlaybackChosenPlaceTests: XCTestCase {
             targets.append(target)
             completed(true, false)
         }
+        player.services.seeking.itemTime = { 34 }
         player.resume()
         XCTAssertEqual(targets, [34])
         XCTAssertEqual(player.positionSeconds, 34, accuracy: 0.001)
