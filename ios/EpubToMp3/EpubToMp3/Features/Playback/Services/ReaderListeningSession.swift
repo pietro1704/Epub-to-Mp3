@@ -348,6 +348,8 @@ final class ReaderListeningSession {
                     retiringPlayerJobID = nil
                     player.approximateSeekJobID = nil
                     player.stop()
+                    // A relaunch restores from the book's last job: it has to be the one that holds this audio.
+                    if book.lastJobId != ready.source.jobId { recordConversion(ready.source.jobId, book.id) }
                     bindPlayback(book.id, priority)
                     player.playbackClock.audioOutput.bindReaderJob(ready.source.jobId, to: book.id)
                     player.play(snapshot: ready.finishedSnapshot, startingAt: 0, restoreAutoplay: false)

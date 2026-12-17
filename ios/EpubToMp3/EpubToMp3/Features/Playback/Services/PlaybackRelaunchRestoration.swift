@@ -111,7 +111,15 @@ enum PlaybackRelaunchRestoration {
         } else {
             converted = nil
         }
-        return LocalAudioPlaybackRestoration.snapshot(
+        let restored = LocalAudioPlaybackRestoration.snapshot(
             bookID: bookID, conversionJobID: conversionJobID, retained: retained, converted: converted)
+        // The last job may start after the heard chapter, whose finished file an older job still keeps.
+        // Read only: the queue is that file and what follows it, made with the last job's options.
+        guard let savedChapter, let conversionJobID,
+              restored?.playableChapters.contains(where: { $0.index == savedChapter }) != true,
+              let ready = await ReadyChapterAudio.find(
+                from: savedChapter, bookID: bookID, recordedBy: conversionJobID)
+        else { return restored }
+        return ready.finishedSnapshot
     }
 }

@@ -33,6 +33,21 @@ struct ReadyChapterAudio {
         guard let preferences,
               let requested = try? JSONEncoder().encode(JobOptionsRecord.effective(options, bookID: bookID))
         else { return nil }
+        return await find(from: chapter, bookID: bookID, loaded: loaded,
+                          requested: requested, preferences: preferences)
+    }
+
+    /// The same search for the audio a job's recorded options describe.
+    static func find(from chapter: Int, bookID: String, recordedBy jobID: String) async -> ReadyChapterAudio? {
+        guard let requested = JobOptionsRecord.read(jobID: jobID),
+              let preferences = (try? JSONDecoder().decode(ConversionOptions.self, from: requested))?.ttsPreferences
+        else { return nil }
+        return await find(from: chapter, bookID: bookID, loaded: nil,
+                          requested: requested, preferences: preferences)
+    }
+
+    private static func find(from chapter: Int, bookID: String, loaded: JobSnapshot?,
+                             requested: Data, preferences: TtsPreferences) async -> ReadyChapterAudio? {
         let jobIDs = await RustConversionOutputStore.shared.jobIDs(bookID: bookID)
         let found = await Task.detached(priority: .userInitiated) { () -> (jobs: [JobSnapshot], narratable: [Int]) in
             let jobs = [loaded].compactMap { $0 }
