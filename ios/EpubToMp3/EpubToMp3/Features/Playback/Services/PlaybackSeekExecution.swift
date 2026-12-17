@@ -253,9 +253,15 @@ final class PlaybackSeekExecution {
     private func performFullFileSeek(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, mayRetry: Bool) {
         guard let player else { return }
         let generation = seekGeneration
+        let item = player.currentItem
         let completed: (Bool, Bool) -> Void = { [weak self] finished, shouldResume in
             // A newer seek wins over the late result of this one.
             guard let self, generation == self.seekGeneration else { return }
+            // The item ended and the queue advanced: this result says nothing about the new one.
+            guard self.player?.currentItem === item else {
+                self.abandonOvertakenSeek(target: target, resume: finished && shouldResume)
+                return
+            }
             // AVPlayer can report `finished` while the item stays near its old time.
             let landed = finished && self.itemReached(target)
             if !landed, mayRetry, self.isItemReady() {
@@ -283,6 +289,16 @@ final class PlaybackSeekExecution {
         if let seekPerformer { seekPerformer(target, autoplay, completed) } else {
             pending.performSeek(to: target, player: player, autoplay: autoplay, completed: completed)
         }
+    }
+
+    /// Ends the seek and leaves the position to the normal clock, never to the old jump.
+    private func abandonOvertakenSeek(target: TimeInterval, resume: Bool) {
+        cancel()
+        // Nobody replaced the optimistic target yet: show where the current item is.
+        if positionSeconds == target { positionSeconds = currentItemTime() ?? 0 }
+        broadcast.publishPosition(positionSeconds)
+        actions.publish()
+        if resume && !isPlaying { actions.resume() }
     }
 
     private func currentItemTime() -> TimeInterval? {
