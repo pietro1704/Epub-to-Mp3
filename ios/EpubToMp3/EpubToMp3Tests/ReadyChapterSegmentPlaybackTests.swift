@@ -123,4 +123,200 @@ final class ReadyChapterSegmentPlaybackTests: XCTestCase {
         XCTAssertEqual(player.currentChapterIndex, 0)
     }
 }
+
+/// SWIFT-REUSE-MANUAL-CHAPTER: a chapter converted on its own plays as it is; only what follows is synthesized.
+@MainActor
+final class ReadyChapterListeningTests: XCTestCase {
+    private struct Failure: Error {}
+
+    /// A book of `chapters` chapters whose first `ready` ones were converted by a manual job.
+    @MainActor
+    private final class Fixture {
+        let id = "ready-listen-\(UUID().uuidString)"
+        let manualJob = UUID().uuidString
+        let chapters: Int
+        let defaults: UserDefaults
+        let root: URL
+        let ready: [URL]
+        let player: AudioPlayer
+        private let release: AsyncStream<Void>.Continuation
+        private let gate: AsyncStream<Void>
+        private(set) var job: String?
+        private(set) var start: Int32?
+        private(set) var chunk: (@Sendable (Int, Int, Data) -> Bool)?
+        private(set) var completed: (@MainActor @Sendable (RustConversionCoordinator.ChapterCompletionEvent) -> Void)?
+        var fails = false
+        private(set) var failures = 0
+        lazy var session = ReaderListeningSession(
+            player: player, playerPresentation: PlayerPresentation(defaults: defaults),
+            conversionExecutor: { [unowned self] _, job, start, _, _, _, _, completed, chunk in
+                self.job = job; self.start = start; self.completed = completed; self.chunk = chunk
+                for await _ in self.gate { }
+                if self.fails { throw Failure() }
+                let produced = (Int(start)..<self.chapters).map {
+                    ["sourceIndex": $0, "filename": "made\($0).mp3", "title": "Chapter \($0)", "textChars": 330]
+                        as [String: Any]
+                }
+                let manifest = try JSONSerialization.data(withJSONObject: ["manifest": [
+                    "jobId": job, "title": "Book", "author": "Author", "chapters": produced]])
+                return .init(jobID: job, manifestJSON: manifest, outputDirectory: self.root)
+            },
+            currentBookID: { [id] in id }, openBook: { [root] _ in root },
+            recordConversion: { _, _ in }, reportFailure: { [unowned self] _ in self.failures += 1 })
+
+        /// About 31 s of real constant-bitrate MP3.
+        static let audio = (0..<100).reduce(into: Data()) { data, _ in data.append(LegacyAudioImportFixture.audio) }
+
+        static func options(language: String? = nil) -> ConversionOptions {
+            var options = ConversionOptions()
+            options.ttsPreferences = TtsPreferences(
+                primary: .init(engine: "piper", modelID: "pt_BR-faber-medium", voice: nil),
+                secondary: nil, allowOnlineFallback: false)
+            options.language = language
+            return options
+        }
+
+        init(chapters: Int = 2, ready readyCount: Int = 1, recordsOptions: Bool = true) throws {
+            self.chapters = chapters
+            defaults = try XCTUnwrap(UserDefaults(suiteName: id))
+            root = FileManager.default.temporaryDirectory.appendingPathComponent(id)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            ready = (0..<readyCount).map { [root] in root.appendingPathComponent("ready\($0).mp3") }
+            for url in ready { try Self.audio.write(to: url) }
+            for index in 0..<chapters { try Self.audio.write(to: root.appendingPathComponent("made\(index).mp3")) }
+            var continuation: AsyncStream<Void>.Continuation!
+            gate = AsyncStream { continuation = $0 }
+            release = continuation
+            let text = (0..<10).map { "Sentence number \($0) stays here. " }.joined()
+            LocalFulltextCache.save(EbookFulltext(jobId: id, bookTitle: "Book", bookAuthor: nil,
+                chapters: (0..<chapters).map { NativeReaderTestHarness.chapter(text, index: $0 + 1) }), bookId: id)
+            player = AudioPlayer(resumeStore: ResumeStore(storage: UserDefaultsResumeStorage(defaults: defaults)),
+                                 location: ReaderLocation(defaults: defaults))
+            defaults.set(id, forKey: ReaderLocation.Key.readingBook)
+            defaults.set(0, forKey: ReaderLocation.Key.readerChapter)
+            if recordsOptions {
+                JobOptionsRecord.write(try JobOptionsRecord.effective(Self.options(), bookID: id), jobID: manualJob)
+            }
+            let progress = ready.enumerated().map { index, url in
+                JobSnapshot.Chapter(index: index, name: "Chapter \(index)", status: "completed",
+                    downloadUrl: url.path, chars: text.count, charsProcessed: text.count, progressRatio: 1,
+                    durationSeconds: nil, startedAt: nil, completedAt: nil)
+            }
+            player.play(snapshot: JobSnapshot(jobId: manualJob, state: "finished", bookTitle: "Book",
+                bookAuthor: nil, coverUrl: nil, coverMimeType: nil, engine: "piper",
+                voice: "pt_BR-faber-medium", language: nil, progressPercent: 100, chaptersTotal: readyCount,
+                chaptersCompleted: readyCount, chapterProgress: progress, outputs: nil, logUrl: nil,
+                error: nil, lastActivityAt: nil, chapterIndexBase: 0, sourceChaptersTotal: chapters),
+                restoreAutoplay: false)
+        }
+
+        func listen(ratio: Double = 0.6, language: String? = nil) {
+            var book = BookEntity(id: id, title: "Book", bookmark: Data([1]),
+                displayFilename: "book.epub", addedAt: Date())
+            book.lastJobId = manualJob
+            session.start(book: book, priority: 0, pageRatio: ratio,
+                catalog: (0..<chapters).map { (index: $0, title: "Chapter \($0)") },
+                conversionOptions: Self.options(language: language), presentsFullPlayer: false)
+        }
+
+        func wait(_ what: String, _ condition: () -> Bool) async throws {
+            let deadline = Date().addingTimeInterval(20)
+            while !condition() {
+                if Date() > deadline { XCTFail("Timed out waiting for \(what)"); throw Failure() }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+
+        /// The job produces chapter `index`: one streamed chunk, then the finished file.
+        func produce(_ index: Int) async throws {
+            let deliver = try XCTUnwrap(chunk)
+            let data = Self.audio
+            let accepted = await Task.detached { deliver(index, 0, data) }.value
+            XCTAssertTrue(accepted)
+            try XCTUnwrap(completed)(.init(jobId: try XCTUnwrap(job), bookTitle: "Book", bookAuthor: "Author",
+                chapterIndex: index, chaptersTotal: chapters, chaptersCompleted: 1,
+                chapterTitle: "Chapter \(index)", filename: "made\(index).mp3",
+                audioPath: root.appendingPathComponent("made\(index).mp3"), textChars: 330))
+        }
+
+        func finish() { release.finish() }
+
+        var readyFilesAreUntouched: Bool { ready.allSatisfy { (try? Data(contentsOf: $0)) == Self.audio } }
+
+        func close() {
+            release.finish()
+            session.cancel()
+            player.stop()
+            try? FileManager.default.removeItem(
+                at: RustConversionOutputStore.defaultRoot.appendingPathComponent(manualJob))
+            defaults.removePersistentDomain(forName: id)
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    func testOnlyTheFollowingChapterIsSynthesizedAndPlaybackReachesItWithoutSkipping() async throws {
+        let f = try Fixture(); defer { f.close() }
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 1, "The ready chapter must not be synthesized again")
+        try await f.wait("the ready audio at the chosen place") {
+            f.player.services.queue.player?.currentItem != nil && !f.player.isSeeking
+                && abs(f.player.positionSeconds - 19) < 4
+        }
+        XCTAssertEqual(f.player.currentChapterIndex, 0)
+        XCTAssertNotEqual(f.player.snapshot?.jobId, f.manualJob)
+
+        try await f.produce(1)
+        XCTAssertEqual(f.player.currentChapterIndex, 0, "The ready chapter plays to its end")
+        XCTAssertTrue(f.player.finishCurrentSegment())
+        XCTAssertEqual(f.player.currentChapterIndex, 1)
+
+        f.finish()
+        try await f.wait("the final files") { f.player.snapshot?.state == "finished" }
+        XCTAssertEqual(f.player.snapshot?.playableChapters.map(\.index), [0, 1])
+        XCTAssertEqual(f.player.snapshot?.playableChapters.first?.downloadUrl, f.ready[0].path)
+        XCTAssertEqual(f.player.currentChapterIndex, 1, "The handoff keeps the chapter being heard")
+        f.session.cancel()
+        f.player.stop()
+        XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
+    func testEveryReadyChapterInARowIsReused() async throws {
+        let f = try Fixture(chapters: 3, ready: 2); defer { f.close() }
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 2)
+        try await f.wait("both ready chapters") { f.player.services.segments.files.count == 2 }
+        XCTAssertTrue(f.player.finishCurrentSegment())
+        XCTAssertEqual(f.player.currentChapterIndex, 1)
+    }
+
+    func testReadyChapterKeepsPlayingAndStaysOnDiskWhenTheFollowingSynthesisFails() async throws {
+        let f = try Fixture(); defer { f.close() }
+        f.fails = true
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 1)
+        try await f.wait("the ready audio") { f.player.services.segments.files.count == 1 && !f.player.isSeeking }
+        f.finish()
+        try await f.wait("the failure") { f.failures == 1 }
+        XCTAssertNotNil(f.player.services.queue.player?.currentItem)
+        XCTAssertEqual(f.player.currentChapterIndex, 0)
+        XCTAssertTrue(f.readyFilesAreUntouched)
+    }
+
+    func testAnotherLanguageSynthesizesTheChapterAgain() async throws {
+        let f = try Fixture(); defer { f.close() }
+        f.listen(language: "en")
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 0)
+    }
+
+    func testAJobWithoutRecordedOptionsIsSynthesizedAgain() async throws {
+        let f = try Fixture(recordsOptions: false); defer { f.close() }
+        f.listen()
+        try await f.wait("the job") { f.start != nil }
+        XCTAssertEqual(f.start, 0)
+    }
+}
 #endif

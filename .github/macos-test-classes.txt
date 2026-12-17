@@ -125,4 +125,5 @@ PlaybackChapterExecutionTests
 ActiveVoiceLogTests
 PlaybackSeekExecutionTests
 ReaderGoToReadingTargetTests
+ReadyChapterListeningTests
 ReadyChapterSegmentPlaybackTests

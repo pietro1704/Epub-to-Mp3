@@ -320,4 +320,5 @@ WCAGContrastTests
 WidgetDataSyncTests
 WidgetSnapshotTests
 ReaderGoToReadingTargetTests
+ReadyChapterListeningTests
 ReadyChapterSegmentPlaybackTests
