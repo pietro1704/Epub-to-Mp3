@@ -301,17 +301,19 @@ test('every master validation run starts its follow-up workflows, which wait for
 // A fake service: each listing returns the next state; a dispatch is recorded.
 function codeqlService(...listings) {
   const dispatched = [];
+  const reruns = [];
   let clock = 0;
   const gh = args => {
     if (args[0] === 'workflow') { dispatched.push(args.join(' ')); return ''; }
+    if (args[0] === 'run') { reruns.push(args.join(' ')); return ''; }
     const runs = listings.length > 1 ? listings.shift() : listings[0];
     if (runs instanceof Error) throw runs;
     return JSON.stringify({ workflow_runs: runs });
   };
-  return { dispatched, options: { repo, sha, gh, now: () => clock, sleep: async ms => { clock += ms; } } };
+  return { dispatched, reruns, options: { repo, sha, gh, now: () => clock, sleep: async ms => { clock += ms; } } };
 }
-const codeqlRun = (id, status, conclusion = null, source = sha) =>
-  ({ id, status, conclusion, display_title: runTitle(source), head_branch: 'master' });
+const codeqlRun = (id, status, conclusion = null, source = sha, attempt = 1) =>
+  ({ id, status, conclusion, display_title: runTitle(source), head_branch: 'master', run_attempt: attempt });
 
 test('the validation starts CodeQL for its exact commit and waits for success', async () => {
   const other = codeqlRun(9, 'completed', 'success', 'b'.repeat(40));
@@ -340,4 +342,19 @@ test('a failed or missing CodeQL run fails the validation, after time for a retr
   assert.equal(await requireCodeql(retried.options), 10);
   await assert.rejects(requireCodeql(codeqlService([]).options), /did not finish in time/);
   await assert.rejects(requireCodeql({ ...codeqlService([]).options, sha: 'master' }), /Invalid source identity/);
+});
+
+// A download that breaks during the analysis (the NDK archive, 2026-12-17) failed the
+// whole validation, and the failed analysis stayed red on the code scanning page.
+test('a failed CodeQL run is rerun twice before it fails the validation', async () => {
+  const attempt = (number, status, conclusion = null) => codeqlRun(10, status, conclusion, sha, number);
+  const recovered = codeqlService([attempt(1, 'in_progress')], [attempt(1, 'completed', 'failure')],
+    [attempt(1, 'completed', 'failure')], [attempt(2, 'queued')], [attempt(2, 'completed', 'failure')],
+    [attempt(3, 'in_progress')], [attempt(3, 'completed', 'success')]);
+  assert.equal(await requireCodeql(recovered.options), 10);
+  assert.deepEqual(recovered.reruns, Array(2).fill(`run rerun 10 --failed --repo ${repo}`));
+  const broken = codeqlService([attempt(1, 'in_progress')], [attempt(1, 'completed', 'failure')], [attempt(2, 'in_progress')],
+    [attempt(2, 'completed', 'failure')], [attempt(3, 'in_progress')], [attempt(3, 'completed', 'failure')]);
+  await assert.rejects(requireCodeql(broken.options), /CodeQL run 10 ended as failure after 3 attempts/);
+  assert.equal(broken.reruns.length, 2);
 });
