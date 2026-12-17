@@ -240,7 +240,7 @@ final class PlaybackSeekExecution {
         guard player != nil else { return }
 
         actions.seeking(true)
-        performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, mayRetry: true)
+        performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: autoplay, repeats: 0)
     }
 
     /// Test seams: the result of the AVPlayer seek, whether the current item is ready and where it is.
@@ -248,9 +248,19 @@ final class PlaybackSeekExecution {
     var seekPerformer: ((TimeInterval, Bool, @escaping (Bool, Bool) -> Void) -> Void)?
     private var seekGeneration = 0
     var itemReadiness: (() -> Bool)?
+    /// Waits before the repeats that follow the immediate one: an item that has just started playing on a busy
+    /// device can report `finished` twice in a row and still play from its old time.
+    static let lateRepeatDelays: [TimeInterval] = [0.25, 0.5, 1]
+    /// Test seam: runs the work after the delay.
+    var afterDelay: (TimeInterval, @escaping @MainActor () -> Void) -> Void = { delay, work in
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            work()
+        }
+    }
     private func isItemReady() -> Bool { itemReadiness?() ?? (player?.currentItem?.status == .readyToPlay) }
 
-    private func performFullFileSeek(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, mayRetry: Bool) {
+    private func performFullFileSeek(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, repeats: Int) {
         guard let player else { return }
         let generation = seekGeneration
         let item = player.currentItem
@@ -264,10 +274,16 @@ final class PlaybackSeekExecution {
             }
             // AVPlayer can report `finished` while the item stays near its old time.
             let landed = finished && self.itemReached(target)
-            if !landed, mayRetry, self.isItemReady() {
-                // One repeat for the same request while the item is ready: "listen from this page" is not lost.
+            if !landed, repeats == 0, self.isItemReady() {
+                // One immediate repeat for the same request while the item is ready: "listen from this page" is not lost.
                 // shouldResume is the live intent (a pause during the jump clears it), not the original request.
-                self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: shouldResume, mayRetry: false)
+                self.performFullFileSeek(target: target, previousPosition: previousPosition, autoplay: shouldResume, repeats: 1)
+                return
+            }
+            // Finished again (or before the item was ready) without moving: try a few more times, further apart.
+            if !landed, finished, max(repeats, 1) <= Self.lateRepeatDelays.count {
+                self.repeatLater(target: target, previousPosition: previousPosition, autoplay: shouldResume,
+                                 repeats: max(repeats, 1))
                 return
             }
             self.actions.seeking(false)
@@ -288,6 +304,22 @@ final class PlaybackSeekExecution {
         }
         if let seekPerformer { seekPerformer(target, autoplay, completed) } else {
             pending.performSeek(to: target, player: player, autoplay: autoplay, completed: completed)
+        }
+    }
+
+    /// The seek stays pending during the wait, so a pause still clears its intent and a newer seek, a chapter
+    /// change or a stop (they all replace or clear `activeID`) drops the repeat.
+    private func repeatLater(target: TimeInterval, previousPosition: TimeInterval, autoplay: Bool, repeats: Int) {
+        let waitID = UUID()
+        pending.activeID = waitID
+        pending.autoplay = autoplay
+        afterDelay(Self.lateRepeatDelays[repeats - 1]) { [weak self] in
+            guard let self, self.pending.activeID == waitID else { return }
+            let shouldResume = self.pending.autoplay == true
+            self.pending.activeID = nil
+            self.pending.autoplay = nil
+            self.performFullFileSeek(target: target, previousPosition: previousPosition,
+                                     autoplay: shouldResume, repeats: repeats + 1)
         }
     }
 
