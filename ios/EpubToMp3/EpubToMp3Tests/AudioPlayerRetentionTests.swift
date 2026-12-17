@@ -132,7 +132,8 @@ final class AudioPlayerRetentionTests: XCTestCase {
             XCTAssertFalse(player.isPlaying)
             XCTAssertEqual(player.positionSeconds, 0)
             try await Task.sleep(nanoseconds: 500_000_000)
-            XCTAssertEqual(player.positionSeconds, 0)
+            // AVPlayer may render a moment before the pause lands (CI measured 1.6 ms); it must not keep playing.
+            XCTAssertEqual(player.positionSeconds, 0, accuracy: 0.05)
             let persisted = try LocalAudioArtifactFixture.artifact(root: artifactRoot, bookID: bookID, chapterIndex: 0)
             XCTAssertNotEqual(persisted?.playbackRetentionRequested, true)
             XCTAssertEqual(persisted?.retention, .temporary)
