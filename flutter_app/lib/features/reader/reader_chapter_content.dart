@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/app_settings.dart';
 import '../../models/ebook_fulltext.dart';
 import '../library/storage/local_fulltext_cache.dart';
@@ -184,6 +185,7 @@ class ReaderSpanChapterContent extends StatelessWidget {
     required this.activeId,
     required this.spanKeys,
     this.onJumpToSentence,
+    this.onPlayFromHere,
   });
 
   final List<SentenceSpan> spans;
@@ -194,6 +196,7 @@ class ReaderSpanChapterContent extends StatelessWidget {
   final String? activeId;
   final Map<String, GlobalKey> spanKeys;
   final ValueChanged<SentenceSpan>? onJumpToSentence;
+  final ValueChanged<int>? onPlayFromHere;
 
   /// Plain-text span fallback. Used when the chapter has no HTML
   /// body or when the user wants sync-highlight playback. Renders
@@ -222,16 +225,73 @@ class ReaderSpanChapterContent extends StatelessWidget {
                       ? Colors.yellow.withValues(alpha: 0.35)
                       : Colors.transparent,
                 ),
-                child: Text(
-                  s.text,
+                child: ReaderSentenceText(
+                  span: s,
                   style: bodyStyle,
                   textAlign: flutterTextAlign(settings.readerTextAlignment),
+                  onPlayFromHere: onPlayFromHere,
+                  onTap: () => onJumpToSentence?.call(s),
                 ),
               ),
             ),
           );
         }),
       ],
+    );
+  }
+}
+
+/// One sentence of the plain-text reader. With [onPlayFromHere] the sentence is
+/// selectable and its selection menu offers "Play from here" (the rich reader and
+/// the iPhone 16e do the same); the callback gets the UTF-16 chapter offset.
+class ReaderSentenceText extends StatelessWidget {
+  const ReaderSentenceText({
+    super.key,
+    required this.span,
+    required this.style,
+    required this.textAlign,
+    this.onPlayFromHere,
+    this.onTap,
+  });
+
+  final SentenceSpan span;
+  final TextStyle style;
+  final TextAlign textAlign;
+  final ValueChanged<int>? onPlayFromHere;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final play = onPlayFromHere;
+    if (play == null) {
+      return Text(span.text, style: style, textAlign: textAlign);
+    }
+    return SelectableText(
+      span.text,
+      style: style,
+      textAlign: textAlign,
+      onTap: onTap,
+      contextMenuBuilder: (context, editable) {
+        final selection = editable.textEditingValue.selection;
+        final items = [...editable.contextMenuButtonItems];
+        if (selection.isValid && !selection.isCollapsed) {
+          items.insert(
+            0,
+            ContextMenuButtonItem(
+              label: AppLocalizations.of(context)!.readerPlayFromHere,
+              onPressed: () {
+                final start = selection.start.clamp(0, span.text.length);
+                editable.hideToolbar();
+                play(span.startChar + start);
+              },
+            ),
+          );
+        }
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: editable.contextMenuAnchors,
+          buttonItems: items,
+        );
+      },
     );
   }
 }
