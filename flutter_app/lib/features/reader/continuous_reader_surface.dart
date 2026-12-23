@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'reader_scroll_planner.dart';
+import 'reader_swipe_detector.dart';
 
 /// Lets the owner move a [ContinuousReaderSurface] to a chapter position (opening a book at its
 /// saved place, a contents jump).
@@ -218,8 +219,7 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
 
   /// A sideways fling goes to the start of the next (left) or previous (right) chapter; only
   /// the scroll position changes.
-  void _swiped(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond;
+  void _swiped(Offset velocity) {
     if (velocity.dx.abs() < 700 ||
         velocity.dx.abs() < velocity.dy.abs() * 1.5) {
       return;
@@ -239,9 +239,9 @@ class _ContinuousReaderSurfaceState extends State<ContinuousReaderSurface> {
   Widget build(BuildContext context) {
     final window = _window;
     if (window == null) return const SizedBox.shrink();
-    return GestureDetector(
+    return ReaderSwipeDetector(
       behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: _swiped,
+      onSwipe: _swiped,
       child: NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: SingleChildScrollView(

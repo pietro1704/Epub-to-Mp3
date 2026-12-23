@@ -275,6 +275,10 @@ class _InstantReaderViewState extends ConsumerState<InstantReaderView> {
         fontFamily: settings.readerFontFamily.flutterFontFamily,
       ),
       fallback: perChapter,
+      onPlayFromHere: widget.onListenFrom == null
+          ? null
+          : (chapter, utf16) =>
+                _playFromHere(widget.fulltext.chapters[chapter], utf16),
       narrationChapter: _currentChapterIndex,
       narrationRange: settings.readerAudioTracking
           ? richHighlightRange(

@@ -96,6 +96,7 @@ void main() {
             home: Scaffold(
               body: ReaderSpanChapterContent(
                 spans: const [span],
+                source: span.text,
                 settings: settings,
                 fg: Colors.black,
                 bodyStyle: const TextStyle(fontSize: 18),

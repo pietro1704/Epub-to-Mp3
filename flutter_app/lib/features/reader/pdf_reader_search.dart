@@ -72,6 +72,7 @@ extension _PdfReaderSearch on _PdfReaderScreenState {
             child: TextField(
               key: const ValueKey('pdf-search-field'),
               controller: _searchField,
+              focusNode: _searchFocus,
               autofocus: true,
               textInputAction: TextInputAction.search,
               onSubmitted: _runSearch,
@@ -110,6 +111,10 @@ extension _PdfReaderSearch on _PdfReaderScreenState {
   }
 
   Future<void> _showContents() async {
+    // A closing sheet gives focus back to its opener's field, keyboard included.
+    _searchFocus.unfocus(
+      disposition: UnfocusDisposition.previouslyFocusedChild,
+    );
     if (_contents.isEmpty && widget.parseContents != null) {
       try {
         final rows = await widget.parseContents!();

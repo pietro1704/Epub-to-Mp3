@@ -75,6 +75,7 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
           try {
             final pages = ViewportPaginator.paginate(
               spans: widget.spans,
+              source: widget.chapter.text,
               width: width,
               height: height,
               style: bodyStyle,
@@ -153,13 +154,12 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
         focusNode: _focusNode,
         autofocus: true,
         onKeyEvent: _handleKey,
-        child: GestureDetector(
+        child: ReaderSwipeDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragEnd: (details) {
-            final v = details.primaryVelocity ?? 0;
-            if (v < -200) {
+          onSwipe: (velocity) {
+            if (velocity.dx < -200) {
               advancePage();
-            } else if (v > 200) {
+            } else if (velocity.dx > 200) {
               retreatPage();
             }
           },
@@ -206,6 +206,7 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
                                     () => GlobalKey(),
                                   ),
                                   span: s,
+                                  source: widget.chapter.text,
                                   style: bodyStyle,
                                   textAlign: flutterTextAlign(
                                     settings.readerTextAlignment,
@@ -224,15 +225,16 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
                 ),
               ),
               // Left page-turn zone — 22% of width, transparent
-              // overlay. `behavior: opaque` so the tap doesn't bubble
-              // through to the underlying text/centre-tap detector.
+              // overlay. `translucent`: it is hit first, so its tap still
+              // beats the text and centre-tap detectors, while a long press
+              // reaches the text below to select it.
               Positioned(
                 left: 0,
                 top: 0,
                 bottom: 0,
                 width: _tapZoneWidth(context),
                 child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                  behavior: HitTestBehavior.translucent,
                   onTap: retreatPage,
                 ),
               ),
@@ -243,7 +245,7 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
                 bottom: 0,
                 width: _tapZoneWidth(context),
                 child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                  behavior: HitTestBehavior.translucent,
                   onTap: advancePage,
                 ),
               ),
