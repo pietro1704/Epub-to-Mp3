@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.39.0] — 2026-12-23
+
+### CI
+
+- Bump jdx/mise-action from 5.6.1 to 5.6.2 in the actions group (#2779) ([60f821e](https://github.com/pietro1704/Epub-to-Mp3/commit/60f821ee6693a8b70833643e6341802a0e2f7a90))
+- Bump the actions group with 2 updates (#2778) ([6e6d06f](https://github.com/pietro1704/Epub-to-Mp3/commit/6e6d06f4e250e6d9cf4fc0eb35325c849ae53551))
+- Rerun a failed CodeQL run before failing the master validation (#2777) ([fd23e8a](https://github.com/pietro1704/Epub-to-Mp3/commit/fd23e8a67abec376ae774380fc5a9c2ba82ebb20))
+
+### Chores
+
+- Bump version to 0.39.0 ([f49e944](https://github.com/pietro1704/Epub-to-Mp3/commit/f49e944f41add98f80823ebcbf9a35dfbdccef8b))
+
+### Features
+
+- Play from here on a selection in the plain-text sentence reader (G3) (#2780) ([cc94f03](https://github.com/pietro1704/Epub-to-Mp3/commit/cc94f0315d2a6a5a7587f4b66bc979178e2530d6))
+
 ## [0.38.2] — 2026-12-17
 
 ### Bug Fixes
@@ -14,7 +30,7 @@
 
 ### Chores
 
-- Bump version to 0.38.2 ([6262b2e](https://github.com/pietro1704/Epub-to-Mp3/commit/6262b2e72b86d8bda476996b34f2c1c99ad24bf5))
+- V0.38.2 (#2776) ([8850112](https://github.com/pietro1704/Epub-to-Mp3/commit/88501128b468e24c6daf59c4e0371940e73c4fef))
 
 ### Tests
 
