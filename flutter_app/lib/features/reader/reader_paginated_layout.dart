@@ -200,16 +200,19 @@ extension _ReaderPaginatedLayout on _ReaderViewState {
                               padding: const EdgeInsets.symmetric(vertical: 2),
                               child: GestureDetector(
                                 onTap: () => widget.onJumpToSentence?.call(s),
-                                child: Text(
-                                  s.text,
+                                child: ReaderSentenceText(
                                   key: _spanKeys.putIfAbsent(
                                     s.id,
                                     () => GlobalKey(),
                                   ),
+                                  span: s,
                                   style: bodyStyle,
                                   textAlign: flutterTextAlign(
                                     settings.readerTextAlignment,
                                   ),
+                                  onPlayFromHere: widget.onPlayFromHere,
+                                  onTap: () =>
+                                      widget.onJumpToSentence?.call(s),
                                 ),
                               ),
                             ),

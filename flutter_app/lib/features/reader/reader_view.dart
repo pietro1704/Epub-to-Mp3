@@ -431,6 +431,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
                     activeId: settings.readerAudioTracking ? activeId : null,
                     spanKeys: _spanKeys,
                     onJumpToSentence: widget.onJumpToSentence,
+                    onPlayFromHere: widget.onPlayFromHere,
                   ),
           ),
         ),
