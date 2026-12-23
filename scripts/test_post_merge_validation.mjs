@@ -174,7 +174,7 @@ test('postmerge graph contains every runtime and aggregates all called workflows
   assert.equal(events.push, undefined, 'validation is batched by post-merge-batch.yml, not started per push');
   assert.ok(events.workflow_dispatch);
   assert.equal(events.pull_request, undefined);
-  const required = Object.keys(post.jobs).filter(name => !['validated', 'publication', ...Object.keys(FOLLOW_UPS)].includes(name)).sort();
+  const required = Object.keys(post.jobs).filter(name => !['validated', 'publication', 'runner-retry', ...Object.keys(FOLLOW_UPS)].includes(name)).sort();
   assert.deepEqual(required, [...REQUIRED_VALIDATIONS].sort());
   assert.deepEqual([...post.jobs.validated.needs].sort(), required);
   assert.equal(post.jobs.validated.if, 'always()');

@@ -6,24 +6,38 @@ name: Retry unacquired hosted runners
 # cannot acquire a runner. CodeQL on master is retried even after master moved
 # on: its concurrency never cancels a run for a newer head. The fallback has its own result and leaves the
 # original post-merge run's conclusion intact.
+#
+# Post-merge validation is dispatched with GITHUB_TOKEN, and GitHub creates no
+# workflow_run event when such a run completes: a failed validation dispatches this
+# workflow itself (its runner-retry job), for hand-started runs too.
 on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Post-merge validation run that asked for the retry
+        type: string
+        required: true
+      run_attempt:
+        description: Attempt of that run
+        type: string
+        required: true
   workflow_run:
-    workflows: ["CI", "Post-merge validation", "CodeQL", "CodeQL Swift", "Publish prebuilt converter FFI"]
+    workflows: ["CI", "CodeQL", "CodeQL Swift", "Publish prebuilt converter FFI"]
     types: [completed]
 
 permissions: {}
 
 concurrency:
-  group: runner-acquisition-retry-${{ github.event.workflow_run.id }}
+  group: runner-acquisition-retry-${{ github.event.workflow_run.id || inputs.run_id }}
   cancel-in-progress: false
 
 jobs:
   retry:
     name: Re-run jobs that never acquired a hosted runner
     if: >-
-      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
-      (github.event.workflow_run.run_attempt < 3 ||
-       (github.event.workflow_run.run_attempt == 3 && github.event.workflow_run.name == 'Post-merge validation'))
+      github.event_name == 'workflow_dispatch' ||
+      (contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
+       github.event.workflow_run.run_attempt < 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -36,8 +50,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DISPATCHED: ${{ github.event_name == 'workflow_dispatch' }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.run_attempt }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
@@ -48,8 +63,28 @@ jobs:
           # Post-merge calls CI, which reports its gate as "ci / PR gate".
           aggregators='["PR gate", "ci / PR gate", "Validated merged source", "Publication surfaces validated"]'
 
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Invalid run id' >&2; exit 1; }
           run="$(gh api "repos/$REPO/actions/runs/$RUN_ID")"
           attempt="$(jq -er '.run_attempt' <<< "$run")"
+          if [[ "$DISPATCHED" == true ]]; then
+            if ! jq -e '.path == ".github/workflows/post-merge-validation.yml" and .head_branch == "master"' <<< "$run" > /dev/null; then
+              echo 'Only a master post-merge validation asks for a retry; leaving the run unchanged.'
+              exit 0
+            fi
+            # The asking job belongs to that run, so the run is still finishing.
+            for _ in {1..24}; do
+              [[ "$attempt" == "$RUN_ATTEMPT" && "$(jq -r '.status' <<< "$run")" != completed ]] || break
+              sleep 10
+              run="$(gh api "repos/$REPO/actions/runs/$RUN_ID")"
+              attempt="$(jq -er '.run_attempt' <<< "$run")"
+            done
+            if [[ "$attempt" == "$RUN_ATTEMPT" && "$(jq -r '.status' <<< "$run")" != completed ]]; then
+              echo "::error::Run $RUN_ID did not complete in time" >&2
+              exit 1
+            fi
+            HEAD_SHA="$(jq -er '.head_sha' <<< "$run")"
+            RUN_EVENT="$(jq -er '.event' <<< "$run")"
+          fi
           if [[ "$attempt" != "$RUN_ATTEMPT" || "$(jq -r '.status' <<< "$run")" != completed ]]; then
             echo 'A newer attempt has already started.'
             exit 0

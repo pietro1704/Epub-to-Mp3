@@ -217,6 +217,27 @@ jobs:
           fi
           gh workflow run release-pr.yml --repo "$GITHUB_REPOSITORY" --ref master -f validation_run="$VALIDATION_RUN"
 
+  # GitHub creates no workflow_run event for a run dispatched with GITHUB_TOKEN, so a failed
+  # validation starts the hosted runner retry itself. Re-running the failed jobs runs this
+  # job again; the retry workflow bounds the attempts.
+  runner-retry:
+    name: Start the hosted runner retry
+    needs: [publication, validated]
+    if: "!cancelled() && needs.validated.result != 'success' && github.ref == 'refs/heads/master'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the runner retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_RUN: ${{ github.run_id }}
+          VALIDATION_ATTEMPT: ${{ github.run_attempt }}
+        run: >-
+          gh workflow run runner-acquisition-retry.yml --repo "$GITHUB_REPOSITORY" --ref master
+          -f run_id="$VALIDATION_RUN" -f run_attempt="$VALIDATION_ATTEMPT"
+
   publication-followup:
     name: Start the Hugging Face sync
     # After validated too (any result), so every job has finished and the run completes now.

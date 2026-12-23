@@ -45,13 +45,14 @@ concurrency:
 jobs:
   ios-simulator:
     name: iOS Simulator UIKit tests
-    runs-on: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'macos-15-intel' || 'macos-15' }}
+    # Post-merge falls back to Intel on its third attempt, after two arm64 runs got no runner.
+    runs-on: ${{ (github.event_name == 'pull_request' || inputs.intel == true || github.run_attempt >= 3 && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')) && 'macos-15-intel' || 'macos-15' }}
     # PR runs use the slower Intel runners: a full unit run plus build passes 45 minutes there.
-    timeout-minutes: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 75 || 45 }}
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || inputs.intel == true || github.run_attempt >= 3 && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')) && 75 || 45 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      MISE_ENABLE_TOOLS: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'rust' || 'rust,ruby' }}
-      SIMULATOR_ARCH: ${{ (github.event_name == 'pull_request' || inputs.intel == true) && 'x86_64' || 'arm64' }}
+      MISE_ENABLE_TOOLS: ${{ (github.event_name == 'pull_request' || inputs.intel == true || github.run_attempt >= 3 && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')) && 'rust' || 'rust,ruby' }}
+      SIMULATOR_ARCH: ${{ (github.event_name == 'pull_request' || inputs.intel == true || github.run_attempt >= 3 && contains(github.workflow_ref, '/.github/workflows/post-merge-validation.yml@')) && 'x86_64' || 'arm64' }}
       # Only the `mise install` step installs. Inside `mise run`, a nested `mise exec` sees the
       # exported CARGO_HOME/RUSTUP_HOME, misreads Rust as missing and would redownload it.
       MISE_EXEC_AUTO_INSTALL: 'false'

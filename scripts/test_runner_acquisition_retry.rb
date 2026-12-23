@@ -31,9 +31,16 @@ class RunnerAcquisitionRetryTest < Minitest::Test
       end
       exit 0 if ARGV.first(2) == %w[workflow run]
       endpoint = ARGV.find { |argument| argument.start_with?('repos/') }.sub(/\\?.*/, '')
-      print JSON.parse(File.read(ENV.fetch('GH_FIXTURE'))).fetch(endpoint)
+      fixture = JSON.parse(File.read(ENV.fetch('GH_FIXTURE')))
+      value = fixture.fetch(endpoint)
+      if value.is_a?(Array)
+        value = value.size > 1 ? value.shift : value.first
+        File.write(ENV.fetch('GH_FIXTURE'), JSON.generate(fixture))
+      end
+      print value
     RUBY
-    File.chmod(0o700, File.join(@root, 'gh'))
+    File.write(File.join(@root, 'sleep'), "#!/bin/sh\nexit 0\n")
+    File.chmod(0o700, File.join(@root, 'gh'), File.join(@root, 'sleep'))
   end
 
   def teardown
@@ -45,9 +52,14 @@ class RunnerAcquisitionRetryTest < Minitest::Test
   end
 
   def execute(jobs:, annotations: {}, attempt: 1, event: 'pull_request', current: HEAD, pr: '7', rerun_error: nil,
-              path: '.github/workflows/ci.yml', branch: 'master', event_attempt: attempt)
+              path: '.github/workflows/ci.yml', branch: 'master', event_attempt: attempt, dispatched: false,
+              statuses: ['completed'], run_id: '9')
+    runs = statuses.map do |status|
+      JSON.generate('run_attempt' => attempt, 'status' => status, 'path' => path, 'head_branch' => branch,
+                    'head_sha' => HEAD, 'event' => event)
+    end
     fixture = {
-      'repos/o/r/actions/runs/9' => JSON.generate('run_attempt' => attempt, 'status' => 'completed', 'path' => path, 'head_branch' => branch),
+      'repos/o/r/actions/runs/9' => runs,
       'repos/o/r/pulls/7' => current,
       'repos/o/r/commits/master' => current,
       "repos/o/r/actions/runs/9/attempts/#{attempt}/jobs" => jobs.map { |id, name| "#{id}\t#{name}\n" }.join
@@ -56,8 +68,9 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     File.write(File.join(@root, 'fixture.json'), JSON.generate(fixture))
     File.write(@log, '')
     environment = { 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'GH_LOG' => @log,
-      'GH_FIXTURE' => File.join(@root, 'fixture.json'), 'REPO' => 'o/r', 'RUN_ID' => '9',
-      'HEAD_SHA' => HEAD, 'RUN_EVENT' => event, 'PR_NUMBER' => pr, 'RUN_ATTEMPT' => event_attempt.to_s }
+      'GH_FIXTURE' => File.join(@root, 'fixture.json'), 'REPO' => 'o/r', 'RUN_ID' => run_id,
+      'DISPATCHED' => dispatched.to_s, 'HEAD_SHA' => dispatched ? '' : HEAD,
+      'RUN_EVENT' => dispatched ? '' : event, 'PR_NUMBER' => dispatched ? '' : pr, 'RUN_ATTEMPT' => event_attempt.to_s }
     environment['RERUN_ERROR'] = rerun_error if rerun_error
     @out, @err, @status = Open3.capture3(environment, 'bash', '-c', job.fetch('steps').first.fetch('run'))
     assert @status.success?, @err unless rerun_error
@@ -74,7 +87,7 @@ class RunnerAcquisitionRetryTest < Minitest::Test
 
   def test_exhausted_faber_arm_runner_dispatches_intel_for_the_same_master_head
     options = { jobs: { 1 => FABER_ARM, 2 => 'Validated merged source' }, annotations: { 1 => [MARKER] },
-      path: '.github/workflows/post-merge-validation.yml', event: 'workflow_dispatch' }
+      path: '.github/workflows/post-merge-validation.yml', event: 'workflow_dispatch', dispatched: true }
     calls = execute(**options, attempt: 2)
     assert rerun?(calls)
     refute fallback?(calls)
@@ -103,12 +116,83 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     assert_includes out, "::error::Intel fallback must validate post-merge master at #{HEAD}"
   end
 
+  # GitHub creates no workflow_run event when a run dispatched with GITHUB_TOKEN completes, so
+  # post-merge validation (run 51427393840) was never retried until it asked for it itself.
+  def test_failed_post_merge_validation_starts_its_own_retry
+    post = YAML.load_file(File.join(ROOT, '.github/workflows/post-merge-validation.yml'))
+    starter = post.fetch('jobs').fetch('runner-retry')
+    assert_equal %w[publication validated], starter.fetch('needs'), 'every other job has ended'
+    assert_equal "!cancelled() && needs.validated.result != 'success' && github.ref == 'refs/heads/master'", starter.fetch('if')
+    assert_equal({ 'actions' => 'write' }, starter.fetch('permissions'))
+    step = starter.fetch('steps').fetch(0)
+    File.write(@log, '')
+    environment = { 'PATH' => "#{@root}:#{ENV.fetch('PATH')}", 'GH_LOG' => @log, 'GITHUB_REPOSITORY' => 'o/r',
+      'VALIDATION_RUN' => '9', 'VALIDATION_ATTEMPT' => '2' }
+    _, err, status = Open3.capture3(environment, 'bash', '-e', '-c', step.fetch('run'))
+    assert status.success?, err
+    assert_equal ['workflow run runner-acquisition-retry.yml --repo o/r --ref master -f run_id=9 -f run_attempt=2'],
+                 File.readlines(@log, chomp: true)
+    assert_equal ['${{ github.run_id }}', '${{ github.run_attempt }}'],
+                 step.fetch('env').values_at('VALIDATION_RUN', 'VALIDATION_ATTEMPT')
+    inputs = @workflow.fetch('on', @workflow[true]).fetch('workflow_dispatch').fetch('inputs')
+    assert_equal %w[run_attempt run_id], inputs.keys.sort
+    assert(inputs.values.all? { |input| input.fetch('required') })
+    assert_equal 'runner-acquisition-retry-${{ github.event.workflow_run.id || inputs.run_id }}',
+                 @workflow.fetch('concurrency').fetch('group')
+  end
+
+  def test_dispatched_retry_waits_for_the_validation_that_asked_for_it
+    options = { jobs: { 1 => 'ci / Rust' }, annotations: { 1 => [MARKER] }, dispatched: true, event: 'workflow_dispatch',
+      path: '.github/workflows/post-merge-validation.yml' }
+    assert rerun?(execute(**options, statuses: %w[in_progress in_progress completed]))
+    refute rerun?(execute(**options, current: 'b' * 40)), 'a superseded head is left alone'
+    refute rerun?(execute(**options, attempt: 2, event_attempt: 1)), 'a newer attempt already started'
+    assert_raises(Minitest::Assertion, 'a run that never completes fails the retry') do
+      execute(**options, statuses: ['in_progress'])
+    end
+  end
+
+  def test_dispatch_inputs_only_reach_master_post_merge_validation
+    options = { jobs: { 1 => 'ci / Rust' }, annotations: { 1 => [MARKER] }, dispatched: true, event: 'workflow_dispatch',
+      path: '.github/workflows/post-merge-validation.yml' }
+    [{ path: '.github/workflows/ci.yml' }, { branch: 'feature' }].each do |patch|
+      refute rerun?(execute(**options, **patch))
+    end
+    assert_raises(Minitest::Assertion) { execute(**options, run_id: '9/../../pulls/7') }
+  end
+
+  # Runs 51427393840 (macos-15) and 51436242934 (macos-15-intel): the Simulator job alone got no
+  # runner. The last automatic re-run of post-merge validation moves it to the other pool.
+  def test_ios_simulator_falls_back_to_intel_on_the_third_post_merge_attempt
+    job = YAML.load_file(File.join(ROOT, '.github/workflows/ios-simulator-tests.yml')).fetch('jobs').fetch('ios-simulator')
+    post = 'o/r/.github/workflows/post-merge-validation.yml@refs/heads/master'
+    seed = 'o/r/.github/workflows/ios-rust-cache-seed.yml@refs/heads/master'
+    expressions = [job.fetch('runs-on'), job.fetch('timeout-minutes'),
+                   *job.fetch('env').values_at('MISE_ENABLE_TOOLS', 'SIMULATOR_ARCH')]
+    arm64 = ['macos-15', 45, 'rust,ruby', 'arm64']
+    intel = ['macos-15-intel', 75, 'rust', 'x86_64']
+    [[arm64, { attempt: '1', ref: post }], [arm64, { attempt: '2', ref: post }], [intel, { attempt: '3', ref: post }],
+     [arm64, { attempt: '3', ref: seed }], [intel, { event: 'pull_request' }], [intel, { input: true }]].each do |expected, context|
+      assert_equal expected, expressions.map { |expression| evaluate(expression, **context) }, context.to_s
+    end
+  end
+
+  # GitHub's && and || return operands as Ruby's do for the non-empty strings used here.
+  def evaluate(expression, attempt: '1', ref: 'o/r/.github/workflows/ci.yml@refs/heads/x', event: 'workflow_dispatch', input: false)
+    source = expression[/\A\$\{\{(.*)\}\}\z/m, 1]
+      .gsub(/contains\(github\.workflow_ref, ('[^']*')\)/) { ref.include?(Regexp.last_match(1)[1..-2]).to_s }
+      .gsub('github.event_name', event.inspect).gsub('github.run_attempt >= 3', (attempt.to_i >= 3).to_s)
+      .gsub('inputs.intel', input.to_s)
+    eval(source) # rubocop:disable Security/Eval -- repository-owned expression
+  end
+
   def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
-    assert_equal({ 'workflows' => ['CI', 'Post-merge validation', 'CodeQL', 'CodeQL Swift', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
+    assert_equal({ 'workflows' => ['CI', 'CodeQL', 'CodeQL Swift', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
     assert_equal({}, @workflow.fetch('permissions'))
     assert_equal({ 'actions' => 'write', 'checks' => 'read', 'contents' => 'read', 'pull-requests' => 'read' }, job.fetch('permissions'))
-    assert_includes job.fetch('if'), "github.event.workflow_run.run_attempt == 3 && github.event.workflow_run.name == 'Post-merge validation'"
+    assert_includes job.fetch('if'), "github.event_name == 'workflow_dispatch' ||"
+    assert_includes job.fetch('if'), 'github.event.workflow_run.run_attempt < 3'
     # Observed on PR #1188: an unacquired macOS job ends as cancelled, not failed.
     assert_includes job.fetch('steps').first.fetch('run'), 'select(.conclusion == "failure" or .conclusion == "cancelled")'
     assert_equal 5, job.fetch('timeout-minutes')
