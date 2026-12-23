@@ -243,6 +243,7 @@ ReaderNoteSheetSizingTests
 ReaderOpenJourneyTests
 ReaderOpeningImagePageTests
 ReaderFirstDisplayImageFitTests
+PDFSearchThenContentsKeyboardTests
 ReaderPageBottomLineTests
 ReaderPageIndicatorStyleTests
 ReaderPageListeningIntentTests
