@@ -161,6 +161,31 @@ class RunnerAcquisitionRetryTest < Minitest::Test
     assert_raises(Minitest::Assertion) { execute(**options, run_id: '9/../../pulls/7') }
   end
 
+  # Runs 51427393840 (macos-15) and 51436242934 (macos-15-intel): the Simulator job alone got no
+  # runner. The last automatic re-run of post-merge validation moves it to the other pool.
+  def test_ios_simulator_falls_back_to_intel_on_the_third_post_merge_attempt
+    job = YAML.load_file(File.join(ROOT, '.github/workflows/ios-simulator-tests.yml')).fetch('jobs').fetch('ios-simulator')
+    post = 'o/r/.github/workflows/post-merge-validation.yml@refs/heads/master'
+    seed = 'o/r/.github/workflows/ios-rust-cache-seed.yml@refs/heads/master'
+    expressions = [job.fetch('runs-on'), job.fetch('timeout-minutes'),
+                   *job.fetch('env').values_at('MISE_ENABLE_TOOLS', 'SIMULATOR_ARCH')]
+    arm64 = ['macos-15', 45, 'rust,ruby', 'arm64']
+    intel = ['macos-15-intel', 75, 'rust', 'x86_64']
+    [[arm64, { attempt: '1', ref: post }], [arm64, { attempt: '2', ref: post }], [intel, { attempt: '3', ref: post }],
+     [arm64, { attempt: '3', ref: seed }], [intel, { event: 'pull_request' }], [intel, { input: true }]].each do |expected, context|
+      assert_equal expected, expressions.map { |expression| evaluate(expression, **context) }, context.to_s
+    end
+  end
+
+  # GitHub's && and || return operands as Ruby's do for the non-empty strings used here.
+  def evaluate(expression, attempt: '1', ref: 'o/r/.github/workflows/ci.yml@refs/heads/x', event: 'workflow_dispatch', input: false)
+    source = expression[/\A\$\{\{(.*)\}\}\z/m, 1]
+      .gsub(/contains\(github\.workflow_ref, ('[^']*')\)/) { ref.include?(Regexp.last_match(1)[1..-2]).to_s }
+      .gsub('github.event_name', event.inspect).gsub('github.run_attempt >= 3', (attempt.to_i >= 3).to_s)
+      .gsub('inputs.intel', input.to_s)
+    eval(source) # rubocop:disable Security/Eval -- repository-owned expression
+  end
+
   def test_trigger_is_bounded_to_two_attempts_of_failed_gate_runs_with_minimal_permissions
     events = @workflow.fetch('on', @workflow[true])
     assert_equal({ 'workflows' => ['CI', 'CodeQL', 'CodeQL Swift', 'Publish prebuilt converter FFI'], 'types' => ['completed'] }, events.fetch('workflow_run'))
