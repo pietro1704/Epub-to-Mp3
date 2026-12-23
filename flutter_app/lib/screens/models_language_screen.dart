@@ -207,6 +207,78 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
     }
   }
 
+  /// Sample plus, for an installed Piper voice, the row menu the iPhone offers: use
+  /// Automatic (when this voice is the chosen one) and Remove.
+  Widget _installedActions(
+    Map<String, dynamic> model,
+    AppLocalizations t, {
+    required bool chosen,
+  }) {
+    final id = model['id'] as String;
+    if (model['engine'] != 'piper') return _sampleButton(model, t);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _sampleButton(model, t),
+        PopupMenuButton<String>(
+          key: ValueKey('voice-actions-$id'),
+          tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+          onSelected: (action) {
+            if (action == 'automatic') {
+              ref.read(languageModelChoicesProvider.notifier).clear(_base);
+            } else {
+              _confirmRemove(model);
+            }
+          },
+          itemBuilder: (_) => [
+            if (chosen)
+              PopupMenuItem(value: 'automatic', child: Text(t.modelsAutomatic)),
+            PopupMenuItem(value: 'remove', child: Text(t.remove)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmRemove(Map<String, dynamic> model) async {
+    final id = model['id'] as String;
+    final t = AppLocalizations.of(context)!;
+    final name = (model['model_name'] as String?) ?? id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(t.modelRemoveConfirmTitle(name)),
+        content: Text(t.modelRemoveConfirmMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(t.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final root = await ref.read(ttsModelRootProvider.future);
+      await ref
+          .read(embeddedConverterProvider)
+          .removeTtsModel(modelId: id, root: root);
+      // A removed voice cannot stay the chosen one: back to Automatic.
+      if (_chosen(ref.read(languageModelChoicesProvider), model)) {
+        ref.read(languageModelChoicesProvider.notifier).clear(_base);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      ref.invalidate(installedNarrationModelIdsProvider);
+      if (mounted) _reload();
+    }
+  }
+
   void _choose(Map<String, dynamic> model) => ref
       .read(languageModelChoicesProvider.notifier)
       .choose(_base, _selectionFor(model));
@@ -306,7 +378,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
                 )
               : ((!installed || needsReinstall) && usable
                     ? const Icon(Icons.download_outlined)
-                    : _sampleButton(model, t)),
+                    : _installedActions(model, t, chosen: chosen)),
           onTap: !usable || installing
               ? null
               : (installed && !needsReinstall)
