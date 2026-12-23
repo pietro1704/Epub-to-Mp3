@@ -242,6 +242,7 @@ ReaderNavigationPresentationTests
 ReaderNoteSheetSizingTests
 ReaderOpenJourneyTests
 ReaderOpeningImagePageTests
+ReaderFirstDisplayImageFitTests
 ReaderPageBottomLineTests
 ReaderPageIndicatorStyleTests
 ReaderPageListeningIntentTests
