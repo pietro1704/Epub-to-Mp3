@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'continuous_reader_surface.dart';
 import 'scalar_utf16_index.dart';
 import 'embedded_reader_probe.dart';
+import 'reader_chapter_content.dart';
 import 'rich_reader_surface.dart';
 import '../../models/app_settings.dart';
 import '../../models/ebook_fulltext.dart';
@@ -28,6 +29,7 @@ class ContinuousBookBody extends StatefulWidget {
     this.maxColumnWidth,
     this.onPosition,
     this.onCenterTap,
+    this.onPlayFromHere,
     this.onAutoHideChrome,
     this.onLinkTap,
     this.narrationChapter,
@@ -52,6 +54,9 @@ class ContinuousBookBody extends StatefulWidget {
   final void Function(int chapter, int? scalar)? onPosition;
   final VoidCallback? onCenterTap, onAutoHideChrome;
   final ValueChanged<String?>? onLinkTap;
+
+  /// "Play from here" on selected text: the chapter and the UTF-16 offset in its text.
+  final void Function(int chapter, int utf16)? onPlayFromHere;
 
   /// The chapter being narrated and the spoken UTF-16 range in it; painted, and followed
   /// when [followNarration] is on.
@@ -136,10 +141,25 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
 
   Widget _chapter(BuildContext context, int index) {
     final chapter = widget.fulltext.chapters[index];
+    final play = widget.onPlayFromHere;
+    final onPlayFromHere = play == null
+        ? null
+        : (int utf16) => play(index, utf16);
     if (chapter.html?.trim().isNotEmpty != true) {
       return Padding(
         padding: EdgeInsets.all(widget.settings.readerMargin),
-        child: Text(chapter.text, style: widget.bodyStyle),
+        child: ReaderSentenceText(
+          span: SentenceSpan(
+            id: 'chapter',
+            text: chapter.text,
+            startChar: 0,
+            endChar: chapter.text.runes.length,
+          ),
+          source: chapter.text,
+          style: widget.bodyStyle,
+          textAlign: TextAlign.start,
+          onPlayFromHere: onPlayFromHere,
+        ),
       );
     }
     return RichReaderSurface(
@@ -155,6 +175,7 @@ class _ContinuousBookBodyState extends State<ContinuousBookBody> {
       onCenterTap: widget.onCenterTap,
       onAutoHideChrome: widget.onAutoHideChrome,
       onLinkTap: widget.onLinkTap,
+      onPlayFromHere: onPlayFromHere,
       highlight: index == widget.narrationChapter
           ? widget.narrationRange
           : null,

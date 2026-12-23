@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 
 import '../../models/ebook_fulltext.dart';
+import 'scalar_utf16_index.dart';
 
 class ReaderPage {
   final List<SentenceSpan> spans;
@@ -24,6 +25,8 @@ class ViewportPaginator {
     required TextScaler textScaler,
     required TextDirection direction,
     double firstPageHeaderHeight = 0,
+    // The chapter text the spans were cut from, to keep the offsets of split sentences exact.
+    String? source,
   }) {
     if (spans.isEmpty) return const [];
     if (width <= 0 || height <= 0) return const [];
@@ -94,7 +97,16 @@ class ViewportPaginator {
         final fragment = remaining.substring(0, end);
         final sourceEnd = offset + end == span.text.length
             ? span.endChar
-            : sourceOffset + fragment.runes.length;
+            : source == null
+            ? sourceOffset + fragment.runes.length
+            : ScalarUtf16Index.of(source).scalar(
+                sentenceSourceOffset(
+                  source,
+                  sourceOffset,
+                  fragment,
+                  fragment.length,
+                ),
+              );
         page.add(
           SentenceSpan(
             id: span.id,

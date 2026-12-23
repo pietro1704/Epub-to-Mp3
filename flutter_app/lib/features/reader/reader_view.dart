@@ -23,6 +23,7 @@ import '../../state/providers.dart';
 import 'reader_theme_colors.dart';
 import 'reader_typography.dart';
 import 'reader_chapter_content.dart';
+import 'reader_swipe_detector.dart';
 
 export 'reader_typography.dart';
 
@@ -424,6 +425,7 @@ class _ReaderViewState extends ConsumerState<ReaderView> {
                   )
                 : ReaderSpanChapterContent(
                     spans: widget.spans,
+                    source: widget.chapter.text,
                     settings: settings,
                     fg: fg,
                     bodyStyle: bodyStyle,
