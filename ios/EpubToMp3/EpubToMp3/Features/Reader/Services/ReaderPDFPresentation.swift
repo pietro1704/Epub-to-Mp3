@@ -429,7 +429,9 @@ final class ReaderPDFPresentation {
     func goToChapter(_ chapter: Int) {
         guard let map = audioMap, map.chapters.indices.contains(chapter),
               let index = map.chapters[chapter].startPage, let page = view.document?.page(at: index) else { return }
+        view.releaseFocus()
         view.go(to: page)
+        view.releaseFocus()
         publishPosition()
     }
 
