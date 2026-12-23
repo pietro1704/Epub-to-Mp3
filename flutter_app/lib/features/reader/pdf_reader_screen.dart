@@ -238,12 +238,14 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     unawaited(_touchSub?.cancel());
     _followSub?.cancel();
     _searchField.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   PdfHighlight? _shown;
   PdfHighlight? _found;
   bool _searching = false;
+  final FocusNode _searchFocus = FocusNode();
   List<PdfHighlight> _hits = const [];
   int _hitIndex = 0;
   final _searchField = TextEditingController();

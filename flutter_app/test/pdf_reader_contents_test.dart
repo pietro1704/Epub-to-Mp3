@@ -79,4 +79,23 @@ void main() {
     expect(parses, 1);
     expect(find.text('Parsed'), findsOneWidget);
   });
+
+  testWidgets('a contents entry never brings the keyboard back', (t) async {
+    await _pump(
+      t,
+      () async => const [PdfContentsRow(title: 'Two', level: 0, page: 14)],
+    );
+    await t.tap(find.byKey(const ValueKey('reader-tool-search')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('pdf-search-field')));
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.tap(find.byKey(const ValueKey('reader-tool-contents')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('pdf-contents-14')));
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isFalse);
+    // The search stays open for its next match.
+    expect(find.byKey(const ValueKey('pdf-search-field')), findsOneWidget);
+  });
 }
