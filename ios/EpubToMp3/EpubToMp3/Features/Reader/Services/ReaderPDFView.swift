@@ -58,6 +58,17 @@ final class ReaderPDFView: PDFView {
 
     func prepareForReaderInteraction() {
         disableNativeSelection(in: self)
+        releaseFocus()
+    }
+
+    /// PDFKit's inner document view is a text input; after a prompt closes UIKit can hand it focus, and a focused
+    /// text input brings the keyboard up over a reader that never edits text.
+    func releaseFocus() {
+        func release(_ view: UIView) {
+            if view.isFirstResponder { view.resignFirstResponder() }
+            view.subviews.forEach(release)
+        }
+        release(self)
     }
 
     private func disableNativeSelection(in view: UIView) {
