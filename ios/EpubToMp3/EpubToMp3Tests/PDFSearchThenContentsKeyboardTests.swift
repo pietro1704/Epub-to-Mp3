@@ -37,11 +37,15 @@ final class PDFSearchThenContentsKeyboardTests: XCTestCase {
         view.layoutIfNeeded()
 
         pdf.promptSearch()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         let alert = try XCTUnwrap(host.presentedViewController as? UIAlertController, "Search opens its prompt")
         let ok = try XCTUnwrap(alert.actions.first { $0.style == .default })
         alert.textFields?.first?.text = "Second"
-        host.dismiss(animated: false)
         _ = ok
+        let dismissed = expectation(description: "search prompt dismissed")
+        host.dismiss(animated: false) { dismissed.fulfill() }
+        wait(for: [dismissed], timeout: 5)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         pdf.goToChapter(1)
         view.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
