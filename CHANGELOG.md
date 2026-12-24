@@ -1,6 +1,29 @@
 # Changelog
 
+## [0.40.0] — 2026-12-24
+
+### Bug Fixes
+
+- A PDF contents jump leaves no text input focused (#2784) ([c0eba2e](https://github.com/pietro1704/Epub-to-Mp3/commit/c0eba2ed0cb7bc5aadf2b4e62c8af67f1af45513))
+
+### CI
+
+- Retry unacquired runners of a failed post-merge validation (#2786) ([2425568](https://github.com/pietro1704/Epub-to-Mp3/commit/24255686952e7fc008ffb7d72e1c4ce3e8ba7d83))
+
+### Chores
+
+- Bump version to 0.40.0 ([0b6d9f6](https://github.com/pietro1704/Epub-to-Mp3/commit/0b6d9f6d61f4e070d5e8c64b2b0abc8417323810))
+
+### Features
+
+- Remove an installed Piper voice from its language page, like the iPhone (#2785) ([0b7f284](https://github.com/pietro1704/Epub-to-Mp3/commit/0b7f284befa1685b1a9f6c9531351e6e0c8e98a6))
+
 ## [0.39.0] — 2026-12-23
+
+### Bug Fixes
+
+- Keep the keyboard closed after picking a PDF contents entry (#2783) ([0336aa7](https://github.com/pietro1704/Epub-to-Mp3/commit/0336aa7894a6cddef8430bd55e1c2f3aa7f30605))
+- Start at the selected word in the plain-text reader (G3) (#2781) ([04a9e39](https://github.com/pietro1704/Epub-to-Mp3/commit/04a9e3977661318436d2376dad72400daa75b566))
 
 ### CI
 
@@ -10,7 +33,7 @@
 
 ### Chores
 
-- Bump version to 0.39.0 ([f49e944](https://github.com/pietro1704/Epub-to-Mp3/commit/f49e944f41add98f80823ebcbf9a35dfbdccef8b))
+- V0.39.0 (#2782) ([406512c](https://github.com/pietro1704/Epub-to-Mp3/commit/406512ca959d0c00469ae02225e475180bff3fc3))
 
 ### Features
 
