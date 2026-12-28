@@ -148,7 +148,7 @@ jobs:
           fi
 
       - name: Set up native build tools
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         env:
           MISE_ENABLE_TOOLS: ruby,ninja,flutter,java,android-sdk,rust
         with:
@@ -271,7 +271,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Install mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.11.3
           cache: false
@@ -419,7 +419,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Setup desktop toolchains
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.11.3
           cache: false
@@ -531,7 +531,7 @@ jobs:
           VERSION_TAG: ${{ env.RELEASE_TAG }}
         run: node scripts/validated_merge.mjs --repo "$GITHUB_REPOSITORY" --ref "$SOURCE_REF" --tag "$VERSION_TAG"
       - name: Set up Android signature verification tools
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         env:
           MISE_ENABLE_TOOLS: ruby,java,android-sdk
         with:
