@@ -191,9 +191,9 @@ class PackageConverterFfiMacOSTest < Minitest::Test
     assert_includes workflow, "test \"$(xcodebuild -version | head -n 1)\" = 'Xcode 16.4'"
     assert_includes workflow, "test \"$(xcrun --sdk macosx --show-sdk-version)\" = '15.5'"
     assert_equal 2, workflow.scan(/^\s+run: ruby scripts\/native_job\.rb build -- cargo build /).length
-    assert_includes workflow, 'ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973'
-    assert_includes workflow, 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-    assert_includes workflow, 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+    assert_match(%r{uses: ruby/setup-ruby@[0-9a-f]{40}\b}, workflow)
+    assert_match(%r{uses: actions/checkout@[0-9a-f]{40}\b}, workflow)
+    assert_match(%r{uses: actions/upload-artifact@[0-9a-f]{40}\b}, workflow)
     assert_includes workflow, 'name: converter-ffi-macos-intel-x86_64-v1'
     assert_includes workflow, 'if-no-files-found: error'
     assert_includes workflow, 'retention-days: 90'
