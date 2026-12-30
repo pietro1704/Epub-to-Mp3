@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.40.1] — 2026-12-30
+
+### Bug Fixes
+
+- Fit a chapter's pictures on their first display (#2790) ([4c4e6e1](https://github.com/pietro1704/Epub-to-Mp3/commit/4c4e6e1b7e6c75e983c44a981beae9862d655304))
+- Popup menus finish opening within 100 ms (#2791) ([54de479](https://github.com/pietro1704/Epub-to-Mp3/commit/54de479a560f1aa86987c92121bf8fd492d36f2e))
+
+### CI
+
+- Bump ruby/setup-ruby from 1.349.0 to 1.351.0 in the actions group (#2789) ([16e88e7](https://github.com/pietro1704/Epub-to-Mp3/commit/16e88e7113fc7db7ff9a0313718c17c9344c0a59))
+- Bump jdx/mise-action from 5.6.2 to 5.7.0 in the actions group (#2788) ([3f39a0b](https://github.com/pietro1704/Epub-to-Mp3/commit/3f39a0bfe4547bc31dfb3094666467642b1f83b5))
+
+### Chores
+
+- Bump version to 0.40.1 ([aa93418](https://github.com/pietro1704/Epub-to-Mp3/commit/aa93418800c5a155080edafa42c8cde797dc52ad))
+
 ## [0.40.0] — 2026-12-24
 
 ### Bug Fixes
@@ -12,7 +28,7 @@
 
 ### Chores
 
-- Bump version to 0.40.0 ([0b6d9f6](https://github.com/pietro1704/Epub-to-Mp3/commit/0b6d9f6d61f4e070d5e8c64b2b0abc8417323810))
+- V0.40.0 (#2787) ([aafa385](https://github.com/pietro1704/Epub-to-Mp3/commit/aafa3852f6a0c7c6d0e6a0278082ee5ce8c3b590))
 
 ### Features
 
