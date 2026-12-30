@@ -56,12 +56,19 @@ class AudioPlayerService extends AudioPlayerInterface
   bool get isPlaying => phase == PlaybackPhase.playing;
   @override
   bool get isLoading =>
-      phase == PlaybackPhase.loading || phase == PlaybackPhase.buffering;
+      _preparingPlayback ||
+      phase == PlaybackPhase.loading ||
+      phase == PlaybackPhase.buffering;
 
   bool _preparingPlayback = false;
+  bool _preparationCancelled = false;
+
+  @override
+  bool get preparationCancelled => _preparationCancelled;
 
   @override
   void setPreparingPlayback(bool preparing) {
+    if (preparing) _preparationCancelled = false;
     if (_preparingPlayback == preparing) return;
     _preparingPlayback = preparing;
     _playbackState.notify();
@@ -452,6 +459,7 @@ class AudioPlayerService extends AudioPlayerInterface
   @override
   Future<void> play() async {
     DeviceLog.log('playback', 'play_requested');
+    _preparationCancelled = false;
     await _segmentUpdates;
     debugPrint(
       'AudioPlayer play requested sourceCount=${_chapterQueueURLs.length} segment=$_isSegmentMode',
@@ -505,6 +513,7 @@ class AudioPlayerService extends AudioPlayerInterface
   Future<void> pause() {
     DeviceLog.log('playback', 'pause_requested');
     if (_preparingPlayback) {
+      _preparationCancelled = true;
       _preparingPlayback = false;
       _playbackState.notify();
     }

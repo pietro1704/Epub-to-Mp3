@@ -244,6 +244,16 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
       if (!mounted) return;
       _localPlaybackConversion = null;
     }
+    // Listening from a chosen place: the audio queued before it must not play while that place
+    // is being synthesized, and the player shows loading so the listener can still pause.
+    final listening = readerPosition != null && !prepareOnly;
+    final player = listening ? ref.read(globalAudioPlayerProvider) : null;
+    if (player != null) {
+      // Not awaited: the player stops wanting playback at once, and no gap opens in which
+      // a book switch could slip between this request and its job.
+      unawaited(player.pause());
+      player.setPreparingPlayback(true);
+    }
     _publishPlaybackWindow(playbackChapterIndex);
     final generation = ++_localConversionGeneration;
     if (readerPosition != null) _activeListeningStart = readerPosition;
@@ -264,6 +274,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
         ).whenComplete(() {
           if (generation == _localConversionGeneration) {
             _localPlaybackConversion = null;
+            player?.setPreparingPlayback(false);
           }
         });
     _localPlaybackConversion = future;
@@ -299,13 +310,18 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
                 return;
               }
               _startResumeListener(player);
-              unawaited(
-                player.play().catchError((Object error) {
-                  if (_isCurrentConversion(generation)) {
-                    _showConversionError(error);
-                  }
-                }),
-              );
+              // A pause pressed while loading stands: the audio is ready at the chosen place.
+              final paused = player.preparationCancelled;
+              player.setPreparingPlayback(false);
+              if (!paused) {
+                unawaited(
+                  player.play().catchError((Object error) {
+                    if (_isCurrentConversion(generation)) {
+                      _showConversionError(error);
+                    }
+                  }),
+                );
+              }
               ref.read(playbackCoordinatorProvider).firstAudioReady();
               if (mounted) setState(() => _isConverting = false);
             },
@@ -336,6 +352,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   void _cancelConversion({String? nextBookId}) {
     _finishChapterPreparation(false);
     _playbackStartup.invalidate();
+    _boundPlayer?.setPreparingPlayback(false);
     _platformVoiceSession.end();
     final service = _activeConversionService;
     _activeConversionService = null;
