@@ -196,7 +196,7 @@ extension _RichReaderPageTurns on _RichReaderSurfaceState {
     final to = complete == _curlForward ? 0.0 : width;
     _curlAnimation
       ..removeListener(_curlTick)
-      ..duration = const Duration(milliseconds: 220);
+      ..duration = PageTurnTiming.release;
     _curlTween = Tween(begin: from, end: to);
     _curlAnimation
       ..addListener(_curlTick)

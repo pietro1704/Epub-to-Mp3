@@ -87,7 +87,7 @@ final class ReaderPageNavigation {
         Self.debugLastRelease = "turns=\(turns) cancelled=\(cancelled) progress=\(Int(held.curl.progress * 100))"
 #endif
         if turns { scrollView.setContentOffset(held.target, animated: false) }
-        held.curl.finish(toward: turns ? 1 : 0, duration: 0.25)
+        held.curl.finish(toward: turns ? 1 : 0, duration: PageTurnTiming.release)
         settle()
         return turns
     }
@@ -132,7 +132,7 @@ final class ReaderPageNavigation {
             oldPage.frame = frame
             view.addSubview(oldPage)
             scrollView.transform = CGAffineTransform(translationX: forward ? frame.width : -frame.width, y: 0)
-            UIView.animate(withDuration: 0.35, delay: 0,
+            UIView.animate(withDuration: PageTurnTiming.turn, delay: 0,
                            options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
                 oldPage.transform = CGAffineTransform(translationX: forward ? -frame.width : frame.width, y: 0)
                 self.scrollView.transform = .identity

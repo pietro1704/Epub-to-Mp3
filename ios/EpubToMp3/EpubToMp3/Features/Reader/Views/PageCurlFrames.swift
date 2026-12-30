@@ -14,6 +14,16 @@ enum PageCurlSwipe {
     static func turns(at progress: CGFloat, cancelled: Bool) -> Bool { !cancelled && progress > 0.3 }
 }
 
+/// How long the page moves, on every Apple reader. Flutter mirrors these in `PageTurnTiming`.
+enum PageTurnTiming {
+    /// A whole turn, from a tap, a key or a swipe.
+    static let turn: TimeInterval = 0.2
+    /// The rest of the way after the finger lets the sheet go.
+    static let release: TimeInterval = 0.14
+    /// UIKit's own curl has no duration, only a layer speed.
+    static let systemCurlSpeed: Float = 2
+}
+
 /// Where one page turn goes: to the neighbouring chapter from an edge of this one, else within it.
 enum PageTurn: Equatable {
     case withinChapter
@@ -109,7 +119,7 @@ final class PageCurlView: PlatformView {
     }
 
     /// Plays the rest of the turn, or back to the start, and removes the view.
-    func finish(toward target: CGFloat = 1, duration: TimeInterval = 0.45) {
+    func finish(toward target: CGFloat = 1, duration: TimeInterval = PageTurnTiming.turn) {
         let start = CACurrentMediaTime()
         let from = progress
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in

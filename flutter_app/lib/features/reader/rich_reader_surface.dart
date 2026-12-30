@@ -126,13 +126,22 @@ this.onSetLanguage,
 
 }
 
+/// How long the page moves; the same values as `PageTurnTiming` on Apple.
+abstract final class PageTurnTiming {
+  /// A whole turn, from a tap, a key or a swipe.
+  static const turn = Duration(milliseconds: 200);
+
+  /// The rest of the way after the finger lets the sheet go.
+  static const release = Duration(milliseconds: 140);
+}
+
 class _RichReaderSurfaceState extends State<RichReaderSurface>
     with TickerProviderStateMixin {
   final _content = GlobalKey();
   final _pageKey = GlobalKey();
   late final AnimationController _turnAnimation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: PageTurnTiming.turn,
   )..addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
         setState(_clearOutgoing);
