@@ -1,83 +1,159 @@
 import XCTest
 @testable import EpubToMp3
 
-final class PublicDomainCatalogTests: XCTestCase {
-    func testSearchUsesUSRightsAndSelectedLanguage() throws {
-        let url = PublicDomainCatalog.searchURL(query: "Machado & Assis +", language: .portuguese, page: 2)
-        let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
-        XCTAssertEqual(items.first { $0.name == "search" }?.value, "Machado & Assis +")
-        XCTAssertEqual(items.first { $0.name == "copyright" }?.value, "false")
-        XCTAssertEqual(items.first { $0.name == "languages" }?.value, "pt")
-        XCTAssertEqual(items.first { $0.name == "page" }?.value, "2")
+/// Rust owns the search (`converter-core` `public_books`); these helpers feed it without the network.
+enum PublicBooksFixture {
+    static let catalogFile = "pg_catalog.csv.gz"
+    static let brasiliana = #"{"provider":"brasiliana","id":4828,"title":"Dom Casmurro","authors":["Machado de Assis"],"languages":["pt"],"files":[{"format":"pdf","url":"https://digital.bbm.usp.br/bitstream/bbm/4828/1/002038_COMPLETO.pdf"}],"source":"https://digital.bbm.usp.br/handle/bbm/4828"}"#
+    static let camara = #"{"provider":"camara","id":28739,"title":"Dom Casmurro","authors":["Machado de Assis"],"languages":["pt"],"files":[{"format":"epub","url":"https://bd-rest.camara.leg.br/server/api/core/bitstreams/2b30f5a5-5e5f-49fd-9db7-f4a6c31c457f/content"},{"format":"pdf","url":"https://bd-rest.camara.leg.br/server/api/core/bitstreams/8835c1ee-9566-4465-bc91-ce7003a6d4de/content"}],"source":"https://livraria.camara.leg.br/produto/dom-casmurro/"}"#
+
+    /// The small catalog the Rust tests use, in the layout of Project Gutenberg's own file.
+    static var recordedCatalog: URL {
+        URL(fileURLWithPath: #filePath)
+            .appendingPathComponent("../../../../crates/converter-core/tests/fixtures/\(catalogFile)").standardized
     }
 
-    func testOnlyKnownUSPublicDomainEditionsWithSupportedTrustedFilesAreListed() throws {
-        let response = """
-        {
-          "next": "https://gutendex.com/books/?page=2",
-          "results": [
-            {
-              "id": 55752, "title": "Dom Casmurro", "authors": [{"name": "Machado de Assis"}],
-              "languages": ["pt"], "copyright": false,
-              "formats": {
-                "application/pdf": "https://www.gutenberg.org/cache/epub/55752/edition.pdf",
-                "application/epub+zip": "https://www.gutenberg.org/ebooks/55752.epub3.images"
-              }
-            },
-            {
-              "id": 2, "title": "PDF edition", "authors": [], "languages": ["en"], "copyright": false,
-              "formats": {
-                "application/epub+zip": "https://gutenberg.example/edition.epub",
-                "application/pdf": "https://www.gutenberg.org/cache/epub/2/edition.pdf"
-              }
-            },
-            {
-              "id": 3, "title": "Rights unknown", "authors": [], "languages": ["en"], "copyright": null,
-              "formats": {"application/epub+zip": "https://www.gutenberg.org/ebooks/3.epub3.images"}
-            },
-            {
-              "id": 4, "title": "Copyrighted edition", "authors": [], "languages": ["en"], "copyright": true,
-              "formats": {"application/epub+zip": "https://www.gutenberg.org/ebooks/4.epub3.images"}
-            },
-            {
-              "id": 5, "title": "Unsupported edition", "authors": [], "languages": ["en"], "copyright": false,
-              "formats": {"text/plain": "https://www.gutenberg.org/ebooks/5.txt"}
-            }
-          ]
+    /// Rust's real search over the recorded catalog, fresh in its own cache folder.
+    static func search() throws -> @Sendable (Data) throws -> Data {
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent("public-books-\(UUID())", isDirectory: true)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try manager.copyItem(at: recordedCatalog, to: directory.appendingPathComponent(catalogFile))
+        return { request in
+            var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: request) as? [String: Any])
+            fields["cacheDir"] = directory.path
+            return try ConverterFFIAdapter.shared.publicBooksJSON(
+                request: JSONSerialization.data(withJSONObject: fields))
         }
-        """
-        let page = try PublicDomainCatalog.decode(Data(response.utf8))
+    }
+
+    static func gutenberg(_ number: Int, title: String, epub: String? = nil, pdf: String? = nil) -> String {
+        let epubURL = epub ?? "https://www.gutenberg.org/ebooks/\(number).epub3.images"
+        var files = [#"{"format":"epub","url":"\#(epubURL)"}"#]
+        if let pdf { files.append(#"{"format":"pdf","url":"\#(pdf)"}"#) }
+        return #"{"provider":"gutenberg","id":\#(number),"title":"\#(title)","authors":["Machado de Assis"],"languages":["pt"],"files":[\#(files.joined(separator: ","))],"source":"https://www.gutenberg.org/ebooks/\#(number)"}"#
+    }
+
+    /// One answer in Rust's reply format.
+    static func reply(_ state: String, _ books: [String], hasMore: Bool = false) -> Data {
+        Data(#"{"state":"\#(state)","books":[\#(books.joined(separator: ","))],"hasMore":\#(hasMore)}"#.utf8)
+    }
+
+    /// What Rust answers while Project Gutenberg's catalog cannot be fetched.
+    static func unavailable(_ books: [String]) -> @Sendable (Data) throws -> Data {
+        { _ in reply("catalogUnavailable", books) }
+    }
+}
+
+/// Fails every request, so a test proves that nothing depends on the network.
+private final class OfflineProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+    override func stopLoading() {}
+}
+
+private final class Requests: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [[String: Any]] = []
+
+    var all: [[String: Any]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+
+    func add(_ request: Data) {
+        let fields = (try? JSONSerialization.jsonObject(with: request)) as? [String: Any] ?? [:]
+        lock.lock()
+        defer { lock.unlock() }
+        stored.append(fields)
+    }
+}
+
+final class PublicDomainCatalogTests: XCTestCase {
+    /// PUBLIC-DOMAIN-SEARCH-BROKEN-20261230: the search stopped working when a third-party
+    /// index stopped answering. With Project Gutenberg's own catalog file in the cache folder,
+    /// a book outside the short verified list is found without any network.
+    func testSearchFindsACatalogBookWithoutTheNetwork() async throws {
+        let manager = FileManager.default
+        let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PublicBooks", isDirectory: true)
+        let recorded = URL(fileURLWithPath: #filePath)
+            .appendingPathComponent("../../../../crates/converter-core/tests/fixtures/pg_catalog.csv.gz").standardized
+        let file = cache.appendingPathComponent("pg_catalog.csv.gz")
+        let kept = cache.appendingPathComponent("kept-\(UUID())")
+        try manager.createDirectory(at: cache, withIntermediateDirectories: true)
+        let hadCatalog = (try? manager.moveItem(at: file, to: kept)) != nil
+        defer {
+            try? manager.removeItem(at: file)
+            if hadCatalog { try? manager.moveItem(at: kept, to: file) }
+        }
+        try manager.copyItem(at: recorded, to: file)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineProtocol.self]
+        let catalog = PublicDomainCatalog(session: URLSession(configuration: configuration))
+
+        let page = try await catalog.search(query: "tom sawyer", language: .english, page: 1)
+        XCTAssertEqual(page.editions.map(\.id), [.init(provider: .gutenberg, number: 74)])
+        XCTAssertFalse(page.gutenbergUnavailable)
+    }
+
+    func testSearchAsksRustWithTheQueryLanguagePageAndCacheFolder() async throws {
+        let requests = Requests()
+        let catalog = PublicDomainCatalog(searchReply: { request in
+            requests.add(request)
+            return PublicBooksFixture.reply("noResults", [])
+        })
+        let page = try await catalog.search(query: "Machado & Assis +", language: .portuguese, page: 2)
+        XCTAssertTrue(page.editions.isEmpty)
+        let request = try XCTUnwrap(requests.all.first)
+        XCTAssertEqual(requests.all.count, 1)
+        XCTAssertEqual(request["query"] as? String, "Machado & Assis +")
+        XCTAssertEqual(request["language"] as? String, "pt")
+        XCTAssertEqual(request["page"] as? Int, 2)
+        XCTAssertEqual(request["cacheDir"] as? String, PublicDomainCatalog.cacheDirectory.path)
+        _ = try await catalog.search(query: "x", language: .all, page: 1)
+        XCTAssertEqual(requests.all.last?["language"] as? String, "all")
+    }
+
+    func testOnlyEditionsFromKnownProvidersWithSupportedTrustedFilesAreListed() throws {
+        let other = PublicBooksFixture.gutenberg(3, title: "Other provider")
+            .replacingOccurrences(of: #""provider":"gutenberg""#, with: #""provider":"elsewhere""#)
+        let unsupported = PublicBooksFixture.gutenberg(5, title: "Unsupported edition")
+            .replacingOccurrences(of: #""format":"epub""#, with: #""format":"txt""#)
+        let reply = PublicBooksFixture.reply("results", [
+            PublicBooksFixture.gutenberg(55752, title: "Dom Casmurro",
+                                         pdf: "https://www.gutenberg.org/cache/epub/55752/edition.pdf"),
+            PublicBooksFixture.gutenberg(2, title: "PDF edition", epub: "https://gutenberg.example/edition.epub",
+                                         pdf: "https://www.gutenberg.org/cache/epub/2/edition.pdf"),
+            other, unsupported,
+            PublicBooksFixture.gutenberg(6, title: "Plain HTTP", epub: "http://www.gutenberg.org/ebooks/6.epub3.images"),
+        ], hasMore: true)
+        let page = try PublicDomainCatalog.page(from: reply)
         XCTAssertTrue(page.hasMore)
+        XCTAssertFalse(page.gutenbergUnavailable)
         XCTAssertEqual(page.editions.map(\.id.number), [55752, 2])
         XCTAssertEqual(page.editions.map { $0.files.map { $0.format } }, [[.epub, .pdf], [.pdf]])
         XCTAssertEqual(page.editions.first?.source.absoluteString, "https://www.gutenberg.org/ebooks/55752")
         XCTAssertEqual(page.editions.first?.languages, ["pt"])
     }
 
-    func testServiceErrorPageNeverBecomesAnEmptySuccessfulResult() {
-        XCTAssertThrowsError(try PublicDomainCatalog.decode(Data("<html>Unavailable</html>".utf8)))
+    func testAFailedOrUnreadableAnswerNeverBecomesAnEmptySuccessfulResult() {
+        XCTAssertThrowsError(try PublicDomainCatalog.page(from: Data("<html>Unavailable</html>".utf8)))
+        XCTAssertThrowsError(try PublicDomainCatalog.page(from: PublicBooksFixture.reply("failed", [])))
+        XCTAssertNoThrow(try PublicDomainCatalog.page(from: PublicBooksFixture.reply("noResults", [])))
     }
 
-    func testBrazilianEditionsMergeOnFirstPageWithAccentInsensitiveTitleAndAuthorMatching() async throws {
-        let catalog = PublicDomainCatalog(searchData: { request in
-            let json = """
-            {
-              "next": "https://gutendex.com/books/?page=2",
-              "results": [{
-                "id": 4828, "title": "Gutenberg edition", "authors": [], "languages": ["pt"], "copyright": false,
-                "formats": {"application/epub+zip": "https://www.gutenberg.org/ebooks/4828.epub3.images"}
-              }]
-            }
-            """
-            let response = try XCTUnwrap(HTTPURLResponse(
-                url: XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil))
-            return (Data(json.utf8), response)
-        })
+    func testBrazilianEditionsLeadTheFirstPageWithAccentInsensitiveTitleAndAuthorMatching() async throws {
+        let catalog = PublicDomainCatalog(searchReply: try PublicBooksFixture.search())
 
         let first = try await catalog.search(query: "Cásmurro MÁCHADO", language: .portuguese, page: 1)
         XCTAssertEqual(first.editions.map(\.id.provider), [.brasiliana, .camara, .gutenberg])
-        XCTAssertEqual(Set(first.editions.map(\.id)).count, 3)
-        XCTAssertTrue(first.hasMore)
+        XCTAssertEqual(first.editions.last?.id.number, 55752)
+        XCTAssertFalse(first.hasMore)
         XCTAssertFalse(first.gutenbergUnavailable)
         XCTAssertEqual(first.editions.first?.source.absoluteString, "https://digital.bbm.usp.br/handle/bbm/4828")
         XCTAssertEqual(first.editions.first?.files.map(\.format), [.pdf])
@@ -85,18 +161,19 @@ final class PublicDomainCatalogTests: XCTestCase {
         let author = try await catalog.search(query: "Assis", language: .all, page: 1)
         XCTAssertEqual(author.editions.first?.id.provider, .brasiliana)
         let second = try await catalog.search(query: "Casmurro", language: .all, page: 2)
-        XCTAssertEqual(second.editions.map(\.id.provider), [.gutenberg])
+        XCTAssertTrue(second.editions.isEmpty)
         let english = try await catalog.search(query: "Casmurro", language: .english, page: 1)
-        XCTAssertEqual(english.editions.map(\.id.provider), [.gutenberg])
-        let unrelated = try await catalog.search(query: "Brás Cubas", language: .all, page: 1)
-        XCTAssertEqual(unrelated.editions.map(\.id.provider), [.gutenberg])
+        XCTAssertTrue(english.editions.isEmpty)
+        let unrelated = try await catalog.search(query: "Papéis", language: .portuguese, page: 1)
+        XCTAssertFalse(unrelated.gutenbergUnavailable)
+        XCTAssertEqual(unrelated.editions.map(\.title), ["Papeis Avulsos"])
+        XCTAssertEqual(unrelated.editions.first?.files.first?.url.host, "www.gutenberg.org")
     }
 
     @MainActor
-    func testBrazilianPDFCanBeImportedWhenGutendexIsUnavailable() async throws {
-        let catalog = PublicDomainCatalog(searchData: { _ in
-            throw URLError(.cannotConnectToHost)
-        }, downloadFile: { request, provider in
+    func testBrazilianPDFCanBeImportedWhenTheCatalogIsUnavailable() async throws {
+        let catalog = PublicDomainCatalog(searchReply: PublicBooksFixture.unavailable(
+            [PublicBooksFixture.brasiliana, PublicBooksFixture.camara]), downloadFile: { request, provider in
             XCTAssertEqual(provider, .brasiliana)
             let url = try XCTUnwrap(request.url)
             XCTAssertEqual(url.absoluteString, "https://digital.bbm.usp.br/bitstream/bbm/4828/1/002038_COMPLETO.pdf")
@@ -128,9 +205,8 @@ final class PublicDomainCatalogTests: XCTestCase {
     }
 
     func testBrazilianDownloadRejectsRedirectToOtherProviderEvenWithValidPDF() async throws {
-        let catalog = PublicDomainCatalog(searchData: { _ in
-            throw URLError(.cannotConnectToHost)
-        }, downloadFile: { _, _ in
+        let catalog = PublicDomainCatalog(searchReply: PublicBooksFixture.unavailable(
+            [PublicBooksFixture.brasiliana, PublicBooksFixture.camara]), downloadFile: { _, _ in
             let redirect = try XCTUnwrap(URL(string: "https://www.gutenberg.org/ebook.pdf"))
             let response = try XCTUnwrap(HTTPURLResponse(url: redirect, statusCode: 200,
                                                          httpVersion: nil, headerFields: ["Content-Type": "application/pdf"]))
@@ -163,9 +239,7 @@ final class PublicDomainCatalogTests: XCTestCase {
         let store = LibraryStore(defaults: defaults, importDirectory: root)
         for redirected in [false, true] {
             var requested: [String] = []
-            let catalog = PublicDomainCatalog(searchData: { _ in
-                throw URLError(.cannotConnectToHost)
-            }, downloadFile: { request, provider in
+            let catalog = PublicDomainCatalog(searchReply: try PublicBooksFixture.search(), downloadFile: { request, provider in
                 XCTAssertEqual(provider, .camara)
                 let url = try XCTUnwrap(request.url)
                 requested.append(url.absoluteString)
@@ -205,38 +279,46 @@ final class PublicDomainCatalogTests: XCTestCase {
         }
     }
 
-    func testCancelledGutendexSearchDoesNotReturnLocalResults() async {
-        let catalog = PublicDomainCatalog(searchData: { _ in throw URLError(.cancelled) })
-        for query in ["Casmurro", "Papéis"] {
-            do {
-                _ = try await catalog.search(query: query, language: .all, page: 1)
-                XCTFail("A cancelled search must throw")
-            } catch {
-                XCTAssertTrue(error is CancellationError)
-            }
+    func testCancelledSearchDoesNotReturnResults() async {
+        let answer = DispatchSemaphore(value: 0)
+        let catalog = PublicDomainCatalog(searchReply: { _ in
+            answer.wait()
+            return PublicBooksFixture.reply("results", [PublicBooksFixture.brasiliana])
+        })
+        let pending = Task { try await catalog.search(query: "Casmurro", language: .all, page: 1) }
+        pending.cancel()
+        answer.signal()
+        do {
+            _ = try await pending.value
+            XCTFail("A cancelled search must throw")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
         }
     }
 
-    @MainActor
-    // MARK: - Untrusted catalog and file size
+    // MARK: - Untrusted files
 
-    func testSearchResponseAboveTheCapIsRejectedBeforeDecodingEvenIfItIsValidJSON() async throws {
-        let padded = Data(repeating: 0x20, count: 64) + Data(#"{"results":[],"next":null}"#.utf8)
-        let capped = PublicDomainCatalog(searchData: { request in
-            (padded, try XCTUnwrap(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)))
-        }, maximumSearchBytes: 32)
-        do {
-            _ = try await capped.search(query: "dom", language: .all, page: 2)
-            XCTFail("A search response above the cap must not be decoded")
-        } catch is CancellationError {
-            XCTFail("An oversized response is a failure, not a cancellation")
-        } catch {}
-        // The same response is accepted under the default cap, so the cap is what rejected it.
-        let normal = PublicDomainCatalog(searchData: { request in
-            (padded, try XCTUnwrap(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)))
-        })
-        let page = try await normal.search(query: "dom", language: .all, page: 2)
-        XCTAssertTrue(page.editions.isEmpty)
+    /// Project Gutenberg also hosts books that are still under copyright and says so in the EPUB.
+    func testCopyrightedGutenbergEPUBIsNotImported() async throws {
+        let manager = FileManager.default
+        for (rights, accepted) in [("Copyrighted. Read the copyright notice inside this book for details.", false),
+                                   ("Public domain in the USA.", true)] {
+            let catalog = PublicDomainCatalog(downloadFile: { request, _ in
+                let file = try EpubFixture.create(rights: rights)
+                return (file, try XCTUnwrap(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)))
+            })
+            let edition = PublicDomainCatalog.Edition(
+                id: .init(provider: .gutenberg, number: 55752), title: "Dom Casmurro", authors: [], languages: ["pt"],
+                files: [(.epub, URL(string: "https://www.gutenberg.org/ebooks/55752.epub3.images")!)],
+                source: URL(string: "https://www.gutenberg.org/ebooks/55752")!)
+            do {
+                let file = try await catalog.download(edition)
+                try? manager.removeItem(at: file.deletingLastPathComponent())
+                XCTAssertTrue(accepted, rights)
+            } catch {
+                XCTAssertFalse(accepted, rights)
+            }
+        }
     }
 
     func testDownloadedFileAboveTheCapIsRejectedAndNothingIsStaged() async throws {
@@ -306,40 +388,11 @@ final class PublicDomainCatalogTests: XCTestCase {
         XCTAssertEqual(requested, [edition.files[0].url, edition.files[0].url])
     }
 
-    func testUnavailableGutendexFindsReviewedEditionsOnFirstPageByTitleAndAuthor() async throws {
-        let catalog = PublicDomainCatalog(searchData: { _ in throw URLError(.timedOut) })
-        let matches: [(query: String, language: PublicDomainCatalog.Language, number: Int)] = [
-            ("Papéis ASSIS", .portuguese, 57001),
-            ("Alice Carroll", .english, 11),
-            ("Pride Austen", .english, 1342),
-            ("Finn Twain", .all, 76),
-        ]
-        for match in matches {
-            let page = try await catalog.search(query: match.query, language: match.language, page: 1)
-            XCTAssertTrue(page.gutenbergUnavailable)
-            XCTAssertFalse(page.hasMore)
-            XCTAssertEqual(page.editions.map(\.id), [.init(provider: .gutenberg, number: match.number)])
-            XCTAssertEqual(page.editions.first?.source.absoluteString,
-                           "https://www.gutenberg.org/ebooks/\(match.number)")
-            XCTAssertEqual(page.editions.first?.files.map(\.format), [.epub])
-        }
-
-        for (language, page) in [(PublicDomainCatalog.Language.english, 1), (.portuguese, 2)] {
-            do {
-                _ = try await catalog.search(query: "Papéis", language: language, page: page)
-                XCTFail("Reviewed titles are limited to matching languages on the first page")
-            } catch {
-                XCTAssertEqual((error as? URLError)?.code, .timedOut)
-            }
-        }
-    }
-
-    func testReviewedEditionFromFallbackDownloadsItsVerifiedEPUB() async throws {
+    func testReviewedEditionOfferedWhileTheCatalogIsUnavailableDownloadsItsVerifiedEPUB() async throws {
         let mirror = "https://gutenberg.pglaf.org/cache/epub/57001/pg57001-images-3.epub"
         var requested: [String] = []
-        let catalog = PublicDomainCatalog(searchData: { _ in
-            throw URLError(.timedOut)
-        }, downloadFile: { request, provider in
+        let catalog = PublicDomainCatalog(searchReply: PublicBooksFixture.unavailable(
+            [PublicBooksFixture.gutenberg(57001, title: "Papeis Avulsos", epub: mirror)]), downloadFile: { request, provider in
             XCTAssertEqual(provider, .gutenberg)
             let url = try XCTUnwrap(request.url)
             requested.append(url.absoluteString)
@@ -348,29 +401,15 @@ final class PublicDomainCatalogTests: XCTestCase {
             return (try EpubFixture.create(), response)
         })
         let page = try await catalog.search(query: "Papéis", language: .portuguese, page: 1)
+        XCTAssertTrue(page.gutenbergUnavailable)
+        XCTAssertFalse(page.hasMore)
+        XCTAssertEqual(page.editions.map(\.id), [.init(provider: .gutenberg, number: 57001)])
+        XCTAssertEqual(page.editions.first?.source.absoluteString, "https://www.gutenberg.org/ebooks/57001")
+        XCTAssertEqual(page.editions.first?.files.map(\.format), [.epub])
         let file = try await catalog.download(XCTUnwrap(page.editions.first))
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         XCTAssertEqual(file.pathExtension, "epub")
         XCTAssertEqual(requested, [mirror])
-    }
-
-    func testHealthyGutendexKeepsItsOwnMatchesWithoutAddingReviewedRows() async throws {
-        let catalog = PublicDomainCatalog(searchData: { request in
-            let json = """
-            {"results": [{
-                "id": 57001, "title": "Papéis Avulsos", "authors": [{"name": "Machado de Assis"}],
-                "languages": ["pt"], "copyright": false,
-                "formats": {"application/epub+zip": "https://www.gutenberg.org/ebooks/57001.epub3.images"}
-            }]}
-            """
-            let response = try XCTUnwrap(HTTPURLResponse(
-                url: XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil))
-            return (Data(json.utf8), response)
-        })
-        let page = try await catalog.search(query: "Papéis", language: .portuguese, page: 1)
-        XCTAssertFalse(page.gutenbergUnavailable)
-        XCTAssertEqual(page.editions.map(\.title), ["Papéis Avulsos"])
-        XCTAssertEqual(page.editions.first?.files.first?.url.host, "www.gutenberg.org")
     }
 
     func testVerifiedGutenbergMirrorIsTriedBeforeOfficialEPUBWithOneFormatLabel() async throws {
@@ -382,16 +421,10 @@ final class PublicDomainCatalogTests: XCTestCase {
         ]
         for (number, mirror) in routes {
             let original = "https://www.gutenberg.org/ebooks/\(number).epub3.images"
-            let json = """
-            {"results": [{
-                "id": \(number), "title": "Edition", "authors": [], "languages": ["en"], "copyright": false,
-                "formats": {
-                    "application/epub+zip": "\(original)",
-                    "application/pdf": "https://www.gutenberg.org/cache/epub/\(number)/edition.pdf"
-                }
-            }]}
-            """
-            let page = try PublicDomainCatalog.decode(Data(json.utf8))
+            let page = try PublicDomainCatalog.page(from: PublicBooksFixture.reply("results", [
+                PublicBooksFixture.gutenberg(number, title: "Edition", epub: original,
+                                             pdf: "https://www.gutenberg.org/cache/epub/\(number)/edition.pdf"),
+            ]))
             let edition = try XCTUnwrap(page.editions.first)
             XCTAssertEqual(edition.files.map(\.format), [.epub, .pdf])
             XCTAssertEqual(edition.detail.components(separatedBy: "EPUB").count, 2)

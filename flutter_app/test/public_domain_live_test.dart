@@ -1,7 +1,6 @@
 @Tags(['live'])
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_app/features/library/public_book_download.dart';
@@ -9,9 +8,19 @@ import 'package:flutter_app/features/library/public_book_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Optional real-network check, skipped by default (dart_test.yaml) and never
-/// part of CI: flutter test --run-skipped --tags live test/public_domain_live_test.dart
+/// part of CI (needs EPUB2MP3_CONVERTER_FFI): flutter test --run-skipped --tags live test/public_domain_live_test.dart
 void main() {
-  final search = PublicBookSearch();
+  late Directory cache;
+  late PublicBookSearch search;
+
+  setUpAll(() {
+    cache = Directory.systemTemp.createTempSync('public_books_live_');
+    search = PublicBookSearch(
+      call: PublicBookSearch.desktopCall,
+      cacheDirectory: () async => cache.path,
+    );
+  });
+  tearDownAll(() => cache.deleteSync(recursive: true));
 
   for (final entry in {
     ('machado de assis', PublicBookLanguage.pt): 'pt',
@@ -19,28 +28,15 @@ void main() {
     ('victor hugo', PublicBookLanguage.all): 'fr',
   }.entries) {
     test(
-      'live Gutendex: ${entry.key.$1} returns ${entry.value} editions',
+      'live catalog: ${entry.key.$1} returns ${entry.value} editions',
       () async {
-        final PublicBookPage page;
-        try {
-          page = await search.search(entry.key.$1, entry.key.$2, 1);
-        } on TimeoutException {
-          markTestSkipped(
-            'Gutendex did not answer within the app timeout (20 s)',
-          );
-          return;
-        }
-        if (page.gutenbergUnavailable) {
-          markTestSkipped(
-            'Gutendex did not answer within the app timeout (20 s)',
-          );
-          return;
-        }
+        final page = await search.search(entry.key.$1, entry.key.$2, 1);
+        expect(page.gutenbergUnavailable, isFalse);
         final books = page.books.where((b) => b.source == 'Project Gutenberg');
         expect(books, isNotEmpty);
         expect(books.every((b) => b.language.isNotEmpty), isTrue);
         if (entry.key.$2 != PublicBookLanguage.all) {
-          expect(books.where((b) => b.language == entry.value), isNotEmpty);
+          expect(books.every((b) => b.language == entry.value), isTrue);
         }
       },
       timeout: const Timeout(Duration(minutes: 3)),

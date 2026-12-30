@@ -42,3 +42,5 @@ mod pdf_contract_tests;
 
 #[path = "ffi_tests/cover_search_contract_tests.rs"]
 mod cover_search_contract_tests;
+#[path = "ffi_tests/public_books_contract_tests.rs"]
+mod public_books_contract_tests;

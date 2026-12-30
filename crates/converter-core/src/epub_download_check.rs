@@ -10,6 +10,7 @@ const MIMETYPE: &str = "application/epub+zip";
 const CONTAINER: &str = "META-INF/container.xml";
 const CONTAINER_NAMESPACE: &[u8] = b"urn:oasis:names:tc:opendocument:xmlns:container";
 const MAX_CONTAINER_BYTES: u64 = 64 * 1024;
+const MAX_PACKAGE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_CONTAINER_COMPRESSED_BYTES: u64 = 128 * 1024;
 
 /// `Ok(())` when the archive is an acceptable EPUB, else the reason a client may show.
@@ -79,11 +80,31 @@ pub fn check_download_epub<R: Read + Seek>(reader: R) -> Result<(), String> {
             })
             .unwrap_or(false)
     });
-    if package_present {
-        Ok(())
-    } else {
-        Err("EPUB package is missing".into())
+    if !package_present {
+        return Err("EPUB package is missing".into());
     }
+    if root_files
+        .iter()
+        .any(|path| copyrighted(&mut archive, path))
+    {
+        return Err("Public book is under copyright".into());
+    }
+    Ok(())
+}
+
+/// Project Gutenberg also hosts some copyrighted books and says so in `dc:rights`.
+fn copyrighted<R: Read + Seek>(archive: &mut ZipArchive<R>, package: &str) -> bool {
+    let mut xml = String::new();
+    let read = archive
+        .by_name(package)
+        .ok()
+        .and_then(|entry| entry.take(MAX_PACKAGE_BYTES).read_to_string(&mut xml).ok());
+    read.is_some()
+        && xml
+            .split("<dc:rights")
+            .skip(1)
+            .filter_map(|element| element.split_once('>'))
+            .any(|(_, text)| text.trim_start().starts_with("Copyrighted"))
 }
 
 fn read_entry<R: Read + Seek>(
@@ -233,6 +254,25 @@ mod tests {
     #[test]
     fn a_well_formed_epub_is_accepted() {
         assert_eq!(Epub::default().check(), Ok(()));
+    }
+
+    #[test]
+    fn a_copyrighted_gutenberg_book_is_rejected() {
+        let package = |rights| Epub {
+            package: Some(rights),
+            ..Epub::default()
+        };
+        assert_eq!(
+            package(
+                r#"<package><dc:rights id="r">Copyrighted. Read the notice.</dc:rights></package>"#
+            )
+            .check(),
+            Err("Public book is under copyright".to_string())
+        );
+        assert_eq!(
+            package("<package><dc:rights>Public domain in the USA.</dc:rights></package>").check(),
+            Ok(())
+        );
     }
 
     #[test]

@@ -15,26 +15,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/public_book_http_fakes.dart';
 
-/// Recorded Gutendex responses (test/fixtures/gutendex, one real page per
-/// language and author query). CI never touches the network;
-/// public_domain_live_test.dart checks the real site.
-const _recordedQueries = {
-  'machado de assis': 'pt',
-  'mark twain': 'en',
-  'victor hugo': 'fr',
-  'goethe': 'de',
-  'cervantes': 'es',
-};
+/// The recorded Project Gutenberg catalog (the Rust fixture, a few real rows), searched by the
+/// real converter library. CI never touches the network; public_domain_live_test.dart does.
+PublicBookSearch _recordedSearch() {
+  final cache = Directory.systemTemp.createTempSync('public_books_catalog_');
+  addTearDown(() => cache.deleteSync(recursive: true));
+  File('${cache.path}/pg_catalog.csv.gz').writeAsBytesSync(
+    File(
+      '../crates/converter-core/tests/fixtures/pg_catalog.csv.gz',
+    ).readAsBytesSync(),
+  );
+  return PublicBookSearch(
+    call: PublicBookSearch.desktopCall,
+    cacheDirectory: () async => cache.path,
+  );
+}
 
-PublicBookSearch _recordedSearch({List<Uri>? requests}) => PublicBookSearch(
-  fetch: (uri) async {
-    requests?.add(uri);
-    expect(uri.host, 'gutendex.com');
-    expect(uri.queryParameters['copyright'], 'false');
-    final file = _recordedQueries[uri.queryParameters['search']]!;
-    return File('test/fixtures/gutendex/$file.json').readAsStringSync();
-  },
-);
+final _withoutCore = ConverterCoreJson.available
+    ? null
+    : 'needs the converter library (EPUB2MP3_CONVERTER_FFI)';
 
 Iterable<PublicBook> _gutenberg(PublicBookPage page) =>
     page.books.where((book) => book.source == 'Project Gutenberg');
@@ -56,17 +55,19 @@ void main() {
     });
   });
 
-  group('recorded Gutendex pages', () {
+  group('recorded catalog searched by the converter', () {
     test(
       'Brazilian works: pt filter returns Machado de Assis in Portuguese',
       () async {
-        final requests = <Uri>[];
-        final page = await _recordedSearch(requests: requests)
-            .search('machado de assis', PublicBookLanguage.pt, 1);
-        expect(requests.single.queryParameters['languages'], 'pt');
+        final page = await _recordedSearch().search(
+          'machado de assis',
+          PublicBookLanguage.pt,
+          1,
+        );
         final titles = page.books.map((b) => b.title);
         expect(titles, contains('Dom Casmurro'));
         expect(titles, contains('Papeis Avulsos'));
+        expect(page.gutenbergUnavailable, isFalse);
         for (final book in _gutenberg(page)) {
           expect(book.language, 'pt');
           expect(book.author, contains('Machado de Assis'));
@@ -80,15 +81,34 @@ void main() {
         PublicBookLanguage.en,
         1,
       );
-      expect(page.hasMore, isTrue);
-      expect(
-        _gutenberg(page).map((b) => b.title),
-        contains('Adventures of Huckleberry Finn'),
-      );
+      expect(_gutenberg(page).map((b) => b.sourcePage), [
+        'https://www.gutenberg.org/ebooks/74',
+        'https://www.gutenberg.org/ebooks/76',
+      ]);
       for (final book in _gutenberg(page)) {
         expect(book.language, 'en');
         expect(book.format, PublicBookFormat.epub);
       }
+    });
+
+    test('a title search does not need the author or the accents', () async {
+      final page = await _recordedSearch().search(
+        'MISERABLES',
+        PublicBookLanguage.all,
+        1,
+      );
+      expect(page.books.single.title, 'Les misérables Tome I: Fantine');
+    });
+
+    test('a query with no edition answers with no results', () async {
+      final page = await _recordedSearch().search(
+        'zzzz no such book',
+        PublicBookLanguage.all,
+        1,
+      );
+      expect(page.books, isEmpty);
+      expect(page.hasMore, isFalse);
+      expect(page.gutenbergUnavailable, isFalse);
     });
 
     for (final other in {
@@ -99,17 +119,13 @@ void main() {
       test(
         'other languages (${other.value}): the all filter lists them',
         () async {
-          final requests = <Uri>[];
-          final page = await _recordedSearch(requests: requests)
-              .search(other.key, PublicBookLanguage.all, 1);
-          expect(
-            requests.single.queryParameters.containsKey('languages'),
-            isFalse,
+          final page = await _recordedSearch().search(
+            other.key,
+            PublicBookLanguage.all,
+            1,
           );
           expect(_gutenberg(page), isNotEmpty);
           for (final book in _gutenberg(page)) {
-            // A bilingual edition (for example en+fr) keeps its first language.
-            if (book.title == 'La Légende des Siècles') continue;
             expect(book.language, other.value);
             expect(book.title, isNotEmpty);
             expect(
@@ -121,7 +137,7 @@ void main() {
         },
       );
     }
-  });
+  }, skip: _withoutCore);
 
   group(
     'search, download, import and open',
@@ -179,7 +195,7 @@ void main() {
           );
           final book = _gutenberg(page)
               .firstWhere((b) => b.title == 'Dom Casmurro');
-          return (book, await fetchAndImport(book, fakeEpub()));
+          return (book, page, await fetchAndImport(book, fakeEpub()));
         });
         await tester.pumpWidget(
           MaterialApp(
@@ -194,12 +210,12 @@ void main() {
                       context: context,
                       isScrollControlled: true,
                       builder: (_) => PublicBookDiscoverySheet(
-                        search: _recordedSearch().search,
+                        search: (_, _, _) async => recorded!.$2,
                         onPickFile: () {},
                         onDownload: (book) async {
                           expect(book.language, 'pt');
                           expect(book.sourcePage, recorded!.$1.sourcePage);
-                          return recorded.$2;
+                          return recorded.$3;
                         },
                       ),
                     );
@@ -227,8 +243,6 @@ void main() {
       });
     },
     // The EPUB acceptance policy is converter-core's: the flow needs the built library.
-    skip: ConverterCoreJson.available
-        ? null
-        : 'needs the converter library (EPUB2MP3_CONVERTER_FFI)',
+    skip: _withoutCore,
   );
 }

@@ -354,6 +354,54 @@ void main() {
     },
   );
 
+  // Regression (2026-12-30): the sheet said "No results" while it was still searching and after
+  // a failed search, and kept saying "Searching" next to it.
+  testWidgets('searching, failure and no results never show together', (
+    tester,
+  ) async {
+    final answers = <Completer<PublicBookPage>>[];
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: PublicBookDiscoverySheet(
+            onPickFile: () {},
+            onDownload: (_) => throw StateError('unexpected download'),
+            search: (query, language, page) {
+              answers.add(Completer());
+              return answers.last.future;
+            },
+          ),
+        ),
+      ),
+    );
+    final searching = find.text('Searching book catalogs…');
+    final noResults = find.text('No results');
+    final failed = find.text('Search unavailable. Try again.');
+
+    await tester.enterText(find.byType(TextField), 'austen');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(searching, findsOneWidget);
+    expect(noResults, findsNothing, reason: 'the search has not answered yet');
+
+    answers.last.completeError(const FormatException('offline'));
+    await tester.pump();
+    await tester.pump();
+    expect(failed, findsOneWidget);
+    expect(searching, findsNothing);
+    expect(noResults, findsNothing, reason: 'a failure is not an empty answer');
+
+    await tester.enterText(find.byType(TextField), 'austen x');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(searching, findsOneWidget);
+    expect(failed, findsNothing);
+    answers.last.complete(const PublicBookPage(books: [], hasMore: false));
+    await tester.pump();
+    await tester.pump();
+    expect(noResults, findsOneWidget);
+    expect(searching, findsNothing);
+    expect(failed, findsNothing);
+  });
+
   testWidgets('a failed live search says so and keeps the sheet usable', (
     tester,
   ) async {

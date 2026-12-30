@@ -6,13 +6,9 @@ final class PublicDomainDiscoveryTests: XCTestCase {
     func testGutenbergServiceUnavailableKeepsEditionAndRetryImportsReadableEPUB() async throws {
         let downloadURL = try XCTUnwrap(URL(string: "https://www.gutenberg.org/ebooks/57001.epub3.images"))
         let mirrorURL = try XCTUnwrap(URL(string: "https://gutenberg.pglaf.org/cache/epub/57001/pg57001-images-3.epub"))
-        let searchJSON = """
-        {"next": null, "results": [{
-          "id": 57001, "title": "Papeis Avulsos", "authors": [{"name": "Machado de Assis"}],
-          "languages": ["pt"], "copyright": false,
-          "formats": {"application/epub+zip": "\(downloadURL.absoluteString)"}
-        }]}
-        """
+        let found = PublicBooksFixture.reply("results", [
+            PublicBooksFixture.gutenberg(57001, title: "Papeis Avulsos", epub: downloadURL.absoluteString),
+        ])
 
         let files = FileManager.default
         let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -35,11 +31,7 @@ final class PublicDomainDiscoveryTests: XCTestCase {
         try serviceUnavailable.write(to: originalHTML)
 
         var downloadRequests: [URL] = []
-        let catalog = PublicDomainCatalog(searchData: { request in
-            let url = try XCTUnwrap(request.url)
-            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-            return (Data(searchJSON.utf8), response)
-        }, downloadFile: { request, provider in
+        let catalog = PublicDomainCatalog(searchReply: { _ in found }, downloadFile: { request, provider in
             XCTAssertEqual(provider, .gutenberg)
             let url = try XCTUnwrap(request.url)
             downloadRequests.append(url)
@@ -96,10 +88,9 @@ final class PublicDomainDiscoveryTests: XCTestCase {
     }
 
     @MainActor
-    func testGutendexFailureKeepsBothBrazilianEditionsWithDistinctSources() async {
-        let catalog = PublicDomainCatalog(searchData: { _ in
-            throw URLError(.cannotConnectToHost)
-        }, downloadFile: { _, _ in
+    func testUnavailableCatalogKeepsBothBrazilianEditionsWithDistinctSources() async {
+        let catalog = PublicDomainCatalog(searchReply: PublicBooksFixture.unavailable(
+            [PublicBooksFixture.brasiliana, PublicBooksFixture.camara]), downloadFile: { _, _ in
             XCTFail("Search must not download a book")
             throw URLError(.unsupportedURL)
         })
@@ -108,7 +99,7 @@ final class PublicDomainDiscoveryTests: XCTestCase {
             throw URLError(.unsupportedURL)
         }
 
-        await waitForIdle(discovery, after: "unavailable Gutendex search") {
+        await waitForIdle(discovery, after: "search with the catalog unavailable") {
             discovery.search("Casmurro", language: .portuguese)
         }
         XCTAssertEqual(discovery.message, L10n.string("discovery.gutenbergUnavailable"))
@@ -127,6 +118,33 @@ final class PublicDomainDiscoveryTests: XCTestCase {
         XCTAssertFalse(discovery.hasMore)
     }
 
+    /// PUBLIC-DOMAIN-SEARCH-BROKEN-20261230: whatever the answer, the search ends and says so.
+    @MainActor
+    func testEverySearchOutcomeLeavesSearchingWithItsOwnMessage() async {
+        let outcomes: [(reply: Data, message: String, editions: Int)] = [
+            (PublicBooksFixture.reply("results", [PublicBooksFixture.brasiliana]), "", 1),
+            (PublicBooksFixture.reply("noResults", []), L10n.string("discovery.noResults"), 0),
+            (PublicBooksFixture.reply("catalogUnavailable", [PublicBooksFixture.camara]),
+             L10n.string("discovery.gutenbergUnavailable"), 1),
+            (PublicBooksFixture.reply("failed", []), L10n.string("discovery.searchFailed"), 0),
+            (Data("<html>Unavailable</html>".utf8), L10n.string("discovery.searchFailed"), 0),
+        ]
+        for outcome in outcomes {
+            let discovery = PublicDomainDiscovery(catalog: PublicDomainCatalog(searchReply: { _ in outcome.reply })) { _ in
+                throw URLError(.unsupportedURL)
+            }
+            var shownWhileSearching: [String] = []
+            await waitForIdle(discovery, after: "search") {
+                discovery.search("Casmurro", language: .all)
+                shownWhileSearching.append(discovery.message)
+            }
+            XCTAssertEqual(shownWhileSearching, [L10n.string("discovery.searching")])
+            XCTAssertEqual(discovery.activity, .idle)
+            XCTAssertEqual(discovery.message, outcome.message)
+            XCTAssertEqual(discovery.editions.count, outcome.editions)
+        }
+    }
+
     @MainActor
     private func waitForIdle(_ discovery: PublicDomainDiscovery, after operation: String, start: () -> Void) async {
         let settled = expectation(description: "Discovery returns to idle after \(operation)")
@@ -141,25 +159,20 @@ final class PublicDomainDiscoveryTests: XCTestCase {
     }
 }
 
-/// Real Gutendex responses, recorded once and shared with the Flutter tests.
+/// Rust's search over the recorded catalog, then the download and import of what it lists.
 final class PublicDomainRecordedCatalogTests: XCTestCase {
     @MainActor
     func testRecordedSearchInEachLanguageDownloadsAndImportsItsFirstBook() async throws {
         let cases = [("pt", "Machado de Assis"), ("en", "Mark Twain"), ("es", "Cervantes"),
                      ("fr", "Victor Hugo"), ("de", "Goethe")]
         let manager = FileManager.default
-        let fixtures = URL(fileURLWithPath: #filePath)
-            .appendingPathComponent("../../../../flutter_app/test/fixtures/gutendex").standardized
         let epub = try EpubFixture.create()
         defer { try? manager.removeItem(at: epub) }
+        let search = try PublicBooksFixture.search()
 
         for (language, query) in cases {
-            let recorded = try Data(contentsOf: fixtures.appendingPathComponent("\(language).json"))
             var requested: [URL] = []
-            let catalog = PublicDomainCatalog(searchData: { request in
-                (recorded, try XCTUnwrap(HTTPURLResponse(
-                    url: XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil)))
-            }, downloadFile: { request, _ in
+            let catalog = PublicDomainCatalog(searchReply: search, downloadFile: { request, _ in
                 let url = try XCTUnwrap(request.url)
                 requested.append(url)
                 let file = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -174,7 +187,9 @@ final class PublicDomainRecordedCatalogTests: XCTestCase {
 
             let file = try await catalog.download(edition)
             defer { try? manager.removeItem(at: file.deletingLastPathComponent()) }
-            XCTAssertEqual(requested, [edition.files[0].url], language)
+            // The verified mirror of a reviewed edition comes before the catalog's own file.
+            XCTAssertEqual(requested.count, 1, language)
+            XCTAssertEqual(requested.first?.scheme, "https", language)
 
             let root = manager.temporaryDirectory.appendingPathComponent("recorded-library-\(UUID())")
             let suite = "library.discovery.\(UUID())"
