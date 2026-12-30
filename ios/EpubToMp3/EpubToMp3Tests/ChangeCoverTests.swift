@@ -92,6 +92,27 @@ final class ChangeCoverTests: XCTestCase {
         XCTAssertEqual(model.messageKey, "cover.unavailable")
     }
 
+    /// Reading a missing cover again must neither replace the chosen one nor bring it back.
+    func testReadingStoredCoversAgainKeepsTheChosenCoverAndNeverResurrectsIt() async throws {
+        let source = try EpubFixture.createWithNestedCover()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let saved = BookEntity(id: "nested", title: "Synthetic",
+                               bookmark: try LibraryBookmarkAccess.makeBookmark(for: source),
+                               displayFilename: "nested.epub", addedAt: Date(timeIntervalSince1970: 0))
+        defaults.set(try JSONEncoder().encode([saved]), forKey: "library")
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library")
+        library.setChosenCover(Data([9]), of: "nested")
+        await library.refreshStoredCovers()
+        let own = try XCTUnwrap(library.books[0].coverPNG)
+        XCTAssertEqual(library.books[0].displayCoverPNG, Data([9]))
+
+        library.setChosenCover(nil, of: "nested")
+        await library.refreshStoredCovers()
+        XCTAssertNil(library.books[0].chosenCover)
+        XCTAssertEqual(library.books[0].displayCoverPNG, own)
+        try await library.flushPersistence()
+    }
+
     func testRustPlansTheSearchThroughTheLibrary() throws {
         let request = Data(#"{"action":"plan","title":"Kenobi_z_library"}"#.utf8)
         let reply = try ConverterFFIAdapter().coverSearchJSON(request: request)
