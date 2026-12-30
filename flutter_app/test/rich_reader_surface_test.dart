@@ -183,6 +183,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(offset(), greaterThan(0));
       expect(find.byType(RawImage), style == 'none' ? findsNothing : findsOneWidget);
+      // SLOW-PAGE-TURN: the first pump only started the turn; 240 ms later the page is still.
+      await tester.pump(const Duration(milliseconds: 240));
+      await tester.pump();
+      expect(find.byType(RawImage), findsNothing);
       await tester.pumpAndSettle();
       expect(find.byType(RawImage), findsNothing);
     });

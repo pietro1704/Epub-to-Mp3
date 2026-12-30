@@ -97,6 +97,24 @@ void main() {
     expect(_offset(tester), greaterThan(100));
   });
 
+  testWidgets('a released page lands within 180 ms (SLOW-PAGE-TURN)', (
+    tester,
+  ) async {
+    await _pump(tester, ReaderLayout.paginated, events: []);
+    final gesture = await tester.startGesture(const Offset(380, 250));
+    for (var i = 0; i < 7; i++) {
+      await gesture.moveBy(const Offset(-40, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(_curl, findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    expect(_curl, findsNothing);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('letting go before the middle lays the page back', (tester) async {
     await _pump(tester, ReaderLayout.paginated, events: []);
     final gesture = await tester.startGesture(const Offset(380, 250));

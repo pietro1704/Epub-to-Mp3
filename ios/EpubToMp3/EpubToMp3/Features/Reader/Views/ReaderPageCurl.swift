@@ -18,6 +18,7 @@ final class ReaderPageCurl {
     init(host: UIView) {
         self.host = host
         pageController.view.accessibilityIdentifier = "reader.pageCurl"
+        pageController.view.layer.speed = PageTurnTiming.systemCurlSpeed
     }
 
     /// True while a curl is on screen, so no other input may turn the page.

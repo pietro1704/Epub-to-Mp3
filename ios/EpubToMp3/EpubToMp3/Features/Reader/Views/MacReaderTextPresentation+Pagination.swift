@@ -45,7 +45,7 @@ extension MacReaderTextPresentation {
         host.addSubview(overlay, positioned: .above, relativeTo: contentScrollView)
         pageSlide = overlay
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.35
+            context.duration = PageTurnTiming.turn
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             old.animator().setFrameOrigin(NSPoint(x: -travel, y: 0))
             new.animator().setFrameOrigin(.zero)
@@ -143,7 +143,7 @@ extension MacReaderTextPresentation {
 
     private func endSwipe(_ swipe: MacPageSwipe, turns: Bool) {
         guard turns else {
-            swipe.overlay?.finish(toward: 0, duration: 0.25)
+            swipe.overlay?.finish(toward: 0, duration: PageTurnTiming.release)
             return
         }
         guard let target = swipe.target, let overlay = swipe.overlay else {
@@ -154,7 +154,7 @@ extension MacReaderTextPresentation {
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: target))
         contentScrollView.reflectScrolledClipView(clip)
         updatePageMask()
-        overlay.finish(duration: 0.3)
+        overlay.finish(duration: PageTurnTiming.release)
         persistReadingProgress()
     }
 
