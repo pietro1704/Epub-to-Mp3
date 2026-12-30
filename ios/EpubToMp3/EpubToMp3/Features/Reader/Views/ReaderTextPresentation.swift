@@ -207,7 +207,6 @@ final class ReaderTextPresentation {
         // The fallback belongs to a single measured chapter and viewport.
         // A new chapter must always be allowed to attempt canonical paging.
         forcesScrollingForOversizedFragment = false
-        lastInlineImageFit = nil
         let epubIndex = ReaderPlaybackAnchor.epubIndex(
             forReaderPosition: index,
             in: document.fulltext?.chapters ?? []
@@ -240,6 +239,9 @@ final class ReaderTextPresentation {
                 size: settings.readerPointSize)
             composition.textView.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: font)
         }
+        // Importing HTML spins the run loop: a layout pass inside it fits the previous chapter's text and
+        // records the size. Forget that size only now, so the new chapter's pictures are fitted too.
+        lastInlineImageFit = nil
         requestTextLayoutRefresh()
         annotations.repaintSavedHighlights(chapterIndex: index)
         if isUITestFixture {
