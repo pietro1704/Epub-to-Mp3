@@ -83,7 +83,10 @@ pub(super) fn book_image_bytes(book: &Path, reference: &str) -> Result<Vec<u8>, 
         .strip_prefix(BOOK_PREFIX)
         .ok_or("not a book image")?;
     let mut archive = open_book(book).ok_or("the book has no images")?;
-    let entry = archive.by_name(name).map_err(|error| error.to_string())?;
+    let index = crate::zip_names::member_index(&archive, name)
+        .map_err(|error| error.to_string())?
+        .ok_or("the book has no such image")?;
+    let entry = archive.by_index(index).map_err(|error| error.to_string())?;
     read_bounded(entry, MAX_IMAGE_BYTES)
 }
 
@@ -99,7 +102,9 @@ pub(super) fn book_candidates(book: &Path) -> Vec<CoverCandidate> {
         let Ok(entry) = archive.by_index(index) else {
             continue;
         };
-        let name = entry.name().to_owned();
+        let Ok(name) = entry.name().map(std::borrow::Cow::into_owned) else {
+            continue;
+        };
         let lower = name.to_ascii_lowercase();
         let is_image = [".jpg", ".jpeg", ".png", ".webp", ".gif"]
             .iter()
