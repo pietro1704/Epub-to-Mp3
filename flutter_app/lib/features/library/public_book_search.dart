@@ -95,7 +95,33 @@ class PublicBookSearch {
     return '${caches.path}/PublicBooks';
   }
 
+  /// One page of matches. When the converter cannot answer, the first page still offers the
+  /// verified editions that match, flagged as such.
   Future<PublicBookPage> search(
+    String query,
+    PublicBookLanguage language,
+    int page,
+  ) async {
+    try {
+      return await _converterPage(query, language, page);
+    } on Exception {
+      final verified = [
+        if (page == 1)
+          for (final book in searchPublicBooks(query, language.name))
+            if (language == PublicBookLanguage.all ||
+                book.language == language.name)
+              book,
+      ];
+      if (verified.isEmpty) rethrow;
+      return PublicBookPage(
+        books: verified,
+        hasMore: false,
+        gutenbergUnavailable: true,
+      );
+    }
+  }
+
+  Future<PublicBookPage> _converterPage(
     String query,
     PublicBookLanguage language,
     int page,
@@ -126,7 +152,7 @@ class PublicBookSearch {
         'query': query,
         'language': language.name,
         'page': page,
-        if (cacheDir != null) 'cacheDir': cacheDir,
+        'cacheDir': ?cacheDir,
       }),
     );
   }

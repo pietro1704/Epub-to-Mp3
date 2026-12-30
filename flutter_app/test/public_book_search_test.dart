@@ -207,7 +207,7 @@ void main() {
         cacheDirectory: () async => null,
       );
       await expectLater(
-        search.search('alice', PublicBookLanguage.all, 1),
+        search.search('no such book', PublicBookLanguage.all, 1),
         throwsA(isA<PublicBookSearchFailed>()),
       );
     });
@@ -218,7 +218,7 @@ void main() {
         cacheDirectory: () async => null,
       );
       await expectLater(
-        search.search('alice', PublicBookLanguage.all, 1),
+        search.search('no such book', PublicBookLanguage.all, 1),
         throwsA(isA<PublicBookSearchFailed>()),
       );
     });
@@ -230,11 +230,29 @@ void main() {
         timeout: const Duration(milliseconds: 10),
       );
       await expectLater(
-        search.search('alice', PublicBookLanguage.all, 1),
+        search.search('no such book', PublicBookLanguage.all, 1),
         throwsA(isA<PublicBookSearchTimeout>()),
       );
     });
   });
+
+  test(
+    'without an answer the first page offers the verified editions that match',
+    () async {
+      final search = PublicBookSearch(
+        call: (_) async => null,
+        cacheDirectory: () async => null,
+      );
+      final page = await search.search('alice', PublicBookLanguage.all, 1);
+      expect(page.gutenbergUnavailable, isTrue);
+      expect(page.books.single.title, "Alice's Adventures in Wonderland");
+      expect(page.hasMore, isFalse);
+      await expectLater(
+        search.search('alice', PublicBookLanguage.all, 2),
+        throwsA(isA<PublicBookSearchFailed>()),
+      );
+    },
+  );
 
   test('downloads accept a Gutenberg edition from the catalog and nothing else', () {
     expect(
