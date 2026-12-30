@@ -18,6 +18,7 @@ import 'public_book_discovery_sheet.dart';
 import 'public_book_download.dart';
 import 'whole_book_download.dart';
 import 'public_book_import.dart';
+import '../../design_system/menu_animation.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/app_settings.dart' show ReadingPositionSettings;
 import '../../models/book_entity.dart';
@@ -504,6 +505,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           Semantics(
             label: t.sortLibrary,
             child: PopupMenuButton<_SortMode>(
+              popUpAnimationStyle: kMenuAnimationStyle,
               icon: const Icon(Icons.sort),
               tooltip: t.sortLibrary,
               onSelected: (mode) {
@@ -523,6 +525,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           Semantics(
             label: t.libraryColumns,
             child: PopupMenuButton<int>(
+              popUpAnimationStyle: kMenuAnimationStyle,
               icon: const Icon(Icons.view_column_outlined),
               tooltip: t.libraryColumns,
               onSelected: (count) {
