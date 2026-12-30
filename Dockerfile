@@ -15,7 +15,7 @@
 # Keep in step with .ruby-version and the tool versions in mise.toml.
 ARG RUBY_VERSION=4.0.10
 ARG RUST_VERSION=1.100.1
-ARG NODE_VERSION=26.14.0
+ARG NODE_VERSION=26.15.0
 
 # Stage 1: Rust/WASM bindings. The workspace manifest lists every member, so
 # the crates and native trees are both needed to resolve it.
