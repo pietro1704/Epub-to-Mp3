@@ -82,22 +82,39 @@ final class ReaderPageNavigationTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: defaults)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let animationsWereEnabled = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(true)
+        // Without the app's scene nothing is drawn, and every animation ends at once.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
         let root = UIViewController()
         window.rootViewController = root
-        window.isHidden = false
-        defer { window.isHidden = true; window.rootViewController = nil }
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previousKeyWindow?.makeKeyAndVisible()
+            UIView.setAnimationsEnabled(animationsWereEnabled)
+        }
+        try await Task.sleep(nanoseconds: 300_000_000)
         let scroll = UIScrollView(frame: root.view.bounds)
         scroll.contentSize = CGSize(width: 320, height: 1200)
         root.view.addSubview(scroll)
         let navigation = ReaderPageNavigation(view: root.view, scrollView: scroll,
             pageUnderflowGuard: UIView(), pageOverflowGuard: UIView(), settings: settings, beforeSnapshot: {})
 
-        /// The best of three, because a busy runner only ever makes a turn look slower.
-        @MainActor func best(_ turn: @MainActor () async throws -> TimeInterval) async throws -> TimeInterval {
+        /// The middle of three: neither a busy runner nor a turn UIKit skipped decides the result.
+        @MainActor func middle(_ name: String,
+                               _ turn: @MainActor () async throws -> TimeInterval) async throws -> TimeInterval {
             var times: [TimeInterval] = []
-            for _ in 0..<3 { times.append(try await turn()) }
-            return try XCTUnwrap(times.min())
+            for _ in 0..<3 {
+                times.append(try await turn())
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            print("SLOW-PAGE-TURN \(name) \(times)")
+            return times.sorted()[1]
         }
         @MainActor func readerTurn() async throws -> TimeInterval {
             XCTAssertTrue(navigation.begin())
@@ -109,7 +126,7 @@ final class ReaderPageNavigationTests: XCTestCase {
             navigation.settle()
             return CACurrentMediaTime() - start
         }
-        let system = try await best {
+        let system = try await middle("system") {
             let pages = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
             root.addChild(pages)
             pages.view.frame = root.view.bounds
@@ -117,6 +134,8 @@ final class ReaderPageNavigationTests: XCTestCase {
             pages.didMove(toParent: root)
             defer { pages.view.removeFromSuperview(); pages.removeFromParent() }
             pages.setViewControllers([UIViewController()], direction: .forward, animated: false)
+            pages.view.layoutIfNeeded()
+            try await Task.sleep(nanoseconds: 100_000_000)
             var ended = false
             let start = CACurrentMediaTime()
             pages.setViewControllers([UIViewController()], direction: .forward, animated: true) { _ in ended = true }
@@ -126,10 +145,12 @@ final class ReaderPageNavigationTests: XCTestCase {
         }
 
         settings.pageTurnStyle = .flip
-        let flip = try await best(readerTurn)
+        let flip = try await middle("flip", readerTurn)
         settings.pageTurnStyle = .slide
-        let slide = try await best(readerTurn)
-        print("SLOW-PAGE-TURN system=\(system) flip=\(flip) slide=\(slide)")
+        let slide = try await middle("slide", readerTurn)
+        XCTAssertGreaterThan(system, 0.15, "the reference curl did not animate, so it measures nothing")
+        XCTAssertGreaterThan(flip, 0.05, "the curl did not animate")
+        XCTAssertGreaterThan(slide, 0.05, "the slide did not animate")
         XCTAssertLessThan(flip, system * 0.75, "the curl must be quicker than the system's")
         XCTAssertLessThan(slide, 0.32, "the slide must be quick")
     }
