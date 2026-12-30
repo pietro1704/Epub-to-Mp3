@@ -244,6 +244,31 @@ final class LibraryPDFCoverRefreshTests: XCTestCase {
         try await fixture.store.flushPersistence()
     }
 
+    /// KENOBI-NO-COVER: a book saved without its cover gets it when the library opens,
+    /// with no new import.
+    func testTheLibraryRecoversACoverAnEarlierVersionCouldNotRead() async throws {
+        let source = try EpubFixture.createWithNestedCover()
+        let suite = "nested-cover-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: source); defaults.removePersistentDomain(forName: suite) }
+        let saved = BookEntity(id: "nested", title: "Synthetic", bookmark: try LibraryBookmarkAccess.makeBookmark(for: source),
+                               displayFilename: "nested.epub", addedAt: Date(timeIntervalSince1970: 0))
+        defaults.set(try JSONEncoder().encode([saved]), forKey: "library")
+        let store = LibraryStore(defaults: defaults, defaultsKey: "library")
+        XCTAssertNil(store.books.first?.coverPNG)
+
+        let controller = MacLibraryViewController(library: store,
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"),
+            onOpenBook: { _ in }, onDownloadBook: { _ in }, onConvertBook: { _ in })
+        _ = controller.view
+        for _ in 0..<500 where store.books.first?.coverPNG == nil {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNotNil(store.books.first?.coverPNG, "The saved book must get its own cover back")
+        XCTAssertNil(store.books.first?.pdfCoverVersion)
+        try await store.flushPersistence()
+    }
+
     private func verifyInvalidatedOpen(cancel: Bool) async throws {
         let manager = PDFCoverCopyFileManager()
         let fixture = try PDFCoverFixture(manager: manager)

@@ -57,4 +57,31 @@ final class FilenameCoverTests: XCTestCase {
         XCTAssertNotNil(saved[0].generatedCoverPNG)
         XCTAssertNil(saved[1].generatedCoverPNG)
     }
+
+    #if os(iOS)
+    /// KENOBI-NO-COVER: a book saved without its cover gets it when the library opens,
+    /// with no new import.
+    @MainActor
+    func testTheLibraryRecoversACoverAnEarlierVersionCouldNotRead() async throws {
+        let source = try EpubFixture.createWithNestedCover()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let saved = BookEntity(id: "nested", title: "Synthetic", bookmark: try LibraryBookmarkAccess.makeBookmark(for: source),
+                               displayFilename: "nested.epub", addedAt: Date(timeIntervalSince1970: 0))
+        defaults.set(try JSONEncoder().encode([saved]), forKey: "library")
+        let store = LibraryStore(defaults: defaults, defaultsKey: "library")
+        XCTAssertNil(store.books.first?.coverPNG)
+
+        let controller = LibraryScreenController(
+            library: store, settings: AppSettings(defaults: defaults),
+            player: AudioPlayer(), playerPresentation: PlayerPresentation(defaults: defaults),
+            bookmarkStore: BookmarkStore(defaults: defaults, storageKey: "bookmarks"))
+        controller.loadViewIfNeeded()
+        for _ in 0..<500 where store.books.first?.coverPNG == nil {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNotNil(store.books.first?.coverPNG, "The saved book must get its own cover back")
+        XCTAssertNil(store.books.first?.pdfCoverVersion)
+        try await store.flushPersistence()
+    }
+    #endif
 }
