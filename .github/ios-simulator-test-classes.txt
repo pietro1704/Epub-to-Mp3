@@ -227,6 +227,7 @@ ReaderFontChoiceControllerTests
 ReaderHighlightContrastTests
 ReaderHighlightEditorTests
 ReaderHtmlRenderingWiringTests
+ReaderImagePageTurnTests
 ReaderInlineImageLayoutTests
 ReaderLargestFontPaginationTests
 ReaderLinkContrastTests
