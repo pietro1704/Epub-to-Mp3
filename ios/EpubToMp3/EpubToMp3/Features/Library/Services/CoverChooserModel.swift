@@ -24,8 +24,11 @@ final class CoverChooserModel {
     private var found: [CoverCandidate] = []
     private var fileImage: Data?
     private var picked: String?
+    /// Rust's list from `plan`; empty until it answers.
+    private var sources: [String] = []
     private var pendingSources = 0
     private var isOffline = false
+    private var sourceFailed = false
     /// Answers for an earlier search or a closed sheet are dropped.
     private var generation = 0
     /// Rankings answer in any order; only the latest one is shown.
@@ -52,29 +55,42 @@ final class CoverChooserModel {
         if hasImageError { return "cover.failed" }
         if isSearching { return "cover.searching" }
         if isOffline { return "cover.offline" }
-        return candidates.isEmpty ? "cover.empty" : nil
+        guard candidates.isEmpty else { return nil }
+        return sourceFailed ? "cover.unavailable" : "cover.empty"
     }
 
-    func start() {
+    func start() { planAndSearch(nil) }
+
+    /// Searches `text`, or the planned query, in the sources Rust lists.
+    private func planAndSearch(_ text: String?) {
         guard let book = library.books.first(where: { $0.id == bookID }) else { return }
         isSearching = true
         let request: [String: Any] = ["action": "plan", "title": book.title, "author": book.author ?? "",
                                       "fileName": book.displayFilename]
         send(.search, request) { [weak self] (plan: Plan?) in
             guard let self else { return }
-            self.search(plan?.query ?? book.resolvedTitle)
+            guard let plan, !plan.sources.isEmpty else {
+                self.query = text ?? book.resolvedTitle
+                self.isSearching = false
+                self.sourceFailed = true
+                self.onChange?()
+                return
+            }
+            self.sources = plan.sources
+            self.search(text ?? plan.query)
         }
     }
 
     func search(_ text: String) {
         generation += 1
+        guard !sources.isEmpty else { return planAndSearch(text) }
         query = text
         found = []
         isOffline = false
+        sourceFailed = false
         hasImageError = false
         isApplying = false
         picked = picked == CoverCandidate.fileID ? picked : nil
-        let sources = ["book", "itunes", "openLibrary", "googleBooks"]
         pendingSources = sources.count
         isSearching = true
         rank()
@@ -86,6 +102,7 @@ final class CoverChooserModel {
                 self.pendingSources -= 1
                 self.isSearching = self.pendingSources > 0
                 self.isOffline = self.isOffline || answer?.error == "offline"
+                self.sourceFailed = self.sourceFailed || ["limited", "failed"].contains(answer?.error)
                 self.found += answer?.candidates ?? []
                 self.rank()
                 self.loadThumbnails(answer?.candidates ?? [])
@@ -194,7 +211,10 @@ final class CoverChooserModel {
         }
     }
 
-    private struct Plan: Decodable { let query: String }
+    private struct Plan: Decodable {
+        let query: String
+        let sources: [String]
+    }
     private struct Answer: Decodable {
         let candidates: [CoverCandidate]
         let error: String?

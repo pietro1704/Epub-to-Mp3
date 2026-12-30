@@ -740,6 +740,7 @@
 "cover.searching" = "Searching for covers…";
 "cover.empty" = "No covers found. Try another search or choose an image.";
 "cover.offline" = "You appear to be offline. Covers from the book and your own images still work.";
+"cover.unavailable" = "No covers found, and some sources did not answer. Try again later or choose an image.";
 "cover.recommended" = "Recommended";
 "cover.use" = "Use this cover";
 "cover.chooseImage" = "Choose image…";

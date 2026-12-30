@@ -1610,6 +1610,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get coverOffline => 'Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.';
 
   @override
+  String get coverUnavailable => 'Nenhuma capa encontrada e algumas fontes não responderam. Tente mais tarde ou escolha uma imagem.';
+
+  @override
   String get coverRecommended => 'Recomendada';
 
   @override

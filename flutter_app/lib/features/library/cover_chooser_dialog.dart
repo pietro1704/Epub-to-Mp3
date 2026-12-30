@@ -92,6 +92,7 @@ class _CoverChooserDialogState extends State<CoverChooserDialog> {
       CoverMessage.failed => t.coverFailed,
       CoverMessage.searching => t.coverSearching,
       CoverMessage.offline => t.coverOffline,
+      CoverMessage.unavailable => t.coverUnavailable,
       CoverMessage.empty => t.coverEmpty,
       null => null,
     };
@@ -182,7 +183,6 @@ class _CoverChooserDialogState extends State<CoverChooserDialog> {
         : null;
     final source = switch (candidate.source) {
       'openLibrary' => 'Open Library',
-      'googleBooks' => 'Google Books',
       'itunes' => 'Apple Books',
       CoverCandidate.fileId => t.coverYourImage,
       _ => t.coverFromBook,

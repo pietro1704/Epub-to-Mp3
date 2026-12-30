@@ -740,6 +740,7 @@
 "cover.searching" = "Procurando capas…";
 "cover.empty" = "Nenhuma capa encontrada. Tente outra busca ou escolha uma imagem.";
 "cover.offline" = "Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.";
+"cover.unavailable" = "Nenhuma capa encontrada e algumas fontes não responderam. Tente mais tarde ou escolha uma imagem.";
 "cover.recommended" = "Recomendada";
 "cover.use" = "Usar esta capa";
 "cover.chooseImage" = "Escolher imagem…";

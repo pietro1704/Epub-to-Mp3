@@ -34,7 +34,6 @@ fn score(candidate: &CoverCandidate, wanted: &[String]) -> Score {
     let source = match candidate.source {
         CoverSource::Itunes => 0.3,
         CoverSource::OpenLibrary => 0.2,
-        CoverSource::GoogleBooks => 0.1,
         CoverSource::Book => 0.0,
     };
     Score {

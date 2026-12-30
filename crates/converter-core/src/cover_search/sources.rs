@@ -17,15 +17,6 @@ pub(super) fn search_url(source: CoverSource, query: &str) -> Option<Url> {
                 ("fields", "key,title,author_name,cover_i"),
             ],
         ),
-        CoverSource::GoogleBooks => (
-            "https://www.googleapis.com/books/v1/volumes",
-            vec![
-                ("q", query),
-                ("maxResults", RESULT_LIMIT),
-                ("printType", "books"),
-                ("fields", "items(id,volumeInfo(title,authors,imageLinks))"),
-            ],
-        ),
         CoverSource::Itunes => (
             "https://itunes.apple.com/search",
             vec![
@@ -95,27 +86,6 @@ pub(super) fn parse_results(
                     joined(&book["author_name"]),
                     url("M"),
                     url("L"),
-                ))
-            })
-            .collect(),
-        CoverSource::GoogleBooks => list("items")
-            .iter()
-            .filter_map(|item| {
-                let info = &item["volumeInfo"];
-                let link = info["imageLinks"]["thumbnail"]
-                    .as_str()
-                    .or_else(|| info["imageLinks"]["smallThumbnail"].as_str())?;
-                // Google still answers with plain HTTP links that also work over HTTPS.
-                let thumbnail = link
-                    .replacen("http://", "https://", 1)
-                    .replace("&edge=curl", "");
-                let image = format!("{thumbnail}&fife=w800");
-                Some(candidate(
-                    source,
-                    &info["title"],
-                    joined(&info["authors"]),
-                    thumbnail,
-                    image,
                 ))
             })
             .collect(),

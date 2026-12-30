@@ -78,7 +78,7 @@ class CoverCandidate {
   String get image => json['image'] as String? ?? '';
 }
 
-enum CoverMessage { failed, searching, offline, empty }
+enum CoverMessage { failed, searching, offline, unavailable, empty }
 
 /// The "Change cover" chooser. Rust plans, searches, ranks and validates; nothing changes
 /// until the caller stores what [apply] returns.
@@ -86,7 +86,6 @@ class CoverChooserModel extends ChangeNotifier {
   CoverChooserModel({required this.book, CoverSearchCall? call})
     : _call = call ?? platformCoverSearch();
 
-  static const _sources = ['book', 'itunes', 'openLibrary', 'googleBooks'];
   static const _thumbnailWorkers = 4;
 
   final BookEntity book;
@@ -100,10 +99,13 @@ class CoverChooserModel extends ChangeNotifier {
   bool isSearching = false;
   bool isApplying = false;
 
+  /// Rust's list from `plan`; empty until it answers.
+  List<String> _sources = const [];
   List<CoverCandidate> _found = [];
   Uint8List? _fileImage;
   String? _picked;
   bool _isOffline = false;
+  bool _sourceFailed = false;
   bool _hasImageError = false;
   bool _disposed = false;
 
@@ -119,10 +121,15 @@ class CoverChooserModel extends ChangeNotifier {
     if (_hasImageError) return CoverMessage.failed;
     if (isSearching) return CoverMessage.searching;
     if (_isOffline) return CoverMessage.offline;
-    return candidates.isEmpty ? CoverMessage.empty : null;
+    if (candidates.isNotEmpty) return null;
+    return _sourceFailed ? CoverMessage.unavailable : CoverMessage.empty;
   }
 
-  Future<void> start() async {
+  Future<void> start() => _planAndSearch(null);
+
+  /// Searches [text], or the planned query, in the sources Rust lists.
+  Future<void> _planAndSearch(String? text) async {
+    final generation = _generation;
     isSearching = true;
     final plan = await _send({
       'action': 'plan',
@@ -130,15 +137,26 @@ class CoverChooserModel extends ChangeNotifier {
       'author': book.author ?? '',
       'fileName': book.displayFilename,
     });
-    if (_disposed) return;
-    await search(plan?['query'] as String? ?? book.resolvedTitle);
+    if (_disposed || generation != _generation) return;
+    final sources = (plan?['sources'] as List?)?.cast<String>() ?? const [];
+    if (sources.isEmpty) {
+      query = text ?? book.resolvedTitle;
+      isSearching = false;
+      _sourceFailed = true;
+      notifyListeners();
+      return;
+    }
+    _sources = sources;
+    await search(text ?? plan?['query'] as String? ?? book.resolvedTitle);
   }
 
   Future<void> search(String text) async {
     final generation = ++_generation;
+    if (_sources.isEmpty) return _planAndSearch(text);
     query = text;
     _found = [];
     _isOffline = false;
+    _sourceFailed = false;
     _hasImageError = false;
     isApplying = false;
     if (_picked != CoverCandidate.fileId) _picked = null;
@@ -158,6 +176,8 @@ class CoverChooserModel extends ChangeNotifier {
           pending--;
           isSearching = pending > 0;
           _isOffline = _isOffline || answer?['error'] == 'offline';
+          _sourceFailed =
+              _sourceFailed || const ['limited', 'failed'].contains(answer?['error']);
           final found = [
             for (final item in answer?['candidates'] as List? ?? const [])
               CoverCandidate((item as Map).cast<String, dynamic>()),

@@ -27,7 +27,9 @@ final class ChangeCoverTests: XCTestCase {
                                     "thumbnail": "https://a.mzstatic.com/s", "image": "https://a.mzstatic.com/l"]
         var reply: [String: Any] = ["error": NSNull()]
         switch request["action"] as? String {
-        case "plan": reply["query"] = "Kenobi"
+        case "plan":
+            reply["query"] = "Kenobi"
+            reply["sources"] = ["book", "itunes", "openLibrary"]
         case "search":
             reply["candidates"] = request["source"] as? String == "itunes" ? [apple] : []
             if request["source"] as? String == "openLibrary" { reply["error"] = "offline" }
@@ -78,6 +80,51 @@ final class ChangeCoverTests: XCTestCase {
         CoverChooserModel(bookID: "a", library: library, work: fakeWork).restoreOriginal()
         XCTAssertEqual(library.books[0].displayCoverPNG, Data([4]))
         XCTAssertEqual(library.books[0].coverCacheKey, originalKey)
+    }
+
+    func testASourceThatDidNotAnswerIsToldApartFromNoCovers() throws {
+        let model = CoverChooserModel(bookID: "a", library: try store()) { _, body, completion in
+            let request = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            var reply: [String: Any] = ["candidates": [Any](), "query": "Kenobi",
+                                        "sources": ["itunes", "openLibrary"]]
+            if request["source"] as? String == "openLibrary" { reply["error"] = "limited" }
+            let data = try? JSONSerialization.data(withJSONObject: reply)
+            MainActor.assumeIsolated { completion(data) }
+        }
+        model.start()
+        XCTAssertEqual(model.messageKey, "cover.unavailable")
+    }
+
+    func testAFailedPlanSearchesNothingAndShowsTheFailure() throws {
+        var calls = 0
+        let model = CoverChooserModel(bookID: "a", library: try store()) { _, _, completion in
+            calls += 1
+            MainActor.assumeIsolated { completion(nil) }
+        }
+        model.start()
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(model.messageKey, "cover.unavailable")
+    }
+
+    /// Reading a missing cover again must neither replace the chosen one nor bring it back.
+    func testReadingStoredCoversAgainKeepsTheChosenCoverAndNeverResurrectsIt() async throws {
+        let source = try EpubFixture.createWithNestedCover()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let saved = BookEntity(id: "nested", title: "Synthetic",
+                               bookmark: try LibraryBookmarkAccess.makeBookmark(for: source),
+                               displayFilename: "nested.epub", addedAt: Date(timeIntervalSince1970: 0))
+        defaults.set(try JSONEncoder().encode([saved]), forKey: "library")
+        let library = LibraryStore(defaults: defaults, defaultsKey: "library")
+        library.setChosenCover(Data([9]), of: "nested")
+        await library.refreshStoredCovers()
+        let own = try XCTUnwrap(library.books[0].coverPNG)
+        XCTAssertEqual(library.books[0].displayCoverPNG, Data([9]))
+
+        library.setChosenCover(nil, of: "nested")
+        await library.refreshStoredCovers()
+        XCTAssertNil(library.books[0].chosenCover)
+        XCTAssertEqual(library.books[0].displayCoverPNG, own)
+        try await library.flushPersistence()
     }
 
     func testRustPlansTheSearchThroughTheLibrary() throws {

@@ -1,5 +1,4 @@
-//! Recorded answers for "Kenobi John Jackson Miller"; Google's is written to its documented
-//! shape because the keyless quota was exhausted when the others were recorded.
+//! Recorded answers for "Kenobi John Jackson Miller".
 use super::*;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -9,8 +8,7 @@ const DIRTY_TITLE: &str = "Kenobi_Star_Wars_Legends_John_Jackso_z_library";
 fn recorded(url: &Url) -> Result<Vec<u8>, FetchError> {
     Ok(match url.host_str() {
         Some("openlibrary.org") => include_bytes!("fixtures/open_library.json").to_vec(),
-        Some("itunes.apple.com") => include_bytes!("fixtures/itunes.json").to_vec(),
-        _ => include_bytes!("fixtures/google_books.json").to_vec(),
+        _ => include_bytes!("fixtures/itunes.json").to_vec(),
     })
 }
 
@@ -46,7 +44,7 @@ fn a_dirty_file_name_becomes_a_readable_query() {
         offline,
     );
     assert_eq!(reply["query"], "Kenobi Star Wars Legends John Jackso");
-    assert_eq!(reply["sources"].as_array().unwrap().len(), 4);
+    assert_eq!(reply["sources"].as_array().unwrap().len(), 3);
     let reply = call(
         json!({"action": "plan", "title": " ", "author": null,
                "fileName": "Dune (Frank Herbert) (Z-Library).epub"}),
@@ -83,7 +81,7 @@ fn a_source_with_no_result_is_asked_again_with_a_shorter_query() {
 
 #[test]
 fn every_source_yields_https_covers() {
-    for source in ["openLibrary", "googleBooks", "itunes"] {
+    for source in ["openLibrary", "itunes"] {
         let candidates = found(source);
         assert!(!candidates.is_empty(), "{source}");
         for candidate in candidates {
@@ -93,12 +91,11 @@ fn every_source_yields_https_covers() {
             }
         }
     }
-    assert_eq!(found("googleBooks").len(), 1);
 }
 
 #[test]
 fn the_recommended_kenobi_cover_is_apples_and_a_pick_stays_selected() {
-    let candidates: Vec<Value> = ["openLibrary", "googleBooks", "itunes"]
+    let candidates: Vec<Value> = ["openLibrary", "itunes"]
         .iter()
         .flat_map(|source| found(source))
         .collect();

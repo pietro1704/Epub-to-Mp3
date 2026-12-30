@@ -503,6 +503,7 @@
   "coverSearching": "Buscando portadas…",
   "coverEmpty": "No se encontraron portadas. Prueba otra búsqueda o elige una imagen.",
   "coverOffline": "Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.",
+  "coverUnavailable": "No se encontraron portadas y algunas fuentes no respondieron. Inténtalo más tarde o elige una imagen.",
   "coverRecommended": "Recomendada",
   "coverUse": "Usar esta portada",
   "coverChooseImage": "Elegir imagen…",
