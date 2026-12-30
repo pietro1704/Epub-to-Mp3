@@ -1609,13 +1609,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get coverSearching => 'Buscando portadas…';
 
   @override
-  String get coverEmpty => 'No se encontraron portadas. Prueba otra búsqueda o elige una imagen.';
+  String get coverEmpty =>
+      'No se encontraron portadas. Prueba otra búsqueda o elige una imagen.';
 
   @override
-  String get coverOffline => 'Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.';
+  String get coverOffline =>
+      'Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.';
 
   @override
-  String get coverUnavailable => 'No se encontraron portadas y algunas fuentes no respondieron. Inténtalo más tarde o elige una imagen.';
+  String get coverUnavailable =>
+      'No se encontraron portadas y algunas fuentes no respondieron. Inténtalo más tarde o elige una imagen.';
 
   @override
   String get coverRecommended => 'Recomendada';

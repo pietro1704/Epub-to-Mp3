@@ -1600,13 +1600,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverSearching => 'Searching for covers…';
 
   @override
-  String get coverEmpty => 'No covers found. Try another search or choose an image.';
+  String get coverEmpty =>
+      'No covers found. Try another search or choose an image.';
 
   @override
-  String get coverOffline => 'You appear to be offline. Covers from the book and your own images still work.';
+  String get coverOffline =>
+      'You appear to be offline. Covers from the book and your own images still work.';
 
   @override
-  String get coverUnavailable => 'No covers found, and some sources did not answer. Try again later or choose an image.';
+  String get coverUnavailable =>
+      'No covers found, and some sources did not answer. Try again later or choose an image.';
 
   @override
   String get coverRecommended => 'Recommended';
