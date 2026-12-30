@@ -21,5 +21,9 @@ fn cover_search_plans_a_query_and_rejects_a_malformed_request() {
     assert_eq!(plan["query"], "Kenobi");
     assert_eq!(plan["sources"][0], "book");
     assert!(call("{}").is_none());
-    assert!(!converter_last_error().is_null());
+    unsafe {
+        let error = converter_last_error();
+        assert!(!error.is_null());
+        converter_string_free(error);
+    }
 }
