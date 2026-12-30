@@ -1,127 +1,242 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_app/features/library/public_book_download.dart';
 import 'package:flutter_app/features/library/public_book_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-String _page({String? next, List<Map<String, Object?>>? results}) =>
-    jsonEncode({
-      'next': next,
-      'results':
-          results ??
-          [
-            {
-              'id': 84,
-              'title': 'Frankenstein',
-              'authors': [
-                {'name': 'Shelley, Mary Wollstonecraft'},
-              ],
-              'languages': ['en'],
-              'copyright': false,
-              'formats': {
-                'application/epub+zip':
-                    'https://www.gutenberg.org/ebooks/84.epub3.images',
-                'text/html': 'https://www.gutenberg.org/ebooks/84.html.images',
-              },
-            },
-            {
-              'id': 1,
-              'title': 'Still copyrighted',
-              'authors': <Object>[],
-              'languages': ['en'],
-              'copyright': true,
-              'formats': {
-                'application/epub+zip':
-                    'https://www.gutenberg.org/ebooks/1.epub3.images',
-              },
-            },
-            {
-              'id': 2,
-              'title': 'Foreign host',
-              'authors': <Object>[],
-              'languages': ['en'],
-              'copyright': false,
-              'formats': {
-                'application/epub+zip': 'https://evil.example/book.epub',
-              },
-            },
-          ],
-    });
+Map<String, Object?> _book(
+  int id, {
+  String provider = 'gutenberg',
+  String title = 'Frankenstein',
+  List<Map<String, String>>? files,
+}) => {
+  'provider': provider,
+  'id': id,
+  'title': title,
+  'authors': ['Shelley, Mary Wollstonecraft'],
+  'languages': ['en'],
+  'files':
+      files ??
+      [
+        {
+          'format': 'epub',
+          'url': 'https://www.gutenberg.org/ebooks/$id.epub3.images',
+        },
+      ],
+  'source': 'https://www.gutenberg.org/ebooks/$id',
+};
+
+String _answer(
+  String state, {
+  List<Map<String, Object?>> books = const [],
+  bool hasMore = false,
+}) => jsonEncode({'state': state, 'books': books, 'hasMore': hasMore});
 
 void main() {
-  test('the search URL asks Gutendex for public-domain books in the chosen language', () {
-    final uri = PublicBookSearch.searchUri(
-      'dom casmurro',
-      PublicBookLanguage.pt,
-      2,
-    );
-    expect(uri.host, 'gutendex.com');
-    expect(uri.queryParameters, {
-      'search': 'dom casmurro',
-      'copyright': 'false',
-      'page': '2',
-      'languages': 'pt',
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Regression (2026-12-30): the search asked a third-party index that stopped answering, so no
+  // platform found a book. The app now asks its own converter, which owns the catalog.
+  test('a search asks the embedded converter and lists its books', () async {
+    const channel = MethodChannel('epub_to_mp3/embedded_converter');
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return jsonEncode({
+        'state': 'results',
+        'books': [
+          {
+            'provider': 'gutenberg',
+            'id': 74,
+            'title': 'The Adventures of Tom Sawyer, Complete',
+            'authors': ['Twain, Mark'],
+            'languages': ['en'],
+            'files': [
+              {
+                'format': 'epub',
+                'url': 'https://www.gutenberg.org/ebooks/74.epub3.images',
+              },
+            ],
+            'source': 'https://www.gutenberg.org/ebooks/74',
+          },
+        ],
+        'hasMore': false,
+      });
     });
-    expect(
-      PublicBookSearch.searchUri(
-        'x',
-        PublicBookLanguage.all,
-        1,
-      ).queryParameters.containsKey('languages'),
-      isFalse,
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final page = await PublicBookSearch().search(
+      'tom sawyer',
+      PublicBookLanguage.en,
+      1,
     );
+
+    expect(page.books.map((book) => book.title), [
+      'The Adventures of Tom Sawyer, Complete',
+    ]);
+    expect(page.books.single.author, 'Twain, Mark');
+    expect(calls.single.method, 'publicBooks');
+    final arguments = calls.single.arguments as Map;
+    expect(jsonDecode(arguments['request'] as String), {
+      'query': 'tom sawyer',
+      'language': 'en',
+      'page': 1,
+    });
+  });
+
+  test('the request carries the query, language, page and cache folder', () async {
+    final requests = <Object?>[];
+    final search = PublicBookSearch(
+      call: (request) async {
+        requests.add(jsonDecode(request));
+        return _answer('noResults');
+      },
+      cacheDirectory: () async => '/caches/PublicBooks',
+    );
+    final page = await search.search('dom casmurro', PublicBookLanguage.pt, 2);
+    expect(page.books, isEmpty);
+    expect(page.hasMore, isFalse);
+    expect(page.gutenbergUnavailable, isFalse);
+    expect(requests, [
+      {
+        'query': 'dom casmurro',
+        'language': 'pt',
+        'page': 2,
+        'cacheDir': '/caches/PublicBooks',
+      },
+    ]);
   });
 
   test(
-    'decoding keeps only public-domain editions with a Gutenberg EPUB or PDF',
+    'only editions of known providers with supported trusted files are listed',
     () {
       final page = PublicBookSearch.decode(
-        _page(next: 'https://gutendex.com/books/?page=2'),
+        _answer(
+          'results',
+          hasMore: true,
+          books: [
+            _book(84),
+            _book(1, provider: 'elsewhere', title: 'Unknown provider'),
+            _book(
+              2,
+              title: 'Foreign host',
+              files: [
+                {'format': 'epub', 'url': 'https://evil.example/book.epub'},
+              ],
+            ),
+            _book(
+              3,
+              title: 'Unsupported format',
+              files: [
+                {
+                  'format': 'mobi',
+                  'url': 'https://www.gutenberg.org/ebooks/3.kf8.images',
+                },
+              ],
+            ),
+            _book(
+              4,
+              title: 'PDF only',
+              files: [
+                {
+                  'format': 'pdf',
+                  'url': 'https://www.gutenberg.org/files/4/4-pdf.pdf',
+                },
+              ],
+            ),
+          ],
+        ),
       );
       expect(page.hasMore, isTrue);
-      final book = page.books.single;
-      expect(book.title, 'Frankenstein');
+      expect(page.books.map((book) => book.title), ['Frankenstein', 'PDF only']);
+      final book = page.books.first;
       expect(book.author, 'Shelley, Mary Wollstonecraft');
       expect(book.language, 'en');
+      expect(book.source, 'Project Gutenberg');
       expect(book.format, PublicBookFormat.epub);
       expect(book.sourcePage, 'https://www.gutenberg.org/ebooks/84');
+      expect(page.books.last.format, PublicBookFormat.pdf);
     },
   );
 
-  test(
-    'a failed first page falls back to the verified editions and says so',
-    () async {
+  test('an unavailable catalog lists the verified editions and says so', () {
+    final page = PublicBookSearch.decode(
+      _answer(
+        'catalogUnavailable',
+        books: [
+          _book(
+            11,
+            title: "Alice's Adventures in Wonderland",
+            files: [
+              {'format': 'epub', 'url': gutenbergEpubUrls[11]!},
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(page.gutenbergUnavailable, isTrue);
+    expect(page.books.single.title, "Alice's Adventures in Wonderland");
+    expect(page.hasMore, isFalse);
+  });
+
+  group('a search that cannot answer fails instead of listing nothing', () {
+    test('a failed answer', () {
+      expect(
+        () => PublicBookSearch.decode(_answer('failed')),
+        throwsA(isA<PublicBookSearchFailed>()),
+      );
+    });
+
+    test('an unreadable answer', () {
+      for (final answer in ['', 'not json', '[]', '{}', '{"books":[]}']) {
+        expect(
+          () => PublicBookSearch.decode(answer),
+          throwsA(isA<PublicBookSearchFailed>()),
+          reason: answer,
+        );
+      }
+    });
+
+    test('no answer', () async {
       final search = PublicBookSearch(
-        fetch: (_) async => throw Exception('offline'),
+        call: (_) async => null,
+        cacheDirectory: () async => null,
       );
-      final page = await search.search('alice', PublicBookLanguage.all, 1);
-      expect(page.gutenbergUnavailable, isTrue);
-      expect(page.books.single.title, "Alice's Adventures in Wonderland");
-      expect(page.hasMore, isFalse);
       await expectLater(
-        search.search('alice', PublicBookLanguage.all, 2),
-        throwsException,
+        search.search('alice', PublicBookLanguage.all, 1),
+        throwsA(isA<PublicBookSearchFailed>()),
       );
-    },
-  );
+    });
 
-  test(
-    'a live page is returned as is; the Camara edition joins page one',
-    () async {
-      final search = PublicBookSearch(fetch: (_) async => _page());
-      final first = await search.search('casmurro', PublicBookLanguage.pt, 1);
-      expect(first.gutenbergUnavailable, isFalse);
-      expect(first.books.map((book) => book.title), [
-        'Dom Casmurro',
-        'Frankenstein',
-      ]);
-      final second = await search.search('casmurro', PublicBookLanguage.pt, 2);
-      expect(second.books.map((book) => book.title), ['Frankenstein']);
-    },
-  );
+    test('a converter error', () async {
+      final search = PublicBookSearch(
+        call: (_) async => throw PlatformException(code: 'EMBEDDED_UNAVAILABLE'),
+        cacheDirectory: () async => null,
+      );
+      await expectLater(
+        search.search('alice', PublicBookLanguage.all, 1),
+        throwsA(isA<PublicBookSearchFailed>()),
+      );
+    });
 
-  test('downloads accept a Gutenberg edition from the live catalog and nothing else', () {
+    test('an answer past the time limit', () async {
+      final search = PublicBookSearch(
+        call: (_) => Completer<String?>().future,
+        cacheDirectory: () async => null,
+        timeout: const Duration(milliseconds: 10),
+      );
+      await expectLater(
+        search.search('alice', PublicBookLanguage.all, 1),
+        throwsA(isA<PublicBookSearchTimeout>()),
+      );
+    });
+  });
+
+  test('downloads accept a Gutenberg edition from the catalog and nothing else', () {
     expect(
       PublicBookDownload.acceptsSource(
         Uri.parse('https://www.gutenberg.org/ebooks/84.epub3.images'),
@@ -152,84 +267,5 @@ void main() {
       ),
       isFalse,
     );
-  });
-
-  group('resilience against a slow or failing Gutendex', () {
-    test('one retry on a 5xx, then the live result is used', () async {
-      var calls = 0;
-      final search = PublicBookSearch(
-        fetch: (uri) async {
-          calls++;
-          if (calls == 1) throw const PublicBookSearchHttpError(503);
-          return _page();
-        },
-      );
-      final page = await search.search(
-        'frankenstein',
-        PublicBookLanguage.en,
-        1,
-      );
-      expect(calls, 2);
-      expect(page.books.single.title, 'Frankenstein');
-    });
-
-    test('a second 5xx is not retried again', () async {
-      var calls = 0;
-      final search = PublicBookSearch(
-        fetch: (uri) async {
-          calls++;
-          throw const PublicBookSearchHttpError(503);
-        },
-      );
-      await expectLater(
-        search.search('zzzz unknown', PublicBookLanguage.pt, 1),
-        throwsA(isA<PublicBookSearchHttpError>()),
-      );
-      expect(calls, 2);
-    });
-
-    test('a 4xx is not retried', () async {
-      var calls = 0;
-      final search = PublicBookSearch(
-        fetch: (uri) async {
-          calls++;
-          throw const PublicBookSearchHttpError(404);
-        },
-      );
-      await expectLater(
-        search.search('zzzz unknown', PublicBookLanguage.en, 1),
-        throwsA(isA<PublicBookSearchHttpError>()),
-      );
-      expect(calls, 1);
-    });
-
-    test('a request past the time limit fails with a timeout error', () async {
-      final search = PublicBookSearch(
-        timeout: const Duration(milliseconds: 20),
-        fetch: (uri) => Completer<String>().future,
-      );
-      await expectLater(
-        search.search('victor hugo', PublicBookLanguage.pt, 1),
-        throwsA(isA<PublicBookSearchTimeout>()),
-      );
-    });
-
-    test('a repeated query is served from the cache', () async {
-      var calls = 0;
-      final search = PublicBookSearch(
-        fetch: (uri) async {
-          calls++;
-          return _page();
-        },
-      );
-      await search.search('Frankenstein', PublicBookLanguage.en, 1);
-      final again = await search.search(
-        ' frankenstein ',
-        PublicBookLanguage.en,
-        1,
-      );
-      expect(calls, 1);
-      expect(again.books.single.title, 'Frankenstein');
-    });
   });
 }

@@ -10,8 +10,10 @@ import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 internal class FlutterConversionChannels(private val activity: MainActivity) {
     private val methodChannels = mutableListOf<MethodChannel>()
@@ -225,7 +227,7 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         }
                     }
                 }
-                "coverSearch" -> {
+                "coverSearch", "publicBooks" -> {
                     val request = call.argument<String>("request")
                     if (!MainActivity.converterLibraryAvailable()) {
                         result.error(EMBEDDED_UNAVAILABLE, "converter-ffi native library is not packaged in this APK", null)
@@ -234,7 +236,13 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                     } else {
                         runQuery(result) {
                             try {
-                                val native = nativeCoverSearch(request)
+                                val native = if (call.method == "coverSearch") {
+                                    nativeCoverSearch(request)
+                                } else {
+                                    // The catalog copy lives in this app's cache folder.
+                                    val cache = File(activity.cacheDir, "PublicBooks").path
+                                    nativePublicBooks(JSONObject(request).put("cacheDir", cache).toString())
+                                }
                                 val nativeError = if (native == null) nativeLastError() else null
                                 runOnUiThread {
                                     if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)

@@ -60,13 +60,17 @@ enum EpubFixture {
 
     /// Build a fresh EPUB at a unique temp path. Caller is responsible
     /// for deleting it (typical pattern: `defer try? FileManager…`).
-    static func create() throws -> URL {
+    static func create(rights: String? = nil) throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("fixture-\(UUID().uuidString).epub")
+        let package = rights.map {
+            String(decoding: opfXML, as: UTF8.self)
+                .replacingOccurrences(of: "<meta name=\"cover\"", with: "<dc:rights>\($0)</dc:rights><meta name=\"cover\"")
+        }
         let archive = try buildArchive(members: [
             .stored("mimetype", Data("application/epub+zip".utf8)),
             .deflated("META-INF/container.xml", containerXML),
-            .deflated("OEBPS/content.opf", opfXML),
+            .deflated("OEBPS/content.opf", package.map { Data($0.utf8) } ?? opfXML),
             .stored("OEBPS/cover.png", coverPNG),
         ])
         try archive.write(to: url)

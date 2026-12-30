@@ -64,6 +64,8 @@ mod parallel_columns;
 pub mod paths;
 pub mod pcm;
 mod pdf_reading_map;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod public_books;
 pub mod running_progress;
 pub use pdf_reading_map::pdf_reading_map_json;
 pub mod device_log;

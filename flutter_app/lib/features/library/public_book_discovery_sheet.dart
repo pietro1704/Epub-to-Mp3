@@ -98,7 +98,11 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
       _searching = true;
       _searchFailed = false;
       _searchTimedOut = false;
-      if (reset) _live = const [];
+      if (reset) {
+        _live = const [];
+        _hasMore = false;
+        _gutenbergUnavailable = false;
+      }
     });
     try {
       final result = await _search(query, _language, page);
@@ -109,7 +113,8 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
         _page = page;
         _gutenbergUnavailable = result.gutenbergUnavailable;
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
+      // Any failure ends the search with a message, never a silent empty list.
       if (mounted && run == _searchRun) {
         setState(() {
           _searchFailed = true;
@@ -326,7 +331,10 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                 ),
               Expanded(
                 child: books.isEmpty
-                    ? Center(child: Text(t.noResults))
+                    // "No results" is an answer: never while searching or after a failure.
+                    ? _searching || _searchFailed
+                          ? const SizedBox.shrink()
+                          : Center(child: Text(t.noResults))
                     : ListView(
                         children: [
                           for (final book in books)

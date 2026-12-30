@@ -69,32 +69,26 @@ struct PublicDomainCatalog {
         let gutenbergUnavailable: Bool
     }
 
-    private struct Response: Decodable {
-        let next: String?
-        let results: [Record]
-    }
-
-    private struct Record: Decodable {
-        struct Author: Decodable { let name: String }
-        let id: Int
-        let title: String
-        let authors: [Author]
-        let languages: [String]
-        let copyright: Bool?
-        let formats: [String: String]
-
-        var edition: Edition? {
-            guard copyright == false, id > 0, !title.isEmpty else { return nil }
-            let files: [(format: Format, url: URL)] = Format.allCases.compactMap { format in
-                guard let value = formats[format.mediaType], let url = URL(string: value),
-                      Provider.gutenberg.acceptsDownload(from: url) else { return nil }
-                return (format, url)
+    /// One `converter_public_books_json_v1` answer.
+    private struct Reply: Decodable {
+        struct Book: Decodable {
+            struct File: Decodable {
+                let format: String
+                let url: String
             }
-            guard !files.isEmpty else { return nil }
-            return Edition(id: Edition.ID(provider: .gutenberg, number: id), title: title,
-                           authors: authors.map(\.name), languages: languages, files: files,
-                           source: gutenbergSource(for: id))
+
+            let provider: String
+            let id: Int
+            let title: String
+            let authors: [String]
+            let languages: [String]
+            let files: [File]
+            let source: String
         }
+
+        let state: String
+        let books: [Book]
+        let hasMore: Bool
     }
 
     private enum Failure: Error { case response, file }
@@ -109,17 +103,8 @@ struct PublicDomainCatalog {
             (.pdf, URL(string: "https://bd-rest.camara.leg.br/server/api/core/bitstreams/8835c1ee-9566-4465-bc91-ce7003a6d4de/content")!),
         ],
         source: URL(string: "https://livraria.camara.leg.br/produto/dom-casmurro/")!)
-    // The official BBM/USP record marks this 1899 first edition as public domain.
-    private static let brazilianEditions = [
-        Edition(id: Edition.ID(provider: .brasiliana, number: 4828), title: "Dom Casmurro",
-                authors: ["Machado de Assis"], languages: ["pt"],
-                files: [(.pdf, URL(string: "https://digital.bbm.usp.br/bitstream/bbm/4828/1/002038_COMPLETO.pdf")!)],
-                source: URL(string: "https://digital.bbm.usp.br/handle/bbm/4828")!),
-        camaraEdition,
-    ]
-    private static let searchEndpoint = URL(string: "https://gutendex.com/books/")!
-
     // Each EPUB's metadata identifies the edition and its public-domain status in the US.
+    // Rust lists these while the catalog is unreachable; here they name the verified mirror files.
     private static let reviewedGutenbergEditions = [
         reviewedEdition(57001, title: "Papeis Avulsos", author: "Machado de Assis", language: "pt",
                         epub: "https://gutenberg.pglaf.org/cache/epub/57001/pg57001-images-3.epub"),
@@ -156,25 +141,27 @@ struct PublicDomainCatalog {
         }
     }
 
-    /// A catalog is third-party data: a search page is a few hundred KB and the largest curated
-    /// edition is under 10 MB, so these caps are generous and only stop abuse. The download cap
-    /// is checked once the file has arrived: it bounds what stays on disk, not the transfer itself.
-    static let defaultMaximumSearchBytes = 4 * 1024 * 1024
+    /// The largest curated edition is under 10 MB, so this cap is generous and only stops abuse.
+    /// It is checked once the file has arrived: it bounds what stays on disk, not the transfer itself.
     static let defaultMaximumDownloadBytes = 200 * 1024 * 1024
 
-    private let searchData: (URLRequest) async throws -> (Data, URLResponse)
+    /// Where Rust keeps Project Gutenberg's catalog file between searches.
+    static var cacheDirectory: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PublicBooks", isDirectory: true)
+    }
+
+    /// Request JSON in, reply JSON out; blocks on the network while the cached catalog is missing or old.
+    private let searchReply: (Data) throws -> Data
     private let downloadFile: (DownloadLocation, Provider) async throws -> (URL, URLResponse)
-    private let maximumSearchBytes: Int
     private let maximumDownloadBytes: Int
 
     init(session: URLSession = .shared,
-         searchData: ((URLRequest) async throws -> (Data, URLResponse))? = nil,
+         searchReply: ((Data) throws -> Data)? = nil,
          downloadFile: ((URLRequest, Provider) async throws -> (URL, URLResponse))? = nil,
-         maximumSearchBytes: Int = PublicDomainCatalog.defaultMaximumSearchBytes,
          maximumDownloadBytes: Int = PublicDomainCatalog.defaultMaximumDownloadBytes) {
-        self.maximumSearchBytes = maximumSearchBytes
         self.maximumDownloadBytes = maximumDownloadBytes
-        self.searchData = searchData ?? { try await session.data(for: $0) }
+        self.searchReply = searchReply ?? { try ConverterFFIAdapter.shared.publicBooksJSON(request: $0) }
         self.downloadFile = { location, provider in
             let request = URLRequest(url: location.url, timeoutInterval: 30)
             if let downloadFile { return try await downloadFile(request, provider) }
@@ -183,60 +170,44 @@ struct PublicDomainCatalog {
         }
     }
 
-    static func searchURL(query: String, language: Language, page: Int) -> URL {
-        var components = URLComponents(url: searchEndpoint, resolvingAgainstBaseURL: false)!
-        components.queryItems = [
-            URLQueryItem(name: "search", value: query),
-            URLQueryItem(name: "copyright", value: "false"),
-            URLQueryItem(name: "page", value: String(page)),
-        ]
-        if language != .all {
-            components.queryItems?.append(URLQueryItem(name: "languages", value: language.rawValue))
-        }
-        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return components.url!
-    }
-
-    static func decode(_ data: Data) throws -> Page {
-        let response = try JSONDecoder().decode(Response.self, from: data)
-        return Page(editions: response.results.compactMap(\.edition),
-                    hasMore: response.next != nil, gutenbergUnavailable: false)
-    }
-
+    /// Matching, paging and the catalog are Rust's (`public_books`), the same on every client.
     func search(query: String, language: Language, page: Int) async throws -> Page {
-        let localEditions = page == 1
-            ? Self.matches(Self.brazilianEditions, query: query, language: language) : []
-        do {
-            let request = URLRequest(url: Self.searchURL(query: query, language: language, page: page),
-                                     timeoutInterval: 20)
-            let (data, response) = try await searchData(request)
-            try Task.checkCancellation()
-            guard Self.success(response), let url = response.url,
-                  url.scheme == "https", url.host == Self.searchEndpoint.host,
-                  data.count <= maximumSearchBytes else { throw Failure.response }
-            let result = try Self.decode(data)
-            return Page(editions: localEditions + result.editions, hasMore: result.hasMore, gutenbergUnavailable: false)
-        } catch {
-            try Task.checkCancellation()
-            if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
-            guard page == 1 else { throw error }
-            let reviewedMatches = Self.matches(Self.reviewedGutenbergEditions, query: query, language: language)
-            let fallback = localEditions + reviewedMatches
-            guard !fallback.isEmpty else { throw error }
-            return Page(editions: fallback, hasMore: false, gutenbergUnavailable: true)
-        }
-    }
-
-    private static func matches(_ editions: [Edition], query: String, language: Language) -> [Edition] {
-        let terms = query.split(whereSeparator: \.isWhitespace)
-        guard !terms.isEmpty else { return [] }
-        return editions.filter { edition in
-            guard language == .all || edition.languages.contains(language.rawValue) else { return false }
-            let searchable = ([edition.title] + edition.authors).joined(separator: " ")
-            return terms.allSatisfy {
-                searchable.range(of: String($0), options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        let request = try JSONSerialization.data(withJSONObject: [
+            "query": query, "language": language.rawValue, "page": page,
+            "cacheDir": Self.cacheDirectory.path,
+        ])
+        let searchReply = self.searchReply
+        let reply: Data = try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result { try searchReply(request) })
             }
         }
+        try Task.checkCancellation()
+        return try Self.page(from: reply)
+    }
+
+    static func page(from reply: Data) throws -> Page {
+        let reply = try JSONDecoder().decode(Reply.self, from: reply)
+        guard reply.state != "failed" else { throw Failure.response }
+        return Page(editions: reply.books.compactMap(edition), hasMore: reply.hasMore,
+                    gutenbergUnavailable: reply.state == "catalogUnavailable")
+    }
+
+    /// Only the files `download` would accept are listed.
+    private static func edition(_ book: Reply.Book) -> Edition? {
+        guard let provider = Provider(rawValue: book.provider), book.id > 0, !book.title.isEmpty,
+              let source = URL(string: book.source), source.scheme == "https" else { return nil }
+        let files: [(format: Format, url: URL)] = book.files.compactMap { file in
+            guard let format = Format(rawValue: file.format), let url = URL(string: file.url) else { return nil }
+            return (format, url)
+        }
+        let listed = Edition(id: Edition.ID(provider: provider, number: book.id), title: book.title,
+                             authors: book.authors, languages: book.languages, files: files, source: source)
+        let accepted = Set(downloadLocations(for: listed).map(\.format))
+        let downloadable = files.filter { accepted.contains($0.format) }
+        guard !downloadable.isEmpty else { return nil }
+        return Edition(id: listed.id, title: listed.title, authors: listed.authors, languages: listed.languages,
+                       files: downloadable, source: source)
     }
 
     private static func downloadLocations(for edition: Edition) -> [DownloadLocation] {
@@ -294,9 +265,11 @@ struct PublicDomainCatalog {
         defer { try? handle.close() }
         guard try handle.read(upToCount: format.signature.count) == format.signature else { throw Failure.file }
         if format == .epub {
-            guard ZipReader.listEntries(in: file)?.contains("META-INF/container.xml") == true else {
-                throw Failure.file
-            }
+            // Rust's acceptance policy, which also refuses the copyrighted books Gutenberg hosts.
+            let request = try JSONSerialization.data(withJSONObject: ["path": file.path])
+            let reply = try ConverterFFIAdapter.shared.epubDownloadCheckJSON(request: request)
+            let verdict = try JSONSerialization.jsonObject(with: reply) as? [String: Any]
+            guard verdict?["ok"] as? Bool == true else { throw Failure.file }
         }
         let manager = FileManager.default
         let directory = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -332,5 +305,25 @@ struct PublicDomainCatalog {
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             completionHandler(request.url.map(acceptsDestination) == true ? request : nil)
         }
+    }
+}
+
+extension ConverterFFIAdapter {
+    private typealias JSONCall = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
+
+    /// Public-domain book search; blocks on the network while the cached catalog is missing or old.
+    func publicBooksJSON(request: Data) throws -> Data {
+        let symbol = handle.flatMap { dlsym($0, "converter_public_books_json_v1") }.map {
+            unsafeBitCast($0, to: JSONCall.self)
+        }
+        return try callJSON(symbol, request: request)
+    }
+
+    /// Whether a downloaded EPUB may enter the library: `{path}` in, `{ok, reason?}` out.
+    func epubDownloadCheckJSON(request: Data) throws -> Data {
+        let symbol = handle.flatMap { dlsym($0, "converter_epub_download_check_json_v1") }.map {
+            unsafeBitCast($0, to: JSONCall.self)
+        }
+        return try callJSON(symbol, request: request)
     }
 }
