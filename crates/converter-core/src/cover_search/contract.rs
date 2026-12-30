@@ -72,7 +72,7 @@ pub(super) fn answer(
             file_name,
         } => json!({
             "query": query::cover_query(&title, author.as_deref().unwrap_or(""), &file_name),
-            "sources": [CoverSource::Book, CoverSource::Itunes, CoverSource::OpenLibrary, CoverSource::GoogleBooks],
+            "sources": [CoverSource::Book, CoverSource::Itunes, CoverSource::OpenLibrary],
         }),
         Request::Search {
             source,

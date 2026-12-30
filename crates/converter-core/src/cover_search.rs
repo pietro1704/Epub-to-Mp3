@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 pub enum CoverSource {
     Book,
     OpenLibrary,
-    GoogleBooks,
     Itunes,
 }
 

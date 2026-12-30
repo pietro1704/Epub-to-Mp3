@@ -183,7 +183,6 @@ class _CoverChooserDialogState extends State<CoverChooserDialog> {
         : null;
     final source = switch (candidate.source) {
       'openLibrary' => 'Open Library',
-      'googleBooks' => 'Google Books',
       'itunes' => 'Apple Books',
       CoverCandidate.fileId => t.coverYourImage,
       _ => t.coverFromBook,

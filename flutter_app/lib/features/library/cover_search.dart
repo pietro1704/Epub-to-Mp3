@@ -86,7 +86,6 @@ class CoverChooserModel extends ChangeNotifier {
   CoverChooserModel({required this.book, CoverSearchCall? call})
     : _call = call ?? platformCoverSearch();
 
-  static const _sources = ['book', 'itunes', 'openLibrary', 'googleBooks'];
   static const _thumbnailWorkers = 4;
 
   final BookEntity book;
@@ -100,6 +99,8 @@ class CoverChooserModel extends ChangeNotifier {
   bool isSearching = false;
   bool isApplying = false;
 
+  /// Rust's list from `plan`; empty until it answers.
+  List<String> _sources = const [];
   List<CoverCandidate> _found = [];
   Uint8List? _fileImage;
   String? _picked;
@@ -124,7 +125,11 @@ class CoverChooserModel extends ChangeNotifier {
     return _sourceFailed ? CoverMessage.unavailable : CoverMessage.empty;
   }
 
-  Future<void> start() async {
+  Future<void> start() => _planAndSearch(null);
+
+  /// Searches [text], or the planned query, in the sources Rust lists.
+  Future<void> _planAndSearch(String? text) async {
+    final generation = _generation;
     isSearching = true;
     final plan = await _send({
       'action': 'plan',
@@ -132,12 +137,22 @@ class CoverChooserModel extends ChangeNotifier {
       'author': book.author ?? '',
       'fileName': book.displayFilename,
     });
-    if (_disposed) return;
-    await search(plan?['query'] as String? ?? book.resolvedTitle);
+    if (_disposed || generation != _generation) return;
+    final sources = (plan?['sources'] as List?)?.cast<String>() ?? const [];
+    if (sources.isEmpty) {
+      query = text ?? book.resolvedTitle;
+      isSearching = false;
+      _sourceFailed = true;
+      notifyListeners();
+      return;
+    }
+    _sources = sources;
+    await search(text ?? plan?['query'] as String? ?? book.resolvedTitle);
   }
 
   Future<void> search(String text) async {
     final generation = ++_generation;
+    if (_sources.isEmpty) return _planAndSearch(text);
     query = text;
     _found = [];
     _isOffline = false;

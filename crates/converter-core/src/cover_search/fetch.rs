@@ -5,12 +5,9 @@ use url::Url;
 const USER_AGENT: &str = "BookCoverSearch/1.0";
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_REDIRECTS: usize = 5;
-const HOSTS: [&str; 6] = [
+const HOSTS: [&str; 3] = [
     "openlibrary.org",
     "covers.openlibrary.org",
-    "www.googleapis.com",
-    "books.google.com",
-    "books.googleusercontent.com",
     "itunes.apple.com",
 ];
 /// Open Library covers redirect to the Internet Archive; Apple serves artwork from mzstatic.

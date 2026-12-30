@@ -15,7 +15,6 @@ struct CoverCandidate: Codable, Equatable, Identifiable {
     var sourceName: String {
         switch source {
         case "openLibrary": return "Open Library"
-        case "googleBooks": return "Google Books"
         case "itunes": return "Apple Books"
         case Self.fileID: return L10n.string("cover.source.file")
         default: return L10n.string("cover.source.book")

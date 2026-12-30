@@ -23,7 +23,10 @@ Future<String?> _fakeCall(String body) async {
   };
   final candidates = request['candidates'] as List?;
   return jsonEncode(switch (request['action']) {
-    'plan' => {'query': 'Kenobi'},
+    'plan' => {
+      'query': 'Kenobi',
+      'sources': ['book', 'itunes', 'openLibrary'],
+    },
     'search' => {
       'candidates': request['source'] == 'itunes' ? [apple] : <Object>[],
       'error': request['source'] == 'openLibrary' ? 'offline' : null,
@@ -70,10 +73,13 @@ void main() {
       call: (body) async {
         final request = jsonDecode(body) as Map<String, dynamic>;
         return jsonEncode(switch (request['action']) {
-          'plan' => {'query': 'Kenobi'},
+          'plan' => {
+            'query': 'Kenobi',
+            'sources': ['book', 'itunes', 'openLibrary'],
+          },
           'search' => {
             'candidates': <Object>[],
-            'error': request['source'] == 'googleBooks' ? 'limited' : null,
+            'error': request['source'] == 'openLibrary' ? 'limited' : null,
           },
           _ => {'candidates': <Object>[], 'recommended': null, 'selected': null},
         });
@@ -81,6 +87,21 @@ void main() {
     );
     addTearDown(model.dispose);
     await model.start();
+    expect(model.message, CoverMessage.unavailable);
+  });
+
+  test('a failed plan searches nothing and shows the failure', () async {
+    final actions = <Object?>[];
+    final model = CoverChooserModel(
+      book: _book(),
+      call: (body) async {
+        actions.add((jsonDecode(body) as Map)['action']);
+        return null;
+      },
+    );
+    addTearDown(model.dispose);
+    await model.start();
+    expect(actions, ['plan']);
     expect(model.message, CoverMessage.unavailable);
   });
 

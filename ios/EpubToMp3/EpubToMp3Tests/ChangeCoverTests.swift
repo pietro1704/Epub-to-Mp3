@@ -27,7 +27,9 @@ final class ChangeCoverTests: XCTestCase {
                                     "thumbnail": "https://a.mzstatic.com/s", "image": "https://a.mzstatic.com/l"]
         var reply: [String: Any] = ["error": NSNull()]
         switch request["action"] as? String {
-        case "plan": reply["query"] = "Kenobi"
+        case "plan":
+            reply["query"] = "Kenobi"
+            reply["sources"] = ["book", "itunes", "openLibrary"]
         case "search":
             reply["candidates"] = request["source"] as? String == "itunes" ? [apple] : []
             if request["source"] as? String == "openLibrary" { reply["error"] = "offline" }
@@ -83,12 +85,24 @@ final class ChangeCoverTests: XCTestCase {
     func testASourceThatDidNotAnswerIsToldApartFromNoCovers() throws {
         let model = CoverChooserModel(bookID: "a", library: try store()) { _, body, completion in
             let request = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
-            var reply: [String: Any] = ["candidates": [Any](), "query": "Kenobi"]
-            if request["source"] as? String == "googleBooks" { reply["error"] = "limited" }
+            var reply: [String: Any] = ["candidates": [Any](), "query": "Kenobi",
+                                        "sources": ["itunes", "openLibrary"]]
+            if request["source"] as? String == "openLibrary" { reply["error"] = "limited" }
             let data = try? JSONSerialization.data(withJSONObject: reply)
             MainActor.assumeIsolated { completion(data) }
         }
         model.start()
+        XCTAssertEqual(model.messageKey, "cover.unavailable")
+    }
+
+    func testAFailedPlanSearchesNothingAndShowsTheFailure() throws {
+        var calls = 0
+        let model = CoverChooserModel(bookID: "a", library: try store()) { _, _, completion in
+            calls += 1
+            MainActor.assumeIsolated { completion(nil) }
+        }
+        model.start()
+        XCTAssertEqual(calls, 1)
         XCTAssertEqual(model.messageKey, "cover.unavailable")
     }
 
