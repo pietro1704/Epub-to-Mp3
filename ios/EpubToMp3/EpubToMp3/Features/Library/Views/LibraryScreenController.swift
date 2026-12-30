@@ -162,6 +162,11 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
                 NSLog("Backup exclusion failed: %@", error.localizedDescription)
             }
         }
+        gridController.onChangeCover = { [weak self] book in
+            guard let self else { return }
+            let chooser = CoverChooserViewController(model: CoverChooserModel(bookID: book.id, library: self.library))
+            self.present(UINavigationController(rootViewController: chooser), animated: true)
+        }
         gridController.onRemove = { [weak self] book in
             self?.presentRemoveAlert(for: book)
         }

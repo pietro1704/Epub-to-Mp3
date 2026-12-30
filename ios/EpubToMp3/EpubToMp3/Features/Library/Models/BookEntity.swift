@@ -94,10 +94,18 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
     /// Drawn from the file name while the book has no cover. Saved apart from `coverPNG`
     /// so cover discovery still sees it as missing; the widget reads it from the index.
     var generatedCoverPNG: Data?
+    /// The cover the user picked. It wins over `coverPNG`, which stays as the book's own.
+    var chosenCover: Data?
     /// What every screen, Now Playing and the widget show.
-    var displayCoverPNG: Data? { coverPNG ?? generatedCoverPNG }
-    /// Thumbnail cache key: a real cover found later must not hit the drawn one.
-    var coverCacheKey: String { coverPNG == nil ? "\(id)#generated" : id }
+    var displayCoverPNG: Data? { chosenCover ?? coverPNG ?? generatedCoverPNG }
+    /// Thumbnail cache key: a cover found or picked later must not hit the previous one.
+    var coverCacheKey: String {
+        if let chosenCover {
+            // `Data` hashes only its first bytes, which JPEGs share; the tail differs.
+            return "\(id)#chosen-\(chosenCover.count)-\(chosenCover.suffix(64).hashValue)"
+        }
+        return coverPNG == nil ? "\(id)#generated" : id
+    }
     /// Missing on legacy rows; refreshed lazily from the PDF on macOS.
     var pdfCoverVersion: Int?
 
@@ -149,7 +157,7 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, title, author, bookmark, displayFilename, addedAt,
              lastOpenedAt, lastPlayedAt, lastChapterIndex, lastPositionSeconds, playbackSpeed, excludedFromBackup,
-             coverPNG, generatedCoverPNG, pdfCoverVersion, lastJobId, cachedOffline, fileType, tags
+             coverPNG, generatedCoverPNG, chosenCover, pdfCoverVersion, lastJobId, cachedOffline, fileType, tags
     }
 
     init(
@@ -204,6 +212,7 @@ struct BookEntity: Codable, Identifiable, Hashable, Sendable {
         self.excludedFromBackup = try c.decodeIfPresent(Bool.self, forKey: .excludedFromBackup)
         self.coverPNG = try c.decodeIfPresent(Data.self, forKey: .coverPNG)
         self.generatedCoverPNG = try c.decodeIfPresent(Data.self, forKey: .generatedCoverPNG)
+        self.chosenCover = try c.decodeIfPresent(Data.self, forKey: .chosenCover)
         self.pdfCoverVersion = try c.decodeIfPresent(Int.self, forKey: .pdfCoverVersion)
         self.lastJobId = try c.decodeIfPresent(String.self, forKey: .lastJobId)
         self.cachedOffline = (try c.decodeIfPresent(Bool.self, forKey: .cachedOffline)) ?? false

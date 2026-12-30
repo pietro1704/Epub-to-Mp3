@@ -734,3 +734,16 @@
 "settings.narrateDashes" = "Narrar travessões";
 "settings.narrateColons" = "Narrar dois-pontos";
 "reader.punctuation" = "Narração da pontuação";
+"library.changeCover" = "Trocar capa";
+"cover.title" = "Escolher capa";
+"cover.searchPlaceholder" = "Título e autor";
+"cover.searching" = "Procurando capas…";
+"cover.empty" = "Nenhuma capa encontrada. Tente outra busca ou escolha uma imagem.";
+"cover.offline" = "Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.";
+"cover.recommended" = "Recomendada";
+"cover.use" = "Usar esta capa";
+"cover.chooseImage" = "Escolher imagem…";
+"cover.restore" = "Capa original";
+"cover.failed" = "Não foi possível usar essa imagem.";
+"cover.source.book" = "Do livro";
+"cover.source.file" = "Sua imagem";

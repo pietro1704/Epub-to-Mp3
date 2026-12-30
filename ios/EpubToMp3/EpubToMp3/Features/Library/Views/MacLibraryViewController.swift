@@ -385,6 +385,11 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
         language.target = self
         language.representedObject = book.id
         menu.addItem(language)
+        let cover = NSMenuItem(title: L10n.string("library.changeCover"),
+                               action: #selector(changeBookCover(_:)), keyEquivalent: "")
+        cover.target = self
+        cover.representedObject = book.id
+        menu.addItem(cover)
         let backup = NSMenuItem(title: L10n.string(BookBackupExclusion.menuTitleKey(isExcluded: book.excludedFromBackup == true)),
                                 action: #selector(toggleBookBackup(_:)), keyEquivalent: "")
         backup.target = self
@@ -420,6 +425,11 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
                 self?.library.books.contains(where: { $0.id == bookID }) == true
             })
         }
+    }
+
+    @objc private func changeBookCover(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        presentAsSheet(MacCoverChooserViewController(model: CoverChooserModel(bookID: id, library: library)))
     }
 
     @objc private func toggleBookBackup(_ sender: NSMenuItem) {

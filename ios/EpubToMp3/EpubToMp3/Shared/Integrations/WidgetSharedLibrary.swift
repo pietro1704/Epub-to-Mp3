@@ -12,8 +12,8 @@ struct WidgetBook: Codable {
         case id, title, author, lastOpenedAt, lastChapterIndex, coverPNG
     }
 
-    /// The app's cover drawn from the file name, for books without their own.
-    private enum DrawnCoverKeys: String, CodingKey { case generatedCoverPNG }
+    /// The cover picked in the app, and the one drawn for books without their own.
+    private enum OtherCoverKeys: String, CodingKey { case chosenCover, generatedCoverPNG }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -22,8 +22,10 @@ struct WidgetBook: Codable {
         author         = try c.decodeIfPresent(String.self, forKey: .author)
         lastOpenedAt   = try c.decodeIfPresent(Date.self, forKey: .lastOpenedAt)
         lastChapterIndex = try c.decodeIfPresent(Int.self, forKey: .lastChapterIndex)
-        coverPNG       = try c.decodeIfPresent(Data.self, forKey: .coverPNG)
-            ?? decoder.container(keyedBy: DrawnCoverKeys.self).decodeIfPresent(Data.self, forKey: .generatedCoverPNG)
+        let other      = try decoder.container(keyedBy: OtherCoverKeys.self)
+        coverPNG       = try other.decodeIfPresent(Data.self, forKey: .chosenCover)
+            ?? c.decodeIfPresent(Data.self, forKey: .coverPNG)
+            ?? other.decodeIfPresent(Data.self, forKey: .generatedCoverPNG)
     }
 }
 

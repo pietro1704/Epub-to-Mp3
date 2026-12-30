@@ -102,8 +102,8 @@ final class MacAppKitRootController: NSSplitViewController, NSToolbarDelegate {
         player.transportContentUpdates
             .sink { [weak self] _ in self?.refreshPlayerBar() }
             .store(in: &cancellables)
-        // Removing a book changes no transport state. Receive after the change lands.
-        library.$books.map { $0.map(\.id) }.removeDuplicates().dropFirst()
+        // Removing a book or changing its cover changes no transport state. Receive after the change lands.
+        library.$books.map { $0.map(\.coverCacheKey) }.removeDuplicates().dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refreshPlayerBar() }
             .store(in: &cancellables)
