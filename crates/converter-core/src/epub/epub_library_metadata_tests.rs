@@ -81,6 +81,42 @@ fn a_named_cover_image_is_the_last_resort() {
     assert_eq!(metadata.cover.as_deref(), Some(PNG));
 }
 
+/// KENOBI-NO-COVER: `OEBPS/cover.jpg`, declared in `OEBPS/content.opf`, is stored
+/// where the specification says, in `OEBPS/OEBPS/cover.jpg`.
+#[test]
+fn a_cover_in_a_folder_named_like_the_package_folder_is_found() {
+    let metadata_xml = format!(r#"{TITLED}<meta name="cover" content="cover"/>"#);
+    let manifest = r#"<item id="cover" href="OEBPS/cover.jpg" media-type="image/jpeg"/>"#;
+    let bytes = book(
+        &package(&metadata_xml, manifest),
+        &[("OEBPS/OEBPS/cover.jpg", PNG)],
+    );
+    assert_eq!(read(bytes.clone()).cover.as_deref(), Some(PNG));
+    let parsed = parse_epub(Cursor::new(bytes)).unwrap();
+    assert_eq!(parsed.cover.as_deref(), Some(PNG));
+}
+
+#[test]
+fn a_cover_reference_written_from_the_archive_root_still_works() {
+    let manifest = r#"<item id="cover" href="OEBPS/cover.jpg" media-type="image/jpeg"/>"#;
+    let metadata = read(book(
+        &package(TITLED, manifest),
+        &[("OEBPS/cover.jpg", PNG)],
+    ));
+    assert_eq!(metadata.cover.as_deref(), Some(PNG));
+}
+
+#[test]
+fn a_named_cover_replaces_a_declared_one_that_is_missing() {
+    let manifest = r#"<item id="art" href="missing.png" media-type="image/png" properties="cover-image"/><item id="c" href="Images/cover.jpeg" media-type="image/jpeg"/>"#;
+    let metadata = read(book(
+        &package(TITLED, manifest),
+        &[("OEBPS/Images/cover.jpeg", PNG)],
+    ));
+    assert_eq!(metadata.cover.as_deref(), Some(PNG));
+    assert_eq!(metadata.cover_mime.as_deref(), Some("image/jpeg"));
+}
+
 #[test]
 fn a_missing_cover_resource_keeps_the_rest_of_the_metadata() {
     let manifest = r#"<item id="art" href="images/missing.png" media-type="image/png" properties="cover-image"/>"#;

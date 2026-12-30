@@ -406,32 +406,27 @@ final class LibraryStore: ObservableObject {
         return url
     }
 
-    #if os(macOS)
-    /// Re-renders PDF covers stored before the upright renderer. Opening a book
-    /// refreshes its cover too, but a book that is never reopened would keep its
-    /// mirrored legacy cover in the grid. Rendering runs on the import worker;
+    /// Reads again the covers an earlier version could not: an EPUB saved without one and, on
+    /// the Mac, a PDF drawn before the upright renderer. Reading runs on the import worker;
     /// metadata edits, removals and re-imports made meanwhile stay authoritative.
     @MainActor
-    func refreshLegacyPdfCovers() async {
-        let stale = books.filter {
-            $0.fileType == .pdf && ($0.pdfCoverVersion ?? 0) < PdfMetadataReader.coverVersion
-        }
-        for snapshot in stale {
+    func refreshStoredCovers() async {
+        let directory = importDirectory
+        for snapshot in books.filter(LibraryBookOpening.needsCoverRefresh) {
             guard !Task.isCancelled else { return }
             let removalGeneration = removalGenerations[snapshot.id, default: 0]
             guard let cover = try? await LibraryImportExecutor.perform({
-                LibraryBookOpening.refreshedLegacyCover(for: snapshot)
+                LibraryBookOpening.refreshedStoredCover(for: snapshot, importDirectory: directory)
             }), let index = books.firstIndex(where: { $0.id == snapshot.id }),
                   removalGenerations[snapshot.id, default: 0] == removalGeneration,
                   books[index].bookmark == snapshot.bookmark,
                   books[index].coverPNG == snapshot.coverPNG,
                   books[index].pdfCoverVersion == snapshot.pdfCoverVersion else { continue }
             books[index].coverPNG = cover
-            books[index].pdfCoverVersion = PdfMetadataReader.coverVersion
+            if snapshot.fileType == .pdf { books[index].pdfCoverVersion = PdfMetadataReader.coverVersion }
             persist()
         }
     }
-    #endif
 
     /// Reader opening prepares bookmark resolution and legacy file migration on
     /// the serial I/O worker. Publish only after cancellation and entry identity

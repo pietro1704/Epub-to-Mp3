@@ -66,6 +66,8 @@ final class LibraryScreenController: UIViewController, UIDocumentPickerDelegate,
         configureEmptyState()
         reloadGrid(animated: false)
         observeRecentOrderChanges()
+        // Otherwise a cover an earlier version could not read stays missing.
+        Task { [library] in await library.refreshStoredCovers() }
     }
 
     /// The "recent" order comes from converter-core for the books as they are now, so the grid

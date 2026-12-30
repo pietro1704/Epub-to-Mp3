@@ -73,6 +73,22 @@ enum EpubFixture {
         return url
     }
 
+    /// KENOBI-NO-COVER: the cover is in a folder named like the package folder, so its
+    /// declared path, `OEBPS/cover.png`, looks as if written from the archive root.
+    static func createWithNestedCover() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fixture-\(UUID().uuidString).epub")
+        let opf = String(decoding: opfXML, as: UTF8.self)
+            .replacingOccurrences(of: "href=\"cover.png\"", with: "href=\"OEBPS/cover.png\"")
+        try buildArchive(members: [
+            .stored("mimetype", Data("application/epub+zip".utf8)),
+            .deflated("META-INF/container.xml", containerXML),
+            .deflated("OEBPS/content.opf", Data(opf.utf8)),
+            .stored("OEBPS/OEBPS/cover.png", coverPNG),
+        ]).write(to: url)
+        return url
+    }
+
     static func createWithChapters(_ bodies: [String]) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("fixture-\(UUID().uuidString).epub")
         let items = bodies.indices.map { "<item id=\"ch\($0)\" href=\"ch\($0).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()

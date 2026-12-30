@@ -51,19 +51,28 @@ enum LibraryBookOpening {
                         refreshedCover: refreshCover(book, at: source))
     }
 
-    #if os(macOS)
-    /// Renders a current-revision cover for a legacy PDF in place: no copy into
-    /// the app library, no bookmark change. Nil when the entry is current, the
-    /// source is unavailable or rendering fails; a later attempt may retry.
-    static func refreshedLegacyCover(for book: BookEntity) -> Data? {
-        guard book.fileType == .pdf, !book.bookmark.isEmpty,
-              (book.pdfCoverVersion ?? 0) < PdfMetadataReader.coverVersion,
-              let source = try? LibraryBookmarkAccess.resolveBookBookmark(book.bookmark).url else { return nil }
+    /// Whether the saved cover may be missing or outdated only because an earlier version read it.
+    static func needsCoverRefresh(_ book: BookEntity) -> Bool {
+        guard !book.bookmark.isEmpty else { return false }
+        if book.fileType == .epub { return book.coverPNG == nil }
+        #if os(macOS)
+        return book.fileType == .pdf && (book.pdfCoverVersion ?? 0) < PdfMetadataReader.coverVersion
+        #else
+        return false
+        #endif
+    }
+
+    /// Reads the cover in place: no copy into the app library, no bookmark change. Nil when the
+    /// entry is current, the source is unavailable or has no cover; a later attempt may retry.
+    static func refreshedStoredCover(for book: BookEntity, importDirectory: URL?) -> Data? {
+        guard needsCoverRefresh(book),
+              let source = try? LibraryBookmarkAccess.resolve(book, importDirectory: importDirectory).url
+        else { return nil }
         let started = source.startAccessingSecurityScopedResource()
         defer { if started { source.stopAccessingSecurityScopedResource() } }
-        return refreshCover(book, at: source)
+        guard book.fileType == .epub else { return refreshCover(book, at: source) }
+        return LibraryCoverThumbnail.downsampleCover((try? EpubMetadataReader.readMetadata(from: source))?.cover)
     }
-    #endif
 
     private static func refreshCover(_ book: BookEntity, at url: URL) -> Data? {
         #if os(macOS)
