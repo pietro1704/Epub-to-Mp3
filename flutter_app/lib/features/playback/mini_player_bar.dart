@@ -214,7 +214,7 @@ class MiniPlayerBar extends ConsumerWidget {
                 if (playback.isLoading)
                   IconButton(
                     tooltip: t?.pause ?? 'Pause',
-                    onPressed: player.hasQueuedAudio
+                    onPressed: player.hasQueuedAudio || player.wantsToPlay
                         ? () => player.pause()
                         : null,
                     icon: const Stack(

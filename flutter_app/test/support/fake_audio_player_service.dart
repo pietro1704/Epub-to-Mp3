@@ -36,11 +36,15 @@ class FakeAudioPlayerService extends AudioPlayerInterface {
   @override
   bool get isPlaying => _playing;
   @override
-  bool get isLoading => false;
+  bool get isLoading => _preparingPlayback;
+  bool _preparationCancelled = false;
+  @override
+  bool get preparationCancelled => _preparationCancelled;
   @override
   bool get wantsToPlay => _preparingPlayback || _playing;
   @override
   void setPreparingPlayback(bool preparing) {
+    if (preparing) _preparationCancelled = false;
     if (_preparingPlayback == preparing) return;
     _preparingPlayback = preparing;
     _playingController.add(_playing);
@@ -83,12 +87,17 @@ class FakeAudioPlayerService extends AudioPlayerInterface {
 
   @override
   Future<void> play() async {
+    _preparationCancelled = false;
     _playing = true;
     _playingController.add(true);
   }
 
   @override
   Future<void> pause() async {
+    if (_preparingPlayback) {
+      _preparationCancelled = true;
+      _preparingPlayback = false;
+    }
     _playing = false;
     _playingController.add(false);
   }
