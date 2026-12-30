@@ -74,9 +74,8 @@ final class MacLibraryViewController: NSViewController, NSSearchFieldDelegate,
         bindStore()
         reload()
         view.setAccessibilityElement(false)
-        // Covers stored before the upright PDF renderer would otherwise stay
-        // mirrored until the book is opened again.
-        Task { [library] in await library.refreshLegacyPdfCovers() }
+        // Otherwise a cover an earlier version could not read stays missing or mirrored.
+        Task { [library] in await library.refreshStoredCovers() }
     }
 
     override func viewWillAppear() {

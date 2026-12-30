@@ -46,22 +46,40 @@ pub fn read_library_metadata<R: Read + Seek>(reader: R) -> Result<LibraryMetadat
     })
 }
 
-/// Read the package's cover image. A declared cover whose resource is absent
-/// yields no cover; read-limit and archive errors are returned to the caller.
+/// Read the package's cover image: the first candidate whose resource is in the
+/// archive. Read-limit and archive errors are returned to the caller.
 pub(super) fn cover_image<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
     opf: &str,
     opf_dir: &Path,
     budget: &mut EpubReadBudget,
 ) -> Result<(Option<Vec<u8>>, Option<String>), EpubError> {
-    let Some(item) = cover_item(opf) else {
-        return Ok((None, None));
-    };
-    let path = lexical_archive_path(&resolve_resource_path(opf_dir, &item.href));
-    match read_resource(archive, &path, budget) {
-        Ok(bytes) if !bytes.is_empty() => Ok((Some(bytes), item.media_type)),
-        Ok(_) | Err(EpubError::MissingResource(_)) => Ok((None, None)),
-        Err(error) => Err(error),
+    for item in cover_items(opf) {
+        for path in cover_paths(opf_dir, &item.href) {
+            match read_resource(archive, &path, budget) {
+                Ok(bytes) if !bytes.is_empty() => return Ok((Some(bytes), item.media_type)),
+                Ok(_) | Err(EpubError::MissingResource(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok((None, None))
+}
+
+/// Where a manifest reference may be: relative to the package document, as the
+/// specification says, or already written from the archive root, as some tools do.
+/// `OEBPS/cover.jpg` in `OEBPS/content.opf` may really be `OEBPS/OEBPS/cover.jpg`.
+fn cover_paths(opf_dir: &Path, href: &str) -> Vec<String> {
+    let tolerant = lexical_archive_path(&resolve_resource_path(opf_dir, href));
+    let nested = lexical_archive_path(&format!(
+        "{}/{}",
+        opf_dir.to_string_lossy(),
+        resolve_resource_path(Path::new(""), href)
+    ));
+    if nested == tolerant {
+        vec![tolerant]
+    } else {
+        vec![nested, tolerant]
     }
 }
 
@@ -81,30 +99,31 @@ impl ManifestItem {
     }
 }
 
-/// The cover the package declares, in specification order: the EPUB 3
-/// `cover-image` property, then the EPUB 2 `<meta name="cover">` reference,
-/// then the first image whose name says it is a cover.
-fn cover_item(opf: &str) -> Option<ManifestItem> {
+/// The cover candidates, in specification order: the EPUB 3 `cover-image`
+/// property, then the EPUB 2 `<meta name="cover">` reference, then the first
+/// image whose name says it is a cover.
+fn cover_items(opf: &str) -> Vec<ManifestItem> {
     let (items, cover_id) = scan_package(opf);
     let declared = items.iter().position(|item| {
         item.properties
             .split_whitespace()
             .any(|property| property.eq_ignore_ascii_case("cover-image"))
     });
-    let referenced = || {
-        let id = cover_id.as_deref()?;
+    let referenced = cover_id.as_deref().and_then(|id| {
         items
             .iter()
             .position(|item| item.id.as_deref() == Some(id) && item.is_image())
-    };
-    let named = || {
-        items.iter().position(|item| {
-            let name = item.href.to_ascii_lowercase();
-            item.is_image() && (name.contains("cover") || name.contains("capa"))
-        })
-    };
-    let position = declared.or_else(referenced).or_else(named)?;
-    items.into_iter().nth(position)
+    });
+    let named = items.iter().position(|item| {
+        let name = item.href.to_ascii_lowercase();
+        item.is_image() && (name.contains("cover") || name.contains("capa"))
+    });
+    let mut items: Vec<Option<ManifestItem>> = items.into_iter().map(Some).collect();
+    [declared, referenced, named]
+        .into_iter()
+        .flatten()
+        .filter_map(|position| items[position].take())
+        .collect()
 }
 
 /// Manifest items in document order and the EPUB 2 cover id. Malformed XML
