@@ -39,3 +39,6 @@ include!("ffi_tests/session_structure_contract_tests.rs");
 
 #[path = "ffi_tests/pdf_contract_tests.rs"]
 mod pdf_contract_tests;
+
+#[path = "ffi_tests/cover_search_contract_tests.rs"]
+mod cover_search_contract_tests;

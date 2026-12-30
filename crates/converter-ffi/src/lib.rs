@@ -271,6 +271,8 @@ mod reader_scroll_boundary;
 pub use reader_scroll_boundary::*;
 mod export_boundary;
 pub use chapter_names_boundary::*;
+mod cover_search_boundary;
+pub use cover_search_boundary::*;
 pub use export_boundary::*;
 mod session_boundary;
 pub use book_metadata_boundary::*;

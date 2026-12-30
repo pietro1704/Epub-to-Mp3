@@ -1,0 +1,38 @@
+{
+ "numFound": 4,
+ "docs": [
+  {
+   "author_name": [
+    "John Jackson Miller"
+   ],
+   "cover_i": 8407167,
+   "key": "/works/OL19090047W",
+   "title": "Star Wars - Kenobi"
+  },
+  {
+   "author_name": [
+    "John Jackson Miller",
+    "Dave Filoni"
+   ],
+   "cover_i": 8765851,
+   "key": "/works/OL17867847W",
+   "title": "Star Wars - A New Dawn"
+  },
+  {
+   "author_name": [
+    "John Jackson Miller"
+   ],
+   "key": "/works/OL29379428W",
+   "title": "Kenobi"
+  },
+  {
+   "author_name": [
+    "John Jackson Miller",
+    "Albert Agut Iglesias"
+   ],
+   "cover_i": 14134642,
+   "key": "/works/OL35137654W",
+   "title": "Star Wars Kenobi"
+  }
+ ]
+}
