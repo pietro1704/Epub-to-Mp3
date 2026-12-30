@@ -307,6 +307,26 @@ final class MacReaderPageNumbersTests: XCTestCase {
         while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
     }
 
+    /// SLOW-PAGE-TURN: the best of three turns, because a busy runner only ever makes one look slower.
+    func testPageTurnsAreQuick() async throws {
+        for (style, overlay) in [(PageTurnStyle.flip, "reader.pageCurl"), (.slide, "reader.pageSlide.outgoing")] {
+            try await withReader(turnStyle: style, reducesMotion: false) { textView, _ in
+                let root = try XCTUnwrap(textView.window?.contentView)
+                var best = TimeInterval.infinity
+                for _ in 0..<3 {
+                    XCTAssertEqual(textView.onPageTap?(true), true)
+                    let start = CACurrentMediaTime()
+                    XCTAssertNotNil(self.descendant(of: root, identifier: overlay))
+                    while self.descendant(of: root, identifier: overlay) != nil, CACurrentMediaTime() - start < 5 {
+                        try await Task.sleep(nanoseconds: 5_000_000)
+                    }
+                    best = min(best, CACurrentMediaTime() - start)
+                }
+                XCTAssertLessThan(best, 0.32, "\(style.rawValue) must be quick")
+            }
+        }
+    }
+
     func testFlipTurnsThePageWithACurl() async throws {
         try await withReader(turnStyle: .flip, reducesMotion: false) { textView, _ in
             let root = try XCTUnwrap(textView.window?.contentView)
