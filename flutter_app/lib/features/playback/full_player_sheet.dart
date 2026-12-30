@@ -1,3 +1,4 @@
+import '../../design_system/menu_animation.dart';
 import '../../design_system/marquee_title.dart';
 import '../../design_system/player_adaptive_layout.dart';
 import '../../models/playback_speeds.dart';
@@ -364,6 +365,7 @@ class _FullPlayerSheetState extends ConsumerState<FullPlayerSheet> {
               '${t?.playbackSpeed ?? 'Playback speed'}: ${playbackSpeedLabel(widget.player.speed)}',
           button: true,
           child: PopupMenuButton<double>(
+            popUpAnimationStyle: kMenuAnimationStyle,
             onSelected: (v) async {
               await pickPlaybackSpeed(ref, widget.player, v);
               if (mounted) setState(() {});

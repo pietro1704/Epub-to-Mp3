@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design_system/menu_animation.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/language_model_choices.dart';
 import '../../models/language_model_resolution.dart' show primaryBookLanguage;
@@ -216,6 +217,7 @@ class ReaderToolsMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (entries.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<ReaderMenuEntry>(
+      popUpAnimationStyle: kMenuAnimationStyle,
       key: const ValueKey('reader-overflow-menu'),
       icon: Icon(Icons.more_vert, color: color),
       tooltip:
@@ -423,6 +425,7 @@ class ReaderNarrationMenu extends ConsumerWidget {
     final toolbar = toolbarBuilder;
     if (toolbar == null) {
       return PopupMenuButton<Object>(
+        popUpAnimationStyle: kMenuAnimationStyle,
         key: const ValueKey('reader-overflow-menu'),
         icon: Icon(Icons.more_vert, color: color),
         tooltip: t.readerVoiceModels,
@@ -436,6 +439,7 @@ class ReaderNarrationMenu extends ConsumerWidget {
       if (anchor is! RenderBox || overlay is! RenderBox) return;
       final origin = anchor.localToGlobal(Offset.zero, ancestor: overlay);
       final selection = await showMenu<Object>(
+        popUpAnimationStyle: kMenuAnimationStyle,
         context: context,
         position: RelativeRect.fromSize(origin & anchor.size, overlay.size),
         items: voiceItems(),

@@ -44,6 +44,7 @@ class PlayerSleepPresetMenu extends StatelessWidget {
       builder: (context, snapshot) {
         final remaining = snapshot.data ?? player.sleepTimerRemaining;
         return PopupMenuButton<int>(
+          popUpAnimationStyle: kMenuAnimationStyle,
           tooltip: tooltip,
           onSelected: (minutes) =>
               player.setSleepTimer(seconds: minutes * 60.0),

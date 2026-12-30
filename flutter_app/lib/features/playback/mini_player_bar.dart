@@ -4,6 +4,7 @@
 // Layout: [cover 44x44] [chapter / book] [spacer] [play/pause] [skip +15s].
 // Tap opens FullPlayerSheet. Hidden when nothing is playing.
 
+import '../../design_system/menu_animation.dart';
 import '../../design_system/player_adaptive_layout.dart';
 import '../conversion/pdf_ocr_preparer.dart';
 import '../library/cover_decoder.dart';
@@ -280,6 +281,7 @@ class MiniPlayerBar extends ConsumerWidget {
 
                 // Speed picker — compact label
                 PopupMenuButton<double>(
+                  popUpAnimationStyle: kMenuAnimationStyle,
                   onSelected: (v) => pickPlaybackSpeed(ref, player, v),
                   tooltip: t?.playbackSpeed ?? 'Playback speed',
                   padding: EdgeInsets.zero,

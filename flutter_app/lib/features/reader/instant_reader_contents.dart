@@ -235,6 +235,7 @@ extension _InstantReaderContents on _InstantReaderViewState {
     if (actions.isEmpty) return const SizedBox.shrink();
     final bulk = widget.downloadActions!;
     return PopupMenuButton<ContentsDownloadAction>(
+      popUpAnimationStyle: kMenuAnimationStyle,
       key: const ValueKey('contents-download-menu'),
       icon: const Icon(Icons.more_vert),
       onSelected: (action) {

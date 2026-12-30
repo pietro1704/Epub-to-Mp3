@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/models/model_detail_presentation.dart';
+import '../design_system/menu_animation.dart';
 import '../l10n/app_localizations.dart';
 import '../models/language_model_choices.dart';
 import '../models/language_names.dart';
@@ -221,6 +222,7 @@ class _ModelsLanguageScreenState extends ConsumerState<ModelsLanguageScreen> {
       children: [
         _sampleButton(model, t),
         PopupMenuButton<String>(
+          popUpAnimationStyle: kMenuAnimationStyle,
           key: ValueKey('voice-actions-$id'),
           tooltip: MaterialLocalizations.of(context).showMenuTooltip,
           onSelected: (action) {
