@@ -26,6 +26,7 @@ final class CoverChooserModel {
     private var picked: String?
     private var pendingSources = 0
     private var isOffline = false
+    private var sourceFailed = false
     /// Answers for an earlier search or a closed sheet are dropped.
     private var generation = 0
     /// Rankings answer in any order; only the latest one is shown.
@@ -52,7 +53,8 @@ final class CoverChooserModel {
         if hasImageError { return "cover.failed" }
         if isSearching { return "cover.searching" }
         if isOffline { return "cover.offline" }
-        return candidates.isEmpty ? "cover.empty" : nil
+        guard candidates.isEmpty else { return nil }
+        return sourceFailed ? "cover.unavailable" : "cover.empty"
     }
 
     func start() {
@@ -71,6 +73,7 @@ final class CoverChooserModel {
         query = text
         found = []
         isOffline = false
+        sourceFailed = false
         hasImageError = false
         isApplying = false
         picked = picked == CoverCandidate.fileID ? picked : nil
@@ -86,6 +89,7 @@ final class CoverChooserModel {
                 self.pendingSources -= 1
                 self.isSearching = self.pendingSources > 0
                 self.isOffline = self.isOffline || answer?.error == "offline"
+                self.sourceFailed = self.sourceFailed || ["limited", "failed"].contains(answer?.error)
                 self.found += answer?.candidates ?? []
                 self.rank()
                 self.loadThumbnails(answer?.candidates ?? [])

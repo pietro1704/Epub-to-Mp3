@@ -503,6 +503,7 @@
   "coverSearching": "Procurando capas…",
   "coverEmpty": "Nenhuma capa encontrada. Tente outra busca ou escolha uma imagem.",
   "coverOffline": "Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.",
+  "coverUnavailable": "Nenhuma capa encontrada e algumas fontes não responderam. Tente mais tarde ou escolha uma imagem.",
   "coverRecommended": "Recomendada",
   "coverUse": "Usar esta capa",
   "coverChooseImage": "Escolher imagem…",

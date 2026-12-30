@@ -92,6 +92,7 @@ class _CoverChooserDialogState extends State<CoverChooserDialog> {
       CoverMessage.failed => t.coverFailed,
       CoverMessage.searching => t.coverSearching,
       CoverMessage.offline => t.coverOffline,
+      CoverMessage.unavailable => t.coverUnavailable,
       CoverMessage.empty => t.coverEmpty,
       null => null,
     };

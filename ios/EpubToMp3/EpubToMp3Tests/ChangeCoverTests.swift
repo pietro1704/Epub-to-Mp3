@@ -80,6 +80,18 @@ final class ChangeCoverTests: XCTestCase {
         XCTAssertEqual(library.books[0].coverCacheKey, originalKey)
     }
 
+    func testASourceThatDidNotAnswerIsToldApartFromNoCovers() throws {
+        let model = CoverChooserModel(bookID: "a", library: try store()) { _, body, completion in
+            let request = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            var reply: [String: Any] = ["candidates": [Any](), "query": "Kenobi"]
+            if request["source"] as? String == "googleBooks" { reply["error"] = "limited" }
+            let data = try? JSONSerialization.data(withJSONObject: reply)
+            MainActor.assumeIsolated { completion(data) }
+        }
+        model.start()
+        XCTAssertEqual(model.messageKey, "cover.unavailable")
+    }
+
     func testRustPlansTheSearchThroughTheLibrary() throws {
         let request = Data(#"{"action":"plan","title":"Kenobi_z_library"}"#.utf8)
         let reply = try ConverterFFIAdapter().coverSearchJSON(request: request)

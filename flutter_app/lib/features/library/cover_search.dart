@@ -78,7 +78,7 @@ class CoverCandidate {
   String get image => json['image'] as String? ?? '';
 }
 
-enum CoverMessage { failed, searching, offline, empty }
+enum CoverMessage { failed, searching, offline, unavailable, empty }
 
 /// The "Change cover" chooser. Rust plans, searches, ranks and validates; nothing changes
 /// until the caller stores what [apply] returns.
@@ -104,6 +104,7 @@ class CoverChooserModel extends ChangeNotifier {
   Uint8List? _fileImage;
   String? _picked;
   bool _isOffline = false;
+  bool _sourceFailed = false;
   bool _hasImageError = false;
   bool _disposed = false;
 
@@ -119,7 +120,8 @@ class CoverChooserModel extends ChangeNotifier {
     if (_hasImageError) return CoverMessage.failed;
     if (isSearching) return CoverMessage.searching;
     if (_isOffline) return CoverMessage.offline;
-    return candidates.isEmpty ? CoverMessage.empty : null;
+    if (candidates.isNotEmpty) return null;
+    return _sourceFailed ? CoverMessage.unavailable : CoverMessage.empty;
   }
 
   Future<void> start() async {
@@ -139,6 +141,7 @@ class CoverChooserModel extends ChangeNotifier {
     query = text;
     _found = [];
     _isOffline = false;
+    _sourceFailed = false;
     _hasImageError = false;
     isApplying = false;
     if (_picked != CoverCandidate.fileId) _picked = null;
@@ -158,6 +161,8 @@ class CoverChooserModel extends ChangeNotifier {
           pending--;
           isSearching = pending > 0;
           _isOffline = _isOffline || answer?['error'] == 'offline';
+          _sourceFailed =
+              _sourceFailed || const ['limited', 'failed'].contains(answer?['error']);
           final found = [
             for (final item in answer?['candidates'] as List? ?? const [])
               CoverCandidate((item as Map).cast<String, dynamic>()),

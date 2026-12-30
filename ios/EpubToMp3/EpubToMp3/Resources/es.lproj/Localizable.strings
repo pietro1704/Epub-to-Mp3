@@ -740,6 +740,7 @@
 "cover.searching" = "Buscando portadas…";
 "cover.empty" = "No se encontraron portadas. Prueba otra búsqueda o elige una imagen.";
 "cover.offline" = "Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.";
+"cover.unavailable" = "No se encontraron portadas y algunas fuentes no respondieron. Inténtalo más tarde o elige una imagen.";
 "cover.recommended" = "Recomendada";
 "cover.use" = "Usar esta portada";
 "cover.chooseImage" = "Elegir imagen…";

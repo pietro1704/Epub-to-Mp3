@@ -64,6 +64,26 @@ void main() {
     expect(await model.apply(), [9, 9]);
   });
 
+  test('a source that did not answer is told apart from no covers', () async {
+    final model = CoverChooserModel(
+      book: _book(),
+      call: (body) async {
+        final request = jsonDecode(body) as Map<String, dynamic>;
+        return jsonEncode(switch (request['action']) {
+          'plan' => {'query': 'Kenobi'},
+          'search' => {
+            'candidates': <Object>[],
+            'error': request['source'] == 'googleBooks' ? 'limited' : null,
+          },
+          _ => {'candidates': <Object>[], 'recommended': null, 'selected': null},
+        });
+      },
+    );
+    addTearDown(model.dispose);
+    await model.start();
+    expect(model.message, CoverMessage.unavailable);
+  });
+
   test('a chosen cover survives refresh, restart and re-import, and can be restored', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

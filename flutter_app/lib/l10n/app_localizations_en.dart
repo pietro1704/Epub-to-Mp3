@@ -1606,6 +1606,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverOffline => 'You appear to be offline. Covers from the book and your own images still work.';
 
   @override
+  String get coverUnavailable => 'No covers found, and some sources did not answer. Try again later or choose an image.';
+
+  @override
   String get coverRecommended => 'Recommended';
 
   @override

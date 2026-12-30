@@ -2830,6 +2830,12 @@ abstract class AppLocalizations {
   /// **'You appear to be offline. Covers from the book and your own images still work.'**
   String get coverOffline;
 
+  /// No description provided for @coverUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No covers found, and some sources did not answer. Try again later or choose an image.'**
+  String get coverUnavailable;
+
   /// No description provided for @coverRecommended.
   ///
   /// In en, this message translates to:
