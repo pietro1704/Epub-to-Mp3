@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.41.0] — 2026-12-30
+
+### Bug Fixes
+
+- Commit the localizations exactly as the generator writes them (#2798) ([a39840f](https://github.com/pietro1704/Epub-to-Mp3/commit/a39840f955c61bc196e1f4700344e6e0a2ad082a))
+- Remove Google Books and say when a source did not answer (#2797) ([7879bc0](https://github.com/pietro1704/Epub-to-Mp3/commit/7879bc02db7b45d8bea760ae6ab8e50746af93d9))
+- Find a cover in a folder named like the package folder (#2795) ([e6b8736](https://github.com/pietro1704/Epub-to-Mp3/commit/e6b87363b3a5c102540059328ee517c17743c587))
+
+### CI
+
+- Bump the actions group with 2 updates (#2793) ([68a3a3d](https://github.com/pietro1704/Epub-to-Mp3/commit/68a3a3dab23aaf116f96027c3e750c59eb394f3c))
+
+### Chores
+
+- Bump version to 0.41.0 ([45505cf](https://github.com/pietro1704/Epub-to-Mp3/commit/45505cfd8ec8bade3cbb78b259538a80d030d525))
+
+### Features
+
+- Change a book's cover from the library (#2796) ([7e2e896](https://github.com/pietro1704/Epub-to-Mp3/commit/7e2e896feea714396835ed28dcb457c0ef2b924c))
+
+### Performance
+
+- Turn pages faster on every client (#2794) ([48e85e3](https://github.com/pietro1704/Epub-to-Mp3/commit/48e85e3c045201f1474968bf73fd28cb4da61f68))
+
 ## [0.40.1] — 2026-12-30
 
 ### Bug Fixes
@@ -14,7 +38,7 @@
 
 ### Chores
 
-- Bump version to 0.40.1 ([aa93418](https://github.com/pietro1704/Epub-to-Mp3/commit/aa93418800c5a155080edafa42c8cde797dc52ad))
+- V0.40.1 (#2792) ([9492dbb](https://github.com/pietro1704/Epub-to-Mp3/commit/9492dbb7a4a6ddddb2209343dc1bf1d5e8622b02))
 
 ## [0.40.0] — 2026-12-24
 
