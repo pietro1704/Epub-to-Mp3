@@ -84,9 +84,9 @@ extension _BookPlayerBinding on BookPlaybackSession {
     final idx = library.books.indexWhere((b) => b.id == widget.bookId);
     if (idx < 0) return;
     final book = library.books[idx];
-    if (book.coverBase64 != null && player.coverArtData == null) {
+    if (book.displayCoverBase64 != null && player.coverArtData == null) {
       try {
-        player.coverArtData = base64Decode(book.coverBase64!);
+        player.coverArtData = base64Decode(book.displayCoverBase64!);
       } catch (error) {
         debugPrint('BookOpenScreen: ignoring unreadable cover art: $error');
       }

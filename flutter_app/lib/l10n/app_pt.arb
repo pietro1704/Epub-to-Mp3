@@ -496,5 +496,18 @@
   "discoverySearchTimedOut": "O catálogo está demorando para responder. Tente novamente em instantes.",
   "discoveryGutenbergUnavailable": "A busca do Project Gutenberg está indisponível. Veja as edições verificadas que correspondem à sua busca.",
   "keepScreenOnTitle": "Manter tela ligada",
-  "keepScreenOnDescription": "A tela não apaga enquanto um livro está aberto no leitor."
+  "keepScreenOnDescription": "A tela não apaga enquanto um livro está aberto no leitor.",
+  "libraryChangeCover": "Trocar capa",
+  "coverTitle": "Escolher capa",
+  "coverSearchHint": "Título e autor",
+  "coverSearching": "Procurando capas…",
+  "coverEmpty": "Nenhuma capa encontrada. Tente outra busca ou escolha uma imagem.",
+  "coverOffline": "Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.",
+  "coverRecommended": "Recomendada",
+  "coverUse": "Usar esta capa",
+  "coverChooseImage": "Escolher imagem…",
+  "coverRestore": "Capa original",
+  "coverFailed": "Não foi possível usar essa imagem.",
+  "coverFromBook": "Do livro",
+  "coverYourImage": "Sua imagem"
 }

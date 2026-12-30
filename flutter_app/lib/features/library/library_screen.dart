@@ -1,8 +1,10 @@
 import '../conversion/filename_cover.dart';
+import 'cover_chooser_dialog.dart';
 import 'cover_decoder.dart';
 import 'cover_image.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -353,6 +355,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 }
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: Text(t.libraryChangeCover),
+              onTap: () {
+                Navigator.pop(context);
+                _changeCover(store, book);
+              },
+            ),
             if (excludedFromBackup != null)
               ListTile(
                 leading: const Icon(Icons.backup_outlined),
@@ -394,6 +404,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _changeCover(LibraryStore store, BookEntity book) async {
+    if (!await showCoverChooser(context, store, book) || !mounted) return;
+    // A player already holding this book shows the new cover too.
+    final player = ref.read(globalAudioPlayerProvider);
+    if (player.currentBookId != book.id) return;
+    final cover = book.displayCoverBase64;
+    player.coverArtData = cover == null ? null : base64Decode(cover);
   }
 
   bool? _backupExclusion(LibraryStore store, BookEntity book) {

@@ -1595,4 +1595,43 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get keepScreenOnDescription =>
       'La pantalla no se apaga mientras un libro está abierto en el lector.';
+
+  @override
+  String get libraryChangeCover => 'Cambiar portada';
+
+  @override
+  String get coverTitle => 'Elegir portada';
+
+  @override
+  String get coverSearchHint => 'Título y autor';
+
+  @override
+  String get coverSearching => 'Buscando portadas…';
+
+  @override
+  String get coverEmpty => 'No se encontraron portadas. Prueba otra búsqueda o elige una imagen.';
+
+  @override
+  String get coverOffline => 'Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.';
+
+  @override
+  String get coverRecommended => 'Recomendada';
+
+  @override
+  String get coverUse => 'Usar esta portada';
+
+  @override
+  String get coverChooseImage => 'Elegir imagen…';
+
+  @override
+  String get coverRestore => 'Portada original';
+
+  @override
+  String get coverFailed => 'No se pudo usar esa imagen.';
+
+  @override
+  String get coverFromBook => 'Del libro';
+
+  @override
+  String get coverYourImage => 'Tu imagen';
 }

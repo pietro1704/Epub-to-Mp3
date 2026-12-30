@@ -2793,6 +2793,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The screen stays on while a book is open in the reader.'**
   String get keepScreenOnDescription;
+
+  /// No description provided for @libraryChangeCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Change cover'**
+  String get libraryChangeCover;
+
+  /// No description provided for @coverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cover'**
+  String get coverTitle;
+
+  /// No description provided for @coverSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Title and author'**
+  String get coverSearchHint;
+
+  /// No description provided for @coverSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for covers…'**
+  String get coverSearching;
+
+  /// No description provided for @coverEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No covers found. Try another search or choose an image.'**
+  String get coverEmpty;
+
+  /// No description provided for @coverOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'You appear to be offline. Covers from the book and your own images still work.'**
+  String get coverOffline;
+
+  /// No description provided for @coverRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get coverRecommended;
+
+  /// No description provided for @coverUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this cover'**
+  String get coverUse;
+
+  /// No description provided for @coverChooseImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image…'**
+  String get coverChooseImage;
+
+  /// No description provided for @coverRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Original cover'**
+  String get coverRestore;
+
+  /// No description provided for @coverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That image could not be used.'**
+  String get coverFailed;
+
+  /// No description provided for @coverFromBook.
+  ///
+  /// In en, this message translates to:
+  /// **'From the book'**
+  String get coverFromBook;
+
+  /// No description provided for @coverYourImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your image'**
+  String get coverYourImage;
 }
 
 class _AppLocalizationsDelegate

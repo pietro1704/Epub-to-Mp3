@@ -52,7 +52,7 @@ class _BookReaderBody extends ConsumerWidget {
             return (
               title: candidate.resolvedTitle,
               path: candidate.filePath,
-              cover: candidate.coverBase64,
+              cover: candidate.displayCoverBase64,
             );
           }
         }

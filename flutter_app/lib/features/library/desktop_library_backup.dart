@@ -129,6 +129,10 @@ class DesktopLibraryBackup {
         continue;
       }
       restored++;
+      final chosen = (book['entry'] as Map)['chosenCoverBase64'];
+      if (chosen is String && _isCover(chosen)) {
+        _library.setChosenCover(id, chosen);
+      }
       final saved = (plan['positions'] as Map)[id] as Map?;
       if (saved != null) {
         final keys = _positionKeys(id);
@@ -142,6 +146,17 @@ class DesktopLibraryBackup {
       await _store(entry.key as String, entry.value);
     }
     return LibraryRestoreResult(restored: restored, skipped: skipped);
+  }
+
+  /// A backup is a file anyone can edit: only a bounded JPEG is taken back.
+  static bool _isCover(String text) {
+    if (text.length > 2 * 1024 * 1024) return false;
+    try {
+      final bytes = base64Decode(text);
+      return bytes.length > 3 && bytes[0] == 0xff && bytes[1] == 0xd8;
+    } on FormatException {
+      return false;
+    }
   }
 
   Future<void> _store(String key, Object? value) async {

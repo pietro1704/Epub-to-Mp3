@@ -1586,4 +1586,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get keepScreenOnDescription =>
       'The screen stays on while a book is open in the reader.';
+
+  @override
+  String get libraryChangeCover => 'Change cover';
+
+  @override
+  String get coverTitle => 'Choose a cover';
+
+  @override
+  String get coverSearchHint => 'Title and author';
+
+  @override
+  String get coverSearching => 'Searching for covers…';
+
+  @override
+  String get coverEmpty => 'No covers found. Try another search or choose an image.';
+
+  @override
+  String get coverOffline => 'You appear to be offline. Covers from the book and your own images still work.';
+
+  @override
+  String get coverRecommended => 'Recommended';
+
+  @override
+  String get coverUse => 'Use this cover';
+
+  @override
+  String get coverChooseImage => 'Choose image…';
+
+  @override
+  String get coverRestore => 'Original cover';
+
+  @override
+  String get coverFailed => 'That image could not be used.';
+
+  @override
+  String get coverFromBook => 'From the book';
+
+  @override
+  String get coverYourImage => 'Your image';
 }

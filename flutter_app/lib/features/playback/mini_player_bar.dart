@@ -71,7 +71,7 @@ class MiniPlayerBar extends ConsumerWidget {
 
     final backgroundHandler = ref.watch(backgroundAudioHandlerProvider);
     final cs = Theme.of(context).colorScheme;
-    final Uint8List? coverArt = _decodeCover(book.coverBase64);
+    final Uint8List? coverArt = _decodeCover(book.displayCoverBase64);
 
     final differentBook =
         player.currentBookId != null && player.currentBookId != playingBookId;
