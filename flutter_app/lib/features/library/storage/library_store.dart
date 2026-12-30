@@ -254,6 +254,15 @@ class LibraryStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets the cover the user picked, or null to go back to the book's own.
+  void setChosenCover(String bookId, String? coverBase64) {
+    final book = _books.where((entry) => entry.id == bookId).firstOrNull;
+    if (book == null) return;
+    book.chosenCoverBase64 = coverBase64;
+    _persist();
+    notifyListeners();
+  }
+
   /// Resolve a book's file path, marking it as opened. Throws when the
   /// book is unknown or its on-disk file has gone.
   Future<String> openBookFile(String id) async {
@@ -364,12 +373,20 @@ class LibraryStore extends ChangeNotifier {
     _coverDirectory = directory;
     var loaded = false;
     for (final book in _books) {
-      if (book.coverBase64 != null) continue;
-      final cover = _readCover(book.id);
-      if (cover == null) continue;
-      book.coverBase64 = cover;
-      _coversOnDisk[book.id] = cover;
-      loaded = true;
+      if (book.coverBase64 == null) {
+        final cover = _readCover('${book.id}.cover');
+        if (cover != null) {
+          book.coverBase64 = cover;
+          loaded = true;
+        }
+      }
+      if (book.chosenCoverBase64 == null) {
+        final chosen = _readCover('${book.id}.chosen-cover');
+        if (chosen != null) {
+          book.chosenCoverBase64 = chosen;
+          loaded = true;
+        }
+      }
     }
     // Covers that were stored inline move to files on this save.
     _persist();
@@ -378,22 +395,23 @@ class LibraryStore extends ChangeNotifier {
 
   Directory? _coverDirectory;
 
-  /// The cover text last written for each book, so an unchanged cover is not written again.
+  /// The cover text last written to each file, so an unchanged cover is not written again.
   final Map<String, String> _coversOnDisk = {};
 
-  File _coverFile(String bookId) =>
-      File('${_coverDirectory!.path}${Platform.pathSeparator}$bookId.cover');
+  File _coverFile(String name) =>
+      File('${_coverDirectory!.path}${Platform.pathSeparator}$name');
 
-  String? _readCover(String bookId) {
+  String? _readCover(String name) {
     try {
-      final file = _coverFile(bookId);
-      return file.existsSync() ? file.readAsStringSync() : null;
+      final file = _coverFile(name);
+      if (!file.existsSync()) return null;
+      return _coversOnDisk[name] = file.readAsStringSync();
     } on FileSystemException {
       return null;
     }
   }
 
-  /// Writes the covers that changed; returns the ids whose cover is safely on disk.
+  /// Writes the covers that changed; returns the file names safely on disk.
   Set<String> _syncCovers() {
     final directory = _coverDirectory;
     if (directory == null) return const {};
@@ -403,29 +421,30 @@ class LibraryStore extends ChangeNotifier {
     } on FileSystemException {
       return stored;
     }
-    for (final book in _books) {
-      final cover = book.coverBase64;
-      if (cover == null) continue;
-      if (_coversOnDisk[book.id] != cover) {
+    final wanted = <String, String>{
+      for (final book in _books) ...{
+        '${book.id}.cover': ?book.coverBase64,
+        '${book.id}.chosen-cover': ?book.chosenCoverBase64,
+      },
+    };
+    for (final MapEntry(key: name, value: cover) in wanted.entries) {
+      if (_coversOnDisk[name] != cover) {
         try {
-          final target = _coverFile(book.id);
+          final target = _coverFile(name);
           final temp = File('${target.path}.tmp')..writeAsStringSync(cover);
           temp.renameSync(target.path);
-          _coversOnDisk[book.id] = cover;
+          _coversOnDisk[name] = cover;
         } on FileSystemException {
           continue;
         }
       }
-      stored.add(book.id);
+      stored.add(name);
     }
-    final ids = _books.map((b) => b.id).toSet();
-    for (final id in _coversOnDisk.keys.toList()) {
-      if (ids.contains(id) && _books.firstWhere((b) => b.id == id).coverBase64 != null) {
-        continue;
-      }
-      _coversOnDisk.remove(id);
+    for (final name in _coversOnDisk.keys.toList()) {
+      if (wanted.containsKey(name)) continue;
+      _coversOnDisk.remove(name);
       try {
-        final file = _coverFile(id);
+        final file = _coverFile(name);
         if (file.existsSync()) file.deleteSync();
       } on FileSystemException {
         // A stale cover file is harmless.
@@ -439,7 +458,10 @@ class LibraryStore extends ChangeNotifier {
     final encoded = jsonEncode(
       _books.map((b) {
         final json = b.toJson();
-        if (onDisk.contains(b.id)) json.remove('coverBase64');
+        if (onDisk.contains('${b.id}.cover')) json.remove('coverBase64');
+        if (onDisk.contains('${b.id}.chosen-cover')) {
+          json.remove('chosenCoverBase64');
+        }
         return json;
       }).toList(growable: false),
     );

@@ -52,7 +52,7 @@ pub(super) fn pdf_ocr_page_words_set_json(
     serde_json::to_string(&pages).map_err(|error| error.to_string())
 }
 
-fn json_result(result: Result<String, String>) -> *mut c_char {
+pub(crate) fn json_result(result: Result<String, String>) -> *mut c_char {
     match result.and_then(|json| {
         CString::new(json).map_err(|error| format!("result contains NUL: {error}"))
     }) {

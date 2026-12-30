@@ -53,6 +53,12 @@ class BookEntity {
   /// PNG/JPEG bytes for cover art, base64-encoded for prefs storage.
   String? coverBase64;
 
+  /// The cover the user picked. Cover refreshes never touch it.
+  String? chosenCoverBase64;
+
+  /// The cover shown everywhere.
+  String? get displayCoverBase64 => chosenCoverBase64 ?? coverBase64;
+
   /// Most recent conversion jobId, to reattach to backend audio assets.
   String? lastJobId;
 
@@ -77,6 +83,7 @@ class BookEntity {
     this.lastChapterIndex,
     this.lastPositionSeconds,
     this.coverBase64,
+    this.chosenCoverBase64,
     this.lastJobId,
     this.cachedOffline = false,
     this.excludedFromBackup,
@@ -108,6 +115,7 @@ class BookEntity {
         if (lastPositionSeconds != null)
           'lastPositionSeconds': lastPositionSeconds,
         if (coverBase64 != null) 'coverBase64': coverBase64,
+        if (chosenCoverBase64 != null) 'chosenCoverBase64': chosenCoverBase64,
         if (lastJobId != null) 'lastJobId': lastJobId,
         'cachedOffline': cachedOffline,
         if (excludedFromBackup != null) 'excludedFromBackup': excludedFromBackup,
@@ -132,6 +140,7 @@ class BookEntity {
         lastPositionSeconds:
             (json['lastPositionSeconds'] as num?)?.toDouble(),
         coverBase64: json['coverBase64'] as String?,
+        chosenCoverBase64: json['chosenCoverBase64'] as String?,
         lastJobId: json['lastJobId'] as String?,
         cachedOffline: json['cachedOffline'] as bool? ?? false,
         excludedFromBackup: json['excludedFromBackup'],

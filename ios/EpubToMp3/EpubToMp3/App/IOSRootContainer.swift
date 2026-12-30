@@ -511,6 +511,11 @@ final class IOSRootContainerController: UIViewController {
         library.objectWillChange
             .sink { [weak self] _ in self?.refreshOverlayState() }
             .store(in: &cancellables)
+        // A picked cover reaches the player and Now Playing once it has landed.
+        library.$books.map { $0.map(\.coverCacheKey) }.removeDuplicates().dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshOverlayState() }
+            .store(in: &cancellables)
         player.transportContentUpdates
             .sink { [weak self] _ in self?.refreshOverlayState() }
             .store(in: &cancellables)

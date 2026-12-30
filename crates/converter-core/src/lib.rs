@@ -36,6 +36,8 @@ pub mod conversion_queue;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod conversion_selection;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod cover_search;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod desktop_tts;
 pub mod device_language_models;
 #[cfg(not(target_arch = "wasm32"))]

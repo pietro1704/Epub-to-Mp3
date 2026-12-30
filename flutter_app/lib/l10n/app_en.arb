@@ -531,5 +531,18 @@
   "discoverySearchTimedOut": "The catalog is slow to answer. Try again in a moment.",
   "discoveryGutenbergUnavailable": "Project Gutenberg search is unavailable. Showing verified editions that match your search.",
   "keepScreenOnTitle": "Keep screen on",
-  "keepScreenOnDescription": "The screen stays on while a book is open in the reader."
+  "keepScreenOnDescription": "The screen stays on while a book is open in the reader.",
+  "libraryChangeCover": "Change cover",
+  "coverTitle": "Choose a cover",
+  "coverSearchHint": "Title and author",
+  "coverSearching": "Searching for covers…",
+  "coverEmpty": "No covers found. Try another search or choose an image.",
+  "coverOffline": "You appear to be offline. Covers from the book and your own images still work.",
+  "coverRecommended": "Recommended",
+  "coverUse": "Use this cover",
+  "coverChooseImage": "Choose image…",
+  "coverRestore": "Original cover",
+  "coverFailed": "That image could not be used.",
+  "coverFromBook": "From the book",
+  "coverYourImage": "Your image"
 }

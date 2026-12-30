@@ -1590,4 +1590,43 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get keepScreenOnDescription =>
       'A tela não apaga enquanto um livro está aberto no leitor.';
+
+  @override
+  String get libraryChangeCover => 'Trocar capa';
+
+  @override
+  String get coverTitle => 'Escolher capa';
+
+  @override
+  String get coverSearchHint => 'Título e autor';
+
+  @override
+  String get coverSearching => 'Procurando capas…';
+
+  @override
+  String get coverEmpty => 'Nenhuma capa encontrada. Tente outra busca ou escolha uma imagem.';
+
+  @override
+  String get coverOffline => 'Parece que você está sem conexão. As capas do livro e as suas imagens continuam disponíveis.';
+
+  @override
+  String get coverRecommended => 'Recomendada';
+
+  @override
+  String get coverUse => 'Usar esta capa';
+
+  @override
+  String get coverChooseImage => 'Escolher imagem…';
+
+  @override
+  String get coverRestore => 'Capa original';
+
+  @override
+  String get coverFailed => 'Não foi possível usar essa imagem.';
+
+  @override
+  String get coverFromBook => 'Do livro';
+
+  @override
+  String get coverYourImage => 'Sua imagem';
 }

@@ -734,3 +734,16 @@
 "settings.narrateDashes" = "Narrar rayas";
 "settings.narrateColons" = "Narrar dos puntos";
 "reader.punctuation" = "Narración de puntuación";
+"library.changeCover" = "Cambiar portada";
+"cover.title" = "Elegir portada";
+"cover.searchPlaceholder" = "Título y autor";
+"cover.searching" = "Buscando portadas…";
+"cover.empty" = "No se encontraron portadas. Prueba otra búsqueda o elige una imagen.";
+"cover.offline" = "Parece que no hay conexión. Las portadas del libro y tus imágenes siguen disponibles.";
+"cover.recommended" = "Recomendada";
+"cover.use" = "Usar esta portada";
+"cover.chooseImage" = "Elegir imagen…";
+"cover.restore" = "Portada original";
+"cover.failed" = "No se pudo usar esa imagen.";
+"cover.source.book" = "Del libro";
+"cover.source.file" = "Tu imagen";

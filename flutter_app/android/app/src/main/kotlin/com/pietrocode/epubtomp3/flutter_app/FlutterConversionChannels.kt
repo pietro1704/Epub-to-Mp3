@@ -225,6 +225,27 @@ internal class FlutterConversionChannels(private val activity: MainActivity) {
                         }
                     }
                 }
+                "coverSearch" -> {
+                    val request = call.argument<String>("request")
+                    if (!MainActivity.converterLibraryAvailable()) {
+                        result.error(EMBEDDED_UNAVAILABLE, "converter-ffi native library is not packaged in this APK", null)
+                    } else if (request.isNullOrBlank()) {
+                        result.error("BAD_ARGS", "request is required", null)
+                    } else {
+                        runQuery(result) {
+                            try {
+                                val native = nativeCoverSearch(request)
+                                val nativeError = if (native == null) nativeLastError() else null
+                                runOnUiThread {
+                                    if (native == null) result.error(EMBEDDED_UNAVAILABLE, nativeError, null)
+                                    else result.success(native)
+                                }
+                            } catch (error: Throwable) {
+                                runOnUiThread { result.error(EMBEDDED_UNAVAILABLE, error.message, null) }
+                            }
+                        }
+                    }
+                }
                 "pdfImagePages", "pdfOcrPageSet" -> {
                     if (!MainActivity.converterLibraryAvailable()) {
                         result.error(EMBEDDED_UNAVAILABLE, "converter-ffi native library is not packaged in this APK", null)

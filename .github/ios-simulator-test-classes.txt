@@ -50,6 +50,7 @@ BookVoiceOverrideTests
 BookmarkStoreFormatTests
 BookmarkStoreTests
 BundledConverterFFISmokeTests
+ChangeCoverTests
 ChapterStreamingTimelineTests
 CompactSliderTests
 ContinuedProcessingRegistrationTests

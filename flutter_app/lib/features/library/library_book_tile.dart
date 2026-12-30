@@ -142,6 +142,7 @@ class LibraryBookTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
+          onSecondaryTap: onLongPress,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -178,8 +179,8 @@ class LibraryBookTile extends StatelessWidget {
   Widget _cover(ColorScheme cs) {
     // A cover Flutter cannot draw (an SVG file, a corrupt picture) falls back to the
     // placeholder instead of leaving a blank card.
-    if (book.coverBase64 != null) {
-      final bytes = CoverDecoder.decode(book.coverBase64);
+    if (book.displayCoverBase64 != null) {
+      final bytes = CoverDecoder.decode(book.displayCoverBase64);
       if (bytes != null) {
         return CoverImage(
           bytes,
