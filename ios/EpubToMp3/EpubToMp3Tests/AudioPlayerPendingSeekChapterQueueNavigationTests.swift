@@ -88,7 +88,10 @@ extension AudioPlayerPendingSeekTests {
             XCTAssertEqual(player.currentChapterIndex, 1)
             XCTAssertTrue(player.isPlaying)
             let initial = player.positionSeconds
-            try await Task.sleep(nanoseconds: 500_000_000)
+            // A busy runner may take longer than half a second to move the first sample.
+            for _ in 0..<60 where player.positionSeconds <= initial {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
             XCTAssertGreaterThan(player.positionSeconds, initial)
         }
     }
