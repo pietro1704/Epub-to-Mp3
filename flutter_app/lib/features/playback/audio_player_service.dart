@@ -101,7 +101,12 @@ class AudioPlayerService extends AudioPlayerInterface
   }
 
   @override
-  Stream<int?> get currentIndex => _player.currentIndexStream;
+  Stream<int?> get currentIndex => _player.currentIndexStream.asyncMap(
+    // While items are inserted, the platform index and the chapter map disagree.
+    (index) => _queueInsertion?.then((_) => _player.currentIndex) ?? index,
+  );
+
+  Future<void>? _queueInsertion;
   @override
   int? get currentIndexValue => _player.currentIndex;
   AudioPlayer get raw => _player;
@@ -282,17 +287,32 @@ class AudioPlayerService extends AudioPlayerInterface
         map.add(i);
       }
     }
+    // Items already queued stay where the platform player has them, so the current one is
+    // never reloaded. A player that loaded nothing yet is rebuilt: it has nothing to keep.
+    final previousURLs = _chapterQueueURLs;
+    var kept = 0;
+    var appendedOnly = true;
+    for (var i = 0; i < urls.length && kept < previousURLs.length; i++) {
+      if (urls[i] == previousURLs[kept]) {
+        kept++;
+      } else {
+        appendedOnly = false;
+      }
+    }
     final keepsExistingQueue =
         !_isSegmentMode &&
-        _chapterQueueURLs.isNotEmpty &&
-        urls.length >= _chapterQueueURLs.length &&
-        _chapterQueueURLs.asMap().entries.every(
-          (entry) => urls[entry.key] == entry.value,
-        );
-    _chapters = chapters;
-    _playableMap = map;
+        previousURLs.isNotEmpty &&
+        kept == previousURLs.length &&
+        (appendedOnly || _player.processingState != ProcessingState.idle);
+    final playerIndex = _player.currentIndex;
+    final playing = _sourceAt(playerIndex);
+    final playingURL = playerIndex != null && playerIndex < previousURLs.length
+        ? previousURLs[playerIndex]
+        : null;
     debugPrint('AudioPlayer resolvedSources=${urls.length} urls=$urls');
     if (children.isEmpty) {
+      _chapters = chapters;
+      _playableMap = map;
       _playbackState.fail();
       throw StateError('No playable audio sources were produced by Rust');
     }
@@ -304,22 +324,34 @@ class AudioPlayerService extends AudioPlayerInterface
       final ended =
           _player.playing &&
           _player.processingState == ProcessingState.completed;
-      final firstNew = _chapterQueueURLs.length;
-      for (
-        var index = _chapterQueueURLs.length;
-        index < children.length;
-        index++
-      ) {
-        await _player.addAudioSource(children[index]);
+      final inserted = Completer<void>();
+      _queueInsertion = inserted.future;
+      try {
+        _chapters = chapters;
+        _playableMap = map;
+        var old = 0;
+        for (var index = 0; index < children.length; index++) {
+          if (old < previousURLs.length && urls[index] == previousURLs[old]) {
+            old++;
+          } else {
+            await (appendedOnly
+                ? _player.addAudioSource(children[index])
+                : _player.insertAudioSource(index, children[index]));
+          }
+        }
+        _chapterQueueURLs = urls;
+      } finally {
+        _queueInsertion = null;
+        inserted.complete();
       }
-      _chapterQueueURLs = urls;
-      if (ended && firstNew < children.length) {
+      final next = playingURL == null
+          ? previousURLs.length
+          : urls.indexOf(playingURL) + 1;
+      if (ended && next < children.length) {
         // Android answers a seek only once the target is ready, and a chapter still being
         // synthesized gets ready only after this queue update returns: do not wait.
         unawaited(
-          _player.seek(Duration.zero, index: firstNew).catchError((
-            Object error,
-          ) {
+          _player.seek(Duration.zero, index: next).catchError((Object error) {
             debugPrint(
               'AudioPlayer: could not continue to the next chapter: $error',
             );
@@ -330,12 +362,26 @@ class AudioPlayerService extends AudioPlayerInterface
       return;
     }
 
+    _chapters = chapters;
+    _playableMap = map;
+    // A rebuilt queue starts at its first item unless told where the chapter went.
+    final keptIndex = _isSegmentMode || playing == null
+        ? -1
+        : map.indexWhere((i) => chapters[i].index == playing);
+    final position = keptIndex >= 0 && urls[keptIndex] == playingURL
+        ? _player.position
+        : Duration.zero;
     _isSegmentMode = false;
     _segmentGeneration++;
     await _segmentUpdates;
     _chapterQueueURLs = urls;
     try {
-      await _player.setAudioSources(children, preload: false);
+      await _player.setAudioSources(
+        children,
+        preload: false,
+        initialIndex: keptIndex < 0 ? null : keptIndex,
+        initialPosition: keptIndex < 0 ? null : position,
+      );
       await _restoreSpeed();
     } catch (_) {
       _playbackState.fail();
@@ -553,6 +599,29 @@ class AudioPlayerService extends AudioPlayerInterface
     }
     if (generation != _seekGeneration) return;
     await _player.seek(position);
+    await _keepSeekForFirstLoad(position);
+  }
+
+  /// just_audio forgets a seek made before the platform player loaded the queue and starts at
+  /// its first item, so the place is handed to the load itself.
+  @override
+  Future<void> _keepSeekForFirstLoad(Duration position) async {
+    if (_isSegmentMode ||
+        _player.playing ||
+        _player.processingState != ProcessingState.idle) {
+      return;
+    }
+    final generation = _seekGeneration;
+    await _updateChapterQueue(() async {
+      if (generation != _seekGeneration || _player.audioSources.isEmpty) return;
+      await _player.setAudioSources(
+        List.of(_player.audioSources),
+        preload: false,
+        initialIndex: _player.currentIndex,
+        initialPosition: position,
+      );
+      await _restoreSpeed();
+    });
   }
 
   @override
