@@ -34,8 +34,9 @@ extension _BookPlaybackResume on BookPlaybackSession {
         .distinct()
         .listen((chapter) {
           // The decoder can report its old item while we append a new one.
-          // Keep the explicitly requested conversion inside the window.
-          if (_chapterPreparation.target == null) {
+          // Keep the explicitly requested conversion inside the window, and
+          // ignore the items a queue rebuild lands on before it starts.
+          if (_chapterPreparation.target == null && !_playbackStartup.pending) {
             _publishPlaybackWindow(chapter);
           }
         });
@@ -83,10 +84,12 @@ extension _BookPlaybackResume on BookPlaybackSession {
     // the saved chapter has finally landed in the playable queue.
     // Subsequent calls (later SSE batches) return null so we never
     // jump the player backwards if the user already pressed play.
-    final target = _resumeGuard.resolve(() => router.restoreTarget(
+    final target = _resumeGuard.resolve(
+      () => router.restoreTarget(
         saved: saved,
         savedTextOffset: resume.loadBookTextOffset(widget.bookId),
-      ));
+      ),
+    );
     if (target == null) return;
     await player.seek(
       Duration(milliseconds: (target.positionSeconds * 1000).round()),
