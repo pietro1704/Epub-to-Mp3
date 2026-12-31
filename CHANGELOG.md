@@ -1,9 +1,20 @@
 # Changelog
 
+## [0.41.1] — 2026-12-30
+
+### Bug Fixes
+
+- Wait silently at the held place on "Play from here" (#2802) ([7722e78](https://github.com/pietro1704/Epub-to-Mp3/commit/7722e78f6b145e71a2a9ee54aabb7703b10957a2))
+
+### Chores
+
+- Bump version to 0.41.1 ([8d25944](https://github.com/pietro1704/Epub-to-Mp3/commit/8d25944547c4da023369f912562deed1b1ebf068))
+
 ## [0.41.0] — 2026-12-30
 
 ### Bug Fixes
 
+- Search public-domain books through the Rust catalog on every client (#2799) ([f35abd1](https://github.com/pietro1704/Epub-to-Mp3/commit/f35abd13a08ecff3583c334fce9f818635f965f5))
 - Commit the localizations exactly as the generator writes them (#2798) ([a39840f](https://github.com/pietro1704/Epub-to-Mp3/commit/a39840f955c61bc196e1f4700344e6e0a2ad082a))
 - Remove Google Books and say when a source did not answer (#2797) ([7879bc0](https://github.com/pietro1704/Epub-to-Mp3/commit/7879bc02db7b45d8bea760ae6ab8e50746af93d9))
 - Find a cover in a folder named like the package folder (#2795) ([e6b8736](https://github.com/pietro1704/Epub-to-Mp3/commit/e6b87363b3a5c102540059328ee517c17743c587))
@@ -14,7 +25,7 @@
 
 ### Chores
 
-- Bump version to 0.41.0 ([45505cf](https://github.com/pietro1704/Epub-to-Mp3/commit/45505cfd8ec8bade3cbb78b259538a80d030d525))
+- V0.41.0 (#2800) ([97b1f81](https://github.com/pietro1704/Epub-to-Mp3/commit/97b1f8116d389008f577a90bc21b7eda01f621f9))
 
 ### Features
 
