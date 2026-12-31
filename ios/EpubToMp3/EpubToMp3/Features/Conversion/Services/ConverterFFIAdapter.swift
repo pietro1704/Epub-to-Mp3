@@ -56,6 +56,7 @@ final class ConverterFFIAdapter: EmbeddedConverter {
     var chapterDurationEstimates: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var followTargetPage: (@convention(c) (Bool, Int32, Int32, Bool) -> Int32)?
     var playbackClockSeconds: (@convention(c) (Double, Double) -> Double)?
+    var playbackQueueInsertPosition: (@convention(c) (UnsafePointer<Int32>?, Int, Int32, Int32) -> Int)?
     var sentenceTiming: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var chapterRange: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
     var conversionChapterProgress: (@convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?)?
@@ -202,6 +203,8 @@ final class ConverterFFIAdapter: EmbeddedConverter {
             -> UnsafeMutablePointer<CChar>?).self)
         playbackClockSeconds = symbol("converter_playback_clock_seconds_v1",
             as: (@convention(c) (Double, Double) -> Double).self)
+        playbackQueueInsertPosition = symbol("converter_playback_queue_insert_position_v1",
+            as: (@convention(c) (UnsafePointer<Int32>?, Int, Int32, Int32) -> Int).self)
         followTargetPage = symbol("converter_follow_target_page_v1",
             as: (@convention(c) (Bool, Int32, Int32, Bool) -> Int32).self)
         sentenceTiming = symbol("converter_sentence_timing_json_v1", as: (@convention(c) (UnsafePointer<CChar>?)

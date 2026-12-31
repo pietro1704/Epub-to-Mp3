@@ -78,16 +78,27 @@ final class PlaybackChapterSession {
         // sorted playableChapters become [0, 10, 11] after [10, 11], so
         // `suffix(1)` would duplicate 11 and drop 0. Identity-based diffing
         // preserves the live queue while accepting out-of-order arrivals.
+        // Rust places each arrival: in book order among the chapters still to
+        // play, or at the end when it comes before the playing chapter.
         let chaptersToAppend = PlaybackChapterQueue.chaptersToAppend(old: oldChapters, new: newChapters)
         for chapter in chaptersToAppend {
             guard let absolute = resolveURL(chapter.downloadUrl,
                                               newSnapshot.jobId,
                                               chapter.index) else { continue }
             let item = AVPlayerItem(url: absolute)
-            if queue.canInsert(item, after: nil) {
-                queue.insert(item, after: nil)
+            // The queue holds the items from `currentChapterIndex` onward; when that
+            // does not line up with `chapters`, the arrival goes to the end.
+            let items = queue.items()
+            let position = PlaybackChapterQueue.insertPosition(queued: chapters, current: currentChapterIndex,
+                                                               arrived: chapter.index)
+            let offset = position - currentChapterIndex
+            let placed = position < chapters.count && offset >= 1
+                && items.count == chapters.count - currentChapterIndex
+            let anchor = placed ? items[offset - 1] : nil
+            if queue.canInsert(item, after: anchor) {
+                queue.insert(item, after: anchor)
                 queueSession.register(ObjectIdentifier(item))
-                chapters.append(chapter)
+                chapters.insert(chapter, at: placed ? position : chapters.count)
             }
         }
 
