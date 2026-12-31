@@ -16,6 +16,7 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
   ReaderListeningPosition? _readerListeningPosition;
   // Start of the conversion now running; the reader clears its own position while listening.
   ReaderListeningPosition? _activeListeningStart;
+
   /// Where a finished chapter file is played from when it already covers the chosen place.
   Duration? _reusedChapterSeek;
   int? _readerStartGeneration;
@@ -237,15 +238,9 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
       _publishPlaybackWindow(playbackChapterIndex);
       return existing;
     }
-    if (existing != null) {
-      ++_localConversionGeneration;
-      await _activeConversionService?.cancel();
-      await existing;
-      if (!mounted) return;
-      _localPlaybackConversion = null;
-    }
     // Listening from a chosen place: the audio queued before it must not play while that place
-    // is being synthesized, and the player shows loading so the listener can still pause.
+    // is being synthesized, and the player shows loading so the listener can still pause. Before the running job is
+    // stopped, which takes seconds on a device.
     final listening = readerPosition != null && !prepareOnly;
     final player = listening ? ref.read(globalAudioPlayerProvider) : null;
     if (player != null) {
@@ -253,6 +248,13 @@ mixin BookPlaybackSession on ConsumerState<BookOpenScreen>, BookContentSession {
       // a book switch could slip between this request and its job.
       unawaited(player.pause());
       player.setPreparingPlayback(true);
+    }
+    if (existing != null) {
+      ++_localConversionGeneration;
+      await _activeConversionService?.cancel();
+      await existing;
+      if (!mounted) return;
+      _localPlaybackConversion = null;
     }
     _publishPlaybackWindow(playbackChapterIndex);
     final generation = ++_localConversionGeneration;
