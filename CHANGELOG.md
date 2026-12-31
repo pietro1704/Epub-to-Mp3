@@ -1,14 +1,31 @@
 # Changelog
 
-## [0.41.1] — 2026-12-30
+## [0.41.2] — 2026-12-31
 
 ### Bug Fixes
 
+- Convert the held chapter when Play from here rebuilds the queue (#2807) ([1fc0b8f](https://github.com/pietro1704/Epub-to-Mp3/commit/1fc0b8ffcc44be63e3cde22c342420b18fa9841e))
+
+### Chores
+
+- Bump version to 0.41.2 ([95fd526](https://github.com/pietro1704/Epub-to-Mp3/commit/95fd526804b78c971fc289da1b3af1322bb7d0d0))
+
+## [0.41.1] — 2026-12-31
+
+### Bug Fixes
+
+- Play the held chapter, not the first queued one (#2806) ([a1593cd](https://github.com/pietro1704/Epub-to-Mp3/commit/a1593cdd37ea0752d5b2504ab66e59c353318dab))
 - Wait silently at the held place on "Play from here" (#2802) ([7722e78](https://github.com/pietro1704/Epub-to-Mp3/commit/7722e78f6b145e71a2a9ee54aabb7703b10957a2))
 
 ### Chores
 
-- Bump version to 0.41.1 ([8d25944](https://github.com/pietro1704/Epub-to-Mp3/commit/8d25944547c4da023369f912562deed1b1ebf068))
+- V0.41.1 (#2804) ([21859f1](https://github.com/pietro1704/Epub-to-Mp3/commit/21859f18346cfaf79275ce982e1b0c42c824a566))
+- Node 26.15.0 (#2801) ([a3e609f](https://github.com/pietro1704/Epub-to-Mp3/commit/a3e609f4e7c47ac5f74128b39f038320155101b7))
+
+### Tests
+
+- Wait up to 3 s for the next streamed chapter to advance (#2805) ([0665058](https://github.com/pietro1704/Epub-to-Mp3/commit/066505813d775bf037a6d5136c38f91e9aa5a144))
+- Judge page-turn speed by the quickest of three turns (#2803) ([69e97ce](https://github.com/pietro1704/Epub-to-Mp3/commit/69e97ceff169a6084e7f0d549f74f6330f7658c2))
 
 ## [0.41.0] — 2026-12-30
 
