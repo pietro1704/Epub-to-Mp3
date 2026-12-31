@@ -212,7 +212,21 @@ mixin BookLocalPlaybackExecution
       debugPrint(
         'BookOpenScreen: completed queue restored count=${_playableChapters.length}',
       );
-      if (_playableChapters.isNotEmpty) {
+      // Listening from a chapter with no usable audio yet: a queue of only the
+      // other chapters would announce one of them, so the old audio is dropped
+      // and nothing is queued until the requested chapter streams.
+      if (readerPosition != null &&
+          player.hasQueuedAudio &&
+          _playableChapters.isNotEmpty &&
+          !_playableChapters.any(
+            (chapter) => chapter.index == playbackChapterIndex,
+          )) {
+        final paused = player.preparationCancelled;
+        await player.setQueue(const []);
+        if (!_isCurrentConversion(generation)) return;
+        // Clearing the queue ends the loading state; this request still loads.
+        if (!paused) player.setPreparingPlayback(true);
+      } else if (_playableChapters.isNotEmpty) {
         await player.setQueue(List.of(_playableChapters));
         if (!_isCurrentConversion(generation)) return;
         _chapterQueueUpdated();

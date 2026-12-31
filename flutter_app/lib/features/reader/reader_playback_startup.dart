@@ -18,6 +18,10 @@ class ReaderPlaybackStartup {
 
   bool accepts(int generation) => _generation == generation;
 
+  /// The requested chapter has not started playing: until then the player's
+  /// current item is whatever the queue holds, not what the listener hears.
+  bool get pending => _generation != null && !_started;
+
   Future<void> startWhenReady(
     int generation,
     List<int> readyChapters,
