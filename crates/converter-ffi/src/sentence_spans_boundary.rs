@@ -35,6 +35,30 @@ pub extern "C" fn converter_playback_clock_seconds_v1(audio_seconds: f64, speed:
     converter_core::playback_clock::clock_seconds(audio_seconds, speed)
 }
 
+/// Where a newly converted chapter enters the live queue
+/// (`converter_core::playback_queue::insert_position`). `queued` holds `len` book chapter
+/// numbers in play order; a null `queued` or a negative `current` appends (`len`).
+///
+/// # Safety
+/// `queued` is null or points to `len` readable `i32` values.
+#[no_mangle]
+pub unsafe extern "C" fn converter_playback_queue_insert_position_v1(
+    queued: *const i32,
+    len: usize,
+    current: i32,
+    arrived: i32,
+) -> usize {
+    let Ok(current) = usize::try_from(current) else {
+        return len;
+    };
+    if queued.is_null() {
+        return len;
+    }
+    // SAFETY: the caller guarantees `len` readable values behind the non-null pointer.
+    let queued = unsafe { std::slice::from_raw_parts(queued, len) };
+    converter_core::playback_queue::insert_position(queued, current, arrived)
+}
+
 /// The page the reader turns to while following the narration, or -1 to stay
 /// (`converter_core::narration_pairing::follow_target`). A negative `narrated` means nothing is
 /// narrated here; a negative `shown` is invalid and stays.

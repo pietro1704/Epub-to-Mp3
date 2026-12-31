@@ -120,6 +120,41 @@ final class PlaybackPlanTests: XCTestCase {
         XCTAssertEqual((queue.items().last?.asset as? AVURLAsset)?.url, earlierURL)
     }
 
+    /// Restored chapters 0 and 20 are queued and chapter 0 plays; chapter 1 then finishes
+    /// converting. It must play after chapter 0, in book order, not after chapter 20.
+    @MainActor
+    func testChapterConvertedForTheMiddleOfTheQueuePlaysInBookOrder() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let openingURL = directory.appendingPathComponent("opening.wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8_000))
+        buffer.frameLength = buffer.frameCapacity
+        let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+        for frame in 0..<Int(buffer.frameLength) { samples[frame] = 0 }
+        do {
+            let file = try AVAudioFile(forWriting: openingURL, settings: format.settings)
+            try file.write(from: buffer)
+        }
+        let nextURL = directory.appendingPathComponent("next.wav")
+        let laterURL = directory.appendingPathComponent("later.wav")
+        for url in [nextURL, laterURL] { try FileManager.default.copyItem(at: openingURL, to: url) }
+        let session = PlaybackChapterSession()
+        let queueSession = PlaybackQueueSession()
+        defer { queueSession.teardown() }
+        let restored = snapshot([chapter(0, url: openingURL), chapter(20, url: laterURL)])
+        let queue = try XCTUnwrap(session.install(snapshot: restored, startingAt: 0, queueSession: queueSession,
+                                                  resolveURL: { path, _, _ in path.flatMap { URL(string: $0) } }))
+        let playing = try XCTUnwrap(queue.currentItem)
+        let converted = snapshot([chapter(0, url: openingURL), chapter(1, url: nextURL), chapter(20, url: laterURL)])
+        session.reconcile(previousSnapshot: restored, newSnapshot: converted, currentChapterIndex: 0,
+                          queue: queue, queueSession: queueSession, resolveURL: { path, _, _ in path.flatMap { URL(string: $0) } })
+        XCTAssertTrue(queue.currentItem === playing)
+        XCTAssertEqual(session.chapters.map(\.index), [0, 1, 20])
+        XCTAssertEqual(queue.items().map { ($0.asset as? AVURLAsset)?.url }, [openingURL, nextURL, laterURL])
+    }
+
     @MainActor
     func testChapterSessionWaitsForRequestedStartWithoutCreatingQueue() {
         let session = PlaybackChapterSession()

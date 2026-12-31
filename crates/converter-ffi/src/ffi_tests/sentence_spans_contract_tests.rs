@@ -31,6 +31,17 @@ fn playback_clock_divides_by_speed_and_falls_back_to_normal_speed() {
 }
 
 #[test]
+fn playback_queue_insert_position_keeps_book_order_and_appends_without_a_queue() {
+    let queued = [0, 20];
+    unsafe {
+        assert_eq!(converter_playback_queue_insert_position_v1(queued.as_ptr(), 2, 0, 1), 1);
+        assert_eq!(converter_playback_queue_insert_position_v1(queued.as_ptr(), 2, 1, 1), 2);
+        assert_eq!(converter_playback_queue_insert_position_v1(queued.as_ptr(), 2, -1, 1), 2);
+        assert_eq!(converter_playback_queue_insert_position_v1(ptr::null(), 2, 0, 1), 2);
+    }
+}
+
+#[test]
 fn follow_target_page_turns_only_while_following_and_not_suspended() {
     assert_eq!(converter_follow_target_page_v1(false, 0, 2, true), 2);
     assert_eq!(converter_follow_target_page_v1(true, 0, 2, true), -1);

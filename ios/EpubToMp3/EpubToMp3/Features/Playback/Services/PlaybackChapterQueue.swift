@@ -53,6 +53,17 @@ enum PlaybackChapterQueue {
         return new.filter { !existing.contains($0.index) }
     }
 
+    /// `converter_core::playback_queue::insert_position` through the FFI: where a newly converted
+    /// chapter enters the live queue. Without the library it goes to the end.
+    nonisolated static func insertPosition(queued: [JobSnapshot.Chapter], current: Int, arrived: Int) -> Int {
+        guard let position = ConverterFFIAdapter.shared.playbackQueueInsertPosition else { return queued.count }
+        let numbers = queued.map { Int32(clamping: $0.index) }
+        let found = numbers.withUnsafeBufferPointer {
+            position($0.baseAddress, $0.count, Int32(clamping: current), Int32(clamping: arrived))
+        }
+        return min(max(found, 0), queued.count)
+    }
+
     /// Which `playableChapters` indices changed their `downloadUrl` and are
     /// safe to swap in the queue. A chapter qualifies when it existed in the
     /// old snapshot, its non-nil URL differs in the new snapshot, and it is
