@@ -184,6 +184,11 @@ class _MockPlayer extends AudioPlayerPlatform {
     ConcatenatingInsertAllRequest request,
   ) async {
     request.children.forEach(_recordUris);
+    // A native player keeps its current item when others are inserted before it.
+    if (_state != ProcessingStateMessage.idle && request.index <= _index) {
+      _index += request.children.length;
+      _emit();
+    }
     return ConcatenatingInsertAllResponse();
   }
 

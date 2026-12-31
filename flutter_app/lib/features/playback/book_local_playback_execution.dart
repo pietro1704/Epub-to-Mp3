@@ -191,10 +191,10 @@ mixin BookLocalPlaybackExecution
             requestedOffset: requested.textOffset,
             audioPath: path,
           );
-          if (seek != null) {
-            reusableChapters.add(saved.index);
-            _reusedChapterSeek = seek;
-          }
+          // Audio that does not reach the chosen place would play other text first.
+          if (seek == null) continue;
+          reusableChapters.add(saved.index);
+          _reusedChapterSeek = seek;
         }
         _playableChapters.add(
           ChapterProgress(

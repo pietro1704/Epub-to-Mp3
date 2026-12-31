@@ -108,6 +108,9 @@ abstract class AudioPlayerInterface {
   /// Marks initial synthesis before the first audio chunk is queued so Android
   /// can promote the media service to foreground while the app is still visible.
   void setPreparingPlayback(bool preparing) {}
+
+  /// The listener paused since the current preparation began.
+  bool get preparationCancelled => false;
   Stream<int?> get currentIndex;
   int? get currentIndexValue;
   String? get activeSentenceId;
