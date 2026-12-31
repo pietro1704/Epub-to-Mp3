@@ -1,14 +1,25 @@
 # Changelog
 
+## [0.41.3] — 2026-12-31
+
+### Bug Fixes
+
+- Queue a newly converted chapter in book order (#2810) ([3bed8b2](https://github.com/pietro1704/Epub-to-Mp3/commit/3bed8b2107661ac14b9694f6148e82648c3d31ad))
+
+### Chores
+
+- Bump version to 0.41.3 ([90cf012](https://github.com/pietro1704/Epub-to-Mp3/commit/90cf0125876bfffb74485786c0f5e38a534fb12e))
+
 ## [0.41.2] — 2026-12-31
 
 ### Bug Fixes
 
+- Show loading while Play from here stops the running conversion (#2809) ([9a98917](https://github.com/pietro1704/Epub-to-Mp3/commit/9a98917c294e0af41aa74c315d77141b55debcab))
 - Convert the held chapter when Play from here rebuilds the queue (#2807) ([1fc0b8f](https://github.com/pietro1704/Epub-to-Mp3/commit/1fc0b8ffcc44be63e3cde22c342420b18fa9841e))
 
 ### Chores
 
-- Bump version to 0.41.2 ([95fd526](https://github.com/pietro1704/Epub-to-Mp3/commit/95fd526804b78c971fc289da1b3af1322bb7d0d0))
+- V0.41.2 (#2808) ([56a9460](https://github.com/pietro1704/Epub-to-Mp3/commit/56a946008e808c14614a323ccfbdf3b671c43344))
 
 ## [0.41.1] — 2026-12-31
 
