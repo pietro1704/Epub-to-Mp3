@@ -8,6 +8,7 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
   Future<void> _waitForChapterSeek(int playerIndex);
   Future<bool> _useProducedAudio(int playerIndex);
   bool _isInsideProducedAudio(int playerIndex, Duration target);
+  Future<void> _keepSeekForFirstLoad(Duration position);
 
   /// The chapter's audio is still being synthesized, so it cannot be sought.
   bool _isChapterStillGrowing(int sourceChapter);
@@ -68,7 +69,9 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
     bool isCurrent() =>
         generation == _seekGeneration && bookId == currentBookId;
     unawaited(
-      _navigate(offset, direction, generation, isCurrent).catchError((Object error) {
+      _navigate(offset, direction, generation, isCurrent).catchError((
+        Object error,
+      ) {
         if (isCurrent()) debugPrint('Chapter navigation failed: $error');
       }),
     );
@@ -96,6 +99,7 @@ mixin _AudioPlayerNavigation on AudioPlayerInterface {
     await _player.currentIndexStream
         .firstWhere((current) => current == index)
         .timeout(_chapterLoadTimeout);
+    await _keepSeekForFirstLoad(Duration.zero);
   }
 
   Future<PlaybackEvent> _readyChapterEvent(int index) => _player
