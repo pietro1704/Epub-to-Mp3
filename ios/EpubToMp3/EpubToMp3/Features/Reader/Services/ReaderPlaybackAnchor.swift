@@ -84,12 +84,16 @@ enum ReaderPageSourcePosition {
         return nil
     }
 
+    /// The page may show text the source spells differently, such as a heading set in capitals: case and
+    /// accents never decide where the audio starts.
+    private static let matching: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+
     private static func nearest(_ needle: String, in text: NSString, to estimate: Int) -> Int? {
         let split = min(max(estimate, 0), text.length)
-        let after = text.range(of: needle, options: .literal,
+        let after = text.range(of: needle, options: matching,
                                range: NSRange(location: split, length: text.length - split))
         let beforeEnd = min(text.length, split + needle.utf16.count)
-        let before = text.range(of: needle, options: [.literal, .backwards],
+        let before = text.range(of: needle, options: matching.union(.backwards),
                                 range: NSRange(location: 0, length: beforeEnd))
         return [before.location, after.location].filter { $0 != NSNotFound }
             .min { abs($0 - estimate) < abs($1 - estimate) }
