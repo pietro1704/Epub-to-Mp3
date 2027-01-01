@@ -171,7 +171,6 @@ PDFPlayerChapterTitleTests
 PDFReaderParityTests
 PDFReadingAudioMapInputsTests
 PDFRunningLinesAnchorTests
-PDFSearchThenContentsKeyboardTests
 PDFStreamedNarrationTests
 PdfOcrPreparerTests
 PhysicalStreamingControlsTests
@@ -220,12 +219,12 @@ ReaderChromeOverlayTests
 ReaderContentSurfaceTests
 ReaderContentsSheetTests
 ReaderContinuousScrollTests
-ReaderFirstDisplayImageFitTests
+ReaderOpenSessionTests
+ReaderWholeBookSwipeTests
 ReaderFollowNarrationReaderTests
 ReaderFollowNarrationTests
 ReaderFontCatalogTests
 ReaderFontChoiceControllerTests
-ReaderGoToReadingTargetTests
 ReaderHighlightContrastTests
 ReaderHighlightEditorTests
 ReaderHtmlRenderingWiringTests
@@ -244,8 +243,9 @@ ReaderNarrationPairingTests
 ReaderNavigationPresentationTests
 ReaderNoteSheetSizingTests
 ReaderOpenJourneyTests
-ReaderOpenSessionTests
 ReaderOpeningImagePageTests
+ReaderFirstDisplayImageFitTests
+PDFSearchThenContentsKeyboardTests
 ReaderPageBottomLineTests
 ReaderPageIndicatorStyleTests
 ReaderPageListeningIntentTests
@@ -253,6 +253,7 @@ ReaderPageNavigationTests
 ReaderPagePlaybackChoiceTests
 ReaderPageSourcePositionTests
 ReaderPaginatedTextLayoutTests
+ReaderTableRowPaginationTests
 ReaderPlayFromPageTests
 ReaderPlaybackIdentityTests
 ReaderPositionPersistenceTests
@@ -268,7 +269,6 @@ ReaderSearchViewportTests
 ReaderSelectionWiringTests
 ReaderSettingsApplyOnOKTests
 ReaderSettingsScopeHeaderTests
-ReaderTableRowPaginationTests
 ReaderTapActionTests
 ReaderTextHighlightTests
 ReaderTextViewportTests
@@ -282,10 +282,7 @@ ReaderToolPreferenceTests
 ReaderToolbarAdaptiveTests
 ReaderTrailingBlankPageTests
 ReaderViewportConfigurationTests
-ReaderWholeBookSwipeTests
 ReadingPreferenceScopeTests
-ReadyChapterListeningTests
-ReadyChapterSegmentPlaybackTests
 RemoteButtonModeRowTests
 RemoteButtonModeTests
 RemoteTrackCommandPathTests
@@ -328,3 +325,6 @@ VoiceModelSettingsNavigationTests
 WCAGContrastTests
 WidgetDataSyncTests
 WidgetSnapshotTests
+ReaderGoToReadingTargetTests
+ReadyChapterListeningTests
+ReadyChapterSegmentPlaybackTests
