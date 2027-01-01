@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.41.4] — 2027-01-01
+
+### Bug Fixes
+
+- Never cut a table row at a page end; play from a chapter start begins at its first word (#2814) ([f1dbd99](https://github.com/pietro1704/Epub-to-Mp3/commit/f1dbd999ca2f2600015bf660d26b0457225bf531))
+
+### CI
+
+- Bump jdx/mise-action from 5.7.1 to 5.8.0 in the actions group (#2813) ([52a3ba9](https://github.com/pietro1704/Epub-to-Mp3/commit/52a3ba93e093587480d40ead6ebc65d1916ac40e))
+
+### Chores
+
+- Bump version to 0.41.4 ([52eb9fd](https://github.com/pietro1704/Epub-to-Mp3/commit/52eb9fd7e5c1a127e0a540ddd2a5894924b91777))
+
+### Tests
+
+- Time the quickest of up to ten page turns (#2812) ([084fd43](https://github.com/pietro1704/Epub-to-Mp3/commit/084fd43acbe433f93054a2ce5eb8281945657e10))
+
 ## [0.41.3] — 2026-12-31
 
 ### Bug Fixes
@@ -8,7 +26,7 @@
 
 ### Chores
 
-- Bump version to 0.41.3 ([90cf012](https://github.com/pietro1704/Epub-to-Mp3/commit/90cf0125876bfffb74485786c0f5e38a534fb12e))
+- V0.41.3 (#2811) ([7f64e47](https://github.com/pietro1704/Epub-to-Mp3/commit/7f64e47f36fbea1599eee41a6351f63de4e755e2))
 
 ## [0.41.2] — 2026-12-31
 
