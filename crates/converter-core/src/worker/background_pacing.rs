@@ -242,8 +242,33 @@ mod tests {
         );
     }
 
+    /// Tests that set the process-wide limit hold this, so one never reads the other's value.
+    static GLOBAL_LIMIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn a_backgrounded_segment_is_handed_over_before_its_rest() {
+        let _global = GLOBAL_LIMIT
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        set_background_cpu_limit_percent(50);
+        let cycle = DutyCycle::begin();
+        spin_cpu(Duration::from_millis(300));
+        let started = Instant::now();
+        cycle.rest_if_backgrounded(&|| false);
+        let handover = started.elapsed();
+        set_background_cpu_limit_percent(0);
+        // The listener is waiting for this audio: the rest it cost belongs before the next segment.
+        assert!(
+            handover < Duration::from_millis(60),
+            "the finished segment was held back for {handover:?}"
+        );
+    }
+
     #[test]
     fn the_global_limit_is_clamped_and_lifted_with_zero() {
+        let _global = GLOBAL_LIMIT
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         set_background_cpu_limit_percent(250);
         assert_eq!(background_cpu_limit_percent(), 100);
         set_background_cpu_limit_percent(50);
