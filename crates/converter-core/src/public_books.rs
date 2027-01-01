@@ -162,13 +162,31 @@ fn search(request: &Request, fetch: &dyn Fn(&Url) -> Result<Vec<u8>, String>) ->
     }
 }
 
-/// Lowercase without accents.
+/// Lowercase without accents, and with the spelling differences between a printed old
+/// edition and today's removed: `Posthumas` and `póstumas`, `Braz` and `Brás`, `Pharmacia`
+/// and `farmácia` fold to the same text.
 fn fold(text: &str) -> String {
     use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
-    text.nfd()
+    let mut folded = String::with_capacity(text.len());
+    for letter in text
+        .nfd()
         .filter(|c| !is_combining_mark(*c))
         .flat_map(char::to_lowercase)
-        .collect()
+    {
+        let last = folded.chars().next_back();
+        match (last, letter) {
+            (Some('p'), 'h') => {
+                folded.pop();
+                folded.push('f');
+            }
+            (Some('t' | 'r'), 'h') => {}
+            (Some(last), letter) if last == letter && letter.is_alphabetic() => {}
+            (_, 'y') => folded.push('i'),
+            (_, 'z') => folded.push('s'),
+            _ => folded.push(letter),
+        }
+    }
+    folded
 }
 
 fn terms(query: &str) -> Vec<String> {

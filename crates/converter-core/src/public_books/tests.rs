@@ -123,6 +123,31 @@ fn pages_through_a_long_answer() {
     );
 }
 
+/// PUBLIC-SEARCH-OLD-SPELLING: the catalog keeps the spelling of the printed edition
+/// ("Memorias Posthumas de Braz Cubas"), and readers type today's.
+#[test]
+fn todays_spelling_finds_a_title_printed_in_the_old_one() {
+    let csv = "Text#,Type,Issued,Title,Language,Authors,Subjects\n\
+        54829,Text,2017-06-01,Memorias Posthumas de Braz Cubas,pt,\"Machado de Assis, 1839-1908\",x\n\
+        3333,Text,2002-01-01,Os Lusiadas,pt,\"Camões, Luís de, 1524?-1580\",x\n\
+        28127,Text,2009-02-01,A Pharmacia do Egypto,pt,Nobody,x\n\
+        112,Text,2000-01-01,Tale 112,en,Nobody,x\n";
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    std::io::Write::write_all(&mut gzip, csv.as_bytes()).unwrap();
+    let bytes = gzip.finish().unwrap();
+    let fetch = move |_: &Url| Ok(bytes.clone());
+    let cache = tempfile::tempdir().unwrap();
+    let found = |query: &str| ids(&ask(&cache, query, "all", 1, &fetch));
+    assert_eq!(found("memórias póstumas de brás cubas"), [54829]);
+    assert_eq!(found("memorias postumas"), [54829]);
+    assert_eq!(found("Braz Cubas"), [54829]);
+    assert_eq!(found("farmácia"), [28127]);
+    assert_eq!(found("lusíadas"), [3333]);
+    // Doubled digits are a different number, not a spelling.
+    assert_eq!(found("tale 112"), [112]);
+    assert_eq!(found("tale 1112"), [] as [u64; 0]);
+}
+
 /// Real network: `cargo test -p converter-core public_books -- --ignored`.
 #[test]
 #[ignore = "reaches www.gutenberg.org"]
