@@ -102,6 +102,9 @@ impl ListeningPlan {
         }
     }
 
+    /// A chapter finished synthesis: `text_chars` is the length of its source text.
+    pub fn observe_chapter_ready(&mut self, _chapter: usize, _text_chars: usize) {}
+
     pub fn permits(&self, chapter: usize) -> bool {
         chapter == self.position.chapter_index
             || (self.prefetch && chapter == self.position.chapter_index.saturating_add(1))
@@ -194,6 +197,56 @@ mod tests {
         // Without a prefetch, or into the middle of a chapter, it is a seek.
         assert!(plan.move_to(position(5, 0)).unwrap());
         assert_eq!(plan.generation, 1);
+    }
+    #[test]
+    fn a_short_prefetched_chapter_lets_the_one_after_it_start() {
+        let mut plan = ListeningPlan::new(position(10, 0)).unwrap();
+        let mut feedback = PlaybackFeedback {
+            generation: Some(0),
+            version: 2,
+            chapter_index: 10,
+            remaining_audio_seconds: 40.0,
+            playback_rate: 1.5,
+        };
+        // Nothing is prepared ahead of the prefetch, however short the text.
+        plan.observe_chapter_ready(11, 40);
+        assert!(!plan.permits(11));
+        plan.feedback(&feedback).unwrap();
+        assert!(plan.permits(11));
+        assert!(!plan.permits(12));
+        // Chapter 11 is a part title: it plays for about 3 s, so chapter 12 cannot wait for it to start.
+        plan.observe_chapter_ready(11, 40);
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        // Chapter 12 is a full chapter: nothing further is prepared.
+        plan.observe_chapter_ready(12, 20_000);
+        assert!(!plan.permits(13));
+        // Playback reaching the short chapter continues the work in flight on both.
+        assert!(plan.move_to(position(11, 0)).unwrap());
+        assert_eq!(plan.generation, 0);
+        assert!(plan.permits(11));
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        assert!(plan.move_to(position(12, 0)).unwrap());
+        assert_eq!(plan.generation, 0);
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        // A seek starts over: one chapter ahead again, and only after its own feedback.
+        assert!(plan.move_to(position(30, 0)).unwrap());
+        assert_eq!(plan.generation, 1);
+        plan.observe_chapter_ready(31, 40);
+        assert!(!plan.permits(31));
+        feedback.generation = Some(1);
+        feedback.chapter_index = 30;
+        plan.feedback(&feedback).unwrap();
+        assert!(plan.permits(31));
+        assert!(!plan.permits(32));
+        // A run of short chapters is followed only a few chapters deep.
+        for chapter in 31..40 {
+            plan.observe_chapter_ready(chapter, 40);
+        }
+        assert!(plan.permits(34));
+        assert!(!plan.permits(35));
     }
     #[test]
     fn chapter_only_then_prefetch_follows_audio_time_rate_and_measured_generation() {
