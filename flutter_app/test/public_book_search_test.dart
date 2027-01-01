@@ -163,6 +163,42 @@ void main() {
     },
   );
 
+  test('a Wikisource work is listed only with its own exported EPUB', () {
+    const epub =
+        'https://ws-export.wmcloud.org/?format=epub&lang=pt&page=Mem%C3%B3rias_P%C3%B3stumas';
+    Map<String, Object?> work(String url) => {
+      'provider': 'wikisource',
+      'id': 5988,
+      'title': 'Memórias Póstumas de Brás Cubas',
+      'authors': <String>[],
+      'languages': ['pt'],
+      'files': [
+        {'format': 'epub', 'url': url},
+      ],
+      'source': 'https://pt.wikisource.org/wiki/Mem%C3%B3rias_P%C3%B3stumas',
+    };
+    final page = PublicBookSearch.decode(
+      _answer(
+        'results',
+        books: [
+          work(epub),
+          work('https://ws-export.wmcloud.org.example.com/?format=epub'),
+          work('http://ws-export.wmcloud.org/?format=epub'),
+          work('https://pt.wikisource.org/wiki/Iracema'),
+        ],
+      ),
+    );
+    final book = page.books.single;
+    expect(book.source, 'Wikisource');
+    expect(book.author, isEmpty);
+    expect(book.language, 'pt');
+    expect(book.downloadUri.toString(), epub);
+    expect(
+      book.sourcePage,
+      'https://pt.wikisource.org/wiki/Mem%C3%B3rias_P%C3%B3stumas',
+    );
+  });
+
   test('an unavailable catalog lists the verified editions and says so', () {
     final page = PublicBookSearch.decode(
       _answer(

@@ -15,7 +15,7 @@ struct PublicDomainCatalog {
     }
 
     enum Provider: String {
-        case gutenberg, brasiliana, camara
+        case gutenberg, brasiliana, camara, wikisource
 
         var label: String { L10n.string("discovery.provider.\(rawValue)") }
         var rights: String { L10n.string("discovery.rights.\(rawValue)") }
@@ -25,7 +25,16 @@ struct PublicDomainCatalog {
             case .gutenberg: return "Gutenberg"
             case .brasiliana: return "BBM-USP"
             case .camara: return "Camara"
+            case .wikisource: return "Wikisource"
             }
+        }
+
+        func downloadRequest(for url: URL) -> URLRequest {
+            guard self == .wikisource else { return URLRequest(url: url, timeoutInterval: 30) }
+            // The site writes the EPUB while the request waits, and asks programs to name themselves.
+            var request = URLRequest(url: url, timeoutInterval: 120)
+            request.setValue("PublicBookSearch/1.0", forHTTPHeaderField: "User-Agent")
+            return request
         }
 
         func acceptsDownload(from url: URL) -> Bool {
@@ -36,6 +45,7 @@ struct PublicDomainCatalog {
             case .gutenberg: return ["gutenberg.org", "www.gutenberg.org"].contains(url.host ?? "")
             case .brasiliana: return url.host == "digital.bbm.usp.br"
             case .camara: return false // Validated against the exact curated file below.
+            case .wikisource: return url.host == "ws-export.wmcloud.org"
             }
         }
     }
@@ -163,7 +173,7 @@ struct PublicDomainCatalog {
         self.maximumDownloadBytes = maximumDownloadBytes
         self.searchReply = searchReply ?? { try ConverterFFIAdapter.shared.publicBooksJSON(request: $0) }
         self.downloadFile = { location, provider in
-            let request = URLRequest(url: location.url, timeoutInterval: 30)
+            let request = provider.downloadRequest(for: location.url)
             if let downloadFile { return try await downloadFile(request, provider) }
             let redirects = DownloadRedirects(acceptsDestination: location.acceptsDestination)
             return try await session.download(for: request, delegate: redirects)

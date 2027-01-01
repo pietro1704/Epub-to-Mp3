@@ -13,7 +13,7 @@ enum PublicBooksFixture {
             .appendingPathComponent("../../../../crates/converter-core/tests/fixtures/\(catalogFile)").standardized
     }
 
-    /// Rust's real search over the recorded catalog, fresh in its own cache folder.
+    /// Rust's real search over the recorded catalog only, fresh in its own cache folder.
     static func search() throws -> @Sendable (Data) throws -> Data {
         let manager = FileManager.default
         let directory = manager.temporaryDirectory.appendingPathComponent("public-books-\(UUID())", isDirectory: true)
@@ -22,9 +22,14 @@ enum PublicBooksFixture {
         return { request in
             var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: request) as? [String: Any])
             fields["cacheDir"] = directory.path
+            fields["catalogOnly"] = true
             return try ConverterFFIAdapter.shared.publicBooksJSON(
                 request: JSONSerialization.data(withJSONObject: fields))
         }
+    }
+
+    static func wikisource(epub: String) -> String {
+        #"{"provider":"wikisource","id":5988,"title":"Memórias Póstumas de Brás Cubas","authors":[],"languages":["pt"],"files":[{"format":"epub","url":"\#(epub)"}],"source":"https://pt.wikisource.org/wiki/Mem%C3%B3rias_P%C3%B3stumas_de_Br%C3%A1s_Cubas"}"#
     }
 
     static func gutenberg(_ number: Int, title: String, epub: String? = nil, pdf: String? = nil) -> String {
@@ -139,6 +144,59 @@ final class PublicDomainCatalogTests: XCTestCase {
         XCTAssertEqual(page.editions.map { $0.files.map { $0.format } }, [[.epub, .pdf], [.pdf]])
         XCTAssertEqual(page.editions.first?.source.absoluteString, "https://www.gutenberg.org/ebooks/55752")
         XCTAssertEqual(page.editions.first?.languages, ["pt"])
+    }
+
+    private static let wikisourceEPUB =
+        "https://ws-export.wmcloud.org/?format=epub&lang=pt&page=Mem%C3%B3rias_P%C3%B3stumas_de_Br%C3%A1s_Cubas"
+
+    func testAWikisourceWorkIsListedAndDownloadsItsGeneratedEPUB() async throws {
+        let reply = PublicBooksFixture.reply("results", [PublicBooksFixture.wikisource(epub: Self.wikisourceEPUB)])
+        var requests: [URLRequest] = []
+        let catalog = PublicDomainCatalog(searchReply: { _ in reply }, downloadFile: { request, provider in
+            XCTAssertEqual(provider, .wikisource)
+            requests.append(request)
+            let url = try XCTUnwrap(request.url)
+            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (try EpubFixture.create(rights: "Creative Commons BY-SA 3.0"), response)
+        })
+        let page = try await catalog.search(query: "memórias póstumas", language: .portuguese, page: 1)
+        let edition = try XCTUnwrap(page.editions.first)
+        XCTAssertEqual(edition.id, .init(provider: .wikisource, number: 5988))
+        XCTAssertEqual(edition.files.map(\.format), [.epub])
+        XCTAssertEqual(edition.attribution,
+                       "Wikisource · \(L10n.string("discovery.rights.wikisource"))")
+        XCTAssertNotEqual(L10n.string("discovery.rights.wikisource"), "discovery.rights.wikisource")
+
+        let file = try await catalog.download(edition)
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        XCTAssertEqual(file.lastPathComponent, "Memórias Póstumas de Brás Cubas - Wikisource 5988.epub")
+        XCTAssertEqual(requests.map { $0.url?.absoluteString }, [Self.wikisourceEPUB])
+        // Written on demand, so it may take longer than a stored file, but still ends.
+        XCTAssertEqual(requests.first?.timeoutInterval, 120)
+        XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "User-Agent"), "PublicBookSearch/1.0")
+    }
+
+    func testAWikisourceDownloadFromAnotherHostIsRefused() async throws {
+        for other in ["https://ws-export.wmcloud.org.example.com/?format=epub", "http://ws-export.wmcloud.org/?format=epub",
+                      "https://pt.wikisource.org/wiki/Iracema", "https://www.gutenberg.org/ebooks/1.epub3.images"] {
+            let reply = PublicBooksFixture.reply("results", [PublicBooksFixture.wikisource(epub: other)])
+            XCTAssertTrue(try PublicDomainCatalog.page(from: reply).editions.isEmpty, other)
+        }
+
+        let reply = PublicBooksFixture.reply("results", [PublicBooksFixture.wikisource(epub: Self.wikisourceEPUB)])
+        let edition = try XCTUnwrap(try PublicDomainCatalog.page(from: reply).editions.first)
+        let catalog = PublicDomainCatalog(downloadFile: { _, _ in
+            let redirected = try XCTUnwrap(URL(string: "https://www.gutenberg.org/ebooks/1.epub3.images"))
+            let response = try XCTUnwrap(HTTPURLResponse(url: redirected, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (try EpubFixture.create(), response)
+        })
+        do {
+            let file = try await catalog.download(edition)
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+            XCTFail("An EPUB from another host must be rejected")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
     }
 
     func testAFailedOrUnreadableAnswerNeverBecomesAnEmptySuccessfulResult() {

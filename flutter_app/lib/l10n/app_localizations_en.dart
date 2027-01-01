@@ -1560,6 +1560,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Project Gutenberg · Public domain in the U.S. Check the edition’s rights where you live.';
 
   @override
+  String get discoveryWikisourceRights =>
+      'Wikisource · Public domain or free licence (CC BY-SA).';
+
+  @override
   String get discoveryBrazilCatalog =>
       'Brazil · Browse MEC Livros (opens browser)';
 

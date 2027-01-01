@@ -83,7 +83,9 @@ fn downloads_the_catalog_once_and_keeps_it_when_a_refresh_fails() {
     let cache = tempfile::tempdir().unwrap();
     let calls = Cell::new(0);
     let counting = |url: &Url| {
-        calls.set(calls.get() + 1);
+        if url.host_str() == Some("www.gutenberg.org") {
+            calls.set(calls.get() + 1);
+        }
         served(url)
     };
     ask(&cache, "twain", "all", 1, &counting);
@@ -146,6 +148,176 @@ fn todays_spelling_finds_a_title_printed_in_the_old_one() {
     // Doubled digits are a different number, not a spelling.
     assert_eq!(found("tale 112"), [112]);
     assert_eq!(found("tale 1112"), [] as [u64; 0]);
+}
+
+/// What pt.wikisource.org answers: pages in id order with their rank in `index`.
+const WIKISOURCE: &str = r#"{"batchcomplete":true,"query":{"pages":[
+    {"pageid":5030,"ns":0,"title":"Dom Casmurro","index":2},
+    {"pageid":5030,"ns":0,"title":"Dom Casmurro","index":5},
+    {"pageid":5772,"ns":0,"title":"Dom Casmurro/I","index":1},
+    {"pageid":13264,"ns":0,"title":"Casmurro","index":4,"pageprops":{"disambiguation":""}},
+    {"pageid":220936,"ns":0,"title":"Dom Casmurro (1899)","index":3}]}}"#;
+
+/// Answers the catalog, and `answer` for Wikisource.
+fn with_wikisource(
+    answer: Result<&'static str, &'static str>,
+) -> impl Fn(&Url) -> Result<Vec<u8>, String> {
+    move |url| match url.host_str() {
+        Some("pt.wikisource.org") => answer
+            .map(|body| body.as_bytes().to_vec())
+            .map_err(str::to_owned),
+        _ => served(url),
+    }
+}
+
+#[test]
+fn wikisource_works_come_between_the_curated_editions_and_the_catalog() {
+    let cache = tempfile::tempdir().unwrap();
+    for language in ["pt", "all"] {
+        let reply = ask(
+            &cache,
+            "dom casmurro",
+            language,
+            1,
+            &with_wikisource(Ok(WIKISOURCE)),
+        );
+        assert_eq!(reply["state"], "results");
+        // No chapter, no list of other pages, and each work once.
+        assert_eq!(
+            ids(&reply),
+            [4828, 28739, 5030, 220936, 55752],
+            "{language}"
+        );
+        assert_eq!(
+            reply["books"][3],
+            json!({
+                "provider": "wikisource", "id": 220936, "title": "Dom Casmurro (1899)",
+                "authors": [], "languages": ["pt"],
+                "files": [{
+                    "format": "epub",
+                    "url": "https://ws-export.wmcloud.org/?format=epub&lang=pt&page=Dom_Casmurro_%281899%29",
+                }],
+                "source": "https://pt.wikisource.org/wiki/Dom_Casmurro_(1899)",
+            })
+        );
+    }
+}
+
+#[test]
+fn a_wikisource_title_is_percent_encoded_in_both_addresses() {
+    let cache = tempfile::tempdir().unwrap();
+    let answer = r#"{"query":{"pages":[{"pageid":7,"title":"Quê? Brás & Cia","index":1}]}}"#;
+    let reply = ask(&cache, "bras cia", "pt", 1, &with_wikisource(Ok(answer)));
+    assert_eq!(
+        reply["books"][0]["files"][0]["url"],
+        "https://ws-export.wmcloud.org/?format=epub&lang=pt&page=Qu%C3%AA%3F_Br%C3%A1s_%26_Cia"
+    );
+    assert_eq!(
+        reply["books"][0]["source"],
+        "https://pt.wikisource.org/wiki/Qu%C3%AA%3F_Br%C3%A1s_&_Cia"
+    );
+}
+
+#[test]
+fn wikisource_is_asked_once_for_the_first_portuguese_page_only() {
+    let cache = tempfile::tempdir().unwrap();
+    let asked = std::cell::RefCell::new(Vec::new());
+    let fetch = |url: &Url| {
+        if url.host_str() == Some("pt.wikisource.org") {
+            asked.borrow_mut().push(url.clone());
+        }
+        served(url)
+    };
+    ask(&cache, "casmurro", "en", 1, &fetch);
+    ask(&cache, "casmurro", "fr", 1, &fetch);
+    ask(&cache, "casmurro", "pt", 2, &fetch);
+    ask(&cache, "casmurro", "all", 2, &fetch);
+    ask(&cache, " - ", "pt", 1, &fetch);
+    let request = json!({"query": "casmurro", "cacheDir": cache.path(), "catalogOnly": true});
+    search_json(&request.to_string(), &fetch).unwrap();
+    assert!(asked.borrow().is_empty());
+
+    ask(&cache, "Brás -insource:/x/ \"Cubas\"", "pt", 1, &fetch);
+    let asked = asked.borrow();
+    assert_eq!(asked.len(), 1);
+    let search = asked[0]
+        .query_pairs()
+        .find(|(name, _)| name == "gsrsearch")
+        .unwrap()
+        .1;
+    // The reader's words only: what they typed never becomes a search operator.
+    assert_eq!(
+        search,
+        r#"intitle:Brás intitle:insource intitle:x intitle:Cubas -incategory:"!Listas de versões" -intitle:/\//"#
+    );
+}
+
+#[test]
+fn a_failing_or_malformed_wikisource_keeps_the_other_results() {
+    let cache = tempfile::tempdir().unwrap();
+    for answer in [
+        Err("timed out"),
+        Ok("<html>503</html>"),
+        Ok("{}"),
+        Ok(r#"{"error":{"code":"ratelimited"}}"#),
+        Ok(r#"{"query":{"pages":[{"title":1}]}}"#),
+    ] {
+        let reply = ask(&cache, "dom casmurro", "pt", 1, &with_wikisource(answer));
+        assert_eq!(reply["state"], "results", "{answer:?}");
+        assert_eq!(ids(&reply), [4828, 28739, 55752], "{answer:?}");
+    }
+}
+
+#[test]
+fn wikisource_answers_while_the_catalog_is_unavailable() {
+    let cache = tempfile::tempdir().unwrap();
+    let fetch = |url: &Url| match url.host_str() {
+        Some("pt.wikisource.org") => Ok(WIKISOURCE.as_bytes().to_vec()),
+        _ => down(url),
+    };
+    let reply = ask(&cache, "casmurro 1899", "pt", 1, &fetch);
+    assert_eq!(reply["state"], "catalogUnavailable");
+    assert_eq!(ids(&reply), [5030, 220936]);
+}
+
+#[test]
+fn only_the_search_hosts_are_fetched_over_https() {
+    for address in [
+        "http://pt.wikisource.org/w/api.php",
+        "https://en.wikisource.org/w/api.php",
+        "https://ws-export.wmcloud.org/",
+        "https://pt.wikisource.org.example.com/",
+    ] {
+        let refused = super::fetch::get(&Url::parse(address).unwrap());
+        assert_eq!(refused, Err("address refused".into()), "{address}");
+    }
+}
+
+/// Real network: `cargo test -p converter-core public_books -- --ignored`.
+#[test]
+#[ignore = "reaches pt.wikisource.org"]
+fn live_wikisource_search_and_download() {
+    static EXPORT: super::fetch::Limits = super::fetch::Limits {
+        host: "ws-export.wmcloud.org",
+        timeout: std::time::Duration::from_secs(120),
+        max_bytes: 100 * 1024 * 1024,
+    };
+    for query in ["memórias póstumas", "lusíadas", "iracema"] {
+        let started = std::time::Instant::now();
+        let books = super::wikisource::books(query, &super::fetch::get);
+        let searched = started.elapsed();
+        let book = books.first().expect(query);
+        let epub =
+            super::fetch::get_within(&Url::parse(&book.files[0].url).unwrap(), &EXPORT).unwrap();
+        crate::epub_download_check::check_download_epub(std::io::Cursor::new(&epub)).unwrap();
+        let titles: Vec<_> = books.iter().map(|book| &book.title).collect();
+        assert!(epub.len() > 100_000, "{query}: an export without the text");
+        println!(
+            "{query}: {titles:?} in {searched:?}, downloaded {} ({} bytes)",
+            book.source,
+            epub.len()
+        );
+    }
 }
 
 /// Real network: `cargo test -p converter-core public_books -- --ignored`.

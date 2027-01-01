@@ -51,7 +51,8 @@ typedef PublicBooksCall = Future<String?> Function(String request);
 typedef _PublicBooksNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 
 /// Public-domain search, like the 16e (`PublicDomainCatalog.swift`): converter-core loads the
-/// Project Gutenberg catalog, matches, orders and pages; this class only maps its answer.
+/// Project Gutenberg catalog, asks Wikisource, matches, orders and pages; this class only maps
+/// its answer.
 class PublicBookSearch {
   PublicBookSearch({
     PublicBooksCall? call,
@@ -65,10 +66,12 @@ class PublicBookSearch {
   final Future<String?> Function() _cacheDirectory;
   final Duration _limit;
 
+  static const wikisource = 'Wikisource';
   static const _sources = {
     'gutenberg': 'Project Gutenberg',
     'camara': 'Edições Câmara',
     'brasiliana': 'BBM-USP',
+    'wikisource': wikisource,
   };
 
   static final brazilianCatalog = Uri.parse(
