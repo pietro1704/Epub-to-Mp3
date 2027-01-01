@@ -58,12 +58,26 @@ enum ReaderPageSourcePosition {
     }
 
     private static var cached: Index?
+    /// Scrolling asks for the same page again and again, and a page that is not narrated text (a table of
+    /// contents) never matches: remember the last answer, including "not found", instead of searching again.
+    private static var lastAnswer: (character: Int, rendered: String, source: String, ratio: Double?)?
     private static let needleLengths = [40, 16]
     private static let attempts = 4
+    /// Matching that ignores case and accents is slow, so it only looks this far around the estimate.
+    private static let looseSearchSpan = 60_000
 
     /// The ratio that makes the core start at the text rendered at `character` (UTF-16).
     /// Nil when that text cannot be found in the source.
     static func ratio(renderedAt character: Int, in rendered: String, source: String) -> Double? {
+        if let last = lastAnswer, last.character == character, last.rendered == rendered, last.source == source {
+            return last.ratio
+        }
+        let answer = search(renderedAt: character, in: rendered, source: source)
+        lastAnswer = (character, rendered, source, answer)
+        return answer
+    }
+
+    private static func search(renderedAt character: Int, in rendered: String, source: String) -> Double? {
         let index = index(for: source)
         let page = rendered as NSString
         guard index.scalarCount > 0, character >= 0, character < page.length else { return nil }
@@ -72,11 +86,15 @@ enum ReaderPageSourcePosition {
         let window = page.substring(with: NSRange(location: character, length: min(600, page.length - character)))
         var visible = compacted(window).scalars
         for _ in 0..<attempts where !visible.isEmpty {
-            for length in needleLengths {
-                let needle = String(String.UnicodeScalarView(visible.prefix(length)))
-                if let match = nearest(needle, in: index.compact, to: estimate) {
-                    // The core floors ratio * length; one ULP up avoids the preceding scalar.
-                    return (Double(index.scalarOffsets[match]) / Double(index.scalarCount)).nextUp
+            // Exact text first (cheap, whole chapter), then the same text in another case or without accents,
+            // such as a heading set in capitals.
+            for loose in [false, true] {
+                for length in needleLengths {
+                    let needle = String(String.UnicodeScalarView(visible.prefix(length)))
+                    if let match = nearest(needle, in: index.compact, to: estimate, loose: loose) {
+                        // The core floors ratio * length; one ULP up avoids the preceding scalar.
+                        return (Double(index.scalarOffsets[match]) / Double(index.scalarCount)).nextUp
+                    }
                 }
             }
             visible = Array(visible.dropFirst(needleLengths[0]))
@@ -84,13 +102,19 @@ enum ReaderPageSourcePosition {
         return nil
     }
 
-    private static func nearest(_ needle: String, in text: NSString, to estimate: Int) -> Int? {
-        let split = min(max(estimate, 0), text.length)
-        let after = text.range(of: needle, options: .literal,
-                               range: NSRange(location: split, length: text.length - split))
-        let beforeEnd = min(text.length, split + needle.utf16.count)
-        let before = text.range(of: needle, options: [.literal, .backwards],
-                                range: NSRange(location: 0, length: beforeEnd))
+    private static func nearest(_ needle: String, in text: NSString, to estimate: Int, loose: Bool) -> Int? {
+        let options: NSString.CompareOptions = loose ? [.caseInsensitive, .diacriticInsensitive] : .literal
+        var searched = NSRange(location: 0, length: text.length)
+        if loose {
+            let start = max(0, estimate - looseSearchSpan)
+            searched = NSRange(location: start, length: min(text.length, estimate + looseSearchSpan) - start)
+        }
+        let split = min(max(estimate, searched.location), NSMaxRange(searched))
+        let after = text.range(of: needle, options: options,
+                               range: NSRange(location: split, length: NSMaxRange(searched) - split))
+        let beforeEnd = min(NSMaxRange(searched), split + needle.utf16.count)
+        let before = text.range(of: needle, options: options.union(.backwards),
+                                range: NSRange(location: searched.location, length: max(0, beforeEnd - searched.location)))
         return [before.location, after.location].filter { $0 != NSNotFound }
             .min { abs($0 - estimate) < abs($1 - estimate) }
     }

@@ -216,10 +216,11 @@ enum ReaderPaginatedTextLayout {
     }
 
     /// The measured lines of `container` that pages are cut between, in container coordinates.
-    /// Both the UIKit and the AppKit reader paginate over these.
+    /// Both the UIKit and the AppKit reader paginate over these. The lines of one table row are one
+    /// entry: the cells sit side by side and the shorter ones are centred on the row.
     static func lineFragments(of manager: NSLayoutManager, in container: NSTextContainer)
         -> [(glyphRange: NSRange, rect: CGRect)] {
-        var lines: [(glyphRange: NSRange, rect: CGRect)] = []
+        var lines: [(glyphRange: NSRange, lineRect: CGRect, rect: CGRect)] = []
         // Trailing blank lines draw nothing, so they never earn a page.
         let inkEnd = inkEnd(of: manager)
         manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { lineRect, _, _, glyphs, _ in
@@ -230,9 +231,31 @@ enum ReaderPaginatedTextLayout {
                 rect.size.height = max(0, lineRect.minY + bottom - rect.minY)
             }
             guard rect.height > 0 else { return }
-            lines.append((glyphs, rect))
+            lines.append((glyphs, lineRect, rect))
         }
-        return lines
+        return joiningSideBySideLines(lines)
+    }
+
+    /// Lines of a paragraph tile the page, but table cells sit side by side and a cell can straddle the
+    /// lines of the next one. A page cut between such lines would split a row in half, so lines whose
+    /// line boxes overlap become one fragment, in top-to-bottom order.
+    nonisolated static func joiningSideBySideLines(
+        _ lines: [(glyphRange: NSRange, lineRect: CGRect, rect: CGRect)]
+    ) -> [(glyphRange: NSRange, rect: CGRect)] {
+        var joined: [(glyphRange: NSRange, rect: CGRect)] = []
+        var bandBottom = -CGFloat.greatestFiniteMagnitude
+        for line in lines.sorted(by: { ($0.lineRect.minY, $0.lineRect.minX) < ($1.lineRect.minY, $1.lineRect.minX) }) {
+            if var last = joined.last, line.lineRect.minY < bandBottom - 1 {
+                last.glyphRange = NSUnionRange(last.glyphRange, line.glyphRange)
+                last.rect = last.rect.union(line.rect)
+                joined[joined.count - 1] = last
+                bandBottom = max(bandBottom, line.lineRect.maxY)
+            } else {
+                joined.append((line.glyphRange, line.rect))
+                bandBottom = line.lineRect.maxY
+            }
+        }
+        return joined
     }
 
     /// The page that holds `offset`; `tolerance` absorbs a scroll position that lands just short of a page start.
