@@ -3,10 +3,15 @@
 //! iOS kills a process that keeps the CPU busy in the background (`cpu usage` resource limit: more than 80% of
 //! one core over 60 s). Local Piper synthesis is pure CPU, so a locked phone that synthesizes as fast as it can
 //! is terminated within a minute (observed on the iPhone 16e: 48 s CPU in 50 s, process killed). While the app
-//! says it is in the background, every synthesized segment is followed by a rest that keeps the process's CPU
-//! duty cycle at or below the configured percentage; in the foreground nothing changes.
+//! says it is in the background, every synthesized segment books a rest that keeps the process's CPU duty cycle
+//! at or below the configured percentage; in the foreground nothing changes.
+//!
+//! The rest is taken before the next segment starts, never before the finished one is handed over: the listener
+//! may already be waiting for that audio (a 21 s silence at a chapter start on the iPhone 16e, 2027-01-01).
 
 use std::sync::atomic::{AtomicU32, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Mutex;
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -22,6 +27,10 @@ const REST_SLICE: Duration = Duration::from_millis(50);
 /// Sets the background CPU budget (1..=100 percent of one core) or lifts it with 0. Applies to every running job.
 pub fn set_background_cpu_limit_percent(percent: u32) {
     BACKGROUND_CPU_LIMIT_PERCENT.store(percent.min(100), Ordering::Relaxed);
+    #[cfg(not(target_arch = "wasm32"))]
+    if percent == 0 {
+        BOOKED_REST.clear();
+    }
 }
 
 pub fn background_cpu_limit_percent() -> u32 {
@@ -61,14 +70,74 @@ pub(crate) struct DutyCycle;
 
 #[cfg(target_arch = "wasm32")]
 impl DutyCycle {
-    pub(crate) fn begin() -> Self {
+    pub(crate) fn begin_rested(_cancelled: &dyn Fn() -> bool) -> Self {
         Self
     }
 
     pub(crate) fn rest_if_backgrounded(&self, _cancelled: &dyn Fn() -> bool) {}
 }
 
-/// Measures one unit of synthesis so the caller can rest afterwards.
+/// The rest that finished work booked and the next unit of work still has to take.
+#[cfg(not(target_arch = "wasm32"))]
+struct BookedRest(Mutex<Option<Instant>>);
+
+/// One for the process: the budget is the whole process's CPU, whichever job spent it.
+#[cfg(not(target_arch = "wasm32"))]
+static BOOKED_REST: BookedRest = BookedRest::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+impl BookedRest {
+    const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    fn until(&self) -> std::sync::MutexGuard<'_, Option<Instant>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn book(&self, rest: Duration) {
+        if rest.is_zero() {
+            return;
+        }
+        let end = Instant::now() + rest;
+        let mut until = self.until();
+        if until.is_none_or(|booked| booked < end) {
+            *until = Some(end);
+        }
+    }
+
+    fn clear(&self) {
+        *self.until() = None;
+    }
+
+    /// Waits (in short slices) until the booked rest is over. Returns early on cancellation, and as soon as
+    /// the limit is lifted (the app came back to the foreground), which also drops the rest.
+    fn take(&self, limit: &dyn Fn() -> u32, cancelled: &dyn Fn() -> bool) {
+        loop {
+            let Some(end) = *self.until() else {
+                return;
+            };
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() || limit() == 0 {
+                let mut until = self.until();
+                // Work that finished meanwhile may have booked a longer rest: that one stays.
+                if limit() == 0 || *until == Some(end) {
+                    *until = None;
+                }
+                if limit() == 0 || until.is_none() {
+                    return;
+                }
+                continue;
+            }
+            if cancelled() {
+                return;
+            }
+            std::thread::sleep(REST_SLICE.min(left));
+        }
+    }
+}
+
+/// Measures one unit of synthesis so the rest it costs can be booked.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct DutyCycle {
     wall: Instant,
@@ -77,47 +146,36 @@ pub(crate) struct DutyCycle {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl DutyCycle {
-    pub(crate) fn begin() -> Self {
+    /// Takes the rest the previous unit of work booked, then starts measuring this one.
+    pub(crate) fn begin_rested(cancelled: &dyn Fn() -> bool) -> Self {
+        BOOKED_REST.take(&|| background_cpu_limit_percent(), cancelled);
+        Self::begin()
+    }
+
+    fn begin() -> Self {
         Self {
             wall: Instant::now(),
             cpu: process_cpu_time(),
         }
     }
 
-    /// Rests (in short slices) after the work when the background limit is set. Returns early on cancellation
-    /// or as soon as the limit is lifted (the app came back to the foreground).
+    /// Books the rest this work costs when the background limit is set, without waiting: the result goes to
+    /// the listener first and the next `begin_rested` takes the rest. Cancelled work books nothing.
     pub(crate) fn rest_if_backgrounded(&self, cancelled: &dyn Fn() -> bool) {
-        self.rest_with_limit(&|| background_cpu_limit_percent(), cancelled);
+        self.book_rest(&BOOKED_REST, background_cpu_limit_percent(), cancelled);
     }
 
-    fn rest_with_limit(&self, limit: &dyn Fn() -> u32, cancelled: &dyn Fn() -> bool) {
-        let initial = limit();
-        let (Some(before), Some(after)) = (self.cpu, process_cpu_time()) else {
-            // Without a CPU clock fall back to the wall time of the work (single-threaded upper bound).
-            self.rest_for_duration(
-                rest_for(self.wall.elapsed(), self.wall.elapsed(), initial),
-                limit,
-                cancelled,
-            );
+    fn book_rest(&self, booked: &BookedRest, limit: u32, cancelled: &dyn Fn() -> bool) {
+        if cancelled() {
             return;
-        };
-        let rest = rest_for(after.saturating_sub(before), self.wall.elapsed(), initial);
-        self.rest_for_duration(rest, limit, cancelled);
-    }
-
-    fn rest_for_duration(
-        &self,
-        rest: Duration,
-        limit: &dyn Fn() -> u32,
-        cancelled: &dyn Fn() -> bool,
-    ) {
-        let deadline = Instant::now() + rest;
-        while Instant::now() < deadline {
-            if cancelled() || limit() == 0 {
-                return;
-            }
-            std::thread::sleep(REST_SLICE.min(deadline.saturating_duration_since(Instant::now())));
         }
+        let wall = self.wall.elapsed();
+        // Without a CPU clock fall back to the wall time of the work (single-threaded upper bound).
+        let cpu = match (self.cpu, process_cpu_time()) {
+            (Some(before), Some(after)) => after.saturating_sub(before),
+            _ => wall,
+        };
+        booked.book(rest_for(cpu, wall, limit));
     }
 }
 
@@ -184,7 +242,9 @@ mod tests {
             .saturating_sub(cycle.cpu.unwrap());
         let wall_before_rest = cycle.wall.elapsed();
         let started = Instant::now();
-        cycle.rest_with_limit(&|| 50, &|| false);
+        let booked = BookedRest::new();
+        cycle.book_rest(&booked, 50, &|| false);
+        booked.take(&|| 50, &|| false);
         let rested = started.elapsed();
         let expected = rest_for(cpu_used, wall_before_rest, 50);
         assert!(
@@ -204,7 +264,9 @@ mod tests {
         let cycle = DutyCycle::begin();
         spin_cpu(Duration::from_millis(100));
         let started = Instant::now();
-        cycle.rest_with_limit(&|| 0, &|| false);
+        let booked = BookedRest::new();
+        cycle.book_rest(&booked, 0, &|| false);
+        booked.take(&|| 0, &|| false);
         assert!(
             started.elapsed() < Duration::from_millis(40),
             "foreground rested {:?}",
@@ -213,8 +275,11 @@ mod tests {
         let backgrounded = DutyCycle::begin();
         spin_cpu(Duration::from_millis(400));
         let started = Instant::now();
-        let cancelled = AtomicBool::new(true);
-        backgrounded.rest_with_limit(&|| 10, &|| cancelled.load(Ordering::Relaxed));
+        let cancelled = AtomicBool::new(false);
+        let booked = BookedRest::new();
+        backgrounded.book_rest(&booked, 10, &|| cancelled.load(Ordering::Relaxed));
+        cancelled.store(true, Ordering::Relaxed);
+        booked.take(&|| 10, &|| cancelled.load(Ordering::Relaxed));
         assert!(
             started.elapsed() < Duration::from_millis(60),
             "cancelled rest took {:?}",
@@ -227,19 +292,25 @@ mod tests {
         let cycle = DutyCycle::begin();
         spin_cpu(Duration::from_millis(300));
         let limit = AtomicU32::new(10);
+        let booked = BookedRest::new();
         let started = Instant::now();
         std::thread::scope(|scope| {
             scope.spawn(|| {
                 std::thread::sleep(Duration::from_millis(120));
                 limit.store(0, Ordering::Relaxed);
             });
-            cycle.rest_with_limit(&|| limit.load(Ordering::Relaxed), &|| false);
+            cycle.book_rest(&booked, limit.load(Ordering::Relaxed), &|| false);
+            booked.take(&|| limit.load(Ordering::Relaxed), &|| false);
         });
         assert!(
             started.elapsed() < Duration::from_millis(400),
             "rest lasted {:?}",
             started.elapsed()
         );
+        // The foreground drops the rest: nothing is left for the next segment.
+        let started = Instant::now();
+        booked.take(&|| 10, &|| false);
+        assert!(started.elapsed() < Duration::from_millis(40));
     }
 
     /// Tests that set the process-wide limit hold this, so one never reads the other's value.
@@ -262,6 +333,38 @@ mod tests {
             handover < Duration::from_millis(60),
             "the finished segment was held back for {handover:?}"
         );
+    }
+
+    #[test]
+    fn the_next_segment_takes_the_rest_the_previous_one_booked() {
+        let booked = BookedRest::new();
+        let cycle = DutyCycle::begin();
+        spin_cpu(Duration::from_millis(200));
+        cycle.book_rest(&booked, 50, &|| false);
+        let end = booked.until().expect("the work booked a rest");
+        let owed = end.saturating_duration_since(Instant::now());
+        assert!(owed >= Duration::from_millis(150), "booked only {owed:?}");
+        // Time the listener spends idle between segments counts as rest.
+        std::thread::sleep(Duration::from_millis(60));
+        let started = Instant::now();
+        booked.take(&|| 50, &|| false);
+        let waited = started.elapsed();
+        assert!(Instant::now() >= end, "the rest was cut short");
+        assert!(waited < owed, "waited {waited:?} of {owed:?}");
+        // Taken once: the segment after that starts at once.
+        let started = Instant::now();
+        booked.take(&|| 50, &|| false);
+        assert!(started.elapsed() < Duration::from_millis(40));
+        // Cancelled work books nothing, and a longer rest is never shortened by a shorter one.
+        cycle.book_rest(&booked, 50, &|| true);
+        assert!(booked.until().is_none());
+        booked.book(Duration::from_secs(30));
+        booked.book(Duration::from_secs(1));
+        let left = booked
+            .until()
+            .unwrap()
+            .saturating_duration_since(Instant::now());
+        assert!(left > Duration::from_secs(20), "{left:?}");
     }
 
     #[test]

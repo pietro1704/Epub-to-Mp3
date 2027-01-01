@@ -161,9 +161,12 @@ impl PiperSession {
         let cancel = shared
             .cancel
             .with_timeout(std::time::Duration::from_secs(timeout_seconds));
-        // Local synthesis is pure CPU: while the app is backgrounded the segment is followed by a rest that
-        // keeps the process under the OS background CPU limit (otherwise iOS kills it within a minute).
-        let duty_cycle = super::super::background_pacing::DutyCycle::begin();
+        // Local synthesis is pure CPU: while the app is backgrounded each segment books a rest that keeps the
+        // process under the OS background CPU limit (otherwise iOS kills it within a minute). The rest is taken
+        // here, before the next segment, so a finished segment reaches the listener without waiting for it.
+        let duty_cycle = super::super::background_pacing::DutyCycle::begin_rested(&|| {
+            shared.cancel.is_cancelled()
+        });
         let result = crate::piper::synthesize_selected_model(
             &config,
             segment,
