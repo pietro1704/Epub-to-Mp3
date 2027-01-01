@@ -41,7 +41,7 @@ final class ReaderPlaybackPosition {
         }
         if let character, textLength > 0, let chapter = sourceChapter,
            let source = ReaderPageSourcePosition.ratio(renderedAt: character,
-               in: composition.textView.text, source: chapter.text) {
+               in: composition.textView.textStorage.string, source: chapter.text) {
             ratio = min(source, 1)
         } else if let character, textLength > 0 {
             // Audio follows the first visible text, not the end of the scroll
