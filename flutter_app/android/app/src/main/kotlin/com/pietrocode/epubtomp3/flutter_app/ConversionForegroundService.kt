@@ -41,6 +41,11 @@ class ConversionForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        if (startGate.entered()) {
+            // The job ended before Android delivered this start; leave only now that it is safe.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_CANCEL_STALLED) {
             // The user's explicit tap on Cancel; the only way a stall ends the job.
             stalledLiveness.keys.toList().forEach { cancelStalled?.invoke(it) }
@@ -144,11 +149,20 @@ class ConversionForegroundService : Service() {
             else stalledLiveness.remove(outputPath)
         }
 
+        private val startGate = ForegroundStartGate()
+
         fun start(context: Context) {
-            context.applicationContext.startForegroundService(Intent(context.applicationContext, ConversionForegroundService::class.java))
+            startGate.requested()
+            try {
+                context.applicationContext.startForegroundService(Intent(context.applicationContext, ConversionForegroundService::class.java))
+            } catch (error: RuntimeException) {
+                startGate.requestFailed()
+                throw error
+            }
         }
 
         fun stop(context: Context) {
+            if (!startGate.stopNow()) return
             context.applicationContext.stopService(Intent(context.applicationContext, ConversionForegroundService::class.java))
         }
     }
