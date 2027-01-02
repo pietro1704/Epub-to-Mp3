@@ -1,11 +1,13 @@
 //! Public-domain book search shared by every client, over Project Gutenberg's official
 //! catalog file (their robot policy asks programs to use it instead of the website) and,
-//! for Portuguese, the titles of pt.wikisource.org.
+//! for Portuguese, the titles and authors of pt.wikisource.org.
 mod catalog;
 mod fetch;
 #[cfg(test)]
 mod tests;
 mod wikisource;
+#[cfg(test)]
+mod wikisource_tests;
 
 use std::path::Path;
 
@@ -99,7 +101,7 @@ impl Book {
 /// Answers one `{query, language, page, cacheDir}` request. Blocks on the network when the
 /// cached catalog is missing or old and on a Portuguese search, so clients call it off their UI thread.
 pub fn public_books_json(request: &str) -> Result<String, String> {
-    search_json(request, &fetch::get)
+    search_json(request, &fetch::for_one_search())
 }
 
 fn search_json(

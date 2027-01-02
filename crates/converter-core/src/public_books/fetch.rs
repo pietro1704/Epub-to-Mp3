@@ -1,5 +1,6 @@
 //! Bounded HTTPS downloads from the hosts the search may ask, each within its own limits.
-use std::time::Duration;
+use std::cell::OnceCell;
+use std::time::{Duration, Instant};
 
 use url::Url;
 
@@ -14,6 +15,17 @@ pub(super) struct Limits {
     pub(super) max_bytes: usize,
 }
 
+impl Limits {
+    /// The same limits with the time already spent taken off.
+    pub(super) fn after(&self, spent: Duration) -> Result<Self, String> {
+        let timeout = self.timeout.saturating_sub(spent);
+        if timeout.is_zero() {
+            return Err(format!("{} timed out", self.host));
+        }
+        Ok(Self { timeout, ..*self })
+    }
+}
+
 static CATALOG: Limits = Limits {
     host: "www.gutenberg.org",
     timeout: Duration::from_secs(60),
@@ -26,6 +38,19 @@ static WIKISOURCE: Limits = Limits {
     max_bytes: 1024 * 1024,
 };
 
+/// The fetch of one search. Wikisource may be asked twice, and its timeout covers both, so the
+/// second question never holds the catalog's results back longer than one could.
+pub(super) fn for_one_search() -> impl Fn(&Url) -> Result<Vec<u8>, String> {
+    let first_asked = OnceCell::new();
+    move |url| {
+        if !allowed(url, WIKISOURCE.host) {
+            return get(url);
+        }
+        let spent = first_asked.get_or_init(Instant::now).elapsed();
+        get_within(url, &WIKISOURCE.after(spent)?)
+    }
+}
+
 pub(super) fn get(url: &Url) -> Result<Vec<u8>, String> {
     let limits = [&CATALOG, &WIKISOURCE]
         .into_iter()
@@ -34,7 +59,7 @@ pub(super) fn get(url: &Url) -> Result<Vec<u8>, String> {
     get_within(url, limits)
 }
 
-pub(super) fn get_within(url: &Url, limits: &'static Limits) -> Result<Vec<u8>, String> {
+pub(super) fn get_within(url: &Url, limits: &Limits) -> Result<Vec<u8>, String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -49,10 +74,11 @@ fn allowed(url: &Url, host: &str) -> bool {
     url.scheme() == "https" && url.host_str() == Some(host)
 }
 
-async fn download(url: Url, limits: &'static Limits) -> Result<Vec<u8>, String> {
+async fn download(url: Url, limits: &Limits) -> Result<Vec<u8>, String> {
     let message = |error: reqwest::Error| error.to_string();
+    let host = limits.host;
     let redirects = reqwest::redirect::Policy::custom(|attempt| {
-        if attempt.previous().len() <= 3 && allowed(attempt.url(), limits.host) {
+        if attempt.previous().len() <= 3 && allowed(attempt.url(), host) {
             attempt.follow()
         } else {
             attempt.error("redirect refused")
