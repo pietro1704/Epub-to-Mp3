@@ -18,7 +18,17 @@ struct Answer {
 
 #[derive(Deserialize)]
 struct Query {
+    #[serde(default)]
     pages: Vec<Page>,
+    /// The same search again, for what the site only says in this list.
+    #[serde(default)]
+    search: Vec<Hit>,
+}
+
+#[derive(Deserialize)]
+struct Hit {
+    pageid: u32,
+    wordcount: u32,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +72,11 @@ fn search_url(query: &str) -> Option<Url> {
             ("gsrlimit", LIMIT),
             ("prop", "pageprops"),
             ("ppprop", "disambiguation"),
+            ("list", "search"),
+            ("srsearch", search.as_str()),
+            ("srnamespace", "0"),
+            ("srlimit", LIMIT),
+            ("srprop", "wordcount"),
             ("format", "json"),
             ("formatversion", "2"),
         ],
@@ -71,7 +86,9 @@ fn search_url(query: &str) -> Option<Url> {
 
 fn parse(body: &[u8]) -> Option<Vec<Book>> {
     let answer: Answer = serde_json::from_slice(body).ok()?;
-    let mut pages = answer.query.map(|query| query.pages).unwrap_or_default();
+    let Some(Query { mut pages, search }) = answer.query else {
+        return Some(Vec::new());
+    };
     pages.sort_by_key(|page| page.index);
     let mut seen = std::collections::HashSet::new();
     pages.retain(|page| {
@@ -79,7 +96,12 @@ fn parse(body: &[u8]) -> Option<Vec<Book>> {
             .pageprops
             .as_ref()
             .is_some_and(|props| props.disambiguation.is_some());
-        !page.title.contains('/') && !lists_other_pages && seen.insert(page.pageid)
+        // A page can show the pages of a scan that was replaced: it has no word, and exports
+        // an empty book. A short count is normal: a long work keeps its text in subpages.
+        let empty = search
+            .iter()
+            .any(|hit| hit.pageid == page.pageid && hit.wordcount == 0);
+        !page.title.contains('/') && !lists_other_pages && !empty && seen.insert(page.pageid)
     });
     Some(pages.into_iter().filter_map(book).collect())
 }

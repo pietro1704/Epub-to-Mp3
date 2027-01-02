@@ -83,28 +83,70 @@ pub fn check_download_epub<R: Read + Seek>(reader: R) -> Result<(), String> {
     if !package_present {
         return Err("EPUB package is missing".into());
     }
-    if root_files
+    let packages: Vec<String> = root_files
         .iter()
-        .any(|path| copyrighted(&mut archive, path))
-    {
+        .filter_map(|path| read_text(&mut archive, path))
+        .collect();
+    if packages.iter().any(|package| copyrighted(package)) {
         return Err("Public book is under copyright".into());
+    }
+    if packages.iter().any(|package| from_wikisource(package)) && !has_text(&mut archive) {
+        return Err("Public book has no text".into());
     }
     Ok(())
 }
 
+/// A package or content document, or nothing when it cannot be read whole.
+fn read_text<R: Read + Seek>(archive: &mut ZipArchive<R>, name: &str) -> Option<String> {
+    let mut text = String::new();
+    let entry = archive.by_name(name).ok()?;
+    entry
+        .take(MAX_PACKAGE_BYTES)
+        .read_to_string(&mut text)
+        .ok()?;
+    Some(text)
+}
+
 /// Project Gutenberg also hosts some copyrighted books and says so in `dc:rights`.
-fn copyrighted<R: Read + Seek>(archive: &mut ZipArchive<R>, package: &str) -> bool {
-    let mut xml = String::new();
-    let read = archive
-        .by_name(package)
-        .ok()
-        .and_then(|entry| entry.take(MAX_PACKAGE_BYTES).read_to_string(&mut xml).ok());
-    read.is_some()
-        && xml
-            .split("<dc:rights")
-            .skip(1)
-            .filter_map(|element| element.split_once('>'))
-            .any(|(_, text)| text.trim_start().starts_with("Copyrighted"))
+fn copyrighted(package: &str) -> bool {
+    package
+        .split("<dc:rights")
+        .skip(1)
+        .filter_map(|element| element.split_once('>'))
+        .any(|(_, text)| text.trim_start().starts_with("Copyrighted"))
+}
+
+fn from_wikisource(package: &str) -> bool {
+    package
+        .split("<dc:source>https://")
+        .skip(1)
+        .filter_map(|source| source.split('/').next())
+        .any(|host| host.ends_with(".wikisource.org"))
+}
+
+/// Whether a Wikisource export holds more than the pages its exporter adds to every book.
+fn has_text<R: Read + Seek>(archive: &mut ZipArchive<R>) -> bool {
+    let chapters: Vec<String> = archive
+        .file_names()
+        .filter_map(|name| Some(name.ok()?.into_owned()))
+        .filter(|name| name.ends_with(".xhtml"))
+        .filter(|name| {
+            let file = name.rsplit('/').next().unwrap_or(name);
+            !matches!(file, "nav.xhtml" | "title.xhtml" | "about.xhtml")
+        })
+        .collect();
+    chapters.iter().any(|name| {
+        // A chapter that cannot be judged is not proof of an empty book.
+        let Some(chapter) = read_text(archive, name) else {
+            return true;
+        };
+        let body = chapter.split_once("<body").map_or("", |(_, body)| body);
+        body.contains("<img")
+            || body
+                .split('<')
+                .filter_map(|tag| tag.split_once('>'))
+                .any(|(_, text)| text.chars().any(char::is_alphanumeric))
+    })
 }
 
 fn read_entry<R: Read + Seek>(
