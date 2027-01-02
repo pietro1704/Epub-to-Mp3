@@ -344,6 +344,17 @@ mod tests {
         );
     }
 
+    /// WIKISOURCE-EMPTY-EXPORT: the recorded export of `Dom Casmurro (1899)`, a page whose
+    /// scan is gone: a title page, an empty chapter and the notes about Wikisource.
+    #[test]
+    fn a_wikisource_export_without_the_text_is_rejected() {
+        let empty = include_bytes!("../tests/fixtures/wikisource/empty_export.fixture");
+        assert_eq!(
+            check_download_epub(Cursor::new(empty)),
+            Err("Public book has no text".to_string())
+        );
+    }
+
     #[test]
     fn a_truncated_archive_is_invalid() {
         let bytes = Epub::default().bytes();

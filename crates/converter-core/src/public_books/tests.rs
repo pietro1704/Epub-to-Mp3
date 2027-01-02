@@ -7,7 +7,7 @@ use super::search_json;
 
 const CATALOG: &[u8] = include_bytes!("../../tests/fixtures/pg_catalog.csv.gz");
 
-fn served(_: &Url) -> Result<Vec<u8>, String> {
+pub(super) fn served(_: &Url) -> Result<Vec<u8>, String> {
     Ok(CATALOG.to_vec())
 }
 
@@ -15,7 +15,7 @@ fn down(_: &Url) -> Result<Vec<u8>, String> {
     Err("timed out".into())
 }
 
-fn ask(
+pub(super) fn ask(
     cache: &tempfile::TempDir,
     query: &str,
     language: &str,
@@ -29,7 +29,7 @@ fn ask(
     serde_json::from_str(&search_json(&request.to_string(), fetch).unwrap()).unwrap()
 }
 
-fn ids(reply: &Value) -> Vec<u64> {
+pub(super) fn ids(reply: &Value) -> Vec<u64> {
     reply["books"]
         .as_array()
         .unwrap()

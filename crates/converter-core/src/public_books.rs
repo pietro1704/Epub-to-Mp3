@@ -6,6 +6,8 @@ mod fetch;
 #[cfg(test)]
 mod tests;
 mod wikisource;
+#[cfg(test)]
+mod wikisource_tests;
 
 use std::path::Path;
 
