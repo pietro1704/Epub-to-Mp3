@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.42.0] — 2027-01-02
+
+### Bug Fixes
+
+- Skip empty Wikisource books and find them by author (#2821) ([3bed605](https://github.com/pietro1704/Epub-to-Mp3/commit/3bed605a49a33465a7ebf933d49d532ba51e3f8f))
+- Defer the conversion service stop until it is in the foreground (#2820) ([449477e](https://github.com/pietro1704/Epub-to-Mp3/commit/449477e5d45cfc9e48f5b3d75929519e97b6ceeb))
+- Prepare the chapter after a short prefetched one (#2818) ([0082a4d](https://github.com/pietro1704/Epub-to-Mp3/commit/0082a4dcdcb4f09c629ba4c4bae987c1a3b54b7c))
+- Hand a backgrounded segment over before its rest (#2817) ([df3ce57](https://github.com/pietro1704/Epub-to-Mp3/commit/df3ce579d657bf5ff45da85d925f8fcba951abb5))
+- Find a public-domain title by today's spelling (#2816) ([05a8753](https://github.com/pietro1704/Epub-to-Mp3/commit/05a8753b085da0469e918dea4e7a99a7f599dc42))
+
+### Chores
+
+- Bump version to 0.42.0 ([fd7afcf](https://github.com/pietro1704/Epub-to-Mp3/commit/fd7afcf0ccb08e9cae5a14e61e0ae8587774b79f))
+
+### Features
+
+- Search Portuguese Wikisource for public-domain books (#2819) ([b4391ac](https://github.com/pietro1704/Epub-to-Mp3/commit/b4391acaa2fedc47ba54d154a159ceeb04a0803b))
+
 ## [0.41.4] — 2027-01-01
 
 ### Bug Fixes
@@ -12,7 +30,7 @@
 
 ### Chores
 
-- Bump version to 0.41.4 ([52eb9fd](https://github.com/pietro1704/Epub-to-Mp3/commit/52eb9fd7e5c1a127e0a540ddd2a5894924b91777))
+- V0.41.4 (#2815) ([2582947](https://github.com/pietro1704/Epub-to-Mp3/commit/258294744512ff7be68ed7e09bac92028a3dd808))
 
 ### Tests
 
