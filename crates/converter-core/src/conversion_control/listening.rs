@@ -110,6 +110,15 @@ impl ConversionControl {
         Ok(())
     }
 
+    /// A chapter of this job finished synthesis; the listening plan may now permit the one after it.
+    pub fn chapter_ready(&self, chapter: usize, text_chars: usize) {
+        let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(plan) = &mut queue.listening {
+            plan.observe_chapter_ready(chapter, text_chars);
+            self.ready.notify_all();
+        }
+    }
+
     pub fn listening_plan(&self) -> Option<crate::tts_session::ListeningPlan> {
         self.queue
             .lock()

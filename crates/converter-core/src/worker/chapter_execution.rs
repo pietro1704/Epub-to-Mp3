@@ -449,6 +449,9 @@ impl ConversionWorker {
         } else {
             completed.fetch_add(1, Ordering::AcqRel) + 1
         };
+        if let Some(control) = &self.control {
+            control.chapter_ready(source_index, source_text_chars);
+        }
         if let Some(sink) = &self.chapter_completed {
             sink(ChapterCompletionEvent {
                 job_id: request.job_id.clone(),

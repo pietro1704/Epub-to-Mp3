@@ -31,8 +31,16 @@ pub struct ListeningPlan {
     pub position: ListeningPosition,
     pub generation: u64,
     prefetch: bool,
+    /// Chapters past the next one that may also be prepared, because the ones before them are short.
+    short_ahead: usize,
+    playback_rate: f64,
     prefix_generation_seconds: f64,
 }
+
+/// Narration speed used to tell how long a chapter plays from the length of its text.
+const SPOKEN_CHARS_PER_SECOND: f64 = 15.0;
+/// How many short chapters in a row are followed past the next chapter.
+const MAXIMUM_SHORT_AHEAD: usize = 3;
 
 impl ListeningPlan {
     pub fn new(position: ListeningPosition) -> Result<Self, TtsFailure> {
@@ -46,6 +54,8 @@ impl ListeningPlan {
             position,
             generation: 0,
             prefetch: false,
+            short_ahead: 0,
+            playback_rate: 1.0,
             prefix_generation_seconds: 30.0,
         })
     }
@@ -63,8 +73,11 @@ impl ListeningPlan {
         self.position = position;
         if !continues {
             self.generation = self.generation.wrapping_add(1);
+            self.short_ahead = 0;
         }
-        self.prefetch = false;
+        // Entering a short chapter keeps the chapters prepared past it.
+        self.prefetch = continues && self.short_ahead > 0;
+        self.short_ahead = self.short_ahead.saturating_sub(1);
         Ok(true)
     }
 
@@ -88,9 +101,10 @@ impl ListeningPlan {
                 "Feedback belongs to an old chapter",
             ));
         }
+        self.playback_rate = feedback.playback_rate;
         // Once preparation starts, extending a duration estimate must not cancel it.
-        self.prefetch |= feedback.remaining_audio_seconds / feedback.playback_rate
-            <= (self.prefix_generation_seconds * 1.5).max(5.0);
+        self.prefetch |=
+            feedback.remaining_audio_seconds / feedback.playback_rate <= self.lead_seconds();
         Ok(())
     }
 
@@ -102,9 +116,37 @@ impl ListeningPlan {
         }
     }
 
+    /// Wall time before a chapter ends at which the next one starts to be prepared.
+    fn lead_seconds(&self) -> f64 {
+        (self.prefix_generation_seconds * 1.5).max(5.0)
+    }
+
+    fn furthest_permitted(&self) -> usize {
+        self.position
+            .chapter_index
+            .saturating_add(1)
+            .saturating_add(self.short_ahead)
+    }
+
+    /// A chapter finished synthesis: `text_chars` is the length of its source text. When the furthest chapter
+    /// being prepared plays for less than the prefetch lead (a part title, a dedication), waiting for playback
+    /// to reach it would leave the chapter after it no time, so that one may start now.
+    pub fn observe_chapter_ready(&mut self, chapter: usize, text_chars: usize) {
+        let plays_for = text_chars as f64 / SPOKEN_CHARS_PER_SECOND / self.playback_rate;
+        if self.prefetch
+            && chapter == self.furthest_permitted()
+            && self.short_ahead < MAXIMUM_SHORT_AHEAD
+            && plays_for <= self.lead_seconds()
+        {
+            self.short_ahead += 1;
+        }
+    }
+
     pub fn permits(&self, chapter: usize) -> bool {
         chapter == self.position.chapter_index
-            || (self.prefetch && chapter == self.position.chapter_index.saturating_add(1))
+            || (self.prefetch
+                && chapter > self.position.chapter_index
+                && chapter <= self.furthest_permitted())
     }
 
     pub fn remaining_text<'a>(
@@ -194,6 +236,56 @@ mod tests {
         // Without a prefetch, or into the middle of a chapter, it is a seek.
         assert!(plan.move_to(position(5, 0)).unwrap());
         assert_eq!(plan.generation, 1);
+    }
+    #[test]
+    fn a_short_prefetched_chapter_lets_the_one_after_it_start() {
+        let mut plan = ListeningPlan::new(position(10, 0)).unwrap();
+        let mut feedback = PlaybackFeedback {
+            generation: Some(0),
+            version: 2,
+            chapter_index: 10,
+            remaining_audio_seconds: 40.0,
+            playback_rate: 1.5,
+        };
+        // Nothing is prepared ahead of the prefetch, however short the text.
+        plan.observe_chapter_ready(11, 40);
+        assert!(!plan.permits(11));
+        plan.feedback(&feedback).unwrap();
+        assert!(plan.permits(11));
+        assert!(!plan.permits(12));
+        // Chapter 11 is a part title: it plays for about 3 s, so chapter 12 cannot wait for it to start.
+        plan.observe_chapter_ready(11, 40);
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        // Chapter 12 is a full chapter: nothing further is prepared.
+        plan.observe_chapter_ready(12, 20_000);
+        assert!(!plan.permits(13));
+        // Playback reaching the short chapter continues the work in flight on both.
+        assert!(plan.move_to(position(11, 0)).unwrap());
+        assert_eq!(plan.generation, 0);
+        assert!(plan.permits(11));
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        assert!(plan.move_to(position(12, 0)).unwrap());
+        assert_eq!(plan.generation, 0);
+        assert!(plan.permits(12));
+        assert!(!plan.permits(13));
+        // A seek starts over: one chapter ahead again, and only after its own feedback.
+        assert!(plan.move_to(position(30, 0)).unwrap());
+        assert_eq!(plan.generation, 1);
+        plan.observe_chapter_ready(31, 40);
+        assert!(!plan.permits(31));
+        feedback.generation = Some(1);
+        feedback.chapter_index = 30;
+        plan.feedback(&feedback).unwrap();
+        assert!(plan.permits(31));
+        assert!(!plan.permits(32));
+        // A run of short chapters is followed only a few chapters deep.
+        for chapter in 31..40 {
+            plan.observe_chapter_ready(chapter, 40);
+        }
+        assert!(plan.permits(34));
+        assert!(!plan.permits(35));
     }
     #[test]
     fn chapter_only_then_prefetch_follows_audio_time_rate_and_measured_generation() {
