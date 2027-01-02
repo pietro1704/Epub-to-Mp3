@@ -47,13 +47,18 @@ class PublicBookDownload {
   static const _maxBytes = 100 * 1024 * 1024;
   static const _maxRedirects = 5;
   static const _idleTimeout = Duration(seconds: 20);
+
+  /// Wikisource writes the EPUB while the request waits.
+  static const _generationTimeout = Duration(minutes: 2);
   static const _transferTimeout = Duration(minutes: 3);
   static const _providerHosts = <Set<String>>[
     {_gutenbergMirrorHost},
     {'bd-rest.camara.leg.br'},
     _gutenbergHosts,
+    _wikisourceHosts,
   ];
   static const _gutenbergHosts = {'gutenberg.org', 'www.gutenberg.org'};
+  static const _wikisourceHosts = {'ws-export.wmcloud.org'};
   static final _gutenbergEpubUris = gutenbergEpubUrls.values
       .map(Uri.parse)
       .toSet();
@@ -140,12 +145,17 @@ class PublicBookDownload {
     Set<String> allowedHosts,
     Stopwatch clock,
   ) async {
+    final answerTimeout = allowedHosts == _wikisourceHosts
+        ? _generationTimeout
+        : _idleTimeout;
     for (var redirects = 0; redirects <= _maxRedirects; redirects++) {
       final request = await client.getUrl(uri).timeout(_remaining(clock));
       request
         ..followRedirects = false
         ..headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-      final response = await request.close().timeout(_remaining(clock));
+      final response = await request.close().timeout(
+        _remaining(clock, answerTimeout),
+      );
       switch (response.statusCode) {
         case HttpStatus.ok:
           return response;
@@ -172,12 +182,12 @@ class PublicBookDownload {
     throw const HttpException('Too many public book redirects');
   }
 
-  static Duration _remaining(Stopwatch clock) {
+  static Duration _remaining(Stopwatch clock, [Duration idle = _idleTimeout]) {
     final remaining = _transferTimeout - clock.elapsed;
     if (remaining <= Duration.zero) {
       throw TimeoutException('Public book download timed out');
     }
-    return remaining < _idleTimeout ? remaining : _idleTimeout;
+    return remaining < idle ? remaining : idle;
   }
 
   Future<void> _write(

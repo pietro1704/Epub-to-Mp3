@@ -273,6 +273,14 @@ mod tests {
             package("<package><dc:rights>Public domain in the USA.</dc:rights></package>").check(),
             Ok(())
         );
+        // A Wikisource export names the free licences of its text.
+        assert_eq!(
+            package(
+                r#"<package><dc:rights xml:lang="en">Creative Commons BY-SA 3.0</dc:rights><dc:rights xml:lang="en">GNU Free Documentation License</dc:rights></package>"#
+            )
+            .check(),
+            Ok(())
+        );
     }
 
     #[test]

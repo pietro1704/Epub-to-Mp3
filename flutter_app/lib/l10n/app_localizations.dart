@@ -2746,6 +2746,12 @@ abstract class AppLocalizations {
   /// **'Project Gutenberg · Public domain in the U.S. Check the edition’s rights where you live.'**
   String get discoveryGutenbergRights;
 
+  /// No description provided for @discoveryWikisourceRights.
+  ///
+  /// In en, this message translates to:
+  /// **'Wikisource · Public domain or free licence (CC BY-SA).'**
+  String get discoveryWikisourceRights;
+
   /// No description provided for @discoveryBrazilCatalog.
   ///
   /// In en, this message translates to:

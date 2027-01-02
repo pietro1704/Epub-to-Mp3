@@ -170,6 +170,57 @@ void main() {
     });
   }
 
+  final wikisource = Uri.https('ws-export.wmcloud.org', '/', {
+    'format': 'epub',
+    'lang': 'pt',
+    'page': 'Iracema',
+  });
+
+  test('refuses a Wikisource redirect to another host', () async {
+    final client = _Client([
+      _Response(
+        statusCode: 302,
+        location: 'https://www.gutenberg.org/book.epub',
+      ),
+    ]);
+    await expectLater(
+      PublicBookDownload(createClient: () => client).download(
+        uri: wikisource,
+        format: PublicBookFormat.epub,
+        directory: directory,
+      ),
+      throwsA(isA<HttpException>()),
+    );
+    expect(client.requested, [wikisource]);
+    await expectUntouchedLibrary();
+  });
+
+  testWidgets('waits longer, but not forever, for the EPUB Wikisource writes', (
+    tester,
+  ) async {
+    Future<Object?> failure(Uri uri, Duration delay) async {
+      Object? error;
+      final client = _Client([_Response(statusCode: 503, delay: delay)]);
+      PublicBookDownload(createClient: () => client)
+          .download(
+            uri: uri,
+            format: PublicBookFormat.epub,
+            directory: directory,
+          )
+          .then<void>((_) {}, onError: (Object e) => error = e)
+          .ignore();
+      await tester.pump(const Duration(minutes: 5));
+      await tester.pump();
+      return error;
+    }
+
+    // The answer arrives (here an error status) or the wait ends first.
+    const minute = Duration(minutes: 1);
+    expect(await failure(wikisource, minute), isA<HttpException>());
+    expect(await failure(wikisource, minute * 4), isA<TimeoutException>());
+    expect(await failure(gutenberg, minute), isA<TimeoutException>());
+  });
+
   test('caps redirect chains', () async {
     final client = _Client([
       for (var i = 0; i < 6; i++)
@@ -311,7 +362,7 @@ class _Client implements HttpClient {
 
   @override
   void close({bool force = false}) {
-    expect(force, isTrue);
+    expectSync(force, isTrue); // May run while a widget test pumps.
     closed = true;
   }
 
@@ -332,8 +383,9 @@ class _Request implements HttpClientRequest {
 
   @override
   Future<HttpClientResponse> close() async {
-    expect(followRedirects, isFalse);
-    expect(headers.value(HttpHeaders.acceptEncodingHeader), 'identity');
+    expectSync(followRedirects, isFalse);
+    expectSync(headers.value(HttpHeaders.acceptEncodingHeader), 'identity');
+    if (response.delay case final delay?) await Future<void>.delayed(delay);
     return response;
   }
 
@@ -348,6 +400,7 @@ class _Response extends Stream<List<int>> implements HttpClientResponse {
     String? location,
     this.body = const [],
     this.stream,
+    this.delay,
   }) {
     if (location != null) {
       headers.set(HttpHeaders.locationHeader, location);
@@ -356,6 +409,9 @@ class _Response extends Stream<List<int>> implements HttpClientResponse {
 
   final List<List<int>> body;
   final Stream<List<int>>? stream;
+
+  /// How long the server takes to answer.
+  final Duration? delay;
 
   @override
   final int statusCode;

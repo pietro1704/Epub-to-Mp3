@@ -264,6 +264,14 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
+              if (books.any((b) => b.source == PublicBookSearch.wikisource))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    t.discoveryWikisourceRights,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               TextButton.icon(
                 key: const ValueKey('discovery-brazil-catalog'),
                 onPressed: busy
@@ -347,7 +355,8 @@ class _PublicBookDiscoverySheetState extends State<PublicBookDiscoverySheet> {
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(book.author),
+                                    if (book.author.isNotEmpty)
+                                      Text(book.author),
                                     TextButton(
                                       onPressed: busy
                                           ? null

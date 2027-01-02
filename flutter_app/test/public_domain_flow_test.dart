@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,7 +27,9 @@ PublicBookSearch _recordedSearch() {
     ).readAsBytesSync(),
   );
   return PublicBookSearch(
-    call: PublicBookSearch.desktopCall,
+    call: (request) => PublicBookSearch.desktopCall(
+      jsonEncode({...jsonDecode(request) as Map, 'catalogOnly': true}),
+    ),
     cacheDirectory: () async => cache.path,
   );
 }

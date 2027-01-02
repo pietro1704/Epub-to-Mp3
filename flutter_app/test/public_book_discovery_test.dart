@@ -173,6 +173,43 @@ void main() {
     expect(find.text('Dom Casmurro'), findsNothing);
   });
 
+  testWidgets('a Wikisource result states its rights and its source', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: PublicBookDiscoverySheet(
+            onPickFile: () {},
+            onDownload: (_) => throw StateError('unexpected download'),
+            search: (_, _, _) async => const PublicBookPage(
+              books: [
+                PublicBook(
+                  title: 'Iracema',
+                  author: '',
+                  language: 'pt',
+                  source: PublicBookSearch.wikisource,
+                  sourcePage: 'https://pt.wikisource.org/wiki/Iracema',
+                  epub: 'https://ws-export.wmcloud.org/?format=epub&lang=pt&page=Iracema',
+                ),
+              ],
+              hasMore: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    const rights = 'Wikisource · Public domain or free licence (CC BY-SA).';
+    expect(find.text(rights), findsNothing);
+    await tester.enterText(find.byType(TextField), 'iracema');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text(rights), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Wikisource'), findsOneWidget);
+    expect(find.text(''), findsNothing);
+  });
+
   testWidgets('failed download leaves the result available for retry', (
     tester,
   ) async {

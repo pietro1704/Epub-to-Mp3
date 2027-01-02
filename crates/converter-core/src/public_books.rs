@@ -1,9 +1,11 @@
 //! Public-domain book search shared by every client, over Project Gutenberg's official
-//! catalog file (their robot policy asks programs to use it instead of the website).
+//! catalog file (their robot policy asks programs to use it instead of the website) and,
+//! for Portuguese, the titles of pt.wikisource.org.
 mod catalog;
 mod fetch;
 #[cfg(test)]
 mod tests;
+mod wikisource;
 
 use std::path::Path;
 
@@ -22,6 +24,9 @@ struct Request {
     #[serde(default = "first_page")]
     page: usize,
     cache_dir: String,
+    /// Leaves the live Wikisource search out, so a cached catalog answers without the network.
+    #[serde(default)]
+    catalog_only: bool,
 }
 
 fn first_page() -> usize {
@@ -45,7 +50,8 @@ struct Reply {
 enum State {
     Results,
     NoResults,
-    /// The catalog could not be fetched; `books` are the verified editions that match.
+    /// The catalog could not be fetched; `books` are the verified editions and the Wikisource
+    /// works that match.
     CatalogUnavailable,
     Failed,
 }
@@ -91,7 +97,7 @@ impl Book {
 }
 
 /// Answers one `{query, language, page, cacheDir}` request. Blocks on the network when the
-/// cached catalog is missing or old, so clients call it off their UI thread.
+/// cached catalog is missing or old and on a Portuguese search, so clients call it off their UI thread.
 pub fn public_books_json(request: &str) -> Result<String, String> {
     search_json(request, &fetch::get)
 }
@@ -129,6 +135,9 @@ fn search(request: &Request, fetch: &dyn Fn(&Url) -> Result<Vec<u8>, String>) ->
     } else {
         Vec::new()
     };
+    if request.page == 1 && !request.catalog_only && matches!(&*request.language, "all" | "pt") {
+        books.extend(wikisource::books(&request.query, fetch));
+    }
     match catalog::load(Path::new(&request.cache_dir), fetch) {
         Ok(csv) => {
             let mut found = catalog::books(&csv, &wanted);

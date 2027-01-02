@@ -702,9 +702,11 @@
 "discovery.provider.gutenberg" = "Project Gutenberg";
 "discovery.provider.brasiliana" = "Biblioteca Brasiliana Guita e José Mindlin (USP)";
 "discovery.provider.camara" = "Edições Câmara";
+"discovery.provider.wikisource" = "Wikisource";
 "discovery.rights.gutenberg" = "Domínio público nos EUA";
 "discovery.rights.brasiliana" = "Domínio público segundo a BBM/USP";
 "discovery.rights.camara" = "Download gratuito da editora · Direitos reservados no PDF";
+"discovery.rights.wikisource" = "Domínio público ou licença livre (CC BY-SA)";
 "settings.originalTypography" = "Tipografia original";
 "settings.originalTypography.restore" = "Restaurar";
 "settings.audioRate" = "Velocidade do áudio";
