@@ -86,3 +86,69 @@ fn a_title_result_names_its_author() {
         [("Dom Casmurro".to_owned(), json!(["Machado de Assis"]))]
     );
 }
+
+#[test]
+fn a_failed_list_of_works_keeps_the_titles_found() {
+    let cache = tempfile::tempdir().unwrap();
+    let asked = std::cell::Cell::new(0);
+    let fetch = |url: &Url| {
+        if url.host_str() == Some("pt.wikisource.org") {
+            asked.set(asked.get() + 1);
+            if asked.get() == 2 {
+                return Err("timed out".into());
+            }
+        }
+        author_search(url)
+    };
+    let reply = ask(&cache, "machado de assis", "pt", 1, &fetch);
+    assert_eq!(asked.get(), 2);
+    assert_eq!(
+        wikisource_books(&reply)[0],
+        (
+            "Ressurreição (Machado de Assis)".to_owned(),
+            json!(["Machado de Assis"])
+        )
+    );
+}
+
+#[test]
+fn an_answer_without_pages_is_no_result() {
+    let cache = tempfile::tempdir().unwrap();
+    let fetch = |url: &Url| match url.host_str() {
+        Some("pt.wikisource.org") => {
+            Ok(br#"{"query":{"searchinfo":{"totalhits":0},"search":[]}}"#.to_vec())
+        }
+        _ => served(url),
+    };
+    let reply = ask(&cache, "zzzz", "pt", 1, &fetch);
+    assert_eq!(reply["state"], "noResults");
+}
+
+#[test]
+fn the_second_question_gets_only_the_time_the_first_left() {
+    use std::time::Duration;
+    let limits = super::fetch::Limits {
+        host: "pt.wikisource.org",
+        timeout: Duration::from_secs(10),
+        max_bytes: 1,
+    };
+    let left = limits.after(Duration::from_secs(7)).unwrap();
+    assert_eq!(left.timeout, Duration::from_secs(3));
+    assert!(limits.after(Duration::from_secs(10)).is_err());
+}
+
+/// Real network: `cargo test -p converter-core public_books -- --ignored`.
+#[test]
+#[ignore = "reaches pt.wikisource.org"]
+fn live_author_search() {
+    for query in ["machado de assis", "camões", "eça de queiroz", "casmurro"] {
+        let started = std::time::Instant::now();
+        let books = super::wikisource::books(query, &super::fetch::for_one_search());
+        println!("{query} in {:?}", started.elapsed());
+        for book in &books {
+            println!("  {} | {}", book.title, book.authors.join(", "));
+        }
+        assert!(books.iter().any(|book| !book.authors.is_empty()), "{query}");
+        std::thread::sleep(std::time::Duration::from_secs(6));
+    }
+}
